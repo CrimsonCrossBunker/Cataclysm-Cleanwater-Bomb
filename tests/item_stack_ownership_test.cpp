@@ -2,9 +2,12 @@
 #include <string>
 
 #include "cata_catch.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "item.h"
-#include "type_id.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/systems/type_id.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const faction_id faction_free_merchants( "free_merchants" );
 static const faction_id faction_your_followers( "your_followers" );
@@ -22,10 +25,10 @@ TEST_CASE( "stacking_preserves_ownership", "[item][stacking][ownership]" )
     SECTION( "same_owner_and_history_can_merge" ) {
         lhs.set_owner( faction_your_followers );
         rhs.set_owner( faction_your_followers );
-        lhs.set_old_owner( faction_free_merchants );
-        rhs.set_old_owner( faction_free_merchants );
+        ccb::domains::items::set_old_owner( lhs,  faction_free_merchants );
+        ccb::domains::items::set_old_owner( rhs,  faction_free_merchants );
         REQUIRE( lhs.stacks_with( rhs ) );
-        REQUIRE( lhs.merge_charges( rhs ) );
+        REQUIRE( ccb::domains::items::merge_charges( lhs,  rhs ) );
         CHECK( lhs.charges == 20 );
         return;
     }
@@ -39,13 +42,13 @@ TEST_CASE( "stacking_preserves_ownership", "[item][stacking][ownership]" )
     SECTION( "different_theft_history" ) {
         lhs.set_owner( faction_your_followers );
         rhs.set_owner( faction_your_followers );
-        rhs.set_old_owner( faction_free_merchants );
+        ccb::domains::items::set_old_owner( rhs,  faction_free_merchants );
     }
     CHECK_FALSE( lhs.stacks_with( rhs ) );
     CHECK_FALSE( rhs.stacks_with( lhs ) );
-    CHECK_FALSE( lhs.same_for_rle( rhs ) );
-    CHECK_FALSE( lhs.can_combine( rhs ) );
-    CHECK_FALSE( lhs.merge_charges( rhs ) );
+    CHECK_FALSE( ccb::domains::items::same_for_rle( lhs,  rhs ) );
+    CHECK_FALSE( ccb::domains::items::can_combine( lhs,  rhs ) );
+    CHECK_FALSE( ccb::domains::items::merge_charges( lhs,  rhs ) );
     CHECK( lhs.charges == 10 );
     CHECK( rhs.charges == 10 );
 }
@@ -64,11 +67,11 @@ TEST_CASE( "mixing_fuel_keeps_available_ownership", "[item][liquid][ownership]" 
             item second( fuel_type, calendar::turn_zero, 20 );
             item &owned = owned_first ? first : second;
             owned.set_owner( faction_your_followers );
-            owned.set_old_owner( faction_free_merchants );
+            ccb::domains::items::set_old_owner( owned,  faction_free_merchants );
 
             CHECK_FALSE( first.stacks_with( second ) );
-            REQUIRE( first.can_combine( second ) );
-            REQUIRE( first.combine( second ) );
+            REQUIRE( ccb::domains::items::can_combine( first,  second ) );
+            REQUIRE( ccb::domains::items::combine( first,  second ) );
             CHECK( first.charges == 30 );
             CHECK( first.get_owner() == faction_your_followers );
             CHECK( first.get_old_owner() == faction_free_merchants );
@@ -83,8 +86,8 @@ TEST_CASE( "mixing_fuel_rejects_conflicting_ownership", "[item][liquid][ownershi
     first.set_owner( faction_your_followers );
     second.set_owner( faction_free_merchants );
 
-    CHECK_FALSE( first.can_combine( second ) );
-    CHECK_FALSE( first.combine( second ) );
+    CHECK_FALSE( ccb::domains::items::can_combine( first,  second ) );
+    CHECK_FALSE( ccb::domains::items::combine( first,  second ) );
     CHECK( first.charges == 10 );
     CHECK( second.charges == 20 );
 }
@@ -100,14 +103,14 @@ TEST_CASE( "liquid_mixing_retains_the_available_ownership_record",
     item &owned = owned_first ? lhs : rhs;
     owned.set_owner( faction_your_followers );
     if( theft_history ) {
-        owned.set_old_owner( faction_free_merchants );
+        ccb::domains::items::set_old_owner( owned,  faction_free_merchants );
     }
 
     CHECK_FALSE( lhs.stacks_with( rhs ) );
-    CHECK_FALSE( lhs.same_for_rle( rhs ) );
-    REQUIRE( lhs.can_combine( rhs ) );
-    REQUIRE( rhs.can_combine( lhs ) );
-    REQUIRE( lhs.combine( rhs ) );
+    CHECK_FALSE( ccb::domains::items::same_for_rle( lhs,  rhs ) );
+    REQUIRE( ccb::domains::items::can_combine( lhs,  rhs ) );
+    REQUIRE( ccb::domains::items::can_combine( rhs,  lhs ) );
+    REQUIRE( ccb::domains::items::combine( lhs,  rhs ) );
     CHECK( lhs.charges == 30 );
     CHECK( rhs.charges == 20 );
     CHECK( lhs.get_owner() == faction_your_followers );
@@ -125,15 +128,15 @@ TEST_CASE( "liquid_mixing_keeps_conflicting_ownership_records_separate",
     }
     SECTION( "different_theft_histories" ) {
         rhs.set_owner( faction_your_followers );
-        lhs.set_old_owner( faction_your_followers );
-        rhs.set_old_owner( faction_free_merchants );
+        ccb::domains::items::set_old_owner( lhs,  faction_your_followers );
+        ccb::domains::items::set_old_owner( rhs,  faction_free_merchants );
     }
     const faction_id lhs_owner = lhs.get_owner();
     const faction_id rhs_owner = rhs.get_owner();
     const faction_id lhs_history = lhs.get_old_owner();
     const faction_id rhs_history = rhs.get_old_owner();
-    CHECK_FALSE( lhs.can_combine( rhs ) );
-    CHECK_FALSE( lhs.combine( rhs ) );
+    CHECK_FALSE( ccb::domains::items::can_combine( lhs,  rhs ) );
+    CHECK_FALSE( ccb::domains::items::combine( lhs,  rhs ) );
     CHECK( lhs.charges == 10 );
     CHECK( rhs.charges == 20 );
     CHECK( lhs.get_owner() == lhs_owner );

@@ -30,61 +30,74 @@
 #include <vector>
 #include <thread>
 #if defined(_WIN32)
-    #include "cata_allocator.h"
-    #include "platform_win.h"
+    #include "core/cata_allocator.h"
+    #include "domains/systems/platform_win.h"
 #else
     #include <csignal>
 #endif
 
 #include <flatbuffers/util.h>
 
-#include "cached_options.h"
+#include "domains/systems/cached_options.h"
 #include "avatar.h"
-#include "calendar.h"
-#include "cata_allocator.h"
-#include "cata_path.h"
-#include "lua_platform_loader.h"
-#if defined(__ANDROID__)
-    #include "android_hud.h"
-    #include "android_storage.h"
-    #include "android_ui_mode.h"
+#include "domains/systems/calendar.h"
+#include "core/cata_allocator.h"
+#if defined(TILES) || defined(SDL_SOUND)
+    #include "sdl/sdl_allocator.h"
 #endif
-#include "color.h"
-#include "compatibility.h"
-#include "coordinates.h"
-#include "crash.h"
-#include "creature_tracker.h"
-#include "cursesdef.h"
-#include "debug.h"
-#include "do_turn.h"
-#include "event.h"
-#include "event_bus.h"
-#include "filesystem.h"
+#include "domains/systems/cata_path.h"
+#include "domains/systems/cata_utility.h"
+#include "scripting/lua_platform/lua_platform_loader.h"
+#if defined(__ANDROID__)
+    #include "legacy_frontends/imgui/android_hud.h"
+    #include "legacy_frontends/menus/android_storage.h"
+    #include "core/android_ui_mode.h"
+#endif
+#include "domains/systems/color.h"
+#include "domains/systems/compatibility.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/crash.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/systems/debug.h"
+#include "session/dev_bridge.h"
+#include "domains/game/do_turn.h"
+#include "sim/world/world_runtime.h"
+#include "domains/systems/event.h"
+#include "domains/systems/event_bus.h"
+#include "domains/systems/filesystem.h"
 #include "game.h"
-#include "game_constants.h"
-#include "game_ui.h"
-#include "get_version.h"
-#include "help.h"
-#include "input.h"
-#include "input_replay.h"
-#include "json.h"
-#include "main_menu.h"
-#include "mapsharing.h"
-#include "memory_fast.h"
-#include "options.h"
-#include "ordered_static_globals.h"
-#include "output.h"
-#include "path_info.h"
-#include "rng.h"
-#include "system_locale.h"
-#include "translations.h"
-#include "type_id.h"
-#include "ui_manager.h"
+#include "domains/game/sim_world.h"
+#include "domains/systems/game_constants.h"
+#include "legacy_frontends/menus/game_ui.h"
+#include "domains/systems/get_version.h"
+#include "domains/systems/help.h"
+#include "domains/game/init.h"
+#include "legacy_frontends/input/input.h"
+#include "session/input_replay.h"
+#include "domains/systems/json.h"
+#include "legacy_frontends/frontend_lifecycle.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/menus/legacy_prompt_helpers.h"
+#include "legacy_frontends/menus/legacy_prompt_ports.h"
+#include "legacy_frontends/menus/main_menu.h"
+#include "domains/map/mapbuffer.h"
+#include "domains/map/mapsharing.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/systems/mod_manager.h"
+#include "domains/systems/options.h"
+#include "domains/systems/ordered_static_globals.h"
+#include "legacy_frontends/output.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/systems/path_info.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/system_locale.h"
+#include "domains/systems/translations.h"
+#include "domains/systems/type_id.h"
+#include "domains/game/worldfactory.h"
 #define MP_ENABLED
-#include "mp_server.h"
-#include "mp_gamestate.h"
-#include "mp_client_conn.h"
-#include "cata_imgui.h"
+#include "session/multiplayer/mp_server.h"
+#include "session/multiplayer/mp_gamestate.h"
+#include "session/multiplayer/mp_client_conn.h"
 #if defined(MACOSX) || defined(__CYGWIN__)
     #include <unistd.h> // getpid()
 #endif
@@ -98,20 +111,17 @@
     #include "prefix.h"
 #endif
 
-class ui_adaptor;
-
 #if defined(TILES) || defined(SDL_SOUND)
-    #include "sdl_version_wrappers.h"
+    #include "legacy_frontends/sdl/sdl_version_wrappers.h"
 #endif
-
 #if defined(TILES)
-    #include "sdltiles.h"
+    #include "legacy_frontends/sdl/sdltiles.h"
 #endif
 
 #if defined(__ANDROID__)
 #include <android/log.h>
 #include <unistd.h>
-#include "sdl_wrappers.h" // for GetAndroidExternalStoragePath(), SDL_main
+#include "legacy_frontends/sdl/sdl_wrappers.h" // for GetAndroidExternalStoragePath(), SDL_main
 
 // Taken from: https://codelab.wordpress.com/2014/11/03/how-to-use-standard-output-streams-for-logging-in-android-apps/
 // Force Android standard output to adb logcat output
@@ -175,6 +185,7 @@ namespace
     // so the json_member_reporting_guard RAII object never fires. Disable the
     // report here so leftover deferred JsonObjects don't crash in DebugLog
     // during static destruction.
+    dev_bridge::stop();
     Json::globally_report_unvisited_members( false );
     deinitDebug();
 
@@ -183,7 +194,7 @@ namespace
 
     g.reset();
 
-    catacurses::endwin();
+    ccb::legacy_frontends::menus::shutdown_curses_interface_bridge();
 
 #if defined(__ANDROID__)
     // Avoid capturing SIGABRT on exit on Android in crash report
@@ -191,7 +202,7 @@ namespace
     signal( SIGABRT, SIG_DFL );
 #endif
 
-    imclient.reset();
+    ccb::legacy_frontends::menus::reset_imgui_client_bridge();
     exit( exit_status );
 }
 
@@ -204,12 +215,12 @@ void exit_handler( int s )
     }
     const int old_timeout = inp_mngr.get_timeout();
     inp_mngr.reset_timeout();
-    if( s != 2 || query_yn( _( "Really Quit?  All unsaved changes will be lost." ) ) ) {
+    if( s != 2 || ccb::legacy_frontends::menus::confirm_yn(
+            "main::exit_handler", _( "Really Quit?  All unsaved changes will be lost." ) ) ) {
         close_game( EXIT_SUCCESS );
     }
     inp_mngr.set_timeout( old_timeout );
-    ui_manager::redraw_invalidated();
-    catacurses::doupdate();
+    ccb::legacy_frontends::menus::refresh_frontend_invalidated_bridge();
 }
 
 struct arg_handler {
@@ -320,6 +331,7 @@ struct cli_opts {
     bool verifyexit = false;
     bool noverify = false;
     bool check_mods = false;
+    std::string mod_catalog;
     std::vector<std::string> opts;
     std::string world;
     bool disable_ascii_art = false;
@@ -331,25 +343,22 @@ struct cli_opts {
     bool client_mode = false;
     std::optional<int> host_players;
     std::string client_host;
-    uint16_t client_port = 8080;
+    std::uint16_t client_port = 8080;
     std::string client_name;
     std::string server_password;
+    std::string dev_bridge_bind;
+    std::string dev_bridge_info;
+    std::string dev_bridge_token;
 };
 
-cli_opts parse_commandline( int argc, const char **argv )
+void append_first_pass_core_arguments( cli_opts &result, std::vector<arg_handler> &out )
 {
-    cli_opts result;
-
     constexpr std::string_view section_default;
-    constexpr std::string_view section_map_sharing = "Map sharing";
-    constexpr std::string_view section_user_directory = "User directories";
-    constexpr std::string_view section_accessibility = "Accessibility";
-    const std::vector<arg_handler> first_pass_arguments = {{
+    const std::vector<arg_handler> core_args = {{
             {
                 "--seed", "<string of letters and or numbers>",
                 "Sets the random number generator's seed value",
-                section_default,
-                1,
+                section_default, 1,
                 [&result]( int, const char **params ) -> int {
                     const unsigned char *hash_input = reinterpret_cast<const unsigned char *>( params[0] );
                     result.seed = djb2_hash( hash_input );
@@ -357,20 +366,18 @@ cli_opts parse_commandline( int argc, const char **argv )
                 }
             },
             {
-                "--jsonverify", {},
-                "Checks the CDDA json files and exits",
-                section_default,
-                0,
+                "--jsonverify", {}, "Checks the CDDA json files and exits",
+                section_default, 0,
                 [&result]( int, const char ** ) -> int {
                     result.verifyexit = true;
+                    test_mode = true;
                     return 0;
                 }
             },
             {
                 "--check-mods", "[mod…]",
                 "Checks Mod data and, in Lua-enabled builds, top-level Lua scripts, then exits",
-                section_default,
-                1,
+                section_default, 1,
                 [&result]( int n, const char **params ) -> int {
                     result.check_mods = true;
                     test_mode = true;
@@ -382,10 +389,18 @@ cli_opts parse_commandline( int argc, const char **argv )
                 }
             },
             {
-                "--noverify", {},
-                "Skips JSON verification",
-                section_default,
-                0,
+                "--mod-catalog", "<path>",
+                "Writes discovered JSON and Lua Mod metadata to a file and exits",
+                section_default, 1,
+                [&result]( int, const char **params ) -> int {
+                    result.mod_catalog = params[0];
+                    test_mode = true;
+                    return 1;
+                }
+            },
+            {
+                "--noverify", {}, "Skips JSON verification",
+                section_default, 0,
                 [&result]( int, const char ** ) -> int {
                     result.noverify = true;
                     return 0;
@@ -394,8 +409,7 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--replay-record", "<path>",
                 "Record the input event stream to <path> for deterministic replay",
-                section_default,
-                1,
+                section_default, 1,
                 [&result]( int, const char **params ) -> int {
                     result.replay_record = params[0];
                     return 1;
@@ -404,8 +418,7 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--replay-play", "<path>",
                 "Replay a previously recorded input event stream from <path>",
-                section_default,
-                1,
+                section_default, 1,
                 [&result]( int, const char **params ) -> int {
                     result.replay_play = params[0];
                     return 1;
@@ -414,40 +427,71 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--replay-report", "<path>",
                 "Write replay completion and per-turn timings to a JSON file",
-                section_default,
-                1,
+                section_default, 1,
                 [&result]( int, const char **params ) -> int {
                     result.replay_report = params[0];
                     return 1;
                 }
             },
             {
-                "--world", "<name>",
-                "Load world",
-                section_default,
-                1,
+                "--world", "<name>", "Load world",
+                section_default, 1,
                 [&result]( int, const char **params ) -> int {
                     result.world = params[0];
                     return 1;
                 }
+            }
+        }
+    };
+    out.insert( out.end(), core_args.begin(), core_args.end() );
+}
+
+void append_first_pass_sharing_and_paths( cli_opts &result, std::vector<arg_handler> &out )
+{
+    constexpr std::string_view section_default;
+    constexpr std::string_view section_map_sharing = "Map sharing";
+    constexpr std::string_view section_user_directory = "User directories";
+    constexpr std::string_view section_accessibility = "Accessibility";
+    const std::vector<arg_handler> extra_args = {{
+            {
+                "--dev-bridge", "<host:port>",
+                "Start the loopback-only AI dev bridge RPC server on <host:port>",
+                section_default, 1,
+                [&result]( int, const char **params ) -> int {
+                    result.dev_bridge_bind = params[0];
+                    return 1;
+                }
             },
             {
-                "--basepath", "<path>",
-                "Base path for all game data subdirectories",
-                section_default,
-                1,
-                []( int, const char **params )
-                {
+                "--dev-bridge-info", "<path>",
+                "Write the active dev bridge host, port, token, and PID as JSON to <path>",
+                section_default, 1,
+                [&result]( int, const char **params ) -> int {
+                    result.dev_bridge_info = params[0];
+                    return 1;
+                }
+            },
+            {
+                "--dev-bridge-token", "<token>",
+                "Use an explicit auth token for --dev-bridge instead of generating one",
+                section_default, 1,
+                [&result]( int, const char **params ) -> int {
+                    result.dev_bridge_token = params[0];
+                    return 1;
+                }
+            },
+            {
+                "--basepath", "<path>", "Base path for all game data subdirectories",
+                section_default, 1,
+                []( int, const char **params ) {
                     PATH_INFO::init_base_path( params[0] );
                     PATH_INFO::set_standard_filenames();
                     return 1;
                 }
             },
             {
-                "--shared", {},
-                "Activates the map-sharing mode",
-                section_map_sharing,
-                0,
+                "--shared", {}, "Activates the map-sharing mode",
+                section_map_sharing, 0,
                 []( int, const char ** ) -> int {
                     MAP_SHARING::setSharing( true );
                     MAP_SHARING::setCompetitive( true );
@@ -458,8 +502,7 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--username", "<name>",
                 "Instructs map-sharing code to use this name for your character.",
-                section_map_sharing,
-                1,
+                section_map_sharing, 1,
                 []( int, const char **params ) -> int {
                     MAP_SHARING::setUsername( params[0] );
                     return 1;
@@ -469,8 +512,7 @@ cli_opts parse_commandline( int argc, const char **argv )
                 "--addadmin", "<username>",
                 "Instructs map-sharing code to use this name for your character and give you "
                 "access to the cheat functions.",
-                section_map_sharing,
-                1,
+                section_map_sharing, 1,
                 []( int, const char **params ) -> int {
                     MAP_SHARING::addAdmin( params[0] );
                     return 1;
@@ -479,8 +521,7 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--adddebugger", "<username>",
                 "Informs map-sharing code that you're running inside a debugger",
-                section_map_sharing,
-                1,
+                section_map_sharing, 1,
                 []( int, const char **params ) -> int {
                     MAP_SHARING::addDebugger( params[0] );
                     return 1;
@@ -489,8 +530,7 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--competitive", {},
                 "Instructs map-sharing code to disable access to the in-game cheat functions",
-                section_map_sharing,
-                0,
+                section_map_sharing, 0,
                 []( int, const char ** ) -> int {
                     MAP_SHARING::setCompetitive( true );
                     return 0;
@@ -500,8 +540,7 @@ cli_opts parse_commandline( int argc, const char **argv )
                 "--userdir", "<path>",
                 // NOLINTNEXTLINE(cata-text-style): the dot is not a period
                 "Base path for user-overrides to files from the ./data directory and named below",
-                section_user_directory,
-                1,
+                section_user_directory, 1,
                 []( int, const char **params ) -> int {
                     PATH_INFO::init_user_dir( params[0] );
                     PATH_INFO::set_standard_filenames();
@@ -511,8 +550,7 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--disable-ascii-art", {},
                 "Disable aesthetic ascii art in menus and descriptions.",
-                section_accessibility,
-                0,
+                section_accessibility, 0,
                 [&result]( int, const char ** ) -> int {
                     result.disable_ascii_art = true;
                     return 0;
@@ -520,15 +558,17 @@ cli_opts parse_commandline( int argc, const char **argv )
             }
         }
     };
+    out.insert( out.end(), extra_args.begin(), extra_args.end() );
+}
 
-    // The following arguments are dependent on one or more of the previous flags and are run
-    // in a second pass.
-    const std::vector<arg_handler> second_pass_arguments = {{
+std::vector<arg_handler> build_second_pass_dir_arguments()
+{
+    constexpr std::string_view section_map_sharing = "Map sharing";
+    constexpr std::string_view section_user_directory = "User directories";
+    return {{
             {
-                "--worldmenu", {},
-                "Enables the world menu in the map-sharing code",
-                section_map_sharing,
-                0,
+                "--worldmenu", {}, "Enables the world menu in the map-sharing code",
+                section_map_sharing, 0,
                 []( int, const char ** ) -> int {
                     MAP_SHARING::setWorldmenu( true );
                     return true;
@@ -537,38 +577,31 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--datadir", "<directory name>",
                 "Sub directory from which game data is loaded",
-                {},
-                1,
+                {}, 1,
                 []( int, const char **params ) -> int {
                     PATH_INFO::set_datadir( params[0] );
                     return 1;
                 }
             },
             {
-                "--savedir", "<directory name>",
-                "Subdirectory for game saves",
-                section_user_directory,
-                1,
+                "--savedir", "<directory name>", "Subdirectory for game saves",
+                section_user_directory, 1,
                 []( int, const char **params ) -> int {
                     PATH_INFO::set_savedir( params[0] );
                     return 1;
                 }
             },
             {
-                "--configdir", "<directory name>",
-                "Subdirectory for game configuration",
-                section_user_directory,
-                1,
+                "--configdir", "<directory name>", "Subdirectory for game configuration",
+                section_user_directory, 1,
                 []( int, const char **params ) -> int {
                     PATH_INFO::set_config_dir( params[0] );
                     return 1;
                 }
             },
             {
-                "--memorialdir", "<directory name>",
-                "Subdirectory for memorials",
-                section_user_directory,
-                1,
+                "--memorialdir", "<directory name>", "Subdirectory for memorials",
+                section_user_directory, 1,
                 []( int, const char **params ) -> int {
                     PATH_INFO::set_memorialdir( params[0] );
                     return 1;
@@ -577,8 +610,7 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--optionfile", "<filename>",
                 "Name of the options file within the configdir",
-                section_user_directory,
-                1,
+                section_user_directory, 1,
                 []( int, const char **params ) -> int {
                     PATH_INFO::set_options( params[0] );
                     return 1;
@@ -587,8 +619,7 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--keymapfile", "<filename>",
                 "Name of the keymap file within the configdir",
-                section_user_directory,
-                1,
+                section_user_directory, 1,
                 []( int, const char **params ) -> int {
                     PATH_INFO::set_keymap( params[0] );
                     return 1;
@@ -597,8 +628,7 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--autopickupfile", "<filename>",
                 "Name of the autopickup options file within the configdir",
-                {},
-                1,
+                {}, 1,
                 []( int, const char **params ) -> int {
                     PATH_INFO::set_autopickup( params[0] );
                     return 1;
@@ -607,28 +637,31 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--motdfile", "<filename>",
                 "Name of the message of the day file within the motd directory",
-                {},
-                1,
+                {}, 1,
                 []( int, const char **params ) -> int {
                     PATH_INFO::set_motd( params[0] );
                     return 1;
                 }
-            },
+            }
+        }
+    };
+}
+
+void append_second_pass_mp_arguments( cli_opts &result, std::vector<arg_handler> &out )
+{
+    constexpr std::string_view section_default;
+    const std::vector<arg_handler> mp_args = {{
             {
-                "--server", {},
-                "Run as dedicated headless multiplayer server",
-                section_default,
-                0,
+                "--server", {}, "Run as dedicated headless multiplayer server",
+                section_default, 0,
                 [&result]( int, const char ** ) -> int {
                     result.server_mode = true;
                     return 0;
                 }
             },
             {
-                "--host", {},
-                "Host a multiplayer session (listen server)",
-                section_default,
-                0,
+                "--host", {}, "Host a multiplayer session (listen server)",
+                section_default, 0,
                 [&result]( int, const char ** ) -> int {
                     result.host_mode = true;
                     return 0;
@@ -637,8 +670,7 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--host-players", "<count>",
                 "Listen-server capacity including the host (2–32, default 4)",
-                section_default,
-                1,
+                section_default, 1,
                 [&result]( int, const char **params ) -> int {
                     const char *const end = params[0] + std::strlen( params[0] );
                     int players = 0;
@@ -655,28 +687,23 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--port", "<port>",
                 "UDP port for multiplayer server (default 8080)",
-                section_default,
-                1,
+                section_default, 1,
                 [&result]( int, const char **params ) -> int {
                     result.client_port = static_cast<uint16_t>( std::stoi( params[0] ) );
                     return 1;
                 }
             },
             {
-                "--password", "<string>",
-                "Password for multiplayer server",
-                section_default,
-                1,
+                "--password", "<string>", "Password for multiplayer server",
+                section_default, 1,
                 [&result]( int, const char **params ) -> int {
                     result.server_password = params[0];
                     return 1;
                 }
             },
             {
-                "--client", "<host:port>",
-                "Connect to multiplayer server as client",
-                section_default,
-                1,
+                "--client", "<host:port>", "Connect to multiplayer server as client",
+                section_default, 1,
                 [&result]( int, const char **params ) -> int {
                     result.client_mode = true;
                     const std::string arg = params[0];
@@ -691,9 +718,24 @@ cli_opts parse_commandline( int argc, const char **argv )
                     }
                     return 1;
                 }
-            },
+            }
         }
     };
+    out.insert( out.end(), mp_args.begin(), mp_args.end() );
+}
+
+cli_opts parse_commandline( int argc, const char **argv )
+{
+    cli_opts result;
+
+    std::vector<arg_handler> first_pass_arguments;
+    append_first_pass_core_arguments( result, first_pass_arguments );
+    append_first_pass_sharing_and_paths( result, first_pass_arguments );
+
+    // The following arguments are dependent on one or more of the previous flags and are run
+    // in a second pass.
+    std::vector<arg_handler> second_pass_arguments = build_second_pass_dir_arguments();
+    append_second_pass_mp_arguments( result, second_pass_arguments );
 
     if( std::count( argv, argv + argc, std::string( "--help" ) ) ) {
         printHelpMessage( first_pass_arguments, second_pass_arguments );
@@ -732,7 +774,9 @@ bool assure_essential_dirs_exist()
     };
     for( const std::string &path : essential_paths ) {
         if( !assure_dir_exist( path ) ) {
-            popup( _( "Unable to make directory \"%s\".  Check permissions." ), path );
+            ccb::legacy_frontends::menus::notify_popup(
+                "main::make_dir_failed",
+                string_format( _( "Unable to make directory \"%s\".  Check permissions." ), path ) );
             return false;
         }
     }
@@ -788,6 +832,9 @@ namespace
 void initialize_runtime()
 {
     cata::init_allocator();
+#if defined(TILES) || defined(SDL_SOUND)
+    cata::init_sdl_allocator();
+#endif
 
     ordered_static_globals();
     init_crash_handlers();
@@ -939,7 +986,7 @@ bool initialize_interface( const cli_opts &cli )
             // set minimum FULL_SCREEN sizes
             FULL_SCREEN_WIDTH = EVEN_MINIMUM_TERM_WIDTH;
             FULL_SCREEN_HEIGHT = EVEN_MINIMUM_TERM_HEIGHT;
-            catacurses::init_interface();
+            ccb::legacy_frontends::menus::init_curses_interface_bridge();
         } catch( const std::exception &err ) {
             // can't use any curses function as it has not been initialized
             std::cerr << "Error while initializing the interface: " << err.what() << std::endl;
@@ -956,9 +1003,14 @@ bool initialize_interface( const cli_opts &cli )
 
 void load_static_game_data( const cli_opts &cli )
 {
-    // First load and initialize everything that does not
-    // depend on the mods.
+    // First load and initialize everything that will not depend on any mods.
     try {
+#if defined(TILES)
+        if( cli.verifyexit ) {
+            get_options().init();
+            get_options().load();
+        }
+#endif
         g->load_static_data();
         if( cli.verifyexit ) {
             exit_handler( 0 );
@@ -979,13 +1031,7 @@ void load_static_game_data( const cli_opts &cli )
 
 void initialize_imgui()
 {
-    // Load the colors of ImGui to match the colors set by the user.
-    cataimgui::init_colors();
-
-    // set decimal point for float input widgets
-    // uses system locale, because that's what imgui uses to parse and display floats
-    ImGui::GetPlatformIO().Platform_LocaleDecimalPoint =
-        static_cast<unsigned char>( *localeconv()->decimal_point );
+    ccb::legacy_frontends::menus::initialize_imgui_frontend_bridge();
 }
 
 void apply_runtime_cli_overrides( const cli_opts &cli )
@@ -1004,11 +1050,12 @@ void apply_runtime_cli_overrides( const cli_opts &cli )
 void configure_curses_cursor()
 {
 #if defined(DEBUG_CURSES_CURSOR)
-    catacurses::curs_set( 2 );
+    ccb::legacy_frontends::menus::set_curses_cursor_visibility_bridge( 2 );
 #else
     // I have no clue what this comment is on about
     // Any value works well enough for debugging at least
-    catacurses::curs_set( 0 ); // Invisible cursor here, because MAPBUFFER.load() is crash-prone
+    // Invisible cursor here, because MAPBUFFER.load() is crash-prone
+    ccb::legacy_frontends::menus::set_curses_cursor_visibility_bridge( 0 );
 #endif
 }
 
@@ -1026,14 +1073,14 @@ void install_signal_handlers()
 void select_initial_language()
 {
 #if defined(LOCALIZE)
-    if( get_option<std::string>( "USE_LANG" ).empty() && !SystemLocale::Language().has_value() ) {
+    if( get_option<std::string>( "USE_LANG" ).empty() &&
+        !SystemLocale::Language( &get_options() ).has_value() ) {
 #if defined(TILES)
         display_buffer_draw_scope draw_scope;
         if( !display_buffer_scope_is_invalid() ) {
 #endif
-            imclient->new_frame(); // we have to prime the pump, because of reasons
-            imclient->end_frame();
-            const std::string lang = select_language();
+            ccb::legacy_frontends::menus::prime_imgui_frame_bridge();
+            const std::string lang = select_language( get_options() );
             get_options().get_option( "USE_LANG" ).setValue( lang );
             set_language_from_options();
 #if defined(TILES)
@@ -1059,8 +1106,9 @@ struct replay_run_result {
 
 void run_replay_turns( replay_run_result &result )
 {
+    ccb::sim::WorldRuntime &rt = g->runtime();
     result.started = true;
-    result.start_turn = to_turn<int>( calendar::turn );
+    result.start_turn = to_turn<int>( calendar::now( rt ) );
     const tripoint_abs_ms initial = get_avatar().pos_abs();
     result.initial_position = {{ initial.x(), initial.y(), initial.z() }};
     result.initial_monsters = get_creature_tracker().size();
@@ -1072,12 +1120,12 @@ void run_replay_turns( replay_run_result &result )
         const bool ended = g->do_turn();
         const long long elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(
                                       std::chrono::steady_clock::now() - started ).count();
-        result.end_turn = to_turn<int>( calendar::turn );
+        result.end_turn = to_turn<int>( calendar::now( rt ) );
         const tripoint_abs_ms position = get_avatar().pos_abs();
         result.final_position = {{ position.x(), position.y(), position.z() }};
         if( ended ) {
             result.completion_wall_ns = elapsed;
-            result.quit_saved = g->uquit == QUIT_SAVED;
+            result.quit_saved = rt.sim_world()->uquit == QUIT_SAVED;
             return;
         }
         result.final_monsters = get_creature_tracker().size();
@@ -1136,7 +1184,8 @@ void run_game_loop( cli_opts &cli, replay_run_result &replay_result )
             break;
         }
 
-        shared_ptr_fast<ui_adaptor> ui = g->create_or_get_main_ui_adaptor();
+        ccb::legacy_frontends::menus::scoped_main_ui_bridge ui;
+        dev_bridge::scoped_in_world bridge_world_guard( g != nullptr ? &g->runtime() : nullptr );
         get_event_bus().send<event_type::game_begin>( getVersionString() );
         if( input_replay::is_replaying() ) {
             run_replay_turns( replay_result );
@@ -1175,6 +1224,7 @@ int main( int argc, const char *argv[] )
 #endif
 
     initialize_runtime();
+    ccb::legacy_frontends::menus::register_legacy_runtime_bridge();
 
 #if defined(EMSCRIPTEN)
     mount_idbfs();
@@ -1195,15 +1245,35 @@ int main( int argc, const char *argv[] )
 #if defined(HEADLESS)
     // This backend has no interactive input device. Reject unsupported launches
     // before opening a menu or creating an empty recording that cannot finish.
-    if( cli.replay_play.empty() && !cli.verifyexit && !cli.check_mods ) {
-        std::cerr << "HEADLESS requires --replay-play, --jsonverify or --check-mods\n";
+    if( cli.replay_play.empty() && !cli.verifyexit && !cli.check_mods && cli.mod_catalog.empty() &&
+        cli.dev_bridge_bind.empty() ) {
+        std::cerr <<
+        "HEADLESS requires --replay-play, --jsonverify, --check-mods, --mod-catalog or --dev-bridge\n";
         return EXIT_FAILURE;
     }
 #endif
 
+    if( !cli.server_mode ) {
+        ccb::legacy_frontends::menus::register_legacy_prompt_ports();
+    }
+
     validate_directories();
     initialize_debugging();
     initialize_locale();
+    if( !cli.mod_catalog.empty() ) {
+        try {
+            const mod_manager catalog;
+            write_to_file( cli.mod_catalog, [&catalog]( std::ostream & output ) {
+                JsonOut json( output );
+                catalog.write_catalog( json );
+                output << '\n';
+            } );
+        } catch( const std::exception &err ) {
+            std::cerr << err.what() << '\n';
+            return EXIT_FAILURE;
+        }
+        return debug_has_error_been_observed() ? EXIT_FAILURE : EXIT_SUCCESS;
+    }
     log_sdl_versions();
 
     if( !initialize_interface( cli ) ) {
@@ -1258,7 +1328,42 @@ int main( int argc, const char *argv[] )
 
     game_ui::init_ui();
 
-    g = std::make_unique<game>();
+    if( !cli.dev_bridge_bind.empty() ) {
+        dev_bridge::config cfg;
+        const size_t colon = cli.dev_bridge_bind.rfind( ':' );
+        if( colon != std::string::npos ) {
+            cfg.bind_host = cli.dev_bridge_bind.substr( 0, colon );
+            const std::string port_str = cli.dev_bridge_bind.substr( colon + 1 );
+            try {
+                const int parsed_port = std::stoi( port_str );
+                if( parsed_port < 0 || parsed_port > 65535 ) {
+                    std::cerr << "Invalid --dev-bridge port: " << port_str << '\n';
+                    close_game( EXIT_FAILURE );
+                }
+                cfg.bind_port = static_cast<std::uint16_t>( parsed_port );
+            } catch( const std::exception & ) {
+                std::cerr << "Invalid --dev-bridge port: " << port_str << '\n';
+                close_game( EXIT_FAILURE );
+            }
+        } else {
+            cfg.bind_host = cli.dev_bridge_bind;
+        }
+        cfg.info_path = cli.dev_bridge_info;
+        cfg.token = cli.dev_bridge_token;
+        std::string bridge_err;
+        if( !dev_bridge::start( cfg, bridge_err ) ) {
+            std::cerr << bridge_err << '\n';
+            close_game( EXIT_FAILURE );
+        }
+    }
+
+    DynamicDataLoader::get_instance().bind_options( &get_options() );
+    world_generator = std::make_unique<worldfactory>();
+    world_generator->bind_options( &get_options() );
+    std::unique_ptr<game> initial_game = std::make_unique<game>( &MAPBUFFER, &overmap_buffer,
+                                         world_generator.get(), &get_zone_manager(), &get_options() );
+    bind_legacy_world_clock( initial_game->runtime() );
+    g = std::move( initial_game );
 
     // Multiplayer mode setup
 #ifdef MP_ENABLED

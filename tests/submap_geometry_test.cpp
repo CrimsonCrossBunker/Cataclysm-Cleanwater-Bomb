@@ -9,9 +9,9 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "json.h"
-#include "submap.h"
-#include "type_id.h"
+#include "domains/systems/json.h"
+#include "domains/map/submap.h"
+#include "domains/systems/type_id.h"
 
 TEST_CASE( "submap_geometry_identity_tracks_moves_replacement_and_address_reuse",
            "[submap][submap_geometry]" )

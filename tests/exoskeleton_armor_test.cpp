@@ -4,8 +4,9 @@
 
 #include "cata_catch.h"
 #include "item.h"
-#include "subbodypart.h"
-#include "type_id.h"
+#include "domains/character/subbodypart.h"
+#include "domains/systems/type_id.h"
+#include "domains/items/item_armor_ops.h"
 
 TEST_CASE( "exoskeleton_reinforcement_preserves_plate_protection",
            "[item][armor][exoskeleton_reinforcement]" )
@@ -15,7 +16,7 @@ TEST_CASE( "exoskeleton_reinforcement_preserves_plate_protection",
     const std::string id = "combat_exoskeleton_armor_" + part + "_" + weight;
     const item original{ itype_id( id ) };
     const item reinforced{ itype_id( id + "_reinforced" ) };
-    const std::vector<sub_bodypart_id> covered = original.get_covered_sub_body_parts();
+    const std::vector<sub_bodypart_id> covered = ccb::domains::items::get_covered_sub_body_parts( original );
     REQUIRE_FALSE( covered.empty() );
 
     bool improved_protection = false;
@@ -27,8 +28,8 @@ TEST_CASE( "exoskeleton_reinforcement_preserves_plate_protection",
             // Adding chainmail must not reduce the protection of the original plate.
             for( int roll = 0; roll <= 100; ++roll ) {
                 CAPTURE( id, bp, damage, roll );
-                const float before = original.resist( damage_type_id( damage ), false, bp, roll );
-                const float after = reinforced.resist( damage_type_id( damage ), false, bp, roll );
+                const float before = ccb::domains::items::resist( original,  damage_type_id( damage ), false, bp, roll );
+                const float after = ccb::domains::items::resist( reinforced,  damage_type_id( damage ), false, bp, roll );
                 CHECK( after >= before );
                 improved_protection |= after > before;
             }

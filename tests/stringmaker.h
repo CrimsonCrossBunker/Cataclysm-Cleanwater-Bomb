@@ -5,8 +5,8 @@
 #include <string>
 
 #include "cata_catch.h"
-#include "cuboid_rectangle.h"
-#include "string_formatter.h"
+#include "domains/map/cuboid_rectangle.h"
+#include "domains/systems/string_formatter.h"
 
 template <typename T> class int_id;
 template <typename T> class string_id;

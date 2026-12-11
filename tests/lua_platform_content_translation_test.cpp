@@ -1,13 +1,13 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include "lua_platform_test_support.h"
-#include "itype.h"
-#include "iuse.h"
-#include "skill.h"
-#include "scenario.h"
-#include "start_location.h"
-#include "generic_factory.h"
-#include "lua_platform_content.h"
-#include "translation.h"
+#include "domains/items/itype.h"
+#include "domains/iuse/iuse.h"
+#include "domains/character/skill.h"
+#include "domains/systems/scenario.h"
+#include "domains/worldgen/start_location.h"
+#include "domains/systems/generic_factory.h"
+#include "scripting/lua_platform/lua_platform_content.h"
+#include "domains/systems/translation.h"
 
 static const itype_id itype_lua_text_default_use_label( "lua_text_default_use_label" );
 static const itype_id itype_lua_text_literal_child( "lua_text_literal_child" );

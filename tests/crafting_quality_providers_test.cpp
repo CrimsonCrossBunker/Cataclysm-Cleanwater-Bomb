@@ -1,5 +1,23 @@
-#include <enums.h>
-#include <translation.h>
+#include "domains/character/bionics.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/crafting/quality_providers.h"
+#include "domains/crafting/requirements.h"
+#include "domains/items/itype.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/mapdata.h"
+#include "domains/map/point.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/localized_comparator.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
+
 #include <algorithm>
 #include <functional>
 #include <map>
@@ -9,26 +27,13 @@
 #include <vector>
 
 #include "avatar.h"
-#include "bionics.h"
 #include "cata_catch.h"
-#include "cata_utility.h"
-#include "coordinates.h"
-#include "crafting_gui.h"
-#include "input_context.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "item.h"
-#include "itype.h"
-#include "localized_comparator.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "mapdata.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/input/input_context.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "requirements.h"
-#include "string_formatter.h"
-#include "type_id.h"
-#include "units.h"
-#include "veh_type.h"
-#include "vehicle.h"
 
 static const bionic_id test_bio_reserve_two_pseudo( "test_bio_reserve_two_pseudo" );
 
@@ -86,13 +91,15 @@ static void add_rig( map &here, const tripoint_bub_ms &pos, bool appliance )
     vehicle *veh = here.add_vehicle( vehicle_prototype_none, pos, 0_degrees, 0,
                                      veh_spawn_status::UNDAMAGED );
     REQUIRE( veh != nullptr );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_frame ) != -1 );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_test_vp_reserve_qual ) != -1 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *veh, here, point_rel_ms::zero,
+             vpart_frame ) != -1 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *veh, here, point_rel_ms::zero,
+             vpart_test_vp_reserve_qual ) != -1 );
     if( appliance ) {
         veh->add_tag( "APPLIANCE" );
     }
     veh->refresh();
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here, veh );
 }
 
 TEST_CASE( "quality_providers_separate_nearby_tools_from_other_items",

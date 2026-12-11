@@ -1,48 +1,49 @@
 // Preserve the established numbered domain test filenames.
 // NOLINTBEGIN(cata-test-filename)
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-#include <avatar.h>
-#include <basecamp.h>
-#include <calendar.h>
-#include <cata_scope_helpers.h>
-#include <character_id.h>
-#include <coordinates.h>
-#include <creature_tracker.h>
-#include <enums.h>
-#include <inventory.h>
-#include <item.h>
-#include <item_location.h>
-#include <item_uid.h>
-#include <lua_platform_handle.h>
-#include <lua_platform_runtime.h>
-#include <map.h>
-#include <memory_fast.h>
-#include <monster.h>
-#include <monster_uid.h>
-#include <pimpl.h>
-#include <point.h>
-#include <type_id.h>
-#include <units.h>
-#include <vehicle.h>
-#include <vehicle_uid.h>
-#include <vpart_position.h>
+#include "domains/systems/messages.h"
+#include "domains/systems/debug.h"
 #include <algorithm>
-#include <cstddef>
 #include <cstdint>
+#include <stdexcept>
+#include <string>
+#include "legacy_frontends/avatar.h"
+#include "domains/camp/basecamp.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/systems/enums.h"
+#include "domains/items/inventory.h"
+#include <item.h>
+#include "domains/items/item_location.h"
+#include "domains/items/item_uid.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "domains/map/map.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/monster_uid.h"
+#include "domains/character/pimpl.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_uid.h"
+#include "domains/vehicles/vpart_position.h"
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <optional>
-#include <stdexcept>
-#include <string>
 #include <utility>
 #include <vector>
-
 #include "cata_catch.h"
-#include "debug.h"
-#include "lua_platform_sol.h"
-#include "map_helpers.h"
-#include "messages.h"
+#include "game.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map_helpers.h"
 #include "player_helpers.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 
 namespace cata::lua_platform
 {
@@ -169,7 +170,7 @@ TEST_CASE( "lua_platform_persistent_task_item_actor_payload_uses_live_handle_onl
     const std::size_t world_generation =
         cata::lua_platform::runtime_world_generation();
 
-    item &avatar_inventory_item = get_avatar().inv->add_item(
+    item &avatar_inventory_item = get_avatar().inventory_state().inv->add_item(
                                       item( itype_rock, calendar::turn_zero ),
                                       false, false, false );
     item_location avatar_item_location( get_avatar(), &avatar_inventory_item );
@@ -190,7 +191,7 @@ TEST_CASE( "lua_platform_persistent_task_item_actor_payload_uses_live_handle_onl
 
     sol::table persistent_payload = lua.create_table();
     persistent_payload["marker"] = 42;
-    basecamp wrong_actor( "Wrong task actor", tripoint_abs_omt{ 0, 0, 0 } );
+    basecamp wrong_actor( "Wrong task actor", tripoint_abs_omt{ 0, 0, 0 }, &g->runtime() );
     const cata::lua_platform::game_handle wrong_actor_handle =
         cata::lua_platform::game_handle::from_camp(
             wrong_actor, {},
@@ -287,7 +288,7 @@ TEST_CASE( "lua_platform_persistent_task_monster_actor_reacquires_persistent_ide
 
     const tripoint_bub_ms monster_position( 5, 5, get_avatar().pos_bub().z() );
     const shared_ptr_fast<monster> actor_monster =
-        make_shared_fast<monster>( mon_zombie, monster_position );
+        make_shared_fast<monster>( get_map(), mon_zombie, monster_position );
     REQUIRE( get_creature_tracker().add( actor_monster ) );
     on_out_of_scope monster_cleanup( [&actor_monster]() {
         if( actor_monster &&
@@ -390,7 +391,7 @@ TEST_CASE( "lua_platform_persistent_task_participants_snapshot_and_dispatch_exac
 
     const tripoint_bub_ms monster_position( 5, 5, get_avatar().pos_bub().z() );
     const shared_ptr_fast<monster> actor_monster =
-        make_shared_fast<monster>( mon_zombie, monster_position );
+        make_shared_fast<monster>( get_map(), mon_zombie, monster_position );
     REQUIRE( get_creature_tracker().add( actor_monster ) );
     on_out_of_scope monster_cleanup( [&actor_monster]() {
         if( actor_monster &&

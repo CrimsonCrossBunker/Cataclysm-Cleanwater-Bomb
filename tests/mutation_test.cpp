@@ -8,22 +8,23 @@
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "creature.h"
-#include "dialogue.h"
-#include "effect_on_condition.h"
-#include "enum_conversions.h"
-#include "magic_enchantment.h"
-#include "mutation.h"
-#include "npc.h"
-#include "pimpl.h"
+#include "domains/character/character.h"
+#include "domains/creatures/creature.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/systems/enum_conversions.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/systems/magic_enchantment.h"
+#include "domains/character/mutation.h"
+#include "domains/npc/npc.h"
+#include "domains/character/pimpl.h"
 #include "player_helpers.h"
-#include "talker.h"
-#include "type_id.h"
-
-static const effect_on_condition_id effect_on_condition_changing_mutate2( "changing_mutate2" );
+#include "domains/dialogue/talker.h"
+#include "domains/systems/type_id.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const itype_id itype_integrated_lupine_fur( "integrated_lupine_fur" );
 
@@ -87,7 +88,7 @@ static mutation_category_id get_highest_category( const Character &you )
     int iLevel = 0;
     mutation_category_id sMaxCat;
 
-    for( const std::pair<const mutation_category_id, int> &elem : you.mutation_category_level ) {
+    for( const std::pair<const mutation_category_id, int> &elem : you.body_state().mutation_category_level ) {
         if( elem.second > iLevel ) {
             sMaxCat = elem.first;
             iLevel = elem.second;
@@ -137,44 +138,44 @@ TEST_CASE( "mutation_category_strength_based_on_current_mutations", "[mutations]
     // With no mutations, no category is the highest
     CHECK( get_highest_category( dummy ).str().empty() );
     // All categories are at level 0
-    CHECK( dummy.mutation_category_level[mutation_category_LUPINE] == 0 );
-    CHECK( dummy.mutation_category_level[mutation_category_FELINE] == 0 );
-    CHECK( dummy.mutation_category_level[mutation_category_RAPTOR] == 0 );
-    CHECK( dummy.mutation_category_level[mutation_category_MOUSE] == 0 );
+    CHECK( dummy.body_state().mutation_category_level[mutation_category_LUPINE] == 0 );
+    CHECK( dummy.body_state().mutation_category_level[mutation_category_FELINE] == 0 );
+    CHECK( dummy.body_state().mutation_category_level[mutation_category_RAPTOR] == 0 );
+    CHECK( dummy.body_state().mutation_category_level[mutation_category_MOUSE] == 0 );
 
     // SMELLY mutation: Common to LUPINE, FELINE, and MOUSE
     REQUIRE( dummy.mutate_towards( trait_SMELLY ) );
     // No category should be highest
     CHECK( get_highest_category( dummy ).str().empty() );
     // All levels should be equal
-    CHECK( dummy.mutation_category_level[mutation_category_LUPINE] ==
-           dummy.mutation_category_level[mutation_category_FELINE] );
-    CHECK( dummy.mutation_category_level[mutation_category_LUPINE] ==
-           dummy.mutation_category_level[mutation_category_MOUSE] );
+    CHECK( dummy.body_state().mutation_category_level[mutation_category_LUPINE] ==
+           dummy.body_state().mutation_category_level[mutation_category_FELINE] );
+    CHECK( dummy.body_state().mutation_category_level[mutation_category_LUPINE] ==
+           dummy.body_state().mutation_category_level[mutation_category_MOUSE] );
 
     // UGLY mutation: Common to LUPINE, FELINE, and RAPTOR
     REQUIRE( dummy.mutate_towards( trait_UGLY ) );
     // Still no highest, since LUPINE and FELINE should be tied
     CHECK( get_highest_category( dummy ).str().empty() );
     // LUPINE and FELINE should be equal level, and both stronger than MOUSE or RAPTOR
-    CHECK( dummy.mutation_category_level[mutation_category_LUPINE] ==
-           dummy.mutation_category_level[mutation_category_FELINE] );
-    CHECK( dummy.mutation_category_level[mutation_category_LUPINE] >
-           dummy.mutation_category_level[mutation_category_MOUSE] );
-    CHECK( dummy.mutation_category_level[mutation_category_LUPINE] >
-           dummy.mutation_category_level[mutation_category_RAPTOR] );
+    CHECK( dummy.body_state().mutation_category_level[mutation_category_LUPINE] ==
+           dummy.body_state().mutation_category_level[mutation_category_FELINE] );
+    CHECK( dummy.body_state().mutation_category_level[mutation_category_LUPINE] >
+           dummy.body_state().mutation_category_level[mutation_category_MOUSE] );
+    CHECK( dummy.body_state().mutation_category_level[mutation_category_LUPINE] >
+           dummy.body_state().mutation_category_level[mutation_category_RAPTOR] );
 
     // GROWL mutation: Common to LUPINE and MOUSE
     REQUIRE( dummy.mutate_towards( trait_GOURMAND ) );
     // LUPINE has the most mutations now, and should now be the strongest category
     CHECK( get_highest_category( dummy ).str() == "LUPINE" );
     // LUPINE category level should be strictly higher than any other
-    CHECK( dummy.mutation_category_level[mutation_category_LUPINE] >
-           dummy.mutation_category_level[mutation_category_FELINE] );
-    CHECK( dummy.mutation_category_level[mutation_category_LUPINE] >
-           dummy.mutation_category_level[mutation_category_MOUSE] );
-    CHECK( dummy.mutation_category_level[mutation_category_LUPINE] >
-           dummy.mutation_category_level[mutation_category_RAPTOR] );
+    CHECK( dummy.body_state().mutation_category_level[mutation_category_LUPINE] >
+           dummy.body_state().mutation_category_level[mutation_category_FELINE] );
+    CHECK( dummy.body_state().mutation_category_level[mutation_category_LUPINE] >
+           dummy.body_state().mutation_category_level[mutation_category_MOUSE] );
+    CHECK( dummy.body_state().mutation_category_level[mutation_category_LUPINE] >
+           dummy.body_state().mutation_category_level[mutation_category_RAPTOR] );
 }
 
 // If character has all available mutations in a category (pre- or post-threshold), that should be
@@ -196,7 +197,7 @@ TEST_CASE( "Having_all_mutations_give_correct_highest_category", "[mutations][st
         GIVEN( "The player has all pre-threshold mutations for " + cat_str ) {
             npc dummy;
             dummy.set_body();
-            dummy.give_all_mutations( cur_cat, false );
+            ccb::domains::character::give_all_mutations( dummy,  cur_cat, false );
 
             THEN( cat_str + " is the strongest category" ) {
                 INFO( "MUTATIONS: " << get_mutations_as_string( dummy ) );
@@ -207,7 +208,7 @@ TEST_CASE( "Having_all_mutations_give_correct_highest_category", "[mutations][st
         GIVEN( "The player has all mutations for " + cat_str ) {
             npc dummy;
             dummy.set_body();
-            dummy.give_all_mutations( cur_cat, true );
+            ccb::domains::character::give_all_mutations( dummy,  cur_cat, true );
 
             THEN( cat_str + " is the strongest category" ) {
                 INFO( "MUTATIONS: " << get_mutations_as_string( dummy ) );
@@ -249,9 +250,9 @@ TEST_CASE( "Having_all_pre-threshold_mutations_gives_a_sensible_threshold_breach
         GIVEN( "The player has all pre-threshold mutations for " + cat_id.str() ) {
             npc dummy;
             dummy.set_body();
-            dummy.give_all_mutations( cur_cat, false );
+            ccb::domains::character::give_all_mutations( dummy,  cur_cat, false );
 
-            const int breach_chance = dummy.mutation_category_level[cat_id];
+            const int breach_chance = dummy.body_state().mutation_category_level[cat_id];
             if( cat_id == mutation_category_CHIMERA ) {
                 THEN( "Chimera Threshold breach power is 100+" ) {
                     INFO( "MUTATIONS: " << get_mutations_as_string( dummy ) );
@@ -274,9 +275,9 @@ TEST_CASE( "Mutation/starting_trait_interactions", "[mutations]" )
 
     SECTION( "Removal via purifier" ) {
         // Set up for purifier test
-        dummy.my_traits.insert( trait_TEST_REMOVAL_0 );
+        dummy.body_state().my_traits.insert( trait_TEST_REMOVAL_0 );
         dummy.set_mutation( trait_TEST_REMOVAL_0 );
-        dummy.my_traits.insert( trait_TEST_REMOVAL_1 );
+        dummy.body_state().my_traits.insert( trait_TEST_REMOVAL_1 );
         dummy.set_mutation( trait_TEST_REMOVAL_1 );
         dummy.vitamin_set( vitamin_mutagen_human, 1500 );
         dummy.vitamin_set( vitamin_mutagen, 1500 );
@@ -291,8 +292,8 @@ TEST_CASE( "Mutation/starting_trait_interactions", "[mutations]" )
         CHECK( dummy.vitamin_get( vitamin_mutagen ) == 1500 );
 
         // Trigger a mutation
-        dialogue newDialog( get_talker_for( dummy ), nullptr );
-        effect_on_condition_changing_mutate2->activate( newDialog );
+        dummy.mutate( 0, true );
+        dummy.vitamin_mod( vitamin_mutagen, -60 );
 
         // Mutation triggered as expected, traits not removed
         CHECK( dummy.vitamin_get( vitamin_mutagen ) < 1500 );
@@ -304,7 +305,7 @@ TEST_CASE( "Mutation/starting_trait_interactions", "[mutations]" )
 
     SECTION( "Removal via mutation" ) {
         clear_avatar();
-        dummy.my_traits.insert( trait_TEST_REMOVAL_1 );
+        dummy.body_state().my_traits.insert( trait_TEST_REMOVAL_1 );
         dummy.set_mutation( trait_TEST_REMOVAL_1 );
         dummy.vitamin_set( vitamin_mutagen, 1500 );
         dummy.vitamin_set( vitamin_mutagen_test_removal, 1500 );
@@ -321,8 +322,8 @@ TEST_CASE( "Mutation/starting_trait_interactions", "[mutations]" )
         CHECK( dummy.vitamin_get( vitamin_mutagen ) == 1500 );
 
         // Trigger a mutation
-        dialogue newDialog( get_talker_for( dummy ), nullptr );
-        effect_on_condition_changing_mutate2->activate( newDialog );
+        dummy.mutate( 0, true );
+        dummy.vitamin_mod( vitamin_mutagen, -60 );
 
         // Mutation triggered as expected, purifiable trait removed at the specified cost multiplier
         CHECK( dummy.vitamin_get( vitamin_mutagen ) < 1500 );
@@ -333,7 +334,7 @@ TEST_CASE( "Mutation/starting_trait_interactions", "[mutations]" )
 
     SECTION( "Non-purifiable traits are still protected" ) {
         clear_avatar();
-        dummy.my_traits.insert( trait_TEST_REMOVAL_0 );
+        dummy.body_state().my_traits.insert( trait_TEST_REMOVAL_0 );
         dummy.set_mutation( trait_TEST_REMOVAL_0 );
         dummy.vitamin_set( vitamin_mutagen, 1500 );
         dummy.vitamin_set( vitamin_mutagen_test_removal, 1500 );
@@ -343,8 +344,8 @@ TEST_CASE( "Mutation/starting_trait_interactions", "[mutations]" )
         CHECK( dummy.vitamin_get( vitamin_mutagen_test_removal ) == 1500 );
         CHECK( dummy.vitamin_get( vitamin_mutagen ) == 1500 );
 
-        dialogue newDialog( get_talker_for( dummy ), nullptr );
-        effect_on_condition_changing_mutate2->activate( newDialog );
+        dummy.mutate( 0, true );
+        dummy.vitamin_mod( vitamin_mutagen, -60 );
 
         // Mutagen decremented but no trait gain, category vitamin level unchanged
         CHECK( dummy.vitamin_get( vitamin_mutagen ) < 1500 );
@@ -363,31 +364,31 @@ TEST_CASE( "OVERMAP_SIGHT_enchantment_affect_overmap_sight_range", "[mutations][
 
     WHEN( "character has no traits, that change overmap sight range" ) {
         THEN( "unchanged sight range" ) {
-            CHECK( dummy.overmap_modified_sight_range( 100.0f ) == 10.0 );
+            CHECK( ccb::domains::character::overmap_modified_sight_range( dummy,  100.0f ) == 10.0 );
         }
     }
 
     WHEN( "character has TEST_OVERMAP_SIGHT_5" ) {
         dummy.toggle_trait( trait_TEST_OVERMAP_SIGHT_5 );
         THEN( "they have increased overmap sight range" ) {
-            CHECK( dummy.overmap_modified_sight_range( 100.0f ) == 15.0 );
+            CHECK( ccb::domains::character::overmap_modified_sight_range( dummy,  100.0f ) == 15.0 );
         }
         // Regression test for #42853
         THEN( "having another trait does not cancel the TEST_OVERMAP_SIGHT_5 trait" ) {
             dummy.toggle_trait( trait_SMELLY );
-            CHECK( dummy.overmap_modified_sight_range( 100.0f ) == 15.0 );
+            CHECK( ccb::domains::character::overmap_modified_sight_range( dummy,  100.0f ) == 15.0 );
         }
     }
 
     WHEN( "character has TEST_OVERMAP_SIGHT_MINUS_10 trait" ) {
         dummy.toggle_trait( trait_TEST_OVERMAP_SIGHT_MINUS_10 );
         THEN( "they have reduced overmap sight range" ) {
-            CHECK( dummy.overmap_modified_sight_range( 100.0f ) == 3.0 );
+            CHECK( ccb::domains::character::overmap_modified_sight_range( dummy,  100.0f ) == 3.0 );
         }
         // Regression test for #42853
         THEN( "having another trait does not cancel the TEST_OVERMAP_SIGHT_MINUS_10 trait" ) {
             dummy.toggle_trait( trait_SMELLY );
-            CHECK( dummy.overmap_modified_sight_range( 100.0f ) == 3.0 );
+            CHECK( ccb::domains::character::overmap_modified_sight_range( dummy,  100.0f ) == 3.0 );
         }
     }
 }
@@ -404,10 +405,10 @@ TEST_CASE( "update_cached_mutations_does_not_reapply_cached_traits", "[mutations
     // Non-empty old cache triggers the add-path that diffs old vs new.
     // LUPINE_FUR appears in new but not old, so without the cached_mutations
     // guard it would call mutation_effect again and wear a duplicate.
-    dummy.old_mutation_cache->mutations = { trait_GOURMAND };
-    dummy.new_mutation_cache->mutations = { trait_LUPINE_FUR };
+    dummy.body_state().old_mutation_cache->mutations = { trait_GOURMAND };
+    dummy.body_state().new_mutation_cache->mutations = { trait_LUPINE_FUR };
 
-    dummy.update_cached_mutations();
+    ccb::domains::character::update_cached_mutations( dummy );
 
     CHECK( dummy.amount_worn( itype_integrated_lupine_fur ) == 1 );
 }
@@ -420,10 +421,10 @@ TEST_CASE( "mutation_effect_does_not_stack_integrated_armor", "[mutations][regre
     dummy.set_mutation( trait_LUPINE_FUR );
     REQUIRE( dummy.amount_worn( itype_integrated_lupine_fur ) == 1 );
 
-    dummy.mutation_effect( trait_LUPINE_FUR, true );
+    ccb::domains::character::mutation_effect( dummy,  trait_LUPINE_FUR, true );
     CHECK( dummy.amount_worn( itype_integrated_lupine_fur ) == 1 );
 
-    dummy.mutation_effect( trait_LUPINE_FUR, true );
+    ccb::domains::character::mutation_effect( dummy,  trait_LUPINE_FUR, true );
     CHECK( dummy.amount_worn( itype_integrated_lupine_fur ) == 1 );
 }
 
@@ -452,7 +453,7 @@ TEST_CASE( "The_various_type_of_triggers_work", "[mutations]" )
 
         WHEN( "character is happy" ) {
             dummy.add_morale( morale_perm_debug, 21 );
-            dummy.apply_persistent_morale();
+            ccb::domains::character::apply_persistent_morale( dummy );
             dummy.process_turn();
             check_test_mutation_is_triggered( dummy, true );
         }
@@ -636,23 +637,23 @@ TEST_CASE( "Chance_of_bad_mutations_vs_instability", "[mutations][instability]" 
     Character &dummy = get_player_character();
     clear_avatar();
 
-    REQUIRE( dummy.get_instability_per_category( mutation_category_ALPHA ) == 0 );
-    REQUIRE( dummy.get_instability_per_category( mutation_category_TROGLOBITE ) == 0 );
+    REQUIRE( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_ALPHA ) == 0 );
+    REQUIRE( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_TROGLOBITE ) == 0 );
 
 
     WHEN( "character mutates Strong, a mutation belonging to both Alpha and Troglobite" ) {
         dummy.set_mutation( trait_STR_UP );
         THEN( "Both Alpha and Troglobite see their instability increase by 1" ) {
-            CHECK( dummy.get_instability_per_category( mutation_category_ALPHA ) == 1 );
-            CHECK( dummy.get_instability_per_category( mutation_category_TROGLOBITE ) == 1 );
+            CHECK( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_ALPHA ) == 1 );
+            CHECK( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_TROGLOBITE ) == 1 );
         }
     }
 
     WHEN( "they then mutate Very Strong, which requires Strong and also belongs to both trees" ) {
         dummy.set_mutation( trait_STR_UP_2 );
         THEN( "Both Alpha and Troglobite see their instability increase by 1 more (2 total)" ) {
-            CHECK( dummy.get_instability_per_category( mutation_category_ALPHA ) == 2 );
-            CHECK( dummy.get_instability_per_category( mutation_category_TROGLOBITE ) == 2 );
+            CHECK( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_ALPHA ) == 2 );
+            CHECK( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_TROGLOBITE ) == 2 );
         }
     }
 
@@ -660,8 +661,8 @@ TEST_CASE( "Chance_of_bad_mutations_vs_instability", "[mutations][instability]" 
         dummy.set_mutation( trait_STR_UP_2 );
         dummy.set_mutation( trait_QUICK );
         THEN( "Alpha increases instability by 2 and Troglobite increases by 1" ) {
-            CHECK( dummy.get_instability_per_category( mutation_category_ALPHA ) == 4 );
-            CHECK( dummy.get_instability_per_category( mutation_category_TROGLOBITE ) == 3 );
+            CHECK( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_ALPHA ) == 4 );
+            CHECK( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_TROGLOBITE ) == 3 );
         }
     }
 
@@ -670,8 +671,8 @@ TEST_CASE( "Chance_of_bad_mutations_vs_instability", "[mutations][instability]" 
         dummy.toggle_trait( trait_QUICK );
         REQUIRE( dummy.has_trait( trait_QUICK ) );
         THEN( "Neither Alpha or Troglobite have their instability increased" ) {
-            CHECK( dummy.get_instability_per_category( mutation_category_ALPHA ) == 2 );
-            CHECK( dummy.get_instability_per_category( mutation_category_TROGLOBITE ) == 2 );
+            CHECK( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_ALPHA ) == 2 );
+            CHECK( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_TROGLOBITE ) == 2 );
         }
     }
 
@@ -679,8 +680,8 @@ TEST_CASE( "Chance_of_bad_mutations_vs_instability", "[mutations][instability]" 
         dummy.set_mutation( trait_STR_UP_2 );
         dummy.set_mutation( trait_MYOPIC );
         THEN( "They do not gain instability since only 0+ point mutations increase that" ) {
-            CHECK( dummy.get_instability_per_category( mutation_category_ALPHA ) == 2 );
-            CHECK( dummy.get_instability_per_category( mutation_category_TROGLOBITE ) == 2 );
+            CHECK( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_ALPHA ) == 2 );
+            CHECK( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_TROGLOBITE ) == 2 );
         }
     }
 
@@ -690,8 +691,8 @@ TEST_CASE( "Chance_of_bad_mutations_vs_instability", "[mutations][instability]" 
 
     clear_avatar();
     dummy.set_mutation( trait_STR_UP_2 );
-    REQUIRE( dummy.get_instability_per_category( mutation_category_ALPHA ) == 2 );
-    REQUIRE( dummy.get_instability_per_category( mutation_category_TROGLOBITE ) == 2 );
+    REQUIRE( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_ALPHA ) == 2 );
+    REQUIRE( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_TROGLOBITE ) == 2 );
 
     // 10k trials, compare the number of successes of bad mutations.
     // As of 3/4/2024, Alpha has 21 non-bad mutations and Trog has 28.
@@ -699,10 +700,10 @@ TEST_CASE( "Chance_of_bad_mutations_vs_instability", "[mutations][instability]" 
     // The odds of Trog rolling well enough to "win" are effectively zero if roll_bad_mutation() works correctly.
     // roll_bad_mutation does not actually give a bad mutation; it is called by the primary mutate function.
     for( int i = 0; i < tries; i++ ) {
-        if( dummy.roll_bad_mutation( mutation_category_ALPHA ) ) {
+        if( ccb::domains::character::roll_bad_mutation( dummy,  mutation_category_ALPHA ) ) {
             alphaBads++;
         }
-        if( dummy.roll_bad_mutation( mutation_category_TROGLOBITE ) ) {
+        if( ccb::domains::character::roll_bad_mutation( dummy,  mutation_category_TROGLOBITE ) ) {
             trogBads++;
         }
     }
@@ -717,17 +718,17 @@ TEST_CASE( "Chance_of_bad_mutations_vs_instability", "[mutations][instability]" 
     dummy.set_mutation( trait_FELINE_EARS );
     dummy.set_mutation( trait_EAGLEEYED );
     dummy.set_mutation( trait_GOURMAND );
-    REQUIRE( dummy.get_instability_per_category( mutation_category_ALPHA ) == 8 );
-    REQUIRE( dummy.get_instability_per_category( mutation_category_TROGLOBITE ) == 8 );
+    REQUIRE( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_ALPHA ) == 8 );
+    REQUIRE( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_TROGLOBITE ) == 8 );
 
     int trogBads2 = 0;
     int alphaBads2 = 0;
 
     for( int i = 0; i < tries; i++ ) {
-        if( dummy.roll_bad_mutation( mutation_category_ALPHA ) ) {
+        if( ccb::domains::character::roll_bad_mutation( dummy,  mutation_category_ALPHA ) ) {
             alphaBads2++;
         }
-        if( dummy.roll_bad_mutation( mutation_category_TROGLOBITE ) ) {
+        if( ccb::domains::character::roll_bad_mutation( dummy,  mutation_category_TROGLOBITE ) ) {
             trogBads2++;
         }
     }

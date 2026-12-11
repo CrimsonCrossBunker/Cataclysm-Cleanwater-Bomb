@@ -3,21 +3,23 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "dialogue.h"
-#include "math_parser.h"
-#include "math_parser_type.h"
-#include "npc.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/dialogue/dialogue.h"
+#include "game.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/systems/math_parser.h"
+#include "domains/systems/math_parser_type.h"
+#include "domains/npc/npc.h"
 #include "player_helpers.h"
-#include "talker.h"
-#include "type_id.h"
+#include "domains/dialogue/talker.h"
+#include "domains/systems/type_id.h"
 
 TEST_CASE( "upstream_hunger_math_preserves_character_scopes", "[upstream_math]" )
 {
     clear_avatar();
     on_out_of_scope restore( [] { clear_avatar(); } );
     avatar &you = get_avatar();
-    standard_npc other;
+    standard_npc other( &g->runtime() );
     you.set_hunger( 31 );
     other.set_hunger( 22 );
     dialogue d( get_talker_for( you ), get_talker_for( &other ) );

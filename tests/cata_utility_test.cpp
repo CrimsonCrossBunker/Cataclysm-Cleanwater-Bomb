@@ -9,11 +9,11 @@
 
 #include "assertion_helpers.h"
 #include "cata_catch.h"
-#include "cata_utility.h"
-#include "catacharset.h"
-#include "debug_menu.h"
-#include "units.h"
-#include "units_utility.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/debug_menu.h"
+#include "domains/systems/units.h"
+#include "domains/systems/units_utility.h"
 
 // tests both variants of string_starts_with
 template <std::size_t N>

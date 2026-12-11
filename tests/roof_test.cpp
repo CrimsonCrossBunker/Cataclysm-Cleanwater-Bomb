@@ -3,19 +3,23 @@
 #include <vector>
 
 #include "avatar.h"
-#include "bodypart.h"
-#include "calendar.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "item.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_scale_constants.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_scale_constants.h"
 #include "options_helpers.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
-#include "weather.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/worldgen/weather.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const furn_str_id furn_f_canvas_wall( "f_canvas_wall" );
 static const ter_str_id ter_t_floor( "t_floor" );
@@ -35,59 +39,59 @@ TEST_CASE( "is_roofed", "[map][roof]" )
 
     SECTION( "out of bounds returns false" ) {
         const tripoint_bub_ms oob( -1, -1, 0 );
-        CHECK_FALSE( here.is_roofed( oob ) );
+        CHECK_FALSE( ccb::domains::maps::is_roofed( here,  oob ) );
     }
 
     SECTION( "underground with solid floor above is roofed" ) {
         const tripoint_bub_ms underground( 60, 60, -1 );
-        here.build_map_cache( -1 );
-        here.build_map_cache( 0 );
-        CHECK( here.is_roofed( underground ) );
+        ccb::domains::maps::build_map_cache( here,  -1 );
+        ccb::domains::maps::build_map_cache( here,  0 );
+        CHECK( ccb::domains::maps::is_roofed( here,  underground ) );
     }
 
     SECTION( "top of world is never roofed" ) {
         const tripoint_bub_ms top( 60, 60, OVERMAP_HEIGHT );
-        CHECK_FALSE( here.is_roofed( top ) );
+        CHECK_FALSE( ccb::domains::maps::is_roofed( here,  top ) );
     }
 
     SECTION( "solid floor above means roofed" ) {
         here.ter_set( above_pos, ter_t_floor );
-        here.build_map_cache( 0 );
-        here.build_map_cache( 1 );
-        CHECK( here.is_roofed( test_pos ) );
+        ccb::domains::maps::build_map_cache( here,  0 );
+        ccb::domains::maps::build_map_cache( here,  1 );
+        CHECK( ccb::domains::maps::is_roofed( here,  test_pos ) );
     }
 
     SECTION( "open air above means not roofed" ) {
         here.ter_set( above_pos, ter_t_open_air );
-        here.build_map_cache( 0 );
-        here.build_map_cache( 1 );
-        CHECK_FALSE( here.is_roofed( test_pos ) );
+        ccb::domains::maps::build_map_cache( here,  0 );
+        ccb::domains::maps::build_map_cache( here,  1 );
+        CHECK_FALSE( ccb::domains::maps::is_roofed( here,  test_pos ) );
     }
 
     SECTION( "transparent floor (ramp) above is roofed" ) {
         // TRANSPARENT_FLOOR is marked no-floor in floor_cache but blocks precipitation
         here.ter_set( above_pos, ter_t_ramp_down_high );
-        here.build_map_cache( 0 );
-        here.build_map_cache( 1 );
-        CHECK( here.is_roofed( test_pos ) );
+        ccb::domains::maps::build_map_cache( here,  0 );
+        ccb::domains::maps::build_map_cache( here,  1 );
+        CHECK( ccb::domains::maps::is_roofed( here,  test_pos ) );
     }
 
     SECTION( "SUN_ROOF_ABOVE furniture overrides no-floor above" ) {
         here.ter_set( above_pos, ter_t_open_air );
         here.furn_set( test_pos, furn_f_canvas_wall );
-        here.build_map_cache( 0 );
-        here.build_map_cache( 1 );
-        CHECK( here.is_roofed( test_pos ) );
+        ccb::domains::maps::build_map_cache( here,  0 );
+        ccb::domains::maps::build_map_cache( here,  1 );
+        CHECK( ccb::domains::maps::is_roofed( here,  test_pos ) );
     }
 
     SECTION( "fallback path works when cache is dirty" ) {
         // Build cache with floor above, then dirty it without rebuilding
         here.ter_set( above_pos, ter_t_floor );
-        here.build_map_cache( 0 );
-        here.build_map_cache( 1 );
+        ccb::domains::maps::build_map_cache( here,  0 );
+        ccb::domains::maps::build_map_cache( here,  1 );
         // Manually dirty the z+1 floor cache to force fallback path
         here.set_floor_cache_dirty( above_pos.z() );
-        CHECK( here.is_roofed( test_pos ) );
+        CHECK( ccb::domains::maps::is_roofed( here,  test_pos ) );
     }
 
     SECTION( "multi-level walk-up finds roof at z+2" ) {
@@ -95,10 +99,10 @@ TEST_CASE( "is_roofed", "[map][roof]" )
         here.ter_set( above_pos, ter_t_open_air );
         const tripoint_bub_ms z2_pos( 60, 60, 2 );
         here.ter_set( z2_pos, ter_t_floor );
-        here.build_map_cache( 0 );
-        here.build_map_cache( 1 );
-        here.build_map_cache( 2 );
-        CHECK( here.is_roofed( test_pos ) );
+        ccb::domains::maps::build_map_cache( here,  0 );
+        ccb::domains::maps::build_map_cache( here,  1 );
+        ccb::domains::maps::build_map_cache( here,  2 );
+        CHECK( ccb::domains::maps::is_roofed( here,  test_pos ) );
     }
 
     SECTION( "underground open to sky is not roofed" ) {
@@ -108,9 +112,9 @@ TEST_CASE( "is_roofed", "[map][roof]" )
             here.ter_set( tripoint_bub_ms( 60, 60, z ), ter_t_open_air );
         }
         for( int z = -1; z <= std::min( 2, static_cast<int>( OVERMAP_HEIGHT ) ); ++z ) {
-            here.build_map_cache( z );
+            ccb::domains::maps::build_map_cache( here,  z );
         }
-        CHECK_FALSE( here.is_roofed( underground ) );
+        CHECK_FALSE( ccb::domains::maps::is_roofed( here,  underground ) );
         // Restore ground floor so gravity check in later tests doesn't
         // drop the avatar through open air at the default spawn point
         here.ter_set( tripoint_bub_ms( 60, 60, 0 ), ter_t_floor );
@@ -118,18 +122,18 @@ TEST_CASE( "is_roofed", "[map][roof]" )
 
     SECTION( "water surface above blocks precipitation" ) {
         here.ter_set( above_pos, ter_t_water_sh );
-        here.build_map_cache( 0 );
-        here.build_map_cache( 1 );
-        CHECK( here.is_roofed( test_pos ) );
+        ccb::domains::maps::build_map_cache( here,  0 );
+        ccb::domains::maps::build_map_cache( here,  1 );
+        CHECK( ccb::domains::maps::is_roofed( here,  test_pos ) );
     }
 
     SECTION( "transparent floor blocks on fallback path" ) {
         // Validates the explicit TRANSPARENT_FLOOR check in the fallback path
         here.ter_set( above_pos, ter_t_ramp_down_high );
-        here.build_map_cache( 0 );
-        here.build_map_cache( 1 );
+        ccb::domains::maps::build_map_cache( here,  0 );
+        ccb::domains::maps::build_map_cache( here,  1 );
         here.set_floor_cache_dirty( above_pos.z() );
-        CHECK( here.is_roofed( test_pos ) );
+        CHECK( ccb::domains::maps::is_roofed( here,  test_pos ) );
     }
 }
 
@@ -146,7 +150,7 @@ TEST_CASE( "weather_wetting_respects_roof", "[roof]" )
     calendar::turn = calendar::turn_zero;
 
     // Ensure avatar has no rain protection
-    you.clear_worn();
+    ccb::domains::character::clear_worn( you );
     you.set_wielded_item( item() );
 
     const tripoint_bub_ms surface_pos( 60, 60, 0 );
@@ -154,7 +158,7 @@ TEST_CASE( "weather_wetting_respects_roof", "[roof]" )
     auto run_weather = [&]( int iterations ) {
         for( int i = 0; i < iterations; ++i ) {
             calendar::turn += 6_seconds;
-            handle_weather_effects( weather_drizzle );
+            handle_weather_effects( get_weather(), weather_drizzle );
         }
     };
 
@@ -167,8 +171,8 @@ TEST_CASE( "weather_wetting_respects_roof", "[roof]" )
     SECTION( "roofed tile stays dry" ) {
         you.setpos( here, surface_pos );
         here.ter_set( surface_pos + tripoint::above, ter_t_floor );
-        here.build_map_cache( 0 );
-        here.build_map_cache( 1 );
+        ccb::domains::maps::build_map_cache( here,  0 );
+        ccb::domains::maps::build_map_cache( here,  1 );
         reset_wetness();
 
         run_weather( 60 );
@@ -178,8 +182,8 @@ TEST_CASE( "weather_wetting_respects_roof", "[roof]" )
     SECTION( "unroofed tile gets wet" ) {
         you.setpos( here, surface_pos );
         here.ter_set( surface_pos + tripoint::above, ter_t_open_air );
-        here.build_map_cache( 0 );
-        here.build_map_cache( 1 );
+        ccb::domains::maps::build_map_cache( here,  0 );
+        ccb::domains::maps::build_map_cache( here,  1 );
         reset_wetness();
 
         run_weather( 60 );
@@ -190,8 +194,8 @@ TEST_CASE( "weather_wetting_respects_roof", "[roof]" )
         const tripoint_bub_ms underground( 60, 60, -1 );
         you.setpos( here, underground, false );
         // z=0 has default solid floor from clear_map
-        here.build_map_cache( -1 );
-        here.build_map_cache( 0 );
+        ccb::domains::maps::build_map_cache( here,  -1 );
+        ccb::domains::maps::build_map_cache( here,  0 );
         reset_wetness();
 
         run_weather( 60 );
@@ -206,7 +210,7 @@ TEST_CASE( "weather_wetting_respects_roof", "[roof]" )
             here.ter_set( tripoint_bub_ms( 60, 60, z ), ter_t_open_air );
         }
         for( int z = -1; z <= std::min( 2, static_cast<int>( OVERMAP_HEIGHT ) ); ++z ) {
-            here.build_map_cache( z );
+            ccb::domains::maps::build_map_cache( here,  z );
         }
         reset_wetness();
 

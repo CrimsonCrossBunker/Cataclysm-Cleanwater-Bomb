@@ -1,9 +1,9 @@
 #if defined(TILES)
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "sdl_renderer_recovery.h"
-#include "sdltiles.h"
-#include "sdl_wrappers.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "legacy_frontends/sdl/sdl_renderer_recovery.h"
+#include "legacy_frontends/sdl/sdltiles.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
 #include <array>
 #include <cstdint>
 

@@ -5,27 +5,29 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "field.h"
-#include "flexbuffer_json.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/field.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "game.h"
 #include "item.h"
-#include "json.h"
-#include "json_loader.h"
-#include "city.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_scale_constants.h"
-#include "mapbuffer.h"
-#include "mapgen_post_process.h"
-#include "omdata.h"
-#include "overmap.h"
-#include "overmapbuffer.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/worldgen/city.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/mapbuffer.h"
+#include "domains/worldgen/mapgen_post_process.h"
+#include "domains/worldgen/omdata.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/systems/overmapbuffer.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "rng.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/type_id.h"
 
 static const field_type_str_id field_fd_blood( "fd_blood" );
 static const field_type_str_id field_fd_fire( "fd_fire" );
@@ -124,8 +126,8 @@ static void clear_map_and_reset_player()
     // then reset the avatar to the middle of the bubble which is conveniently around them.
     // Some tests leave the avatar off in the sticks which makes clear_overmaps take astoundingly long
     get_avatar().move_to( tripoint_abs_ms::zero );
-    get_avatar().in_vehicle = false;
-    get_avatar().controlling_vehicle = false;
+    get_avatar().body_state().in_vehicle = false;
+    get_avatar().body_state().controlling_vehicle = false;
     clear_overmaps();
     clear_map();
     clear_avatar();
@@ -159,7 +161,7 @@ TEST_CASE( "post_process_riot_damage_seeded_smoke", "[mapgen][post_process]" )
         rng_set_engine_seed( 42424242 );
         MAPBUFFER.clear_outside_reality_bubble();
 
-        smallmap tm;
+        smallmap tm( &g->runtime() );
         tm.generate( pos, calendar::turn, false, true );
 
         pp_scan_result result = scan_omt( *tm.cast_to_map(), 0 );
@@ -178,7 +180,7 @@ TEST_CASE( "post_process_riot_damage_seeded_smoke", "[mapgen][post_process]" )
         rng_set_engine_seed( 42424242 );
         MAPBUFFER.clear_outside_reality_bubble();
 
-        smallmap tm;
+        smallmap tm( &g->runtime() );
         tm.generate( pos, calendar::turn, false, true );
 
         pp_scan_result result = scan_omt( *tm.cast_to_map(), 0 );
@@ -248,14 +250,14 @@ TEST_CASE( "post_process_non_rerun_guard", "[mapgen][post_process]" )
 
     // First generation: save_results=true so submaps persist in MAPBUFFER.
     // any_missing=true (submaps don't exist yet), PP runs.
-    smallmap tm;
+    smallmap tm( &g->runtime() );
     tm.generate( pos, calendar::turn, true, true );
 
     std::vector<tile_state> first_snap = snapshot_omt( *tm.cast_to_map(), 0 );
 
     // Second generation: save_results=true, submaps already in MAPBUFFER.
     // any_missing=false, !save_results=false, guard blocks PP.
-    smallmap tm2;
+    smallmap tm2( &g->runtime() );
     tm2.generate( pos, calendar::turn, true, true );
 
     std::vector<tile_state> second_snap = snapshot_omt( *tm2.cast_to_map(), 0 );
@@ -550,7 +552,7 @@ TEST_CASE( "post_process_oter_field_dispatch", "[mapgen][post_process]" )
     rng_set_engine_seed( 42424242 );
     MAPBUFFER.clear_outside_reality_bubble();
 
-    smallmap tm;
+    smallmap tm( &g->runtime() );
     tm.generate( pos, calendar::turn, false, true );
 
     pp_scan_result result = scan_omt( *tm.cast_to_map(), 0 );
@@ -593,7 +595,7 @@ TEST_CASE( "post_process_field_over_flag", "[mapgen][post_process]" )
         }
         rng_set_engine_seed( seed );
         MAPBUFFER.clear_outside_reality_bubble();
-        smallmap probe;
+        smallmap probe( &g->runtime() );
         probe.generate( pos, calendar::turn, false, true );
         pp_scan_result r = scan_omt( *probe.cast_to_map(), 0 );
         probe.delete_unmerged_submaps();
@@ -620,7 +622,7 @@ TEST_CASE( "post_process_field_over_flag", "[mapgen][post_process]" )
     rng_set_engine_seed( burn_seed );
     MAPBUFFER.clear_outside_reality_bubble();
 
-    smallmap tm;
+    smallmap tm( &g->runtime() );
     tm.generate( pos, calendar::turn, false, true );
 
     pp_scan_result result = scan_omt( *tm.cast_to_map(), 0 );
@@ -643,8 +645,6 @@ TEST_CASE( "post_process_oter_field_inherit_delete", "[mapgen][post_process]" )
     CHECK( child.post_process_generators[0] == pp_generator_test_pp_riot );
 }
 
-// Real-core smoke tests verifying the JSON migration didn't break inheritance.
-
 TEST_CASE( "post_process_real_core_exempt", "[mapgen][post_process]" )
 {
     // s_gas_rural explicitly deletes riot_damage via post_process_generators.
@@ -665,7 +665,7 @@ TEST_CASE( "post_process_real_core_exempt", "[mapgen][post_process]" )
     rng_set_engine_seed( 42424242 );
     MAPBUFFER.clear_outside_reality_bubble();
 
-    smallmap tm;
+    smallmap tm( &g->runtime() );
     tm.generate( pos, calendar::turn, false, true );
 
     pp_scan_result result = scan_omt( *tm.cast_to_map(), 0 );
@@ -940,7 +940,7 @@ TEST_CASE( "post_process_multi_z_special_shares_decisions", "[mapgen][post_proce
     const city cit;
 
     // Fresh overmap off the global grid keeps the test isolated from real state.
-    std::unique_ptr<overmap> om = std::make_unique<overmap>( point_abs_om::zero );
+    std::unique_ptr<overmap> om = std::make_unique<overmap>( overmap_buffer, point_abs_om::zero );
 
     std::vector<tripoint_om_omt> placed;
     for( int trial = 0; trial < 2000 && placed.empty(); trial++ ) {

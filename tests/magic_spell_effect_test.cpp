@@ -1,29 +1,89 @@
+#include <algorithm>
 #include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "field.h"
-#include "field_type.h"
-#include "flexbuffer_json.h"
-#include "json_loader.h"
-#include "magic.h"
-#include "magic_spell_effect_helpers.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/field.h"
+#include "domains/map/field_type.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json_loader.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "domains/systems/magic.h"
+#include "domains/systems/magic_spell_effect_helpers.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "messages.h"
-#include "npc.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/mod_manager.h"
+#include "domains/npc/npc.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/type_id.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/game/worldfactory.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const spell_id spell_AO_CLOSE_TEAR( "AO_CLOSE_TEAR" );
 static const spell_id spell_test_line_spell( "test_line_spell" );
+
+TEST_CASE( "artifact_mutation_spell_uses_world_probability_and_preserves_calorie_cost",
+           "[magic][artifacts]" )
+{
+    const spell_id spell_to_cast = GENERATE( spell_id( "AEA_MUTATE" ), spell_id( "MoM_AEA_MUTATE" ) );
+    const bool psionic_artifact = spell_to_cast == spell_id( "MoM_AEA_MUTATE" );
+    if( psionic_artifact && !spell_to_cast.is_valid() ) {
+        return;
+    }
+    REQUIRE( spell_to_cast.is_valid() );
+    if( psionic_artifact ) {
+        REQUIRE( spell_to_cast->additional_spells.size() == 1 );
+        CHECK( spell_to_cast->additional_spells.front().self );
+    }
+    REQUIRE( world_generator->current_world );
+    const auto &mods = world_generator->current_world->active_mod_order;
+    const bool magiclysm = std::find( mods.begin(), mods.end(), mod_id( "magiclysm" ) ) != mods.end();
+    const unsigned int seed = GENERATE( 1u, 2u, 3u );
+    CAPTURE( spell_to_cast, magiclysm, seed );
+
+    clear_avatar();
+    clear_map_without_vision();
+    const on_out_of_scope cleanup( []() {
+        clear_avatar();
+    } );
+    cata::lua_platform::runtime_world_ready( true );
+    avatar &player = get_avatar();
+    player.setpos( get_map(), tripoint_bub_ms( 60, 60, 0 ) );
+    player.set_stored_kcal( 60000 );
+    const auto before = player.get_mutations();
+
+    rng_set_engine_seed( seed );
+    const double threshold_roll = rng_float( 0, 1 );
+    const bool should_mutate = threshold_roll <= ( magiclysm ? 1.0 / 4.0 : 1.0 / 3.0 );
+    rng_set_engine_seed( seed );
+    const spell mutation( spell_to_cast );
+    mutation.cast_all_effects( player, player.pos_bub() );
+
+    const int next_draw = rng( 0, 1000000 );
+    const auto traits = player.get_mutations();
+    CAPTURE( threshold_roll, traits, next_draw );
+    CHECK( ( traits != before ) == should_mutate );
+    const int calorie_cost = 60000 - player.get_stored_kcal();
+    if( psionic_artifact ) {
+        CHECK( calorie_cost >= 100 );
+        CHECK( calorie_cost <= 250 );
+    } else {
+        CHECK( calorie_cost == 0 );
+    }
+}
 
 static std::set<tripoint_abs_ms> count_fields_near(
     const tripoint_abs_ms &p, const field_type_str_id &field_type )
@@ -122,35 +182,35 @@ TEST_CASE( "remove_field_fd_fatigue", "[magic]" )
         m.invalidate_visibility_cache();
         m.update_visibility_cache( 0 );
         m.invalidate_map_cache( 0 );
-        m.build_map_cache( 0 );
-        dummy.recalc_sight_limits();
+        ccb::domains::maps::build_map_cache( m,  0 );
+        ccb::domains::character::recalc_sight_limits( dummy );
 
         CHECK( m.get_abs( dummy.pos_bub() ) == player_initial_pos );
         CHECK( count_fields_near( p1, fd_fatigue ) == std::set<tripoint_abs_ms> { p1, p2, p3, p4 } );
 
         spell_effect::remove_field( sp, dummy, m.get_bub( player_initial_pos ) );
         calendar::turn += 1_turns;
-        m.process_fields();
+        ccb::domains::maps::process_fields( m );
         calendar::turn += 1_turns;
-        m.process_fields();
+        ccb::domains::maps::process_fields( m );
 
         CHECK( m.get_abs( dummy.pos_bub() ) == player_initial_pos );
         CHECK( count_fields_near( p1, fd_fatigue ) == std::set<tripoint_abs_ms> { p2, p3, p4 } );
 
         spell_effect::remove_field( sp, dummy, m.get_bub( player_initial_pos ) );
         calendar::turn += 1_turns;
-        m.process_fields();
+        ccb::domains::maps::process_fields( m );
         calendar::turn += 1_turns;
-        m.process_fields();
+        ccb::domains::maps::process_fields( m );
 
         CHECK( m.get_abs( dummy.pos_bub() ) == player_initial_pos );
         CHECK( count_fields_near( p1, fd_fatigue ) == std::set<tripoint_abs_ms> { p3, p4 } );
 
         spell_effect::remove_field( sp, dummy, m.get_bub( player_initial_pos ) );
         calendar::turn += 1_turns;
-        m.process_fields();
+        ccb::domains::maps::process_fields( m );
         calendar::turn += 1_turns;
-        m.process_fields();
+        ccb::domains::maps::process_fields( m );
 
         CHECK( count_fields_near( p1, fd_fatigue ) == std::set<tripoint_abs_ms> { p4 } );
     };

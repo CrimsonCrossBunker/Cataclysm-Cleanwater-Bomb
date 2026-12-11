@@ -1,5 +1,5 @@
-#include <enums.h>
-#include <stomach.h>
+#include "domains/systems/enums.h"
+#include "domains/character/stomach.h"
 #include <algorithm>
 #include <clocale>
 #include <cmath>
@@ -14,27 +14,26 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "cata_variant.h"
-#include "character.h"
-#include "coordinates.h"
-#include "debug.h"
-#include "dialogue.h"
-#include "global_vars.h"
-#include "math_parser.h"
-#include "math_parser_diag_value.h"
-#include "math_parser_func.h"
-#include "math_parser_type.h"
-#include "npc.h"
-#include "point.h"
-#include "stats_tracker.h"
-#include "talker.h"
-#include "type_id.h"
-
-static const event_statistic_id event_statistic_num_avatar_wake_ups( "num_avatar_wake_ups" );
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/cata_variant.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue.h"
+#include "game.h"
+#include "domains/systems/global_vars.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/systems/math_parser.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/systems/math_parser_func.h"
+#include "domains/systems/math_parser_type.h"
+#include "domains/npc/npc.h"
+#include "domains/map/point.h"
+#include "domains/systems/stats_tracker.h"
+#include "domains/dialogue/talker.h"
+#include "domains/systems/type_id.h"
 
 static const limb_score_id limb_score_balance( "balance" );
-
 static const vitamin_id vitamin_vitC( "vitC" );
 
 TEST_CASE( "math_parser_limb_score_optional_type", "[math_parser][eoc]" )
@@ -60,11 +59,13 @@ TEST_CASE( "diag_value_cata_variant_boolean_is_numeric", "[math_parser][nogame]"
     CHECK( false_value.is_dbl() );
     CHECK( false_value.dbl() == 0.0 );
 }
+static const event_statistic_id event_statistic_num_avatar_wake_ups( "num_avatar_wake_ups" );
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): false positive
 TEST_CASE( "math_parser_parsing", "[math_parser]" )
 {
     dialogue d( std::make_unique<talker>(), std::make_unique<talker>() );
+    d.bind_world( &g->runtime() );
     math_exp testexp;
 
     std::locale const &oldloc = std::locale();
@@ -360,7 +361,7 @@ TEST_CASE( "math_parser_hunger_and_daily_health", "[math_parser]" )
 {
     avatar you;
     you.set_body();
-    standard_npc other;
+    standard_npc other( &g->runtime() );
     dialogue d( get_talker_for( you ), get_talker_for( &other ) );
     const bool beta = GENERATE( false, true );
     Character &target = beta ? static_cast<Character &>( other ) : you;
@@ -438,7 +439,7 @@ TEST_CASE( "math_parser_hunger_and_daily_health", "[math_parser]" )
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): false positive
 TEST_CASE( "math_parser_dialogue_integration", "[math_parser]" )
 {
-    standard_npc dude;
+    standard_npc dude( &g->runtime() );
     dialogue d( get_talker_for( get_avatar() ), get_talker_for( &dude ) );
     math_exp testexp;
     global_variables &globvars = get_globals();
@@ -493,34 +494,34 @@ TEST_CASE( "math_parser_dialogue_integration", "[math_parser]" )
     CHECK( testexp.parse( "u_val('stamina')" ) );
     CHECK( testexp.eval( d ) == get_avatar().get_stamina() );
 
-    const int original_avatar_gut_calories = get_avatar().guts.get_calories();
-    const int original_npc_gut_calories = dude.guts.get_calories();
-    const int original_avatar_gut_vitamin = get_avatar().guts.get_vitamin( vitamin_vitC );
-    const int original_npc_gut_vitamin = dude.guts.get_vitamin( vitamin_vitC );
+    const int original_avatar_gut_calories = get_avatar().metabolism().guts.get_calories();
+    const int original_npc_gut_calories = dude.metabolism().guts.get_calories();
+    const int original_avatar_gut_vitamin = get_avatar().metabolism().guts.get_vitamin( vitamin_vitC );
+    const int original_npc_gut_vitamin = dude.metabolism().guts.get_vitamin( vitamin_vitC );
     CHECK( testexp.parse( "u_gut_calories() = 100" ) );
     testexp.eval( d );
-    CHECK( get_avatar().guts.get_calories() == 100 );
+    CHECK( get_avatar().metabolism().guts.get_calories() == 100 );
     CHECK( testexp.parse( "u_gut_calories()" ) );
     CHECK( testexp.eval( d ) == Approx( 100 ) );
     CHECK( testexp.parse( "u_gut_calories() = 2147483648" ) );
     testexp.eval( d );
-    CHECK( get_avatar().guts.get_calories() == std::numeric_limits<int>::max() );
+    CHECK( get_avatar().metabolism().guts.get_calories() == std::numeric_limits<int>::max() );
     CHECK( testexp.parse( "n_gut_calories() = 200" ) );
     testexp.eval( d );
-    CHECK( dude.guts.get_calories() == 200 );
+    CHECK( dude.metabolism().guts.get_calories() == 200 );
     CHECK( testexp.parse( "u_gut_vitamin('vitC') = 12" ) );
     testexp.eval( d );
-    CHECK( get_avatar().guts.get_vitamin( vitamin_vitC ) == 12 );
+    CHECK( get_avatar().metabolism().guts.get_vitamin( vitamin_vitC ) == 12 );
     CHECK( testexp.parse( "u_gut_vitamin('vitC')" ) );
     CHECK( testexp.eval( d ) == Approx( 12 ) );
     CHECK( testexp.parse( "n_gut_vitamin('vitC') = 24" ) );
     testexp.eval( d );
-    CHECK( dude.guts.get_vitamin( vitamin_vitC ) == 24 );
-    get_avatar().guts.mod_calories( original_avatar_gut_calories -
+    CHECK( dude.metabolism().guts.get_vitamin( vitamin_vitC ) == 24 );
+    get_avatar().metabolism().guts.mod_calories( original_avatar_gut_calories -
                                     std::numeric_limits<int>::max() );
-    dude.guts.mod_calories( original_npc_gut_calories - 200 );
-    get_avatar().guts.set_vitamin( vitamin_vitC, original_avatar_gut_vitamin );
-    dude.guts.set_vitamin( vitamin_vitC, original_npc_gut_vitamin );
+    dude.metabolism().guts.mod_calories( original_npc_gut_calories - 200 );
+    get_avatar().metabolism().guts.set_vitamin( vitamin_vitC, original_avatar_gut_vitamin );
+    dude.metabolism().guts.set_vitamin( vitamin_vitC, original_npc_gut_vitamin );
 
     // units test
     CHECK( testexp.parse( "time('1 m')" ) );

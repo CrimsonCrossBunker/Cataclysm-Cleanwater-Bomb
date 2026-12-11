@@ -1,14 +1,17 @@
 #include <sstream>
 #include <string>
 
-#include "activity_actor_definitions.h"
+#include "activities/activity_actor_definitions.h"
 #include "activity_scheduling_helper.h"
-#include "activity_tracker.h"
+#include "activities/activity_tracker.h"
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
 static const activity_id ACT_PLANT_SEED( "ACT_PLANT_SEED" );
@@ -53,50 +56,50 @@ TEST_CASE( "weary_assorted_tasks", "[weary][activities]" )
     SECTION( "Light tasks" ) {
         INFO( "\nFirst Aid 8 hours:" );
         clear_avatar();
-        guy.activity_history.set_intake( ( guy.base_bmr() * 1000 * 19 ) / 24 );
-        INFO( guy.debug_weary_info() );
+        guy.metabolism().activity_history.set_intake( ( ccb::domains::character::base_bmr( guy ) * 1000 * 19 ) / 24 );
+        INFO( ccb::domains::character::debug_weary_info( guy ) );
         weariness_events info = do_activity( desk_8h, false );
         INFO( info.summarize() );
-        INFO( guy.debug_weary_info() );
+        INFO( ccb::domains::character::debug_weary_info( guy ) );
         REQUIRE( info.empty() );
-        CHECK( guy.weariness_level() == 0 );
+        CHECK( ccb::domains::character::weariness_level( guy ) == 0 );
     }
 
     SECTION( "Moderate tasks" ) {
         INFO( "\nPlanting 8 hours:" );
-        guy.activity_history.set_intake( ( guy.base_bmr() * 1000 * 19 ) / 24 );
-        INFO( guy.debug_weary_info() );
+        guy.metabolism().activity_history.set_intake( ( ccb::domains::character::base_bmr( guy ) * 1000 * 19 ) / 24 );
+        INFO( ccb::domains::character::debug_weary_info( guy ) );
         weariness_events info = do_activity( moderate_8h );
         INFO( info.summarize() );
-        INFO( guy.debug_weary_info() );
+        INFO( ccb::domains::character::debug_weary_info( guy ) );
         REQUIRE( !info.empty() );
         CHECK( info.transition_minutes( 0, 1, 370_minutes ) == Approx( 370 ).margin( 10 ) );
         CHECK( !info.have_weary_decrease() );
-        CHECK( guy.weariness_level() == 1 );
+        CHECK( ccb::domains::character::weariness_level( guy ) == 1 );
     }
 
     SECTION( "Heavy tasks - Digging Pits 8 hours" ) {
         clear_avatar();
-        guy.activity_history.set_intake( ( guy.base_bmr() * 1000 * 19 ) / 24 );
-        INFO( guy.debug_weary_info() );
+        guy.metabolism().activity_history.set_intake( ( ccb::domains::character::base_bmr( guy ) * 1000 * 19 ) / 24 );
+        INFO( ccb::domains::character::debug_weary_info( guy ) );
         weariness_events info = do_activity( soldier_8h, false );
         INFO( info.summarize() );
-        INFO( guy.debug_weary_info() );
+        INFO( ccb::domains::character::debug_weary_info( guy ) );
         REQUIRE( !info.empty() );
         CHECK( info.transition_minutes( 0, 1, 165_minutes ) == Approx( 165 ).margin( 10 ) );
         CHECK( info.transition_minutes( 1, 2, 295_minutes ) == Approx( 295 ).margin( 10 ) );
         CHECK( info.transition_minutes( 2, 3, 390_minutes ) == Approx( 390 ).margin( 10 ) );
         CHECK( !info.have_weary_decrease() );
-        CHECK( guy.weariness_level() == 3 );
+        CHECK( ccb::domains::character::weariness_level( guy ) == 3 );
     }
 
     SECTION( "Heavy tasks - Digging Pits 12 hours" ) {
         clear_avatar();
-        guy.activity_history.set_intake( ( guy.base_bmr() * 1000 * 19 ) / 24 );
-        INFO( guy.debug_weary_info() );
+        guy.metabolism().activity_history.set_intake( ( ccb::domains::character::base_bmr( guy ) * 1000 * 19 ) / 24 );
+        INFO( ccb::domains::character::debug_weary_info( guy ) );
         weariness_events info = do_activity( soldier_12h, false );
         INFO( info.summarize() );
-        INFO( guy.debug_weary_info() );
+        INFO( ccb::domains::character::debug_weary_info( guy ) );
         REQUIRE( !info.empty() );
         CHECK( info.transition_minutes( 0, 1, 165_minutes ) == Approx( 165 ).margin( 10 ) );
         CHECK( info.transition_minutes( 1, 2, 295_minutes ) == Approx( 295 ).margin( 10 ) );
@@ -105,7 +108,7 @@ TEST_CASE( "weary_assorted_tasks", "[weary][activities]" )
         CHECK( info.transition_minutes( 4, 5, 600_minutes ) == Approx( 600 ).margin( 10 ) );
         CHECK( info.transition_minutes( 5, 6, 710_minutes ) == Approx( 710 ).margin( 10 ) );
         CHECK( !info.have_weary_decrease() );
-        CHECK( guy.weariness_level() == 6 );
+        CHECK( ccb::domains::character::weariness_level( guy ) == 6 );
     }
 }
 
@@ -131,11 +134,11 @@ static void check_weary_mutation_nosleep( const std::string &trait_name, float s
         soldier_8h.enschedule( task_wait, 8_hours );
 
         INFO( "\nDigging Pits 8 hours, then waiting 8:" );
-        guy.activity_history.set_intake( ( guy.base_bmr() * 1000 * 19 ) / 24 );
-        INFO( guy.debug_weary_info() );
+        guy.metabolism().activity_history.set_intake( ( ccb::domains::character::base_bmr( guy ) * 1000 * 19 ) / 24 );
+        INFO( ccb::domains::character::debug_weary_info( guy ) );
         weariness_events info = do_activity( soldier_8h, false );
         INFO( info.summarize() );
-        INFO( guy.debug_weary_info() );
+        INFO( ccb::domains::character::debug_weary_info( guy ) );
         REQUIRE( !info.empty() );
         if( multiplier >= 1.0f ) { // sleepiness alterations from mutations themselves affect thresholds...
             CHECK( info.transition_minutes( 0, 1, 165_minutes ) <= 170 );
@@ -214,11 +217,11 @@ static void check_weary_mutation_sleep( const std::string &trait_name, float sle
         soldier_8h.enschedule( sched_sleep, 8_hours );
 
         INFO( "\nDigging Pits 8 hours, then sleeping 8:" );
-        guy.activity_history.set_intake( ( guy.base_bmr() * 1000 * 19 ) / 24 );
-        INFO( guy.debug_weary_info() );
+        guy.metabolism().activity_history.set_intake( ( ccb::domains::character::base_bmr( guy ) * 1000 * 19 ) / 24 );
+        INFO( ccb::domains::character::debug_weary_info( guy ) );
         weariness_events info = do_activity( soldier_8h, false );
         INFO( info.summarize() );
-        INFO( guy.debug_weary_info() );
+        INFO( ccb::domains::character::debug_weary_info( guy ) );
         REQUIRE( !info.empty() );
         // Appears to take about 5 minutes to sleep, from messages.
         time_duration time1 = ( ( 495_minutes - 8_hours ) * multiplier2 ) + ( 5_minutes * multiplier ) +
@@ -322,11 +325,11 @@ TEST_CASE( "weary_recovery", "[weary][activities]" )
     SECTION( "Heavy tasks" ) {
         INFO( "\nDigging Pits 8 hours, then waiting 8:" );
         clear_avatar();
-        guy.activity_history.set_intake( ( guy.base_bmr() * 1000 * 19 ) / 24 );
-        INFO( guy.debug_weary_info() );
+        guy.metabolism().activity_history.set_intake( ( ccb::domains::character::base_bmr( guy ) * 1000 * 19 ) / 24 );
+        INFO( ccb::domains::character::debug_weary_info( guy ) );
         weariness_events info = do_activity( soldier_8h, false );
         INFO( info.summarize() );
-        INFO( guy.debug_weary_info() );
+        INFO( ccb::domains::character::debug_weary_info( guy ) );
         REQUIRE( !info.empty() );
         CHECK( info.transition_minutes( 4, 3, 0_minutes ) > ( 8 * 60 ) );
         CHECK( info.transition_minutes( 3, 2, 605_minutes ) == Approx( 605 ).margin( 10 ) );
@@ -335,15 +338,15 @@ TEST_CASE( "weary_recovery", "[weary][activities]" )
         CHECK( info.transition_minutes( 1, 2, 16_hours ) <= ( 8 * 60 ) );
         CHECK( info.transition_minutes( 2, 3, 16_hours ) <= ( 8 * 60 ) );
         // CHECK( info.transition_minutes( 3, 4, 16_hours ) <= ( 8 * 60 ) );
-        CHECK( guy.weariness_level() == 1 );
+        CHECK( ccb::domains::character::weariness_level( guy ) == 1 );
     }
 
     SECTION( "1 day vehicle work" ) {
         INFO( "\n3 meals, 10h vehicle work, 4h reading, 10h sleep, 16h waiting" );
-        INFO( guy.debug_weary_info() );
+        INFO( ccb::domains::character::debug_weary_info( guy ) );
         weariness_events info = do_activity( mechanic_day );
         INFO( info.summarize() );
-        INFO( guy.debug_weary_info() );
+        INFO( ccb::domains::character::debug_weary_info( guy ) );
         REQUIRE( !info.empty() );
         CHECK( info.transition_minutes( 0, 1, 325_minutes ) == Approx( 325 ).margin( 10 ) );
         CHECK( info.transition_minutes( 1, 2, 625_minutes ) == Approx( 625 ).margin( 10 ) );
@@ -364,22 +367,22 @@ TEST_CASE( "weary_24h_tasks", "[weary][activities]" )
 
     SECTION( "Waiting 24 hours" ) {
         clear_avatar();
-        guy.activity_history.set_intake( ( guy.base_bmr() * 1000 * 19 ) / 24 );
-        INFO( guy.debug_weary_info() );
+        guy.metabolism().activity_history.set_intake( ( ccb::domains::character::base_bmr( guy ) * 1000 * 19 ) / 24 );
+        INFO( ccb::domains::character::debug_weary_info( guy ) );
         weariness_events info = do_activity( waiting_24h, false );
         INFO( info.summarize() );
-        INFO( guy.debug_weary_info() );
+        INFO( ccb::domains::character::debug_weary_info( guy ) );
         REQUIRE( info.empty() );
-        CHECK( guy.weariness_level() == 0 );
+        CHECK( ccb::domains::character::weariness_level( guy ) == 0 );
     }
 
     SECTION( "Digging 24 hours" ) {
         clear_avatar();
-        guy.activity_history.set_intake( ( guy.base_bmr() * 1000 * 19 ) / 24 );
-        INFO( guy.debug_weary_info() );
+        guy.metabolism().activity_history.set_intake( ( ccb::domains::character::base_bmr( guy ) * 1000 * 19 ) / 24 );
+        INFO( ccb::domains::character::debug_weary_info( guy ) );
         weariness_events info = do_activity( digging_24h, false );
         INFO( info.summarize() );
-        INFO( guy.debug_weary_info() );
+        INFO( ccb::domains::character::debug_weary_info( guy ) );
         REQUIRE( !info.empty() );
         CHECK( info.transition_minutes( 0, 1, 165_minutes ) == Approx( 165 ).margin( 10 ) );
         CHECK( info.transition_minutes( 1, 2, 295_minutes ) == Approx( 295 ).margin( 10 ) );
@@ -392,6 +395,6 @@ TEST_CASE( "weary_24h_tasks", "[weary][activities]" )
         CHECK( !info.have_weary_decrease() );
         // TODO: You should collapse from this - currently we
         // just get really high levels of weariness
-        CHECK( guy.weariness_level() > 8 );
+        CHECK( ccb::domains::character::weariness_level( guy ) > 8 );
     }
 }

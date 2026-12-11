@@ -3,13 +3,17 @@
 #include <string>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
 #include "item.h"
-#include "item_pocket.h"
-#include "rng.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/items/item_pocket.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const faction_id faction_free_merchants( "free_merchants" );
 static const faction_id faction_your_followers( "your_followers" );
@@ -37,7 +41,7 @@ item *original_restack( std::list<item> &contents, item *ret )
                 ++inner_iter;
                 continue;
             }
-            if( outer_iter->combine( *inner_iter ) ) {
+            if( ccb::domains::items::combine( *(outer_iter),  *inner_iter ) ) {
                 if( &( *inner_iter ) == ret ) {
                     ret = &( *outer_iter );
                 }
@@ -73,7 +77,7 @@ std::vector<stack_state> state_of( const std::list<item> &contents )
     std::vector<stack_state> ret;
     for( const item &it : contents ) {
         ret.push_back( { it.typeId(), it.charges, it.damage(), it.get_owner(), it.get_old_owner(),
-                         it.get_item_thermal_energy(), it.get_relative_rot(), it.item_counter } );
+                         ccb::domains::items::get_item_thermal_energy( it ), ccb::domains::items::get_relative_rot( it ), it.item_counter } );
     }
     return ret;
 }
@@ -121,7 +125,7 @@ TEST_CASE( "restack_charge_items_matches_original_algorithm", "[item][stacking][
                 it.charges = rng( 1, 20 );
             }
             if( rng( 0, 3 ) == 0 ) {
-                it.force_set_damage( 1000 );
+                ccb::domains::items::force_set_damage( it,  1000 );
             }
             actual.push_back( it );
         }
@@ -167,17 +171,17 @@ TEST_CASE( "restack_charge_items_preserves_liquid_state", "[item][stacking][char
     actual.emplace_back( itype_test_screwdriver, calendar::turn );
     for( int i = 0; i < 3; ++i ) {
         item liquid( type, calendar::turn, 10 + i );
-        liquid.set_item_temperature( units::from_celsius( 20 + i ) );
-        liquid.set_relative_rot( 0.1 * i );
+        ccb::domains::items::set_item_temperature( liquid,  units::from_celsius( 20 + i ) );
+        ccb::domains::items::set_relative_rot( liquid,  0.1 * i, calendar::turn );
         liquid.item_counter = 10 * i;
         if( i == ( owned_first ? 0 : 2 ) ) {
             liquid.set_owner( faction_your_followers );
-            liquid.set_old_owner( faction_free_merchants );
+            ccb::domains::items::set_old_owner( liquid,  faction_free_merchants );
         }
         actual.push_back( liquid );
     }
-    REQUIRE( nth( actual, 1 )->can_combine( *nth( actual, 2 ) ) );
-    REQUIRE( nth( actual, 2 )->can_combine( *nth( actual, 3 ) ) );
+    REQUIRE( ccb::domains::items::can_combine( *(nth( actual, 1 )),  *nth( actual, 2 ) ) );
+    REQUIRE( ccb::domains::items::can_combine( *(nth( actual, 2 )),  *nth( actual, 3 ) ) );
     std::list<item> expected = actual;
     item *expected_tracked = original_restack( expected, nth( expected, 3 ) );
     item *actual_tracked = restack_charge_items( actual, nth( actual, 3 ) );

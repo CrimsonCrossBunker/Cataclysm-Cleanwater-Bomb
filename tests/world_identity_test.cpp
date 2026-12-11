@@ -1,15 +1,16 @@
 #include "cata_catch.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 #include <filesystem>
 #include <fstream>
 
-#include "cata_scope_helpers.h"
-#include "cata_utility.h"
-#include "path_info.h"
-#include "rng.h"
-#include "save_snapshot.h"
-#include "world_identity_store.h"
-#include "worldfactory.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/path_info.h"
+#include "domains/systems/rng.h"
+#include "domains/savegame/save_snapshot.h"
+#include "domains/game/world_identity_store.h"
+#include "domains/game/worldfactory.h"
 
 namespace
 {

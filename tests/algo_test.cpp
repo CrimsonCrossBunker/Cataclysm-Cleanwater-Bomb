@@ -5,7 +5,7 @@
 #include <utility>
 #include <vector>
 
-#include "cata_algo.h"
+#include "domains/systems/cata_algo.h"
 #include "cata_catch.h"
 
 static void check_cycle_finding( std::unordered_map<int, std::vector<int>> &g,

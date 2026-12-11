@@ -33,10 +33,13 @@ DEFINES += -DCATCH_CONFIG_ENABLE_BENCHMARKING
 # Add no-sign-compare to fix MXE issue when compiling
 # Catch also uses "#pragma gcc diagnostic", which is not recognized on some supported compilers.
 # Clang and mingw are warning about Catch macros around perfectly normal boolean operations.
-CPPFLAGS += -I. -I../src -I../src/lua -isystem ../src/third-party
+CPPFLAGS += -I. -I../src -I../src/domains/systems -I../src/legacy_frontends -I../src/lua -isystem ../src/third-party
 CXXFLAGS += -Wno-unused-variable -Wno-sign-compare -Wno-unknown-pragmas -Wno-parentheses
 CXXFLAGS += -Wall -Wextra
 
+ifeq ($(UNIVERSAL_BINARY), 1)
+  override PCH = 0
+endif
 ifndef PCH
   PCH = 1
 endif
@@ -87,8 +90,10 @@ $(ODIR)/.test-suite: FORCE
 		printf '%s\n' "$(CATA_TEST_SUITE) $(sort $(SOURCES))" > "$@"; \
 	fi
 
+ifneq ($(PCH_P),)
 $(PCH_P): $(PCH_H)
 	-$(CXX) $(CPPFLAGS) $(DEFINES) $(CXXFLAGS) -MMD -MP -Wno-error -Wno-non-virtual-dtor -Wno-unused-macros -I. -c $(PCH_H) -o $(PCH_P)
+endif
 
 TEST_BATCHES = "crafting_skill_gain" "[slow]\ ~crafting_skill_gain" "~[slow]\ ~[.]"
 ifeq ($(CATA_TEST_SUITE),lua)
@@ -113,9 +118,11 @@ $(shell mkdir -p $(ODIR) $(dir $(PCH_P)))
 
 # Adding ../tests/ so that the directory appears in __FILE__ for log messages
 $(ODIR)/%.o: %.cpp $(PCH_P)
+	@mkdir -p $(@D)
 	$(CXX) $(CPPFLAGS) $(DEFINES) $(CXXFLAGS) -MMD -MP $(subst main-pch,tests-pch,$(PCHFLAGS)) -c ../tests/$< -o $@
 
 $(ODIR)/%.inc: %.cpp
+	@mkdir -p $(@D)
 	$(CXX) $(CPPFLAGS) $(DEFINES) $(CXXFLAGS) -H -E $< -o /dev/null 2> $@ || \
 		{ grep -m10 -C3 'error:' "$@" >&2 || tail -n20 "$@" >&2; exit 1; }
 

@@ -1,0 +1,166 @@
+local ccb = require("ccb")
+local content = ccb.content
+local services = ccb.services
+
+local function value(result)
+    if not result.ok then
+        error(result.error.message)
+    end
+    return result.value
+end
+
+local function addiction_rational(max_value, scale, intensity)
+    return (max_value / math.max(1, max_value - (scale * intensity))) - 1
+end
+
+ccb.runtime.handler("dda_mutagen_addiction_tick", function(payload)
+    local character = payload.character
+    local intensity = payload.intensity
+    local avatar = value(services.creatures.snapshot(character)).kind == "avatar"
+    local morale_mutagen = services.types.id("morale", "morale_craving_mutagen")
+    local has_mut_junkie = value(services.mutations.has_id_text(character, "MUT_JUNKIE")) == true
+
+    if has_mut_junkie then
+        if services.random.native_int(0, 600) <= addiction_rational(600, 50, intensity) then
+            if avatar then
+                if services.random.native_int(0, 6) < intensity then
+                    services.messages.add("You so miss the exquisite rainbow of post-humanity.", "warning")
+                else
+                    services.messages.add(
+                        "Your body is SOO booorrrring.  Just a little sip to liven things up?",
+                        "warning"
+                    )
+                end
+            end
+            value(services.morale.add(character, morale_mutagen, -20, -200))
+        end
+
+        local focus = value(services.characters.snapshot(character)).needs.focus
+        if focus > 40 and services.random.native_int(0, 800) <= addiction_rational(800, 20, intensity) then
+            value(services.needs.set(character, { focus = focus - intensity }))
+            if avatar then
+                services.messages.add(
+                    "You daydream what it'd be like if you were *different*.  Different is good.",
+                    "warning"
+                )
+            end
+        end
+    else
+        if services.random.native_int(0, 500) <= addiction_rational(500, 15, intensity) then
+            if avatar then
+                if services.random.native_int(0, 6) < intensity then
+                    services.messages.add("You haven't had any mutagen lately.", "warning")
+                else
+                    services.messages.add("You could use some new parts…", "warning")
+                end
+            end
+            value(services.morale.add(character, morale_mutagen, -5, -50))
+        end
+    end
+
+    return has_mut_junkie
+end, 1)
+
+do
+    local definition = content.AddictionType {
+        id = "mutagen",
+        name = "Mutation Withdrawal",
+        type_name = "mutation",
+        description = "You've gotten a taste for mutating and the chemicals that cause it.  But you can stop, yeah, any time you want.",
+        craving_morale = "morale_craving_mutagen",
+    }
+    definition:tick_policy("dda_mutagen_addiction_tick")
+    content.add(definition)
+end
+
+-- WAVE16B_START
+local services = ccb.services
+local E = require("eoc_runtime")
+local H = E.H
+
+ccb.runtime.handler("addict_caffeine_addiction", function(payload)
+    local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
+    return E.H.run_eoc("EOC_CAFFEINE_ADDICTION", ctx) == true
+end, 1)
+do
+    local definition = content.AddictionType {
+        id = "caffeine",
+        name = "Caffeine Withdrawal",
+        type_name = "caffeine",
+        description = "Strength - 1;   Slight sluggishness;   Occasional cravings.",
+        sated_turns = 21600,
+        satisfying_effects = { "caffeine_eff" },
+        craving_morale = "morale_craving_caffeine",
+    }
+    definition:tick_policy("addict_caffeine_addiction")
+    content.add(definition)
+end
+
+ccb.runtime.handler("addict_sleep_addiction", function(payload)
+    local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
+    return E.H.run_eoc("EOC_SLEEP_ADDICTION", ctx) == true
+end, 1)
+do
+    local definition = content.AddictionType {
+        id = "sleeping pill",
+        name = "Sleeping Pill Dependence",
+        type_name = "sleeping pills",
+        description = "You may find it difficult to sleep without medication.",
+        sated_turns = 21600,
+        satisfying_effects = { "took_antihistamine", "took_xanax", "valium" },
+    }
+    definition:tick_policy("addict_sleep_addiction")
+    content.add(definition)
+end
+
+ccb.runtime.handler("addict_marloss_r_addiction", function(payload)
+    local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
+    return E.H.run_eoc("EOC_MARLOSS_R_ADDICTION", ctx) == true
+end, 1)
+do
+    local definition = content.AddictionType {
+        id = "marloss_r",
+        name = "Marloss Longing",
+        type_name = "Marloss berries",
+        description = "You should try some of those pink berries.",
+        sated_turns = 28800,
+        craving_morale = "morale_craving_marloss",
+    }
+    definition:tick_policy("addict_marloss_r_addiction")
+    content.add(definition)
+end
+
+ccb.runtime.handler("addict_marloss_b_addiction", function(payload)
+    local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
+    return E.H.run_eoc("EOC_MARLOSS_B_ADDICTION", ctx) == true
+end, 1)
+do
+    local definition = content.AddictionType {
+        id = "marloss_b",
+        name = "Marloss Desire",
+        type_name = "Marloss seeds",
+        description = "You should try some of those cyan seeds.",
+        sated_turns = 28800,
+        craving_morale = "morale_craving_marloss",
+    }
+    definition:tick_policy("addict_marloss_b_addiction")
+    content.add(definition)
+end
+
+ccb.runtime.handler("addict_marloss_y_addiction", function(payload)
+    local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
+    return E.H.run_eoc("EOC_MARLOSS_Y_ADDICTION", ctx) == true
+end, 1)
+do
+    local definition = content.AddictionType {
+        id = "marloss_y",
+        name = "Marloss Cravings",
+        type_name = "Marloss gel",
+        description = "You should try some of that golden gel.",
+        sated_turns = 28800,
+        craving_morale = "morale_craving_marloss",
+    }
+    definition:tick_policy("addict_marloss_y_addiction")
+    content.add(definition)
+end
+-- WAVE16B_END

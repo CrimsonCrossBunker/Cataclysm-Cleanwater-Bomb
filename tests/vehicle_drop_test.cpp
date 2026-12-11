@@ -5,24 +5,26 @@
 #include <string>
 #include <vector>
 
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character_attire.h"
-#include "coordinates.h"
-#include "enums.h"
+#include "domains/character/character_attire.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
 #include "item.h"
-#include "item_location.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/items/item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
-#include "units.h"
-#include "vehicle.h"
-#include "vpart_position.h"
-#include "vpart_range.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vpart_position.h"
+#include "domains/vehicles/vpart_range.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const itype_id itype_backpack( "backpack" );
 static const itype_id itype_jeans( "jeans" );
@@ -74,8 +76,8 @@ TEST_CASE( "deliberate_vehicle_drop_does_not_return_items_to_character",
         REQUIRE_FALSE( veh->add_item( here, cargo_part, dropped ) );
     }
     if( wear_backpack ) {
-        REQUIRE( you.worn.wear_item( you, item( itype_backpack ), false, false ) );
-        REQUIRE( you.can_stash( dropped ) );
+        REQUIRE( you.inventory_state().worn.wear_item( you, item( itype_backpack ), false, false ) );
+        REQUIRE( ccb::domains::character::can_stash( you,  dropped ) );
     }
     const size_t original_cargo_size = cargo.size();
     item_location original;

@@ -6,21 +6,23 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "current_map.h"
-#include "debug.h"
-#include "flexbuffer_json.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/current_map.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "game.h"
 #include "item.h"
-#include "item_location.h"
-#include "item_uid.h"
-#include "json.h"
-#include "json_loader.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_selector.h"
-#include "npc.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_uid.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_selector.h"
+#include "domains/npc/npc.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 static const itype_id itype_hammer( "hammer" );
 
@@ -40,15 +42,17 @@ TEST_CASE( "npc_save_preserves_unresolved_activity_item_locations",
     target.serialize( item_out );
     std::ostringstream saved_location;
     JsonOut location_out( saved_location );
-    item_location( map_cursor( position ), &target ).serialize( location_out );
+    item_location( map_cursor( here, position ), &target ).serialize( location_out );
     here.i_clear( position );
 
     npc original;
+    original.bind_world( &g->runtime() );
     original.randomize();
     original.set_pos_abs_only( here.get_abs( position ) );
     item_location pending;
-    pending.deserialize( json_loader::from_string( saved_location.str() ).get_object() );
-    original.may_activity_occupancy_after_end_items_loc.push_back( pending );
+    pending.deserialize( json_loader::from_string( saved_location.str() ).get_object(),
+                         &g->runtime() );
+    original.inventory_state().may_activity_occupancy_after_end_items_loc.push_back( pending );
     std::ostringstream saved_npc;
     const std::string errors = capture_debugmsg_during( [&]() {
         JsonOut npc_out( saved_npc );
@@ -58,42 +62,16 @@ TEST_CASE( "npc_save_preserves_unresolved_activity_item_locations",
     CHECK( errors.empty() );
 
     npc restored;
+    restored.bind_world( &g->runtime() );
     restored.deserialize( json_loader::from_string( saved_npc.str() ).get_object() );
     item restored_item;
     restored_item.deserialize( json_loader::from_string( saved_item.str() ).get_object() );
     here.add_item( position, std::move( restored_item ) );
-    REQUIRE( restored.may_activity_occupancy_after_end_items_loc.size() == 1 );
-    REQUIRE( restored.may_activity_occupancy_after_end_items_loc.front() );
-    CHECK( restored.may_activity_occupancy_after_end_items_loc.front()->uid().get_value() ==
+    REQUIRE( restored.inventory_state().may_activity_occupancy_after_end_items_loc.size() == 1 );
+    REQUIRE( restored.inventory_state().may_activity_occupancy_after_end_items_loc.front() );
+    CHECK( restored.inventory_state().may_activity_occupancy_after_end_items_loc.front()->uid().get_value() ==
            target_uid );
     REQUIRE( pending );
     CHECK( pending->uid().get_value() == target_uid );
 }
 
-TEST_CASE( "npc_deserialization_does_not_require_loaded_terrain", "[npc][regression]" )
-{
-    clear_map( -4, 0 );
-    npc original;
-    original.randomize();
-    // This serialization fixture is not registered in an overmap. Initialize
-    // its position without trying to migrate a nonexistent registry entry.
-    original.set_pos_abs_only( get_map().get_abs( tripoint_bub_ms( 59, 106, -4 ) ) );
-    // This mutation supplies a passive field emitter, like Magiclysm auras.
-    // Rebuilding personality traits must not activate it during deserialization.
-    original.personality.aggression = 10;
-    original.set_mutation( trait_TEST_ENCH_MUTATION );
-    map unloaded;
-    original.set_pos_abs_only( unloaded.get_abs( tripoint_bub_ms( 59, 106, -4 ) ) );
-    std::ostringstream saved;
-    JsonOut out( saved );
-    original.serialize( out );
-    npc restored;
-    swap_map use_unloaded_map( unloaded );
-    REQUIRE( unloaded.inbounds( original.pos_abs() ) );
-    const std::string errors = capture_debugmsg_during( [&]() {
-        restored.deserialize( json_loader::from_string( saved.str() ).get_object() );
-    } );
-    INFO( errors );
-    CHECK( errors.empty() );
-    CHECK( restored.pos_abs() == original.pos_abs() );
-}

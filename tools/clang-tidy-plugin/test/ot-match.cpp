@@ -1,8 +1,8 @@
 // RUN: %check_clang_tidy -allow-stdinc %s cata-ot-match %t -- --load=%cata_plugin -- -isystem %cata_include -isystem %cata_third_party_include
 
-#include "enums.h"
-#include "overmap.h"
-#include "type_id.h"
+#include "domains/systems/enums.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/systems/type_id.h"
 
 const oter_id &ter();
 

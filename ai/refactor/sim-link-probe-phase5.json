@@ -1,0 +1,335 @@
+{
+  "available": true,
+  "obj_dir": "/home/zhgpicg/GAME_DEV/Cataclysm-Cleanwater-Bomb/.codex-worktrees/dev-ai-bridge/build/obj-release",
+  "linked_cleanly": false,
+  "linker_returncode": 1,
+  "sim_object_count": 1067,
+  "non_ui_support_object_count": 62,
+  "excluded_legacy_frontend_object_count": 145,
+  "excluded_ui_third_party_object_count": 8,
+  "missing_count": 80,
+  "by_provider": {
+    "upper_scripting": 66,
+    "upper_session": 14
+  },
+  "by_planned_wp": {
+    "WP5.6": 66,
+    "WP6.4 / WP7.1": 14
+  },
+  "by_owner_subsystem": {
+    "lua_script_hooks": 66,
+    "session_bridge": 14
+  },
+  "missing_symbols": [
+    {
+      "mangled": "_ZN4cata12lua_platform10after_saveEbSt17basic_string_viewIcSt11char_traitsIcEE",
+      "demangled": "cata::lua_platform::after_save(bool, std::basic_string_view<char, std::char_traits<char> >)",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "game_io.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform22apply_prepared_contentERNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEE",
+      "demangled": "cata::lua_platform::apply_prepared_content(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >&)",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "game_io.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform11before_saveEv",
+      "demangled": "cata::lua_platform::before_save()",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "game_io.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform31bind_ordered_mutation_lifecycleER15mutation_branchRK10JsonObjectSt17basic_string_viewIcSt11char_traitsIcEE",
+      "demangled": "cata::lua_platform::bind_ordered_mutation_lifecycle(mutation_branch&, JsonObject const&, std::basic_string_view<char, std::char_traits<char> >)",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "mutation_data.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform32collect_native_hook_menu_entriesESt17basic_string_viewIcSt11char_traitsIcEERKSt6vectorINS0_24native_callback_argumentESaIS6_EE",
+      "demangled": "cata::lua_platform::collect_native_hook_menu_entries(std::basic_string_view<char, std::char_traits<char> >, std::vector<cata::lua_platform::native_callback_argument, std::allocator<cata::lua_platform::native_callback_argument> > const&)",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "monexamine.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform20commit_prepared_modsEv",
+      "demangled": "cata::lua_platform::commit_prepared_mods()",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "game_io.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform6detail32invoke_mission_condition_handlerESt17basic_string_viewIcSt11char_traitsIcEES5_S5_S5_RK14const_dialogue",
+      "demangled": "cata::lua_platform::detail::invoke_mission_condition_handler(std::basic_string_view<char, std::char_traits<char> >, std::basic_string_view<char, std::char_traits<char> >, std::basic_string_view<char, std::char_traits<char> >, std::basic_string_view<char, std::char_traits<char> >, const_dialogue const&)",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "missiondef.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform6detail28invoke_mission_phase_handlerESt17basic_string_viewIcSt11char_traitsIcEES5_S5_S5_P7missionR9Character",
+      "demangled": "cata::lua_platform::detail::invoke_mission_phase_handler(std::basic_string_view<char, std::char_traits<char> >, std::basic_string_view<char, std::char_traits<char> >, std::basic_string_view<char, std::char_traits<char> >, std::basic_string_view<char, std::char_traits<char> >, mission*, Character&)",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "mission_util.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform21discard_prepared_modsEv",
+      "demangled": "cata::lua_platform::discard_prepared_mods()",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "game_io.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform24dispatch_mapgen_generateER10mapgendata",
+      "demangled": "cata::lua_platform::dispatch_mapgen_generate(mapgendata&)",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "mapgen.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform27dispatch_mapgen_postprocessER10mapgendata",
+      "demangled": "cata::lua_platform::dispatch_mapgen_postprocess(mapgendata&)",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "mapgen.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform20dispatch_native_hookESt17basic_string_viewIcSt11char_traitsIcEERKSt6vectorINS0_24native_callback_argumentESaIS6_EE",
+      "demangled": "cata::lua_platform::dispatch_native_hook(std::basic_string_view<char, std::char_traits<char> >, std::vector<cata::lua_platform::native_callback_argument, std::allocator<cata::lua_platform::native_callback_argument> > const&)",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "avatar.o",
+        "character_health.o",
+        "do_turn.o",
+        "explosion.o",
+        "iexamine_actors.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform15execute_consoleERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEES8_RS6_S9_",
+      "demangled": "cata::lua_platform::execute_console(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >&, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >&)",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "dev_bridge.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform20flush_bytecode_cacheEv",
+      "demangled": "cata::lua_platform::flush_bytecode_cache()",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "game_io.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform21flush_static_fb_cacheEv",
+      "demangled": "cata::lua_platform::flush_static_fb_cache()",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "game_io.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform15has_native_hookESt17basic_string_viewIcSt11char_traitsIcEE",
+      "demangled": "cata::lua_platform::has_native_hook(std::basic_string_view<char, std::char_traits<char> >)",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "do_turn.o",
+        "explosion.o",
+        "monmove.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform29has_platform_item_use_handlerESt17basic_string_viewIcSt11char_traitsIcEE",
+      "demangled": "cata::lua_platform::has_platform_item_use_handler(std::basic_string_view<char, std::char_traits<char> >)",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "avatar.o",
+        "avatar_action.o",
+        "item_activation.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform22has_primary_mapgen_forESt17basic_string_viewIcSt11char_traitsIcEE",
+      "demangled": "cata::lua_platform::has_primary_mapgen_for(std::basic_string_view<char, std::char_traits<char> >)",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "overmap_terrain.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform28invoke_activity_type_handlerESt17basic_string_viewIcSt11char_traitsIcEES4_R15player_activityR9Character",
+      "demangled": "cata::lua_platform::invoke_activity_type_handler(std::basic_string_view<char, std::char_traits<char> >, std::basic_string_view<char, std::char_traits<char> >, player_activity&, Character&)",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "player_activity.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform29invoke_addiction_type_handlerESt17basic_string_viewIcSt11char_traitsIcEER9Characteril",
+      "demangled": "cata::lua_platform::invoke_addiction_type_handler(std::basic_string_view<char, std::char_traits<char> >, Character&, int, long)",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "addiction.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform26invoke_ammo_effect_handlerESt17basic_string_viewIcSt11char_traitsIcEEP8CreatureS6_RKN6coords14coord_point_obI8tripointLNS7_6originE5ELNS7_5scaleE0EEEi",
+      "demangled": "cata::lua_platform::invoke_ammo_effect_handler(std::basic_string_view<char, std::char_traits<char> >, Creature*, Creature*, coords::coord_point_ob<tripoint, (coords::origin)5, (coords::scale)0> const&, int)",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "projectile.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform33invoke_character_modifier_handlerESt17basic_string_viewIcSt11char_traitsIcEERK9CharacterS4_",
+      "demangled": "cata::lua_platform::invoke_character_modifier_handler(std::basic_string_view<char, std::char_traits<char> >, Character const&, std::basic_string_view<char, std::char_traits<char> >)",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "character_modifier.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform26invoke_damage_type_handlerESt17basic_string_viewIcSt11char_traitsIcEES4_P8CreatureS6_S4_dd",
+      "demangled": "cata::lua_platform::invoke_damage_type_handler(std::basic_string_view<char, std::char_traits<char> >, std::basic_string_view<char, std::char_traits<char> >, Creature*, Creature*, std::basic_string_view<char, std::char_traits<char> >, double, double)",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "damage.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform31invoke_emission_profile_handlerESt17basic_string_viewIcSt11char_traitsIcEERKN6coords14coord_point_obI8tripointLNS5_6originE5ELNS5_5scaleE0EEERKNS0_16emission_profileE",
+      "demangled": "cata::lua_platform::invoke_emission_profile_handler(std::basic_string_view<char, std::char_traits<char> >, coords::coord_point_ob<tripoint, (coords::origin)5, (coords::scale)0> const&, cata::lua_platform::emission_profile const&)",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "map_field.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform22invoke_examine_handlerESt17basic_string_viewIcSt11char_traitsIcEES4_S4_S4_R9CharacterRKN6coords14coord_point_obI8tripointLNS7_6originE5ELNS7_5scaleE0EEE",
+      "demangled": "cata::lua_platform::invoke_examine_handler(std::basic_string_view<char, std::char_traits<char> >, std::basic_string_view<char, std::char_traits<char> >, std::basic_string_view<char, std::char_traits<char> >, std::basic_string_view<char, std::char_traits<char> >, Character&, coords::coord_point_ob<tripoint, (coords::origin)5, (coords::scale)0> const&)",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "iexamine_actors.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform31invoke_item_consumption_handlerESt17basic_string_viewIcSt11char_traitsIcEES4_S4_R9CharacterR4item",
+      "demangled": "cata::lua_platform::invoke_item_consumption_handler(std::basic_string_view<char, std::char_traits<char> >, std::basic_string_view<char, std::char_traits<char> >, std::basic_string_view<char, std::char_traits<char> >, Character&, item&)",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "consumption.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform26invoke_martial_art_handlerESt17basic_string_viewIcSt11char_traitsIcEES4_S4_RKNSt7__cxx1112basic_stringIcS3_SaIcEEER9Character",
+      "demangled": "cata::lua_platform::invoke_martial_art_handler(std::basic_string_view<char, std::char_traits<char> >, std::basic_string_view<char, std::char_traits<char> >, std::basic_string_view<char, std::char_traits<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, Character&)",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "martialarts.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform29invoke_monster_attack_handlerESt17basic_string_viewIcSt11char_traitsIcEES4_S4_RK8CreaturePS6_",
+      "demangled": "cata::lua_platform::invoke_monster_attack_handler(std::basic_string_view<char, std::char_traits<char> >, std::basic_string_view<char, std::char_traits<char> >, std::basic_string_view<char, std::char_traits<char> >, Creature const&, Creature const*)",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "mattack_actors.o",
+        "monstergenerator.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform36invoke_monster_attack_result_handlerESt17basic_string_viewIcSt11char_traitsIcEES4_S4_S4_R8CreaturePS5_i",
+      "demangled": "cata::lua_platform::invoke_monster_attack_result_handler(std::basic_string_view<char, std::char_traits<char> >, std::basic_string_view<char, std::char_traits<char> >, std::basic_string_view<char, std::char_traits<char> >, std::basic_string_view<char, std::char_traits<char> >, Creature&, Creature*, int)",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "mattack_actors.o"
+      ]
+    },
+    {
+      "mangled": "_ZN4cata12lua_platform29invoke_monster_revive_handlerESt17basic_string_viewIcSt11char_traitsIcEES4_RK14const_dialogue",
+      "demangled": "cata::lua_platform::invoke_monster_revive_handler(std::basic_string_view<char, std::char_traits<char> >, std::basic_string_view<char, std::char_traits<char> >, const_dialogue const&)",
+      "provider": "upper_scripting",
+      "owner_subsystem": "lua_script_hooks",
+      "planned_wp": "WP5.6",
+      "referencing_objects": [
+        "monstergenerator.o"
+      ]
+    }
+  ],
+  "all_missing_symbols_count": 80
+}

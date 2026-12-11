@@ -1,6 +1,6 @@
 // RUN: %check_clang_tidy -allow-stdinc %s cata-unit-overflow %t -- --load=%cata_plugin -- -isystem %cata_include -isystem %cata_third_party_include
 
-#include "units.h"
+#include "domains/systems/units.h"
 
 units::energy f_energy_0()
 {

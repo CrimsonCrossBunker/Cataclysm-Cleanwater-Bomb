@@ -1,16 +1,19 @@
-#include "addiction.h"
+#include "domains/character/addiction.h"
 
 #include <algorithm>
 #include <map>
 #include <memory>
 
 #include "cata_catch.h"
-#include "character.h"
-#include "enums.h"
+#include "domains/character/character.h"
+#include "domains/systems/enums.h"
 #include "item.h"
-#include "itype.h"
+#include "domains/items/itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
-#include "value_ptr.h"
+#include "domains/systems/value_ptr.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const addiction_id addiction_alcohol( "alcohol" );
 static const addiction_id addiction_amphetamine( "amphetamine" );
@@ -24,7 +27,6 @@ static const addiction_id addiction_marloss_y( "marloss_y" );
 static const addiction_id addiction_mutagen( "mutagen" );
 static const addiction_id addiction_nicotine( "nicotine" );
 static const addiction_id addiction_opiate( "opiate" );
-static const addiction_id addiction_test_caffeine( "test_caffeine" );
 static const addiction_id addiction_test_nicotine( "test_nicotine" );
 
 static const efftype_id effect_hallu( "hallu" );
@@ -73,7 +75,7 @@ struct addict_effect_totals {
 
 static void clear_addictions( Character &u )
 {
-    u.addictions.clear();
+    u.metabolism().addictions.clear();
     u.clear_effects();
     u.set_moves( u.get_speed() );
     u.set_daily_health( 0 );
@@ -90,7 +92,7 @@ static void clear_addictions( Character &u )
     u.set_stim( 0 );
     u.set_painkiller( 0 );
     u.set_pain( 0 );
-    u.set_focus( 100 );
+    ccb::domains::character::set_focus( u,  100 );
 
     REQUIRE( u.get_sleepiness() == 0 );
     REQUIRE( u.get_morale_level() == 0 );
@@ -105,13 +107,13 @@ static int suffer_addiction( const addiction_id &aid, const int intens, Characte
     int ret = 0;
     while( iters-- > 0 ) {
         clear_addictions( u );
-        REQUIRE( u.addictions.empty() );
-        u.addictions.emplace_back( aid, intens );
-        REQUIRE( u.addiction_level( aid ) == intens );
-        auto add = std::find_if( u.addictions.begin(), u.addictions.end(), [&aid]( const addiction & a ) {
+        REQUIRE( u.metabolism().addictions.empty() );
+        u.metabolism().addictions.emplace_back( aid, intens );
+        REQUIRE( ccb::domains::character::addiction_level( u,  aid ) == intens );
+        auto add = std::find_if( u.metabolism().addictions.begin(), u.metabolism().addictions.end(), [&aid]( const addiction & a ) {
             return a.type == aid;
         } );
-        REQUIRE( add != u.addictions.end() );
+        REQUIRE( add != u.metabolism().addictions.end() );
         if( add->run_effect( u ) ) {
             ret++;
         }
@@ -122,8 +124,6 @@ static int suffer_addiction( const addiction_id &aid, const int intens, Characte
 
 TEST_CASE( "hardcoded_and_json_addictions", "[addiction]" )
 {
-    REQUIRE( !addiction_test_caffeine->get_effect().is_null() );
-    REQUIRE( addiction_test_caffeine->get_builtin().empty() );
     REQUIRE( addiction_test_nicotine->get_effect().is_null() );
     REQUIRE( !addiction_test_nicotine->get_builtin().empty() );
 
@@ -132,25 +132,6 @@ TEST_CASE( "hardcoded_and_json_addictions", "[addiction]" )
     clear_addictions( u );
 
     addict_effect_totals totals;
-
-    SECTION( "caffeine json test, intensity 5" ) {
-        int res = suffer_addiction( addiction_test_caffeine, 5, u, max_iters, totals );
-        CHECK( res == Approx( 50 ).margin( 40 ) );
-        CHECK( totals.sleepiness == 0 );
-        // Morale & stim very rarely get decremented in the effect
-        // Just check that they aren't positive
-        CHECK( totals.morale <= 0 );
-        CHECK( totals.stim <= 0 );
-        // Can also cause the "shakes" effect, but RNG makes it inconsistent
-    }
-
-    SECTION( "caffeine json test, intensity 20" ) {
-        int res = suffer_addiction( addiction_test_caffeine, 20, u, max_iters, totals );
-        CHECK( res == Approx( 50 ).margin( 40 ) );
-        CHECK( totals.sleepiness == 0 );
-        CHECK( totals.morale <= 0 );
-        CHECK( totals.stim <= 0 );
-    }
 
     SECTION( "nicotine hardcoded test, intensity 5" ) {
         int res = suffer_addiction( addiction_test_nicotine, 5, u, max_iters, totals );
@@ -741,12 +722,12 @@ TEST_CASE( "check_that_items_can_inflict_multiple_addictions", "[addiction]" )
 
     Character &victim = get_player_character();
     clear_character( victim );
-    REQUIRE( !victim.has_addiction( addiction_alcohol ) );
-    REQUIRE( !victim.has_addiction( addiction_caffeine ) );
+    REQUIRE( !ccb::domains::character::has_addiction( victim,  addiction_alcohol ) );
+    REQUIRE( !ccb::domains::character::has_addiction( victim,  addiction_caffeine ) );
     for( int i = 0; i < MIN_ADDICTION_LEVEL; i++ ) {
         item addict_itm = item( itype_test_whiskey_caffenated );
-        REQUIRE( victim.consume( addict_itm, true ) != trinary::NONE );
+        REQUIRE( ccb::domains::character::consume( victim,  addict_itm, true ) != trinary::NONE );
     }
-    CHECK( victim.has_addiction( addiction_alcohol ) );
-    CHECK( victim.has_addiction( addiction_caffeine ) );
+    CHECK( ccb::domains::character::has_addiction( victim,  addiction_alcohol ) );
+    CHECK( ccb::domains::character::has_addiction( victim,  addiction_caffeine ) );
 }

@@ -4,22 +4,25 @@
 #include <utility>
 
 #include "cata_catch.h"
-#include "character.h"
-#include "coordinates.h"
-#include "enums.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
 #include "item.h"
-#include "item_location.h"
-#include "itype.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/items/item_location.h"
+#include "domains/items/itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
-#include "units.h"
-#include "value_ptr.h"
-#include "vehicle.h"
-#include "vpart_position.h"
-#include "vpart_range.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/systems/value_ptr.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vpart_position.h"
+#include "domains/vehicles/vpart_range.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const itype_id itype_fat( "fat" );
 static const itype_id itype_rock( "rock" );
@@ -46,11 +49,11 @@ TEST_CASE( "upstream_nullable_weight_query_preserves_dropped_weight", "[upstream
     REQUIRE( you.wield( rock ) );
     const item_location target = you.get_wielded_item();
     REQUIRE( target );
-    const units::mass full = you.weight_carried_with_tweaks( Character::item_tweaks() );
+    const units::mass full = ccb::domains::character::weight_carried_with_tweaks( you,  Character::item_tweaks() );
     const std::map<const item *, int> dropped{ { target.get_item(), 1 } };
-    const units::mass after = you.weight_carried_with_tweaks( Character::item_tweaks( dropped ) );
+    const units::mass after = ccb::domains::character::weight_carried_with_tweaks( you,  Character::item_tweaks( dropped ) );
     CHECK( full - after == target->weight() );
-    CHECK( you.weight_carried_with_tweaks( Character::item_tweaks() ) == full );
+    CHECK( ccb::domains::character::weight_carried_with_tweaks( you,  Character::item_tweaks() ) == full );
 }
 
 TEST_CASE( "upstream_vehicle_iterators_keep_independent_copy_positions", "[upstream_compat]" )
@@ -61,8 +64,8 @@ TEST_CASE( "upstream_vehicle_iterators_keep_independent_copy_positions", "[upstr
     vehicle *veh = here.add_vehicle( vehicle_prototype_none, tripoint_bub_ms( 60, 60, 0 ),
                                      0_degrees, 0, veh_spawn_status::UNDAMAGED );
     REQUIRE( veh );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_frame ) >= 0 );
-    REQUIRE( veh->install_part( here, point_rel_ms( 1, 0 ), vpart_frame ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_frame ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms( 1, 0 ), vpart_frame ) >= 0 );
     const vehicle_part_range range = veh->get_all_parts();
     vehicle_part_range::iterator first = range.begin();
     vehicle_part_range::iterator copy( first );

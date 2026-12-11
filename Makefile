@@ -170,14 +170,14 @@ BINDIST_DIR = $(BUILD_PREFIX)bindist
 BUILD_DIR = $(CURDIR)
 SRC_DIR = src
 IMGUI_DIR = $(SRC_DIR)/third-party/imgui
-IMTUI_DIR = $(SRC_DIR)/third-party/imtui
+TILES ?= 1
 LOCALIZE = 1
 ASTYLE_BINARY = astyle
 CATA_ENABLE_LUA_PLATFORM ?= 1
 CATA_TEST_SUITE ?= all
 
-ifneq ($(filter $(CATA_ENABLE_LUA_PLATFORM),0 1),$(CATA_ENABLE_LUA_PLATFORM))
-  $(error CATA_ENABLE_LUA_PLATFORM must be 0 or 1)
+ifneq ($(CATA_ENABLE_LUA_PLATFORM),1)
+  $(error The core game data requires CATA_ENABLE_LUA_PLATFORM=1)
 endif
 
 # Disable stale game data warning by default
@@ -247,6 +247,9 @@ ifeq ($(TESTS), 1)
   endif
 endif
 
+ifeq ($(UNIVERSAL_BINARY), 1)
+  override PCH = 0
+endif
 ifndef PCH
   PCH = 1
 endif
@@ -577,7 +580,7 @@ ifeq ($(PCH), 1)
   endif
 endif
 
-CPPFLAGS += -Isrc -I$(ODIR) -isystem ${SRC_DIR}/third-party -isystem ${SRC_DIR}/third-party/asio/asio/include $(DEFINES)
+CPPFLAGS += -Isrc -Isrc/domains/systems -I$(ODIR) -isystem ${SRC_DIR}/third-party -isystem ${SRC_DIR}/third-party/asio/asio/include $(DEFINES)
 CXXFLAGS += $(WARNINGS) $(DEBUG) $(DEBUGSYMS) $(PROFILE) $(OTHERS)
 TOOL_CXXFLAGS = -DCATA_IN_TOOL
 DEFINES += -DZSTD_STATIC_LINKING_ONLY -DZSTD_DISABLE_ASM -DFMT_USE_LOCALE=0
@@ -662,15 +665,6 @@ ifeq ($(NATIVE), osx)
     endif
     ifeq ($(FRAMEWORKSDIR),)
       $(error "SDL framework not found")
-    endif
-  endif
-  ifeq ($(LOCALIZE), 1)
-    ifneq ($(TILES), 1)
-      CXXFLAGS += -D_XOPEN_SOURCE_EXTENDED
-      ifeq ($(MACPORTS), 1)
-        CXXFLAGS += -I$(shell ncursesw6-config --includedir)
-        LDFLAGS += -L$(shell ncursesw6-config --libdir)
-      endif
     endif
   endif
   BINDIST_CMD = tar -s"@^$(BINDIST_DIR)@cataclysmdda-$(VERSION)@" -czvf $(BINDIST) $(BINDIST_DIR)
@@ -783,11 +777,12 @@ endif
 
 PKG_CONFIG = $(CROSS)pkg-config
 
-# Utility targets should not require desktop SDL dependencies just because CI
-# exported TILES=1 for build jobs.
-NO_SDL_GOALS = clean clean-lang clean-tests distclean localization lang/mo_built.stamp
+# Utility and pure-headless targets should not require desktop SDL dependencies.
+NO_SDL_GOALS = clean clean-lang clean-tests distclean localization lang/mo_built.stamp \
+  python-check astyle astyle-check astyle-fast style-json style-all-json style-all-json-parallel \
+  tools/format/json_formatter.cgi ccb_headless version prefix
 ifneq ($(MAKECMDGOALS),)
-  ifeq ($(filter-out $(NO_SDL_GOALS),$(MAKECMDGOALS)),)
+  ifeq ($(filter-out $(NO_SDL_GOALS) %ccb_headless,$(MAKECMDGOALS)),)
     override SDL3 = 0
     override SDL = 0
     override TILES = 0
@@ -822,7 +817,7 @@ ifeq ($(TILES), 1)
   ifeq ($(SDL3_DO_VERSION_CHECK),1)
     SDL3_VERSION_OK := $(shell $(PKG_CONFIG) --atleast-version=3.4.0 sdl3 && echo ok)
     ifneq ($(SDL3_VERSION_OK),ok)
-      $(error SDL3 >= 3.4.0 required for the GPU shader path; install or build a newer SDL3 (see doc/c++/COMPILING.md SDL3 section))
+      $(error SDL3 >= 3.4.0 required for the GPU shader path; install or build a newer SDL3)
     endif
   endif
 endif
@@ -891,41 +886,14 @@ ifeq ($(TILES), 1)
     ODIR = $(ODIRTILES)
   endif
 else
-  NCURSES_PREFIX = ncursesw
-  # ONLY when not cross-compiling, check for pkg-config or ncurses5-config
-  # When doing a cross-compile, we can't rely on the host machine's -configs
-  ifeq ($(CROSS),)
-      ifeq ($(OSXCROSS),)
-        ifneq ($(shell pkg-config --libs $(NCURSES_PREFIX) 2>/dev/null),)
-          HAVE_PKGCONFIG = 1
-        endif
-        ifneq ($(shell which $(NCURSES_PREFIX)5-config 2>/dev/null),)
-          HAVE_NCURSES5CONFIG = 1
-        endif
-      endif
-  endif
-
-  # Link to ncurses if we're using a non-tiles, Linux build
-  ifeq ($(HAVE_PKGCONFIG),1)
-    CXXFLAGS += $(subst -I,-isystem ,$(shell $(PKG_CONFIG) --cflags $(NCURSES_PREFIX)))
-    LDFLAGS += $(shell $(PKG_CONFIG) --libs $(NCURSES_PREFIX))
-  else
-    ifeq ($(HAVE_NCURSES5CONFIG),1)
-      CXXFLAGS += $(shell $(NCURSES_PREFIX)5-config --cflags)
-      LDFLAGS += $(shell $(NCURSES_PREFIX)5-config --libs)
+  ifneq ($(MAKECMDGOALS),)
+    ifeq ($(filter-out $(NO_SDL_GOALS) %ccb_headless,$(MAKECMDGOALS)),)
+      # Utility / pure-headless simulation target only.
     else
-      ifneq ($(TARGETSYSTEM),WINDOWS)
-        LDFLAGS += -l$(NCURSES_PREFIX)
-      endif
-
-      ifdef OSXCROSS
-        LDFLAGS += -L$(LIBSDIR)/$(NCURSES_PREFIX)/lib
-        CXXFLAGS += -I$(LIBSDIR)/$(NCURSES_PREFIX)/include
-      endif # OSXCROSS
-    endif # HAVE_NCURSES5CONFIG
-  endif # HAVE_PKGCONFIG
-  ifeq ($(MSYS),1)
-    CXXFLAGS += -DNCURSES_INTERNALS
+      $(error Terminal CURSES/ImTui builds are retired; build cataclysm-tiles (TILES=1) or ccb_headless)
+    endif
+  else
+    $(error Terminal CURSES/ImTui builds are retired; build cataclysm-tiles (TILES=1) or ccb_headless)
   endif
 endif # TILES
 
@@ -1057,13 +1025,17 @@ else
 endif
 
 # Enumerations of all the source files and headers.
+MODULAR_SUBDIRS := core protocol sim scripting session domains legacy_frontends activities
+MODULAR_CPP_SOURCES := $(foreach dir,$(MODULAR_SUBDIRS),$(wildcard $(SRC_DIR)/$(dir)/*.cpp $(SRC_DIR)/$(dir)/*/*.cpp $(SRC_DIR)/$(dir)/*/*/*.cpp))
+MODULAR_HEADERS := $(foreach dir,$(MODULAR_SUBDIRS),$(wildcard $(SRC_DIR)/$(dir)/*.h $(SRC_DIR)/$(dir)/*/*.h $(SRC_DIR)/$(dir)/*/*/*.h))
 ifeq ($(HEADERPOPULARITY), 1)
   # Alternate source file enumeration sorted in order of how many times the matching header file is included in source files
-  SOURCES := $(shell echo "$$(echo $$(grep -oh "^#include \"[^\"]*.h\"" $(SRC_DIR)/*.cpp | sort | uniq -c | sort -rn | cut -d \" -f 2 | sed -e 's/\.h$$/.cpp/' | sed -e 's/^/$(SRC_DIR)\//') | xargs -n 1 ls 2> /dev/null; ls -1 $(SRC_DIR)/*.cpp)" | awk '!x[$$0]++')
+  SOURCES := $(shell echo "$$(echo $$(grep -oh "^#include \"[^\"]*.h\"" $(SRC_DIR)/*.cpp | sort | uniq -c | sort -rn | cut -d \" -f 2 | sed -e 's/\.h$$/.cpp/' | sed -e 's/^/$(SRC_DIR)\//') | xargs -n 1 ls 2> /dev/null; ls -1 $(SRC_DIR)/*.cpp)" | awk '!x[$$0]++') $(MODULAR_CPP_SOURCES)
 else
-  SOURCES := $(wildcard $(SRC_DIR)/*.cpp)
+  SOURCES := $(wildcard $(SRC_DIR)/*.cpp) $(MODULAR_CPP_SOURCES)
 endif
-C_SOURCES := $(SRC_DIR)/cata_allocator_c.c
+SOURCES := $(filter-out $(SRC_DIR)/session/headless_main.cpp,$(SOURCES))
+C_SOURCES := $(SRC_DIR)/core/cata_allocator_c.c
 LUA_C_SOURCE_NAMES := \
   lapi.c \
   lauxlib.c \
@@ -1099,21 +1071,24 @@ LUA_C_SOURCE_NAMES := \
   lzio.c
 LUA_C_SOURCES := $(addprefix $(SRC_DIR)/lua/,$(LUA_C_SOURCE_NAMES))
 LUA_PLATFORM_ENABLED_SOURCES := \
-  $(SRC_DIR)/lua_platform_dialogue.cpp \
-  $(SRC_DIR)/lua_platform_mapgen_dispatch.cpp \
-  $(SRC_DIR)/lua_platform_snapshots.cpp \
-  $(SRC_DIR)/lua_platform_registry.cpp \
-  $(SRC_DIR)/lua_platform_services.cpp \
-  $(SRC_DIR)/lua_platform_values.cpp
+  $(SRC_DIR)/scripting/lua_platform/lua_content_registry_forwarders_a.cpp \
+  $(SRC_DIR)/scripting/lua_platform/lua_content_registry_forwarders_b.cpp \
+  $(SRC_DIR)/scripting/lua_platform/lua_platform_dialogue.cpp \
+  $(SRC_DIR)/scripting/lua_platform/lua_platform_mapgen_dispatch.cpp \
+  $(SRC_DIR)/scripting/lua_platform/lua_platform_snapshots.cpp \
+  $(SRC_DIR)/scripting/lua_platform/lua_platform_registry.cpp \
+  $(SRC_DIR)/scripting/lua_platform/lua_platform_services.cpp \
+  $(SRC_DIR)/scripting/lua_platform/lua_platform_values.cpp \
+  $(SRC_DIR)/scripting/lua_platform/lua_script_hook_adapter_ext.cpp
 THIRD_PARTY_SOURCES := $(wildcard $(SRC_DIR)/third-party/flatbuffers/*.cpp $(SRC_DIR)/third-party/fmt/*.cc)
 THIRD_PARTY_C_SOURCES := $(wildcard $(SRC_DIR)/third-party/zstd/common/*.c $(SRC_DIR)/third-party/zstd/compress/*.c $(SRC_DIR)/third-party/zstd/decompress/*.c)
-HEADERS := $(wildcard $(SRC_DIR)/*.h)
+HEADERS := $(wildcard $(SRC_DIR)/*.h) $(MODULAR_HEADERS)
 TESTSRC := $(wildcard tests/*.cpp)
 TESTHDR := $(wildcard tests/*.h)
-JSON_FORMATTER_SOURCES := $(wildcard tools/format/*.cpp) src/wcwidth.cpp src/json.cpp
+JSON_FORMATTER_SOURCES := $(wildcard tools/format/*.cpp) src/domains/systems/wcwidth.cpp src/domains/systems/json.cpp src/domains/systems/json_split_object.cpp src/domains/systems/json_split_array.cpp src/domains/systems/json_split_text_in.cpp src/domains/systems/json_split_errors_read.cpp
 JSON_FORMATTER_HEADERS := $(wildcard tools/format/*.h)
 ZZIP_SOURCES := tools/save/zzip_main.cpp
-CHKJSON_SOURCES := $(wildcard src/chkjson/*.cpp) src/wcwidth.cpp src/json.cpp
+CHKJSON_SOURCES := $(wildcard src/chkjson/*.cpp) src/domains/systems/wcwidth.cpp src/domains/systems/json.cpp src/domains/systems/json_split_object.cpp src/domains/systems/json_split_array.cpp src/domains/systems/json_split_text_in.cpp src/domains/systems/json_split_errors_read.cpp
 CLANG_TIDY_PLUGIN_SOURCES := \
   $(wildcard tools/clang-tidy-plugin/*.cpp tools/clang-tidy-plugin/*/*.cpp)
 CLANG_TIDY_PLUGIN_HEADERS := \
@@ -1137,7 +1112,7 @@ ifeq ($(CATA_ENABLE_LUA_PLATFORM),0)
   SOURCES := $(filter-out $(LUA_PLATFORM_ENABLED_SOURCES),$(SOURCES))
   LUA_C_SOURCES :=
 else
-  SOURCES := $(filter-out $(SRC_DIR)/lua_platform_disabled.cpp,$(SOURCES))
+  SOURCES := $(filter-out $(SRC_DIR)/scripting/lua_platform/lua_platform_disabled.cpp,$(SOURCES))
 endif
 SOURCES += $(THIRD_PARTY_SOURCES)
 C_SOURCES += $(THIRD_PARTY_C_SOURCES) $(LUA_C_SOURCES)
@@ -1146,9 +1121,6 @@ IMGUI_SOURCES = $(IMGUI_DIR)/imgui.cpp $(IMGUI_DIR)/imgui_demo.cpp $(IMGUI_DIR)/
 ifeq ($(SDL), 1)
 	IMGUI_SOURCES += $(IMGUI_DIR)/imgui_freetype.cpp
 	IMGUI_SOURCES += $(IMGUI_DIR)/imgui_impl_sdl3.cpp $(IMGUI_DIR)/imgui_impl_sdlrenderer3.cpp
-else
-	IMGUI_SOURCES += $(IMTUI_DIR)/imtui-impl-ncurses.cpp $(IMTUI_DIR)/imtui-impl-text.cpp
-	DEFINES += -DIMTUI
 endif
 
 SOURCES += $(IMGUI_SOURCES)
@@ -1280,12 +1252,27 @@ ifeq ($(RELEASE), 1)
   endif
 endif
 
+CCB_HEADLESS_TARGET = $(BUILD_PREFIX)ccb_headless
+CCB_HEADLESS_MAIN_OBJ = $(ODIR)/session/headless_main.o
+CCB_HEADLESS_OBJS = $(CCB_HEADLESS_MAIN_OBJ) $(filter-out $(ODIR)/main.o $(ODIR)/legacy_frontends/%.o $(ODIR)/third-party/imgui/%.o,$(OBJS))
+CCB_HEADLESS_LDFLAGS = $(filter-out -lSDL% -lfreetype% -lharfbuzz%,$(LDFLAGS))
+
+$(CCB_HEADLESS_MAIN_OBJ): $(SRC_DIR)/session/headless_main.cpp | $(PCH_P)
+	mkdir -p $(@D)
+	$(COMPILE.cc) $(OUTPUT_OPTION) -MMD -MP $<
+
+$(CCB_HEADLESS_TARGET): $(CCB_HEADLESS_OBJS) $(LUA_PLATFORM_LINK_MODE_STAMP)
+	+$(LD) $(W32FLAGS) -o $@ $(CCB_HEADLESS_OBJS) $(CCB_HEADLESS_LDFLAGS)
+-include $(CCB_HEADLESS_MAIN_OBJ:.o=.d)
+
+ifneq ($(PCH_P),)
 $(PCH_P): $(PCH_H)
 	-$(COMPILE.cc) $(OUTPUT_OPTION) -MMD -MP -Wno-error $<
+endif
 
 $(BUILD_PREFIX)$(TARGET_NAME).a: $(OBJS) $(LUA_PLATFORM_LINK_MODE_STAMP)
 	$(RM) $@
-	$(AR) $(AR_FLAGS) rcs $(BUILD_PREFIX)$(TARGET_NAME).a $(filter-out $(ODIR)/main.o $(ODIR)/messages.o,$(OBJS))
+	$(AR) $(AR_FLAGS) rcs $(BUILD_PREFIX)$(TARGET_NAME).a $(filter-out $(ODIR)/main.o $(ODIR)/domains/systems/messages.o,$(OBJS))
 
 .PHONY: FORCE_LUA_PLATFORM_LINK_MODE version prefix
 FORCE_LUA_PLATFORM_LINK_MODE:
@@ -1324,12 +1311,15 @@ DIRS = $(sort $(dir $(OBJS) $(PCH_P)))
 $(shell mkdir -p $(DIRS))
 
 $(ODIR)/%.inc: $(SRC_DIR)/%.cpp
+	@mkdir -p $(@D)
 	$(COMPILE.cc) -o /dev/null -Wno-error -H -E $< 2> $@
 
 $(ODIR)/%.inc: $(SRC_DIR)/%.cc
+	@mkdir -p $(@D)
 	$(COMPILE.cc) -o /dev/null -Wno-error -H -E $< 2> $@
 
 $(ODIR)/%.inc: $(SRC_DIR)/%.c
+	@mkdir -p $(@D)
 	$(COMPILE.c) -o /dev/null -Wno-error -H -E $< 2> $@
 
 .PHONY: includes
@@ -1337,24 +1327,33 @@ includes: $(OBJS:.o=.inc)
 	+make -C tests includes
 
 $(ODIR)/third-party/%.o: $(SRC_DIR)/third-party/%.cpp
+	@mkdir -p $(@D)
 	$(COMPILE.cc) $(OUTPUT_OPTION) -w -MMD -MP $<
 
 $(ODIR)/third-party/%.o: $(SRC_DIR)/third-party/%.cc
+	@mkdir -p $(@D)
 	$(COMPILE.cc) $(OUTPUT_OPTION) -w -MMD -MP $<
 
 $(ODIR)/third-party/%.o: $(SRC_DIR)/third-party/%.c
+	@mkdir -p $(@D)
 	$(COMPILE.c) $(OUTPUT_OPTION) -x c $(CFLAGS) -w -MMD -MP $<
 
 $(ODIR)/lua/%.o: $(SRC_DIR)/lua/%.c
+	@mkdir -p $(@D)
 	$(COMPILE.c) $(OUTPUT_OPTION) -x c $(CFLAGS) $(LUA_NATIVE_CFLAGS) -w -MMD -MP $<
 
 $(ODIR)/%.o: $(SRC_DIR)/%.cpp $(PCH_P)
-	$(COMPILE.cc) $(OUTPUT_OPTION) $(PCHFLAGS) -MMD -MP $<
+	@mkdir -p $(@D)
+	$(COMPILE.cc) $(OUTPUT_OPTION) $(PCHFLAGS) -MD -MP $<
+
+$(ODIR)/legacy_frontends/%.o $(ODIR)/legacy_frontends/%.inc: CXXFLAGS += -I$(SRC_DIR)/legacy_frontends
+$(ODIR)/main.o $(ODIR)/main.inc: CXXFLAGS += -I$(SRC_DIR)/legacy_frontends
 
 # Some GCC/PCH dependency files omit this header; keep route callers in sync.
-$(addprefix $(ODIR)/,game.o lua_platform_overmap.o mission_start.o mission_util.o npctalk.o overmapbuffer.o): $(SRC_DIR)/overmapbuffer.h
+$(addprefix $(ODIR)/,domains/game/game_io.o scripting/lua_platform/lua_platform_overmap.o domains/missions/mission_start.o domains/missions/mission_util.o domains/npc/npctalk.o domains/systems/overmapbuffer.o): $(SRC_DIR)/domains/systems/overmapbuffer.h
 
 $(ODIR)/%.o: $(SRC_DIR)/%.c
+	@mkdir -p $(@D)
 	$(COMPILE.c) $(OUTPUT_OPTION) -x c $(CFLAGS) -MMD -MP $<
 
 $(ODIR)/%.o: $(SRC_DIR)/%.rc
@@ -1374,10 +1373,10 @@ check-builtin-mod-manifest:
 	mkdir -p $(dir $(BUILTIN_MODS_HEADER))
 	python3 tools/generate_builtin_mods.py --source data/mods --output $(BUILTIN_MODS_HEADER)
 
-$(BUILTIN_MODS_HEADER): tools/generate_builtin_mods.py $(BUILTIN_MOD_SOURCES) | check-builtin-mod-manifest
+$(BUILTIN_MODS_HEADER): tools/generate_builtin_mods.py tools/bundled_mod_metadata.py tools/lua_api/extract_translations.py $(BUILTIN_MOD_SOURCES) | check-builtin-mod-manifest
 	@:
 
-$(ODIR)/mod_manager.o: $(BUILTIN_MODS_HEADER)
+$(ODIR)/domains/systems/mod_manager.o $(ODIR)/domains/systems/mod_manager.inc: $(BUILTIN_MODS_HEADER)
 
 TEST_MO := data/mods/TEST_DATA/lang/mo/ru/LC_MESSAGES/TEST_DATA.mo
 
@@ -1387,6 +1386,7 @@ $(TEST_MO): data/mods/TEST_DATA/lang/po/ru.po
 
 MO_DEPS := \
   $(wildcard lang/*.sh lang/*.py src/*.cpp src/*.h) \
+  $(MODULAR_CPP_SOURCES) $(MODULAR_HEADERS) \
   $(shell find data/raw data/json data/mods data/core -type f -name '*.json')
 
 lang/mo_built.stamp: $(MO_DEPS)
@@ -1396,13 +1396,13 @@ lang/mo_built.stamp: $(MO_DEPS)
 localization: lang/mo_built.stamp
 
 $(CHKJSON_BIN): $(CHKJSON_SOURCES)
-	$(LINK.cc) $(OUTPUT_OPTION) $(TOOL_CXXFLAGS) -Isrc/chkjson -Isrc -isystem src/third-party $^
+	$(LINK.cc) $(OUTPUT_OPTION) $(TOOL_CXXFLAGS) -Isrc/chkjson -Isrc -Isrc/domains/systems -isystem src/third-party $^
 
 json-check: $(CHKJSON_BIN)
 	./$(CHKJSON_BIN)
 
 clean: clean-tests clean-lang
-	rm -rf *$(TARGET_NAME) *$(TILES_TARGET_NAME)
+	rm -rf *$(TARGET_NAME) *$(TILES_TARGET_NAME) *ccb_headless
 	rm -rf *$(TILES_TARGET_NAME).exe *$(TARGET_NAME).exe *$(TARGET_NAME).a
 	rm -rf *obj *objwin *obj-lua
 	rm -rf *$(BINDIST_DIR) *cataclysmdda-*.tar.gz *cataclysmdda-*.zip
@@ -1651,7 +1651,7 @@ astyle-all: $(ASTYLE_SOURCES)
 	mkdir -p $(ODIR) && touch $(ODIR)/.astyle-check-stamp
 
 # Test whether the system has a version of astyle that supports --dry-run
-ifeq ($(shell $(ASTYLE_BINARY) -Q -X --dry-run src/game.h >/dev/null 2>/dev/null && echo foo),foo)
+ifeq ($(shell $(ASTYLE_BINARY) -Q -X --dry-run src/domains/character/character.h >/dev/null 2>/dev/null && echo foo),foo)
   ASTYLE_CHECK=$(shell $(ASTYLE_BINARY) --options=.astylerc --dry-run -X -Q --ascii $(ASTYLE_SOURCES) | sed -E "s/Formatted[[:space:]]+(.*)/Needs formatting: \1\\\n/" | tr -d '\n')
 endif
 
@@ -1691,7 +1691,7 @@ style-all-json-parallel: $(JSON_FORMATTER_BIN)
 	$(JSON_STYLE_FIND) | xargs -0 -L 1 -P $$(nproc) $(JSON_FORMATTER_BIN)
 
 $(JSON_FORMATTER_BIN): $(JSON_FORMATTER_SOURCES)
-	$(LINK.cc) $(OUTPUT_OPTION) -MMD -MP $(TOOL_CXXFLAGS) -Itools/format -Isrc -isystem src/third-party $^
+	$(LINK.cc) $(OUTPUT_OPTION) -MMD -MP $(TOOL_CXXFLAGS) -Itools/format -Isrc -Isrc/domains/systems -isystem src/third-party $^
 
 $(BUILD_PREFIX)zstd.a: $(filter $(ODIR)/third-party/zstd/%.o,$(OBJS))
 	$(AR) $(AR_FLAGS) rcs $(BUILD_PREFIX)zstd.a $^

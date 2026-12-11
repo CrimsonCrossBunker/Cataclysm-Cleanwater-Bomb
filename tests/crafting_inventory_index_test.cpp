@@ -1,4 +1,4 @@
-#include <cata_utility.h>
+#include "domains/systems/cata_utility.h"
 #include <array>
 #include <climits>
 #include <cstddef>
@@ -8,16 +8,18 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "flag.h"
+#include "domains/items/flag.h"
 #include "item.h"
-#include "item_location.h"
+#include "domains/items/item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "ret_val.h"
-#include "temp_crafting_inventory.h"
-#include "type_id.h"
+#include "domains/items/pocket_type.h"
+#include "domains/systems/ret_val.h"
+#include "domains/crafting/temp_crafting_inventory.h"
+#include "domains/systems/type_id.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const flag_id json_flag_ITEM_BROKEN( "ITEM_BROKEN" );
 static const flag_id json_flag_PSEUDO( "PSEUDO" );
@@ -207,7 +209,7 @@ TEST_CASE( "crafting_index_preserves_shared_ups_and_charge_visitors",
     clear_avatar();
     temp_crafting_inventory inv;
     item ups( itype_UPS_ON );
-    item magazine( ups.magazine_default() );
+    item magazine( ccb::domains::items::magazine_default( ups ) );
     magazine.ammo_set( magazine.ammo_default(), 259 );
     REQUIRE( ups.put_in( magazine, pocket_type::MAGAZINE_WELL ).success() );
     inv.add_item_ref( ups );

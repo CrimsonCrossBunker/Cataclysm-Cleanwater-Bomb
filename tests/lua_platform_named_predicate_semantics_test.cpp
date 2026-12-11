@@ -1,4 +1,4 @@
-#include <talker.h>
+#include "domains/dialogue/talker.h"
 #include <functional>
 #include <memory>
 #include <string>
@@ -6,23 +6,25 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "condition.h"
-#include "dialogue.h"
-#include "dialogue_helpers.h"
-#include "flexbuffer_json.h"
-#include "json_loader.h"
-#include "npc.h"
-#include "type_id.h"
+#include "domains/dialogue/condition.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/type_id.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const trait_id trait_QUICK( "QUICK" );
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-    #include "cata_scope_helpers.h"
-    #include "character_id.h"
-    #include "lua_platform_bindings_values.h"
-    #include "lua_platform_handle.h"
-    #include "lua_platform_mutations.h"
-    #include "lua_platform_sol.h"
+    #include "domains/systems/cata_scope_helpers.h"
+    #include "domains/character/character_id.h"
+    #include "scripting/lua_platform/lua_platform_bindings_values.h"
+    #include "scripting/lua_platform/lua_platform_handle.h"
+    #include "scripting/lua_platform/lua_platform_mutations.h"
+    #include "scripting/lua_platform/lua_platform_sol.h"
 #endif
 
 TEST_CASE( "lua_migration_native_named_predicate_accepts_empty_name",
@@ -87,7 +89,7 @@ TEST_CASE( "lua_platform_named_predicate_uses_current_dialogue_alpha",
     native_original_alpha.normalize();
     npc native_child_alpha;
     native_child_alpha.normalize();
-    native_child_alpha.setID( character_id( 7402 ), true );
+    ccb::domains::character::setID( native_child_alpha,  character_id( 7402 ), true );
     native_child_alpha.set_mutation( trait_QUICK );
     dialogue native_original( get_talker_for( native_original_alpha ), nullptr );
 
@@ -122,7 +124,7 @@ TEST_CASE( "lua_platform_named_predicate_uses_current_dialogue_alpha",
 
     avatar platform_original_alpha;
     platform_original_alpha.normalize();
-    platform_original_alpha.setID( character_id( 7401 ), true );
+    ccb::domains::character::setID( platform_original_alpha,  character_id( 7401 ), true );
     platform::register_npc_handle_identity( native_child_alpha );
     const on_out_of_scope cleanup_npc_handle( [&native_child_alpha]() {
         platform::retire_npc_handle_identity( native_child_alpha );

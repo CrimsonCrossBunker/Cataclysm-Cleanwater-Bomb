@@ -1,9 +1,9 @@
 #include <string>
 
 #include "cata_catch.h"
-#include "distribution.h"
-#include "flexbuffer_json.h"
-#include "json_loader.h"
+#include "domains/systems/distribution.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json_loader.h"
 
 TEST_CASE( "poisson_distribution", "[distribution]" )
 {

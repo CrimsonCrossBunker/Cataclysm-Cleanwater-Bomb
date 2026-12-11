@@ -8,9 +8,9 @@
 
 #include "cata_catch.h"
 #include "colony_list_test_helpers.h"
-#include "flat_set.h"
-#include "generic_factory.h"
-#include "type_id.h"
+#include "domains/systems/flat_set.h"
+#include "domains/systems/generic_factory.h"
+#include "domains/systems/type_id.h"
 
 #ifdef _MSC_VER
     #include <intrin.h>

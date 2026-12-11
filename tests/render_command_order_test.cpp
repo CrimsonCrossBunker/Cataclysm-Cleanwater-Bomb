@@ -1,5 +1,5 @@
 #include "cata_catch.h"
-#include "render_command_order.h"
+#include "legacy_frontends/sdl/render_command_order.h"
 
 TEST_CASE( "render_commands_keep_painter_order_and_single_use", "[tiles][render_commands]" )
 {

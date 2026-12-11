@@ -3,15 +3,16 @@
 #include <string>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "dialogue.h"
+#include "domains/character/character.h"
+#include "domains/dialogue/dialogue.h"
 #include "item.h"
-#include "math_parser.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/systems/math_parser.h"
 #include "player_helpers.h"
-#include "talker.h"
-#include "type_id.h"
+#include "domains/dialogue/talker.h"
+#include "domains/systems/type_id.h"
 
 static const itype_id itype_butter( "butter" );
 static const itype_id itype_ghee( "ghee" );
@@ -26,17 +27,17 @@ TEST_CASE( "consumption_count_math_function", "[math_parser][consumption]" )
     dialogue d( get_talker_for( guy ), std::make_unique<talker>() );
 
     SECTION( "returns 0 with no consumption history" ) {
-        guy.consumption_history.clear();
+        guy.metabolism().consumption_history.clear();
         REQUIRE( testexp.parse( "u_consumption_count('butter')" ) );
         CHECK( testexp.eval( d ) == Approx( 0 ) );
     }
 
     SECTION( "counts matching items in history" ) {
-        guy.consumption_history.clear();
+        guy.metabolism().consumption_history.clear();
         item butter( itype_butter );
-        guy.consumption_history.emplace_back( butter );
-        guy.consumption_history.emplace_back( butter );
-        guy.consumption_history.emplace_back( butter );
+        guy.metabolism().consumption_history.emplace_back( butter, calendar::turn );
+        guy.metabolism().consumption_history.emplace_back( butter, calendar::turn );
+        guy.metabolism().consumption_history.emplace_back( butter, calendar::turn );
 
         REQUIRE( testexp.parse( "u_consumption_count('butter')" ) );
         CHECK( testexp.eval( d ) == Approx( 3 ) );
@@ -47,16 +48,16 @@ TEST_CASE( "consumption_count_math_function", "[math_parser][consumption]" )
     }
 
     SECTION( "hours kwarg filters by time window" ) {
-        guy.consumption_history.clear();
+        guy.metabolism().consumption_history.clear();
         item butter( itype_butter );
 
         // Add a recent event (current turn)
-        guy.consumption_history.emplace_back( butter );
+        guy.metabolism().consumption_history.emplace_back( butter, calendar::turn );
 
         // Add an old event (10 hours ago)
-        consumption_event old_event( butter );
+        consumption_event old_event( butter, calendar::turn );
         old_event.time = calendar::turn - 10_hours;
-        guy.consumption_history.push_back( old_event );
+        guy.metabolism().consumption_history.push_back( old_event );
 
         // Default 48h window should see both
         REQUIRE( testexp.parse( "u_consumption_count('butter')" ) );
@@ -72,14 +73,14 @@ TEST_CASE( "consumption_count_math_function", "[math_parser][consumption]" )
     }
 
     SECTION( "eats_like groups related foods together" ) {
-        guy.consumption_history.clear();
+        guy.metabolism().consumption_history.clear();
         item butter( itype_butter );
         item ghee( itype_ghee );
         item raw_butter( itype_raw_butter );
 
-        guy.consumption_history.emplace_back( butter );
-        guy.consumption_history.emplace_back( ghee );
-        guy.consumption_history.emplace_back( raw_butter );
+        guy.metabolism().consumption_history.emplace_back( butter, calendar::turn );
+        guy.metabolism().consumption_history.emplace_back( ghee, calendar::turn );
+        guy.metabolism().consumption_history.emplace_back( raw_butter, calendar::turn );
 
         // All three should count when querying butter (ghee and raw_butter have eats_like: butter)
         REQUIRE( testexp.parse( "u_consumption_count('butter')" ) );
@@ -100,32 +101,32 @@ TEST_CASE( "consumption_count_total_math_function", "[math_parser][consumption]"
     dialogue d( get_talker_for( guy ), std::make_unique<talker>() );
 
     SECTION( "returns 0 with no history" ) {
-        guy.consumption_history.clear();
+        guy.metabolism().consumption_history.clear();
         REQUIRE( testexp.parse( "u_consumption_count_total()" ) );
         CHECK( testexp.eval( d ) == Approx( 0 ) );
     }
 
     SECTION( "counts all items regardless of type" ) {
-        guy.consumption_history.clear();
+        guy.metabolism().consumption_history.clear();
         item butter( itype_butter );
         item ghee( itype_ghee );
-        guy.consumption_history.emplace_back( butter );
-        guy.consumption_history.emplace_back( butter );
-        guy.consumption_history.emplace_back( ghee );
+        guy.metabolism().consumption_history.emplace_back( butter, calendar::turn );
+        guy.metabolism().consumption_history.emplace_back( butter, calendar::turn );
+        guy.metabolism().consumption_history.emplace_back( ghee, calendar::turn );
 
         REQUIRE( testexp.parse( "u_consumption_count_total()" ) );
         CHECK( testexp.eval( d ) == Approx( 3 ) );
     }
 
     SECTION( "hours kwarg filters by time window" ) {
-        guy.consumption_history.clear();
+        guy.metabolism().consumption_history.clear();
         item butter( itype_butter );
 
-        guy.consumption_history.emplace_back( butter );
+        guy.metabolism().consumption_history.emplace_back( butter, calendar::turn );
 
-        consumption_event old_event( butter );
+        consumption_event old_event( butter, calendar::turn );
         old_event.time = calendar::turn - 10_hours;
-        guy.consumption_history.push_back( old_event );
+        guy.metabolism().consumption_history.push_back( old_event );
 
         REQUIRE( testexp.parse( "u_consumption_count_total()" ) );
         CHECK( testexp.eval( d ) == Approx( 2 ) );

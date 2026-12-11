@@ -1,10 +1,30 @@
-#include <activity_actor.h>
-#include <bodypart.h>
-#include <cata_utility.h>
-#include <character_id.h>
-#include <clone_ptr.h>
-#include <coordinates.h>
-#include <point.h>
+#include "activities/activity_actor.h"
+#include "activities/p2_pet_transfer.h"
+#include "activities/player_activity.h"
+#include "domains/character/bodypart.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/character/character_id.h"
+#include "domains/creatures/monster_uid.h"
+#include "domains/creatures/pet_slot.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_uid.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/clone_ptr.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/systems/overmapbuffer_types_state.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+
 #include <cstdint>
 #include <functional>
 #include <list>
@@ -14,30 +34,17 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "damage.h"
-#include "flexbuffer_json.h"
+#include "domains/combat/damage.h"
+#include "domains/creatures/monster.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/npc/npc.h"
+#include "game.h"
 #include "item.h"
-#include "item_location.h"
-#include "item_uid.h"
-#include "json.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map_helpers_tests.h"
-#include "monster.h"
-#include "monster_uid.h"
-#include "npc.h"
-#include "overmapbuffer.h"
-#include "pet_inventory_ui.h"
-#include "pet_slot.h"
-#include "player_activity.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "ret_val.h"
-#include "type_id.h"
-#include "units.h"
 
 static const damage_type_id damage_bash( "bash" );
 
@@ -142,10 +149,13 @@ TEST_CASE( "horse_overmap_markers_follow_identity_and_survive_saving", "[monster
     REQUIRE( overmap_buffer.global_state.tracked_pets.size() == 1 );
     CHECK( overmap_buffer.global_state.tracked_pets.front().name == horse.get_name() );
 
+    std::ostringstream saved;
+    {
+        JsonOut out( saved );
+        overmap_buffer.global_state.serialize( out );
+    }
     overmap_global_state loaded;
-    deserialize_wrapper( [&loaded]( const JsonValue & value ) {
-        loaded.deserialize( value.get_object() );
-    }, serialize( overmap_buffer.global_state ) );
+    loaded.deserialize( json_loader::from_string( saved.str() ).get_object() );
     REQUIRE( loaded.tracked_pets.size() == 1 );
     CHECK( loaded.tracked_pets.front().uid == uid );
     CHECK( loaded.tracked_pets.front().owner == rider.getID() );
@@ -170,7 +180,7 @@ TEST_CASE( "horse_marker_observation_preserves_the_tamers_identity",
     clear_creatures();
     avatar &observer = get_avatar();
     npc owner;
-    owner.setID( character_id( 700201 ) );
+    ccb::domains::character::setID( owner, character_id( 700201 ) );
     REQUIRE( owner.getID() != observer.getID() );
     restore_on_out_of_scope restore_markers( overmap_buffer.global_state.tracked_pets );
     overmap_buffer.global_state.tracked_pets.clear();
@@ -201,6 +211,8 @@ TEST_CASE( "same_named_horses_keep_separate_overmap_markers", "[monster][overmap
     overmap_buffer.global_state.tracked_pets.clear();
     monster first( mon_horse );
     monster second( mon_horse );
+    first.bind_world( &g->runtime() );
+    second.bind_world( &g->runtime() );
     first.friendly = -1;
     second.friendly = -1;
     first.unique_name = "Comet";
@@ -245,15 +257,15 @@ TEST_CASE( "overloaded_ridden_horse_moves_more_slowly", "[monster][mount][pet_eq
     monster &horse = spawn_test_monster( "mon_horse", rider.pos_bub() + tripoint::east );
     horse.friendly = -1;
     REQUIRE( rider.can_mount( horse ) );
-    rider.mount_creature( horse );
+    ccb::domains::character::mount_creature( rider, horse );
     REQUIRE( rider.is_mounted() );
-    const double unloaded_speed = rider.mount_speed();
+    const double unloaded_speed = ccb::domains::character::mount_speed( rider );
     REQUIRE( unloaded_speed > 0.0 );
     while( horse.get_load_weight() <= horse.weight_capacity() ) {
         horse.add_item( item( itype_anvil ) );
     }
-    CHECK( rider.mount_speed() < unloaded_speed );
-    CHECK( rider.mount_speed() > 0.0 );
+    CHECK( ccb::domains::character::mount_speed( rider ) < unloaded_speed );
+    CHECK( ccb::domains::character::mount_speed( rider ) > 0.0 );
 }
 
 TEST_CASE( "horse_cargo_can_transfer_partial_charge_stacks", "[monster][pet_equipment][inventory]" )
@@ -301,34 +313,33 @@ TEST_CASE( "animal_cargo_activity_moves_one_item_per_turn_and_can_be_cancelled",
     };
     rider.assign_activity( pet_inventory_ui::transfer_activity_actor( horse.uid().get_value(),
                            rider.getID(), requests ) );
-    REQUIRE( rider.activity );
+    REQUIRE( rider.mind().activity );
     rider.set_moves( 100 );
-    rider.activity.do_turn( rider );
+    rider.mind().activity.do_turn( rider );
     CHECK_FALSE( first_source );
     REQUIRE( second_source );
     REQUIRE( rider.has_item( *second_source ) );
-    REQUIRE( rider.activity );
+    REQUIRE( rider.mind().activity );
     CHECK( horse.get_pet_storage()->all_items_top( pocket_type::CONTAINER ).size() == 1 );
 
     std::ostringstream saved;
     JsonOut output( saved );
-    rider.activity.actor->serialize( output );
+    rider.mind().activity.actor->serialize( output );
     INFO( saved.str() );
     rider.cancel_activity();
     CHECK( second_source );
     REQUIRE( rider.has_item( *second_source ) );
     CHECK( horse.get_pet_storage()->all_items_top( pocket_type::CONTAINER ).size() == 1 );
 
-    std::unique_ptr<activity_actor> restored;
-    deserialize_wrapper( [&restored]( const JsonValue & value ) {
-        JsonValue data = value;
-        restored = pet_inventory_ui::transfer_activity_actor::deserialize( data );
-    }, saved.str() );
+    JsonValue data = json_loader::from_string( saved.str() );
+    data.bind_world( &g->runtime() );
+    const std::unique_ptr<activity_actor> restored =
+        pet_inventory_ui::transfer_activity_actor::deserialize( data );
     REQUIRE( restored );
     rider.assign_activity( *restored );
     rider.set_moves( 100 );
-    rider.activity.do_turn( rider );
-    CHECK_FALSE( rider.activity );
+    rider.mind().activity.do_turn( rider );
+    CHECK_FALSE( rider.mind().activity );
     CHECK( horse.get_pet_storage()->all_items_top( pocket_type::CONTAINER ).size() == 2 );
 }
 
@@ -345,7 +356,7 @@ TEST_CASE( "animal_cargo_activity_stops_when_the_animal_is_unavailable",
     const item_location source = rider.i_add( item( itype_rock ) );
     rider.assign_activity( pet_inventory_ui::transfer_activity_actor( horse.uid().get_value(),
     rider.getID(), { { true, source, 0, 1 } } ) );
-    REQUIRE( rider.activity );
+    REQUIRE( rider.mind().activity );
     SECTION( "out_of_reach" ) {
         horse.setpos( rider.pos_abs() + tripoint( 3, 0, 0 ) );
     }
@@ -360,8 +371,8 @@ TEST_CASE( "animal_cargo_activity_stops_when_the_animal_is_unavailable",
     }
     const int original_moves = 100;
     rider.set_moves( original_moves );
-    rider.activity.do_turn( rider );
-    CHECK_FALSE( rider.activity );
+    rider.mind().activity.do_turn( rider );
+    CHECK_FALSE( rider.mind().activity );
     REQUIRE( source );
     CHECK( rider.has_item( *source ) );
     CHECK( horse.get_pet_storage()->all_items_top( pocket_type::CONTAINER ).empty() );
@@ -384,25 +395,24 @@ TEST_CASE( "animal_cargo_resume_rechecks_reach_after_partial_completion",
     rider.assign_activity( pet_inventory_ui::transfer_activity_actor( horse.uid().get_value(),
     rider.getID(), { { true, first, 0, 1 }, { true, second, 0, 1 } } ) );
     rider.set_moves( 100 );
-    rider.activity.do_turn( rider );
-    REQUIRE( rider.activity );
+    rider.mind().activity.do_turn( rider );
+    REQUIRE( rider.mind().activity );
     REQUIRE_FALSE( first );
     REQUIRE( second );
     std::ostringstream saved;
     JsonOut output( saved );
-    rider.activity.actor->serialize( output );
+    rider.mind().activity.actor->serialize( output );
     rider.cancel_activity();
     horse.setpos( rider.pos_abs() + tripoint::below );
-    std::unique_ptr<activity_actor> restored;
-    deserialize_wrapper( [&restored]( const JsonValue & value ) {
-        JsonValue data = value;
-        restored = pet_inventory_ui::transfer_activity_actor::deserialize( data );
-    }, saved.str() );
+    JsonValue data = json_loader::from_string( saved.str() );
+    data.bind_world( &g->runtime() );
+    const std::unique_ptr<activity_actor> restored =
+        pet_inventory_ui::transfer_activity_actor::deserialize( data );
     REQUIRE( restored );
     rider.assign_activity( *restored );
     rider.set_moves( 100 );
-    rider.activity.do_turn( rider );
-    CHECK_FALSE( rider.activity );
+    rider.mind().activity.do_turn( rider );
+    CHECK_FALSE( rider.mind().activity );
     CHECK( second );
     CHECK( rider.get_moves() == 100 );
     CHECK( horse.get_pet_storage()->all_items_top( pocket_type::CONTAINER ).size() == 1 );

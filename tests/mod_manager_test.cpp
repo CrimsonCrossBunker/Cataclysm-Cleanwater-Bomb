@@ -3,21 +3,22 @@
 #if !defined(CATA_ENABLE_LUA_PLATFORM) || !CATA_ENABLE_LUA_PLATFORM
     #include <filesystem>
     #include <string>
-    #include "lua_platform_loader.h"
+    #include "scripting/lua_platform/lua_platform_loader.h"
 #endif
 
-#include <cata_path.h>
-#include <type_id.h>
+#include "domains/systems/cata_path.h"
+#include "domains/systems/type_id.h"
 #include <functional>
 #include <vector>
 
-#include "cached_options.h"
+#include "domains/systems/cached_options.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "mod_id_compat.h"
-#include "mod_manager.h"
-#include "path_info.h"
-#include "worldfactory.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/mod_id_compat.h"
+#include "domains/systems/mod_manager.h"
+#include "domains/systems/path_info.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/game/worldfactory.h"
 
 static const mod_id MOD_INFORMATION_Lua_First_Example( "Lua_First_Example" );
 static const mod_id MOD_INFORMATION_dda( "dda" );
@@ -72,12 +73,14 @@ TEST_CASE( "lua_first_platform_disabled_build_rejects_runtime_sources",
     mod_manager &manager = world_generator->get_mod_manager();
     manager.refresh_mod_list();
     const mod_id &bundled_example = MOD_INFORMATION_Lua_First_Example;
-    REQUIRE( bundled_example.is_valid() );
-    CHECK( bundled_example->lua_platform_version ==
+    REQUIRE( manager.has_mod( bundled_example ) );
+    const MOD_INFORMATION *const bundled_info = manager.find_mod( bundled_example );
+    REQUIRE( bundled_info != nullptr );
+    CHECK( bundled_info->lua_platform_version ==
            cata::lua_platform::platform_version );
-    CHECK( bundled_example->lua_platform_error.find( "not enabled" ) !=
+    CHECK( bundled_info->lua_platform_error.find( "not enabled" ) !=
            std::string::npos );
-    CHECK( bundled_example->lua_platform_entry.get_unrelative_path() ==
+    CHECK( bundled_info->lua_platform_entry.get_unrelative_path() ==
            PATH_INFO::moddir().get_unrelative_path() /
            "Lua_First_Example" / "main.lua" );
 
@@ -122,18 +125,24 @@ TEST_CASE( "lua_mod_discovery_notifies_once_across_catalog_refreshes",
 TEST_CASE( "core_pack_is_registered_once_with_legacy_lookup", "[mod_manager][core_id]" )
 {
     REQUIRE( world_generator != nullptr );
+    mod_manager &manager = world_generator->get_mod_manager();
     const mod_id core( "ccb" );
     const mod_id legacy( "dda" );
-    REQUIRE( core.is_valid() );
-    REQUIRE( legacy.is_valid() );
-    CHECK( &core.obj() == &legacy.obj() );
-    CHECK( core->core );
-    CHECK( core->ident == core );
-    const auto available = world_generator->get_mod_manager().all_mods();
+    REQUIRE( manager.has_mod( core ) );
+    REQUIRE( manager.has_mod( legacy ) );
+    const MOD_INFORMATION *const core_info = manager.find_mod( core );
+    const MOD_INFORMATION *const legacy_info = manager.find_mod( legacy );
+    REQUIRE( core_info != nullptr );
+    CHECK( core_info == legacy_info );
+    CHECK( core_info->core );
+    CHECK( core_info->ident == core );
+    const auto available = manager.all_mods();
     CHECK( std::count( available.begin(), available.end(), core ) == 1 );
     CHECK( std::count( available.begin(), available.end(), legacy ) == 0 );
     // TEST_DATA deliberately declares both names, like a transitional external Mod.
     const mod_id fixture( "test_data" );
-    REQUIRE( fixture.is_valid() );
-    CHECK( fixture->dependencies == std::vector<mod_id> { core } );
+    REQUIRE( manager.has_mod( fixture ) );
+    const MOD_INFORMATION *const fixture_info = manager.find_mod( fixture );
+    REQUIRE( fixture_info != nullptr );
+    CHECK( fixture_info->dependencies == std::vector<mod_id> { core } );
 }

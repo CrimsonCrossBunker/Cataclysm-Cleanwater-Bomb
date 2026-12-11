@@ -1,18 +1,20 @@
-#include <string>
-#include <unordered_map>
-
-#include "calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "coordinates.h"
-#include "map.h"
-#include "map_helpers.h"
+
+#include "domains/systems/calendar.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
-#include "weather.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/worldgen/weather.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const weather_type_id weather_sunny( "sunny" );
+
 TEST_CASE( "snowpack_accumulates_settles_and_loses_water", "[snow][weather]" )
 {
     omt_snow_state pack;
@@ -85,24 +87,24 @@ TEST_CASE( "snow_movement_penalty", "[snow][movement]" )
     const tripoint_bub_ms pos = player.pos_bub();
     here.ter_set( pos, ter_id( "t_grass" ) );
     here.ter_set( pos + tripoint::above, ter_id( "t_open_air" ) );
-    here.build_map_cache( pos.z() );
-    here.build_map_cache( pos.z() + 1 );
+    ccb::domains::maps::build_map_cache( here,  pos.z() );
+    ccb::domains::maps::build_map_cache( here,  pos.z() + 1 );
 
     weather.snow_depth_map[cell] = { 0, calendar::turn };
-    const int clear_cost = player.run_cost( 100 );
+    const int clear_cost = ccb::domains::character::run_cost( player,  100 );
 
     weather.snow_depth_map[cell] = { 249, calendar::turn };
-    CHECK( player.run_cost( 100 ) == clear_cost );
+    CHECK( ccb::domains::character::run_cost( player,  100 ) == clear_cost );
     weather.snow_depth_map[cell] = { 250, calendar::turn };
-    const int medium_cost = player.run_cost( 100 );
+    const int medium_cost = ccb::domains::character::run_cost( player,  100 );
     CHECK( medium_cost > clear_cost );
     weather.snow_depth_map[cell] = { 500, calendar::turn };
-    CHECK( player.run_cost( 100 ) > medium_cost );
+    CHECK( ccb::domains::character::run_cost( player,  100 ) > medium_cost );
 
     here.ter_set( pos + tripoint::above, ter_id( "t_floor" ) );
-    here.build_map_cache( pos.z() );
-    here.build_map_cache( pos.z() + 1 );
-    CHECK( player.run_cost( 100 ) == clear_cost );
+    ccb::domains::maps::build_map_cache( here,  pos.z() );
+    ccb::domains::maps::build_map_cache( here,  pos.z() + 1 );
+    CHECK( ccb::domains::character::run_cost( player,  100 ) == clear_cost );
     CHECK( weather.get_surface_snow_cover( here, pos ) == snow_cover::none );
     CHECK( weather.get_surface_snow_cover( here, pos + tripoint::above ) == snow_cover::deep );
     weather.snow_depth_map.clear();

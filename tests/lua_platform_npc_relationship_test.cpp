@@ -1,12 +1,16 @@
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/player_session_state.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_vision_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include <character.h>
-#include <creature.h>
-#include <item_uid.h>
-#include <monster_uid.h>
-#include <npc_opinion.h>
-#include <pimpl.h>
-#include <ret_val.h>
+#include "domains/character/character.h"
+#include "domains/creatures/creature.h"
+#include "domains/items/item_uid.h"
+#include "domains/creatures/monster_uid.h"
+#include "domains/npc/npc_opinion.h"
+#include "domains/character/pimpl.h"
+#include "domains/systems/ret_val.h"
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -20,39 +24,41 @@
 #include <vector>
 
 #include "avatar.h"
-#include "bodypart.h"
-#include "calendar.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character_id.h"
-#include "condition.h"
-#include "coordinates.h"
-#include "dialogue.h"
-#include "faction.h"
-#include "flexbuffer_json.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_id.h"
+#include "domains/dialogue/condition.h"
+#include "domains/systems/coordinates.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/npc/faction.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "item.h"
-#include "item_location.h"
-#include "json_loader.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_creatures.h"
-#include "lua_platform_effects.h"
-#include "lua_platform_factions.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_items.h"
-#include "lua_platform_npcs.h"
-#include "lua_platform_proficiencies.h"
-#include "lua_platform_sol.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/items/item_location.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_creatures.h"
+#include "scripting/lua_platform/lua_platform_effects.h"
+#include "scripting/lua_platform/lua_platform_factions.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_items.h"
+#include "scripting/lua_platform/lua_platform_npcs.h"
+#include "scripting/lua_platform/lua_platform_proficiencies.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "monster.h"
-#include "npc.h"
-#include "npctalk.h"
+#include "domains/creatures/monster.h"
+#include "domains/npc/npc.h"
+#include "domains/npc/npctalk.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 
 static const efftype_id effect_currently_busy( "currently_busy" );
 static const faction_id faction_hells_raiders( "hells_raiders" );
@@ -85,18 +91,18 @@ TEST_CASE( "lua_platform_npc_follow_preserves_native_state_transitions",
         subject->guard_pos = tripoint_abs_ms( 24, 25, 0 );
         subject->set_ai_guard_pos( tripoint_abs_ms( 26, 27, 0 ) );
         subject->set_committed_goal( "patrol" );
-        subject->cash = 47;
-        subject->custom_profession = "test profession";
+        subject->identity().cash = 47;
+        subject->identity().custom_profession = "test profession";
     }
     const bool temporary = GENERATE( false, true );
-    player.cash = 100;
+    player.identity().cash = 100;
     if( temporary ) {
         talk_function::follow_only( legacy );
     } else {
         talk_function::follow( legacy );
     }
-    const int expected_player_cash = player.cash;
-    player.cash = 100;
+    const int expected_player_cash = player.identity().cash;
+    player.identity().cash = 100;
 
     namespace platform = cata::lua_platform;
     sol::state lua;
@@ -138,12 +144,12 @@ TEST_CASE( "lua_platform_npc_follow_preserves_native_state_transitions",
     CHECK_FALSE( migrated.guard_pos );
     CHECK_FALSE( migrated.get_ai_guard_pos() );
     CHECK( migrated.get_committed_goal().empty() );
-    CHECK( migrated.cash == legacy.cash );
-    CHECK( player.cash == expected_player_cash );
-    CHECK( migrated.custom_profession == legacy.custom_profession );
+    CHECK( migrated.identity().cash == legacy.identity().cash );
+    CHECK( player.identity().cash == expected_player_cash );
+    CHECK( migrated.identity().custom_profession == legacy.identity().custom_profession );
     if( !temporary ) {
         CHECK( migrated.get_faction()->id == legacy.get_faction()->id );
-        CHECK( player.follower_ids.count( migrated.getID() ) == 1 );
+        CHECK( ccb::domains::character::follower_ids( player ).count( migrated.getID() ) == 1 );
     }
 }
 
@@ -159,7 +165,7 @@ TEST_CASE( "lua_platform_drop_stolen_items_matches_native_item_return",
         clear_map_without_vision();
     } );
 
-    g->faction_manager_ptr->create_if_needed();
+    g->sim_world().faction_manager_ptr->create_if_needed();
     avatar &setup_player = get_avatar();
     npc &subject = spawn_npc( setup_player.pos_bub().xy() + point::east, "thug" );
     subject.set_fac( faction_your_followers );
@@ -182,12 +188,12 @@ TEST_CASE( "lua_platform_drop_stolen_items_matches_native_item_return",
         if( !flat_location ) {
             return added;
         }
-        flat_location->set_old_owner( owner );
+        ccb::domains::items::set_old_owner( *(flat_location),  owner );
         added.flat = flat_location.get_item();
 
         item container( itype_backpack, calendar::turn_zero );
         item nested( itype_bandages, calendar::turn_zero );
-        nested.set_old_owner( owner );
+        ccb::domains::items::set_old_owner( nested,  owner );
         if( !container.put_in( nested, pocket_type::CONTAINER ).success() ) {
             return stolen_inventory{};
         }
@@ -248,7 +254,7 @@ TEST_CASE( "lua_platform_drop_stolen_items_matches_native_item_return",
     REQUIRE( contains_item( native_player, native_items.retained ) );
     subject.known_stolen_item = native_items.flat;
     subject.set_attitude( NPCATT_MUG );
-    native_player.start_hauling( {} );
+    ccb::domains::character::start_hauling( native_player,  {} );
     REQUIRE( native_player.is_hauling() );
     const tripoint_bub_ms native_position = native_player.pos_bub();
 
@@ -280,7 +286,7 @@ TEST_CASE( "lua_platform_drop_stolen_items_matches_native_item_return",
     REQUIRE( contains_item( platform_player, platform_items.retained ) );
     subject.known_stolen_item = platform_items.flat;
     subject.set_attitude( NPCATT_MUG );
-    platform_player.start_hauling( {} );
+    ccb::domains::character::start_hauling( platform_player,  {} );
     REQUIRE( platform_player.is_hauling() );
     const tripoint_bub_ms platform_position = platform_player.pos_bub();
 
@@ -623,14 +629,14 @@ TEST_CASE( "lua_migrated_npc_nearby_and_service_conditions_match_native",
     } );
 
     avatar &player = get_avatar();
-    get_map().build_map_cache( player.pos_bub().z() );
+    ccb::domains::maps::build_map_cache( get_map(),  player.pos_bub().z() );
     npc &beta = spawn_npc( player.pos_bub().xy() + point::east, "thug" );
     npc &far_role = spawn_npc( player.pos_bub().xy() + point( 49, 0 ), "thug" );
     monster &monster_beta = spawn_test_monster(
                                 "mon_zombie", player.pos_bub() + tripoint::north );
     beta.companion_mission_role_id = "scout";
     far_role.companion_mission_role_id = "out_of_range";
-    player.cash = 101;
+    player.identity().cash = 101;
     dialogue context( get_talker_for( player ), get_talker_for( beta ) );
     const conditional_t role_condition( json_loader::from_string(
                                             R"({"npc_role_nearby":"scout"})" ).get_object() );
@@ -729,7 +735,7 @@ TEST_CASE( "lua_migrated_npc_nearby_and_service_conditions_match_native",
     beta.remove_effect( effect_currently_busy, body_part_arm_l.id() );
     CHECK( service_condition( context ) == service_from_platform( beta_handle, 100.5 ) );
     CHECK( service_condition( context ) );
-    player.cash = 100;
+    player.identity().cash = 100;
     CHECK( service_condition( context ) == service_from_platform( beta_handle, 100.5 ) );
     CHECK_FALSE( service_condition( context ) );
 

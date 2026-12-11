@@ -1,20 +1,21 @@
 #include <optional>
 #include <string>
 
-#include "activity_actor_definitions.h"
-#include "activity_handlers.h"
+#include "activities/activity_actor_definitions.h"
+#include "activities/activity_helpers.h"
 #include "avatar.h"
 #include "cata_catch.h"
-#include "clzones.h"
-#include "construction.h"
-#include "coordinates.h"
-#include "faction.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "memory_fast.h"
+#include "domains/map/clzones.h"
+#include "domains/crafting/construction.h"
+#include "domains/systems/coordinates.h"
+#include "domains/npc/faction.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/systems/memory_fast.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 
 static const zone_type_id zone_type_CONSTRUCTION_BLUEPRINT( "CONSTRUCTION_BLUEPRINT" );
 
@@ -31,7 +32,7 @@ TEST_CASE( "blueprints_dig_directly_instead_of_creating_graves", "[blueprint_pre
     const std::string ground = GENERATE( "t_dirt", "t_sand", "t_grave_new" );
     here.ter_set( pos, ter_id( ground ) );
     auto options = make_shared_fast<blueprint_options>( "", build.group, build.id );
-    zone_manager::get_manager().add( "digging blueprint", zone_type_CONSTRUCTION_BLUEPRINT,
+    get_zone_manager().add( "digging blueprint", zone_type_CONSTRUCTION_BLUEPRINT,
                                      you.get_faction()->id, false, true,
                                      here.get_abs( pos ), here.get_abs( pos ), options );
     multi_build_construction_activity_actor actor;

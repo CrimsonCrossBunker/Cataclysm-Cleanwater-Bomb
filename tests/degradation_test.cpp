@@ -4,31 +4,36 @@
 #include <utility>
 #include <vector>
 
-#include "activity_handlers.h"
-#include "calendar.h"
+#include "activities/repair_activity.h"
+#include "activities/repair_item_activity.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "coordinates.h"
-#include "flag.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "domains/items/flag.h"
 #include "item.h"
-#include "item_contents.h"
-#include "item_location.h"
-#include "itype.h"
-#include "iuse.h"
-#include "iuse_actor.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/items/item_contents.h"
+#include "domains/items/item_location.h"
+#include "domains/items/itype.h"
+#include "domains/iuse/iuse.h"
+#include "domains/iuse/iuse_actor.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "map_scale_constants.h"
-#include "map_selector.h"
-#include "player_activity.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/map_selector.h"
+#include "activities/player_activity.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "point.h"
-#include "ret_val.h"
-#include "repair_activity.h"
-#include "type_id.h"
-#include "value_ptr.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/value_ptr.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const activity_id ACT_REPAIR_ITEM( "ACT_REPAIR_ITEM" );
 
@@ -95,12 +100,12 @@ TEST_CASE( "Damage_indicator_thresholds", "[item][damage_level]" )
         it.set_damage( dmg );
         CHECK( it.damage() == dmg );
         CAPTURE( it.damage() );
-        CAPTURE( it.damage_indicator() );
+        CAPTURE( ccb::domains::items::damage_indicator( it ) );
         bool matched_threshold = false;
         for( size_t i = 0; i < thresholds.size(); i++ ) {
             const damage_level_threshold &threshold = thresholds[i];
             if( threshold.min_damage <= dmg && dmg <= threshold.max_damage ) {
-                CHECK( it.damage_indicator() == threshold.expect_indicator );
+                CHECK( ccb::domains::items::damage_indicator( it ) == threshold.expect_indicator );
                 CHECK( it.damage_level() == static_cast<int>( i ) );
                 matched_threshold = true;
                 break;
@@ -117,7 +122,7 @@ TEST_CASE( "only_degrade_items_with_defined_degradation", "[item][degradation]" 
     CHECK( no_degradation_item.degradation() == 0 );
     no_degradation_item.set_degradation( 1000 );
     CHECK( no_degradation_item.degradation() == 0 );
-    no_degradation_item.rand_degradation();
+    ccb::domains::items::rand_degradation( no_degradation_item );
     CHECK( no_degradation_item.degradation() == 0 );
 }
 
@@ -165,10 +170,10 @@ TEST_CASE( "Degradation_on_spawned_items", "[item][degradation]" )
 
 static void add_x_dmg_levels( item &it, int lvls )
 {
-    it.mod_damage( -5000 );
+    ccb::domains::items::mod_damage( it,  -5000 );
     for( int i = 0; i < lvls; i++ ) {
-        it.mod_damage( 1000 );
-        it.mod_damage( -1000 );
+        ccb::domains::items::mod_damage( it,  1000 );
+        ccb::domains::items::mod_damage( it,  -1000 );
     }
 }
 
@@ -176,7 +181,7 @@ TEST_CASE( "Items_that_get_damaged_gain_degradation", "[item][degradation]" )
 {
     GIVEN( "An item with default degradation rate" ) {
         item it( itype_test_baseball );
-        it.mod_damage( 0 );
+        ccb::domains::items::mod_damage( it,  0 );
         REQUIRE( it.type->degrade_increments() == 50 );
         REQUIRE( it.degradation() == 0 );
         REQUIRE( it.damage() == 0 );
@@ -203,7 +208,7 @@ TEST_CASE( "Items_that_get_damaged_gain_degradation", "[item][degradation]" )
 
     GIVEN( "An item with half degradation rate" ) {
         item it( itype_test_baseball_half_degradation );
-        it.mod_damage( 0 );
+        ccb::domains::items::mod_damage( it,  0 );
         REQUIRE( it.type->degrade_increments() == 100 );
         REQUIRE( it.degradation() == 0 );
         REQUIRE( it.damage() == 0 );
@@ -253,12 +258,12 @@ static item_location setup_tailorkit( Character &u )
     item &thread = m.add_item_or_charges( pos, item( itype_thread ) );
     item &tailor = m.add_item_or_charges( pos, item( itype_tailors_kit ) );
     thread.charges = 400;
-    tailor.reload( u, { map_cursor( pos ), &thread }, 400 );
+    ccb::domains::items::reload( tailor,  u, { map_cursor( m, pos ), &thread }, 400 );
     REQUIRE( m.i_at( spawn_pos ).begin()->typeId() == tailor.typeId() );
-    return item_location( map_cursor( pos ), &tailor );
+    return item_location( map_cursor( m, pos ), &tailor );
 }
 
-static void setup_repair( item &fix, player_activity &act, Character &u )
+static player_activity setup_repair( item &fix, Character &u )
 {
     // Setup character
     clear_character( u, true );
@@ -276,13 +281,11 @@ static void setup_repair( item &fix, player_activity &act, Character &u )
 
     // Setup activity
     item_location fixloc( u, &fix );
-    act.values.emplace_back( static_cast<int>( repair_repeat::FULL ) );
-    act.str_values.emplace_back( "repair_fabric" );
-    act.targets.emplace_back( tailorloc );
-    act.targets.emplace_back( fixloc );
+    return player_activity( repair_item_activity_actor(
+                                "repair_fabric", repair_repeat::FULL, tailorloc, fixloc, true ) );
 }
 
-// Testing activity_handlers::repair_item_finish / repair_item_actor::repair
+// Testing repair_item_activity_actor::finish / repair_item_actor::repair
 TEST_CASE( "Repairing_degraded_items", "[item][degradation]" )
 {
     // Setup map
@@ -301,10 +304,9 @@ TEST_CASE( "Repairing_degraded_items", "[item][degradation]" )
             REQUIRE( fix.degradation() == 0 );
 
             THEN( "Repaired to 0 damage" ) {
-                player_activity act( ACT_REPAIR_ITEM, 0, 0 );
-                setup_repair( fix, act, u );
+                player_activity act = setup_repair( fix, u );
                 while( !act.is_null() ) {
-                    ::repair_item_finish( &act, &u, true );
+                    act.actor->finish( act, u );
                 }
                 CHECK( fix.damage() == 0 );
             }
@@ -317,10 +319,9 @@ TEST_CASE( "Repairing_degraded_items", "[item][degradation]" )
             REQUIRE( fix.degradation() == 0 );
 
             THEN( "Repaired to 0 damage" ) {
-                player_activity act( ACT_REPAIR_ITEM, 0, 0 );
-                setup_repair( fix, act, u );
+                player_activity act = setup_repair( fix, u );
                 while( !act.is_null() ) {
-                    ::repair_item_finish( &act, &u, true );
+                    act.actor->finish( act, u );
                 }
                 CHECK( fix.damage() == 0 );
             }
@@ -333,10 +334,9 @@ TEST_CASE( "Repairing_degraded_items", "[item][degradation]" )
             REQUIRE( fix.degradation() == 1000 );
 
             THEN( "Can't repair to less than 1000 damage due to degradation" ) {
-                player_activity act( ACT_REPAIR_ITEM, 0, 0 );
-                setup_repair( fix, act, u );
+                player_activity act = setup_repair( fix, u );
                 while( !act.is_null() ) {
-                    ::repair_item_finish( &act, &u, true );
+                    act.actor->finish( act, u );
                 }
                 CHECK( fix.damage() == 1000 );
             }
@@ -349,10 +349,9 @@ TEST_CASE( "Repairing_degraded_items", "[item][degradation]" )
             REQUIRE( fix.degradation() == 1000 );
 
             THEN( "Repaired to 0 damage" ) {
-                player_activity act( ACT_REPAIR_ITEM, 0, 0 );
-                setup_repair( fix, act, u );
+                player_activity act = setup_repair( fix, u );
                 while( !act.is_null() ) {
-                    ::repair_item_finish( &act, &u, true );
+                    act.actor->finish( act, u );
                 }
                 CHECK( fix.damage() == 1000 );
             }
@@ -365,10 +364,9 @@ TEST_CASE( "Repairing_degraded_items", "[item][degradation]" )
             REQUIRE( fix.degradation() == 2000 );
 
             THEN( "Can't repair to less than 2000 damage due to degradation" ) {
-                player_activity act( ACT_REPAIR_ITEM, 0, 0 );
-                setup_repair( fix, act, u );
+                player_activity act = setup_repair( fix, u );
                 while( !act.is_null() ) {
-                    ::repair_item_finish( &act, &u, true );
+                    act.actor->finish( act, u );
                 }
                 CHECK( fix.damage() == 2000 );
             }
@@ -381,10 +379,9 @@ TEST_CASE( "Repairing_degraded_items", "[item][degradation]" )
             REQUIRE( fix.degradation() == 2000 );
 
             THEN( "Repaired to 2000 damage" ) {
-                player_activity act( ACT_REPAIR_ITEM, 0, 0 );
-                setup_repair( fix, act, u );
+                player_activity act = setup_repair( fix, u );
                 while( !act.is_null() ) {
-                    ::repair_item_finish( &act, &u, true );
+                    act.actor->finish( act, u );
                 }
                 CHECK( fix.damage() == 2000 );
             }
@@ -397,10 +394,9 @@ TEST_CASE( "Repairing_degraded_items", "[item][degradation]" )
             REQUIRE( fix.degradation() == 3000 );
 
             THEN( "Can't repair to less than 3000 damage due to degradation" ) {
-                player_activity act( ACT_REPAIR_ITEM, 0, 0 );
-                setup_repair( fix, act, u );
+                player_activity act = setup_repair( fix, u );
                 while( !act.is_null() ) {
-                    ::repair_item_finish( &act, &u, true );
+                    act.actor->finish( act, u );
                 }
                 CHECK( fix.damage() == 3000 );
             }
@@ -413,10 +409,9 @@ TEST_CASE( "Repairing_degraded_items", "[item][degradation]" )
             REQUIRE( fix.degradation() == 3000 );
 
             THEN( "Repaired to 3000 damage" ) {
-                player_activity act( ACT_REPAIR_ITEM, 0, 0 );
-                setup_repair( fix, act, u );
+                player_activity act = setup_repair( fix, u );
                 while( !act.is_null() ) {
-                    ::repair_item_finish( &act, &u, true );
+                    act.actor->finish( act, u );
                 }
                 CHECK( fix.damage() == 3000 );
             }
@@ -429,10 +424,9 @@ TEST_CASE( "Repairing_degraded_items", "[item][degradation]" )
             REQUIRE( fix.degradation() == 4000 );
 
             THEN( "Can't repair to less than 4000 damage due to degradation" ) {
-                player_activity act( ACT_REPAIR_ITEM, 0, 0 );
-                setup_repair( fix, act, u );
+                player_activity act = setup_repair( fix, u );
                 while( !act.is_null() ) {
-                    ::repair_item_finish( &act, &u, true );
+                    act.actor->finish( act, u );
                 }
                 CHECK( fix.damage() == 4000 );
             }
@@ -440,7 +434,7 @@ TEST_CASE( "Repairing_degraded_items", "[item][degradation]" )
     }
 }
 
-// Testing activity_handlers::repair_item_finish / repair_item_actor::repair
+// Testing repair_item_activity_actor::finish / repair_item_actor::repair
 TEST_CASE( "Repairing_items_with_specific_requirements", "[item][degradation]" )
 {
     Character &u = get_player_character();
@@ -452,10 +446,9 @@ TEST_CASE( "Repairing_items_with_specific_requirements", "[item][degradation]" )
     REQUIRE( fix.degradation() == 0 );
 
     THEN( "Try repairing and fail" ) {
-        player_activity act( ACT_REPAIR_ITEM, 0, 0 );
-        setup_repair( fix, act, u );
+        player_activity act = setup_repair( fix, u );
         while( !act.is_null() ) {
-            ::repair_item_finish( &act, &u, true );
+            act.actor->finish( act, u );
         }
 
         // shouldn't repair since the sewing kit can't repair steel ball
@@ -661,18 +654,14 @@ TEST_CASE( "Gun_repair_with_degradation", "[item][degradation]" )
 
 static player_activity setup_repair_activity( item_location &tailorloc, item_location &fixloc )
 {
-    player_activity act( ACT_REPAIR_ITEM );
-    act.values.emplace_back( static_cast<int>( repair_repeat::REFIT_FULL ) );
-    act.str_values.emplace_back( "repair_fabric" );
-    act.targets.emplace_back( tailorloc );
-    act.targets.emplace_back( fixloc );
-    return act;
+    return player_activity( repair_item_activity_actor(
+                                "repair_fabric", repair_repeat::REFIT_FULL, tailorloc, fixloc, true ) );
 }
 
 static item_location put_in_container( item_location &container, const itype_id &type )
 {
     ret_val<item *> inserted = container->get_contents().insert_item( item( type ),
-                               pocket_type::CONTAINER );
+        pocket_type::CONTAINER );
     REQUIRE( inserted.success() );
     return item_location( container, inserted.value() );
 }
@@ -691,7 +680,7 @@ TEST_CASE( "refit_item_inside_spillable_container", "[item][repair][container]" 
     // Setup starting equipment
     item_location tailorkit = setup_tailorkit( u );
     REQUIRE( u.wear_item( item( itype_backpack ) ) );
-    item_location backpack = u.top_items_loc().front();
+    item_location backpack = ccb::domains::character::top_items_loc( u ).front();
     item canvas_patch( itype_canvas_patch );
     u.i_add_or_drop( canvas_patch, 100 );
 
@@ -708,16 +697,16 @@ TEST_CASE( "refit_item_inside_spillable_container", "[item][repair][container]" 
         WHEN( "Refitting tshirt inside spillable container" ) {
             REQUIRE_FALSE( fix_tshirt->has_flag( flag_FIT ) );
             const auto *actor = dynamic_cast<const repair_item_actor *>(
-                                    tailorkit->get_use( "repair_fabric" )->get_actor_ptr() );
+                                    tailorkit->type->get_use( "repair_fabric" )->get_actor_ptr() );
             REQUIRE( actor );
             REQUIRE( actor->can_use_tool( u, *tailorkit, true ) );
             REQUIRE( actor->can_repair_target( u, *fix_tshirt, true, true ) );
             player_activity act = setup_repair_activity( tailorkit, fix_tshirt );
             while( !act.is_null() ) {
-                ::repair_item_finish( &act, &u, true );
+                act.actor->finish( act, u );
             }
             THEN( "tshirt should be refitted successfully" ) {
-                const item *refitted_tshirt = backpack->get_item_with( [&]( const item & i ) {
+                const item *refitted_tshirt = ccb::domains::items::get_item_with( *(backpack),  [&]( const item & i ) {
                     return i.typeId() == itype_technician_shirt_gray;
                 } );
                 REQUIRE( refitted_tshirt != nullptr );
@@ -787,7 +776,7 @@ TEST_CASE( "damaged_frying_pan_can_be_repaired_without_a_fault", "[item][repair]
     u.invalidate_crafting_inventory();
 
     for( int cycle = 0; cycle < 2; ++cycle ) {
-        REQUIRE_FALSE( target->inc_damage() );
+        REQUIRE_FALSE( ccb::domains::items::inc_damage( *(target) ) );
         REQUIRE( target->faults.empty() );
         REQUIRE( target->damage() > target->degradation() );
         CAPTURE( actor->used_skill, u.get_skill_level( actor->used_skill ),

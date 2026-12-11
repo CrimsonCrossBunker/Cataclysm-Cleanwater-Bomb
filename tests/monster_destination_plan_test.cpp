@@ -2,17 +2,19 @@
 #include <optional>
 #include <utility>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "creature_tracker.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/creatures/creature_tracker.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "monster.h"
-#include "monster_destination_plan.h"
-#include "point.h"
-#include "rng.h"
-#include "type_id.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/monster_destination_plan.h"
+#include "domains/map/point.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/type_id.h"
+#include "domains/map/map_world_ops.h"
 
 TEST_CASE( "monster_destination_policy_uses_only_fixed_values", "[monster][destination_plan]" )
 {
@@ -145,7 +147,7 @@ TEST_CASE( "map_context_receipts_expire_on_destruction_and_context_replacement",
     CHECK( old.get() == &storage );
     // A coordinate-context replacement retires receipts even if its numerical
     // origin is unchanged. This also covers the hook used by map::load.
-    storage.vertical_shift( origin.z() );
+    ccb::domains::maps::vertical_shift( storage,  origin.z() );
     CHECK_FALSE( old );
     const auto fresh = storage.get_context_reference();
     CHECK( fresh.get() == &storage );
@@ -162,7 +164,7 @@ TEST_CASE( "monster_destination_rejects_map_context_replacement",
     source.unset_dest();
     monster_destination_plan plan( source, target, here, true, false );
     const auto proposal = propose_monster_destination( plan.view() );
-    here.vertical_shift( here.get_abs_sub().z() );
+    ccb::domains::maps::vertical_shift( here,  here.get_abs_sub().z() );
     CHECK_FALSE( plan.commit( proposal, here ) );
     CHECK_FALSE( source.has_dest() );
     monster_destination_plan fresh( source, target, here, true, false );

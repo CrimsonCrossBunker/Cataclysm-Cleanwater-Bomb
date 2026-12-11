@@ -3,27 +3,30 @@
 #include <vector>
 
 #include "avatar.h"
-#include "bodypart.h"
-#include "calendar.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "character_id.h"
-#include "coordinates.h"
-#include "creature_tracker.h"
-#include "damage.h"
-#include "effect.h"
-#include "effect_source.h"
+#include "domains/character/character.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/combat/damage.h"
+#include "domains/character/effect.h"
+#include "domains/character/effect_source.h"
 #include "game.h"
 #include "item.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "monster.h"
-#include "npc.h"
+#include "domains/creatures/monster.h"
+#include "domains/npc/npc.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "stomach.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "domains/character/stomach.h"
+#include "domains/systems/type_id.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 class Creature;
 
@@ -633,7 +636,7 @@ TEST_CASE( "bleed_effect_attribution", "[effect][bleed][monster]" )
 
         npc *guy = g->find_npc( model_id );
         REQUIRE( guy != nullptr );
-        CHECK( !guy->in_vehicle );
+        CHECK( !guy->body_state().in_vehicle );
         return guy;
     };
 
@@ -656,21 +659,21 @@ TEST_CASE( "bleed_effect_attribution", "[effect][bleed][monster]" )
                 const effect &bleed = test_monster.get_effect( effect_bleed );
                 CHECK( test_monster.get_hp() < test_monster.get_hp_max() );
                 CHECK( !bleed.is_null() );
-                const Creature *bleed_source = bleed.get_source().resolve_creature();
+                const Creature *bleed_source = bleed.get_source().resolve_creature( &g->runtime() );
                 CHECK( bleed_source == player.as_character() );
             }
         }
         WHEN( "when player cuts npc" ) {
 
             npc &test_npc = *spawn_npc( player.pos_bub().xy() + point::south_west, "thug" );
-            test_npc.clear_worn(); // Ensure the victim doesn't generate with too much protection.
+            ccb::domains::character::clear_worn( test_npc ); // Ensure the victim doesn't generate with too much protection.
             REQUIRE( test_npc.get_hp() == test_npc.get_hp_max() );
             THEN( "bleed effect gets attributed to player" ) {
                 test_npc.deal_damage( player.as_character(), body_part_torso, cut_damage );
                 const effect &bleed = test_npc.get_effect( effect_bleed, body_part_torso );
                 CHECK( test_npc.get_hp() < test_npc.get_hp_max() );
                 CHECK( !bleed.is_null() );
-                const Creature *bleed_source = bleed.get_source().resolve_creature();
+                const Creature *bleed_source = bleed.get_source().resolve_creature( &g->runtime() );
                 CHECK( bleed_source == player.as_character() );
             }
         }
@@ -678,7 +681,7 @@ TEST_CASE( "bleed_effect_attribution", "[effect][bleed][monster]" )
     GIVEN( "two npcs" ) {
         npc &npc_src = *spawn_npc( player.pos_bub().xy() + point::south, "bandit" );
         npc &npc_dst = *spawn_npc( player.pos_bub().xy() + point::south_east, "thug" );
-        npc_dst.clear_worn(); // Ensure the victim doesn't generate with too much protection.
+        ccb::domains::character::clear_worn( npc_dst ); // Ensure the victim doesn't generate with too much protection.
         WHEN( "when npc_src cuts npc_dst" ) {
             REQUIRE( npc_dst.get_hp() == npc_dst.get_hp_max() );
             THEN( "bleed effect gets attributed to npc_src" ) {
@@ -688,7 +691,7 @@ TEST_CASE( "bleed_effect_attribution", "[effect][bleed][monster]" )
                 const effect &bleed = npc_dst.get_effect( effect_bleed, body_part_torso );
                 CHECK( npc_dst.get_hp() < npc_dst.get_hp_max() );
                 CHECK( !bleed.is_null() );
-                const Creature *bleed_source = bleed.get_source().resolve_creature();
+                const Creature *bleed_source = bleed.get_source().resolve_creature( &g->runtime() );
                 CHECK( bleed_source == npc_src.as_character() );
             }
         }
@@ -699,8 +702,8 @@ TEST_CASE( "Vitamin_Effects", "[effect][vitamins]" )
 {
     Character &subject = get_avatar();
     clear_avatar();
-    subject.stomach.empty();
-    subject.guts.empty();
+    subject.metabolism().stomach.empty();
+    subject.metabolism().guts.empty();
     subject.clear_effects();
 
     // Our effect influencing vitamins, and the two vitamins it influences
@@ -723,7 +726,7 @@ TEST_CASE( "Vitamin_Effects", "[effect][vitamins]" )
     REQUIRE( subject.vitamin_get( vitx ) == 0 );
 
     // Track 5 hours under the effect, and register the affected vitamins after
-    subject.consume( food1 );
+    ccb::domains::character::consume( subject,  food1 );
     for( time_duration turn = 0_turns; turn < 5_hours; turn += 1_turns ) {
         calendar::turn += 1_turns;
         subject.update_body();
@@ -736,7 +739,7 @@ TEST_CASE( "Vitamin_Effects", "[effect][vitamins]" )
     clear_avatar();
     REQUIRE( subject.vitamin_get( vitv ) == 0 );
     REQUIRE( subject.vitamin_get( vitx ) == 0 );
-    subject.consume( food2 );
+    ccb::domains::character::consume( subject,  food2 );
     for( time_duration turn = 0_turns; turn < 5_hours; turn += 1_turns ) {
         calendar::turn += 1_turns;
         subject.update_body();

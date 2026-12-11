@@ -7,27 +7,31 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "cata_path.h"
-#include "cata_scope_helpers.h"
-#include "cata_tiles.h"
-#include "color.h"
-#include "cursesport.h"
-#include "output.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/player_session_state.h"
+#include "domains/systems/cata_path.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
+#include "domains/systems/color.h"
+#include "legacy_frontends/curses/cursesport.h"
+#include "legacy_frontends/output.h"
 #include "item.h"
-#include "level_cache.h"
-#include "lightmap.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/map/level_cache.h"
+#include "domains/map/lightmap.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_vision_ops.h"
 #include "map_helpers_tests.h"
-#include "map_memory.h"
-#include "options.h"
+#include "domains/map/map_memory.h"
+#include "domains/systems/options.h"
 #include "options_helpers.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "sdl_renderer_recovery.h"
-#include "sdl_wrappers.h"
-#include "sdltiles.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "legacy_frontends/sdl/sdl_renderer_recovery.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
+#include "legacy_frontends/sdl/sdltiles.h"
+#include "domains/systems/type_id.h"
 
 static const itype_id itype_rock( "rock" );
 
@@ -67,7 +71,7 @@ TEST_CASE( "complete_renderer_consumes_values_across_projection_and_resource_lif
         const tripoint_bub_ms center( 50, 50, 0 );
         you.setpos( here, center );
         set_time_to_day();
-        you.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( you );
         software_render_fixture fixture;
         REQUIRE( fixture.available() );
         REQUIRE( renderer_recovery_test_support::install_character_preview_targets() );
@@ -86,7 +90,7 @@ TEST_CASE( "complete_renderer_consumes_values_across_projection_and_resource_lif
         tilecontext->set_draw_scale( 16 );
         REQUIRE( tilecontext->is_isometric() == iso );
         here.invalidate_map_cache( 0 );
-        here.build_map_cache( 0, true );
+        ccb::domains::maps::build_map_cache( here, 0, true );
         here.invalidate_visibility_cache();
         here.update_visibility_cache( 0 );
         const auto plain = draw_boundary_pixels( center );
@@ -141,15 +145,15 @@ TEST_CASE( "complete_renderer_consumes_values_across_projection_and_resource_lif
         const tripoint_abs_ms absolute = here.get_abs( hidden );
         here.ter_set( hidden, ter_id( "t_floor" ) );
         here.invalidate_map_cache( 0 );
-        here.build_map_cache( 0, true );
+        ccb::domains::maps::build_map_cache( here, 0, true );
         here.invalidate_visibility_cache();
         here.update_visibility_cache( 0 );
         REQUIRE_FALSE( you.sees( here, hidden ) );
-        you.memorize_terrain( absolute, "t_wall", 0, 0 );
+        ccb::domains::character::memorize_terrain( you, absolute, "t_wall", 0, 0 );
         REQUIRE( you.has_memory_at( absolute ) );
         tilecontext->set_draw_cache_dirty();
         const auto remembered = draw_boundary_pixels( center );
-        CHECK( you.get_memorized_tile( absolute ).get_ter_id() == "t_wall" );
+        CHECK( ccb::domains::character::get_memorized_tile( you, absolute ).get_ter_id() == "t_wall" );
         bool captured_hidden = false;
         for( const draw_points_cache_t::row_vec &row :
              renderer_recovery_test_support::cached_map_rows( *tilecontext, 0 ) ) {
@@ -164,7 +168,7 @@ TEST_CASE( "complete_renderer_consumes_values_across_projection_and_resource_lif
             }
         }
         REQUIRE( captured_hidden );
-        you.memorize_terrain( absolute, "t_floor", 0, 0 );
+        ccb::domains::character::memorize_terrain( you, absolute, "t_floor", 0, 0 );
         tilecontext->set_draw_cache_dirty();
         const auto refreshed = draw_boundary_pixels( center );
         CHECK( remembered != refreshed );
@@ -226,7 +230,7 @@ TEST_CASE( "renderer_mixed_cache_keeps_worker_indices_and_preview_counts",
     const tripoint_bub_ms center( 50, 50, 0 );
     you.setpos( here, center );
     set_time_to_day();
-    you.recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( you );
     software_render_fixture fixture;
     REQUIRE( fixture.available() );
     on_out_of_scope release_context( [] { tilecontext.reset(); } );
@@ -237,7 +241,7 @@ TEST_CASE( "renderer_mixed_cache_keeps_worker_indices_and_preview_counts",
     const std::string id = "boundary_worker_indices";
     TILESETS[id] = cata_path( cata_path::root_path::base, "tests/data/render-boundary/ortho" );
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here, 0, true );
     here.invalidate_visibility_cache();
     here.update_visibility_cache( 0 );
     std::array<std::uint32_t, 4096> serial{};

@@ -1,10 +1,11 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include <coordinates.h>
-#include <creature.h>
-#include <player_activity.h>
-#include <point.h>
-#include <talker.h>
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature.h"
+#include "activities/player_activity.h"
+#include "domains/map/point.h"
+#include "domains/dialogue/talker.h"
 #include <algorithm>
 #include <cstddef>
 #include <functional>
@@ -18,28 +19,30 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character.h"
-#include "character_id.h"
-#include "condition.h"
-#include "debug.h"
-#include "dialogue.h"
-#include "dialogue_helpers.h"
-#include "flexbuffer_json.h"
-#include "global_vars.h"
-#include "json_loader.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_mutations.h"
-#include "lua_platform_sol.h"
-#include "lua_platform_variables.h"
-#include "mutation.h"
-#include "npc.h"
-#include "omdata.h"
+#include "game.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
+#include "domains/character/character_id.h"
+#include "domains/dialogue/condition.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/global_vars.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_mutations.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_variables.h"
+#include "domains/character/mutation.h"
+#include "domains/npc/npc.h"
+#include "domains/worldgen/omdata.h"
 #include "options_helpers.h"
-#include "overmapbuffer.h"
-#include "rng.h"
-#include "type_id.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/type_id.h"
 
 static const activity_id ACT_TREE_COMMUNION( "ACT_TREE_COMMUNION" );
 static const trait_id trait_FELINE_EARS( "FELINE_EARS" );
@@ -57,10 +60,14 @@ namespace
 {
 struct mutation_fixture {
     explicit mutation_fixture( const int first_id = 1800 ) {
+        if( g != nullptr ) {
+            player.bind_world( &g->runtime() );
+            other.bind_world( &g->runtime() );
+        }
         player.normalize();
-        player.setID( character_id( first_id + 1 ), true );
+        ccb::domains::character::setID( player,  character_id( first_id + 1 ), true );
         other.normalize();
-        other.setID( character_id( first_id + 2 ), true );
+        ccb::domains::character::setID( other,  character_id( first_id + 2 ), true );
         cata::lua_platform::register_npc_handle_identity( other );
         cata::lua_platform::install_value_type_api( lua, services, []() {} );
         cata::lua_platform::install_game_handle_api(
@@ -116,6 +123,9 @@ struct mutation_fixture {
 
     bool legacy_condition( const std::string &source ) {
         dialogue context( get_talker_for( player ), get_talker_for( other ) );
+        if( g != nullptr ) {
+            context.bind_world( &g->runtime() );
+        }
         const conditional_t condition( json_loader::from_string( source ).get_object() );
         return condition( context );
     }
@@ -127,6 +137,9 @@ struct mutation_fixture {
         Character &beta = alpha_is_npc ? static_cast<Character &>( player ) :
                           static_cast<Character &>( other );
         dialogue context( get_talker_for( alpha ), get_talker_for( beta ) );
+        if( g != nullptr ) {
+            context.bind_world( &g->runtime() );
+        }
         if( !context_key.empty() ) {
             context.set_value( context_key, context_value );
         }
@@ -139,6 +152,9 @@ struct mutation_fixture {
 
     void legacy_alpha_only_effect( const std::string &source, Character &alpha ) {
         dialogue context( get_talker_for( alpha ), nullptr );
+        if( g != nullptr ) {
+            context.bind_world( &g->runtime() );
+        }
         REQUIRE_FALSE( context.has_actor( true ) );
         talk_effect_t effect;
         effect.parse_sub_effect(
@@ -425,6 +441,9 @@ TEST_CASE( "lua_platform_mutations_query_variable_owners_and_list_boundaries",
     fixture.player.set_value( "trait", "QUICK" );
     fixture.other.set_value( "trait", "FELINE_EARS" );
     dialogue context( get_talker_for( fixture.player ), get_talker_for( fixture.other ) );
+    if( g != nullptr ) {
+        context.bind_world( &g->runtime() );
+    }
     context.set_value( "trait", "FELINE_EARS" );
     const bool npc_target = GENERATE( false, true );
     const std::string prefix = npc_target ? "npc_" : "u_";
@@ -665,9 +684,9 @@ TEST_CASE( "lua_platform_mutation_activation_rejects_non_wooded_tree_communion_l
     CHECK_FALSE( platform.player.has_active_mutation( trait_TREE_COMMUNION ) );
     CHECK( legacy.player.has_active_mutation( trait_TREE_COMMUNION ) ==
            platform.player.has_active_mutation( trait_TREE_COMMUNION ) );
-    CHECK( legacy.player.activity.id() != ACT_TREE_COMMUNION );
-    CHECK( platform.player.activity.id() != ACT_TREE_COMMUNION );
-    CHECK( legacy.player.activity.id() == platform.player.activity.id() );
+    CHECK( legacy.player.mind().activity.id() != ACT_TREE_COMMUNION );
+    CHECK( platform.player.mind().activity.id() != ACT_TREE_COMMUNION );
+    CHECK( legacy.player.mind().activity.id() == platform.player.mind().activity.id() );
     CHECK_FALSE( legacy.other.has_trait( trait_TREE_COMMUNION ) );
     CHECK_FALSE( platform.other.has_trait( trait_TREE_COMMUNION ) );
 }

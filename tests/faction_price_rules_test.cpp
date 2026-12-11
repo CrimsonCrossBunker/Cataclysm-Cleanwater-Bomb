@@ -2,28 +2,32 @@
 #include <string>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "faction.h"
+#include "domains/systems/coordinates.h"
+#include "domains/npc/faction.h"
 #include "game.h"
 #include "item.h"
-#include "item_location.h"
-#include "itype.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_selector.h"
-#include "npc.h"
-#include "npctrade.h"
-#include "cata_scope_helpers.h"
-#include "player_control.h"
+#include "domains/items/item_location.h"
+#include "domains/items/itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_selector.h"
+#include "domains/npc/npc.h"
+#include "domains/npc/npctrade.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/player_control.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "point.h"
-#include "ret_val.h"
-#include "trade_ui.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/systems/ret_val.h"
+#include "legacy_frontends/menus/trade_ui.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 class Character;
 
@@ -64,8 +68,8 @@ TEST_CASE( "basic_price_check", "[npc][trade]" )
     }
 
     item m4( itype_debug_modular_m4_carbine );
-    item mag( m4.magazine_default() );
-    int const ammo_amount = mag.remaining_ammo_capacity();
+    item mag( ccb::domains::items::magazine_default( m4 ) );
+    int const ammo_amount = ccb::domains::items::remaining_ammo_capacity( mag );
     item ammo( mag.ammo_default(), calendar::turn, ammo_amount );
     item bomba( itype_test_bomba );
     REQUIRE( bomba.type->price_post != units::from_cent( 0 ) );
@@ -85,7 +89,7 @@ TEST_CASE( "basic_price_check", "[npc][trade]" )
     }
 
     trade_selector::entry_t bck_entry{
-        item_location{ map_cursor( tripoint_bub_ms::zero ), &backpack }, 1 };
+        item_location{ map_cursor( get_map(), tripoint_bub_ms::zero ), &backpack }, 1 };
 
     int const price_combined = trading_price( *buyer, *seller, bck_entry );
 
@@ -115,7 +119,7 @@ TEST_CASE( "npc_trade_settles_the_player_and_exact_charge_stack",
     clear_character( remote );
     const itype_id ammo( "9mm" );
     item pack( itype_debug_backpack );
-    pack.force_insert_item( item( ammo, calendar::turn, 80 ), pocket_type::CONTAINER );
+    ccb::domains::items::force_insert_item( pack,  item( ammo, calendar::turn, 80 ), pocket_type::CONTAINER );
     const auto worn = remote.wear_item( pack, false );
     REQUIRE( worn );
     item *other_stack = ( *worn )->get_contents().all_items_top().front();
@@ -127,7 +131,7 @@ TEST_CASE( "npc_trade_settles_the_player_and_exact_charge_stack",
     map &here = get_map();
     const tripoint_bub_ms stock_tile = trader.pos_bub( here );
     item gated_stock( itype_hammer );
-    const item_location gated( map_cursor( here.get_abs( stock_tile ) ), &gated_stock );
+    const item_location gated( map_cursor( here, here.get_abs( stock_tile ) ), &gated_stock );
     remote.set_value( "bool_test_tools_access", "no" );
     CHECK_FALSE( trader.wants_to_sell( gated, 1, remote ).success() );
     remote.set_value( "bool_test_tools_access", "yes" );
@@ -139,13 +143,13 @@ TEST_CASE( "npc_trade_settles_the_player_and_exact_charge_stack",
     REQUIRE_FALSE( listed.is_null() );
     const trade_selector::select_t sales{ { selected, 13 } };
     const trade_selector::select_t purchases{
-        { item_location( map_cursor( here.get_abs( stock_tile ) ), &listed ), 1 }
+        { item_location( map_cursor( here, here.get_abs( stock_tile ) ), &listed ), 1 }
     };
     trader.op_of_u.owed = 80;
     trader.opinion_of( remote.getID() ).owed = 30000;
     trader.opinion_of( remote.getID() ).sold = 0;
-    remote.cash = 56;
-    host.cash = 11;
+    remote.identity().cash = 56;
+    host.identity().cash = 11;
 
     const auto offer = quote_trade( remote, trader, sales, purchases, 0, false );
     REQUIRE( offer );
@@ -167,8 +171,8 @@ TEST_CASE( "npc_trade_settles_the_player_and_exact_charge_stack",
     CHECK( trader.opinion_of( remote.getID() ).owed == current->owed_after );
     CHECK( trader.opinion_of( remote.getID() ).sold == current->sale_value );
     CHECK( trader.op_of_u.owed == 80 );
-    CHECK( remote.cash == 56 );
-    CHECK( host.cash == 11 );
+    CHECK( remote.identity().cash == 56 );
+    CHECK( host.identity().cash == 11 );
     CHECK_FALSE( commit_trade( remote, trader, sales, purchases, 0, false, *current ) );
     CHECK( selected->charges == 27 );
 }
@@ -177,7 +181,7 @@ TEST_CASE( "faction_price_rules", "[npc][factions][trade]" )
 {
     clear_avatar();
     npc &guy = spawn_npc( { 50, 50 }, "test_npc_trader" );
-    faction const &fac = *guy.my_fac;
+    faction const &fac = *guy.identity().my_fac;
 
     WHEN( "item has no rules (default adjustment)" ) {
         item const hammer( itype_hammer );
@@ -264,9 +268,9 @@ TEST_CASE( "faction_price_rules", "[npc][factions][trade]" )
         item const battery( itype_battery );
         item tbd( itype_test_battery_disposable );
         int const battery_price = *guy.get_price_rules( battery )->price;
-        REQUIRE( battery.price( true ) != battery_price );
+        REQUIRE( ccb::domains::items::price( battery,  true ) != battery_price );
         trade_selector::entry_t tbd_entry{
-            item_location{ map_cursor( tripoint_bub_ms::zero ), &tbd }, 1 };
+            item_location{ map_cursor( get_map(), tripoint_bub_ms::zero ), &tbd }, 1 };
 
         REQUIRE( npc_trading::trading_price( get_avatar(), guy, tbd_entry ) ==
                  Approx( units::to_cent( tbd.type->price_post ) * 1.25 +

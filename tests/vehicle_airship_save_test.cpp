@@ -5,18 +5,22 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "coordinates.h"
-#include "enums.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "mapbuffer.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
+#include "game.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/mapbuffer.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
-#include "units.h"
-#include "vehicle.h"
-#include "vehicle_uid.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_uid.h"
+#include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
 
 static const ter_str_id ter_t_rock_floor( "t_rock_floor" );
 
@@ -36,7 +40,7 @@ static void airship_bubble_reload_after_descending()
             here.shift( point_rel_sm::west );
             --shifted;
         }
-        here.vertical_shift( origin.z() );
+        ccb::domains::maps::vertical_shift( here,  origin.z() );
         you.setpos( here, original_position );
     } );
     const int z = GENERATE( 0, 1 );
@@ -45,13 +49,13 @@ static void airship_bubble_reload_after_descending()
     vehicle *airship = here.add_vehicle( vehicle_prototype_airship, parking, 0_degrees, 0,
                                          veh_spawn_status::UNDAMAGED );
     REQUIRE( airship );
-    airship->set_flying( z != 0 );
+    ccb::domains::vehicles::kinematics::set_flying( *(airship),  z != 0 );
     const int64_t uid = airship->uid().get_value();
     const int parts = airship->part_count();
     const std::set<tripoint_abs_ms> footprint = airship->get_points();
     here.ter_set( tripoint_bub_ms( 60, 60, -2 ), ter_t_rock_floor.id() );
     you.setpos( here, tripoint_bub_ms( 60, 60, -2 ) );
-    here.vertical_shift( -2 );
+    ccb::domains::maps::vertical_shift( here,  -2 );
     here.save();
     MAPBUFFER.save();
     // Follow the same bubble-unloading path used by normal movement.  The
@@ -64,7 +68,7 @@ static void airship_bubble_reload_after_descending()
         here.shift( point_rel_sm::west );
         --shifted;
     }
-    here.vertical_shift( origin.z() );
+    ccb::domains::maps::vertical_shift( here,  origin.z() );
     CHECK( here.get_abs_sub() == origin );
     vehicle *loaded = vehicle::find_vehicle_by_uid( here, uid );
     REQUIRE( loaded );
@@ -96,7 +100,7 @@ TEST_CASE( "airship_survives_an_underground_visit_and_mapbuffer_save_reload",
         int parts = 0;
         std::set<tripoint_abs_ms> footprint;
         {
-            tinymap surface;
+            tinymap surface( &g->runtime() );
             surface.load( parking, true );
             map &here = *surface.cast_to_map();
             clear_vehicles( &here );
@@ -110,14 +114,14 @@ TEST_CASE( "airship_survives_an_underground_visit_and_mapbuffer_save_reload",
                                                     tripoint_omt_ms( 13, 12, z ), 0_degrees, 0, veh_spawn_status::UNDAMAGED );
             REQUIRE( airship );
             REQUIRE( airship->is_airship( here ) );
-            airship->set_flying( flying );
+            ccb::domains::vehicles::kinematics::set_flying( *(airship),  flying );
             uid = airship->uid().get_value();
             REQUIRE( uid > 0 );
             parts = airship->part_count();
             footprint = airship->get_points();
             surface.save();
             {
-                tinymap lower;
+                tinymap lower( &g->runtime() );
                 lower.load( underground, true );
                 lower.save();
             }
@@ -128,7 +132,7 @@ TEST_CASE( "airship_survives_an_underground_visit_and_mapbuffer_save_reload",
         // Evict only after both map views have released their submap pointers.
         MAPBUFFER.clear_outside_reality_bubble();
         {
-            tinymap loaded;
+            tinymap loaded( &g->runtime() );
             loaded.load( parking, true );
             const VehicleList vehicles = loaded.get_vehicles();
             REQUIRE( vehicles.size() == 1 );

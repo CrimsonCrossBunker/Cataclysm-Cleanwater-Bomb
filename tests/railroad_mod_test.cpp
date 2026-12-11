@@ -6,29 +6,35 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "common_types.h"
-#include "coordinates.h"
-#include "enums.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_scale_constants.h"
-#include "mapbuffer.h"
-#include "mapdata.h"
-#include "omdata.h"
-#include "overmap.h"
-#include "overmapbuffer.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/common_types.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
+#include "game.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_scale_constants.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/mapbuffer.h"
+#include "domains/map/mapdata.h"
+#include "domains/worldgen/omdata.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/systems/overmapbuffer.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "regional_settings.h"
-#include "rng.h"
-#include "tileray.h"
-#include "type_id.h"
-#include "units.h"
-#include "vehicle.h"
-#include "vehicle_uid.h"
+#include "domains/map/point.h"
+#include "domains/worldgen/regional_settings.h"
+#include "domains/systems/rng.h"
+#include "domains/map/tileray.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_uid.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_kinematics.h"
 
 static const itype_id itype_gasoline( "gasoline" );
 
@@ -51,7 +57,7 @@ void stamp_railroad( map &here, const point_bub_ms &offset, const std::string &t
         }
     }
     overmap_buffer.ter_set( pos, id.id() );
-    smallmap generated;
+    smallmap generated( &g->runtime() );
     generated.generate( pos, calendar::turn, false, true );
     for( int x = 0; x < 24; ++x ) {
         for( int y = 0; y < 24; ++y ) {
@@ -71,7 +77,7 @@ void move_along_rail( map &here, vehicle &veh, int steps, bool reverse, bool all
         REQUIRE( veh.can_use_rails( here ) );
         veh.velocity = reverse ? -400 : 400;
         veh.of_turn = 100;
-        REQUIRE( veh.act_on_map( here ) == &veh );
+        REQUIRE( ccb::domains::vehicles::kinematics::act_on_map( veh,  here ) == &veh );
         REQUIRE( veh.pos_bub( here ) != before );
         REQUIRE_FALSE( veh.skidding );
         REQUIRE( veh.can_use_rails( here ) );
@@ -191,8 +197,8 @@ TEST_CASE( "railroad_bridge_driving", "[.][railroads][vehicle][mapgen]" )
     stamp_railroad( here, point_bub_ms( 48, 96 ), "railroad_bridgehead_ramp_south", 1 );
     here.invalidate_map_cache( 0 );
     here.invalidate_map_cache( 1 );
-    here.build_map_cache( 0, true );
-    here.build_map_cache( 1, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
+    ccb::domains::maps::build_map_cache( here,  1, true );
     vehicle *veh = here.add_vehicle( vehicle_prototype_motorized_draisine_2seats,
                                      tripoint_bub_ms( 48 + ( line == 0 ? 7 : 18 ), 40, 0 ),
                                      90_degrees, 0, veh_spawn_status::UNDAMAGED );
@@ -265,7 +271,7 @@ TEST_CASE( "railroad_junction_driving", "[.][railroads][vehicle][mapgen]" )
     vehicle *veh = here.add_vehicle( vehicle_prototype_motorized_draisine_2seats, start,
                                      270_degrees, 0, veh_spawn_status::UNDAMAGED );
     REQUIRE( veh );
-    veh->turn( right ? 15_degrees : -15_degrees );
+    ccb::domains::vehicles::kinematics::turn( *(veh),  right ? 15_degrees : -15_degrees );
     move_along_rail( here, *veh, 45, false, false );
     CAPTURE( line, right, veh->pos_bub( here ) );
     CHECK( veh->face.dir() == ( right ? 0_degrees : 180_degrees ) );
@@ -288,23 +294,23 @@ TEST_CASE( "railroad_powered_driving", "[.][railroads][vehicle]" )
     vehicle *veh = here.add_vehicle( prototype, start, 90_degrees, 70, veh_spawn_status::PRISTINE );
     REQUIRE( veh );
     driver.setpos( here, start );
-    here.board_vehicle( start, &driver );
-    REQUIRE( driver.in_vehicle );
+    ccb::domains::maps::board_vehicle( here,  start, &driver );
+    REQUIRE( driver.body_state().in_vehicle );
     on_out_of_scope unboard( [&here, &driver]() {
-        driver.controlling_vehicle = false;
-        here.unboard_vehicle( driver.pos_bub( here ) );
+        driver.body_state().controlling_vehicle = false;
+        ccb::domains::maps::unboard_vehicle( here,  driver.pos_bub( here ) );
     } );
     const int64_t starting_fuel = veh->fuel_left( here, itype_gasoline );
     REQUIRE( starting_fuel > 0 );
     REQUIRE( veh->safe_velocity( here ) > 0 );
-    veh->start_engines( here, &driver, true );
-    REQUIRE( driver.controlling_vehicle );
+    ccb::domains::vehicles::fuel::start_engines( *(veh),  here, &driver, true );
+    REQUIRE( driver.body_state().controlling_vehicle );
     process_activity( driver );
     REQUIRE( veh->engine_on );
     veh->cruise_velocity = 1000;
     for( int i = 0; i < 8; ++i ) {
-        here.vehmove();
-        veh->idle( here, true );
+        ccb::domains::maps::vehmove( here );
+        ccb::domains::vehicles::kinematics::idle( *(veh),  here, true );
         REQUIRE( veh->can_use_rails( here ) );
         REQUIRE_FALSE( veh->skidding );
     }
@@ -365,7 +371,7 @@ TEST_CASE( "railroad_station_starter_vehicle", "[.][railroads][vehicle][mapgen]"
     const std::string suffix = GENERATE( "north", "east", "south", "west" );
     const tripoint_abs_omt pos = project_to<coords::omt>( get_map().get_abs_sub() );
     overmap_buffer.ter_set( pos, oter_str_id( "railroad_station_0_4_" + suffix ).id() );
-    smallmap generated;
+    smallmap generated( &g->runtime() );
     generated.generate( pos, calendar::turn, false, true );
     vehicle *starter = nullptr;
     for( const wrapped_vehicle &entry : generated.get_vehicles() ) {
@@ -381,7 +387,7 @@ TEST_CASE( "railroad_station_starter_vehicle", "[.][railroads][vehicle][mapgen]"
     CHECK( starter->safe_velocity( generated_map ) > 0 );
     CHECK( starter->can_use_rails( generated_map ) );
     REQUIRE_FALSE( starter->engines.empty() );
-    starter->start_engines( generated_map );
+    ccb::domains::vehicles::fuel::start_engines( *(starter),  generated_map );
     for( const int index : starter->engines ) {
         REQUIRE( starter->start_engine( generated_map, starter->part( index ) ) );
     }

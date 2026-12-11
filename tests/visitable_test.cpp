@@ -3,19 +3,21 @@
 #include <string>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_utility.h"
-#include "character.h"
-#include "character_attire.h"
-#include "flag.h"
-#include "inventory.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/character/character.h"
+#include "domains/character/character_attire.h"
+#include "domains/items/flag.h"
+#include "domains/items/inventory.h"
 #include "item.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "ret_val.h"
-#include "temp_crafting_inventory.h"
-#include "type_id.h"
+#include "domains/items/pocket_type.h"
+#include "domains/systems/ret_val.h"
+#include "domains/crafting/temp_crafting_inventory.h"
+#include "domains/systems/type_id.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_bottle_plastic( "bottle_plastic" );
 static const itype_id itype_butane( "butane" );
@@ -29,7 +31,7 @@ TEST_CASE( "visitable_summation" )
 
     item bottle_of_water( itype_bottle_plastic, calendar::turn );
     item water_in_bottle( itype_water, calendar::turn );
-    water_in_bottle.charges = bottle_of_water.get_remaining_capacity_for_liquid( water_in_bottle );
+    water_in_bottle.charges = ccb::domains::items::get_remaining_capacity_for_liquid( bottle_of_water,  water_in_bottle );
     bottle_of_water.put_in( water_in_bottle, pocket_type::CONTAINER );
     test_inv.add_item( bottle_of_water );
 
@@ -43,7 +45,7 @@ TEST_CASE( "charges_of_in_tools_counts_ammo_loaded_in_a_tool", "[visitable]" )
 {
     clear_avatar();
     Character &guy = get_avatar();
-    guy.worn.wear_item( guy, item( itype_debug_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_debug_backpack ), false, false );
     guy.i_add( tool_with_ammo( itype_lighter, 10 ) );
     REQUIRE( guy.has_amount( itype_lighter, 1 ) );
 
@@ -84,7 +86,7 @@ TEST_CASE( "charge_filters_skip_unrelated_item_types", "[visitable][crafting]" )
 {
     clear_avatar();
     Character &guy = get_avatar();
-    guy.worn.wear_item( guy, item( itype_debug_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_debug_backpack ), false, false );
     guy.i_add( tool_with_ammo( itype_lighter, 10 ) );
     int calls = 0;
     const auto filter = [&]( const item & it ) {

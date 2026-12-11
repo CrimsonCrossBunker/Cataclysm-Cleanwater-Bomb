@@ -5,7 +5,7 @@
 #include <vector>
 #include <string>
 
-#include "output.h"
+#include "legacy_frontends/output.h"
 
 template<class IterResult, class IterExpect>
 static void check_equal( IterResult beg_res, IterResult end_res,

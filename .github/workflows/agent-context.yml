@@ -23,28 +23,17 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The PR merge commit and its base/head parents are sufficient for
-          # docs-impact routing.  Historical inventory validation fetches its
-          # one frozen source commit explicitly below.
+          # docs-impact routing.
           fetch-depth: 2
           persist-credentials: false
-
-      - name: Fetch frozen documentation inventory source
-        run: |
-          inventory_commit="$(sed -n 's/^source_commit: \([0-9a-f]\{40\}\)$/\1/p' \
-            doc/migration/markdown-inventory.yml | head -n 1)"
-          if [[ ! "$inventory_commit" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "Invalid frozen Markdown inventory commit" >&2
-            exit 1
-          fi
-          git fetch --no-tags --depth=1 origin "$inventory_commit"
-          git cat-file -e "${inventory_commit}^{commit}"
 
       - name: Install pinned metadata dependencies
         run: python3 -m pip install --disable-pip-version-check -r tools/agent/requirements.txt
 
-      - name: Validate metadata and migration inventory
+      - name: Validate metadata and changed-file fast gate
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          python3 tools/agent/generate_markdown_inventory.py --check
           python3 tools/agent/benchmark_context_pack.py --check
           python3 tools/agent/build_context_pack.py \
             --task-id repository-navigation \
@@ -52,10 +41,24 @@ jobs:
             --token-limit 2000 \
             --output /tmp/ccb-context-pack.json
           python3 tools/agent/check_project_metadata.py
+          if [ -n "${BASE_SHA:-}" ]; then
+            git fetch --no-tags --depth=1 origin "$BASE_SHA"
+            if git cat-file -e "${BASE_SHA}:ai/refactor/ratchet.json" 2>/dev/null; then
+              python3 tools/agent/check_fast_gate.py --base "$BASE_SHA"
+            else
+              git fetch --no-tags --depth=1 origin 1abe77f1cc75f59595d50ba9e8c9769ac08bf74d
+              python3 tools/agent/check_fast_gate.py --base 1abe77f1cc75f59595d50ba9e8c9769ac08bf74d
+            fi
+          else
+            python3 tools/agent/check_fast_gate.py
+          fi
+          python3 tools/agent/check_arch_boundaries.py --check --strict-target
+          python3 tools/agent/check_ui_blocking.py --check
+          python3 tools/agent/sync_msvc_vcxproj.py --check
           python3 -m unittest discover -s tools/agent -p 'test_*.py'
           python3 tools/test_generate_builtin_mods.py
 
-      - name: Validate generated JSON and EOC contracts
+      - name: Validate generated JSON contracts
         run: |
           python3 tools/json_api/generate_contracts.py --check
           python3 -m unittest discover -s tools/json_api -p 'test_*.py'

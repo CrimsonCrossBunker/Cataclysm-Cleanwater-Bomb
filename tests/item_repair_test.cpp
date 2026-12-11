@@ -8,41 +8,48 @@
 #include <utility>
 #include <vector>
 
-#include "activity_actor.h"
-#include "activity_actor_definitions.h"
-#include "calendar.h"
+#include "activities/activity_actor.h"
+#include "activities/activity_actor_definitions.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character.h"
-#include "clone_ptr.h"
-#include "coordinates.h"
-#include "craft_command.h"
-#include "fault.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
+#include "domains/systems/clone_ptr.h"
+#include "domains/systems/coordinates.h"
+#include "domains/crafting/craft_command.h"
+#include "domains/items/fault.h"
 #include "item.h"
-#include "item_location.h"
-#include "item_repair.h"
-#include "item_source.h"
-#include "itype.h"
-#include "iuse_actor.h"
-#include "flexbuffer_json.h"
-#include "iuse.h"
-#include "point.h"
-#include "value_ptr.h"
-#include "json_loader.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_reload.h"
+#include "domains/items/item_repair.h"
+#include "domains/items/item_source.h"
+#include "domains/items/itype.h"
+#include "domains/iuse/iuse_actor.h"
+#include "domains/iuse/iuse_actor_combat_medical.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/iuse/iuse.h"
+#include "domains/map/point.h"
+#include "domains/systems/value_ptr.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "messages.h"
-#include "npc.h"
-#include "player_activity.h"
+#include "domains/systems/messages.h"
+#include "domains/npc/npc.h"
+#include "activities/player_activity.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "repair_activity.h"
-#include "requirements.h"
-#include "ret_val.h"
-#include "rng.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/items/pocket_type.h"
+#include "activities/repair_activity.h"
+#include "domains/crafting/requirements.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const activity_id ACT_MEND_ITEM( "ACT_MEND_ITEM" );
 static const activity_id ACT_REPAIR_ITEM( "ACT_REPAIR_ITEM" );
@@ -118,9 +125,9 @@ TEST_CASE( "item_repair_menu_starts_ordinary_damage_repair", "[item][repair][rep
     REQUIRE( target->damage() == 2000 );
     REQUIRE( target->degradation() == 0 );
     REQUIRE( target->faults.empty() );
-    you.mend_item( item_location( target ), false );
-    REQUIRE( you.activity.id() == ACT_REPAIR_ITEM );
-    const auto *repair = dynamic_cast<const repair_activity_actor *>( you.activity.actor.get() );
+    ccb::domains::character::mend_item( you,  item_location( target ), false );
+    REQUIRE( you.mind().activity.id() == ACT_REPAIR_ITEM );
+    const auto *repair = dynamic_cast<const repair_activity_actor *>( you.mind().activity.actor.get() );
     REQUIRE( repair );
     REQUIRE( repair->preferred_target );
     CHECK( resolve_item_source( you, get_map(), repair->source.portable ) == tool );
@@ -191,7 +198,7 @@ TEST_CASE( "item_repair_tools_preserve_tool_and_material_requirements",
         CHECK( options[0].available == available );
         if( available ) {
             REQUIRE( item_repair::start( you, target, options[0] ) );
-            const auto *repair = dynamic_cast<const repair_activity_actor *>( you.activity.actor.get() );
+            const auto *repair = dynamic_cast<const repair_activity_actor *>( you.mind().activity.actor.get() );
             REQUIRE( repair );
             REQUIRE( repair->preferred_target );
             CHECK( resolve_item_source( you, get_map(), repair->source.portable ) == options[0].tool );
@@ -199,8 +206,8 @@ TEST_CASE( "item_repair_tools_preserve_tool_and_material_requirements",
         }
     }
     if( !discoverable || !available ) {
-        you.mend_item( item_location( target ), false );
-        CHECK( you.activity.is_null() );
+        ccb::domains::character::mend_item( you,  item_location( target ), false );
+        CHECK( you.mind().activity.is_null() );
         CHECK( target->damage() == 2000 );
     }
 }
@@ -214,10 +221,10 @@ TEST_CASE( "item_repair_fault_mending_remains_available", "[item][repair][repair
     item_location target = damaged_spear( you );
     supply_repair_materials( you );
     you.i_add( welding_kit() );
-    target->set_fault( fault_spearhead_bent_socket, true, nullptr, true );
-    REQUIRE( target->has_fault( fault_spearhead_bent_socket ) );
-    you.mend_item( item_location( target ), false );
-    CHECK( you.activity.id() == ACT_MEND_ITEM );
+    ccb::domains::items::set_fault( *(target),  fault_spearhead_bent_socket, true, nullptr, true );
+    REQUIRE( ccb::domains::items::has_fault( *(target),  fault_spearhead_bent_socket ) );
+    ccb::domains::character::mend_item( you,  item_location( target ), false );
+    CHECK( you.mind().activity.id() == ACT_MEND_ITEM );
 }
 
 TEST_CASE( "item_repair_restores_faultless_combat_wear_to_full", "[item][repair][repair_menu]" )
@@ -231,7 +238,7 @@ TEST_CASE( "item_repair_restores_faultless_combat_wear_to_full", "[item][repair]
     set_time_to_day();
     npc &you = spawn_npc( point_bub_ms( 60, 60 ), "test_talker" );
     clear_character( you, true );
-    get_map().build_map_cache( you.posz() );
+    ccb::domains::maps::build_map_cache( get_map(),  you.posz() );
     REQUIRE( you.fine_detail_vision_mod() <= 4 );
     REQUIRE( you.wear_item( item( itype_debug_backpack ), false ) );
     item_location target = damaged_spear( you );
@@ -252,7 +259,7 @@ TEST_CASE( "item_repair_restores_faultless_combat_wear_to_full", "[item][repair]
         if( cycle > 0 ) {
             // Accelerate wear attempts, without changing the actual fault selection rules.
             for( int attempt = 0; attempt < 30 && target->damage() == 0; ++attempt ) {
-                you.handle_melee_wear( target, 100000.0f );
+                ccb::domains::character::handle_melee_wear( you,  target, 100000.0f );
                 REQUIRE( target );
                 if( !target->faults.empty() ) {
                     // Discard faulted samples to exercise ordinary damage specifically.
@@ -271,9 +278,9 @@ TEST_CASE( "item_repair_restores_faultless_combat_wear_to_full", "[item][repair]
         you.set_moves( 100 );
         REQUIRE( actor->can_use_tool( you, *tool, false ) );
         REQUIRE( actor->can_repair_target( you, *target, false, true ) );
-        you.mend_item( item_location( target ), false );
-        REQUIRE( you.activity.id() == ACT_REPAIR_ITEM );
-        auto *repair = dynamic_cast<repair_activity_actor *>( you.activity.actor.get() );
+        ccb::domains::character::mend_item( you,  item_location( target ), false );
+        REQUIRE( you.mind().activity.id() == ACT_REPAIR_ITEM );
+        auto *repair = dynamic_cast<repair_activity_actor *>( you.mind().activity.actor.get() );
         REQUIRE( repair );
         REQUIRE( repair->preferred_target );
         repair_activity_choice choice;
@@ -281,13 +288,13 @@ TEST_CASE( "item_repair_restores_faultless_combat_wear_to_full", "[item][repair]
         choice.repeat = static_cast<int>( repair_repeat::FULL );
         choice.material = { usage_from::map, item_comp( itype_mc_steel_chunk, 1 ) };
         REQUIRE( repair->apply_choice( you, choice ) );
-        for( int attempt = 0; attempt < 100 && you.activity && !repair->waiting; ++attempt ) {
-            repair->finish( you.activity, you );
-            if( you.activity && !repair->waiting ) {
-                CHECK( you.activity.moves_left == actor->move_cost );
+        for( int attempt = 0; attempt < 100 && you.mind().activity && !repair->waiting; ++attempt ) {
+            repair->finish( you.mind().activity, you );
+            if( you.mind().activity && !repair->waiting ) {
+                CHECK( you.mind().activity.moves_left == actor->move_cost );
             }
         }
-        CHECK( ( !you.activity || repair->waiting ) );
+        CHECK( ( !you.mind().activity || repair->waiting ) );
         you.cancel_activity();
         CHECK( target->damage() == 0 );
         CHECK( target->degradation() == 0 );
@@ -300,10 +307,10 @@ TEST_CASE( "item_repair_restores_faultless_combat_wear_to_full", "[item][repair]
 static void finish_mending( Character &you, const item_location &target,
                             const fault_id &fault, const fault_fix_id &fix )
 {
-    REQUIRE( target->has_fault( fault ) );
+    REQUIRE( ccb::domains::items::has_fault( *(target),  fault ) );
     you.assign_activity( mend_item_activity_actor( fix->time, target, fault, fix ) );
-    you.activity.actor->finish( you.activity, you );
-    REQUIRE( you.activity.is_null() );
+    you.mind().activity.actor->finish( you.mind().activity, you );
+    REQUIRE( you.mind().activity.is_null() );
 }
 
 TEST_CASE( "item_mending_restores_residual_wear_after_the_last_fault",
@@ -321,8 +328,8 @@ TEST_CASE( "item_mending_restores_residual_wear_after_the_last_fault",
         CAPTURE( damage );
         // Reduced fault rates and blocked faults leave more wear than faults.
         // Reuse one weapon through repeated cycles, without a separate repair kit.
-        target->force_set_damage( damage );
-        REQUIRE( target->set_fault( fault_spearhead_bent_socket, false, nullptr, true ) );
+        ccb::domains::items::force_set_damage( *(target),  damage );
+        REQUIRE( ccb::domains::items::set_fault( *(target),  fault_spearhead_bent_socket, false, nullptr, true ) );
         finish_mending( you, target, fault_spearhead_bent_socket,
                         fault_fix_mend_spearhead_straighten );
         CHECK( target->faults.empty() );
@@ -339,18 +346,18 @@ TEST_CASE( "item_mending_restores_residual_wear_only_after_all_mechanical_faults
     set_time_to_day();
     Character &you = get_player_character();
     item_location target = damaged_spear( you );
-    target->force_set_damage( 3250 );
-    REQUIRE( target->set_fault( fault_spearhead_bent_socket, false, nullptr, true ) );
-    REQUIRE( target->set_fault( fault_spearhead_chipping, false, nullptr, true ) );
-    REQUIRE( target->set_fault( fault_spearhead_warped, false, nullptr, true ) );
+    ccb::domains::items::force_set_damage( *(target),  3250 );
+    REQUIRE( ccb::domains::items::set_fault( *(target),  fault_spearhead_bent_socket, false, nullptr, true ) );
+    REQUIRE( ccb::domains::items::set_fault( *(target),  fault_spearhead_chipping, false, nullptr, true ) );
+    REQUIRE( ccb::domains::items::set_fault( *(target),  fault_spearhead_warped, false, nullptr, true ) );
     get_map().add_item_or_charges( you.pos_bub(), item( itype_metal_honing_rod ) );
     you.invalidate_crafting_inventory();
 
     finish_mending( you, target, fault_spearhead_bent_socket,
                     fault_fix_mend_spearhead_straighten );
     CHECK( target->damage() == 2250 );
-    CHECK( target->has_fault( fault_spearhead_chipping ) );
-    CHECK( target->has_fault( fault_spearhead_warped ) );
+    CHECK( ccb::domains::items::has_fault( *(target),  fault_spearhead_chipping ) );
+    CHECK( ccb::domains::items::has_fault( *(target),  fault_spearhead_warped ) );
     finish_mending( you, target, fault_spearhead_chipping, fault_fix_mend_spearhead_grind );
     CHECK( target->faults.empty() );
     CHECK( target->damage() == 0 );
@@ -364,11 +371,11 @@ TEST_CASE( "item_mending_preserves_requirements_for_full_repair",
     set_time_to_day();
     Character &you = get_player_character();
     item_location target = damaged_spear( you );
-    REQUIRE( target->set_fault( fault_spearhead_chipping, false, nullptr, true ) );
+    REQUIRE( ccb::domains::items::set_fault( *(target),  fault_spearhead_chipping, false, nullptr, true ) );
 
     finish_mending( you, target, fault_spearhead_chipping, fault_fix_mend_spearhead_grind );
     CHECK( target->damage() == 2000 );
-    CHECK( target->has_fault( fault_spearhead_chipping ) );
+    CHECK( ccb::domains::items::has_fault( *(target),  fault_spearhead_chipping ) );
     get_map().add_item_or_charges( you.pos_bub(), item( itype_metal_honing_rod ) );
     you.invalidate_crafting_inventory();
     finish_mending( you, target, fault_spearhead_chipping, fault_fix_mend_spearhead_grind );
@@ -386,16 +393,16 @@ TEST_CASE( "item_mending_does_not_bypass_irreparable_faults",
     item knife( itype_knife_combat );
     REQUIRE( you.wield( knife ) );
     item_location target = you.get_wielded_item();
-    target->force_set_damage( 3250 );
-    REQUIRE( target->set_fault( fault_blade_cracked, false, nullptr, true ) );
+    ccb::domains::items::force_set_damage( *(target),  3250 );
+    REQUIRE( ccb::domains::items::set_fault( *(target),  fault_blade_cracked, false, nullptr, true ) );
     REQUIRE( fault_blade_cracked->get_fixes().empty() );
-    REQUIRE( target->set_fault( fault_blade_rolled_edge, false, nullptr, true ) );
+    REQUIRE( ccb::domains::items::set_fault( *(target),  fault_blade_rolled_edge, false, nullptr, true ) );
     get_map().add_item_or_charges( you.pos_bub(), item( itype_metal_honing_rod ) );
     you.invalidate_crafting_inventory();
 
     finish_mending( you, target, fault_blade_rolled_edge, fault_fix_mend_blade_grind );
-    CHECK_FALSE( target->has_fault( fault_blade_rolled_edge ) );
-    CHECK( target->has_fault( fault_blade_cracked ) );
+    CHECK_FALSE( ccb::domains::items::has_fault( *(target),  fault_blade_rolled_edge ) );
+    CHECK( ccb::domains::items::has_fault( *(target),  fault_blade_cracked ) );
     CHECK( target->degradation() == fault_blade_cracked->degradation_mod() );
     CHECK( target->damage() == 2250 );
 }
@@ -410,8 +417,8 @@ TEST_CASE( "item_mending_a_gun_malfunction_does_not_restore_durability",
     item gun( itype_glock_19 );
     REQUIRE( you.wield( gun ) );
     item_location target = you.get_wielded_item();
-    target->force_set_damage( 2000 );
-    REQUIRE( target->set_fault( fault_fail_to_feed, true, nullptr, true ) );
+    ccb::domains::items::force_set_damage( *(target),  2000 );
+    REQUIRE( ccb::domains::items::set_fault( *(target),  fault_fail_to_feed, true, nullptr, true ) );
 
     finish_mending( you, target, fault_fail_to_feed,
                     fault_fix_mend_fault_fail_to_feed_manual_feed );
@@ -432,14 +439,14 @@ TEST_CASE( "motor_repair_material_check_reports_shortages", "[item][repair][repa
             clear_map_without_vision();
             Character &you = get_player_character();
             item motor( itype_motor );
-            motor.set_damage( 2000 );
+            ccb::domains::items::force_set_damage( motor, 2000 );
             if( filthy_target ) {
                 motor.set_flag( json_flag_FILTHY );
             }
             const auto *actor = dynamic_cast<const repair_item_actor *>(
                                     itype_welding_kit->get_use( "repair_metal" )->get_actor_ptr() );
             REQUIRE( actor );
-            const int count = std::max<int>( 1, std::ceil( motor.base_volume() *
+            const int count = std::max<int>( 1, std::ceil( ccb::domains::items::base_volume( motor ) *
                                              actor->cost_scaling / 250_ml ) );
             REQUIRE( count == 12 );
             const auto materials = actor->get_valid_repair_materials( motor );
@@ -483,7 +490,7 @@ TEST_CASE( "charge_counted_repair_materials_respect_cleanliness",
     clear_map_without_vision();
     Character &you = get_player_character();
     item target( itype_esbit_stove );
-    target.set_damage( 2000 );
+    ccb::domains::items::force_set_damage( target, 2000 );
     if( filthy_target ) {
         target.set_flag( json_flag_FILTHY );
     }
@@ -493,7 +500,7 @@ TEST_CASE( "charge_counted_repair_materials_respect_cleanliness",
     const std::set<itype_id> materials = actor->get_valid_repair_materials( target );
     REQUIRE( materials.size() == 1 );
     REQUIRE( item::count_by_charges( *materials.begin() ) );
-    const int count = std::max<int>( 1, std::ceil( target.base_volume() *
+    const int count = std::max<int>( 1, std::ceil( ccb::domains::items::base_volume( target ) *
                                      actor->cost_scaling / 250_ml ) );
     if( sufficient ) {
         item material( *materials.begin(), calendar::turn, count );

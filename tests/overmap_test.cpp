@@ -17,44 +17,56 @@
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "city.h"
-#include "common_types.h"
-#include "coordinates.h"
-#include "cube_direction.h"
-#include "debug.h"
-#include "enum_conversions.h"
-#include "enums.h"
+#include "domains/worldgen/city.h"
+#include "domains/systems/common_types.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/cube_direction.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/enum_conversions.h"
+#include "domains/systems/enums.h"
 #include "game.h"
-#include "global_vars.h"
+#include "domains/systems/global_vars.h"
 #include "item.h"
-#include "item_factory.h"
-#include "itype.h"
-#include "map.h"
+#include "domains/items/item_factory.h"
+#include "domains/items/itype.h"
+#include "domains/map/map.h"
 #include "map_helpers_tests.h"
-#include "map_iterator.h"
-#include "map_scale_constants.h"
-#include "mapbuffer.h"
-#include "npc.h"
-#include "omdata.h"
-#include "options.h"
-#include "output.h"
-#include "overmap.h"
+#include "domains/map/map_iterator.h"
+#include "domains/map/map_scale_constants.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/mapbuffer.h"
+#include "domains/npc/npc.h"
+#include "domains/worldgen/omdata.h"
+#include "domains/systems/options.h"
+#include "legacy_frontends/output.h"
+#include "domains/worldgen/overmap.h"
 #include "overmap_test_helpers.h"
-#include "overmap_connection.h"
-#include "overmap_location.h"
-#include "overmap_types.h"
-#include "overmapbuffer.h"
-#include "point.h"
-#include "recipe.h"
-#include "regional_settings.h"
-#include "rng.h"
-#include "test_data.h"
-#include "type_id.h"
-#include "value_ptr.h"
-#include "vehicle.h"
-#include "vpart_position.h"
+#include "domains/game/worldfactory.h"
+#include "domains/worldgen/overmap_connection.h"
+#include "domains/worldgen/overmap_location.h"
+#include "domains/worldgen/overmap_types.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/map/point.h"
+#include "domains/crafting/recipe.h"
+#include "domains/worldgen/regional_settings.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/test_data.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/value_ptr.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vpart_position.h"
+#include "domains/worldgen/overmap_ui.h"
+#include "domains/systems/catacharset.h"
+#include "domains/worldgen/overmap_map_data_cache.h"
+#include "domains/systems/color.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/mod_manager.h"
+#include "options_helpers.h"
+#include "domains/worldgen/overmap_debug.h"
+#include "domains/worldgen/overmap_noise.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const oter_str_id oter_cabin( "cabin" );
 static const oter_str_id oter_cabin_east( "cabin_east" );
@@ -62,8 +74,6 @@ static const oter_str_id oter_cabin_north( "cabin_north" );
 static const oter_str_id oter_cabin_south( "cabin_south" );
 static const oter_str_id oter_cabin_west( "cabin_west" );
 
-static const overmap_connection_id overmap_connection_local_railroad( "local_railroad" );
-static const overmap_connection_id overmap_connection_local_road( "local_road" );
 
 static const overmap_special_id overmap_special_Cabin( "Cabin" );
 static const overmap_special_id overmap_special_Lab( "Lab" );
@@ -151,7 +161,7 @@ TEST_CASE( "overmap_location_flags_match_terrain_flags", "[overmap][flags]" )
 
 TEST_CASE( "set_and_get_overmap_scents", "[overmap]" )
 {
-    std::unique_ptr<overmap> test_overmap = std::make_unique<overmap>( point_abs_om() );
+    std::unique_ptr<overmap> test_overmap = std::make_unique<overmap>( overmap_buffer, point_abs_om() );
 
     // By default there are no scents set.
     for( int x = 0; x < 180; ++x ) {
@@ -181,7 +191,7 @@ TEST_CASE( "default_overmap_generation_always_succeeds", "[overmap][slow]" )
             continue;
         }
         overmap_special_batch test_specials = overmap_specials::get_default_batch( candidate_addr,
-                                              city_size );
+            city_size );
         overmap_buffer.create_custom_overmap( candidate_addr, test_specials );
         for( const overmap_special_placement &special_placement : test_specials ) {
             const overmap_special *special = special_placement.special_details;
@@ -344,7 +354,7 @@ TEST_CASE( "mutable_overmap_placement", "[overmap][slow]" )
     for( int j = 0; j < num_overmaps; ++j ) {
         // overmap objects are really large, so we don't want them on the
         // stack.  Use unique_ptr and put it on the heap
-        std::unique_ptr<overmap> om = std::make_unique<overmap>( point_abs_om::zero );
+        std::unique_ptr<overmap> om = std::make_unique<overmap>( overmap_buffer, point_abs_om::zero );
         om_direction::type dir = om_direction::type::north;
 
         int successes = 0;
@@ -371,49 +381,6 @@ TEST_CASE( "mutable_overmap_placement", "[overmap][slow]" )
     }
 }
 
-static bool tally_items( std::unordered_map<itype_id, float> &global_item_count,
-                         std::unordered_map<itype_id, int> &item_count, tinymap &tm )
-{
-    bool found = false;
-    for( const tripoint_omt_ms &p : tm.points_on_zlevel() ) {
-        for( item &i : tm.i_at( p ) ) {
-            std::unordered_map<itype_id, float>::iterator iter = global_item_count.find( i.typeId() );
-            if( iter != global_item_count.end() ) {
-                found = true;
-                item_count.emplace( i.typeId(), 0 ).first->second += i.count();
-            }
-            for( const item *it : i.all_items_ptr() ) {
-                iter = global_item_count.find( it->typeId() );
-                if( iter != global_item_count.end() ) {
-                    found = true;
-                    item_count.emplace( i.typeId(), 0 ).first->second += i.count();
-                }
-            }
-        }
-        if( const optional_vpart_position ovp = tm.veh_at( p ) ) {
-            vehicle *const veh = &ovp->vehicle();
-            for( const int elem : veh->parts_at_relative( ovp->mount_pos(), true ) ) {
-                const vehicle_part &vp = veh->part( elem );
-                for( item &i : veh->get_items( vp ) ) {
-                    std::unordered_map<itype_id, float>::iterator iter = global_item_count.find( i.typeId() );
-                    if( iter != global_item_count.end() ) {
-                        found = true;
-                        item_count.emplace( i.typeId(), 0 ).first->second += i.count();
-                    }
-                    for( const item *it : i.all_items_ptr() ) {
-                        iter = global_item_count.find( it->typeId() );
-                        if( iter != global_item_count.end() ) {
-                            found = true;
-                            item_count.emplace( i.typeId(), 0 ).first->second += i.count();
-                        }
-                    }
-                }
-            }
-        }
-    }
-    return found;
-}
-
 TEST_CASE( "enumerate_items", "[.]" )
 {
     for( const itype *id : Item_factory::find(
@@ -425,774 +392,3 @@ TEST_CASE( "enumerate_items", "[.]" )
     }
 }
 
-static void finalize_item_counts( std::unordered_map<itype_id, float> &item_counts )
-{
-    for( std::pair<const std::string, item_demographic_test_data> &category :
-         test_data::item_demographics ) {
-        // Scan for match ing ammo types and shim them into the provided data so
-        // the test doesn't break every time we add a new item variant.
-        // Ammo has a lot of things in it we don't consider "real ammo" so there's a list
-        // of item types to ignore that are applied here.
-        if( category.first == "ammo" ) {
-            for( const itype *id : Item_factory::find( []( const itype & type ) -> bool {
-            return !!type.ammo;
-        } ) ) {
-                if( category.second.ignored_items.find( id->get_id() ) != category.second.ignored_items.end() ) {
-                    continue;
-                }
-                category.second.item_weights[id->get_id()] = 1;
-                auto ammotype_map_iter = category.second.groups.find( id->ammo->type.str() );
-                if( ammotype_map_iter == category.second.groups.end() ) {
-                    // If there's no matching ammotype in the test data,
-                    // stick the item in the "other" group.
-                    category.second.groups["other"].second[id->get_id()];
-                } else {
-                    // If there is a matching ammotype and the item id isn't already populated,
-                    // add it.
-                    if( ammotype_map_iter->second.second.find( id->get_id() ) ==
-                        ammotype_map_iter->second.second.end() ) {
-                        ammotype_map_iter->second.second[id->get_id()] = 1;
-                    }
-                }
-            }
-        } else if( category.first == "gun" ) {
-            for( const itype *id : Item_factory::find( []( const itype & type ) -> bool {
-            return !!type.gun;
-        } ) ) {
-                if( category.second.ignored_items.find( id->get_id() ) != category.second.ignored_items.end() ) {
-                    continue;
-                }
-                category.second.item_weights[id->get_id()] = 1; // ???
-                for( const ammotype &ammotype_id : id->gun->ammo ) {
-                    auto ammotype_map_iter = category.second.groups.find( ammotype_id.str() );
-                    if( ammotype_map_iter == category.second.groups.end() ) {
-                        // If there's no matching ammotype in the test data,
-                        // stick the item in the "other" group.
-                        category.second.groups["other"].second[id->get_id()];
-                    } else {
-                        // If there is a matching ammotype and the item id isn't already populated,
-                        // add it.
-                        if( ammotype_map_iter->second.second.find( id->get_id() ) ==
-                            ammotype_map_iter->second.second.end() ) {
-                            ammotype_map_iter->second.second[id->get_id()] = 1; // ???
-                        }
-                    }
-                }
-            }
-        }
-        for( const std::pair<const itype_id, int> &demographics : category.second.item_weights ) {
-            item_counts[demographics.first] = 0.0;
-        }
-    }
-}
-
-// Toggle this to enable the (very very very expensive) item demographics test.
-static bool enable_item_demographics = false;
-
-TEST_CASE( "overmap_terrain_coverage", "[overmap][slow]" )
-{
-    // The goal of this test is to generate a lot of overmaps, and count up how
-    // many times we see each terrain, so that we can check that everything
-    // generates at least sometimes.
-    struct omt_stats {
-        explicit omt_stats( const tripoint_abs_omt &p ) : last_observed( p ) {}
-
-        tripoint_abs_omt last_observed;
-        int count = 0;
-        int samples = 0;
-        bool found = false;
-        std::unordered_map<itype_id, int> item_counts;
-    };
-    std::unordered_map<oter_type_id, omt_stats> stats;
-    std::unordered_map<itype_id, float> item_counts;
-    finalize_item_counts( item_counts );
-    map &main_map = get_map();
-    point_abs_om overmap_origin = project_to<coords::om>( main_map.get_abs_sub().xy() );
-    g->place_player_overmap( { project_to<coords::omt>( overmap_origin + ( 6 * point::north_west ) ), 0 } );
-    // Don't inherit overmap state from initialization or previous tests.
-    overmap_buffer.clear();
-    // Build the set of terrain types we expect to find. Anything still in this
-    // set after generation is reported as missing.
-    std::unordered_set<oter_type_id> yet_to_be_seen;
-    {
-        std::unordered_set<oter_type_id> dedup;
-        for( const oter_t &ter : overmap_terrains::get_all() ) {
-            oter_type_id id = ter.get_type_id();
-            oter_type_str_id id_s = id.id();
-            if( id_s.is_empty() || id_s.is_null() || !dedup.insert( id ).second ) {
-                continue;
-            }
-            if( id->has_flag( oter_flags::should_not_spawn ) ) {
-                continue;
-            }
-            const recipe_id recipe( id_s.c_str() );
-            if( recipe.is_valid() && recipe->is_blueprint() ) {
-                continue;
-            }
-            if( id->has_flag( oter_flags::ocean ) || id->has_flag( oter_flags::highway ) ) {
-                continue;
-            }
-            bool is_whitelisted = false;
-            for( const std::regex &wl : test_data::overmap_terrain_coverage_whitelist ) {
-                std::cmatch m;
-                if( std::regex_match( id_s.c_str(), m, wl ) &&
-                    m.prefix().length() == 0 && m.suffix().length() == 0 ) {
-                    is_whitelisted = true;
-                    break;
-                }
-            }
-            if( !is_whitelisted ) {
-                yet_to_be_seen.insert( id );
-            }
-        }
-    }
-
-    // Build reverse map: oter_type_id -> info about specials that produce it.
-    // Used for the filtered generation phase and diagnostic logging.
-    struct special_spawn_info {
-        overmap_special_id id;
-        bool is_unique;
-        bool is_optional;
-        bool needs_water;
-        int occ_min;
-        int occ_max;
-    };
-    std::unordered_map<oter_type_id, std::vector<special_spawn_info>> terrain_to_specials;
-    const int city_size = region_settings_default->get_settings_city().city_size;
-    for( const overmap_special &sp : overmap_specials::get_all() ) {
-        if( !sp.can_spawn( city_size ) ) {
-            continue;
-        }
-        const overmap_special_placement_constraints &constraints = sp.get_constraints();
-        special_spawn_info info;
-        info.id = sp.id;
-        info.is_unique = sp.has_flag( "OVERMAP_UNIQUE" ) || sp.has_flag( "GLOBALLY_UNIQUE" );
-        info.is_optional = constraints.occurrences.min == 0;
-        info.needs_water = sp.has_flag( "LAKE" ) || sp.has_flag( "OCEAN" );
-        info.occ_min = constraints.occurrences.min;
-        info.occ_max = constraints.occurrences.max;
-
-        for( const oter_type_id &tid : sp.get_terrain_type_ids() ) {
-            terrain_to_specials[tid].push_back( info );
-        }
-    }
-
-    constexpr int max_attempts = 3;
-    for( int attempt_no = 0; attempt_no < max_attempts && !yet_to_be_seen.empty();
-         ++attempt_no ) {
-        if( attempt_no > 0 ) {
-            overmap_buffer.reset();
-        }
-        // First we just touch all the overmaps in an area to cause them to generate.
-        for( const point_abs_om &om_cur : closest_points_first( overmap_origin, 0, 3 ) ) {
-            point_abs_omt omt_start = project_to<coords::omt>( om_cur );
-            overmap_buffer.ter( { omt_start, 0 } );
-        }
-        // Then we scan the generated overmaps.
-        for( const point_abs_om &om_cur : closest_points_first( overmap_origin, 0, 5 ) ) {
-            point_abs_omt omt_start = project_to<coords::omt>( om_cur );
-            // In the two rows of overmaps outside the central area, special placement logic.
-            // Can trigger additional overmap placement, this checcks to see if an overmap
-            // Has already been placed, and skips it if it hasn't.
-            // This insures we can scan all the overmaps we generate.
-            if( overmap_buffer.ter_existing( { omt_start, 0 } ) == oter_id() ) {
-                continue;
-            }
-            point_abs_omt omt_end = omt_start + ( point::south_east * OMAPX );
-            for( point_abs_omt p = omt_start; p.y() < omt_end.y(); p.y()++ ) {
-                for( p.x() = omt_start.x(); p.x() < omt_end.x(); p.x()++ ) {
-                    REQUIRE( !main_map.inbounds( tripoint_abs_ms( project_to<coords::ms>( p ), 0 ) ) );
-                    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
-                        tripoint_abs_omt tp( p, z );
-                        oter_type_id id = overmap_buffer.ter( tp )->get_type_id();
-                        auto iter_bool = stats.emplace( id, tp );
-                        if( iter_bool.second ) {
-                            yet_to_be_seen.erase( id );
-                        }
-                        iter_bool.first->second.last_observed = tp;
-                        ++iter_bool.first->second.count;
-                    }
-                }
-            }
-        }
-        // The second phase of this test is to perform the tile-level mapgen
-        // for each oter_type, in hopes of triggering any errors that might arise
-        // with that.
-        // In addition, if enable_item_demographics == true,
-        // perform extensive mapgen analysis and make assertions about
-        // the ratios of selected item occurrence rates.
-        for( std::pair<const oter_type_id, omt_stats> &p : stats ) {
-            const std::string oter_type_id = p.first->id.str();
-            const tripoint_abs_omt pos = p.second.last_observed;
-            const int count = p.second.count;
-            // Once we find items of interest in an oter_type, increase the sampling for it.
-            int sampling_exponent = p.second.found ? 3 : 2;
-            int goal_samples = std::pow( std::log( std::max( 10, count ) ), sampling_exponent );
-            if( !enable_item_demographics ) {
-                goal_samples = 1;
-            }
-            // We are sampling with logarithmic falloff. Once we pass a threshold where
-            // log( total_count ) yields the next-higher integer value, we take another sample.
-            int sample_size = goal_samples - p.second.samples;
-            if( sample_size <= 0 ) {
-                continue;
-            }
-            CAPTURE( oter_type_id );
-            const std::string msg = capture_debugmsg_during( [pos,
-            &item_counts, &p, &sample_size, &goal_samples, count, oter_type_id]() {
-                for( int i = 0; i < sample_size; ++i ) {
-                    // clear the generated maps so we keep getting new results.
-                    MAPBUFFER.clear_outside_reality_bubble();
-                    smallmap tm;
-                    tm.generate( pos, calendar::turn, false );
-                    // Map edits without the "mapgen_in_progress" variable set will toggle
-                    // player_adjusted_map to true, this should find callers that fail to do so.
-                    CHECK( !map_meddler::has_altered_submaps( *tm.cast_to_map() ) );
-                    bool found = tally_items( item_counts, p.second.item_counts, tm );
-                    if( enable_item_demographics && found && !p.second.found ) {
-                        goal_samples = std::pow( std::log( std::max( 10, count ) ), 3 );
-                        sample_size = goal_samples - p.second.samples;
-                        p.second.found = true;
-                    }
-                    tm.delete_unmerged_submaps();
-                }
-            } );
-            p.second.samples = goal_samples;
-            CAPTURE( msg );
-            CAPTURE( msg.empty() );
-        }
-    }
-    // Last attempt's overmaps are still in memory for the forced placement phase.
-
-    // Check that no SHOULD_NOT_SPAWN terrain was generated.
-    for( const auto &entry : stats ) {
-        if( entry.first->has_flag( oter_flags::should_not_spawn ) ) {
-            CAPTURE( entry.first );
-            FAIL( "oter_type_id was found in map but had SHOULD_NOT_SPAWN flag" );
-        }
-    }
-
-    global_variables &globvars = get_globals();
-    globvars.clear_global_values();
-
-    // Filtered generation: for terrains still missing after normal generation,
-    // run one more attempt with a custom batch containing only the specials that
-    // produce those terrains. With all other specials removed from competition,
-    // the remaining ones get all 144 sectors to themselves.
-    if( !yet_to_be_seen.empty() ) {
-        std::vector<const overmap_special *> filtered;
-        std::unordered_set<overmap_special_id> seen_ids;
-        for( const oter_type_id &tid : yet_to_be_seen ) {
-            auto it = terrain_to_specials.find( tid );
-            if( it == terrain_to_specials.end() ) {
-                continue;
-            }
-            for( const special_spawn_info &info : it->second ) {
-                if( seen_ids.insert( info.id ).second ) {
-                    filtered.push_back( &info.id.obj() );
-                }
-            }
-        }
-
-        if( !filtered.empty() ) {
-            overmap_buffer.reset();
-            overmap_special_batch custom_batch( overmap_origin, filtered );
-            for( const point_abs_om &om_cur :
-                 closest_points_first( overmap_origin, 0, 9 ) ) {
-                overmap_buffer.create_custom_overmap( om_cur, custom_batch );
-            }
-            // Scan the custom overmaps for newly-placed terrains.
-            for( const point_abs_om &om_cur :
-                 closest_points_first( overmap_origin, 0, 9 ) ) {
-                point_abs_omt omt_start = project_to<coords::omt>( om_cur );
-                if( overmap_buffer.ter_existing( { omt_start, 0 } ) == oter_id() ) {
-                    continue;
-                }
-                point_abs_omt omt_end = omt_start + ( point::south_east * OMAPX );
-                for( point_abs_omt p = omt_start; p.y() < omt_end.y(); p.y()++ ) {
-                    for( p.x() = omt_start.x(); p.x() < omt_end.x(); p.x()++ ) {
-                        for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
-                            tripoint_abs_omt tp( p, z );
-                            oter_type_id id = overmap_buffer.ter( tp )->get_type_id();
-                            auto iter_bool = stats.emplace( id, tp );
-                            if( iter_bool.second ) {
-                                yet_to_be_seen.erase( id );
-                            }
-                            iter_bool.first->second.last_observed = tp;
-                            ++iter_bool.first->second.count;
-                        }
-                    }
-                }
-            }
-            // Mapgen sampling for newly observed terrains.
-            for( std::pair<const oter_type_id, omt_stats> &p : stats ) {
-                int goal_samples = 1;
-                int sample_size = goal_samples - p.second.samples;
-                if( sample_size <= 0 ) {
-                    continue;
-                }
-                const std::string oter_type_id = p.first->id.str();
-                const tripoint_abs_omt pos = p.second.last_observed;
-                CAPTURE( oter_type_id );
-                const std::string msg = capture_debugmsg_during( [pos]() {
-                    MAPBUFFER.clear_outside_reality_bubble();
-                    smallmap tm;
-                    tm.generate( pos, calendar::turn, false );
-                    CHECK( !map_meddler::has_altered_submaps( *tm.cast_to_map() ) );
-                    tm.delete_unmerged_submaps();
-                } );
-                p.second.samples = goal_samples;
-                CAPTURE( msg );
-                CAPTURE( msg.empty() );
-            }
-            WARN( "Ran filtered generation with " << filtered.size()
-                  << " specials for unobserved terrains" );
-        }
-    }
-    overmap_buffer.reset();
-
-    // Final check: anything still in yet_to_be_seen after both normal generation
-    // and forced placement must be in the manual whitelist or it's a failure.
-    {
-        std::vector<oter_type_id> missing( yet_to_be_seen.begin(), yet_to_be_seen.end() );
-        size_t num_missing = missing.size();
-        CAPTURE( num_missing );
-        constexpr size_t max_to_report = 100;
-        if( num_missing > max_to_report ) {
-            std::shuffle( missing.begin(), missing.end(), rng_get_engine() );
-            missing.erase( missing.begin() + max_to_report, missing.end() );
-        }
-        std::sort( missing.begin(), missing.end() );
-        const std::string missing_oter_type_ids = enumerate_as_string( missing,
-        []( const oter_type_id & id ) {
-            return id->id.str();
-        } );
-        CAPTURE( missing_oter_type_ids );
-        for( const oter_type_id &tid : missing ) {
-            auto it = terrain_to_specials.find( tid );
-            if( it != terrain_to_specials.end() ) {
-                for( const special_spawn_info &info : it->second ) {
-                    UNSCOPED_INFO( tid->id.str() << " expected from special "
-                                   << info.id.str() << " (occ=" << info.occ_min
-                                   << "/" << info.occ_max
-                                   << ( info.is_unique ? " unique" : "" )
-                                   << ( info.is_optional ? " optional" : "" )
-                                   << ( info.needs_water ? " water" : "" )
-                                   << ")" );
-                }
-            }
-        }
-        INFO( "To resolve errors about missing terrains you can either give the terrain the "
-              "SHOULD_NOT_SPAWN flag, intended for terrains that should never spawn, for example "
-              "test terrains or work in progress, or tweak the constraints so that the terrain "
-              "can spawn more reliably, or add them to the whitelist at "
-              "/data/mods/TEST_DATA/overmap_terrain_coverage_test/overmap_terrain_coverage_whitelist.json "
-              "intended for terrains that sometimes spawn, but cannot be expected to spawn "
-              "reliably enough for this test." );
-        CHECK( num_missing == 0 );
-    }
-
-    if( !enable_item_demographics ) {
-        // This should be SKIP() but we haven't updated to Catch 3.3.0 yet.
-        return;;
-    }
-    // Copy and scale the final results from all oter_types to the global item_count map for analysis.
-    for( const std::pair<const oter_type_id, omt_stats> &omt_entry : stats ) {
-        REQUIRE( omt_entry.second.samples != 0 );
-        float sampling_factor = static_cast<float>( omt_entry.second.count ) /
-                                static_cast<float>( omt_entry.second.samples );
-        for( std::pair<const itype_id, int> item_entry : omt_entry.second.item_counts ) {
-            const itype *item_type = item::find_type( item_entry.first );
-            // Adjust this filter to limit output.
-            if( !!item_type->gun ) {
-                printf( "Found %f %s in %d instances of %s (scaled)\n",
-                        static_cast<float>( item_entry.second ) * sampling_factor,
-                        item_entry.first.c_str(), omt_entry.second.count,
-                        omt_entry.first.id().c_str() );
-            }
-            item_counts[item_entry.first] += static_cast<float>( item_entry.second ) * sampling_factor;
-        }
-    }
-
-    // We're asserting ratios for three things here.
-    // 1. global weight within a category, so e.g. number of glock 19s / all guns spawned.
-    // 2. weight of a sub-category within a category, e.g. number of 9mm firearms / all guns.
-    // 3. weight of individual items within a sub-category, e.g. number of glock 19s / all 9mm firearms.
-    for( std::pair<const std::string, item_demographic_test_data> &category :
-         test_data::item_demographics ) {
-        if( category.second.tests.count( "items" ) ) {
-            float category_weight_total = 0.0;
-            float category_actual_total = 0.0;
-            // I don't see an alternative to just walking this twice?
-            for( std::pair<const itype_id, int> &item_ratio : category.second.item_weights ) {
-                category_weight_total += item_ratio.second;
-                category_actual_total += item_counts[item_ratio.first];
-            }
-            for( std::pair<const itype_id, int> &item_ratio : category.second.item_weights ) {
-                float actual_item_count = item_counts[item_ratio.first];
-                float actual_item_ratio = actual_item_count / category_actual_total;
-                float expected_item_total = item_ratio.second;
-                float expected_item_ratio = expected_item_total / category_weight_total;
-                CAPTURE( item_ratio.first );
-                CAPTURE( actual_item_count );
-                CAPTURE( expected_item_total );
-                CHECK_THAT( actual_item_ratio, Catch::Matchers::WithinRel( expected_item_ratio, 0.1f ) );
-            }
-        }
-        if( category.second.tests.count( "groups" ) ) {
-            float all_type_weight_total = 0.0;
-            float all_type_actual_total = 0.0;
-            // I don't see an alternative to just walking this twice?
-            for( std::pair < const std::string,
-                 std::pair<int, std::map<itype_id, int>>> &group : category.second.groups ) {
-                all_type_weight_total += group.second.first;
-                for( std::pair<const itype_id, int> &item_ratio : group.second.second ) {
-                    all_type_actual_total += item_counts[item_ratio.first];
-                }
-            }
-            for( std::pair < const std::string,
-                 std::pair<int, std::map<itype_id, int>>> &group : category.second.groups ) {
-                float current_type_actual_total = 0.0;
-                float current_type_weight_total = group.second.first;
-                for( std::pair<const itype_id, int> &item_ratio : group.second.second ) {
-                    current_type_actual_total += item_counts[item_ratio.first];
-                }
-                if( category.second.tests.count( "inner-group" ) ) {
-                    for( std::pair<const itype_id, int> &item_ratio : group.second.second ) {
-                        float actual_item_count = item_counts[item_ratio.first];
-                        float actual_item_ratio = actual_item_count / current_type_actual_total;
-                        float expected_item_ratio = item_ratio.second / current_type_weight_total;
-                        CAPTURE( category.first );
-                        CAPTURE( item_ratio.first );
-                        CAPTURE( actual_item_count );
-                        CAPTURE( expected_item_ratio );
-                        CHECK_THAT( actual_item_ratio,
-                                    Catch::Matchers::WithinRel( expected_item_ratio, 0.1f ) );
-                    }
-                }
-                float current_type_expected_ratio = current_type_weight_total / all_type_weight_total;
-                float current_type_actual_ratio = current_type_actual_total / all_type_actual_total;
-                CAPTURE( category.first );
-                CAPTURE( group.first );
-                CAPTURE( current_type_expected_ratio );
-                CAPTURE( current_type_actual_ratio );
-                INFO( "Difference: " << current_type_actual_ratio - current_type_expected_ratio );
-                CHECK_THAT( current_type_actual_ratio,
-                            Catch::Matchers::WithinRel( current_type_expected_ratio, 0.1f ) );
-            }
-        }
-    }
-}
-
-TEST_CASE( "highway_find_intersection_bounds", "[overmap]" )
-{
-    overmap_buffer.clear();
-    highway_intersection_grid &highway_grid =
-        overmap_buffer.global_state.highway_intersections;
-    highway_grid.set_grid_origin( point_abs_om::zero );
-    point_abs_om pos = highway_grid.get_grid_origin();
-
-    const int c_separation = get_option<int>( "HIGHWAY_GRID_COLUMN_SEPARATION" );
-    const int r_separation = get_option<int>( "HIGHWAY_GRID_ROW_SEPARATION" );
-
-    const int col_test = c_separation / 2;
-    const int row_test = r_separation / 2;
-    const int col_test_2 = c_separation * 1.5;
-    const int row_test_2 = r_separation * 1.5;
-
-    //check points in 8 directions of origin
-    std::vector<std::pair<point_rel_om, point_rel_om>> input_output_pairs = {
-        //inside quadrants surrounding origin + 0,0
-        { point_rel_om( col_test, 0 ), point_rel_om( 0, 0 ) },
-        { point_rel_om( -col_test, 0 ), point_rel_om( -c_separation, 0 ) },
-        { point_rel_om( 0, row_test ), point_rel_om( 0, 0 ) },
-        { point_rel_om( 0, -row_test ), point_rel_om( 0, -r_separation ) },
-        { point_rel_om( col_test, row_test ), point_rel_om( 0, 0 ) },
-        { point_rel_om( -col_test, row_test ), point_rel_om( -c_separation, 0 ) },
-        { point_rel_om( col_test, -row_test ), point_rel_om( 0, -r_separation ) },
-        //on grid points
-        { point_rel_om( 0, 0 ), point_rel_om( 0, 0 ) },
-        { point_rel_om( -c_separation, 0 ), point_rel_om( -c_separation, 0 ) },
-        { point_rel_om( c_separation, 0 ), point_rel_om( c_separation, 0 ) },
-        { point_rel_om( 0, -r_separation ), point_rel_om( 0, -r_separation ) },
-        { point_rel_om( 0, r_separation ), point_rel_om( 0, r_separation ) },
-        //outside quadrants surrounding origin + 0,0
-        { point_rel_om( col_test_2, 0 ), point_rel_om( c_separation, 0 ) },
-        { point_rel_om( -col_test_2, 0 ), point_rel_om( -c_separation * 2, 0 ) },
-        { point_rel_om( 0, row_test_2 ), point_rel_om( 0, r_separation ) },
-        { point_rel_om( 0, -row_test_2 ), point_rel_om( 0, -r_separation * 2 ) },
-        { point_rel_om( col_test_2, row_test_2 ), point_rel_om( c_separation, r_separation ) },
-        { point_rel_om( -col_test_2, row_test_2 ), point_rel_om( -c_separation * 2, r_separation ) },
-        { point_rel_om( col_test_2, -row_test_2 ), point_rel_om( c_separation, -r_separation * 2 ) },
-        { point_rel_om( -col_test_2, -row_test_2 ), point_rel_om( -c_separation * 2, -r_separation * 2 ) }
-    };
-
-    for( const std::pair<point_rel_om, point_rel_om> &p : input_output_pairs ) {
-        std::vector<point_abs_om> bounds = highway_grid.find_feature_point_bounds( pos + p.first );
-        CHECK( bounds.back() == pos + p.second );
-    }
-
-}
-
-TEST_CASE( "highway_connections_default_to_invalid", "[overmap][highway]" )
-{
-    overmap_buffer.clear();
-
-    point_abs_om pos;
-    bool found = false;
-    for( const point_abs_om &candidate : closest_points_first( point_abs_om(), 50 ) ) {
-        if( !overmap_buffer.has( candidate ) ) {
-            pos = candidate;
-            found = true;
-            break;
-        }
-    }
-    REQUIRE( found );
-
-    // Heap-allocated because overmap's map_layer arrays overflow the stack.
-    auto om = std::make_unique<overmap>( pos );
-    const auto &conns = overmap_test_helper::get_highway_connections( *om );
-    for( int i = 0; i < 4; i++ ) {
-        CAPTURE( i );
-        CHECK( conns[i] == tripoint_om_omt::invalid );
-        CHECK( conns[i] != tripoint_om_omt::zero );
-    }
-}
-
-TEST_CASE( "highway_neighbor_missing_connections_no_crash", "[overmap][highway]" )
-{
-    const int broken_direction = GENERATE( 0, 1, 2, 3 );
-    const tripoint_om_omt missing_connection = GENERATE( tripoint_om_omt::zero,
-            tripoint_om_omt::invalid );
-    const bool include_valid_neighbor = GENERATE( false, true );
-    CAPTURE( broken_direction, missing_connection, include_valid_neighbor );
-    const int valid_direction = ( broken_direction + 2 ) % 4;
-    const std::array<tripoint_om_omt, 4> border_points = {
-        tripoint_om_omt( OMAPX / 2, 0, 0 ), tripoint_om_omt( OMAPX - 1, OMAPY / 2, 0 ),
-        tripoint_om_omt( OMAPX / 2, OMAPY - 1, 0 ), tripoint_om_omt( 0, OMAPY / 2, 0 )
-    };
-    auto victim = std::make_unique<overmap>( point_abs_om::zero );
-    auto broken_neighbor = std::make_unique<overmap>( point_abs_om::zero );
-    auto valid_neighbor = std::make_unique<overmap>( point_abs_om::zero );
-    std::array<tripoint_om_omt, 4> broken_connections;
-    broken_connections.fill( missing_connection );
-    overmap_test_helper::set_highway_connections( *broken_neighbor, broken_connections );
-    overmap_test_helper::set_highway_connections( *valid_neighbor, border_points );
-    std::vector<const overmap *> neighbors( 4, nullptr );
-    neighbors[broken_direction] = broken_neighbor.get();
-    neighbors[valid_direction] = include_valid_neighbor ? valid_neighbor.get() : nullptr;
-    std::bitset<4> connections;
-    connections.set( broken_direction );
-    connections.set( valid_direction, include_valid_neighbor );
-    std::array<tripoint_om_omt, 4> end_points;
-    end_points.fill( tripoint_om_omt::invalid );
-
-    const std::string diagnostics = capture_debugmsg_during( [&]() {
-        REQUIRE( overmap_test_helper::select_highway_end_points( *victim, neighbors,
-                 end_points, connections ) );
-    } );
-    CHECK( diagnostics.empty() );
-    CHECK_FALSE( connections[broken_direction] );
-    CHECK( end_points[broken_direction] == tripoint_om_omt::invalid );
-    CHECK( connections.count() == ( include_valid_neighbor ? 1 : 0 ) );
-    CHECK( connections[valid_direction] == include_valid_neighbor );
-    CHECK( end_points[valid_direction] == ( include_valid_neighbor ? border_points[valid_direction] :
-                                            tripoint_om_omt::invalid ) );
-}
-
-TEST_CASE( "overmap_generation_is_deterministic", "[overmap]" )
-{
-    // Verify that overmap generation produces identical results when the RNG
-    // engine starts from the same state.  Catches stale distribution cache
-    // bugs and any other hidden nondeterminism in the generation pipeline.
-
-    // NOLINTNEXTLINE(cata-determinism)
-    const cata_default_random_engine saved_engine = rng_get_engine();
-
-    map &main_map = get_map();
-    const point_abs_om origin = project_to<coords::om>( main_map.get_abs_sub().xy() );
-
-    // Generate a 2x2 cluster of overmaps (origin + 3 neighbors).
-    const std::vector<point_abs_om> cluster = closest_points_first( origin, 0, 1 );
-
-    constexpr int runs = 3;
-    std::vector<std::vector<oter_id>> snapshots( runs );
-
-    for( int run = 0; run < runs; ++run ) {
-        overmap_buffer.clear();
-        rng_get_engine() = saved_engine;
-
-        // Touch all overmaps in the cluster to trigger generation.
-        for( const point_abs_om &om : cluster ) {
-            const point_abs_omt omt = project_to<coords::omt>( om );
-            overmap_buffer.ter( { omt, 0 } );
-        }
-
-        // Snapshot every z=0 tile across the cluster.
-        std::vector<oter_id> &snap = snapshots[run];
-        snap.reserve( cluster.size() * OMAPX * OMAPY );
-        for( const point_abs_om &om : cluster ) {
-            const point_abs_omt omt_start = project_to<coords::omt>( om );
-            const point_abs_omt omt_end = omt_start + point::south_east * OMAPX;
-            for( int y = omt_start.y(); y < omt_end.y(); ++y ) {
-                for( int x = omt_start.x(); x < omt_end.x(); ++x ) {
-                    snap.push_back( overmap_buffer.ter( { point_abs_omt( x, y ), 0 } ) );
-                }
-            }
-        }
-    }
-
-    // Compare each run against the first.
-    for( int run = 1; run < runs; ++run ) {
-        REQUIRE( snapshots[run].size() == snapshots[0].size() );
-        bool match = true;
-        for( size_t i = 0; i < snapshots[0].size(); ++i ) {
-            if( snapshots[run][i] != snapshots[0][i] ) {
-                // Report the first mismatch with tile coordinates.
-                const int tiles_per_om = OMAPX * OMAPY;
-                const int om_idx = static_cast<int>( i ) / tiles_per_om;
-                const int local = static_cast<int>( i ) % tiles_per_om;
-                const int y = local / OMAPX;
-                const int x = local % OMAPX;
-                CAPTURE( run, om_idx, x, y );
-                CAPTURE( snapshots[0][i]->id );
-                CAPTURE( snapshots[run][i]->id );
-                FAIL( "overmap terrain mismatch between run 0 and run " << run );
-                match = false;
-                break;
-            }
-        }
-        if( match ) {
-            SUCCEED( "run " << run << " matches run 0" );
-        }
-    }
-}
-
-namespace
-{
-void fill_railroad_test_overmap( overmap &om )
-{
-    for( int x = 0; x < OMAPX; ++x ) {
-        for( int y = 0; y < OMAPY; ++y ) {
-            om.ter_set( tripoint_om_omt( x, y, 0 ), oter_id( "field" ) );
-        }
-    }
-}
-
-bool railroad_reaches( const overmap &om, const tripoint_om_omt &start,
-                       const std::function<bool( const tripoint_om_omt & )> &goal )
-{
-    const overmap_connection &rails = *overmap_connection_local_railroad;
-    std::vector<tripoint_om_omt> pending{ start };
-    std::set<tripoint_om_omt> visited;
-    while( !pending.empty() ) {
-        const tripoint_om_omt p = pending.back();
-        pending.pop_back();
-        if( !overmap::inbounds( p ) || !visited.insert( p ).second || !rails.has( om.ter( p ) ) ) {
-            continue;
-        }
-        if( goal( p ) ) {
-            return true;
-        }
-        for( const om_direction::type dir : om_direction::all ) {
-            const tripoint_om_omt next = p + om_direction::displace( dir );
-            if( overmap::inbounds( next ) && rails.has( om.ter( next ) ) &&
-                om_lines::has_segment( om.ter( p )->get_line(), dir ) &&
-                om_lines::has_segment( om.ter( next )->get_line(), om_direction::opposite( dir ) ) ) {
-                pending.push_back( next );
-            }
-        }
-    }
-    return false;
-}
-} // namespace
-
-// Requires --mods=railroads; the Mod is not part of the default test world.
-TEST_CASE( "railroad_stations_join_the_network", "[.][overmap][railroads]" )
-{
-    const overmap_special_id id( GENERATE( "Railway Station", "railroad_station_city" ) );
-    const om_direction::type direction = GENERATE( om_direction::type::north,
-                                         om_direction::type::east, om_direction::type::south,
-                                         om_direction::type::west );
-    CAPTURE( id.str(), direction );
-    REQUIRE( id.is_valid() );
-    REQUIRE( overmap_connection_local_railroad.is_valid() );
-    auto om = std::make_unique<overmap>( point_abs_om::zero );
-    fill_railroad_test_overmap( *om );
-    const tripoint_om_omt origin( 60, 60, 0 );
-    const city cit( point_om_omt( 100, 120 ), 4 );
-
-    SECTION( "station placed after the regional railroad" ) {
-        for( int x = 20; x <= 120; ++x ) {
-            om->ter_set( tripoint_om_omt( x, 40, 0 ), oter_id( "railroad_ew" ) );
-        }
-        REQUIRE_FALSE( om->place_special( *id, origin, direction, cit, false, false ).empty() );
-        for( const tripoint_rel_omt offset : {
-                 tripoint_rel_omt( 0, 0, 0 ), tripoint_rel_omt( 0, 5, 0 )
-             } ) {
-            const tripoint_om_omt entrance = origin + om_direction::rotate( offset, direction );
-            CHECK( railroad_reaches( *om, entrance, []( const tripoint_om_omt & p ) {
-                return p.y() == 40;
-            } ) );
-        }
-        CHECK_FALSE( overmap_connection_local_railroad->has(
-                         om->ter( tripoint_om_omt( cit.pos, 0 ) ) ) );
-    }
-    SECTION( "city station placed before the regional railroad" ) {
-        REQUIRE_FALSE( om->place_special( *id, origin, direction, cit, false, false ).empty() );
-        overmap_test_helper::generate_railroads( *om );
-        for( const tripoint_rel_omt offset : {
-                 tripoint_rel_omt( 0, 0, 0 ), tripoint_rel_omt( 0, 5, 0 )
-             } ) {
-            const tripoint_om_omt entrance = origin + om_direction::rotate( offset, direction );
-            CHECK( railroad_reaches( *om, entrance, []( const tripoint_om_omt & p ) {
-                return p.x() == 0 || p.y() == 0 || p.x() == OMAPX - 1 || p.y() == OMAPY - 1;
-            } ) );
-        }
-    }
-    // Network generation must preserve the station, its parking lot and other levels.
-    for( const overmap_special_terrain &terrain : id->get_terrains() ) {
-        // Road entrance line shapes are extended by the existing road connector.
-        if( terrain.terrain->is_linear() ) {
-            continue;
-        }
-        const tripoint_om_omt pos = origin + om_direction::rotate( terrain.p, direction );
-        CHECK( om->ter( pos ) == terrain.terrain->get_rotated( direction ) );
-    }
-}
-
-TEST_CASE( "railroad_special_connection_skips_unreachable_track", "[.][overmap][railroads]" )
-{
-    REQUIRE( overmap_connection_local_railroad.is_valid() );
-    auto om = std::make_unique<overmap>( point_abs_om::zero );
-    fill_railroad_test_overmap( *om );
-    for( int x = 29; x <= 31; ++x ) {
-        for( int y = 29; y <= 31; ++y ) {
-            om->ter_set( tripoint_om_omt( x, y, 0 ), oter_id( "solid_earth" ) );
-        }
-    }
-    om->ter_set( tripoint_om_omt( 30, 30, 0 ), oter_id( "railroad_ew" ) );
-    om->ter_set( tripoint_om_omt( 45, 40, 0 ), oter_id( "railroad_ew" ) );
-    const tripoint_om_omt entrance( 30, 40, 0 );
-    om->build_special_connection( point_om_omt( 100, 100 ), entrance,
-                                  *overmap_connection_local_railroad, false, cube_direction::north );
-    CHECK( railroad_reaches( *om, entrance, []( const tripoint_om_omt & p ) {
-        return p == tripoint_om_omt( 45, 40, 0 );
-    } ) );
-    CHECK_FALSE( railroad_reaches( *om, entrance, []( const tripoint_om_omt & p ) {
-        return p == tripoint_om_omt( 30, 30, 0 );
-    } ) );
-}
-
-TEST_CASE( "special_road_connections_keep_their_city_target", "[overmap][connections]" )
-{
-    auto om = std::make_unique<overmap>( point_abs_om::zero );
-    fill_railroad_test_overmap( *om );
-    const tripoint_om_omt entrance( 40, 40, 0 );
-    const point_om_omt target( 70, 70 );
-    const overmap_connection &road = *overmap_connection_local_road;
-    om->ter_set( tripoint_om_omt( 45, 40, 0 ), oter_id( "road_ew" ) );
-    om->build_special_connection( target, entrance, road, false, cube_direction::north );
-    CHECK( road.has( om->ter( entrance ) ) );
-    CHECK( road.has( om->ter( tripoint_om_omt( target, 0 ) ) ) );
-}

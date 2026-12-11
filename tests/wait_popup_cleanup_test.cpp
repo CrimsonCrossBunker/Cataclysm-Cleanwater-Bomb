@@ -6,22 +6,24 @@
 #include <utility>
 #include <vector>
 
-#include "activity_actor_definitions.h"
+#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
-#include "cached_options.h"
-#include "calendar.h"
+#include "domains/systems/cached_options.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "clzones.h"
-#include "coordinates.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/map/clzones.h"
+#include "domains/systems/coordinates.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "imgui/imgui.h"
-#include "mapbuffer.h"
-#include "player_activity.h"
-#include "point.h"
-#include "submap.h"
-#include "type_id.h"
-#include "ui_manager.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/mapbuffer.h"
+#include "activities/player_activity.h"
+#include "domains/map/point.h"
+#include "domains/map/submap.h"
+#include "domains/systems/type_id.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 struct ImGuiContext;
 
@@ -75,22 +77,22 @@ TEST_CASE( "session_cleanup_removes_wait_popup_and_restarts_progress_ui",
     io.Fonts->GetTexDataAsRGBA32( &pixels, &width, &height );
 
     restore_on_out_of_scope restore_turn( calendar::turn );
-    restore_on_out_of_scope restore_quit( g->uquit );
-    restore_on_out_of_scope restore_activity( u.activity );
-    restore_on_out_of_scope restore_backlog( u.backlog );
-    restore_on_out_of_scope restore_view_offset( u.view_offset );
+    restore_on_out_of_scope restore_quit( g->sim_world().uquit );
+    restore_on_out_of_scope restore_activity( u.mind().activity );
+    restore_on_out_of_scope restore_backlog( u.mind().backlog );
+    restore_on_out_of_scope restore_view_offset( u.mind().view_offset );
     const point_rel_ms driving_offset = g->driving_view_offset;
     on_out_of_scope restore_driving_offset( [&]() {
         g->set_driving_view_offset( driving_offset );
     } );
-    restore_on_out_of_scope restore_zones( zone_manager::get_manager() );
+    restore_on_out_of_scope restore_zones( get_zone_manager() );
     on_out_of_scope restore_progress_ui( [&]() {
         u.remove_effect( effect_sleep );
-        u.activity = player_activity();
+        u.mind().activity = player_activity();
         g->handle_progress_ui();
     } );
 
-    u.activity = player_activity();
+    u.mind().activity = player_activity();
     g->handle_progress_ui();
     const size_t baseline = ui_adaptor::ui_stack_size();
     calendar::turn = calendar::turn_zero + 17_seconds;
@@ -102,10 +104,10 @@ TEST_CASE( "session_cleanup_removes_wait_popup_and_restarts_progress_ui",
         REQUIRE( u.has_effect( effect_sleep ) );
     }
     SECTION( "trying_to_fall_asleep" ) {
-        u.activity = player_activity( try_sleep_activity_actor( 1_hours ) );
+        u.mind().activity = player_activity( try_sleep_activity_actor( 1_hours ) );
     }
     SECTION( "waiting" ) {
-        u.activity = player_activity( ACT_WAIT, to_moves<int>( 1_hours ) );
+        u.mind().activity = player_activity( ACT_WAIT, to_moves<int>( 1_hours ) );
     }
     SECTION( "no_wait_popup" ) {
         has_popup = false;
@@ -115,7 +117,7 @@ TEST_CASE( "session_cleanup_removes_wait_popup_and_restarts_progress_ui",
 
     // Exercise the shared end-of-session cleanup without death screens or
     // graveyard/world writes. The caller has already saved before QUIT_SAVED.
-    g->uquit = QUIT_SAVED;
+    g->sim_world().uquit = QUIT_SAVED;
     CHECK( cleanup_preserving_loaded_submaps() );
     CHECK( ui_adaptor::ui_stack_size() == baseline );
     CHECK( cleanup_preserving_loaded_submaps() );
@@ -124,11 +126,11 @@ TEST_CASE( "session_cleanup_removes_wait_popup_and_restarts_progress_ui",
     // Independently verify first-frame state, even if the cleanup assertion
     // above fails on the old implementation and leaves the popup alive.
     g->wait_popup_reset();
-    g->uquit = QUIT_NO;
+    g->sim_world().uquit = QUIT_NO;
     calendar::turn += 1_seconds;
     REQUIRE_FALSE( calendar::once_every( 1_minutes ) );
     if( !has_popup ) {
-        u.activity = player_activity( ACT_WAIT, to_moves<int>( 1_hours ) );
+        u.mind().activity = player_activity( ACT_WAIT, to_moves<int>( 1_hours ) );
     }
     // No idle progress frame runs between sessions; a loaded save may already
     // contain sleep or an activity. Its first popup must appear immediately.

@@ -2,19 +2,20 @@
 #include <string>
 
 #include "cata_catch.h"
-#include "cata_path.h"
-#include "coordinates.h"
-#include "debug.h"
-#include "flexbuffer_json.h"
-#include "json_loader.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "mapgen.h"
-#include "mapgendata.h"
-#include "path_info.h"
-#include "point.h"
-#include "ret_val.h"
-#include "type_id.h"
+#include "domains/systems/cata_path.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/worldgen/mapgen.h"
+#include "domains/systems/mapgendata.h"
+#include "domains/systems/path_info.h"
+#include "domains/map/point.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
 
 static const furn_str_id furn_f_thistle( "f_thistle" );
 static const ter_str_id ter_t_grass( "t_grass" );

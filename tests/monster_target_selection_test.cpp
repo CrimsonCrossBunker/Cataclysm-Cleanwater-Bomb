@@ -4,8 +4,9 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "monster_target_selection.h"
-#include "rng.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/creatures/monster_target_selection.h"
+#include "domains/systems/rng.h"
 
 namespace
 {

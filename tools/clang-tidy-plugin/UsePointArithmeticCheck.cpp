@@ -30,7 +30,7 @@
 #include "Utils.h"
 #include "clang/AST/OperationKinds.h"
 #include "clang/Basic/OperatorKinds.h"
-#include "../../src/cata_assert.h"
+#include "../../src/domains/systems/cata_assert.h"
 
 using namespace clang::ast_matchers;
 

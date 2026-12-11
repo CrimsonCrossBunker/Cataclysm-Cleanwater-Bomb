@@ -11,32 +11,47 @@ from unittest.mock import patch
 
 try:
     from .run_lua_checks import (
-        affected_tool_tests, changed_paths, run_checks, select_checks,
+        affected_tool_tests,
+        changed_paths,
+        run_checks,
+        select_checks,
     )
 except ImportError:
     from run_lua_checks import (
-        affected_tool_tests, changed_paths, run_checks, select_checks,
+        affected_tool_tests,
+        changed_paths,
+        run_checks,
+        select_checks,
     )
 
 
 class LuaCISelectionTest(unittest.TestCase):
     def test_binding_change_checks_contract_without_tool_or_editor_suite(self):
-        plan = select_checks(["src/lua_platform_items.cpp"])
+        plan = select_checks(
+            ["src/scripting/lua_platform/lua_platform_items.cpp"]
+        )
         self.assertEqual(len(plan["checks"]), 4)
         self.assertEqual(plan["tests"], [])
         self.assertFalse(plan["editor"])
 
     def test_declarations_also_run_real_editor_diagnostics(self):
         plan = select_checks(["data/lua/types/ccb_platform_v1.d.lua"])
-        self.assertIn("tools.lua_api.test_mod_sdk."
-                      "LuaLanguageServerIntegrationTest", plan["tests"])
+        self.assertIn(
+            "tools.lua_api.test_mod_sdk.LuaLanguageServerIntegrationTest",
+            plan["tests"],
+        )
         self.assertTrue(plan["editor"])
 
     def test_docs_and_unrelated_native_tests_have_no_lua_checks(self):
-        self.assertEqual(select_checks([
-            "data/lua/LUA_FIRST_EOC_WORKFLOW.md",
-            "tests/vehicle_hover_test.cpp",
-        ]), {"checks": [], "tests": [], "editor": False})
+        self.assertEqual(
+            select_checks(
+                [
+                    "data/lua/LUA_FIRST_EOC_WORKFLOW.md",
+                    "tests/vehicle_hover_test.cpp",
+                ]
+            ),
+            {"checks": [], "tests": [], "editor": False},
+        )
 
     def test_state_inspector_does_not_pull_in_editor_or_contract_checks(self):
         plan = select_checks(["tools/lua_api/inspect_state.py"])
@@ -90,8 +105,8 @@ class LuaCIChangeHistoryTest(unittest.TestCase):
 
     def git(self, *args):
         return subprocess.check_output(
-            ["git", *args], cwd=self.root, text=True,
-            stderr=subprocess.PIPE).strip()
+            ["git", *args], cwd=self.root, text=True, stderr=subprocess.PIPE
+        ).strip()
 
     def commit(self, name):
         path = self.root / name
@@ -104,27 +119,36 @@ class LuaCIChangeHistoryTest(unittest.TestCase):
     def changes(self, event_name, event=None):
         event_file = self.root / "event.json"
         event_file.write_text(json.dumps(event or {}))
-        environment = {"GITHUB_EVENT_NAME": event_name,
-                       "GITHUB_EVENT_PATH": str(event_file)}
+        environment = {
+            "GITHUB_EVENT_NAME": event_name,
+            "GITHUB_EVENT_PATH": str(event_file),
+        }
         with patch.dict("os.environ", environment):
             with patch(changed_paths.__module__ + ".ROOT", self.root):
                 return changed_paths()
 
     def test_push_accounts_for_all_commits_instead_of_only_the_last(self):
         before = self.git("rev-parse", "HEAD")
-        self.commit("src/lua_platform_items.cpp")
+        self.commit("src/scripting/lua_platform/lua_platform_items.cpp")
         self.commit("doc/change.md")
-        self.assertEqual(set(self.changes("push", {"before": before})),
-                         {"src/lua_platform_items.cpp", "doc/change.md"})
+        self.assertEqual(
+            set(self.changes("push", {"before": before})),
+            {
+                "src/scripting/lua_platform/lua_platform_items.cpp",
+                "doc/change.md",
+            },
+        )
 
     def test_pr_diff_excludes_changes_already_in_its_merge_base(self):
         self.git("checkout", "-qb", "feature")
-        self.commit("src/lua_platform_items.cpp")
+        self.commit("src/scripting/lua_platform/lua_platform_items.cpp")
         self.git("checkout", "-q", "master")
         self.commit("unrelated.cpp")
         self.git("merge", "-q", "--no-ff", "feature", "-m", "test merge")
-        self.assertEqual(self.changes("pull_request"),
-                         ["src/lua_platform_items.cpp"])
+        self.assertEqual(
+            self.changes("pull_request"),
+            ["src/scripting/lua_platform/lua_platform_items.cpp"],
+        )
 
     def test_missing_history_and_new_branch_use_full_checks(self):
         self.assertIsNone(self.changes("pull_request"))

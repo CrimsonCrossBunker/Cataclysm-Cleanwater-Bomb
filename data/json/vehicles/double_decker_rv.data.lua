@@ -1,0 +1,35 @@
+local ccb = require("ccb")
+
+-- Original Chinese: 双层房车
+ccb.content.define_vehicle {
+    id = "rv_double_decker",
+    copy_from = "rv",
+    name = ccb.content.text("double-decker RV"),
+    mounts = {
+        { x = -12, y = 0, parts = { "deck_stairs" } },
+        { x = -12, y = 0, z = 1, parts = { "hdframe", "aisle", "roof" } },
+        { x = -12, y = -5, z = 1, parts = { "hdframe", "board", "roof" } },
+        { x = -12, y = -7, z = 1, parts = { "frame_narrow#vertical", "board" } },
+        { x = -12, y = 5, z = 1, parts = { "hdframe", "board", "roof" } },
+        { x = -12, y = 7, z = 1, parts = { "frame_narrow#vertical", "board" } },
+        { x = -18, y = -7, z = 1, parts = { "frame_narrow#vertical", "board" } },
+        { x = -18, y = -5, z = 1, parts = { "hdframe", "aisle", "roof" } },
+        { x = -18, y = 0, z = 1, parts = { "hdframe", "aisle", "aisle_lights", "roof" } },
+        { x = -18, y = 5, z = 1, parts = { "hdframe", "aisle", "roof" } },
+        { x = -18, y = 7, z = 1, parts = { "frame_narrow#vertical", "board" } },
+        { x = -24, y = -7, z = 1, parts = { "frame_narrow#vertical", "board" } },
+        { x = -24, y = -5, z = 1, parts = { "hdframe", "bed", "roof" } },
+        { x = -24, y = 0, z = 1, parts = { "hdframe", "aisle", "aisle_lights", "roof" } },
+        { x = -24, y = 5, z = 1, parts = { "hdframe", "trunk", "roof" } },
+        { x = -24, y = 7, z = 1, parts = { "frame_narrow#vertical", "board" } },
+        { x = -30, y = -7, z = 1, parts = { "frame_narrow#vertical", "board" } },
+        { x = -30, y = -5, z = 1, parts = { "hdframe", "board", "roof" } },
+        { x = -30, y = 0, z = 1, parts = { "hdframe", "board", "roof" } },
+        { x = -30, y = 5, z = 1, parts = { "hdframe", "board", "roof" } },
+        { x = -30, y = 7, z = 1, parts = { "frame_narrow#vertical", "board" } },
+    },
+    curb_mass = "10800 kg",
+    drive_layout = "RWD",
+    engine_orientation = "longitudinal",
+    gear_selector = "floor",
+}

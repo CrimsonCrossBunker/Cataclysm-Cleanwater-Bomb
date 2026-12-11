@@ -1,7 +1,8 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include <coordinates.h>
-#include <point.h>
+#include "domains/systems/coordinates.h"
+#include "domains/map/point.h"
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -11,18 +12,20 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "character_id.h"
-#include "debug.h"
-#include "dialogue.h"
-#include "dialogue_helpers.h"
-#include "global_vars.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_sol.h"
-#include "lua_platform_variables.h"
-#include "math_parser_diag_value.h"
-#include "talker.h"
+#include "game.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/systems/global_vars.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_variables.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/dialogue/talker.h"
 
 namespace
 {
@@ -100,6 +103,9 @@ TEST_CASE( "lua_platform_context_keys_match_native_variable_storage",
 {
     variable_snapshot_fixture fixture;
     avatar player;
+    if( g != nullptr ) {
+        player.bind_world( &g->runtime() );
+    }
     const sol::protected_function resolve = fixture.variables["resolve"];
     const sol::protected_function set_resolved = fixture.variables["set_resolved"];
     const sol::object null_value = fixture.services["types"]["null"];
@@ -109,6 +115,9 @@ TEST_CASE( "lua_platform_context_keys_match_native_variable_storage",
     for( const std::string &key : keys ) {
         INFO( key.size() );
         dialogue native( get_talker_for( player ), nullptr );
+        if( g != nullptr ) {
+            native.bind_world( &g->runtime() );
+        }
         sol::table context = fixture.lua.create_table();
         const var_info direct{ var_type::context, key };
         const sol::table missing = require_result_value(
@@ -165,7 +174,13 @@ TEST_CASE( "lua_platform_context_string_query_matches_native_type_diagnostics",
 {
     variable_snapshot_fixture fixture;
     avatar player;
+    if( g != nullptr ) {
+        player.bind_world( &g->runtime() );
+    }
     dialogue native( get_talker_for( player ), nullptr );
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     sol::table context = fixture.lua.create_table();
     const std::string key = std::string( "\0context", 8 ) + "变量" + std::string( 300, 'k' );
     const sol::protected_function query = fixture.variables["get_context_string"];
@@ -241,8 +256,11 @@ TEST_CASE( "lua_platform_global_string_query_preserves_native_type_semantics",
     const sol::protected_function get_owner_string = fixture.variables["get_string"];
     const sol::protected_function get_owner_snapshot = fixture.variables["get"];
     avatar player;
+    if( g != nullptr ) {
+        player.bind_world( &g->runtime() );
+    }
     player.normalize();
-    player.setID( character_id( 5920 ), true );
+    ccb::domains::character::setID( player,  character_id( 5920 ), true );
     const game_handle owner = fixture.owner( player );
     REQUIRE( get_string.valid() );
     REQUIRE( get_snapshot.valid() );
@@ -330,8 +348,11 @@ TEST_CASE( "lua_platform_variable_mutations_can_skip_before_snapshots",
 {
     global_values_restore restore_globals;
     avatar player;
+    if( g != nullptr ) {
+        player.bind_world( &g->runtime() );
+    }
     player.normalize();
-    player.setID( character_id( 5921 ), true );
+    ccb::domains::character::setID( player,  character_id( 5921 ), true );
     variable_snapshot_fixture fixture;
     const game_handle owner = fixture.owner( player );
 

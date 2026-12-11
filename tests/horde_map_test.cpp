@@ -1,4 +1,4 @@
-#include "horde_map.h"
+#include "domains/creatures/horde_map.h"
 
 #include <sstream>
 #include <string>
@@ -7,13 +7,14 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "horde_entity.h"
-#include "json.h"
-#include "monster.h"
-#include "point.h"
-#include "rng.h"
-#include "type_id.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/horde_entity.h"
+#include "domains/systems/json.h"
+#include "domains/creatures/monster.h"
+#include "domains/map/point.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/type_id.h"
 
 static const mtype_id mon_pseudo_dormant_zombie( "mon_pseudo_dormant_zombie" );
 static const mtype_id mon_zombie( "mon_zombie" );

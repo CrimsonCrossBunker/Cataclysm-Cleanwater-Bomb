@@ -1,8 +1,10 @@
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include <mapdata.h>
-#include <point.h>
-#include <talker.h>
+#include "domains/map/mapdata.h"
+#include "domains/map/point.h"
+#include "domains/dialogue/talker.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -15,37 +17,40 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "condition.h"
-#include "coordinates.h"
-#include "debug.h"
-#include "dialogue.h"
-#include "dialogue_helpers.h"
-#include "field.h"
-#include "flexbuffer_json.h"
-#include "global_vars.h"
-#include "json_loader.h"
-#include "line.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_runtime_internal.h"
-#include "lua_platform_sol.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/dialogue/condition.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/map/field.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "game.h"
+#include "domains/systems/global_vars.h"
+#include "domains/systems/json_loader.h"
+#include "domains/map/line.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "map_scale_constants.h"
+#include "domains/map/map_scale_constants.h"
 #include "player_helpers.h"
-#include "trap.h"
-#include "worldfactory.h"
+#include "domains/map/trap.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "sim/world/world_runtime.h"
+#include "domains/game/worldfactory.h"
 #if defined(LOCALIZE)
-    #include "translation_manager.h"
-    #include "translations.h"
+    #include "domains/systems/translation_manager.h"
+    #include "domains/systems/translations.h"
 #endif
-#include "type_id.h"
-#include "weather.h"
-#include "weather_type.h"
+#include "domains/systems/type_id.h"
+#include "domains/worldgen/weather.h"
+#include "domains/worldgen/weather_type.h"
 
 static const efftype_id effect_webbed( "webbed" );
 static const field_type_str_id field_fd_blood( "fd_blood" );
@@ -109,6 +114,9 @@ TEST_CASE( "lua_platform_environment_strings_match_native_predicates",
     runtime_world_ready( true );
     lua["services"] = ccb["services"];
     dialogue context;
+    if( g != nullptr ) {
+        context.bind_world( &g->runtime() );
+    }
     sol::protected_function season_query = lua.load(
             "return services.time_snapshot().season_id == wanted" );
     for( const bool eternal : {
@@ -118,7 +126,7 @@ TEST_CASE( "lua_platform_environment_strings_match_native_predicates",
         for( int season = 0; season <= 8; ++season ) {
             for( const time_duration offset : {
                      -1_turns, 0_turns, 1_turns
-                     } ) {
+                 } ) {
                 if( season == 0 && offset < 0_turns ) {
                     continue;
                 }
@@ -172,7 +180,7 @@ TEST_CASE( "lua_platform_environment_strings_match_native_predicates",
                                          translated_season_source + R"(","i18n":true}})"
                                      ).get_object() );
     sol::protected_function translated_season_query = lua.load(
-                "return services.time_snapshot().season_id == services.translate(wanted)" );
+            "return services.time_snapshot().season_id == services.translate(wanted)" );
     const sol::protected_function_result translated_season_result = translated_season_query();
     REQUIRE( translated_season_result.valid() );
     CHECK( translated_season_result.get<bool>() == translated_season( context ) );
@@ -185,7 +193,7 @@ TEST_CASE( "lua_platform_environment_strings_match_native_predicates",
                                           translated_weather_source + R"(","i18n":true}})"
                                       ).get_object() );
     sol::protected_function translated_weather_query = lua.load(
-                "return services.weather.current().weather.value == services.translate(wanted)" );
+            "return services.weather.current().weather.value == services.translate(wanted)" );
     const sol::protected_function_result translated_weather_result = translated_weather_query();
     REQUIRE( translated_weather_result.valid() );
     CHECK( translated_weather_result.get<bool>() == translated_weather( context ) );
@@ -232,29 +240,29 @@ TEST_CASE( "lua_platform_environment_strings_match_native_predicates",
     map &here = get_map();
     const tripoint_abs_ms origin = get_avatar().pos_abs();
     const tripoint_abs_ms outside_position = origin + tripoint_rel_ms(
-                here.getmapsize() * SEEX, 0, 0 );
+            here.getmapsize() * SEEX, 0, 0 );
     const tripoint_bub_ms outside_bubble = here.get_bub( outside_position );
     REQUIRE_FALSE( here.inbounds( outside_bubble ) );
     lua["outside_position"] = script_tripoint_coord::from_native(
                                   coords::origin::abs, coords::scale::map_square,
                                   outside_position.raw() );
     const sol::protected_function outside_query = lua.load(
-                "return services.gameplay.environment.is_outside(outside_position)" );
+            "return services.gameplay.environment.is_outside(outside_position)" );
     const sol::protected_function_result outside_result = outside_query();
     REQUIRE( outside_result.valid() );
     CHECK( outside_result.get<bool>() == here.is_outside( outside_bubble ) );
 
     const sol::protected_function character_snapshot_query = lua.load(
-                "local snapshot = services.characters.snapshot(services.characters.avatar()); "
-                "return snapshot.ok and snapshot.value.environment.outside" );
+            "local snapshot = services.characters.snapshot(services.characters.avatar()); "
+            "return snapshot.ok and snapshot.value.environment.outside" );
     const sol::protected_function_result character_snapshot_result =
         character_snapshot_query();
     REQUIRE( character_snapshot_result.valid() );
     CHECK( character_snapshot_result.get<bool>() == is_creature_outside( get_avatar() ) );
 
     const sol::protected_function creature_snapshot_query = lua.load(
-                "local snapshot = services.creatures.snapshot(services.characters.avatar()); "
-                "return snapshot.ok and snapshot.value.outside" );
+            "local snapshot = services.creatures.snapshot(services.characters.avatar()); "
+            "return snapshot.ok and snapshot.value.outside" );
     const sol::protected_function_result creature_snapshot_result =
         creature_snapshot_query();
     REQUIRE( creature_snapshot_result.valid() );
@@ -377,6 +385,9 @@ TEST_CASE( "lua_platform_environment_set_furniture_matches_bounded_map_semantics
     edge_native_effect.parse_sub_effect( json_loader::from_string( edge_effect_json ).get_object(),
                                          "lua_platform_set_furniture_edge_semantics" );
     dialogue edge_native_context;
+    if( g != nullptr ) {
+        edge_native_context.bind_world( &g->runtime() );
+    }
     const std::string native_edge_diagnostic = capture_debugmsg_during( [&]() {
         for( const talk_effect_fun_t &operation : edge_native_effect.effects ) {
             operation( edge_native_context );
@@ -441,6 +452,9 @@ TEST_CASE( "lua_platform_environment_set_furniture_matches_bounded_map_semantics
             native_effect.parse_sub_effect( json_loader::from_string( effect_json ).get_object(),
                                             "lua_platform_set_furniture_z_semantics" );
             dialogue native_context;
+            if( g != nullptr ) {
+                native_context.bind_world( &g->runtime() );
+            }
             for( const talk_effect_fun_t &operation : native_effect.effects ) {
                 operation( native_context );
             }
@@ -449,7 +463,7 @@ TEST_CASE( "lua_platform_environment_set_furniture_matches_bounded_map_semantics
         for( const int z : {
                  -OVERMAP_DEPTH, OVERMAP_HEIGHT, -OVERMAP_DEPTH - 1,
                  OVERMAP_HEIGHT + 1
-                 } ) {
+             } ) {
             const tripoint_bub_ms target( center.x(), center.y(), z );
             lua["boundary_position"] = script_tripoint_coord::from_native(
                                            coords::origin::abs, coords::scale::map_square,
@@ -516,6 +530,9 @@ TEST_CASE( "lua_platform_environment_set_furniture_matches_bounded_map_semantics
         native_effect.parse_sub_effect( json_loader::from_string( effect_json ).get_object(),
                                         "lua_platform_set_furniture_loaded_z_semantics" );
         dialogue native_context;
+        if( g != nullptr ) {
+            native_context.bind_world( &g->runtime() );
+        }
         for( const talk_effect_fun_t &operation : native_effect.effects ) {
             operation( native_context );
         }
@@ -570,9 +587,9 @@ TEST_CASE( "lua_platform_environment_set_furniture_matches_bounded_map_semantics
     {
         cata::lua_platform::detail::callback_scope active_callback( *owner );
         const sol::protected_function_result result = lua.safe_script(
-                    "assert(services.gameplay.environment.set_furniture("
-                    "center_position, clear_furniture_id, 2, true, false) == 25)",
-                    sol::script_pass_on_error );
+                "assert(services.gameplay.environment.set_furniture("
+                "center_position, clear_furniture_id, 2, true, false) == 25)",
+                sol::script_pass_on_error );
         if( !result.valid() ) {
             const sol::error error = result;
             INFO( error.what() );
@@ -586,9 +603,9 @@ TEST_CASE( "lua_platform_environment_set_furniture_matches_bounded_map_semantics
     {
         cata::lua_platform::detail::callback_scope active_callback( *owner );
         const sol::protected_function_result result = lua.safe_script(
-                    "assert(services.gameplay.environment.set_furniture("
-                    "center_position, clear_furniture_id) == 9)",
-                    sol::script_pass_on_error );
+                "assert(services.gameplay.environment.set_furniture("
+                "center_position, clear_furniture_id) == 9)",
+                sol::script_pass_on_error );
         if( !result.valid() ) {
             const sol::error error = result;
             INFO( error.what() );
@@ -745,12 +762,15 @@ TEST_CASE( "lua_platform_environment_set_terrain_matches_native_eoc_area_semanti
             R"({"set_terrain":"t_wall","location":{"global_val":"lua_platform_set_terrain_semantics_center"},"radius":)"
             +
             std::to_string( test_case.radius ) +
-            ",\"square\":" + ( test_case.square ? "true" : "false" ) +
-            ",\"avoid_creatures\":" + ( test_case.avoid_creatures ? "true" : "false" ) + "}";
+        ",\"square\":" + ( test_case.square ? "true" : "false" ) +
+        ",\"avoid_creatures\":" + ( test_case.avoid_creatures ? "true" : "false" ) + "}";
         talk_effect_t native_effect;
         native_effect.parse_sub_effect( json_loader::from_string( effect_json ).get_object(),
                                         "lua_platform_set_terrain_semantics" );
         dialogue native_context;
+        if( g != nullptr ) {
+            native_context.bind_world( &g->runtime() );
+        }
         for( const talk_effect_fun_t &operation : native_effect.effects ) {
             operation( native_context );
         }
@@ -847,6 +867,9 @@ TEST_CASE( "lua_platform_environment_set_terrain_matches_native_eoc_area_semanti
     edge_native_effect.parse_sub_effect( json_loader::from_string( edge_effect_json ).get_object(),
                                          "lua_platform_set_terrain_edge_semantics" );
     dialogue edge_native_context;
+    if( g != nullptr ) {
+        edge_native_context.bind_world( &g->runtime() );
+    }
     for( const talk_effect_fun_t &operation : edge_native_effect.effects ) {
         operation( edge_native_context );
     }
@@ -914,7 +937,7 @@ TEST_CASE( "lua_platform_environment_set_terrain_matches_native_eoc_area_semanti
         for( const int z : {
                  -OVERMAP_DEPTH, OVERMAP_HEIGHT, -OVERMAP_DEPTH - 1,
                  OVERMAP_HEIGHT + 1
-                 } ) {
+             } ) {
             const tripoint_bub_ms target( center.x(), center.y(), z );
             lua["boundary_position"] = script_tripoint_coord::from_native(
                                            coords::origin::abs, coords::scale::map_square,
@@ -926,6 +949,9 @@ TEST_CASE( "lua_platform_environment_set_terrain_matches_native_eoc_area_semanti
             native_effect.parse_sub_effect( json_loader::from_string( z_effect_json ).get_object(),
                                             "lua_platform_set_terrain_z_semantics" );
             dialogue native_context;
+            if( g != nullptr ) {
+                native_context.bind_world( &g->runtime() );
+            }
             for( const talk_effect_fun_t &operation : native_effect.effects ) {
                 operation( native_context );
             }
@@ -978,6 +1004,9 @@ TEST_CASE( "lua_platform_environment_set_terrain_matches_native_eoc_area_semanti
         native_effect.parse_sub_effect( json_loader::from_string( z_effect_json ).get_object(),
                                         "lua_platform_set_terrain_loaded_z_semantics" );
         dialogue native_context;
+        if( g != nullptr ) {
+            native_context.bind_world( &g->runtime() );
+        }
         for( const talk_effect_fun_t &operation : native_effect.effects ) {
             operation( native_context );
         }
@@ -1060,7 +1089,7 @@ TEST_CASE( "lua_platform_environment_add_field_area_matches_native_f_field",
     REQUIRE( field_fd_fire.is_valid() );
     REQUIRE( here.ter_set( center, ter_t_floor ) );
     here.set_outside_cache_dirty( center.z() );
-    here.build_outside_cache( center.z() );
+    ccb::domains::maps::build_outside_cache( here,  center.z() );
     CHECK_FALSE( here.is_outside( center ) );
     CHECK( here.is_outside( edge ) );
 
@@ -1089,6 +1118,9 @@ TEST_CASE( "lua_platform_environment_add_field_area_matches_native_f_field",
     tripoint_abs_ms native_target_position = center_abs;
     auto run_native_field_effect = [&]( const std::string & effect_json ) {
         dialogue context( get_talker_for( get_avatar() ), nullptr );
+        if( g != nullptr ) {
+            context.bind_world( &g->runtime() );
+        }
         context.set_value( "field_center", native_target_position );
         talk_effect_t native_effect;
         native_effect.parse_sub_effect(
@@ -1140,9 +1172,9 @@ TEST_CASE( "lua_platform_environment_add_field_area_matches_native_f_field",
     {
         cata::lua_platform::detail::callback_scope active_callback( *owner );
         const sol::protected_function_result result = lua.safe_script(
-                    "assert(services.gameplay.environment.add_field_area("
-                    "center_position, \"fd_blood\", {radius=2, square=true, hit_player=false}) == 25)",
-                    sol::script_pass_on_error );
+                "assert(services.gameplay.environment.add_field_area("
+                "center_position, \"fd_blood\", {radius=2, square=true, hit_player=false}) == 25)",
+                sol::script_pass_on_error );
         if( !result.valid() ) {
             const sol::error error = result;
             INFO( error.what() );
@@ -1156,7 +1188,7 @@ TEST_CASE( "lua_platform_environment_add_field_area_matches_native_f_field",
         R"({"u_set_field":"fd_smoke", "target_var":{"context_val":"field_center"}, "radius":2, "outdoor_only":true, "hit_player":false})" );
     const std::array<bool, 25> native_outdoor_coverage = field_coverage( field_fd_smoke.id() );
     const int expected_outdoor = static_cast<int>( std::count(
-                                     native_outdoor_coverage.begin(), native_outdoor_coverage.end(), true ) );
+            native_outdoor_coverage.begin(), native_outdoor_coverage.end(), true ) );
     REQUIRE( expected_outdoor > 0 );
     REQUIRE( expected_outdoor == 12 );
     clear_test_field( field_fd_smoke.id() );
@@ -1164,10 +1196,10 @@ TEST_CASE( "lua_platform_environment_add_field_area_matches_native_f_field",
     {
         cata::lua_platform::detail::callback_scope active_callback( *owner );
         const sol::protected_function_result result = lua.safe_script(
-                    "assert(services.gameplay.environment.add_field_area("
-                    "center_position, \"fd_smoke\", {radius=2, outdoor_only=true, hit_player=false}) == "
-                    "expected_outdoor)",
-                    sol::script_pass_on_error );
+                "assert(services.gameplay.environment.add_field_area("
+                "center_position, \"fd_smoke\", {radius=2, outdoor_only=true, hit_player=false}) == "
+                "expected_outdoor)",
+                sol::script_pass_on_error );
         if( !result.valid() ) {
             const sol::error error = result;
             INFO( error.what() );
@@ -1182,7 +1214,7 @@ TEST_CASE( "lua_platform_environment_add_field_area_matches_native_f_field",
         R"({"u_set_field":"fd_fire", "target_var":{"context_val":"field_center"}, "radius":2, "indoor_only":true, "hit_player":false})" );
     const std::array<bool, 25> native_indoor_coverage = field_coverage( field_fd_fire.id() );
     const int expected_indoor = static_cast<int>( std::count(
-                                    native_indoor_coverage.begin(), native_indoor_coverage.end(), true ) );
+            native_indoor_coverage.begin(), native_indoor_coverage.end(), true ) );
     REQUIRE( expected_indoor > 0 );
     REQUIRE( expected_indoor == 9 );
     clear_test_field( field_fd_fire.id() );
@@ -1190,10 +1222,10 @@ TEST_CASE( "lua_platform_environment_add_field_area_matches_native_f_field",
     {
         cata::lua_platform::detail::callback_scope active_callback( *owner );
         const sol::protected_function_result result = lua.safe_script(
-                    "assert(services.gameplay.environment.add_field_area("
-                    "center_position, \"fd_fire\", {radius=2, indoor_only=true, hit_player=false}) == "
-                    "expected_indoor)",
-                    sol::script_pass_on_error );
+                "assert(services.gameplay.environment.add_field_area("
+                "center_position, \"fd_fire\", {radius=2, indoor_only=true, hit_player=false}) == "
+                "expected_indoor)",
+                sol::script_pass_on_error );
         if( !result.valid() ) {
             const sol::error error = result;
             INFO( error.what() );
@@ -1233,9 +1265,9 @@ TEST_CASE( "lua_platform_environment_add_field_area_matches_native_f_field",
         {
             cata::lua_platform::detail::callback_scope active_callback( *owner );
             const sol::protected_function_result result = lua.safe_script(
-                        "assert(services.gameplay.environment.add_field_area("
-                        "target_center_position, \"fd_smoke\", {radius=0, hit_player=false}) == 1)",
-                        sol::script_pass_on_error );
+                    "assert(services.gameplay.environment.add_field_area("
+                    "target_center_position, \"fd_smoke\", {radius=0, hit_player=false}) == 1)",
+                    sol::script_pass_on_error );
             if( !result.valid() ) {
                 const sol::error error = result;
                 INFO( error.what() );
@@ -1260,7 +1292,7 @@ TEST_CASE( "lua_platform_environment_add_field_area_matches_native_f_field",
         R"({"u_set_field":"fd_smoke", "target_var":{"context_val":"field_center"}, "radius":2, "hit_player":false})" );
     const std::array<bool, 25> native_edge_coverage = field_coverage( field_fd_smoke.id() );
     const int native_edge_count = static_cast<int>( std::count(
-                                      native_edge_coverage.begin(), native_edge_coverage.end(), true ) );
+            native_edge_coverage.begin(), native_edge_coverage.end(), true ) );
     REQUIRE( native_edge_count > 0 );
     clear_test_field( field_fd_smoke.id() );
     lua["expected_edge_count"] = native_edge_count;
@@ -1294,9 +1326,9 @@ TEST_CASE( "lua_platform_environment_add_field_area_matches_native_f_field",
     {
         cata::lua_platform::detail::callback_scope active_callback( *owner );
         const sol::protected_function_result result = lua.safe_script(
-                    "assert(services.gameplay.environment.add_field_area("
-                    "far_center_position, \"fd_smoke\", {radius=0, hit_player=false}) == 0)",
-                    sol::script_pass_on_error );
+                "assert(services.gameplay.environment.add_field_area("
+                "far_center_position, \"fd_smoke\", {radius=0, hit_player=false}) == 0)",
+                sol::script_pass_on_error );
         if( !result.valid() ) {
             const sol::error error = result;
             INFO( error.what() );
@@ -1457,6 +1489,9 @@ TEST_CASE( "lua_platform_environment_set_trap_area_matches_native_f_set_trap",
         }
         effect_json += "}";
         dialogue context( get_talker_for( get_avatar() ), nullptr );
+        if( g != nullptr ) {
+            context.bind_world( &g->runtime() );
+        }
         context.set_value( "trap_center", absolute );
         talk_effect_t native_effect;
         native_effect.parse_sub_effect(
@@ -1481,7 +1516,7 @@ TEST_CASE( "lua_platform_environment_set_trap_area_matches_native_f_set_trap",
                                    ", trap_square)";
         cata::lua_platform::detail::callback_scope active_callback( *owner );
         const sol::protected_function_result result = lua.safe_script(
-                    script, sol::script_pass_on_error );
+                script, sol::script_pass_on_error );
         if( !result.valid() ) {
             const sol::error error = result;
             INFO( error.what() );
@@ -1558,6 +1593,9 @@ TEST_CASE( "lua_platform_environment_set_trap_area_matches_native_f_set_trap",
                                coords::origin::abs, coords::scale::map_square,
                                upper_absolute.raw() );
     dialogue upper_native_context( get_talker_for( get_avatar() ), nullptr );
+    if( g != nullptr ) {
+        upper_native_context.bind_world( &g->runtime() );
+    }
     upper_native_context.set_value( "trap_center", upper_absolute );
     talk_effect_t upper_native_effect;
     upper_native_effect.parse_sub_effect(
@@ -1573,34 +1611,34 @@ TEST_CASE( "lua_platform_environment_set_trap_area_matches_native_f_set_trap",
     {
         cata::lua_platform::detail::callback_scope active_callback( *owner );
         const sol::protected_function_result result = lua.safe_script(
-                    "return services.gameplay.environment.set_trap_area("
-                    "trap_position, \"tr_beartrap\", 0, false)",
-                    sol::script_pass_on_error );
+                "return services.gameplay.environment.set_trap_area("
+                "trap_position, \"tr_beartrap\", 0, false)",
+                sol::script_pass_on_error );
         REQUIRE( result.valid() );
         CHECK( result.get<int>() == 1 );
     }
     CHECK( here.tr_at( upper_center ).id.id() == tr_beartrap.id() );
     if( here.supports_zlevels() ) {
         CHECK( map_meddler::get_submap_at_grid( here, tripoint_rel_sm{ upper_center.x() / SEEX,
-                                                upper_center.y() / SEEY, target_z } ) == upper_submap );
+                upper_center.y() / SEEY, target_z } ) == upper_submap );
     } else {
         CHECK( map_meddler::get_submap_at_grid( here, tripoint_rel_sm{ center.x() / SEEX,
-                                                center.y() / SEEY, center.z() } ) == current_submap );
+                center.y() / SEEY, center.z() } ) == current_submap );
     }
 
     // Same-id writes still pass through map::trap_set and repair its trap index.
     prepare_area( center );
-    here.memory_cache_dec_set_dirty( center, false );
+    ccb::domains::maps::memory_cache_dec_set_dirty( here,  center, false );
     run_native( center, "0", true, false );
-    CHECK( here.memory_cache_dec_is_dirty( center ) );
-    const auto &native_locations = here.trap_locations( tr_beartrap.id() );
+    CHECK( ccb::domains::maps::memory_cache_dec_is_dirty( here,  center ) );
+    const auto &native_locations = ccb::domains::maps::trap_locations( here,  tr_beartrap.id() );
     CHECK( std::count( native_locations.begin(), native_locations.end(), center ) == 1 );
     prepare_area( center );
-    here.memory_cache_dec_set_dirty( center, false );
+    ccb::domains::maps::memory_cache_dec_set_dirty( here,  center, false );
     CHECK( run_platform( center, true, 0.0, false ) == 1 );
-    CHECK( here.memory_cache_dec_is_dirty( center ) );
+    CHECK( ccb::domains::maps::memory_cache_dec_is_dirty( here,  center ) );
     CHECK( run_platform( center, true, 0.0, false ) == 1 );
-    const auto &platform_locations = here.trap_locations( tr_beartrap.id() );
+    const auto &platform_locations = ccb::domains::maps::trap_locations( here,  tr_beartrap.id() );
     CHECK( std::count( platform_locations.begin(), platform_locations.end(), center ) == 1 );
     CHECK( here.tr_at( center ).id.id() == tr_beartrap.id() );
     prepare_area( center );
@@ -1616,9 +1654,9 @@ TEST_CASE( "lua_platform_environment_set_trap_area_matches_native_f_set_trap",
     {
         cata::lua_platform::detail::callback_scope active_callback( *owner );
         const sol::protected_function_result result = lua.safe_script(
-                    "return services.gameplay.environment.set_trap_area("
-                    "trap_position, \"tr_beartrap\", trap_radius, trap_square)",
-                    sol::script_pass_on_error );
+                "return services.gameplay.environment.set_trap_area("
+                "trap_position, \"tr_beartrap\", trap_radius, trap_square)",
+                sol::script_pass_on_error );
         REQUIRE( result.valid() );
         CHECK( result.get<int>() == 0 );
     }
@@ -1630,9 +1668,9 @@ TEST_CASE( "lua_platform_environment_set_trap_area_matches_native_f_set_trap",
     {
         cata::lua_platform::detail::callback_scope active_callback( *owner );
         const sol::protected_function_result result = lua.safe_script(
-                    "return pcall(services.gameplay.environment.set_trap_area, "
-                    "trap_position, \"tr_beartrap\", trap_radius, trap_square)",
-                    sol::script_pass_on_error );
+                "return pcall(services.gameplay.environment.set_trap_area, "
+                "trap_position, \"tr_beartrap\", trap_radius, trap_square)",
+                sol::script_pass_on_error );
         REQUIRE( result.valid() );
         CHECK_FALSE( result.get<bool>() );
     }
@@ -1644,6 +1682,9 @@ TEST_CASE( "lua_platform_environment_set_trap_area_matches_native_f_set_trap",
     here.ter_set( builtin_center, ter_t_pit );
     REQUIRE( here.ter( builtin_center ) == ter_t_pit.id() );
     dialogue builtin_context( get_talker_for( get_avatar() ), nullptr );
+    if( g != nullptr ) {
+        builtin_context.bind_world( &g->runtime() );
+    }
     const tripoint_abs_ms builtin_absolute = here.get_abs( builtin_center );
     builtin_context.set_value( "trap_center", builtin_absolute );
     talk_effect_t builtin_native_effect;
@@ -1666,9 +1707,9 @@ TEST_CASE( "lua_platform_environment_set_trap_area_matches_native_f_set_trap",
     const std::string platform_builtin_diagnostic = capture_debugmsg_during( [&]() {
         cata::lua_platform::detail::callback_scope active_callback( *owner );
         const sol::protected_function_result result = lua.safe_script(
-                    "return services.gameplay.environment.set_trap_area("
-                    "trap_position, \"tr_beartrap\", trap_radius, trap_square)",
-                    sol::script_pass_on_error );
+                "return services.gameplay.environment.set_trap_area("
+                "trap_position, \"tr_beartrap\", trap_radius, trap_square)",
+                sol::script_pass_on_error );
         REQUIRE( result.valid() );
         platform_builtin_attempts = result.get<int>();
     } );
@@ -1676,8 +1717,8 @@ TEST_CASE( "lua_platform_environment_set_trap_area_matches_native_f_set_trap",
     CHECK( platform_builtin_diagnostic == native_builtin_diagnostic );
     CHECK( platform_builtin_attempts == 1 );
     CHECK( here.tr_at( builtin_center ).id.id() == tr_pit.id() );
-    CHECK( std::count( here.trap_locations( tr_beartrap.id() ).begin(),
-                       here.trap_locations( tr_beartrap.id() ).end(), builtin_center ) == 0 );
+    CHECK( std::count( ccb::domains::maps::trap_locations( here,  tr_beartrap.id() ).begin(),
+                       ccb::domains::maps::trap_locations( here,  tr_beartrap.id() ).end(), builtin_center ) == 0 );
     here.ter_set( builtin_center, ter_t_floor );
 
     // Native trap IDs are std::string values, not 256-byte ASCII tokens. A
@@ -1690,6 +1731,9 @@ TEST_CASE( "lua_platform_environment_set_trap_area_matches_native_f_set_trap",
         R"(\u0000tail", "location":{"context_val":"trap_center"}, "radius":0})";
     const std::string long_trap_bytes = std::string( 320, 'x' ) + std::string( "\0tail", 5 );
     dialogue long_id_context( get_talker_for( get_avatar() ), nullptr );
+    if( g != nullptr ) {
+        long_id_context.bind_world( &g->runtime() );
+    }
     long_id_context.set_value( "trap_center", here.get_abs( center ) );
     talk_effect_t long_id_native_effect;
     long_id_native_effect.parse_sub_effect( json_loader::from_string( native_trap_json ).get_object(),
@@ -1708,8 +1752,8 @@ TEST_CASE( "lua_platform_environment_set_trap_area_matches_native_f_set_trap",
     const std::string platform_invalid_id_diagnostic = capture_debugmsg_during( [&]() {
         cata::lua_platform::detail::callback_scope active_callback( *owner );
         const sol::protected_function_result result = lua.safe_script(
-                    "return services.gameplay.environment.set_trap_area("
-                    "trap_position, trap_text, 0, false)", sol::script_pass_on_error );
+                "return services.gameplay.environment.set_trap_area("
+                "trap_position, trap_text, 0, false)", sol::script_pass_on_error );
         REQUIRE( result.valid() );
         long_id_attempts = result.get<int>();
     } );
@@ -1753,7 +1797,7 @@ TEST_CASE( "lua_platform_environment_line_of_sight_matches_map_semantics",
         here.ter_set( position, ter_t_floor );
     }
     REQUIRE( here.add_field( field_middle, field_fd_web.id(), 3, 0_turns, false ) );
-    here.build_map_cache( 0, false );
+    ccb::domains::maps::build_map_cache( here,  0, false );
 
     auto set_positions = [&]( const tripoint_bub_ms & source,
     const tripoint_bub_ms & target ) {
@@ -1767,14 +1811,14 @@ TEST_CASE( "lua_platform_environment_line_of_sight_matches_map_semantics",
     set_positions( field_from, field_to );
     lua["range"] = 2.0;
     const sol::protected_function default_fields_query = lua.load(
-                "return services.gameplay.environment.line_of_sight(from, to, range)" );
+            "return services.gameplay.environment.line_of_sight(from, to, range)" );
     const sol::protected_function_result with_fields = default_fields_query();
     REQUIRE( with_fields.valid() );
     CHECK_FALSE( here.sees( field_from, field_to, 2 ) );
     CHECK( with_fields.get<bool>() == here.sees( field_from, field_to, 2 ) );
 
     const sol::protected_function no_fields_query = lua.load(
-                "return services.gameplay.environment.line_of_sight(from, to, range, false)" );
+            "return services.gameplay.environment.line_of_sight(from, to, range, false)" );
     const sol::protected_function_result without_fields = no_fields_query();
     REQUIRE( without_fields.valid() );
     CHECK( here.sees( field_from, field_to, 2, false ) );
@@ -1783,9 +1827,9 @@ TEST_CASE( "lua_platform_environment_line_of_sight_matches_map_semantics",
     set_positions( range_from, range_to );
     for( const double range : std::array<double, 6> {
     -1.9, -0.9, 1.9, 2.9,
-        static_cast<double>( std::numeric_limits<int>::lowest() ),
-            static_cast<double>( std::numeric_limits<int>::max() )
-        } ) {
+    static_cast<double>( std::numeric_limits<int>::lowest() ),
+    static_cast<double>( std::numeric_limits<int>::max() )
+} ) {
         CAPTURE( range );
         lua["range"] = range;
         const sol::protected_function_result actual = no_fields_query();
@@ -1795,11 +1839,11 @@ TEST_CASE( "lua_platform_environment_line_of_sight_matches_map_semantics",
     }
     for( const double invalid_range : std::array<double, 5> {
     static_cast<double>( std::numeric_limits<int>::lowest() ) - 1.0,
-        static_cast<double>( std::numeric_limits<int>::max() ) + 1.0,
-        std::numeric_limits<double>::max(),
-        std::numeric_limits<double>::infinity(),
-        std::numeric_limits<double>::quiet_NaN()
-    } ) {
+    static_cast<double>( std::numeric_limits<int>::max() ) + 1.0,
+    std::numeric_limits<double>::max(),
+    std::numeric_limits<double>::infinity(),
+    std::numeric_limits<double>::quiet_NaN()
+} ) {
         CAPTURE( invalid_range );
         lua["range"] = invalid_range;
         CHECK_FALSE( no_fields_query().valid() );
@@ -1828,16 +1872,18 @@ TEST_CASE( "lua_platform_mod_world_query_matches_native_alias_predicate",
     using namespace cata::lua_platform;
     clear_active_runtimes();
     REQUIRE( world_generator != nullptr );
-    WORLD *old_world = world_generator->active_world;
+    WORLD *old_world = world_generator->current_world;
     WORLD isolated_world( "mod_active_order_semantics" );
     sol::state lua;
     sol::table ccb = lua.create_table();
     const std::shared_ptr<runtime> owner = make_runtime( "runtime_only_mod", 4904, lua );
     on_out_of_scope cleanup( [old_world]() {
         clear_active_runtimes();
-        world_generator->active_world = old_world;
+        world_generator->current_world = old_world;
+        g->runtime().set_current_world( old_world );
     } );
-    world_generator->active_world = &isolated_world;
+    world_generator->current_world = &isolated_world;
+    g->runtime().set_current_world( &isolated_world );
     isolated_world.active_mod_order = { MOD_INFORMATION_dda, MOD_INFORMATION_aftershock };
     install_runtime_api( owner, lua, ccb );
     set_active_runtimes( { owner } );
@@ -1845,7 +1891,7 @@ TEST_CASE( "lua_platform_mod_world_query_matches_native_alias_predicate",
     lua["services"] = ccb["services"];
 
     const sol::protected_function world_query = lua.load(
-                "return services.gameplay.mods.is_active_in_world(mod_id)" );
+            "return services.gameplay.mods.is_active_in_world(mod_id)" );
     const std::array<std::pair<std::string, bool>, 5> legacy_world_cases = {{
             { "ccb", true },
             { "dda", true },
@@ -1855,6 +1901,9 @@ TEST_CASE( "lua_platform_mod_world_query_matches_native_alias_predicate",
         }
     };
     dialogue context;
+    if( g != nullptr ) {
+        context.bind_world( &g->runtime() );
+    }
     for( const auto &test_case : legacy_world_cases ) {
         const std::string &id = test_case.first;
         CAPTURE( id );
@@ -1878,7 +1927,7 @@ TEST_CASE( "lua_platform_mod_world_query_matches_native_alias_predicate",
 
     lua["mod_id"] = "runtime_only_mod";
     const sol::protected_function loaded_query = lua.load(
-                "return services.gameplay.mods.is_loaded(mod_id)" );
+            "return services.gameplay.mods.is_loaded(mod_id)" );
     const sol::protected_function_result runtime_loaded = loaded_query();
     REQUIRE( runtime_loaded.valid() );
     CHECK( runtime_loaded.get<bool>() );

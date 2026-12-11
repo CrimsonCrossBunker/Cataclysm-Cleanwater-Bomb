@@ -2,7 +2,7 @@
 
 #include <random>
 
-#include "rng.h"
+#include "domains/systems/rng.h"
 
 struct SomeOtherStruct {
     int i;

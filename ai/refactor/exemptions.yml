@@ -1,0 +1,6 @@
+schema_version: 1
+description: >
+  Exemptions for R-Plan v2 S3 (SIM headers > 800 lines). Maximum 5 entries
+  permitted at final completion (e.g. foundational template headers such as
+  json.h), each with an explicit justification.
+exemptions: []

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass, field
+import itertools
 from pathlib import Path
 import subprocess
 import sys
@@ -269,9 +270,309 @@ def _dialogue_translation_edits(source: str) -> list[tuple[int, int, str]]:
     return edits
 
 
-def _rewrite_dialogue_markers(source: str) -> str | None:
+def _gendered_translation_edits(source: str) -> list[tuple[int, int, str]]:
+    """Extract literal gendered dialogue without evaluating Lua."""
+    if "gendered_text" not in source and "gendered_line" not in source:
+        return []
+    tokens = _lua_tokens(source)
+    edits = []
+    roles = {"speaker": "u", "interlocutor": "npc"}
+    for index, token in enumerate(tokens):
+        live_line = (
+            token.value == "gendered_text" and
+            index > 0 and
+            tokens[index - 1].value == ":"
+        )
+        static_line = (
+            token.value == "gendered_line" and
+            index >= 4 and
+            [t.value for t in tokens[index - 4: index]] ==
+            ["ccb", ".", "content", "."]
+        )
+        if (
+            token.kind != "identifier" or
+            not (live_line or static_line) or
+            index + 4 >= len(tokens) or
+            tokens[index + 1].value != "(" or
+            tokens[index + 2].kind != "string" or
+            tokens[index + 3].value != "," or
+            tokens[index + 4].value != "{"
+        ):
+            continue
+        cursor = index + 5
+        subjects = set()
+        while cursor < len(tokens) and tokens[cursor].value != "}":
+            role = tokens[cursor]
+            if role.kind != "string" or role.value[1:-1] not in roles:
+                break
+            subjects.add(roles[role.value[1:-1]])
+            cursor += 1
+            if cursor < len(tokens) and tokens[cursor].value in (",", ";"):
+                cursor += 1
+            elif cursor >= len(tokens) or tokens[cursor].value != "}":
+                break
+        if (
+            cursor + 1 >= len(tokens) or
+            tokens[cursor].value != "}" or
+            tokens[cursor + 1].value != ")"
+        ):
+            continue
+        message = tokens[index + 2]
+        calls = []
+        for genders in itertools.product(
+            ("f", "m", "n"), repeat=len(subjects)
+        ):
+            context = " ".join(
+                f"{subject}:{gender}"
+                for subject, gender in zip(sorted(subjects), genders)
+            )
+            arguments = message.value + (f', "{context}"' if context else "")
+            calls.append(f"{_DIALOGUE_EXTRACTOR}({arguments})")
+        edits.append((message.start, message.end, " .. ".join(calls)))
+    return edits
+
+
+def _effect_memorial_edits(source: str) -> list[tuple[int, int, str]]:
+    """Extract both native memorial contexts from literal EffectType fields."""
+    if "EffectType" not in source or "memorial_log" not in source:
+        return []
+    tokens = _lua_tokens(source)
+    edits = []
+    for table in _dialogue_tables(tokens).values():
+        constructor = table.token_index - 1
+        if constructor >= 0 and tokens[constructor].value == "(":
+            constructor -= 1
+        if (
+            constructor < 1 or
+            tokens[constructor].value != "EffectType" or
+            tokens[constructor - 1].value != "."
+        ):
+            continue
+        for field_name in ("apply_memorial_log", "remove_memorial_log"):
+            fields = table.fields.get(field_name, [])
+            if len(fields) != 1 or fields[0] + 1 >= len(tokens):
+                continue
+            index = fields[0]
+            message = tokens[index]
+            if (
+                message.kind != "string" or
+                "\n" in message.value or
+                "\r" in message.value or
+                tokens[index + 1].value not in (",", ";", "}")
+            ):
+                continue
+            calls = [
+                f'ccb.content.text({message.value}, "memorial_{gender}")'
+                for gender in ("male", "female")
+            ]
+            edits.append((message.start, message.end, " .. ".join(calls)))
+    return edits
+
+
+def _literal_string_field(
+    tokens: list[_LuaToken], table: _LuaTable, field: str
+) -> _LuaToken | None:
+    values = table.fields.get(field, [])
+    if len(values) != 1 or values[0] + 1 >= len(tokens):
+        return None
+    index = values[0]
+    token = tokens[index]
+    if (
+        token.kind == "string" and
+        "\n" not in token.value and
+        "\r" not in token.value and
+        tokens[index + 1].value in (",", ";", "}")
+    ):
+        return token
+    return None
+
+
+def _content_definition_tables(
+    tokens: list[_LuaToken], tables: dict[int, _LuaTable], *names: str
+) -> list[_LuaTable]:
+    matches = []
+    for table in tables.values():
+        constructor = table.token_index - 1
+        if constructor >= 0 and tokens[constructor].value == "(":
+            constructor -= 1
+        if (
+            constructor >= 4 and
+            tokens[constructor].value in names and
+            [t.value for t in tokens[constructor - 4: constructor]] ==
+            ["ccb", ".", "content", "."]
+        ):
+            matches.append(table)
+    return matches
+
+
+def _scenario_translation_edits(source: str) -> list[tuple[int, int, str]]:
+    if "define_scenario" not in source:
+        return []
+    tokens = _lua_tokens(source)
+    tables = _dialogue_tables(tokens)
+    edits = []
+    contexts = {
+        "name": ("scenario_male", "scenario_female"),
+        "description": ("scen_desc_male", "scen_desc_female"),
+        "start_name": ("start_name",),
+    }
+    for table in _content_definition_tables(tokens, tables, "define_scenario"):
+        for field_name, field_contexts in contexts.items():
+            message = _literal_string_field(tokens, table, field_name)
+            if message is not None and message.value not in ('""', "''"):
+                calls = [
+                    f'ccb.content.text({message.value}, "{context}")'
+                    for context in field_contexts
+                ]
+                edits.append((message.start, message.end, " .. ".join(calls)))
+    return edits
+
+
+def _profession_translation_edits(source: str) -> list[tuple[int, int, str]]:
+    """Keep the native profession title and description contexts."""
+    if "define_profession" not in source:
+        return []
+    tokens = _lua_tokens(source)
+    tables = _dialogue_tables(tokens)
+    edits = []
+
+    def add(message: _LuaToken, prefix: str, *genders: str) -> None:
+        calls = [
+            f'ccb.content.text({message.value}, "{prefix}_{gender}")'
+            for gender in genders
+        ]
+        edits.append((message.start, message.end, " .. ".join(calls)))
+
+    for table in _content_definition_tables(
+        tokens, tables, "define_profession"
+    ):
+        for field_name, prefix in (
+            ("name", "profession"),
+            ("description", "prof_desc"),
+        ):
+            values = table.fields.get(field_name, [])
+            message = _literal_string_field(
+                tokens,
+                table,
+                "id" if not values and field_name == "name" else field_name,
+            )
+            if message is not None:
+                add(message, prefix, "male", "female")
+            elif (
+                len(values) == 1 and
+                (gendered := tables.get(values[0])) is not None
+            ):
+                if (
+                    gendered.end_token_index is None or
+                    gendered.end_token_index + 1 >= len(tokens) or
+                    tokens[gendered.end_token_index + 1].value
+                    not in (",", ";", "}")
+                ):
+                    continue
+                for gender in ("male", "female"):
+                    if (
+                        message := _literal_string_field(
+                            tokens, gendered, gender
+                        )
+                    ) is not None:
+                        add(message, prefix, gender)
+    return edits
+
+
+def _literal_table_array_field(
+    tokens: list[_LuaToken],
+    tables: dict[int, _LuaTable],
+    owner: _LuaTable,
+    field: str,
+) -> list[_LuaTable]:
+    values = owner.fields.get(field, [])
+    entries = tables.get(values[0]) if len(values) == 1 else None
+    if entries is None or entries.fields or entries.end_token_index is None:
+        return []
+    end = entries.end_token_index
+    if end + 1 >= len(tokens) or tokens[end + 1].value not in (",", ";", "}"):
+        return []
+    index = entries.token_index + 1
+    result = []
+    while index < end:
+        entry = tables.get(index)
+        if (
+            entry is None or
+            entry.end_token_index is None or
+            entry.has_non_key_field
+        ):
+            return []
+        result.append(entry)
+        index = entry.end_token_index + 1
+        if index < end:
+            if tokens[index].value not in (",", ";"):
+                return []
+            index += 1
+    return result
+
+
+def _vehicle_part_translation_edits(source: str) -> list[tuple[int, int, str]]:
+    """Extract the same variant and derived base labels as ordered native data.
+    """
+    if "define_vehicle_part" not in source and "VehiclePart" not in source:
+        return []
+    tokens = _lua_tokens(source)
+    tables = _dialogue_tables(tokens)
+    edits = []
+    empty = ('""', "''")
+    for part in _content_definition_tables(
+        tokens, tables, "define_vehicle_part", "VehiclePart"
+    ):
+        base_labels = [
+            label.value
+            for entry in _literal_table_array_field(
+                tokens, tables, part, "variant_bases"
+            )
+            if (label := _literal_string_field(tokens, entry, "label"))
+            is not None
+        ]
+        for variant in _literal_table_array_field(
+            tokens, tables, part, "variants"
+        ):
+            label = _literal_string_field(tokens, variant, "label")
+            if label is None and variant.fields.get("label"):
+                continue
+            message = label or _literal_string_field(
+                tokens, variant, "symbols"
+            )
+            if message is None:
+                continue
+            raw = label.value if label else '"Default"'
+            labels = [] if raw in empty else [raw]
+            labels.extend(
+                base if raw in empty else f'{base} .. " " .. {raw}'
+                for base in base_labels
+            )
+            if labels:
+                calls = [
+                    f'ccb.content.text({text}, "vpart_variants")'
+                    for text in labels
+                ]
+                edits.append(
+                    (
+                        message.start,
+                        message.end,
+                        " .. ".join(calls + [message.value]),
+                    )
+                )
+    return edits
+
+
+def _rewrite_translation_markers(source: str) -> str | None:
     """Rewrite marked literals as an xgettext-only keyword call."""
-    edits = _dialogue_translation_edits(source)
+    edits = (
+        _dialogue_translation_edits(source) +
+        _gendered_translation_edits(source) +
+        _effect_memorial_edits(source) +
+        _profession_translation_edits(source) +
+        _scenario_translation_edits(source) +
+        _vehicle_part_translation_edits(source)
+    )
     if not edits:
         return None
     rewritten = source
@@ -314,7 +615,7 @@ def extract(files: list[Path], executable: str = "xgettext") -> str:
             for index, filename in enumerate(input_files):
                 source_path = Path(filename)
                 source = source_path.read_text(encoding="utf-8")
-                rewritten = _rewrite_dialogue_markers(source)
+                rewritten = _rewrite_translation_markers(source)
                 if rewritten is None:
                     staged_inputs.append(filename)
                     continue

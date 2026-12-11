@@ -1,8 +1,8 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "flexbuffer_json.h"
-#include <item_uid.h>
-#include <pimpl.h>
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/items/item_uid.h"
+#include "domains/character/pimpl.h"
 #include <cstddef>
 #include <functional>
 #include <initializer_list>
@@ -11,18 +11,21 @@
 #include <vector>
 
 #include "avatar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "dialogue.h"
-#include "dialogue_helpers.h"
-#include "inventory.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "game.h"
+#include "domains/items/inventory.h"
 #include "item.h"
-#include "item_location.h"
-#include "json_loader.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_items.h"
-#include "lua_platform_sol.h"
-#include "type_id.h"
+#include "domains/items/item_location.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_items.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/type_id.h"
 
 static const flag_id json_flag_FILTHY( "FILTHY" );
 static const itype_id itype_rock( "rock" );
@@ -34,15 +37,17 @@ TEST_CASE( "lua_platform_item_flag_service_matches_native_talker_slot_effects",
     avatar alpha_holder;
     avatar beta_holder;
     alpha_holder.normalize();
+    alpha_holder.bind_world( &g->runtime() );
     beta_holder.normalize();
+    beta_holder.bind_world( &g->runtime() );
 
-    item &native_alpha_item = alpha_holder.inv->add_item(
+    item &native_alpha_item = alpha_holder.inventory_state().inv->add_item(
                                   item( itype_rock ), false, false, false );
-    item &platform_alpha_item = alpha_holder.inv->add_item(
+    item &platform_alpha_item = alpha_holder.inventory_state().inv->add_item(
                                     item( itype_rock ), false, false, false );
-    item &native_beta_item = beta_holder.inv->add_item(
+    item &native_beta_item = beta_holder.inventory_state().inv->add_item(
                                  item( itype_rock ), false, false, false );
-    item &platform_beta_item = beta_holder.inv->add_item(
+    item &platform_beta_item = beta_holder.inventory_state().inv->add_item(
                                    item( itype_rock ), false, false, false );
     item_location alpha_location( alpha_holder, &native_alpha_item );
     item_location beta_location( beta_holder, &native_beta_item );
@@ -70,7 +75,9 @@ TEST_CASE( "lua_platform_item_flag_service_matches_native_talker_slot_effects",
     platform::install_game_handle_api(
     lua, services, current_runtime, current_world, []() {} );
     platform::install_item_api(
-    services, current_runtime, current_world, []() {}, []() {} );
+    services, current_runtime, current_world, []() {}, []() {}, []() {
+        return calendar::turn;
+    } );
 
     const auto item_handle = [&]( item & value ) {
         return platform::game_handle::from_item(

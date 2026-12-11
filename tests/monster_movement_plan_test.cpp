@@ -3,29 +3,38 @@
 #include <utility>
 #include <vector>
 
-#include "cached_options.h"
-#include "calendar.h"
+#include "domains/systems/cached_options.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "cata_utility.h"
-#include "character.h"
-#include "creature_tracker.h"
-#include "field.h"
-#include "field_type.h"
-#include "line.h"
-#include "map.h"
-#include "map_movement_query.h"
-#include "mapdata.h"
-#include "map_helpers.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/character/character.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/map/field.h"
+#include "domains/map/field_type.h"
+#include "domains/map/line.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_movement_query.h"
+#include "domains/map/mapdata.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "monster.h"
-#include "monster_movement_plan.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/monster_movement_plan.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "rng.h"
-#include "type_id.h"
-#include "units.h"
-#include "vehicle.h"
+#include "domains/map/point.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 namespace
 {
@@ -62,8 +71,8 @@ action_state run_action( int scenario, bool new_boundary )
     player.set_all_parts_hp_to_max();
     // clear_character does not reset per-turn dodge resources. An earlier
     // comparison attack must not change the next run's input or RNG path.
-    player.set_dodges_left( 1 );
-    player.set_free_dodges_left( 0 );
+    ccb::domains::character::set_dodges_left( player,  1 );
+    ccb::domains::character::set_free_dodges_left( player,  0 );
     player.setpos( here, scenario == 3 ? step : tripoint_bub_ms( 70, 70, 0 ) );
     monster &source = spawn_test_monster( "mon_feral_human_pipe", start );
     source.set_moves( 100 );
@@ -76,7 +85,7 @@ action_state run_action( int scenario, bool new_boundary )
         here.ter_set( step, ter_id( "t_wall_metal" ) );
     }
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
     rng_set_engine_seed( 20261014 );
     const bool pacified = scenario == 0 || scenario == 2;
     bool acted;
@@ -169,7 +178,7 @@ TEST_CASE( "monster_movement_rejects_stale_inputs_without_side_effects",
         REQUIRE( here.add_vehicle( vproto_id( "bicycle" ), step, 0_degrees ) );
     }
     SECTION( "map context replaced" ) {
-        here.vertical_shift( here.get_abs_sub().z() );
+        ccb::domains::maps::vertical_shift( here,  here.get_abs_sub().z() );
     }
     SECTION( "actor changed budget" ) {
         source.mod_moves( -1 );
@@ -298,8 +307,8 @@ TEST_CASE( "map_movement_query_matches_map_rules_and_refreshes",
             here.furn_set( target, furn_id( furniture ) );
             const map_movement_query query( here, target );
             CHECK( &query.fields() == &here.field_at( target ) );
-            CHECK( query.passable_skip_fields() == here.passable_skip_fields( target ) );
-            CHECK( query.has_vehicle_floor() == here.has_vehicle_floor( target ) );
+            CHECK( query.passable_skip_fields() == ccb::domains::maps::passable_skip_fields( here,  target ) );
+            CHECK( query.has_vehicle_floor() == ccb::domains::maps::has_vehicle_floor( here,  target ) );
             for( ter_furn_flag flag : {
                      ter_furn_flag::TFLAG_CLIMBABLE,
                      ter_furn_flag::TFLAG_DEEP_WATER, ter_furn_flag::TFLAG_MON_AVOID_STRICT
@@ -311,7 +320,7 @@ TEST_CASE( "map_movement_query_matches_map_rules_and_refreshes",
     }
     const tripoint_bub_ms outside{ -1, 8, target.z() };
     const map_movement_query query( here, outside );
-    CHECK( query.passable_skip_fields() == here.passable_skip_fields( outside ) );
+    CHECK( query.passable_skip_fields() == ccb::domains::maps::passable_skip_fields( here,  outside ) );
     CHECK( query.has_flag( ter_furn_flag::TFLAG_DEEP_WATER ) ==
            here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, outside ) );
 }
@@ -325,19 +334,19 @@ TEST_CASE( "map_movement_query_reacquires_vehicle_facts_after_removal",
     vehicle *veh = here.add_vehicle( vproto_id( "none" ), target, 0_degrees, 0,
                                      veh_spawn_status::PRISTINE, false, true );
     REQUIRE( veh );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "seat" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "seat" ) ) >= 0 );
     veh->refresh();
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     {
         const map_movement_query query( here, target );
-        CHECK( query.passable_skip_fields() == here.passable_skip_fields( target ) );
+        CHECK( query.passable_skip_fields() == ccb::domains::maps::passable_skip_fields( here,  target ) );
         CHECK( query.has_vehicle_floor() );
     }
     here.destroy_vehicle( veh );
     const map_movement_query query( here, target );
     CHECK_FALSE( query.has_vehicle_floor() );
-    CHECK( query.passable_skip_fields() == here.passable_skip_fields( target ) );
+    CHECK( query.passable_skip_fields() == ccb::domains::maps::passable_skip_fields( here,  target ) );
 }
 
 TEST_CASE( "monster_movement_query_preserves_field_immunity_and_block_priority",
@@ -356,7 +365,7 @@ TEST_CASE( "monster_movement_query_preserves_field_immunity_and_block_priority",
     slime.immune_mtypes.clear();
     slime.block_mtypes.clear();
     here.add_field( target, fd_slime, 1 );
-    REQUIRE( here.get_impassable_field_type_ids_at( target ).size() == 1 );
+    REQUIRE( ccb::domains::maps::get_impassable_field_type_ids_at( here,  target ).size() == 1 );
     const auto rng_before = rng_get_engine();
     CHECK_FALSE( subject.will_move_to( &here, target ) );
     slime.immune_mtypes.insert( mtype_id( "mon_zombie" ) );

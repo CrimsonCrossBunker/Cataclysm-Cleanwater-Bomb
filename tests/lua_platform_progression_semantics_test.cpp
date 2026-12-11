@@ -1,8 +1,11 @@
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include <creature.h>
-#include "flexbuffer_json.h"
-#include <translation.h>
+#include "domains/creatures/creature.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/translation.h"
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -11,28 +14,30 @@
 #include <vector>
 
 #include "avatar.h"
-#include "bionics.h"
+#include "domains/character/bionics.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character.h"
-#include "character_id.h"
-#include "dialogue.h"
-#include "dialogue_helpers.h"
+#include "game.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
+#include "domains/character/character_id.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
 #include "item.h"
-#include "item_location.h"
-#include "json_loader.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_sol.h"
-#include "magic.h"
-#include "mutation.h"
-#include "recipe.h"
-#include "recipe_dictionary.h"
-#include "rng.h"
-#include "talker.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/items/item_location.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/magic.h"
+#include "domains/character/mutation.h"
+#include "domains/crafting/recipe.h"
+#include "domains/crafting/recipe_dictionary.h"
+#include "domains/systems/rng.h"
+#include "domains/dialogue/talker.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 static const bionic_id bio_batteries( "bio_batteries" );
 static const itype_id itype_brewing_cookbook( "brewing_cookbook" );
@@ -74,6 +79,9 @@ void run_native_roll_remainder( Character &character, const std::string &kind,
                                  roll_remainder_effect_json( kind, ids ) ).get_object(),
                              "lua_platform_progression_semantics" );
     dialogue context( get_talker_for( character ), nullptr );
+    if( g != nullptr ) {
+        context.bind_world( &g->runtime() );
+    }
     for( const talk_effect_fun_t &operation : effect.effects ) {
         operation( context );
     }
@@ -101,15 +109,21 @@ TEST_CASE( "lua_platform_progression_grant_random_missing_matches_native_roll_re
     } );
 
     avatar native_actor;
+    if( g != nullptr ) {
+        native_actor.bind_world( &g->runtime() );
+    }
     avatar platform_actor;
+    if( g != nullptr ) {
+        platform_actor.bind_world( &g->runtime() );
+    }
     native_actor.normalize();
     platform_actor.normalize();
-    native_actor.setID( character_id( 6401 ), true );
-    platform_actor.setID( character_id( 6402 ), true );
+    ccb::domains::character::setID( native_actor,  character_id( 6401 ), true );
+    ccb::domains::character::setID( platform_actor,  character_id( 6402 ), true );
     native_actor.set_mutation( trait_QUICK );
     platform_actor.set_mutation( trait_QUICK );
-    native_actor.set_max_power_level( 10_kJ );
-    platform_actor.set_max_power_level( 10_kJ );
+    ccb::domains::character::set_max_power_level( native_actor,  10_kJ );
+    ccb::domains::character::set_max_power_level( platform_actor,  10_kJ );
     prepare_book_recipe_availability( native_actor );
     prepare_book_recipe_availability( platform_actor );
 
@@ -117,11 +131,11 @@ TEST_CASE( "lua_platform_progression_grant_random_missing_matches_native_roll_re
     // A book makes the recipe available for crafting, but the talker method
     // used by f_roll_remainder reports only recipes already learned.
     REQUIRE_FALSE( native_actor.knows_recipe( &recipe_brew_mead.obj() ) );
-    REQUIRE( native_actor.get_recipes_from_books( native_actor.crafting_inventory() ).contains(
+    REQUIRE( ccb::domains::character::get_recipes_from_books( native_actor,  native_actor.crafting_inventory() ).contains(
                  &recipe_brew_mead.obj() ) );
     REQUIRE_FALSE( get_talker_for( native_actor )->has_recipe( recipe_brew_mead ) );
     REQUIRE_FALSE( platform_actor.knows_recipe( &recipe_brew_mead.obj() ) );
-    REQUIRE( platform_actor.get_recipes_from_books( platform_actor.crafting_inventory() ).contains(
+    REQUIRE( ccb::domains::character::get_recipes_from_books( platform_actor,  platform_actor.crafting_inventory() ).contains(
                  &recipe_brew_mead.obj() ) );
     REQUIRE_FALSE( get_talker_for( platform_actor )->has_recipe( recipe_brew_mead ) );
 

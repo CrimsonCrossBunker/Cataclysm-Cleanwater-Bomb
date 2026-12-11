@@ -2,12 +2,13 @@
 #include <string>
 
 #include "avatar.h"
-#include "bonuses.h"
+#include "domains/combat/bonuses.h"
 #include "cata_catch.h"
-#include "character.h"
+#include "domains/character/character.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
-#include "recipe.h"
-#include "type_id.h"
+#include "domains/crafting/recipe.h"
+#include "domains/systems/type_id.h"
 
 static const recipe_id
 recipe_cudgel_character_requirements_all_stats( "cudgel_character_requirements_all_stats" );

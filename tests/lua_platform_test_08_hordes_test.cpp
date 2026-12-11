@@ -1,14 +1,14 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-#include <cata_scope_helpers.h>
-#include <coordinates.h>
-#include <lua_platform_bindings_coords.h>
-#include <lua_platform_bindings_values.h>
-#include <lua_platform_handle.h>
-#include <lua_platform_hordes.h>
-#include <map.h>
-#include <map_scale_constants.h>
-#include <point.h>
-#include <type_id.h>
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/coordinates.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_hordes.h"
+#include "domains/map/map.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 #include <algorithm>
 #include <cstddef>
 #include <functional>
@@ -17,9 +17,10 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "lua_platform_sol.h"
-#include "mongroup.h"
-#include "overmapbuffer.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/creatures/mongroup.h"
+#include "domains/systems/overmapbuffer.h"
 
 static const mongroup_id GROUP_ZOMBIE( "GROUP_ZOMBIE" );
 

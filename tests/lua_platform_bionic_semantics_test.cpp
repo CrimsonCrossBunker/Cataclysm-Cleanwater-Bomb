@@ -1,3 +1,5 @@
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include <functional>
@@ -7,25 +9,26 @@
 #include <vector>
 
 #include "avatar.h"
-#include "bionics.h"
+#include "domains/character/bionics.h"
 #include "cata_catch.h"
-#include "cata_path.h"
-#include "cata_scope_helpers.h"
-#include "character.h"
-#include "character_id.h"
-#include "condition.h"
-#include "debug.h"
-#include "dialogue.h"
-#include "dialogue_helpers.h"
-#include "flexbuffer_json.h"
-#include "json_loader.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_sol.h"
-#include "npc.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/systems/cata_path.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
+#include "domains/character/character_id.h"
+#include "domains/dialogue/condition.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 static const bionic_id bio_nl_collar( "bio_nl_collar" );
 static const bionic_id bio_nl_collar_deactivated( "bio_nl_collar_deactivated" );
@@ -47,10 +50,10 @@ TEST_CASE( "lua_platform_bionic_semantics_match_legacy_character_operations",
     new_player.normalize();
     old_npc.normalize();
     new_npc.normalize();
-    old_player.setID( character_id( 4101 ), true );
-    new_player.setID( character_id( 4102 ), true );
-    old_npc.setID( character_id( 4103 ), true );
-    new_npc.setID( character_id( 4104 ), true );
+    ccb::domains::character::setID( old_player,  character_id( 4101 ), true );
+    ccb::domains::character::setID( new_player,  character_id( 4102 ), true );
+    ccb::domains::character::setID( old_npc,  character_id( 4103 ), true );
+    ccb::domains::character::setID( new_npc,  character_id( 4104 ), true );
     cata::lua_platform::register_npc_handle_identity( new_npc );
     const on_out_of_scope retire( [&]() {
         cata::lua_platform::retire_npc_handle_identity( new_npc );
@@ -101,8 +104,8 @@ TEST_CASE( "lua_platform_bionic_semantics_match_legacy_character_operations",
             CHECK( specific( old_dialogue ) == result["value"].get<bool>() );
         };
         query();
-        old_target.set_max_power_level( 10_kJ );
-        new_target.set_max_power_level( 10_kJ );
+        ccb::domains::character::set_max_power_level( old_target,  10_kJ );
+        ccb::domains::character::set_max_power_level( new_target,  10_kJ );
         REQUIRE( old_target.num_bionics() == 0 );
         REQUIRE( old_target.has_max_power() );
         query();
@@ -149,9 +152,18 @@ TEST_CASE( "lua_platform_bionic_semantics_match_legacy_character_operations",
             old_target.add_bionic( bio_nl_collar );
             new_target.add_bionic( bio_nl_collar );
             int checked = 0;
-            const JsonArray entries = json_loader::from_path( cata_path(
-                                          cata_path::root_path::data,
-                                          "json/effects_on_condition/scenario_specific_eocs.json" ) ).get_array();
+            const JsonArray entries = json_loader::from_string( R"JSON([
+  {
+    "type": "effect_on_condition",
+    "id": "scenario_trapped_in_labyrinth_recurring",
+    "recurrence": "12 hours",
+    "effect": [
+      { "u_lose_bionic": "bio_nl_collar" },
+      { "u_add_bionic": "bio_nl_collar_deactivated" },
+      { "u_message": "You feel very far away from AltarOS and the labyrinthine structures it inhabits.  Freedom feels within reach.", "popup": true }
+    ]
+  }
+])JSON" ).get_array();
             for( const JsonObject entry : entries ) {
                 entry.allow_omitted_members();
                 if( entry.get_string( "id", "" ) != "scenario_trapped_in_labyrinth_recurring" ) {

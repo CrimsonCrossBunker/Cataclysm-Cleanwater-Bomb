@@ -1,38 +1,48 @@
 #include <sstream>
 #include <string>
 
-#include "activity_type.h"
-#include "activity_actor_definitions.h"
+#include "activities/activity_type.h"
+#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
-#include "calendar.h"
-#include "character_attire.h"
+#include "domains/systems/calendar.h"
+#include "domains/character/character_attire.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "clzones.h"
-#include "flexbuffer_json.h"
-#include "field_type.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/map/clzones.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/map/field_type.h"
 #include "game.h"
-#include "effect.h"
-#include "json.h"
-#include "json_loader.h"
+#include "domains/character/effect.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
 #include "item.h"
-#include "item_category.h"
-#include "item_pocket.h"
-#include "itype.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/items/item_category.h"
+#include "domains/items/item_pocket.h"
+#include "domains/items/itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "map_selector.h"
-#include "monster.h"
-#include "npc.h"
-#include "npc_attack.h"
-#include "npctalk.h"
+#include "domains/map/map_selector.h"
+#include "domains/creatures/monster.h"
+#include "domains/npc/npc.h"
+#include "domains/npc/npc_attack.h"
+#include "domains/npc/npctalk.h"
 #include "options_helpers.h"
-#include "pocket_type.h"
-#include "player_control.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/items/pocket_type.h"
+#include "domains/character/player_control.h"
 #include "player_helpers.h"
-#include "player_identity.h"
-#include "type_id.h"
+#include "domains/character/player_identity.h"
+#include "domains/systems/type_id.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 struct npc_autonomy_test_access {
     static npc_short_term_cache &cache( npc &actor ) {
@@ -117,7 +127,7 @@ TEST_CASE( "npc_autonomy_partial_pickup_conserves_ground_charges", "[npc][autono
     npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
     clear_character( guy, true );
     guy.set_fac( followers );
-    guy.worn.wear_item( guy, item( itype_id( "debug_backpack" ) ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_id( "debug_backpack" ) ), false, false );
     guy.refresh_autonomous_inventory( true );
     item ammo( itype_id( "9mm" ) );
     ammo.charges = 1000;
@@ -159,7 +169,18 @@ namespace
 {
 npc &autonomy_test_follower( const point_bub_ms &where )
 {
-    npc &guy = spawn_npc( where, "test_talker" );
+    // Assign the follower faction before g->load_npcs() runs npc::on_load(),
+    // otherwise test_talker (NC_DOCTOR, tacoma_commune) triggers shop_restock()
+    // and dumps fallback zones + shop stock across the 3x3 tiles around `where`.
+    const character_id model_id = get_map().place_npc( where, npc_template_id( "test_talker" ) );
+    if( shared_ptr_fast<npc> placed = overmap_buffer.find_npc( model_id ) ) {
+        placed->set_fac( followers );
+    }
+    g->load_npcs();
+    npc *loaded = g->find_npc( model_id );
+    REQUIRE( loaded != nullptr );
+    CHECK( !loaded->body_state().in_vehicle );
+    npc &guy = *loaded;
     clear_character( guy, true );
     guy.setpos( get_map(), tripoint_bub_ms( where, 0 ) );
     guy.set_fac( followers );
@@ -189,7 +210,7 @@ TEST_CASE( "npc_followers_keep_their_leader_across_reload_and_reconnect",
     npc &remote = autonomy_test_follower( point_bub_ms( 56, 50 ) );
     const player_id remote_player( "0f0110ae0f0110ae0f0110ae0f0110ae" );
     player_control control = g->player_controls().claim( remote_player, remote );
-    REQUIRE( remote.is_player_controlled() );
+    REQUIRE( g->player_controls().controlled( remote ) );
     CHECK( follower.follower_leader() == &get_avatar() );
 
     talk_function::follow( follower, remote );
@@ -202,6 +223,7 @@ TEST_CASE( "npc_followers_keep_their_leader_across_reload_and_reconnect",
     JsonOut out( buffer );
     follower.serialize( out );
     npc loaded;
+    loaded.bind_world( follower.world() );
     loaded.deserialize( json_loader::from_string( buffer.str() ).get_object() );
     CHECK( loaded.follower_leader_id() == remote.getID() );
 
@@ -214,7 +236,7 @@ TEST_CASE( "npc_followers_keep_their_leader_across_reload_and_reconnect",
     CHECK( follower.pos_abs() == rest );
 
     control = g->player_controls().claim( remote_player, remote );
-    REQUIRE( remote.is_player_controlled() );
+    REQUIRE( g->player_controls().controlled( remote ) );
     CHECK( loaded.follower_leader() == &remote );
 }
 
@@ -242,13 +264,13 @@ TEST_CASE( "npc_autonomy_loaded_backpack_change_preserves_belongings",
     CHECK( guy.autonomy.announced_actions.empty() );
 
     SECTION( "boarding suspends the plan without moving items" ) {
-        guy.in_vehicle = true;
+        guy.body_state().in_vehicle = true;
         guy.set_moves( 100 );
         CHECK_FALSE( guy.autonomous_continue_plan() );
         CHECK( guy.get_moves() == 100 );
         CHECK( guy.is_worn( *previous ) );
         CHECK( guy.amount_of( itype_id( "knife_large" ) ) == knives );
-        guy.in_vehicle = false;
+        guy.body_state().in_vehicle = false;
     }
     SECTION( "separation does not stop a carried equipment change" ) {
         get_avatar().setpos( get_map(), guy.pos_bub() + tripoint( 15, 0, 0 ) );
@@ -269,7 +291,7 @@ TEST_CASE( "npc_autonomy_loaded_backpack_change_preserves_belongings",
     CHECK( guy.amount_of( itype_id( "knife_large" ) ) == knives );
     CHECK( guy.amount_of( itype_id( "backpack" ) ) == packs );
     bool wearing_upgrade = false;
-    for( const item_location &loc : guy.worn.top_items_loc( guy ) ) {
+    for( const item_location &loc : guy.inventory_state().worn.top_items_loc( guy ) ) {
         wearing_upgrade |= loc->typeId() == itype_id( "debug_backpack" );
     }
     CHECK( wearing_upgrade );
@@ -369,12 +391,12 @@ TEST_CASE( "npc_autonomy_organizes_real_nested_locations_without_losing_items",
         guy.set_moves( 100 );
         CHECK_FALSE( guy.autonomous_continue_plan() );
         CHECK( guy.get_moves() == 100 );
-        CHECK_FALSE( container->empty_container() );
+        CHECK_FALSE( ccb::domains::items::empty_container( *(container) ) );
         CHECK( guy.amount_of( itype_id( "bandages" ) ) == 1 );
         return;
     }
     complete_autonomy_plan( guy );
-    CHECK( container->empty_container() );
+    CHECK( ccb::domains::items::empty_container( *(container) ) );
     CHECK( guy.amount_of( itype_id( "bandages" ) ) == 1 );
 }
 
@@ -432,8 +454,8 @@ TEST_CASE( "npc_autonomy_equips_loaded_ground_gun_without_backpack",
     item gun( itype_id( "glock_19" ) );
     gun.ammo_set( itype_id( "9mm" ), 15 );
     REQUIRE( gun.ammo_remaining() == 15 );
-    REQUIRE_FALSE( gun.is_silent() );
-    REQUIRE_FALSE( guy.can_stash( gun ) );
+    REQUIRE_FALSE( ccb::domains::items::is_silent( gun ) );
+    REQUIRE_FALSE( ccb::domains::character::can_stash( guy,  gun ) );
     REQUIRE( guy.can_wield( gun ).success() );
     map &here = get_map();
     const tripoint_bub_ms p = guy.pos_bub();
@@ -519,7 +541,7 @@ TEST_CASE( "npc_autonomy_prepares_a_stowed_gun_from_loose_rounds_and_an_empty_ma
     REQUIRE( guy.wear_item( item( itype_id( "debug_backpack" ) ), false ).has_value() );
     item_location gun = guy.i_add( item( itype_id( "glock_19" ) ) );
     REQUIRE( gun );
-    REQUIRE( gun->magazine_current() == nullptr );
+    REQUIRE( ccb::domains::items::magazine_current( *(gun) ) == nullptr );
     REQUIRE( guy.i_add( item( itype_id( "glockmag" ), calendar::turn, 0 ) ) );
     REQUIRE( guy.i_add( item( itype_id( "9mm" ), calendar::turn, 15 ) ) );
     REQUIRE( guy.is_safe() );
@@ -532,7 +554,7 @@ TEST_CASE( "npc_autonomy_prepares_a_stowed_gun_from_loose_rounds_and_an_empty_ma
     guy.set_moves( 100 );
     REQUIRE( guy.autonomous_reload_step() );
     CHECK( guy.get_moves() < 100 );
-    REQUIRE( gun->magazine_current() != nullptr );
+    REQUIRE( ccb::domains::items::magazine_current( *(gun) ) != nullptr );
     CHECK( gun->ammo_remaining() == 15 );
     CHECK( guy.autonomy.ammunition[ammotype( "9mm" )] == 15 );
     CHECK( guy.autonomy.quantities[itype_id( "glockmag" )] == 1 );
@@ -642,7 +664,7 @@ TEST_CASE( "npc_autonomy_drinks_before_optional_inventory_work",
     npc &guy = autonomy_test_follower( point_bub_ms( 50, 50 ) );
     guy.rules = npc_follower_rules();
     REQUIRE( guy.wear_item( item( itype_id( "debug_backpack" ) ), false ).has_value() );
-    REQUIRE( guy.i_add( item( itype_id( "water_clean" ), calendar::turn, 4 ).in_its_container() ) );
+    REQUIRE( guy.i_add( ccb::domains::items::in_its_container( item( itype_id( "water_clean" ), calendar::turn, 4 ) ) ) );
     guy.set_thirst( 300 );
     guy.set_hunger( 0 );
     guy.set_sleepiness( 0 );
@@ -665,7 +687,7 @@ TEST_CASE( "npc_autonomy_survival_does_not_override_danger_or_assigned_orders",
     override_option food_enabled( "NO_NPC_FOOD", "false" );
     npc &guy = autonomy_test_follower( point_bub_ms( 50, 50 ) );
     REQUIRE( guy.wear_item( item( itype_id( "debug_backpack" ) ), false ).has_value() );
-    REQUIRE( guy.i_add( item( itype_id( "water_clean" ), calendar::turn, 4 ).in_its_container() ) );
+    REQUIRE( guy.i_add( ccb::domains::items::in_its_container( item( itype_id( "water_clean" ), calendar::turn, 4 ) ) ) );
     guy.set_thirst( 300 );
     SECTION( "danger keeps optional survival work out of combat" ) {
         npc_autonomy_test_access::cache( guy ).total_danger = 1;
@@ -929,12 +951,12 @@ TEST_CASE( "npc_autonomy_disabling_sharing_does_not_disable_authorized_surplus_d
     const item medicine( itype_id( "bandages" ), calendar::turn, 12 );
     REQUIRE( guy.i_add( medicine ) );
     guy.rules.clear_flag( ally_rule::share_supplies );
-    zone_manager &zones = zone_manager::get_manager();
+    zone_manager &zones = get_zone_manager();
     zones.clear();
     const on_out_of_scope cleanup( [&zones]() {
         zones.clear();
     } );
-    const auto type = medicine.get_category_of_contents().zone();
+    const auto type = ccb::domains::items::get_category_of_contents( medicine ).zone();
     REQUIRE( type.has_value() );
     const tripoint_bub_ms destination = guy.pos_bub() + tripoint( 1, 0, 0 );
     const tripoint_abs_ms absolute = get_map().get_abs( destination );
@@ -1017,7 +1039,7 @@ TEST_CASE( "npc_autonomy_search_uses_last_observation_not_unseen_player_position
         here.ter_set( tripoint_bub_ms( 52, y, guy.posz() ), ter_id( "t_wall" ) );
     }
     here.invalidate_map_cache( guy.posz() );
-    here.build_map_cache( guy.posz() );
+    ccb::domains::maps::build_map_cache( here,  guy.posz() );
     REQUIRE_FALSE( guy.sees( here, get_avatar() ) );
     SECTION( "without an observation the follower waits rather than tracking through walls" ) {
         guy.last_player_seen_pos.reset();
@@ -1060,7 +1082,7 @@ TEST_CASE( "npc_autonomy_cbm_defaults_are_automatic_and_explicit_reserves_still_
     npc &guy = autonomy_test_follower( point_bub_ms( 50, 50 ) );
     REQUIRE( guy.rules.cbm_recharge == cbm_recharge_rule::CBM_RECHARGE_AUTO );
     REQUIRE( guy.rules.cbm_reserve == cbm_reserve_rule::CBM_RESERVE_AUTO );
-    guy.set_max_power_level( 1000_kJ );
+    ccb::domains::character::set_max_power_level( guy,  1000_kJ );
     guy.set_power_level( 300_kJ );
     CHECK( guy.can_use_offensive_cbm() );
     guy.rules.cbm_reserve = cbm_reserve_rule::CBM_RESERVE_MOST;
@@ -1180,7 +1202,7 @@ TEST_CASE( "npc_retrieves_a_nearby_loaded_gun_before_a_distant_enemy_enters_mele
     npc_autonomy_test_access::cache( guy ).hostile_guys.push_back( g->shared_from<Creature>( enemy ) );
     npc_autonomy_test_access::cache( guy ).total_danger = 1;
     REQUIRE( guy.sees( get_map(), enemy ) );
-    REQUIRE( guy.confident_shoot_range( gun, guy.most_accurate_aiming_method_limit( gun ) ) >= 20 );
+    REQUIRE( guy.confident_shoot_range( gun, ccb::domains::character::most_accurate_aiming_method_limit( guy,  gun ) ) >= 20 );
     bool forbidden = false;
     SECTION( "distant visible enemy need not already be selected as attack target" ) {}
     SECTION( "explicit pickup prohibition remains effective" ) {
@@ -1239,7 +1261,7 @@ TEST_CASE( "npc_combat_can_prepare_a_carried_gun_from_real_ammunition",
         CHECK( guy.get_moves() < 100 );
         guy.set_moves( 100 );
         REQUIRE( guy.autonomous_reload_step() );
-        CHECK( gun->ammo_sufficient( &guy ) );
+        CHECK( ccb::domains::items::ammo_sufficient( *(gun),  &guy ) );
         CHECK( gun->ammo_remaining() == 1 );
         CHECK( guy.autonomy.ammunition[ammotype( "9mm" )] == 15 );
     } else {
@@ -1260,7 +1282,7 @@ TEST_CASE( "npc_ground_gun_readiness_uses_real_carried_ammunition_without_consum
     item_location carried = guy.i_add( magazine );
     REQUIRE( carried );
     get_map().add_item_or_charges( guy.pos_bub(), item( itype_id( "glock_19" ) ) );
-    item_location gun( map_cursor( guy.pos_bub() ), &*get_map().i_at( guy.pos_bub() ).begin() );
+    item_location gun( map_cursor( get_map(), guy.pos_bub() ), &*get_map().i_at( guy.pos_bub() ).begin() );
     bool allowed = true;
     SECTION( "compatible loaded magazine enables the unloaded ground gun" ) {}
     SECTION( "reserved ammunition is not borrowed by planning" ) {
@@ -1276,7 +1298,7 @@ TEST_CASE( "npc_ground_gun_readiness_uses_real_carried_ammunition_without_consum
     guy.set_moves( 100 );
     CHECK( guy.autonomous_gun_readiness( gun, prepared, cost, true ) == allowed );
     if( allowed ) {
-        CHECK( prepared.ammo_sufficient( &guy ) );
+        CHECK( ccb::domains::items::ammo_sufficient( prepared,  &guy ) );
         CHECK( cost > 0 );
     }
     CHECK( gun->ammo_remaining() == 0 );
@@ -1315,7 +1337,7 @@ TEST_CASE( "npc_ground_weapon_reservations_expire_and_ignore_the_owner",
     npc &second = autonomy_test_follower( point_bub_ms( 49, 50 ) );
     get_map().add_item_or_charges( first.pos_bub(), item( itype_id( "glock_19" ) ) );
     item &gun = *get_map().i_at( first.pos_bub() ).begin();
-    first.autonomy.weapon_goal = item_location( map_cursor( first.pos_bub() ), &gun );
+    first.autonomy.weapon_goal = item_location( map_cursor( get_map(), first.pos_bub() ), &gun );
     first.autonomy.weapon_goal_until = calendar::turn + 3_seconds;
     REQUIRE( second.sees( get_map(), first ) );
     CHECK( second.autonomous_target_reserved( gun ) );

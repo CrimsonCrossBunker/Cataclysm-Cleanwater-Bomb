@@ -4,19 +4,23 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "damage.h"
-#include "fire.h"
+#include "domains/systems/coordinates.h"
+#include "domains/combat/damage.h"
+#include "domains/map/fire.h"
+#include "game.h"
 #include "item.h"
-#include "item_location.h"
-#include "map_helpers.h"
-#include "map_scale_constants.h"
-#include "material.h"
-#include "npc.h"
-#include "point.h"
-#include "projectile.h"
-#include "string_formatter.h"
-#include "type_id.h"
+#include "domains/items/item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/items/material.h"
+#include "domains/npc/npc.h"
+#include "domains/map/point.h"
+#include "domains/combat/projectile.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/type_id.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const ammo_effect_str_id ammo_effect_SHATTER_SELF( "SHATTER_SELF" );
 
@@ -61,16 +65,16 @@ TEST_CASE( "Resistance_vs_material_portions", "[material]" )
     const item mostly_steel( itype_test_shears_mostly_steel );
     const item mostly_plastic( itype_test_shears_mostly_plastic );
 
-    REQUIRE( mostly_steel.get_base_material().id == material_steel );
-    REQUIRE( mostly_plastic.get_base_material().id == material_plastic );
+    REQUIRE( ccb::domains::items::get_base_material( mostly_steel ).id == material_steel );
+    REQUIRE( ccb::domains::items::get_base_material( mostly_plastic ).id == material_plastic );
 
-    CHECK( mostly_steel.resist( damage_cut ) > mostly_plastic.resist( damage_cut ) );
-    CHECK( mostly_steel.resist( damage_acid ) == mostly_plastic.resist( damage_acid ) );
-    CHECK( mostly_steel.resist( damage_bash ) > mostly_plastic.resist( damage_bash ) );
-    CHECK( mostly_steel.resist( damage_heat ) == mostly_plastic.resist( damage_heat ) );
-    CHECK( mostly_steel.resist( damage_stab ) > mostly_plastic.resist( damage_stab ) );
-    CHECK( mostly_steel.resist( damage_bullet ) > mostly_plastic.resist( damage_bullet ) );
-    CHECK( mostly_steel.chip_resistance() > mostly_plastic.chip_resistance() );
+    CHECK( ccb::domains::items::resist( mostly_steel,  damage_cut ) > ccb::domains::items::resist( mostly_plastic,  damage_cut ) );
+    CHECK( ccb::domains::items::resist( mostly_steel,  damage_acid ) == ccb::domains::items::resist( mostly_plastic,  damage_acid ) );
+    CHECK( ccb::domains::items::resist( mostly_steel,  damage_bash ) > ccb::domains::items::resist( mostly_plastic,  damage_bash ) );
+    CHECK( ccb::domains::items::resist( mostly_steel,  damage_heat ) == ccb::domains::items::resist( mostly_plastic,  damage_heat ) );
+    CHECK( ccb::domains::items::resist( mostly_steel,  damage_stab ) > ccb::domains::items::resist( mostly_plastic,  damage_stab ) );
+    CHECK( ccb::domains::items::resist( mostly_steel,  damage_bullet ) > ccb::domains::items::resist( mostly_plastic,  damage_bullet ) );
+    CHECK( ccb::domains::items::chip_resistance( mostly_steel ) > ccb::domains::items::chip_resistance( mostly_plastic ) );
 }
 
 TEST_CASE( "Portioned_material_flammability", "[material]" )
@@ -78,15 +82,15 @@ TEST_CASE( "Portioned_material_flammability", "[material]" )
     const item mostly_steel( itype_test_fire_ax_mostly_steel );
     const item mostly_wood( itype_test_fire_ax_mostly_wood );
 
-    REQUIRE( mostly_steel.get_base_material().id == material_steel );
-    REQUIRE( mostly_wood.get_base_material().id == material_wood );
+    REQUIRE( ccb::domains::items::get_base_material( mostly_steel ).id == material_steel );
+    REQUIRE( ccb::domains::items::get_base_material( mostly_wood ).id == material_wood );
 
     fire_data frd;
     frd.contained = true;
-    const float steel_burn = mostly_steel.simulate_burn( frd );
+    const float steel_burn = ccb::domains::items::simulate_burn( mostly_steel,  frd );
     frd = fire_data();
     frd.contained = true;
-    const float wood_burn = mostly_wood.simulate_burn( frd );
+    const float wood_burn = ccb::domains::items::simulate_burn( mostly_wood,  frd );
 
     CHECK( steel_burn < wood_burn );
 }
@@ -94,12 +98,12 @@ TEST_CASE( "Portioned_material_flammability", "[material]" )
 TEST_CASE( "Glass_portion_breakability", "[material] [slow]" )
 {
     clear_creatures();
-    standard_npc dude( "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
+    standard_npc dude( &g->runtime(), "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
     item mostly_glass( itype_test_glass_pipe_mostly_glass );
     item mostly_steel( itype_test_glass_pipe_mostly_steel );
 
-    REQUIRE( mostly_glass.get_base_material().id == material_glass );
-    REQUIRE( mostly_steel.get_base_material().id == material_steel );
+    REQUIRE( ccb::domains::items::get_base_material( mostly_glass ).id == material_glass );
+    REQUIRE( ccb::domains::items::get_base_material( mostly_steel ).id == material_steel );
 
     SECTION( "Throwing pipe made mostly of glass, 8 STR" ) {
         REQUIRE( dude.wield( mostly_glass ) );

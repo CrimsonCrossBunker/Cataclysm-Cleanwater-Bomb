@@ -8,13 +8,13 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "debug_actions_table.h"
-#include "debug_console.h"
-#include "debug_menu_types.h"
-#include "debug_monitor_targets.h"
-#include "flexbuffer_json.h"
-#include "json.h"
-#include "json_loader.h"
+#include "domains/systems/debug_actions_table.h"
+#include "legacy_frontends/imgui/debug_console.h"
+#include "domains/systems/debug_menu_types.h"
+#include "legacy_frontends/imgui/debug_monitor_targets.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
 
 TEST_CASE( "fuzzy_score_basics", "[debug_console]" )
 {

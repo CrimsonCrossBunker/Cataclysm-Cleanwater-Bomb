@@ -4,29 +4,33 @@
 #include <string>
 
 #include "avatar.h"
-#include "bodypart.h"
-#include "calendar.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "coordinates.h"
-#include "creature.h"
-#include "creature_tracker.h"
-#include "field.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/map/field.h"
 #include "game.h"
 #include "item.h"
-#include "item_location.h"
-#include "magic_enchantment.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/items/item_location.h"
+#include "domains/systems/magic_enchantment.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "messages.h"
-#include "monster.h"
-#include "pimpl.h"
+#include "domains/systems/messages.h"
+#include "domains/creatures/monster.h"
+#include "domains/character/pimpl.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "talker.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/map/point.h"
+#include "domains/dialogue/talker.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const bionic_id test_bio_ench( "test_bio_ench" );
 
@@ -153,7 +157,7 @@ TEST_CASE( "bionic_enchantments", "[enchantments][bionics]" )
 
     enchant_test enc_test = set_enc_test( p );
 
-    p.set_max_power_level( 100_kJ );
+    ccb::domains::character::set_max_power_level( p,  100_kJ );
     p.set_power_level( 100_kJ );
 
     give_and_activate_bionic( p, test_bio_ench );
@@ -263,7 +267,7 @@ static int test_melee_attack_attack_speed( Character &guy, Creature &mon )
 
     while( i != 10 ) {
         prev_attack = guy.get_moves();
-        guy.melee_attack_abstract( mon, false, matec_id( "" ) );
+        ccb::domains::character::melee_attack_abstract( guy,  mon, false, matec_id( "" ) );
         add_msg( "attack %i: attack cost: %i, total amount of moves: %i", i, prev_attack - guy.get_moves(),
                  guy.get_moves() );
         guy.set_stamina( guy.get_stamina_max() ); //Reset reset!
@@ -321,7 +325,7 @@ static int test_melee_attack_attack_stamina( Character &guy, Creature &mon )
 
     while( i != 10 ) {
         stamina_prev = guy.get_stamina();
-        guy.melee_attack_abstract( mon, false, matec_id( "" ) );
+        ccb::domains::character::melee_attack_abstract( guy,  mon, false, matec_id( "" ) );
         add_msg( "attack %i: stamina cost: %i, current amount of stamina: %i", i,
                  stamina_prev - guy.get_stamina(),
                  guy.get_stamina() );
@@ -390,7 +394,7 @@ static double test_melee_attack_hit_rate( Character &guy, Creature &mon )
     advance_turn( guy );
 
     while( attempted_hits != 10 ) {
-        guy.melee_attack_abstract( mon, false, matec_id( "" ) );
+        ccb::domains::character::melee_attack_abstract( guy,  mon, false, matec_id( "" ) );
         if( mon.get_hp() != last_hp ) {
             last_hp = mon.get_hp();
             successful_hits++;
@@ -546,10 +550,10 @@ TEST_CASE( "owned_enchantment_activation_matches_ownership_checked_path", "[ench
     const item_location owned = you.i_add( item( itype_test_ATTACK_SPEED_ench_item ) );
     REQUIRE( owned );
     REQUIRE( you.has_item( *owned ) );
-    for( const enchantment &ench : owned->get_defined_enchantments() ) {
+    for( const enchantment &ench : ccb::domains::items::get_defined_enchantments( *owned ) ) {
         CHECK( ench.is_active_for_owned_item( you, *owned ) == ench.is_active( you, *owned ) );
     }
-    for( const enchant_cache &ench : owned->get_proc_enchantments() ) {
+    for( const enchant_cache &ench : ccb::domains::items::get_proc_enchantments( *owned ) ) {
         CHECK( ench.is_active_for_owned_item( you, *owned ) == ench.is_active( you, *owned ) );
     }
     you.recalculate_enchantment_cache();

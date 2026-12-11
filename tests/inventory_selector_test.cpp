@@ -6,17 +6,18 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "cata_utility.h"
-#include "coordinates.h"
-#include "inventory_ui.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/coordinates.h"
+#include "legacy_frontends/menus/inventory_ui.h"
 #include "item.h"
-#include "item_location.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/items/item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "ret_val.h"
-#include "type_id.h"
+#include "domains/items/pocket_type.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
 
 class Character;
 

@@ -3,7 +3,7 @@
 #include <optional>
 
 #include "cata_catch.h"
-#include "input_wait.h"
+#include "legacy_frontends/input/input_wait.h"
 
 TEST_CASE( "ms_until_elapsed_mirrors_unsigned_tick_predicates", "[input_wait]" )
 {

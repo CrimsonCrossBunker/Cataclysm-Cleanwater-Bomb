@@ -1,18 +1,20 @@
 #include <sstream>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "flag.h"
-#include "flexbuffer_json.h"
-#include "smoking_rack.h"
+#include "domains/items/flag.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/crafting/smoking_rack.h"
 #include "item.h"
-#include "itype.h"
-#include "json.h"
-#include "json_loader.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "mapdata.h"
-#include "type_id.h"
+#include "domains/items/itype.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/mapdata.h"
+#include "domains/systems/type_id.h"
+#include "domains/map/map_items_ops.h"
 
 TEST_CASE( "smoking_rack_finishes_after_absence_and_item_reload", "[item][smoking][save]" )
 {
@@ -38,7 +40,7 @@ TEST_CASE( "smoking_rack_finishes_after_absence_and_item_reload", "[item][smokin
     loaded.deserialize( json_loader::from_string( saved.str() ).get_object() );
     here.add_item( pos, loaded );
     calendar::turn += 3_days;
-    here.process_items();
+    ccb::domains::maps::process_items( here );
     CHECK( here.furn( pos ) == furn_str_id( metal ? "f_metal_smoking_rack" : "f_smoking_rack" ) );
     REQUIRE( here.i_at( pos ).size() == 1 );
     CHECK( here.i_at( pos ).only_item().typeId() == result );

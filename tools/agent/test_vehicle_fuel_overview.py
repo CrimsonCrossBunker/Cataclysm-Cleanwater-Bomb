@@ -12,7 +12,8 @@ ROOT = Path(__file__).resolve().parents[2]
 class VehicleFuelOverviewTest(unittest.TestCase):
     def test_empty_and_loaded_magazine_fuel(self):
         source = Path(os.environ.get(
-            "CCB_VEH_INTERACT_SOURCE", ROOT / "src/veh_interact.cpp"))
+            "CCB_VEH_INTERACT_SOURCE",
+            ROOT / "src/legacy_frontends/veh_interact.cpp"))
         code = source.read_text()
         start = code.index("auto no_tank_details =")
         end = code.index("\n            };", start) + len("\n            };")
@@ -60,6 +61,9 @@ struct base_item {
         return ammo;
     }
 };
+namespace ccb::domains::items {
+inline const item &first_ammo(const base_item &b) { return b.first_ammo(); }
+} // namespace ccb::domains::items
 struct vehicle_part {
     base_item base;
     int charges = 0;
@@ -69,7 +73,9 @@ struct vehicle_part {
     int ammo_remaining() const { return charges; }
     bool is_leaking() const { return leaking; }
 };
-double to_liter(double value) { return value; }
+namespace units {
+inline double to_liter(double value) { return value; }
+} // namespace units
 double round_up(double value, int) { return std::ceil(value * 10) / 10; }
 const std::string leak_marker = "!";
 template<class... T> std::string str_cat(T... parts) {

@@ -7,12 +7,12 @@
 #include <optional>
 #include <vector>
 
-#include "atlas_bake_plan.h"
+#include "legacy_frontends/sdl/atlas_bake_plan.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "cata_shader.h"
-#include "sdl_wrappers.h"
-#include "smooth_lighting.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "legacy_frontends/sdl/cata_shader.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
+#include "legacy_frontends/sdl/smooth_lighting.h"
 
 namespace
 {

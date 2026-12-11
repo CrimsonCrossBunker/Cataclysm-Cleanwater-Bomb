@@ -27,10 +27,10 @@
       ],
       "properties": {
         "project": { "const": "Cataclysm-Cleanwater-Bomb" },
-        "id_registry": { "const": "src/lua_platform_bindings_values.cpp" },
-        "json_registry": { "const": "src/init.cpp" },
-        "event_registry": { "const": "src/event.h" },
-        "export_registry": { "const": "src/lua_platform*.cpp" }
+        "id_registry": { "const": "src/scripting/lua_platform/lua_platform_bindings_values.cpp" },
+        "json_registry": { "const": "src/domains/game/init.cpp" },
+        "event_registry": { "const": "src/domains/systems/event.h" },
+        "export_registry": { "const": "src/scripting/lua_platform/lua_platform*.cpp" }
       },
       "additionalProperties": false
     },

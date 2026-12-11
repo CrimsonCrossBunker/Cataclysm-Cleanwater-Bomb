@@ -4,14 +4,16 @@
 #include <memory>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "enums.h"
+#include "domains/systems/enums.h"
 #include "item.h"
-#include "item_factory.h"
-#include "itype.h"
-#include "type_id.h"
-#include "vehicle.h"
+#include "domains/items/item_factory.h"
+#include "domains/items/itype.h"
+#include "domains/systems/type_id.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const faction_id faction_free_merchants( "free_merchants" );
 static const faction_id faction_your_followers( "your_followers" );
@@ -24,7 +26,7 @@ static void assign_liquid_ownership( item &liquid, int record )
         liquid.set_owner( faction_your_followers );
     }
     if( record != 0 ) {
-        liquid.set_old_owner( faction_free_merchants );
+        ccb::domains::items::set_old_owner( liquid,  faction_free_merchants );
     }
 }
 
@@ -50,14 +52,14 @@ TEST_CASE( "all_liquid_types_combine_with_partial_ownership",
         item first( type, calendar::turn_zero, 1 );
         item second( first );
         REQUIRE( first.count_by_charges() );
-        REQUIRE( first.can_combine( second ) );
+        REQUIRE( ccb::domains::items::can_combine( first,  second ) );
         assign_liquid_ownership( owned_first ? first : second, record );
 
         CHECK_FALSE( first.stacks_with( second ) );
         CHECK_FALSE( second.stacks_with( first ) );
-        REQUIRE( first.can_combine( second ) );
-        REQUIRE( second.can_combine( first ) );
-        REQUIRE( first.combine( second ) );
+        REQUIRE( ccb::domains::items::can_combine( first,  second ) );
+        REQUIRE( ccb::domains::items::can_combine( second,  first ) );
+        REQUIRE( ccb::domains::items::combine( first,  second ) );
         CHECK( first.charges == 2 );
         check_liquid_ownership( first, record );
     }
@@ -80,23 +82,23 @@ TEST_CASE( "all_liquid_types_reject_conflicting_ownership", "[item][liquid][owne
         item first( type, calendar::turn_zero, 1 );
         item second( first );
         if( conflict_history ) {
-            first.set_old_owner( faction_your_followers );
-            second.set_old_owner( faction_free_merchants );
+            ccb::domains::items::set_old_owner( first,  faction_your_followers );
+            ccb::domains::items::set_old_owner( second,  faction_free_merchants );
         } else {
             first.set_owner( faction_your_followers );
             second.set_owner( faction_free_merchants );
         }
 
-        CHECK_FALSE( first.can_combine( second ) );
-        CHECK_FALSE( second.can_combine( first ) );
-        CHECK_FALSE( first.combine( second ) );
+        CHECK_FALSE( ccb::domains::items::can_combine( first,  second ) );
+        CHECK_FALSE( ccb::domains::items::can_combine( second,  first ) );
+        CHECK_FALSE( ccb::domains::items::combine( first,  second ) );
         CHECK( first.charges == 1 );
         CHECK( second.charges == 1 );
 
         item container( itype_metal_tank_test );
-        REQUIRE( container.fill_with( first, 1 ) == 1 );
-        CHECK( container.get_remaining_capacity_for_liquid( second, true ) == 0 );
-        CHECK( container.fill_with( second, 1 ) == 0 );
+        REQUIRE( ccb::domains::items::fill_with( container,  first, 1 ) == 1 );
+        CHECK( ccb::domains::items::get_remaining_capacity_for_liquid( container,  second, true ) == 0 );
+        CHECK( ccb::domains::items::fill_with( container,  second, 1 ) == 0 );
         vehicle_part tank( vpart_tank_test, item( container ) );
         CHECK_FALSE( tank.can_reload( second ) );
         CHECK_FALSE( tank.fill_with( second ) );
@@ -127,20 +129,20 @@ TEST_CASE( "all_liquid_types_transfer_with_partial_ownership",
         assign_liquid_ownership( owned_first ? first : second, record );
 
         item container( itype_metal_tank_test );
-        REQUIRE( container.get_remaining_capacity_for_liquid( first, true ) > 0 );
-        REQUIRE( container.fill_with( first, 1 ) == 1 );
+        REQUIRE( ccb::domains::items::get_remaining_capacity_for_liquid( container,  first, true ) > 0 );
+        REQUIRE( ccb::domains::items::fill_with( container,  first, 1 ) == 1 );
         item probe( second );
         probe.charges = item::INFINITE_CHARGES;
         item matching_probe( probe );
         matching_probe.set_owner( first.get_owner() );
-        matching_probe.set_old_owner( first.get_old_owner() );
-        CHECK( container.get_remaining_capacity_for_liquid( probe, true ) ==
-               container.get_remaining_capacity_for_liquid( matching_probe, true ) );
-        REQUIRE( container.get_remaining_capacity_for_liquid( second, true ) > 0 );
-        REQUIRE( container.fill_with( second, 1 ) == 1 );
+        ccb::domains::items::set_old_owner( matching_probe,  first.get_old_owner() );
+        CHECK( ccb::domains::items::get_remaining_capacity_for_liquid( container,  probe, true ) ==
+               ccb::domains::items::get_remaining_capacity_for_liquid( container,  matching_probe, true ) );
+        REQUIRE( ccb::domains::items::get_remaining_capacity_for_liquid( container,  second, true ) > 0 );
+        REQUIRE( ccb::domains::items::fill_with( container,  second, 1 ) == 1 );
         REQUIRE( container.all_items_top().size() == 1 );
-        CHECK( container.legacy_front().charges == 2 );
-        check_liquid_ownership( container.legacy_front(), record );
+        CHECK( ccb::domains::items::legacy_front( container ).charges == 2 );
+        check_liquid_ownership( ccb::domains::items::legacy_front( container ), record );
         ++container_types;
 
         vehicle_part tank( vpart_tank_test, item( itype_metal_tank_test ) );
@@ -152,7 +154,7 @@ TEST_CASE( "all_liquid_types_transfer_with_partial_ownership",
         CHECK( second.charges == 0 );
         CHECK( tank.ammo_remaining() == 2 );
         REQUIRE( tank.get_base().all_items_top().size() == 1 );
-        check_liquid_ownership( tank.get_base().legacy_front(), record );
+        check_liquid_ownership( ccb::domains::items::legacy_front( tank.get_base() ), record );
         ++tank_types;
     }
     CHECK( container_types > 0 );

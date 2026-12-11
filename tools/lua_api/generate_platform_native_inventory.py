@@ -23,11 +23,9 @@ DEFAULT_SCHEMA = REPOSITORY_ROOT / (
 
 ID_DEFINITION_PATTERN = re.compile(
     r'\{\s*"(?P<kind>[a-z0-9_]+)",\s*&valid_id<'
-    r'(?P<native_type>[^>]+)>\s*\}'
+    r"(?P<native_type>[^>]+)>\s*\}"
 )
-JSON_LOADER_PATTERN = re.compile(
-    r'\badd\(\s*"(?P<json_type>[^"]+)"\s*,'
-)
+JSON_LOADER_PATTERN = re.compile(r'\badd\(\s*"(?P<json_type>[^"]+)"\s*,')
 EVENT_ENUM_PATTERN = re.compile(
     r"enum class event_type\s*:\s*int\s*\{(?P<body>.*?)"
     r"num_event_types\b[^\n]*\n\s*\};",
@@ -56,7 +54,7 @@ INSTALLER_SPECS = (
     {
         "id": "platform_v1.initialize_state",
         "function": "initialize_state",
-        "path": "src/lua_platform_loader.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_loader.cpp",
         "signature": (
             "void initialize_state( sol::state &lua, "
             "const fs::path &requested_root,"
@@ -66,31 +64,30 @@ INSTALLER_SPECS = (
     {
         "id": "platform_v1.install_mod_definition",
         "function": "install_mod_definition",
-        "path": "src/lua_platform_loader.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_loader.cpp",
         "signature": "void install_mod_definition( sol::table &ccb )",
         "namespace": "ccb",
     },
     {
         "id": "platform_v1.install_runtime_api",
         "function": "install_runtime_api",
-        "path": "src/lua_platform_runtime_services.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_runtime_services.cpp",
         "signature": (
-            "void install_runtime_api( "
-            "const std::shared_ptr<runtime> &value,"
+            "void install_runtime_api( const std::shared_ptr<runtime> &value,"
         ),
         "namespace": "ccb",
     },
     {
         "id": "platform_v1.install_runtime_callback_api",
         "function": "install_runtime_callback_api",
-        "path": "src/lua_platform_runtime_hooks.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_runtime_hooks.cpp",
         "signature": "void install_runtime_callback_api(",
         "namespace": "ccb",
     },
     {
         "id": "platform_v1.install_runtime_dialogue_presentation_api",
         "function": "install_runtime_dialogue_presentation_api",
-        "path": "src/lua_platform_runtime_dialogue.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_runtime_dialogue.cpp",
         "signature": (
             "void detail::install_runtime_dialogue_presentation_api("
         ),
@@ -99,14 +96,15 @@ INSTALLER_SPECS = (
     {
         "id": "platform_v1.install_runtime_state_task_api",
         "function": "install_runtime_state_task_api",
-        "path": "src/lua_platform_runtime_lifecycle.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_runtime_lifecycle.cp"
+                "p",
         "signature": "void detail::install_runtime_state_task_api(",
         "namespace": "ccb",
     },
     {
         "id": "platform_v1.content_transaction.install_lua_api",
         "function": "content_transaction::install_lua_api",
-        "path": "src/lua_platform_runtime.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
         "signature": (
             "void content_transaction::install_lua_api( "
             "sol::state &lua, sol::table &ccb,"
@@ -114,44 +112,105 @@ INSTALLER_SPECS = (
         "namespace": "ccb",
     },
     {
+        "id": "platform_v1.content_transaction.install_core_content_usertypes_"
+        "mechanics",
+        "function": "install_core_content_usertypes_mechanics",
+        "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
+        "signature": "void install_core_content_usertypes_mechanics(",
+        "namespace": "ccb",
+    },
+    {
         "id": "platform_v1.items_content_transaction.install_lua_api",
         "function": "items_content_transaction::install_lua_api",
-        "path": "src/lua_platform_content_items.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
         "signature": "void items_content_transaction::install_lua_api(",
+        "namespace": "ccb",
+    },
+    {
+        "id": "platform_v1.items_content_transaction.install_items_usertypes_i"
+        "tem_def",
+        "function": "install_items_usertypes_item_def",
+        "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
+        "signature": "void install_items_usertypes_item_def(",
+        "namespace": "ccb",
+    },
+    {
+        "id": "platform_v1.items_content_transaction.install_items_usertypes_r"
+        "ecipes_groups",
+        "function": "install_items_usertypes_recipes_groups",
+        "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
+        "signature": "void install_items_usertypes_recipes_groups(",
         "namespace": "ccb",
     },
     {
         "id": "platform_v1.creatures_content_transaction.install_lua_api",
         "function": "creatures_content_transaction::install_lua_api",
-        "path": "src/lua_platform_content_creatures.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_content_creatures.cp"
+                "p",
         "signature": "void creatures_content_transaction::install_lua_api(",
+        "namespace": "ccb",
+    },
+    {
+        "id": "platform_v1.creatures_content_transaction.install_creatures_use"
+        "rtypes_monsters_mutations",
+        "function": "install_creatures_usertypes_monsters_mutations",
+        "path": "src/scripting/lua_platform/lua_platform_content_creatures.cp"
+                "p",
+        "signature": "void install_creatures_usertypes_monsters_mutations(",
         "namespace": "ccb",
     },
     {
         "id": "platform_v1.character_content_transaction.install_lua_api",
         "function": "character_content_transaction::install_lua_api",
-        "path": "src/lua_platform_content_character.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_content_character.cp"
+                "p",
         "signature": "void character_content_transaction::install_lua_api(",
+        "namespace": "ccb",
+    },
+    {
+        "id": "platform_v1.character_content_transaction.install_character_use"
+        "rtypes_abilities",
+        "function": "install_character_usertypes_abilities",
+        "path": "src/scripting/lua_platform/lua_platform_content_character.cp"
+                "p",
+        "signature": "void install_character_usertypes_abilities(",
         "namespace": "ccb",
     },
     {
         "id": "platform_v1.presentation_content_transaction.install_lua_api",
         "function": "presentation_content_transaction::install_lua_api",
-        "path": "src/lua_platform_content_presentation.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_content_presentation."
+        "cpp",
         "signature": "void presentation_content_transaction::install_lua_api(",
         "namespace": "ccb",
     },
     {
         "id": "platform_v1.worldgen_content_transaction.install_lua_api",
         "function": "worldgen_content_transaction::install_lua_api",
-        "path": "src/lua_platform_content_worldgen.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_content_worldgen.cpp",
         "signature": "void worldgen_content_transaction::install_lua_api(",
+        "namespace": "ccb",
+    },
+    {
+        "id": "platform_v1.worldgen_content_transaction.install_worldgen_usert"
+        "ypes_highways_cities",
+        "function": "install_worldgen_usertypes_highways_cities",
+        "path": "src/scripting/lua_platform/lua_platform_content_worldgen.cpp",
+        "signature": "void install_worldgen_usertypes_highways_cities(",
+        "namespace": "ccb",
+    },
+    {
+        "id": "platform_v1.worldgen_content_transaction.install_worldgen_usert"
+        "ypes_biomes_missions",
+        "function": "install_worldgen_usertypes_biomes_missions",
+        "path": "src/scripting/lua_platform/lua_platform_content_worldgen.cpp",
+        "signature": "void install_worldgen_usertypes_biomes_missions(",
         "namespace": "ccb",
     },
     {
         "id": "platform_v1.world_content_transaction.install_lua_api",
         "function": "world_content_transaction::install_lua_api",
-        "path": "src/lua_platform_world_content.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_world_content.cpp",
         "signature": (
             "void world_content_transaction::install_lua_api( "
             "sol::state &lua, sol::table &ccb,"
@@ -161,91 +220,91 @@ INSTALLER_SPECS = (
     {
         "id": "shared.install_value_type_api",
         "function": "install_value_type_api",
-        "path": "src/lua_platform_bindings_values.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_bindings_values.cpp",
         "signature": "void install_value_type_api(",
         "namespace": "global",
     },
     {
         "id": "shared.install_enum_value_api",
         "function": "install_enum_value_api",
-        "path": "src/lua_platform_bindings_enums.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_bindings_enums.cpp",
         "signature": "void install_enum_value_api(",
         "namespace": "global",
     },
     {
         "id": "shared.install_coordinate_value_api",
         "function": "install_coordinate_value_api",
-        "path": "src/lua_platform_bindings_coords.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_bindings_coords.cpp",
         "signature": "void install_coordinate_value_api(",
         "namespace": "global",
     },
     {
         "id": "shared.install_game_handle_api",
         "function": "install_game_handle_api",
-        "path": "src/lua_platform_handle.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
         "signature": "void install_game_handle_api(",
         "namespace": "global",
     },
     {
         "id": "shared.install_mission_api",
         "function": "install_mission_api",
-        "path": "src/lua_platform_missions.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_missions.cpp",
         "signature": "void install_mission_api(",
         "namespace": "global",
     },
     {
         "id": "shared.install_horde_api",
         "function": "install_horde_api",
-        "path": "src/lua_platform_hordes.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_hordes.cpp",
         "signature": "void install_horde_api(",
         "namespace": "global",
     },
     {
         "id": "shared.install_script_mapgen_context_api",
         "function": "install_script_mapgen_context_api",
-        "path": "src/lua_platform_mapgen.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_mapgen.cpp",
         "signature": "void install_script_mapgen_context_api(",
         "namespace": "global",
     },
     {
         "id": "shared.install_mapgen_service_api",
         "function": "install_mapgen_service_api",
-        "path": "src/lua_platform_mapgen.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_mapgen.cpp",
         "signature": "void install_mapgen_service_api(",
         "namespace": "global",
     },
     {
         "id": "shared.install_overmap_api",
         "function": "install_overmap_api",
-        "path": "src/lua_platform_overmap.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_overmap.cpp",
         "signature": "void install_overmap_api(",
         "namespace": "global",
     },
     {
         "id": "shared.install_trade_api",
         "function": "install_trade_api",
-        "path": "src/lua_platform_trade.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_trade.cpp",
         "signature": "void install_trade_api(",
         "namespace": "global",
     },
     {
         "id": "shared.install_map_api",
         "function": "install_map_api",
-        "path": "src/lua_platform_world.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_world.cpp",
         "signature": "void install_map_api(",
         "namespace": "global",
     },
     {
         "id": "shared.install_camp_api",
         "function": "install_camp_api",
-        "path": "src/lua_platform_camps.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_camps.cpp",
         "signature": "void install_camp_api(",
         "namespace": "global",
     },
     {
         "id": "shared.install_zone_api",
         "function": "install_zone_api",
-        "path": "src/lua_platform_zones.cpp",
+        "path": "src/scripting/lua_platform/lua_platform_zones.cpp",
         "signature": "void install_zone_api(",
         "namespace": "global",
     },
@@ -284,8 +343,26 @@ INSTALLER_EDGE_SPECS = (
     ),
     (
         "platform_v1.content_transaction.install_lua_api",
+        "platform_v1.content_transaction.install_core_content_usertypes_mechan"
+        "ics",
+        "install_core_content_usertypes_mechanics(",
+    ),
+    (
+        "platform_v1.content_transaction.install_lua_api",
         "platform_v1.items_content_transaction.install_lua_api",
         "item_content.install_lua_api(",
+    ),
+    (
+        "platform_v1.items_content_transaction.install_lua_api",
+        "platform_v1.items_content_transaction.install_items_usertypes_item_de"
+        "f",
+        "install_items_usertypes_item_def(",
+    ),
+    (
+        "platform_v1.items_content_transaction.install_lua_api",
+        "platform_v1.items_content_transaction.install_items_usertypes_recipes"
+        "_groups",
+        "install_items_usertypes_recipes_groups(",
     ),
     (
         "platform_v1.content_transaction.install_lua_api",
@@ -293,9 +370,21 @@ INSTALLER_EDGE_SPECS = (
         "creatures.install_lua_api(",
     ),
     (
+        "platform_v1.creatures_content_transaction.install_lua_api",
+        "platform_v1.creatures_content_transaction.install_creatures_usertypes"
+        "_monsters_mutations",
+        "install_creatures_usertypes_monsters_mutations(",
+    ),
+    (
         "platform_v1.content_transaction.install_lua_api",
         "platform_v1.character_content_transaction.install_lua_api",
         "character.install_lua_api(",
+    ),
+    (
+        "platform_v1.character_content_transaction.install_lua_api",
+        "platform_v1.character_content_transaction.install_character_usertypes"
+        "_abilities",
+        "install_character_usertypes_abilities(",
     ),
     (
         "platform_v1.content_transaction.install_lua_api",
@@ -306,6 +395,18 @@ INSTALLER_EDGE_SPECS = (
         "platform_v1.content_transaction.install_lua_api",
         "platform_v1.worldgen_content_transaction.install_lua_api",
         "worldgen.install_lua_api(",
+    ),
+    (
+        "platform_v1.worldgen_content_transaction.install_lua_api",
+        "platform_v1.worldgen_content_transaction.install_worldgen_usertypes_h"
+        "ighways_cities",
+        "install_worldgen_usertypes_highways_cities(",
+    ),
+    (
+        "platform_v1.worldgen_content_transaction.install_lua_api",
+        "platform_v1.worldgen_content_transaction.install_worldgen_usertypes_b"
+        "iomes_missions",
+        "install_worldgen_usertypes_biomes_missions(",
     ),
     (
         "platform_v1.content_transaction.install_lua_api",
@@ -556,7 +657,7 @@ def extract_balanced(
         elif char == closer:
             depth -= 1
             if depth == 0:
-                return contents[opening + 1:index], index + 1
+                return contents[opening + 1: index], index + 1
         index += 1
     raise RuntimeError(f"unterminated {opener}{closer} region")
 
@@ -620,9 +721,7 @@ def split_top_level(contents: str) -> list[str]:
     return parts
 
 
-def function_region(
-    contents: str, signature: str
-) -> tuple[int, int, int]:
+def function_region(contents: str, signature: str) -> tuple[int, int, int]:
     signature_offset = contents.find(signature)
     if signature_offset < 0:
         raise RuntimeError(f"installer signature was not found: {signature}")
@@ -696,9 +795,7 @@ def parse_usertype_registrations(
                 f"cannot parse usertype arguments at "
                 f"{path}:{line_number(contents, match.start())}"
             )
-        name_match = re.fullmatch(
-            r'"([^"\\]*(?:\\.[^"\\]*)*)"', arguments[0]
-        )
+        name_match = re.fullmatch(r'"([^"\\]*(?:\\.[^"\\]*)*)"', arguments[0])
         if name_match is None:
             raise RuntimeError(
                 f"usertype name is not a string literal at "
@@ -850,9 +947,7 @@ def build_installer_model() -> tuple[
                 "id": installer_id,
                 "function": spec["function"],
                 "namespace": spec["namespace"],
-                "source": source_location(
-                    path, contents, signature_offset
-                ),
+                "source": source_location(path, contents, signature_offset),
                 "direct_roots": sorted(
                     str(entry["lua_name"]) for entry in registrations
                 ),
@@ -865,8 +960,8 @@ def build_installer_model() -> tuple[
         for registration in registrations
     }
     discovered: dict[tuple[str, int], dict[str, object]] = {}
-    source_directory = REPOSITORY_ROOT / "src"
-    for path_object in sorted(source_directory.glob("lua_platform*.cpp")):
+    source_directory = REPOSITORY_ROOT / "src" / "scripting" / "lua_platform"
+    for path_object in sorted(source_directory.rglob("*.cpp")):
         relative_path = path_object.relative_to(REPOSITORY_ROOT).as_posix()
         contents = contents_by_path.setdefault(
             relative_path,
@@ -952,6 +1047,19 @@ def evidence_for(
     return source_location(path, contents, offset)
 
 
+def resolve_definition_handle_path(
+    definition_path: str, struct_marker: str
+) -> str:
+    if struct_marker in source_text(definition_path):
+        return definition_path
+    lua_root = REPOSITORY_ROOT / "src" / "scripting" / "lua_platform"
+    for header in sorted(lua_root.rglob("*.h")):
+        rel = header.relative_to(REPOSITORY_ROOT).as_posix()
+        if struct_marker in source_text(rel):
+            return rel
+    return definition_path
+
+
 def reviewed_member(
     identity: str,
     cpp_members: list[str],
@@ -990,10 +1098,8 @@ def append_reviewed_member(
     members.append(member)
 
 
-def add_reviewed_dispositions(
-    roots: dict[str, dict[str, object]]
-) -> None:
-    values_header = "src/lua_platform_bindings_values.h"
+def add_reviewed_dispositions(roots: dict[str, dict[str, object]]) -> None:
+    values_header = "src/scripting/lua_platform/lua_platform_bindings_values.h"
     for method in (
         "canonical_integer",
         "canonical_number",
@@ -1016,7 +1122,7 @@ def add_reviewed_dispositions(
             ),
         )
 
-    coords_header = "src/lua_platform_bindings_coords.h"
+    coords_header = "src/scripting/lua_platform/lua_platform_bindings_coords.h"
     for root_name, cpp_type in (
         ("PointCoord", "script_point_coord"),
         ("TripointCoord", "script_tripoint_coord"),
@@ -1066,7 +1172,7 @@ def add_reviewed_dispositions(
                 ),
             )
 
-    handle_header = "src/lua_platform_handle.h"
+    handle_header = "src/scripting/lua_platform/lua_platform_handle.h"
     for method in ("resolve_creature", "resolve_item", "resolve_vehicle"):
         append_reviewed_member(
             roots,
@@ -1139,7 +1245,9 @@ def add_reviewed_dispositions(
         ),
     )
 
-    platform_runtime_services = "src/lua_platform_runtime_services.cpp"
+    platform_runtime_services = (
+        "src/scripting/lua_platform/lua_platform_runtime_services.cpp"
+    )
     for root in roots.values():
         cpp_type = str(root["cpp_type"])
         if not cpp_type.endswith("_definition_handle"):
@@ -1151,8 +1259,10 @@ def add_reviewed_dispositions(
             raise RuntimeError(
                 f"definition handle {root['lua_name']} lacks source evidence"
             )
-        definition_path = str(registration["path"])
         struct_marker = f"struct {cpp_type}"
+        definition_path = resolve_definition_handle_path(
+            str(registration["path"]), struct_marker
+        )
         for field, reason_code, reason in (
             (
                 "definition",
@@ -1175,9 +1285,7 @@ def add_reviewed_dispositions(
                     [field],
                     "field",
                     "unbound",
-                    evidence_for(
-                        definition_path, f" {field};", struct_marker
-                    ),
+                    evidence_for(definition_path, f" {field};", struct_marker),
                     reason_code=reason_code,
                     reason=reason,
                 ),
@@ -1192,9 +1300,7 @@ def add_reviewed_dispositions(
         "require_active",
     ):
         needle = (
-            " require_active()"
-            if field == "require_active"
-            else f" {field}"
+            " require_active()" if field == "require_active" else f" {field}"
         )
         append_reviewed_member(
             roots,
@@ -1268,7 +1374,7 @@ def add_reviewed_dispositions(
             ),
         )
 
-    platform_header = "src/lua_platform_loader.h"
+    platform_header = "src/scripting/lua_platform/lua_platform_loader.h"
     for field in (
         "id_set",
         "name_set",
@@ -1294,7 +1400,7 @@ def add_reviewed_dispositions(
             ),
         )
 
-    zones_source = "src/lua_platform_zones.cpp"
+    zones_source = "src/scripting/lua_platform/zones/zones_internal.h"
     for field in (
         "runtime",
         "world_generation",
@@ -1326,19 +1432,19 @@ def add_reviewed_dispositions(
     transient_tokens = (
         (
             "MissionToken",
-            "src/lua_platform_missions.h",
+            "src/scripting/lua_platform/lua_platform_missions.h",
             "class mission_token",
             " runtime_;",
         ),
         (
             "HordeEntityToken",
-            "src/lua_platform_hordes.cpp",
+            "src/scripting/lua_platform/hordes/hordes_internal.h",
             "class horde_entity_token",
             " runtime_;",
         ),
         (
             "LegacyHordeToken",
-            "src/lua_platform_hordes.cpp",
+            "src/scripting/lua_platform/hordes/hordes_internal.h",
             "class legacy_horde_token",
             " runtime_;",
         ),
@@ -1897,16 +2003,23 @@ def build_native_inventory(
         "schema_version": 2,
         "source": {
             "project": "Cataclysm-Cleanwater-Bomb",
-            "id_registry": "src/lua_platform_bindings_values.cpp",
-            "json_registry": "src/init.cpp",
-            "event_registry": "src/event.h",
-            "export_registry": "src/lua_platform*.cpp",
+            "id_registry": "src/scripting/lua_platform/"
+            "lua_platform_bindings_values.cpp",
+            "json_registry": "src/domains/game/init.cpp",
+            "event_registry": "src/domains/systems/event.h",
+            "export_registry": "src/scripting/lua_platform/lua_platform*.cpp",
         },
         "id_kinds": parse_id_kinds(
-            source_text("src/lua_platform_bindings_values.cpp")
+            source_text(
+                "src/scripting/lua_platform/lua_platform_bindings_values.cpp"
+            )
         ),
-        "json_types": parse_json_types(source_text("src/init.cpp")),
-        "event_types": parse_event_types(source_text("src/event.h")),
+        "json_types": parse_json_types(
+            source_text("src/domains/game/init.cpp")
+        ),
+        "event_types": parse_event_types(
+            source_text("src/domains/systems/event.h")
+        ),
         "native_domains": [
             {"id": domain, "requirement": requirement}
             for domain, requirement in NATIVE_DOMAINS
@@ -1933,7 +2046,7 @@ def append_named_json(
     lines: list[str], name: str, value: object, comma: bool
 ) -> None:
     encoded = json.dumps(value, ensure_ascii=False, indent=2).splitlines()
-    lines.append(f'  {json.dumps(name)}: {encoded[0]}')
+    lines.append(f"  {json.dumps(name)}: {encoded[0]}")
     lines.extend(f"  {line}" for line in encoded[1:])
     if comma:
         lines[-1] += ","
@@ -1971,9 +2084,7 @@ def serialize_native_inventory(inventory: dict[str, object]) -> str:
         lines.append(f'  "{name}": [')
         for entry_index, entry in enumerate(entries):
             if not isinstance(entry, dict):
-                raise RuntimeError(
-                    f"inventory {name} entries must be objects"
-                )
+                raise RuntimeError(f"inventory {name} entries must be objects")
             comma = "," if entry_index + 1 < len(entries) else ""
             lines.append(f"    {inline_object(entry)}{comma}")
         lines.append("  ],")

@@ -4,16 +4,20 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "inventory.h"
+#include "domains/character/character.h"
+#include "domains/items/inventory.h"
 #include "item.h"
-#include "item_location.h"
-#include "map.h"
-#include "pimpl.h"
-#include "type_id.h"
-#include "visitable.h"
+#include "domains/items/item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/character/pimpl.h"
+#include "domains/systems/type_id.h"
+#include "domains/items/visitable.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const ammotype ammo_223( "223" );
 static const ammotype ammo_38( "38" );
@@ -48,8 +52,8 @@ TEST_CASE( "reload_magazine", "[magazine] [visitable] [item] [item_location] [re
     CHECK( mag_cap > 0 );
 
     avatar &player_character = get_avatar();
-    player_character.clear_worn();
-    player_character.inv->clear();
+    ccb::domains::character::clear_worn( player_character );
+    player_character.inventory_state().inv->clear();
     player_character.remove_weapon();
     player_character.wear_item( item( itype_backpack ) ); // so we don't drop anything
 
@@ -60,25 +64,25 @@ TEST_CASE( "reload_magazine", "[magazine] [visitable] [item] [item_location] [re
     const item mag_it( itype_stanag30 ); // must be set to default magazine
     const item bad_mag_it( itype_glockmag ); // any incompatible magazine
     CHECK( mag->is_magazine() );
-    CHECK( mag->is_reloadable() );
-    CHECK( mag->can_reload_with( ammo_it, true ) );
-    CHECK( mag->can_reload_with( alt_ammo_it, true ) );
-    CHECK_FALSE( mag->can_reload_with( bad_ammo_it, true ) );
-    CHECK( player_character.can_reload( mag_it ) );
-    CHECK( player_character.can_reload( *mag, &ammo_it ) );
-    CHECK( player_character.can_reload( *mag, &alt_ammo_it ) );
-    CHECK_FALSE( player_character.can_reload( *mag, &bad_ammo_it ) );
+    CHECK( ccb::domains::items::is_reloadable( *(mag) ) );
+    CHECK( ccb::domains::items::can_reload_with( *(mag),  ammo_it, true ) );
+    CHECK( ccb::domains::items::can_reload_with( *(mag),  alt_ammo_it, true ) );
+    CHECK_FALSE( ccb::domains::items::can_reload_with( *(mag),  bad_ammo_it, true ) );
+    CHECK( ccb::domains::character::can_reload( player_character,  mag_it ) );
+    CHECK( ccb::domains::character::can_reload( player_character,  *mag, &ammo_it ) );
+    CHECK( ccb::domains::character::can_reload( player_character,  *mag, &alt_ammo_it ) );
+    CHECK_FALSE( ccb::domains::character::can_reload( player_character,  *mag, &bad_ammo_it ) );
     CHECK( mag->ammo_types().count( gun_ammo ) );
-    CHECK( mag->ammo_capacity( gun_ammo ) == mag_cap );
+    CHECK( ccb::domains::items::ammo_capacity( *(mag),  gun_ammo ) == mag_cap );
     CHECK( mag->ammo_current().is_null() );
-    CHECK( !mag->has_ammo_data() );
+    CHECK( !ccb::domains::items::has_ammo_data( *(mag) ) );
 
     GIVEN( "An empty magazine" ) {
         CHECK( mag->ammo_remaining( ) == 0 );
 
         WHEN( "the magazine is reloaded with incompatible ammo" ) {
             item_location ammo = player_character.i_add( item( bad_ammo ) );
-            bool ok = mag->reload( player_character, ammo, mag->ammo_capacity( gun_ammo ) );
+            bool ok = ccb::domains::items::reload( *(mag),  player_character, ammo, ccb::domains::items::ammo_capacity( *(mag),  gun_ammo ) );
             THEN( "reloading should fail" ) {
                 REQUIRE_FALSE( ok );
                 REQUIRE( mag->ammo_remaining( ) == 0 );
@@ -89,16 +93,16 @@ TEST_CASE( "reload_magazine", "[magazine] [visitable] [item] [item_location] [re
             item_location ammo = player_character.i_add( item( ammo_id, calendar::turn, mag_cap + 5 ) );
             REQUIRE( ammo->charges == mag_cap + 5 );
 
-            bool ok = mag->reload( player_character, ammo, mag->ammo_capacity( gun_ammo ) );
+            bool ok = ccb::domains::items::reload( *(mag),  player_character, ammo, ccb::domains::items::ammo_capacity( *(mag),  gun_ammo ) );
             THEN( "reloading is successful" ) {
                 REQUIRE( ok );
 
                 AND_THEN( "the current ammo is updated" ) {
                     REQUIRE( mag->ammo_current() == ammo_id );
-                    REQUIRE( mag->has_ammo_data() );
+                    REQUIRE( ccb::domains::items::has_ammo_data( *(mag) ) );
                 }
                 AND_THEN( "the magazine is filled to capacity" ) {
-                    REQUIRE( mag->remaining_ammo_capacity() == 0 );
+                    REQUIRE( ccb::domains::items::remaining_ammo_capacity( *(mag) ) == 0 );
                 }
                 AND_THEN( "a single correctly sized ammo stack remains in the inventory" ) {
                     std::vector<const item *> found;
@@ -119,13 +123,13 @@ TEST_CASE( "reload_magazine", "[magazine] [visitable] [item] [item_location] [re
             item_location ammo = player_character.i_add( item( ammo_id, calendar::turn, mag_cap - 2 ) );
             REQUIRE( ammo->charges == mag_cap - 2 );
 
-            bool ok = mag->reload( player_character, ammo, mag->ammo_capacity( gun_ammo ) );
+            bool ok = ccb::domains::items::reload( *(mag),  player_character, ammo, ccb::domains::items::ammo_capacity( *(mag),  gun_ammo ) );
             THEN( "reloading is successful" ) {
                 REQUIRE( ok );
 
                 AND_THEN( "the current ammo is updated" ) {
                     REQUIRE( mag->ammo_current() == ammo_id );
-                    REQUIRE( mag->has_ammo_data() );
+                    REQUIRE( ccb::domains::items::has_ammo_data( *(mag) ) );
                 }
                 AND_THEN( "the magazine is filled with the correct quantity" ) {
                     REQUIRE( mag->ammo_remaining( ) == mag_cap - 2 );
@@ -148,12 +152,12 @@ TEST_CASE( "reload_magazine", "[magazine] [visitable] [item] [item_location] [re
                 REQUIRE( ammo->charges == 10 );
                 REQUIRE( mag->ammo_remaining( ) == mag_cap - 2 );
 
-                bool ok = mag->reload( player_character, ammo, mag->ammo_capacity( gun_ammo ) );
+                bool ok = ccb::domains::items::reload( *(mag),  player_character, ammo, ccb::domains::items::ammo_capacity( *(mag),  gun_ammo ) );
                 THEN( "further reloading is successful" ) {
                     REQUIRE( ok );
 
                     AND_THEN( "the magazine is filled to capacity" ) {
-                        REQUIRE( mag->remaining_ammo_capacity() == 0 );
+                        REQUIRE( ccb::domains::items::remaining_ammo_capacity( *(mag) ) == 0 );
                     }
                     AND_THEN( "a single correctly sized ammo stack remains in the inventory" ) {
                         std::vector<const item *> found;
@@ -172,7 +176,7 @@ TEST_CASE( "reload_magazine", "[magazine] [visitable] [item] [item_location] [re
 
             AND_WHEN( "the magazine is further reloaded with compatible but different ammo" ) {
                 item_location ammo = player_character.i_add( item( alt_ammo ) );
-                bool ok = mag->reload( player_character, ammo, mag->ammo_capacity( gun_ammo ) );
+                bool ok = ccb::domains::items::reload( *(mag),  player_character, ammo, ccb::domains::items::ammo_capacity( *(mag),  gun_ammo ) );
                 THEN( "further reloading should be succesful" ) {
                     REQUIRE( ok );
                     REQUIRE( mag->ammo_remaining( ) == mag_cap );
@@ -181,7 +185,7 @@ TEST_CASE( "reload_magazine", "[magazine] [visitable] [item] [item_location] [re
 
             AND_WHEN( "the magazine is further reloaded with incompatible ammo" ) {
                 item_location ammo = player_character.i_add( item( bad_ammo ) );
-                bool ok = mag->reload( player_character, ammo, mag->ammo_capacity( gun_ammo ) );
+                bool ok = ccb::domains::items::reload( *(mag),  player_character, ammo, ccb::domains::items::ammo_capacity( *(mag),  gun_ammo ) );
                 THEN( "further reloading should fail" ) {
                     REQUIRE_FALSE( ok );
                     REQUIRE( mag->ammo_remaining( ) == mag_cap - 2 );
@@ -193,50 +197,50 @@ TEST_CASE( "reload_magazine", "[magazine] [visitable] [item] [item_location] [re
     GIVEN( "an empty gun without an integral magazine" ) {
         item_location gun = player_character.i_add( item( gun_id ) );
         CHECK( gun->is_gun() );
-        CHECK( gun->is_reloadable() );
-        CHECK( player_character.can_reload( *gun ) );
-        CHECK( player_character.can_reload( *gun, &mag_it ) );
-        CHECK_FALSE( player_character.can_reload( *gun, &ammo_it ) );
-        CHECK_FALSE( gun->magazine_integral() );
-        CHECK( gun->magazine_default() == mag_id );
-        CHECK( gun->magazine_compatible().count( mag_id ) == 1 );
-        CHECK( gun->magazine_current() == nullptr );
-        CHECK( item( gun->magazine_default() ).ammo_types().count( gun_ammo ) );
-        CHECK( gun->ammo_capacity( gun_ammo ) == 0 );
+        CHECK( ccb::domains::items::is_reloadable( *(gun) ) );
+        CHECK( ccb::domains::character::can_reload( player_character,  *gun ) );
+        CHECK( ccb::domains::character::can_reload( player_character,  *gun, &mag_it ) );
+        CHECK_FALSE( ccb::domains::character::can_reload( player_character,  *gun, &ammo_it ) );
+        CHECK_FALSE( ccb::domains::items::magazine_integral( *(gun) ) );
+        CHECK( ccb::domains::items::magazine_default( *(gun) ) == mag_id );
+        CHECK( ccb::domains::items::magazine_compatible( *(gun) ).count( mag_id ) == 1 );
+        CHECK( ccb::domains::items::magazine_current( *(gun) ) == nullptr );
+        CHECK( item( ccb::domains::items::magazine_default( *(gun) ) ).ammo_types().count( gun_ammo ) );
+        CHECK( ccb::domains::items::ammo_capacity( *(gun),  gun_ammo ) == 0 );
         CHECK( gun->ammo_remaining( ) == 0 );
         CHECK( gun->ammo_current().is_null() );
-        CHECK( !gun->has_ammo_data() );
+        CHECK( !ccb::domains::items::has_ammo_data( *(gun) ) );
 
         WHEN( "the gun is reloaded with an incompatible magazine" ) {
             item_location mag = player_character.i_add( item( bad_mag ) );
-            bool ok = gun->reload( player_character, mag, 1 );
+            bool ok = ccb::domains::items::reload( *(gun),  player_character, mag, 1 );
             THEN( "reloading should fail" ) {
                 REQUIRE_FALSE( ok );
-                REQUIRE_FALSE( gun->magazine_current() );
+                REQUIRE_FALSE( ccb::domains::items::magazine_current( *(gun) ) );
             }
         }
 
         WHEN( "the gun is reloaded with an empty compatible magazine" ) {
             CHECK( mag->ammo_remaining( ) == 0 );
 
-            bool ok = gun->reload( player_character, mag, 1 );
+            bool ok = ccb::domains::items::reload( *(gun),  player_character, mag, 1 );
             THEN( "reloading is successful" ) {
                 REQUIRE( ok );
-                REQUIRE( gun->magazine_current() );
+                REQUIRE( ccb::domains::items::magazine_current( *(gun) ) );
 
                 AND_THEN( "the gun contains the correct magazine" ) {
-                    REQUIRE( gun->magazine_current()->typeId() == mag_id );
+                    REQUIRE( ccb::domains::items::magazine_current( *(gun) )->typeId() == mag_id );
                 }
                 AND_THEN( "the ammo type for the gun remains unchanged" ) {
-                    REQUIRE( item( gun->magazine_default() ).ammo_types().count( gun_ammo ) );
+                    REQUIRE( item( ccb::domains::items::magazine_default( *(gun) ) ).ammo_types().count( gun_ammo ) );
                 }
                 AND_THEN( "the ammo capacity is correctly set" ) {
-                    REQUIRE( gun->ammo_capacity( gun_ammo ) == mag_cap );
+                    REQUIRE( ccb::domains::items::ammo_capacity( *(gun),  gun_ammo ) == mag_cap );
                 }
                 AND_THEN( "the gun contains no ammo" ) {
                     REQUIRE( gun->ammo_current().is_null() );
                     REQUIRE( gun->ammo_remaining( ) == 0 );
-                    REQUIRE( !gun->has_ammo_data() );
+                    REQUIRE( !ccb::domains::items::has_ammo_data( *(gun) ) );
                 }
             }
         }
@@ -246,29 +250,29 @@ TEST_CASE( "reload_magazine", "[magazine] [visitable] [item] [item_location] [re
             CHECK( mag->ammo_current() == ammo_id );
             CHECK( mag->ammo_remaining( ) == mag_cap - 2 );
 
-            bool ok = gun->reload( player_character, mag, 1 );
+            bool ok = ccb::domains::items::reload( *(gun),  player_character, mag, 1 );
             THEN( "reloading is successful" ) {
                 REQUIRE( ok );
-                REQUIRE( gun->magazine_current() );
+                REQUIRE( ccb::domains::items::magazine_current( *(gun) ) );
 
                 AND_THEN( "the gun contains the correct magazine" ) {
-                    REQUIRE( gun->magazine_current()->typeId() == mag_id );
+                    REQUIRE( ccb::domains::items::magazine_current( *(gun) )->typeId() == mag_id );
                 }
                 AND_THEN( "the ammo type for the gun remains unchanged" ) {
-                    REQUIRE( item( gun->magazine_default() ).ammo_types().count( gun_ammo ) );
+                    REQUIRE( item( ccb::domains::items::magazine_default( *(gun) ) ).ammo_types().count( gun_ammo ) );
                 }
                 AND_THEN( "the ammo capacity is correctly set" ) {
-                    REQUIRE( gun->ammo_capacity( gun_ammo ) == mag_cap );
+                    REQUIRE( ccb::domains::items::ammo_capacity( *(gun),  gun_ammo ) == mag_cap );
                 }
                 AND_THEN( "the gun contains the correct amount and type of ammo" ) {
                     REQUIRE( gun->ammo_remaining( ) == mag_cap - 2 );
                     REQUIRE( gun->ammo_current() == ammo_id );
-                    REQUIRE( gun->has_ammo_data() );
+                    REQUIRE( ccb::domains::items::has_ammo_data( *(gun) ) );
                 }
 
                 AND_WHEN( "the guns magazine is further reloaded with compatible but different ammo" ) {
                     item_location ammo = player_character.i_add( item( alt_ammo, calendar::turn, 10 ) );
-                    bool ok = gun->magazine_current()->reload( player_character, ammo, 10 );
+                    bool ok = ccb::domains::items::reload( *(ccb::domains::items::magazine_current( *(gun) )),  player_character, ammo, 10 );
                     THEN( "further reloading should be succesful" ) {
                         REQUIRE( ok );
                         REQUIRE( gun->ammo_remaining( ) == mag_cap );
@@ -277,7 +281,7 @@ TEST_CASE( "reload_magazine", "[magazine] [visitable] [item] [item_location] [re
 
                 AND_WHEN( "the guns magazine is further reloaded with incompatible ammo" ) {
                     item_location ammo = player_character.i_add( item( bad_ammo, calendar::turn, 10 ) );
-                    bool ok = gun->magazine_current()->reload( player_character, ammo, 10 );
+                    bool ok = ccb::domains::items::reload( *(ccb::domains::items::magazine_current( *(gun) )),  player_character, ammo, 10 );
                     THEN( "further reloading should fail" ) {
                         REQUIRE_FALSE( ok );
                         REQUIRE( gun->ammo_remaining( ) == mag_cap - 2 );
@@ -288,7 +292,7 @@ TEST_CASE( "reload_magazine", "[magazine] [visitable] [item] [item_location] [re
                     item_location ammo = player_character.i_add( item( ammo_id, calendar::turn, 10 ) );
                     REQUIRE( ammo->charges == 10 );
 
-                    bool ok = gun->magazine_current()->reload( player_character, ammo, 10 );
+                    bool ok = ccb::domains::items::reload( *(ccb::domains::items::magazine_current( *(gun) )),  player_character, ammo, 10 );
                     THEN( "further reloading is successful" ) {
                         REQUIRE( ok );
 
@@ -316,7 +320,7 @@ TEST_CASE( "reload_magazine", "[magazine] [visitable] [item] [item_location] [re
                     std::vector<item::reload_option> ammo_list;
                     CHECK( player_character.list_ammo( gun, ammo_list, false ) );
                     CHECK( !ammo_list.empty() );
-                    bool ok = gun->reload( player_character, another_mag, 1 );
+                    bool ok = ccb::domains::items::reload( *(gun),  player_character, another_mag, 1 );
                     THEN( "the gun is now loaded with the full magazine" ) {
                         CHECK( ok );
                         CHECK( gun->ammo_remaining( ) == mag_cap );
@@ -344,29 +348,29 @@ TEST_CASE( "reload_revolver", "[visitable] [item] [item_location] [reload]" )
     CHECK( alt_ammo != bad_ammo );
 
     Character &player_character = get_player_character();
-    player_character.clear_worn();
-    player_character.inv->clear();
+    ccb::domains::character::clear_worn( player_character );
+    player_character.inventory_state().inv->clear();
     player_character.remove_weapon();
     player_character.wear_item( item( itype_backpack ) ); // so we don't drop anything
 
     GIVEN( "an empty gun with an integral magazine" ) {
         item_location gun = player_character.i_add( item( gun_id ) );
         CHECK( gun->is_gun() );
-        CHECK( gun->is_reloadable() );
-        CHECK( player_character.can_reload( *gun ) );
-        CHECK( player_character.can_reload( *gun, &ammo_it ) );
-        CHECK( gun->magazine_integral() );
-        CHECK( gun->ammo_capacity( gun_ammo ) == mag_cap );
+        CHECK( ccb::domains::items::is_reloadable( *(gun) ) );
+        CHECK( ccb::domains::character::can_reload( player_character,  *gun ) );
+        CHECK( ccb::domains::character::can_reload( player_character,  *gun, &ammo_it ) );
+        CHECK( ccb::domains::items::magazine_integral( *(gun) ) );
+        CHECK( ccb::domains::items::ammo_capacity( *(gun),  gun_ammo ) == mag_cap );
         CHECK( gun->ammo_remaining( ) == 0 );
         CHECK( gun->ammo_current().is_null() );
-        CHECK( !gun->has_ammo_data() );
+        CHECK( !ccb::domains::items::has_ammo_data( *(gun) ) );
 
         WHEN( "the gun is reloaded with incompatible ammo" ) {
             item_location ammo = player_character.i_add( item( bad_ammo ) );
-            bool ok = gun->reload( player_character, ammo, gun->ammo_capacity( gun_ammo ) );
+            bool ok = ccb::domains::items::reload( *(gun),  player_character, ammo, ccb::domains::items::ammo_capacity( *(gun),  gun_ammo ) );
             THEN( "reloading should fail" ) {
                 REQUIRE_FALSE( ok );
-                REQUIRE( gun->ammo_remaining_linked( here ) == 0 );
+                REQUIRE( ccb::domains::items::ammo_remaining_linked( *(gun),  here ) == 0 );
             }
         }
 
@@ -374,16 +378,16 @@ TEST_CASE( "reload_revolver", "[visitable] [item] [item_location] [reload]" )
             item_location ammo = player_character.i_add( item( ammo_id, calendar::turn, mag_cap + 5 ) );
             REQUIRE( ammo->charges == mag_cap + 5 );
 
-            bool ok = gun->reload( player_character, ammo, gun->ammo_capacity( gun_ammo ) );
+            bool ok = ccb::domains::items::reload( *(gun),  player_character, ammo, ccb::domains::items::ammo_capacity( *(gun),  gun_ammo ) );
             THEN( "reloading is successful" ) {
                 REQUIRE( ok );
 
                 AND_THEN( "the current ammo is updated" ) {
                     REQUIRE( gun->ammo_current() == ammo_id );
-                    REQUIRE( gun->has_ammo_data() );
+                    REQUIRE( ccb::domains::items::has_ammo_data( *(gun) ) );
                 }
                 AND_THEN( "the gun is filled to capacity" ) {
-                    REQUIRE( gun->remaining_ammo_capacity() == 0 );
+                    REQUIRE( ccb::domains::items::remaining_ammo_capacity( *(gun) ) == 0 );
                 }
                 AND_THEN( "a single correctly sized ammo stack remains in the inventory" ) {
                     std::vector<const item *> found;
@@ -404,13 +408,13 @@ TEST_CASE( "reload_revolver", "[visitable] [item] [item_location] [reload]" )
             item_location ammo = player_character.i_add( item( ammo_id, calendar::turn, mag_cap - 2 ) );
             REQUIRE( ammo->charges == mag_cap - 2 );
 
-            bool ok = gun->reload( player_character, ammo, gun->ammo_capacity( gun_ammo ) );
+            bool ok = ccb::domains::items::reload( *(gun),  player_character, ammo, ccb::domains::items::ammo_capacity( *(gun),  gun_ammo ) );
             THEN( "reloading is successful" ) {
                 REQUIRE( ok == true );
 
                 AND_THEN( "the current ammo is updated" ) {
                     REQUIRE( gun->ammo_current() == ammo_id );
-                    REQUIRE( gun->has_ammo_data() );
+                    REQUIRE( ccb::domains::items::has_ammo_data( *(gun) ) );
                 }
                 AND_THEN( "the gun is filled with the correct quantity" ) {
                     REQUIRE( gun->ammo_remaining( ) == mag_cap - 2 );
@@ -433,12 +437,12 @@ TEST_CASE( "reload_revolver", "[visitable] [item] [item_location] [reload]" )
                 REQUIRE( ammo->charges == 10 );
                 REQUIRE( gun->ammo_remaining( ) == mag_cap - 2 );
 
-                bool ok = gun->reload( player_character, ammo, gun->ammo_capacity( gun_ammo ) );
+                bool ok = ccb::domains::items::reload( *(gun),  player_character, ammo, ccb::domains::items::ammo_capacity( *(gun),  gun_ammo ) );
                 THEN( "further reloading is successful" ) {
                     REQUIRE( ok );
 
                     AND_THEN( "the gun is filled to capacity" ) {
-                        REQUIRE( gun->remaining_ammo_capacity() == 0 );
+                        REQUIRE( ccb::domains::items::remaining_ammo_capacity( *(gun) ) == 0 );
                     }
                     AND_THEN( "a single correctly sized ammo stack remains in the inventory" ) {
                         std::vector<const item *> found;
@@ -457,7 +461,7 @@ TEST_CASE( "reload_revolver", "[visitable] [item] [item_location] [reload]" )
 
             AND_WHEN( "the gun is further reloaded with compatible but different ammo" ) {
                 item_location ammo = player_character.i_add( item( alt_ammo ) );
-                bool ok = gun->reload( player_character, ammo, gun->ammo_capacity( gun_ammo ) );
+                bool ok = ccb::domains::items::reload( *(gun),  player_character, ammo, ccb::domains::items::ammo_capacity( *(gun),  gun_ammo ) );
                 THEN( "further reloading should fail" ) {
                     REQUIRE_FALSE( ok );
                     REQUIRE( gun->ammo_remaining( ) == mag_cap - 2 );
@@ -466,7 +470,7 @@ TEST_CASE( "reload_revolver", "[visitable] [item] [item_location] [reload]" )
 
             AND_WHEN( "the gun is further reloaded with incompatible ammo" ) {
                 item_location ammo = player_character.i_add( item( bad_ammo ) );
-                bool ok = gun->reload( player_character, ammo, gun->ammo_capacity( gun_ammo ) );
+                bool ok = ccb::domains::items::reload( *(gun),  player_character, ammo, ccb::domains::items::ammo_capacity( *(gun),  gun_ammo ) );
                 THEN( "further reloading should fail" ) {
                     REQUIRE_FALSE( ok );
                     REQUIRE( gun->ammo_remaining( ) == mag_cap - 2 );

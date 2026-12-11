@@ -1,34 +1,37 @@
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/character/player_session_state.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include <bodypart.h>
-#include <cata_scope_helpers.h>
-#include <character_id.h>
-#include <coordinates.h>
-#include <dialogue_chatbin.h>
-#include <dialogue_helpers.h>
-#include <dialogue_win.h>
-#include <effect.h>
-#include <enums.h>
-#include <game.h>
-#include <input_enums.h>
-#include <inventory.h>
-#include <lua_platform_bindings_values.h>
-#include <lua_platform_handle.h>
-#include <lua_platform_hooks.h>
-#include <lua_platform_npcs.h>
-#include <lua_platform_runtime.h>
-#include <map_helpers.h>
-#include <monster.h>
-#include <npc.h>
-#include <npc_lifetime.h>
-#include <npc_opinion.h>
-#include <pimpl.h>
-#include <point.h>
-#include <rng.h>
-#include <talker_character.h>
-#include <talker_npc.h>
-#include <talker_topic.h>
-#include <units.h>
+#include "domains/systems/debug.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/dialogue/dialogue_chatbin.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "legacy_frontends/menus/dialogue_win.h"
+#include "domains/character/effect.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "legacy_frontends/game.h"
+#include "domains/systems/input_enums.h"
+#include "domains/items/inventory.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_hooks.h"
+#include "scripting/lua_platform/lua_platform_npcs.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "domains/map/map_helpers.h"
+#include "domains/creatures/monster.h"
+#include "domains/npc/npc.h"
+#include "domains/npc/npc_opinion.h"
+#include "domains/character/pimpl.h"
+#include "domains/map/point.h"
+#include "domains/systems/rng.h"
+#include "domains/dialogue/talker_character.h"
+#include "domains/dialogue/talker_npc.h"
+#include "domains/dialogue/talker_topic.h"
+#include "domains/systems/units.h"
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -43,36 +46,33 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "computer.h"
-#include "condition.h"
-#include "debug.h"
-#include "dialogue.h"
-#include "faction.h"
-#include "flexbuffer_json.h"
+#include "domains/computer/computer.h"
+#include "domains/dialogue/condition.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/npc/faction.h"
 #include "item.h"
-#include "item_location.h"
-#include "json_loader.h"
-#include "lua_platform_dialogue.h"
-#include "lua_platform_runtime_internal.h"
-#include "lua_platform_sol.h"
+#include "domains/items/item_location.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_dialogue.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 #include "lua_platform_test_support.h"
-#include "map.h"
-#include "math_parser_diag_value.h"
-#include "mission.h"
-#include "mtype.h"
-#include "npctalk.h"
-#include "player_helpers.h"
-#include "rng_helpers.h"
-#include "talker.h"
+#include "domains/map/map.h"
+#include "domains/missions/mission.h"
+#include "domains/creatures/mtype.h"
+#include "domains/npc/npctalk.h"
+#include "domains/dialogue/talker.h"
 #include "talker_avatar.h"
-#include "talker_furniture.h"
-#include "talker_item.h"
-#include "talker_monster.h"
-#include "talker_vehicle.h"
-#include "translation.h"
-#include "type_id.h"
+#include "domains/dialogue/talker_furniture.h"
+#include "domains/dialogue/talker_item.h"
+#include "domains/dialogue/talker_monster.h"
+#include "domains/dialogue/talker_vehicle.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/type_id.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_pacified( "pacified" );
@@ -129,12 +129,12 @@ class platform_dialogue_silent_npc_talker : public talker_npc
         }
 };
 
-class platform_dialogue_reject_pet_purchase_talker : public talker_avatar
+class platform_dialogue_reject_pet_purchase_talker : public talker_character
 {
     public:
-        explicit platform_dialogue_reject_pet_purchase_talker( avatar *subject ) :
-            talker_character_const( subject ), talker_avatar_const( subject ),
-            talker_character( subject ), talker_avatar( subject ) {}
+        explicit platform_dialogue_reject_pet_purchase_talker( Character *subject ) :
+            talker_character_const( subject ),
+            talker_character( subject ) {}
 
         bool buy_monster( talker &seller, const mtype_id &, int, int, bool,
                           const translation & ) override {
@@ -154,8 +154,10 @@ TEST_CASE( "lua_platform_exact_creature_subtypes_fail_closed", "[lua][platform]"
 {
     const cata::lua_platform::game_handle_runtime_owner_ptr owner =
         cata::lua_platform::make_game_handle_runtime_owner();
+    owner->set_world_runtime( &g->runtime() );
     const cata::lua_platform::game_handle_runtime runtime( owner, 6 );
     monster value;
+    value.bind_world( &g->runtime() );
     value.set_hp( 1 );
     const cata::lua_platform::game_handle handle =
         cata::lua_platform::game_handle::from_creature(
@@ -186,8 +188,10 @@ TEST_CASE( "lua_platform_npc_and_avatar_handles_require_exact_subtypes", "[lua][
 {
     const cata::lua_platform::game_handle_runtime_owner_ptr owner =
         cata::lua_platform::make_game_handle_runtime_owner();
+    owner->set_world_runtime( &g->runtime() );
     const cata::lua_platform::game_handle_runtime runtime( owner, 47 );
     monster value;
+    value.bind_world( &g->runtime() );
     value.set_hp( 1 );
 
     const cata::lua_platform::game_handle npc_labeled_monster =
@@ -213,10 +217,12 @@ TEST_CASE( "lua_platform_npc_identity_generation_rejects_id_replacement",
 {
     const cata::lua_platform::game_handle_runtime_owner_ptr owner =
         cata::lua_platform::make_game_handle_runtime_owner();
+    owner->set_world_runtime( &g->runtime() );
     const cata::lua_platform::game_handle_runtime runtime( owner, 48 );
     npc original;
+    original.bind_world( &g->runtime() );
     original.normalize();
-    original.setID( character_id( 1201 ), true );
+    ccb::domains::character::setID( original,  character_id( 1201 ), true );
     const cata::lua_platform::game_handle original_handle =
         cata::lua_platform::game_handle::from_creature(
             original, { "npc", 1201, 0, 0, 0, {} }, runtime, 6 );
@@ -226,7 +232,7 @@ TEST_CASE( "lua_platform_npc_identity_generation_rejects_id_replacement",
                  original_handle, runtime, 6, error ) == &original );
     CHECK_FALSE( error );
 
-    original.setID( character_id( 1202 ), true );
+    ccb::domains::character::setID( original,  character_id( 1202 ), true );
     CHECK( cata::lua_platform::resolve_exact_npc(
                original_handle, runtime, 6, error ) == nullptr );
     REQUIRE( error );
@@ -238,17 +244,20 @@ TEST_CASE( "lua_platform_npc_identity_generation_rejects_same_id_replacement",
 {
     const cata::lua_platform::game_handle_runtime_owner_ptr owner =
         cata::lua_platform::make_game_handle_runtime_owner();
+    owner->set_world_runtime( &g->runtime() );
     const cata::lua_platform::game_handle_runtime runtime( owner, 49 );
     npc original;
+    original.bind_world( &g->runtime() );
     original.normalize();
-    original.setID( character_id( 1203 ), true );
+    ccb::domains::character::setID( original,  character_id( 1203 ), true );
     const cata::lua_platform::game_handle original_handle =
         cata::lua_platform::game_handle::from_creature(
             original, { "npc", 1203, 0, 0, 0, {} }, runtime, 7 );
 
     npc replacement;
+    replacement.bind_world( &g->runtime() );
     replacement.normalize();
-    replacement.setID( character_id( 1203 ), true );
+    ccb::domains::character::setID( replacement,  character_id( 1203 ), true );
     const cata::lua_platform::game_handle replacement_handle =
         cata::lua_platform::game_handle::from_creature(
             replacement, { "npc", 1203, 0, 0, 0, {} }, runtime, 7 );
@@ -268,16 +277,18 @@ TEST_CASE( "lua_platform_npc_unload_reload_and_death_fail_closed",
 {
     const cata::lua_platform::game_handle_runtime_owner_ptr owner =
         cata::lua_platform::make_game_handle_runtime_owner();
+    owner->set_world_runtime( &g->runtime() );
     const cata::lua_platform::game_handle_runtime runtime( owner, 50 );
     npc value;
+    value.bind_world( &g->runtime() );
     value.normalize();
-    value.setID( character_id( 1204 ), true );
+    ccb::domains::character::setID( value,  character_id( 1204 ), true );
     cata::lua_platform::register_npc_handle_identity( value );
     const cata::lua_platform::game_handle before_unload =
         cata::lua_platform::game_handle::from_creature(
             value, { "npc", 1204, 0, 0, 0, {} }, runtime, 8 );
 
-    const npc_lifetime native_before = g->npc_lifetimes().acquire( value );
+    const auto native_before = g->npc_lifetimes().acquire( value );
     value.on_unload();
     CHECK_FALSE( native_before.resolve( g->npc_lifetimes() ) );
     std::optional<cata::lua_platform::game_handle_error> error;
@@ -306,16 +317,17 @@ TEST_CASE( "lua_platform_npc_unload_reload_and_death_fail_closed",
 TEST_CASE( "lua_platform_npc_handles_share_the_native_world_lifetime",
            "[lua][platform][npc][npc_lifetime]" )
 {
-    const cata::lua_platform::game_handle_runtime_owner_ptr owner =
-        cata::lua_platform::make_game_handle_runtime_owner();
+    const auto owner = cata::lua_platform::make_game_handle_runtime_owner();
+    owner->set_world_runtime( &g->runtime() );
     const cata::lua_platform::game_handle_runtime runtime( owner, 51 );
     npc value;
+    value.bind_world( &g->runtime() );
     value.normalize();
-    value.setID( character_id( 12100 ), true );
-    npc_lifetime_registry &world = g->npc_lifetimes();
-    const npc_lifetime native_before = world.acquire( value );
-    const cata::lua_platform::game_handle lua_before = cata::lua_platform::game_handle::from_creature(
-                value, { "npc", 12100, 0, 0, 0, {} }, runtime, 9 );
+    ccb::domains::character::setID( value,  character_id( 12100 ), true );
+    auto &world = g->npc_lifetimes();
+    const auto native_before = world.acquire( value );
+    const auto lua_before = cata::lua_platform::game_handle::from_creature(
+                                value, { "npc", 12100, 0, 0, 0, {} }, runtime, 9 );
     REQUIRE( native_before.resolve( world ) == &value );
     std::optional<cata::lua_platform::game_handle_error> error;
     REQUIRE( cata::lua_platform::resolve_exact_npc( lua_before, runtime, 9, error ) == &value );
@@ -323,9 +335,9 @@ TEST_CASE( "lua_platform_npc_handles_share_the_native_world_lifetime",
     // Keep the Lua runtime and native object alive, as with an in-place load.
     // World ownership alone must invalidate the earlier incarnation.
     world.reset();
-    const npc_lifetime native_after = world.acquire( value );
-    const cata::lua_platform::game_handle lua_after = cata::lua_platform::game_handle::from_creature(
-                value, { "npc", 12100, 0, 0, 0, {} }, runtime, 9 );
+    const auto native_after = world.acquire( value );
+    const auto lua_after = cata::lua_platform::game_handle::from_creature(
+                               value, { "npc", 12100, 0, 0, 0, {} }, runtime, 9 );
     CHECK_FALSE( native_before.resolve( world ) );
     CHECK_FALSE( cata::lua_platform::resolve_exact_npc( lua_before, runtime, 9, error ) );
     REQUIRE( error );
@@ -342,14 +354,17 @@ TEST_CASE( "lua_platform_npc_handles_reject_stale_owner_world_and_runtime",
 {
     const cata::lua_platform::game_handle_runtime_owner_ptr owner =
         cata::lua_platform::make_game_handle_runtime_owner();
+    owner->set_world_runtime( &g->runtime() );
     const cata::lua_platform::game_handle_runtime_owner_ptr other_owner =
         cata::lua_platform::make_game_handle_runtime_owner();
+    other_owner->set_world_runtime( &g->runtime() );
     const cata::lua_platform::game_handle_runtime runtime( owner, 51 );
     const cata::lua_platform::game_handle_runtime other_runtime( other_owner, 51 );
     const cata::lua_platform::game_handle_runtime newer_runtime( owner, 52 );
     npc value;
+    value.bind_world( &g->runtime() );
     value.normalize();
-    value.setID( character_id( 1205 ), true );
+    ccb::domains::character::setID( value,  character_id( 1205 ), true );
     const cata::lua_platform::game_handle handle =
         cata::lua_platform::game_handle::from_creature(
             value, { "npc", 1205, 0, 0, 0, {} }, runtime, 9 );
@@ -374,6 +389,7 @@ TEST_CASE( "lua_platform_npc_write_gate_precedes_exact_resolution",
 {
     const cata::lua_platform::game_handle_runtime_owner_ptr owner =
         cata::lua_platform::make_game_handle_runtime_owner();
+    owner->set_world_runtime( &g->runtime() );
     const cata::lua_platform::game_handle_runtime runtime( owner, 53 );
     const auto current_runtime = [&]() {
         return runtime;
@@ -382,11 +398,13 @@ TEST_CASE( "lua_platform_npc_write_gate_precedes_exact_resolution",
         return std::size_t( 10 );
     };
     npc target;
+    target.bind_world( &g->runtime() );
     target.normalize();
-    target.setID( character_id( 1206 ), true );
+    ccb::domains::character::setID( target,  character_id( 1206 ), true );
     avatar explicit_owner;
+    explicit_owner.bind_world( &g->runtime() );
     explicit_owner.normalize();
-    explicit_owner.setID( character_id( 1207 ), true );
+    ccb::domains::character::setID( explicit_owner,  character_id( 1207 ), true );
     const cata::lua_platform::game_handle target_handle =
         cata::lua_platform::game_handle::from_creature(
             target, { "npc", 1206, 0, 0, 0, {} }, runtime, 10 );
@@ -427,7 +445,7 @@ TEST_CASE( "lua_platform_open_dialogue_reports_synchronous_native_outcomes",
 
     const sol::table not_started =
         cata::lua_platform::detail::make_npc_dialogue_result(
-            state, avatar_talk_to_result::not_started );
+            state, static_cast<int>( avatar_talk_to_result::not_started ) );
     REQUIRE( not_started["ok"].get<bool>() );
     const sol::table not_started_value =
         not_started["value"].get<sol::table>();
@@ -437,30 +455,33 @@ TEST_CASE( "lua_platform_open_dialogue_reports_synchronous_native_outcomes",
     CHECK_FALSE( not_started_value["session"].valid() );
 
     avatar speaker;
+    speaker.bind_world( &g->runtime() );
     speaker.normalize();
-    speaker.setID( character_id( 1273 ), true );
+    ccb::domains::character::setID( speaker,  character_id( 1273 ), true );
     npc refusing_npc;
+    refusing_npc.bind_world( &g->runtime() );
     refusing_npc.normalize();
-    refusing_npc.setID( character_id( 1274 ), true );
+    ccb::domains::character::setID( refusing_npc,  character_id( 1274 ), true );
     refusing_npc.set_attitude( NPCATT_KILL );
-    const avatar_talk_to_result rejected_native = speaker.talk_to(
-                get_talker_for( refusing_npc ), false, false, false,
+    const avatar_talk_to_result rejected_native = ccb::domains::character::talk_to(
+                speaker, get_talker_for( refusing_npc ), false, false, false,
                 "TALK_EXPLICIT_TEST", std::string(), false );
     REQUIRE( rejected_native == avatar_talk_to_result::rejected );
     const sol::table rejected =
         cata::lua_platform::detail::make_npc_dialogue_result(
-            state, rejected_native );
+            state, static_cast<int>( rejected_native ) );
     const sol::table rejected_value =
         rejected["value"].get<sol::table>();
     CHECK( rejected_value["status"].get<std::string>() == "rejected" );
     CHECK_FALSE( rejected_value["started"].get<bool>() );
     CHECK_FALSE( rejected_value["completed"].get<bool>() );
 
-    CHECK( speaker.talk_to( std::unique_ptr<talker>() ) ==
+    CHECK( ccb::domains::character::talk_to( speaker, std::unique_ptr<talker>() ) ==
            avatar_talk_to_result::not_started );
 
     const cata::lua_platform::game_handle_runtime_owner_ptr owner =
         cata::lua_platform::make_game_handle_runtime_owner();
+    owner->set_world_runtime( &g->runtime() );
     const cata::lua_platform::game_handle_runtime runtime( owner, 73 );
     dialogue conversation(
         std::make_unique<talker_topic>(), std::make_unique<talker_topic>() );
@@ -473,7 +494,7 @@ TEST_CASE( "lua_platform_open_dialogue_reports_synchronous_native_outcomes",
 
     const sol::table completed =
         cata::lua_platform::detail::make_npc_dialogue_result(
-            state, avatar_talk_to_result::completed );
+            state, static_cast<int>( avatar_talk_to_result::completed ) );
     REQUIRE( completed["ok"].get<bool>() );
     const sol::table completed_value =
         completed["value"].get<sol::table>();
@@ -534,7 +555,7 @@ TEST_CASE( "lua_platform_open_dialogue_scopes_platform_topics_to_calling_runtime
     sol::table owner_ccb = owner_lua.create_table();
     const std::shared_ptr<cata::lua_platform::runtime> owner_runtime =
         cata::lua_platform::make_runtime(
-            "dialogue_topic_owner", 81, owner_lua );
+            "dialogue_topic_owner", 81, owner_lua, {}, &g->runtime() );
     on_out_of_scope runtime_cleanup( []() {
         cata::lua_platform::clear_active_runtimes();
     } );
@@ -619,7 +640,7 @@ TEST_CASE( "lua_platform_open_dialogue_scopes_platform_topics_to_calling_runtime
     sol::state foreign_lua;
     const std::shared_ptr<cata::lua_platform::runtime> foreign_runtime =
         cata::lua_platform::make_runtime(
-            "dialogue_topic_foreign", 81, foreign_lua );
+            "dialogue_topic_foreign", 81, foreign_lua, {}, &g->runtime() );
     on_out_of_scope foreign_runtime_cleanup( []() {
         cata::lua_platform::clear_active_runtimes();
     } );
@@ -743,7 +764,7 @@ TEST_CASE( "lua_platform_dialogue_deferred_translation_and_text_condition_timing
     } );
     sol::table ccb = lua.create_table();
     const std::shared_ptr<cata::lua_platform::runtime> owner_runtime =
-        cata::lua_platform::make_runtime( "dialogue_translation", 145, lua );
+        cata::lua_platform::make_runtime( "dialogue_translation", 145, lua, {}, &g->runtime() );
     cata::lua_platform::install_runtime_api( owner_runtime, lua, ccb );
     lua["ccb"] = ccb;
     const sol::protected_function_result condition_setup = lua.safe_script( R"(
@@ -794,13 +815,15 @@ TEST_CASE( "lua_platform_dialogue_deferred_translation_and_text_condition_timing
     REQUIRE( composed_registration.valid() );
 
     cata::lua_platform::set_active_runtimes( { owner_runtime } );
-    cata::lua_platform::runtime_world_ready( true );
+    cata::lua_platform::runtime_world_ready( true, &g->runtime() );
     npc speaker;
+    speaker.bind_world( &g->runtime() );
     speaker.normalize();
-    speaker.setID( character_id( 1572 ), true );
+    ccb::domains::character::setID( speaker,  character_id( 1572 ), true );
     npc interlocutor;
+    interlocutor.bind_world( &g->runtime() );
     interlocutor.normalize();
-    interlocutor.setID( character_id( 1573 ), true );
+    ccb::domains::character::setID( interlocutor,  character_id( 1573 ), true );
     dialogue conversation(
         get_talker_for( speaker ), get_talker_for( interlocutor ) );
     const cata::lua_platform::game_handle_runtime runtime_identity =
@@ -838,26 +861,26 @@ TEST_CASE( "lua_platform_dialogue_deferred_translation_and_text_condition_timing
     CHECK( conversation.responses[1].falsetext == native_false_response.falsetext );
     CHECK( lua["dialogue_text_condition_calls"].get<int>() == 0 );
     lua["dialogue_text_condition_result"] = true;
-    const talk_data true_option = conversation.responses[1].create_option_line(
-                                      conversation, input_event() );
+    const dialogue_option_line true_option = conversation.responses[1].create_option_line(
+                                      conversation, "" );
     CHECK( true_option.text == "Keep this response." );
     CHECK( lua["dialogue_text_condition_calls"].get<int>() == 1 );
     lua["dialogue_text_condition_result"] = false;
-    const talk_data false_option = conversation.responses[1].create_option_line(
-                                       conversation, input_event() );
+    const dialogue_option_line false_option = conversation.responses[1].create_option_line(
+                                       conversation, "" );
     CHECK( false_option.text == false_response_text );
     CHECK( lua["dialogue_text_condition_calls"].get<int>() == 2 );
     lua["dialogue_text_condition_invalid"] = true;
     REQUIRE_FALSE( debug_has_error_been_observed() );
-    const talk_data failed_condition_option = conversation.responses[1].create_option_line(
-                conversation, input_event() );
+    const dialogue_option_line failed_condition_option = conversation.responses[1].create_option_line(
+                conversation, "" );
     CHECK( debug_has_error_been_observed() );
     debug_reset_error_observed();
     CHECK( failed_condition_option.text == false_response_text );
     CHECK( lua["dialogue_text_condition_calls"].get<int>() == 3 );
     cata::lua_platform::set_active_runtimes( {} );
-    const talk_data stale_session_option = conversation.responses[1].create_option_line(
-            conversation, input_event() );
+    const dialogue_option_line stale_session_option = conversation.responses[1].create_option_line(
+            conversation, "" );
     CHECK( stale_session_option.text == false_response_text );
     CHECK( lua["dialogue_text_condition_calls"].get<int>() == 3 );
 
@@ -907,7 +930,7 @@ TEST_CASE( "lua_platform_open_dialogue_rejects_stale_participants_and_generation
 
     SECTION( "NPC native identity" ) {
         platform_npc_dialogue_fixture fixture;
-        fixture.target.setID( character_id( 1275 ), true );
+        ccb::domains::character::setID( fixture.target,  character_id( 1275 ), true );
         const sol::protected_function_result result = fixture.open_dialogue()(
                     fixture.target_handle, fixture.speaker_handle, topic );
         REQUIRE( result.valid() );
@@ -919,7 +942,7 @@ TEST_CASE( "lua_platform_open_dialogue_rejects_stale_participants_and_generation
 
     SECTION( "avatar native identity" ) {
         platform_npc_dialogue_fixture fixture;
-        fixture.speaker.setID( character_id( 1276 ), true );
+        ccb::domains::character::setID( fixture.speaker,  character_id( 1276 ), true );
         const sol::protected_function_result result = fixture.open_dialogue()(
                     fixture.target_handle, fixture.speaker_handle, topic );
         REQUIRE( result.valid() );
@@ -970,12 +993,14 @@ TEST_CASE( "lua_platform_dialogue_sessions_invalidate_topics_and_participants",
            "[lua][platform]" )
 {
     monster participant{ mon_zombie };
+    participant.bind_world( &g->runtime() );
     participant.set_hp( 1 );
     dialogue conversation(
         std::make_unique<talker_monster>( &participant ),
         std::make_unique<talker_topic>() );
     const cata::lua_platform::game_handle_runtime_owner_ptr runtime_owner =
         cata::lua_platform::make_game_handle_runtime_owner();
+    runtime_owner->set_world_runtime( &g->runtime() );
     const cata::lua_platform::game_handle_runtime runtime( runtime_owner, 1 );
     const std::size_t world_generation = 1;
 
@@ -1012,12 +1037,14 @@ TEST_CASE( "lua_platform_dialogue_response_callbacks_reject_stale_topics",
 {
     cata::lua_platform::dialogue::clear_response_callbacks();
     monster participant{ mon_zombie };
+    participant.bind_world( &g->runtime() );
     participant.set_hp( 1 );
     dialogue conversation(
         std::make_unique<talker_monster>( &participant ),
         std::make_unique<talker_topic>() );
     const cata::lua_platform::game_handle_runtime_owner_ptr runtime_owner =
         cata::lua_platform::make_game_handle_runtime_owner();
+    runtime_owner->set_world_runtime( &g->runtime() );
     const cata::lua_platform::game_handle_runtime runtime( runtime_owner, 1 );
     const std::size_t world_generation = 1;
     cata::lua_platform::dialogue::begin_session(
@@ -1070,24 +1097,23 @@ TEST_CASE( "lua_platform_dialogue_choices_are_owned_by_each_conversation",
         callbacks::clear_response_callbacks();
     } );
     monster participant{ mon_zombie };
+    participant.bind_world( &g->runtime() );
     participant.set_hp( 1 );
     dialogue first( std::make_unique<talker_monster>( &participant ),
                     std::make_unique<talker_topic>() );
     dialogue second( std::make_unique<talker_monster>( &participant ),
                      std::make_unique<talker_topic>() );
-    const cata::lua_platform::game_handle_runtime_owner_ptr owner =
-        cata::lua_platform::make_game_handle_runtime_owner();
+    const auto owner = cata::lua_platform::make_game_handle_runtime_owner();
+    owner->set_world_runtime( &g->runtime() );
     const cata::lua_platform::game_handle_runtime runtime( owner, 1 );
     callbacks::begin_session( first, runtime, 1 );
     callbacks::begin_session( second, runtime, 1 );
-    const cata::lua_platform::dialogue::dialogue_session_ptr first_session = callbacks::session_for(
-                first, "TALK_DONE", runtime, 1 );
-    const cata::lua_platform::dialogue::dialogue_session_ptr second_session = callbacks::session_for(
-                second, "TALK_DONE", runtime, 1 );
+    const auto first_session = callbacks::session_for( first, "TALK_DONE", runtime, 1 );
+    const auto second_session = callbacks::session_for( second, "TALK_DONE", runtime, 1 );
     auto first_payload = std::make_shared<int>( 0 );
     const std::weak_ptr<int> released_payload = first_payload;
-    const std::uint64_t first_id = callbacks::register_response_callback(
-                                       callbacks::response_callback_origin::platform,
+    const auto first_id = callbacks::register_response_callback(
+                              callbacks::response_callback_origin::platform,
     [first_payload]( dialogue &, const talk_topic & fallback, bool ) {
         ++*first_payload;
         return fallback;
@@ -1095,14 +1121,14 @@ TEST_CASE( "lua_platform_dialogue_choices_are_owned_by_each_conversation",
     first_payload.reset();
     int second_calls = 0;
     int second_actions = 0;
-    const std::uint64_t second_id = callbacks::register_response_callback(
-                                        callbacks::response_callback_origin::platform,
+    const auto second_id = callbacks::register_response_callback(
+                               callbacks::response_callback_origin::platform,
     [&]( dialogue &, const talk_topic &, bool ) {
         ++second_calls;
         return talk_topic( "SECOND_PLAYER" );
     }, second_session, "TALK_DONE" );
-    const std::uint64_t second_action = callbacks::register_response_action_callback(
-                                            callbacks::response_callback_origin::platform,
+    const auto second_action = callbacks::register_response_action_callback(
+                                   callbacks::response_callback_origin::platform,
     [&]( dialogue &, bool ) {
         ++second_actions;
     }, second_session, "TALK_DONE" );
@@ -1139,16 +1165,19 @@ TEST_CASE( "lua_platform_dialogue_response_action_registry_rejects_stale_session
 {
     cata::lua_platform::dialogue::clear_response_callbacks();
     npc speaker;
+    speaker.bind_world( &g->runtime() );
     speaker.normalize();
-    speaker.setID( character_id( 1220 ), true );
+    ccb::domains::character::setID( speaker,  character_id( 1220 ), true );
     npc interlocutor;
+    interlocutor.bind_world( &g->runtime() );
     interlocutor.normalize();
-    interlocutor.setID( character_id( 1221 ), true );
+    ccb::domains::character::setID( interlocutor,  character_id( 1221 ), true );
     dialogue conversation(
         std::make_unique<talker_npc>( &speaker ),
         std::make_unique<talker_npc>( &interlocutor ) );
     const cata::lua_platform::game_handle_runtime_owner_ptr runtime_owner =
         cata::lua_platform::make_game_handle_runtime_owner();
+    runtime_owner->set_world_runtime( &g->runtime() );
     const cata::lua_platform::game_handle_runtime runtime( runtime_owner, 1 );
     constexpr std::size_t world_generation = 1;
     cata::lua_platform::dialogue::begin_session(
@@ -1211,21 +1240,24 @@ TEST_CASE( "lua_platform_native_conversation_lifecycle_is_reusable_without_a_men
     sol::state owner_lua;
     owner_lua.open_libraries( sol::lib::base );
     sol::table ccb = owner_lua.create_table();
-    const auto runtime = cata::lua_platform::make_runtime( "dialogue_lifecycle", 303, owner_lua );
+    const auto runtime = cata::lua_platform::make_runtime( "dialogue_lifecycle", 303, owner_lua, {}, &g->runtime() );
     const on_out_of_scope cleanup( []() {
         cata::lua_platform::clear_active_runtimes();
     } );
     cata::lua_platform::install_runtime_api( runtime, owner_lua, ccb );
     owner_lua["ccb"] = ccb;
     npc first_speaker;
+    first_speaker.bind_world( &g->runtime() );
     first_speaker.normalize();
-    first_speaker.setID( character_id( 87435 ), true );
+    ccb::domains::character::setID( first_speaker,  character_id( 87435 ), true );
     npc second_speaker;
+    second_speaker.bind_world( &g->runtime() );
     second_speaker.normalize();
-    second_speaker.setID( character_id( 87436 ), true );
+    ccb::domains::character::setID( second_speaker,  character_id( 87436 ), true );
     auto provider = std::make_unique<npc>();
+    provider->bind_world( &g->runtime() );
     provider->normalize();
-    provider->setID( character_id( 87437 ), true );
+    ccb::domains::character::setID( *(provider),  character_id( 87437 ), true );
     bool remove_provider_on_enter = false;
     int entries = 0;
     int later_entries = 0;
@@ -1233,13 +1265,13 @@ TEST_CASE( "lua_platform_native_conversation_lifecycle_is_reusable_without_a_men
         ++entries;
         rng( 1, 100 );
         if( remove_provider_on_enter ) {
-            provider = nullptr;
+            provider.reset();
         }
     } );
     owner_lua.set_function( "native_later_enter", [&]() {
         ++later_entries;
     } );
-    const sol::protected_function_result setup = owner_lua.safe_script( R"(
+    const auto setup = owner_lua.safe_script( R"(
         ccb.dialogue.register_topic({
             id = "TALK_CCB_NATIVE_LIFECYCLE",
             dynamic_line = "A shared native conversation.",
@@ -1263,7 +1295,7 @@ TEST_CASE( "lua_platform_native_conversation_lifecycle_is_reusable_without_a_men
     )", sol::script_pass_on_error );
     REQUIRE( setup.valid() );
     cata::lua_platform::set_active_runtimes( { runtime } );
-    cata::lua_platform::runtime_world_ready( true );
+    cata::lua_platform::runtime_world_ready( true, &g->runtime() );
     dialogue first( get_talker_for( first_speaker ), get_talker_for( *provider ) );
     dialogue second( get_talker_for( second_speaker ), get_talker_for( *provider ) );
     REQUIRE( first.begin_conversation( false, "TALK_CCB_NATIVE_LIFECYCLE", true ) ==
@@ -1280,15 +1312,15 @@ TEST_CASE( "lua_platform_native_conversation_lifecycle_is_reusable_without_a_men
         CHECK_FALSE( second.prepare_topic() );
     }
     SECTION( "two_players_enter_choose_and_close_independently" ) {
-        const std::string before = capture_rng_state();
+        const auto before = rng_get_engine();
         REQUIRE( first.prepare_topic() );
-        CHECK( capture_rng_state() != before );
+        CHECK( rng_get_engine() != before );
         CHECK( first.get_value( "entered" ).dbl() == 1 );
-        const std::uint64_t first_revision = first.response_revision();
-        const std::string after_enter = capture_rng_state();
+        const auto first_revision = first.response_revision();
+        const auto after_enter = rng_get_engine();
         REQUIRE( first.prepare_topic() );
         CHECK( first.response_revision() == first_revision );
-        CHECK( capture_rng_state() == after_enter );
+        CHECK( rng_get_engine() == after_enter );
         CHECK( entries == 1 );
         CHECK( later_entries == 1 );
         REQUIRE( second.prepare_topic() );
@@ -1321,25 +1353,27 @@ TEST_CASE( "lua_platform_declarative_response_action_runs_before_opinion_and_on_
     owner_lua.open_libraries( sol::lib::base );
     sol::table ccb = owner_lua.create_table();
     const std::shared_ptr<cata::lua_platform::runtime> owner_runtime =
-        cata::lua_platform::make_runtime( "dialogue_action_stage", 83, owner_lua );
+        cata::lua_platform::make_runtime( "dialogue_action_stage", 83, owner_lua, {}, &g->runtime() );
     on_out_of_scope cleanup( []() {
         cata::lua_platform::clear_active_runtimes();
     } );
     cata::lua_platform::install_runtime_api( owner_runtime, owner_lua, ccb );
 
     npc speaker;
+    speaker.bind_world( &g->runtime() );
     speaker.normalize();
-    speaker.setID( character_id( 1222 ), true );
+    ccb::domains::character::setID( speaker,  character_id( 1222 ), true );
     npc interlocutor;
+    interlocutor.bind_world( &g->runtime() );
     interlocutor.normalize();
-    interlocutor.setID( character_id( 1223 ), true );
-    interlocutor.opinion_of( speaker.getID() ).anger = interlocutor.hostile_anger_level(
-                speaker.getID() ) - 1;
+    ccb::domains::character::setID( interlocutor,  character_id( 1223 ), true );
+    interlocutor.opinion_of( speaker.getID() ).anger =
+        interlocutor.hostile_anger_level( speaker.getID() ) - 1;
     CHECK_FALSE( interlocutor.turned_hostile( speaker.getID() ) );
-    owner_lua.set_function( "native_interlocutor_trust", [&interlocutor, &speaker]() {
+    owner_lua.set_function( "native_interlocutor_trust", [&speaker, &interlocutor]() {
         return interlocutor.opinion_of( speaker.getID() ).trust;
     } );
-    owner_lua.set_function( "native_interlocutor_hostile", [&interlocutor, &speaker]() {
+    owner_lua.set_function( "native_interlocutor_hostile", [&speaker, &interlocutor]() {
         return interlocutor.turned_hostile( speaker.getID() );
     } );
     owner_lua.script( R"(
@@ -1405,7 +1439,7 @@ TEST_CASE( "lua_platform_declarative_response_action_runs_before_opinion_and_on_
     REQUIRE( registered.valid() );
 
     cata::lua_platform::set_active_runtimes( { owner_runtime } );
-    cata::lua_platform::runtime_world_ready( true );
+    cata::lua_platform::runtime_world_ready( true, &g->runtime() );
     dialogue conversation(
         std::make_unique<talker_npc>( &speaker ),
         std::make_unique<talker_npc>( &interlocutor ) );
@@ -1495,22 +1529,26 @@ TEST_CASE( "lua_platform_dialogue_item_grant_matches_native_talk_effect",
 
     map &here = get_map();
     avatar native_speaker;
+    native_speaker.bind_world( &g->runtime() );
     native_speaker.normalize();
-    native_speaker.setID( character_id( 1550 ), true );
+    ccb::domains::character::setID( native_speaker,  character_id( 1550 ), true );
     native_speaker.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );
     avatar platform_speaker;
+    platform_speaker.bind_world( &g->runtime() );
     platform_speaker.normalize();
-    platform_speaker.setID( character_id( 1551 ), true );
+    ccb::domains::character::setID( platform_speaker,  character_id( 1551 ), true );
     platform_speaker.setpos( here, tripoint_bub_ms( 65, 60, 0 ) );
     REQUIRE( native_speaker.wear_item( item( itype_debug_backpack ), false ).has_value() );
     REQUIRE( platform_speaker.wear_item( item( itype_debug_backpack ), false ).has_value() );
     npc native_interlocutor;
+    native_interlocutor.bind_world( &g->runtime() );
     native_interlocutor.normalize();
-    native_interlocutor.setID( character_id( 1552 ), true );
+    ccb::domains::character::setID( native_interlocutor,  character_id( 1552 ), true );
     native_interlocutor.spawn_at_precise( here.get_abs( tripoint_bub_ms( 61, 60, 0 ) ) );
     npc platform_interlocutor;
+    platform_interlocutor.bind_world( &g->runtime() );
     platform_interlocutor.normalize();
-    platform_interlocutor.setID( character_id( 1553 ), true );
+    ccb::domains::character::setID( platform_interlocutor,  character_id( 1553 ), true );
     platform_interlocutor.spawn_at_precise( here.get_abs( tripoint_bub_ms( 66, 60, 0 ) ) );
     cata::lua_platform::register_npc_handle_identity( native_interlocutor );
     cata::lua_platform::register_npc_handle_identity( platform_interlocutor );
@@ -1541,7 +1579,7 @@ TEST_CASE( "lua_platform_dialogue_item_grant_matches_native_talk_effect",
     sol::state owner_lua;
     sol::table ccb = owner_lua.create_table();
     const std::shared_ptr<cata::lua_platform::runtime> owner_runtime =
-        cata::lua_platform::make_runtime( "dialogue_item_grant", 92, owner_lua );
+        cata::lua_platform::make_runtime( "dialogue_item_grant", 92, owner_lua, {}, &g->runtime() );
     on_out_of_scope runtime_cleanup( []() {
         cata::lua_platform::clear_active_runtimes();
     } );
@@ -1576,7 +1614,7 @@ TEST_CASE( "lua_platform_dialogue_item_grant_matches_native_talk_effect",
     REQUIRE( registration.valid() );
 
     cata::lua_platform::set_active_runtimes( { owner_runtime } );
-    cata::lua_platform::runtime_world_ready( true );
+    cata::lua_platform::runtime_world_ready( true, &g->runtime() );
     const cata::lua_platform::game_handle_runtime runtime_identity =
         cata::lua_platform::detail::runtime_handle_identity( owner_runtime );
     const std::size_t world_generation =
@@ -1630,20 +1668,24 @@ TEST_CASE( "lua_platform_dialogue_purchase_pet_matches_native_talk_effect",
 
     map &here = get_map();
     avatar native_buyer;
+    native_buyer.bind_world( &g->runtime() );
     native_buyer.normalize();
-    native_buyer.setID( character_id( 1570 ), true );
+    ccb::domains::character::setID( native_buyer,  character_id( 1570 ), true );
     native_buyer.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );
     npc native_seller;
+    native_seller.bind_world( &g->runtime() );
     native_seller.normalize();
-    native_seller.setID( character_id( 1571 ), true );
+    ccb::domains::character::setID( native_seller,  character_id( 1571 ), true );
     native_seller.spawn_at_precise( here.get_abs( tripoint_bub_ms( 61, 60, 0 ) ) );
     avatar platform_buyer;
+    platform_buyer.bind_world( &g->runtime() );
     platform_buyer.normalize();
-    platform_buyer.setID( character_id( 1572 ), true );
+    ccb::domains::character::setID( platform_buyer,  character_id( 1572 ), true );
     platform_buyer.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );
     npc platform_seller;
+    platform_seller.bind_world( &g->runtime() );
     platform_seller.normalize();
-    platform_seller.setID( character_id( 1573 ), true );
+    ccb::domains::character::setID( platform_seller,  character_id( 1573 ), true );
     platform_seller.spawn_at_precise( here.get_abs( tripoint_bub_ms( 61, 60, 0 ) ) );
     cata::lua_platform::register_npc_handle_identity( platform_seller );
     on_out_of_scope retire_platform_seller( [&]() {
@@ -1654,8 +1696,8 @@ TEST_CASE( "lua_platform_dialogue_purchase_pet_matches_native_talk_effect",
     REQUIRE( effect_pet.is_valid() );
     REQUIRE( effect_pacified.is_valid() );
     REQUIRE( effect_sold_pet.is_valid() );
-    native_seller.op_of_u.owed = 5000;
-    platform_seller.op_of_u.owed = 5000;
+    native_seller.opinion_of( native_buyer.getID() ).owed = 5000;
+    platform_seller.opinion_of( platform_buyer.getID() ).owed = 5000;
 
     dialogue native_conversation(
         get_talker_for( native_buyer ), get_talker_for( native_seller ) );
@@ -1693,7 +1735,7 @@ TEST_CASE( "lua_platform_dialogue_purchase_pet_matches_native_talk_effect",
     CHECK( native_pets.front()->has_effect( effect_pacified ) );
     CHECK( native_pets.front()->get_effect( effect_pacified ).is_permanent() );
     CHECK( native_pets.front()->unique_name.empty() );
-    CHECK( native_seller.op_of_u.owed == 0 );
+    CHECK( native_seller.opinion_of( native_buyer.getID() ).owed == 0 );
     CHECK( native_seller.has_effect( effect_sold_pet ) );
     CHECK( native_seller.get_effect_dur( effect_sold_pet ) == 24_hours );
     CHECK_FALSE( native_can_buy( native_conversation ) );
@@ -1702,7 +1744,7 @@ TEST_CASE( "lua_platform_dialogue_purchase_pet_matches_native_talk_effect",
     sol::state owner_lua;
     sol::table ccb = owner_lua.create_table();
     const std::shared_ptr<cata::lua_platform::runtime> owner_runtime =
-        cata::lua_platform::make_runtime( "dialogue_pet_purchase", 93, owner_lua );
+        cata::lua_platform::make_runtime( "dialogue_pet_purchase", 93, owner_lua, {}, &g->runtime() );
     on_out_of_scope runtime_cleanup( []() {
         cata::lua_platform::clear_active_runtimes();
     } );
@@ -1741,7 +1783,7 @@ TEST_CASE( "lua_platform_dialogue_purchase_pet_matches_native_talk_effect",
     REQUIRE( registration.valid() );
 
     cata::lua_platform::set_active_runtimes( { owner_runtime } );
-    cata::lua_platform::runtime_world_ready( true );
+    cata::lua_platform::runtime_world_ready( true, &g->runtime() );
     const cata::lua_platform::game_handle_runtime runtime_identity =
         cata::lua_platform::detail::runtime_handle_identity( owner_runtime );
     const std::size_t world_generation =
@@ -1762,7 +1804,7 @@ TEST_CASE( "lua_platform_dialogue_purchase_pet_matches_native_talk_effect",
     platform_conversation.responses.front().success.apply( platform_conversation );
     REQUIRE( owner_lua["purchase_result"].valid() );
     CHECK( owner_lua["purchase_result"].get<bool>() );
-    CHECK( platform_seller.op_of_u.owed == 0 );
+    CHECK( platform_seller.opinion_of( platform_buyer.getID() ).owed == 0 );
     CHECK( platform_seller.has_effect( effect_sold_pet ) );
     CHECK( platform_seller.get_effect_dur( effect_sold_pet ) == 24_hours );
 
@@ -1795,12 +1837,14 @@ TEST_CASE( "lua_platform_dialogue_pet_purchase_false_result_keeps_native_effect_
     } );
     map &here = get_map();
     avatar buyer;
+    buyer.bind_world( &g->runtime() );
     buyer.normalize();
-    buyer.setID( character_id( 1574 ), true );
+    ccb::domains::character::setID( buyer,  character_id( 1574 ), true );
     buyer.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );
     npc seller;
+    seller.bind_world( &g->runtime() );
     seller.normalize();
-    seller.setID( character_id( 1575 ), true );
+    ccb::domains::character::setID( seller,  character_id( 1575 ), true );
     seller.spawn_at_precise( here.get_abs( tripoint_bub_ms( 61, 60, 0 ) ) );
 
     auto rejecting_buyer = std::make_unique<platform_dialogue_reject_pet_purchase_talker>(
@@ -1847,9 +1891,11 @@ TEST_CASE( "lua_platform_dialogue_pet_purchase_keeps_partial_placement_success",
     }
     here.ter_set( only_open, ter_t_floor );
     avatar buyer;
+    buyer.bind_world( &g->runtime() );
     buyer.normalize();
     buyer.setpos( here, center );
     npc seller;
+    seller.bind_world( &g->runtime() );
     seller.normalize();
     talker_avatar native_buyer( &buyer );
     talker_npc native_seller( &seller );
@@ -1881,12 +1927,14 @@ TEST_CASE( "lua_platform_dialogue_effect_condition_uses_native_reason_body_part"
     } );
     map &here = get_map();
     avatar buyer;
+    buyer.bind_world( &g->runtime() );
     buyer.normalize();
-    buyer.setID( character_id( 1576 ), true );
+    ccb::domains::character::setID( buyer,  character_id( 1576 ), true );
     buyer.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );
     npc seller;
+    seller.bind_world( &g->runtime() );
     seller.normalize();
-    seller.setID( character_id( 1577 ), true );
+    ccb::domains::character::setID( seller,  character_id( 1577 ), true );
     seller.spawn_at_precise( here.get_abs( tripoint_bub_ms( 61, 60, 0 ) ) );
     seller.add_effect( effect_bleed, 10_turns,
                        bodypart_id( "arm_l" ), false, 1 );
@@ -1897,12 +1945,12 @@ TEST_CASE( "lua_platform_dialogue_effect_condition_uses_native_reason_body_part"
 
     sol::state lua;
     const std::shared_ptr<cata::lua_platform::runtime> owner_runtime =
-        cata::lua_platform::make_runtime( "dialogue_effect_condition", 94, lua );
+        cata::lua_platform::make_runtime( "dialogue_effect_condition", 94, lua, {}, &g->runtime() );
     on_out_of_scope runtime_cleanup( []() {
         cata::lua_platform::clear_active_runtimes();
     } );
     cata::lua_platform::set_active_runtimes( { owner_runtime } );
-    cata::lua_platform::runtime_world_ready( true );
+    cata::lua_platform::runtime_world_ready( true, &g->runtime() );
     const cata::lua_platform::game_handle_runtime runtime_identity =
         cata::lua_platform::detail::runtime_handle_identity( owner_runtime );
     const std::size_t world_generation =
@@ -1959,7 +2007,7 @@ TEST_CASE( "lua_platform_dialogue_kind_conditions_match_native_context_identitie
     lua.open_libraries( sol::lib::base );
     sol::table ccb = lua.create_table();
     const std::shared_ptr<cata::lua_platform::runtime> runtime_owner =
-        cata::lua_platform::make_runtime( "dialogue_kind_conditions", 95, lua );
+        cata::lua_platform::make_runtime( "dialogue_kind_conditions", 95, lua, {}, &g->runtime() );
     on_out_of_scope cleanup( []() {
         cata::lua_platform::clear_active_runtimes();
         cata::lua_platform::dialogue::retire_all_sessions();
@@ -1968,7 +2016,7 @@ TEST_CASE( "lua_platform_dialogue_kind_conditions_match_native_context_identitie
     cata::lua_platform::install_runtime_api( runtime_owner, lua, ccb );
     lua["ccb"] = ccb;
     cata::lua_platform::set_active_runtimes( { runtime_owner } );
-    cata::lua_platform::runtime_world_ready( true );
+    cata::lua_platform::runtime_world_ready( true, &g->runtime() );
     const cata::lua_platform::game_handle_runtime runtime =
         cata::lua_platform::detail::runtime_handle_identity( runtime_owner );
     const std::size_t world_generation =
@@ -2010,20 +2058,24 @@ TEST_CASE( "lua_platform_dialogue_kind_conditions_match_native_context_identitie
 
     map &here = get_map();
     avatar speaker;
+    speaker.bind_world( &g->runtime() );
     speaker.normalize();
-    speaker.setID( character_id( 1580 ), true );
+    ccb::domains::character::setID( speaker,  character_id( 1580 ), true );
     speaker.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );
     npc interlocutor;
+    interlocutor.bind_world( &g->runtime() );
     interlocutor.normalize();
-    interlocutor.setID( character_id( 1581 ), true );
+    ccb::domains::character::setID( interlocutor,  character_id( 1581 ), true );
     interlocutor.spawn_at_precise( here.get_abs( tripoint_bub_ms( 61, 60, 0 ) ) );
     monster creature( mon_zombie );
+    creature.bind_world( &g->runtime() );
     creature.set_hp( 1 );
     avatar item_owner;
+    item_owner.bind_world( &g->runtime() );
     item_owner.normalize();
-    item_owner.setID( character_id( 1582 ), true );
+    ccb::domains::character::setID( item_owner,  character_id( 1582 ), true );
     item_owner.setpos( here, tripoint_bub_ms( 62, 60, 0 ) );
-    item &native_item = item_owner.inv->add_item(
+    item &native_item = item_owner.inventory_state().inv->add_item(
                             item( itype_rock, calendar::turn_zero ),
                             false, false, false );
     item_location native_item_location( item_owner, &native_item );
@@ -2193,12 +2245,12 @@ TEST_CASE( "lua_platform_dialogue_pet_purchase_requires_interlocutor",
     } );
     sol::state lua;
     const std::shared_ptr<cata::lua_platform::runtime> owner_runtime =
-        cata::lua_platform::make_runtime( "dialogue_pet_purchase_no_beta", 95, lua );
+        cata::lua_platform::make_runtime( "dialogue_pet_purchase_no_beta", 95, lua, {}, &g->runtime() );
     on_out_of_scope runtime_cleanup( []() {
         cata::lua_platform::clear_active_runtimes();
     } );
     cata::lua_platform::set_active_runtimes( { owner_runtime } );
-    cata::lua_platform::runtime_world_ready( true );
+    cata::lua_platform::runtime_world_ready( true, &g->runtime() );
     const cata::lua_platform::game_handle_runtime runtime_identity =
         cata::lua_platform::detail::runtime_handle_identity( owner_runtime );
     const std::size_t world_generation =
@@ -2229,25 +2281,29 @@ TEST_CASE( "lua_platform_dialogue_clear_mission_matches_native_talk_effect",
            "[lua][platform][dialogue][missions][semantic]" )
 {
     cata::lua_platform::clear_active_runtimes();
-    mission::clear_all();
+    get_missions().clear_all();
     struct mission_cleanup {
         ~mission_cleanup() {
-            mission::clear_all();
+            get_missions().clear_all();
         }
     } cleanup;
 
     avatar native_speaker;
+    native_speaker.bind_world( &g->runtime() );
     native_speaker.normalize();
-    native_speaker.setID( character_id( 1560 ), true );
+    ccb::domains::character::setID( native_speaker,  character_id( 1560 ), true );
     avatar platform_speaker;
+    platform_speaker.bind_world( &g->runtime() );
     platform_speaker.normalize();
-    platform_speaker.setID( character_id( 1561 ), true );
+    ccb::domains::character::setID( platform_speaker,  character_id( 1561 ), true );
     npc native_interlocutor;
+    native_interlocutor.bind_world( &g->runtime() );
     native_interlocutor.normalize();
-    native_interlocutor.setID( character_id( 1562 ), true );
+    ccb::domains::character::setID( native_interlocutor,  character_id( 1562 ), true );
     npc platform_interlocutor;
+    platform_interlocutor.bind_world( &g->runtime() );
     platform_interlocutor.normalize();
-    platform_interlocutor.setID( character_id( 1563 ), true );
+    ccb::domains::character::setID( platform_interlocutor,  character_id( 1563 ), true );
     cata::lua_platform::register_npc_handle_identity( native_interlocutor );
     cata::lua_platform::register_npc_handle_identity( platform_interlocutor );
     on_out_of_scope retire_npc_identities( [&]() {
@@ -2255,13 +2311,13 @@ TEST_CASE( "lua_platform_dialogue_clear_mission_matches_native_talk_effect",
         cata::lua_platform::retire_npc_handle_identity( platform_interlocutor );
     } );
 
-    mission *const native_first = mission::reserve_new(
+    mission *const native_first = get_missions().reserve_new(
                                       mission_TEST_MISSION_GOAL_CONDITION1, native_interlocutor.getID() );
-    mission *const native_selected = mission::reserve_new(
+    mission *const native_selected = get_missions().reserve_new(
                                          mission_TEST_MISSION_GOAL_CONDITION1, native_interlocutor.getID() );
-    mission *const platform_first = mission::reserve_new(
+    mission *const platform_first = get_missions().reserve_new(
                                         mission_TEST_MISSION_GOAL_CONDITION1, platform_interlocutor.getID() );
-    mission *const platform_selected = mission::reserve_new(
+    mission *const platform_selected = get_missions().reserve_new(
                                            mission_TEST_MISSION_GOAL_CONDITION1, platform_interlocutor.getID() );
     REQUIRE( native_first != nullptr );
     REQUIRE( native_selected != nullptr );
@@ -2290,7 +2346,7 @@ TEST_CASE( "lua_platform_dialogue_clear_mission_matches_native_talk_effect",
     sol::state owner_lua;
     sol::table ccb = owner_lua.create_table();
     const std::shared_ptr<cata::lua_platform::runtime> owner_runtime =
-        cata::lua_platform::make_runtime( "dialogue_clear_mission", 93, owner_lua );
+        cata::lua_platform::make_runtime( "dialogue_clear_mission", 93, owner_lua, {}, &g->runtime() );
     on_out_of_scope runtime_cleanup( []() {
         cata::lua_platform::clear_active_runtimes();
     } );
@@ -2323,7 +2379,7 @@ TEST_CASE( "lua_platform_dialogue_clear_mission_matches_native_talk_effect",
     REQUIRE( registration.valid() );
 
     cata::lua_platform::set_active_runtimes( { owner_runtime } );
-    cata::lua_platform::runtime_world_ready( true );
+    cata::lua_platform::runtime_world_ready( true, &g->runtime() );
     const cata::lua_platform::game_handle_runtime runtime_identity =
         cata::lua_platform::detail::runtime_handle_identity( owner_runtime );
     const std::size_t world_generation =
@@ -2369,26 +2425,28 @@ TEST_CASE( "lua_platform_dialogue_mission_success_matches_native_talk_effect",
 {
     cata::lua_platform::clear_active_runtimes();
     avatar &owner = get_avatar();
-    owner.reset_all_missions();
-    mission::clear_all();
+    ccb::domains::character::reset_all_missions( owner );
+    get_missions().clear_all();
     struct mission_success_cleanup {
         avatar &owner;
         ~mission_success_cleanup() {
             cata::lua_platform::clear_active_runtimes();
-            owner.reset_all_missions();
-            mission::clear_all();
+            ccb::domains::character::reset_all_missions( owner );
+            get_missions().clear_all();
         }
     } cleanup{ owner };
 
     npc native_interlocutor;
+    native_interlocutor.bind_world( &g->runtime() );
     native_interlocutor.normalize();
-    native_interlocutor.setID( character_id( 1564 ), true );
+    ccb::domains::character::setID( native_interlocutor,  character_id( 1564 ), true );
     native_interlocutor.set_fac( faction_tacoma_commune );
     native_interlocutor.op_of_u.value = 4;
     native_interlocutor.op_of_u.anger = 2;
     npc platform_interlocutor;
+    platform_interlocutor.bind_world( &g->runtime() );
     platform_interlocutor.normalize();
-    platform_interlocutor.setID( character_id( 1565 ), true );
+    ccb::domains::character::setID( platform_interlocutor,  character_id( 1565 ), true );
     platform_interlocutor.set_fac( faction_tacoma_commune );
     platform_interlocutor.op_of_u.value = 4;
     platform_interlocutor.op_of_u.anger = 2;
@@ -2402,16 +2460,16 @@ TEST_CASE( "lua_platform_dialogue_mission_success_matches_native_talk_effect",
     faction *const shared_faction = native_interlocutor.get_faction();
     REQUIRE( shared_faction != nullptr );
     REQUIRE( platform_interlocutor.get_faction() == shared_faction );
-    mission *const native_mission = mission::reserve_new(
+    mission *const native_mission = get_missions().reserve_new(
                                         mission_TEST_MISSION_GENERIC_REWARD, native_interlocutor.getID() );
-    mission *const platform_mission = mission::reserve_new(
+    mission *const platform_mission = get_missions().reserve_new(
                                           mission_TEST_MISSION_GENERIC_REWARD, platform_interlocutor.getID() );
     REQUIRE( native_mission != nullptr );
     REQUIRE( platform_mission != nullptr );
     native_mission->set_assigned_player_id( owner.getID() );
     platform_mission->set_assigned_player_id( owner.getID() );
-    owner.on_mission_assignment( *native_mission );
-    owner.on_mission_assignment( *platform_mission );
+    ccb::domains::character::on_mission_assignment( owner,  *native_mission );
+    ccb::domains::character::on_mission_assignment( owner,  *platform_mission );
     native_interlocutor.chatbin.missions_assigned = { native_mission };
     platform_interlocutor.chatbin.missions_assigned = { platform_mission };
 
@@ -2456,7 +2514,7 @@ TEST_CASE( "lua_platform_dialogue_mission_success_matches_native_talk_effect",
     sol::state owner_lua;
     sol::table ccb = owner_lua.create_table();
     const std::shared_ptr<cata::lua_platform::runtime> owner_runtime =
-        cata::lua_platform::make_runtime( "dialogue_mission_success", 94, owner_lua );
+        cata::lua_platform::make_runtime( "dialogue_mission_success", 94, owner_lua, {}, &g->runtime() );
     // Retire the runtime while its borrowed Lua state and participants are still alive.
     on_out_of_scope runtime_cleanup( []() {
         cata::lua_platform::clear_active_runtimes();
@@ -2490,7 +2548,7 @@ TEST_CASE( "lua_platform_dialogue_mission_success_matches_native_talk_effect",
     REQUIRE( registration.valid() );
 
     cata::lua_platform::set_active_runtimes( { owner_runtime } );
-    cata::lua_platform::runtime_world_ready( true );
+    cata::lua_platform::runtime_world_ready( true, &g->runtime() );
     const cata::lua_platform::game_handle_runtime runtime_identity =
         cata::lua_platform::detail::runtime_handle_identity( owner_runtime );
     const std::size_t world_generation =
@@ -2548,27 +2606,29 @@ TEST_CASE( "lua_platform_dialogue_mission_failure_sequence_matches_native_talk_e
 {
     cata::lua_platform::clear_active_runtimes();
     avatar &owner = get_avatar();
-    owner.reset_all_missions();
-    mission::clear_all();
+    ccb::domains::character::reset_all_missions( owner );
+    get_missions().clear_all();
     struct mission_failure_cleanup {
         avatar &owner;
         ~mission_failure_cleanup() {
             cata::lua_platform::clear_active_runtimes();
-            owner.reset_all_missions();
-            mission::clear_all();
+            ccb::domains::character::reset_all_missions( owner );
+            get_missions().clear_all();
         }
     } cleanup{ owner };
 
     npc native_interlocutor;
+    native_interlocutor.bind_world( &g->runtime() );
     native_interlocutor.normalize();
-    native_interlocutor.setID( character_id( 1570 ), true );
+    ccb::domains::character::setID( native_interlocutor,  character_id( 1570 ), true );
     native_interlocutor.op_of_u.trust = 3;
     native_interlocutor.op_of_u.value = 4;
     native_interlocutor.op_of_u.anger = 2;
     native_interlocutor.chatbin.first_topic = "TALK_BEFORE_FAILURE";
     npc platform_interlocutor;
+    platform_interlocutor.bind_world( &g->runtime() );
     platform_interlocutor.normalize();
-    platform_interlocutor.setID( character_id( 1571 ), true );
+    ccb::domains::character::setID( platform_interlocutor,  character_id( 1571 ), true );
     platform_interlocutor.op_of_u.trust = 3;
     platform_interlocutor.op_of_u.value = 4;
     platform_interlocutor.op_of_u.anger = 2;
@@ -2580,16 +2640,16 @@ TEST_CASE( "lua_platform_dialogue_mission_failure_sequence_matches_native_talk_e
         cata::lua_platform::retire_npc_handle_identity( platform_interlocutor );
     } );
 
-    mission *const native_mission = mission::reserve_new(
+    mission *const native_mission = get_missions().reserve_new(
                                         mission_TEST_MISSION_GENERIC_REWARD, native_interlocutor.getID() );
-    mission *const platform_mission = mission::reserve_new(
+    mission *const platform_mission = get_missions().reserve_new(
                                           mission_TEST_MISSION_GENERIC_REWARD, platform_interlocutor.getID() );
     REQUIRE( native_mission != nullptr );
     REQUIRE( platform_mission != nullptr );
     native_mission->set_assigned_player_id( owner.getID() );
     platform_mission->set_assigned_player_id( owner.getID() );
-    owner.on_mission_assignment( *native_mission );
-    owner.on_mission_assignment( *platform_mission );
+    ccb::domains::character::on_mission_assignment( owner,  *native_mission );
+    ccb::domains::character::on_mission_assignment( owner,  *platform_mission );
     native_interlocutor.chatbin.missions_assigned = { native_mission };
     platform_interlocutor.chatbin.missions_assigned = { platform_mission };
 
@@ -2628,7 +2688,7 @@ TEST_CASE( "lua_platform_dialogue_mission_failure_sequence_matches_native_talk_e
     sol::state owner_lua;
     sol::table ccb = owner_lua.create_table();
     const std::shared_ptr<cata::lua_platform::runtime> owner_runtime =
-        cata::lua_platform::make_runtime( "dialogue_mission_failure", 95, owner_lua );
+        cata::lua_platform::make_runtime( "dialogue_mission_failure", 95, owner_lua, {}, &g->runtime() );
     // Retire the runtime while its borrowed Lua state and participants are still alive.
     on_out_of_scope runtime_cleanup( []() {
         cata::lua_platform::clear_active_runtimes();
@@ -2665,7 +2725,7 @@ TEST_CASE( "lua_platform_dialogue_mission_failure_sequence_matches_native_talk_e
     REQUIRE( registration.valid() );
 
     cata::lua_platform::set_active_runtimes( { owner_runtime } );
-    cata::lua_platform::runtime_world_ready( true );
+    cata::lua_platform::runtime_world_ready( true, &g->runtime() );
     const cata::lua_platform::game_handle_runtime runtime_identity =
         cata::lua_platform::detail::runtime_handle_identity( owner_runtime );
     const std::size_t world_generation =
@@ -2714,7 +2774,7 @@ TEST_CASE( "lua_platform_dialogue_safe_space_query_matches_native_beta_condition
     sol::state owner_lua;
     sol::table ccb = owner_lua.create_table();
     const std::shared_ptr<cata::lua_platform::runtime> owner_runtime =
-        cata::lua_platform::make_runtime( "dialogue_safe_space", 84, owner_lua );
+        cata::lua_platform::make_runtime( "dialogue_safe_space", 84, owner_lua, {}, &g->runtime() );
     const on_out_of_scope cleanup( []() {
         cata::lua_platform::clear_active_runtimes();
     } );
@@ -2754,18 +2814,20 @@ TEST_CASE( "lua_platform_dialogue_safe_space_query_matches_native_beta_condition
     REQUIRE( registered.valid() );
 
     avatar speaker;
+    speaker.bind_world( &g->runtime() );
     speaker.normalize();
-    speaker.setID( character_id( 1384 ), true );
+    ccb::domains::character::setID( speaker,  character_id( 1384 ), true );
     npc interlocutor;
+    interlocutor.bind_world( &g->runtime() );
     interlocutor.normalize();
-    interlocutor.setID( character_id( 1385 ), true );
+    ccb::domains::character::setID( interlocutor,  character_id( 1385 ), true );
     cata::lua_platform::register_npc_handle_identity( interlocutor );
     const on_out_of_scope retire_interlocutor( [&]() {
         cata::lua_platform::retire_npc_handle_identity( interlocutor );
     } );
 
     cata::lua_platform::set_active_runtimes( { owner_runtime } );
-    cata::lua_platform::runtime_world_ready( true );
+    cata::lua_platform::runtime_world_ready( true, &g->runtime() );
     dialogue conversation( get_talker_for( speaker ), get_talker_for( interlocutor ) );
     const cata::lua_platform::game_handle_runtime runtime_identity =
         cata::lua_platform::detail::runtime_handle_identity( owner_runtime );
@@ -2790,6 +2852,7 @@ TEST_CASE( "lua_platform_dialogue_safe_space_query_matches_native_beta_condition
 
     dialogue non_character_conversation(
         std::make_unique<talker_topic>(), std::make_unique<talker_topic>() );
+    non_character_conversation.bind_world( &g->runtime() );
     cata::lua_platform::dialogue::begin_session(
         non_character_conversation, runtime_identity, world_generation );
     non_character_conversation.gen_responses(
@@ -2816,7 +2879,7 @@ TEST_CASE( "lua_platform_dialogue_item_offer_delegates_native_reason_and_order",
     sol::state owner_lua;
     sol::table ccb = owner_lua.create_table();
     const std::shared_ptr<cata::lua_platform::runtime> owner_runtime =
-        cata::lua_platform::make_runtime( "dialogue_item_offer", 91, owner_lua );
+        cata::lua_platform::make_runtime( "dialogue_item_offer", 91, owner_lua, {}, &g->runtime() );
     // Retire the runtime while its borrowed Lua state and participants are still alive.
     on_out_of_scope runtime_cleanup( []() {
         cata::lua_platform::clear_active_runtimes();
@@ -2855,11 +2918,13 @@ TEST_CASE( "lua_platform_dialogue_item_offer_delegates_native_reason_and_order",
     REQUIRE( registered.valid() );
 
     npc speaker;
+    speaker.bind_world( &g->runtime() );
     speaker.normalize();
-    speaker.setID( character_id( 1331 ), true );
+    ccb::domains::character::setID( speaker,  character_id( 1331 ), true );
     npc interlocutor;
+    interlocutor.bind_world( &g->runtime() );
     interlocutor.normalize();
-    interlocutor.setID( character_id( 1332 ), true );
+    ccb::domains::character::setID( interlocutor,  character_id( 1332 ), true );
     auto injected_interlocutor = std::make_unique<platform_item_offer_test_talker>(
                                      &interlocutor,
                                      std::vector<std::string> { "accepted", "refused", "cancelled" } );
@@ -2867,7 +2932,7 @@ TEST_CASE( "lua_platform_dialogue_item_offer_delegates_native_reason_and_order",
         injected_interlocutor.get();
 
     cata::lua_platform::set_active_runtimes( { owner_runtime } );
-    cata::lua_platform::runtime_world_ready( true );
+    cata::lua_platform::runtime_world_ready( true, &g->runtime() );
     dialogue conversation( std::make_unique<talker_npc>( &speaker ),
                            std::move( injected_interlocutor ) );
     const cata::lua_platform::game_handle_runtime runtime_identity =
@@ -2954,16 +3019,19 @@ TEST_CASE( "lua_platform_dialogue_participants_keep_exact_npc_identity",
            "[lua][platform][dialogue][npc]" )
 {
     npc speaker;
+    speaker.bind_world( &g->runtime() );
     speaker.normalize();
-    speaker.setID( character_id( 1210 ), true );
+    ccb::domains::character::setID( speaker,  character_id( 1210 ), true );
     npc interlocutor;
+    interlocutor.bind_world( &g->runtime() );
     interlocutor.normalize();
-    interlocutor.setID( character_id( 1211 ), true );
+    ccb::domains::character::setID( interlocutor,  character_id( 1211 ), true );
     dialogue conversation(
         std::make_unique<talker_npc>( &speaker ),
         std::make_unique<talker_npc>( &interlocutor ) );
     const cata::lua_platform::game_handle_runtime_owner_ptr runtime_owner =
         cata::lua_platform::make_game_handle_runtime_owner();
+    runtime_owner->set_world_runtime( &g->runtime() );
     const cata::lua_platform::game_handle_runtime runtime( runtime_owner, 1 );
     const std::size_t world_generation = 1;
     const cata::lua_platform::dialogue::dialogue_session_ptr session =
@@ -3010,14 +3078,17 @@ TEST_CASE( "lua_platform_dialogue_sessions_reject_stale_identity_without_derefer
            "[lua][platform][dialogue]" )
 {
     monster participant{ mon_zombie };
+    participant.bind_world( &g->runtime() );
     participant.set_hp( 1 );
     dialogue conversation(
         std::make_unique<talker_monster>( &participant ),
         std::make_unique<talker_topic>() );
     const cata::lua_platform::game_handle_runtime_owner_ptr runtime_owner =
         cata::lua_platform::make_game_handle_runtime_owner();
+    runtime_owner->set_world_runtime( &g->runtime() );
     const cata::lua_platform::game_handle_runtime_owner_ptr foreign_owner =
         cata::lua_platform::make_game_handle_runtime_owner();
+    foreign_owner->set_world_runtime( &g->runtime() );
     const cata::lua_platform::game_handle_runtime runtime( runtime_owner, 7 );
     const cata::lua_platform::game_handle_runtime newer_runtime( runtime_owner, 8 );
     const cata::lua_platform::game_handle_runtime foreign_runtime( foreign_owner, 7 );
@@ -3292,14 +3363,16 @@ TEST_CASE( "lua_platform_dialogue_debug_shows_failed_switch_responses_like_nativ
     cata::lua_platform::clear_active_runtimes();
 
     avatar speaker;
+    speaker.bind_world( &g->runtime() );
     speaker.normalize();
-    speaker.setID( character_id( 1570 ), true );
+    ccb::domains::character::setID( speaker,  character_id( 1570 ), true );
     REQUIRE_FALSE( speaker.has_trait( trait_SPIRITUAL ) );
     speaker.i_add( item( itype_test_rock, calendar::turn ) );
     REQUIRE( speaker.has_amount( itype_test_rock, 1 ) );
     npc interlocutor;
+    interlocutor.bind_world( &g->runtime() );
     interlocutor.normalize();
-    interlocutor.setID( character_id( 1571 ), true );
+    ccb::domains::character::setID( interlocutor,  character_id( 1571 ), true );
 
     const JsonValue false_switch_json = json_loader::from_string(
                                             R"({
@@ -3391,7 +3464,7 @@ TEST_CASE( "lua_platform_dialogue_debug_shows_failed_switch_responses_like_nativ
     sol::state owner_lua;
     sol::table ccb = owner_lua.create_table();
     const std::shared_ptr<cata::lua_platform::runtime> owner_runtime =
-        cata::lua_platform::make_runtime( "dialogue_debug_conditions", 96, owner_lua );
+        cata::lua_platform::make_runtime( "dialogue_debug_conditions", 96, owner_lua, {}, &g->runtime() );
     // Retire the runtime while its borrowed Lua state and participants are still alive.
     on_out_of_scope runtime_cleanup( []() {
         cata::lua_platform::clear_active_runtimes();
@@ -3436,7 +3509,7 @@ TEST_CASE( "lua_platform_dialogue_debug_shows_failed_switch_responses_like_nativ
     REQUIRE( registration.valid() );
 
     cata::lua_platform::set_active_runtimes( { owner_runtime } );
-    cata::lua_platform::runtime_world_ready( true );
+    cata::lua_platform::runtime_world_ready( true, &g->runtime() );
     const cata::lua_platform::game_handle_runtime runtime_identity =
         cata::lua_platform::detail::runtime_handle_identity( owner_runtime );
     const std::size_t world_generation =

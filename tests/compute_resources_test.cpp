@@ -2,13 +2,14 @@
 #include <memory>
 #include <new>
 
-#include "ai_reachability.h"
+#include "domains/creatures/ai_reachability.h"
 #include "cata_catch.h"
-#include "compute_budget.h"
-#include "rng.h"
-#include "thread_pool.h"
-#include "tile_preparation.h"
-#include "vision_preparation.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "core/compute_budget.h"
+#include "domains/systems/rng.h"
+#include "session/thread_pool.h"
+#include "legacy_frontends/sdl/tile_preparation.h"
+#include "domains/systems/vision_preparation.h"
 
 namespace
 {

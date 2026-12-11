@@ -3,13 +3,14 @@
 #include <memory>
 
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "cata_tiles.h"
-#include "sdltiles.h"
-#include "sdl_renderer_recovery.h"
-#include "sprite_command_frame.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
+#include "legacy_frontends/sdl/sdltiles.h"
+#include "legacy_frontends/sdl/sdl_renderer_recovery.h"
+#include "legacy_frontends/sdl/sprite_command_frame.h"
 #include <stdexcept>
-#include "sprite_submission.h"
+#include "legacy_frontends/sdl/sprite_submission.h"
 
 static std::array<std::uint32_t, 64> sprite_pixels( const SDL_Renderer_Ptr &renderer )
 {

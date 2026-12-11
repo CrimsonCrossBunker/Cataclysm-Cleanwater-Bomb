@@ -2,7 +2,8 @@
 
 #include <string_view>
 
-#include "flexbuffer_json.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/character/char_progression_social_ops.h"
 #include <cstddef>
 #include <functional>
 #include <limits>
@@ -12,25 +13,27 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character_id.h"
-#include "dialogue.h"
-#include "debug.h"
-#include "dialogue_helpers.h"
-#include "event.h"
-#include "event_bus.h"
-#include "event_subscriber.h"
-#include "global_vars.h"
-#include "json_loader.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_runtime_internal.h"
-#include "lua_platform_sol.h"
-#include "math_parser_diag_value.h"
-#include "npc.h"
-#include "rng.h"
+#include "game.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_id.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/systems/event.h"
+#include "domains/systems/event_bus.h"
+#include "domains/systems/event_subscriber.h"
+#include "domains/systems/global_vars.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/rng.h"
 
 namespace
 {
@@ -82,11 +85,17 @@ TEST_CASE( "lua_platform_variable_assignment_matches_literal_legacy_effects",
     } );
 
     avatar player;
+    if( g != nullptr ) {
+        player.bind_world( &g->runtime() );
+    }
     npc partner;
+    if( g != nullptr ) {
+        partner.bind_world( &g->runtime() );
+    }
     player.normalize();
     partner.normalize();
-    player.setID( character_id( 9051 ), true );
-    partner.setID( character_id( 9052 ), true );
+    ccb::domains::character::setID( player,  character_id( 9051 ), true );
+    ccb::domains::character::setID( partner,  character_id( 9052 ), true );
     platform::register_npc_handle_identity( partner );
     struct identity_cleanup {
         npc &value;
@@ -96,6 +105,9 @@ TEST_CASE( "lua_platform_variable_assignment_matches_literal_legacy_effects",
     } cleanup{ partner };
 
     dialogue context( get_talker_for( player ), get_talker_for( partner ) );
+    if( g != nullptr ) {
+        context.bind_world( &g->runtime() );
+    }
     // These are literal storage keys even though their text resembles the
     // legacy u_val/context_val variable-reference prefixes.
     const std::string u_key = "u_val";

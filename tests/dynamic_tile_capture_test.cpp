@@ -5,18 +5,20 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "calendar.h"
-#include "dynamic_tile_capture.h"
-#include "field.h"
-#include "field_type.h"
+#include "domains/systems/calendar.h"
+#include "legacy_frontends/sdl/dynamic_tile_capture.h"
+#include "domains/map/field.h"
+#include "domains/map/field_type.h"
 #include "item.h"
-#include "itype.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "mapdata.h"
-#include "rng.h"
-#include "submap.h"
-#include "type_id.h"
+#include "domains/items/itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_world_ops.h"
+#include "domains/map/mapdata.h"
+#include "domains/systems/rng.h"
+#include "domains/map/submap.h"
+#include "domains/systems/type_id.h"
 
 // Retain the old connection rule as an oracle, including invisible live
 // neighbors, preview precedence and the primary-field contextual connection.
@@ -51,9 +53,9 @@ static std::vector<field_render_view> legacy_field_views( map &here, const tripo
         field_render_view view;
         view.id = id.id().str();
         view.intensity = intensity;
-        map::get_tile_values( id.to_i(), adjacent, view.subtile, view.rotation, 0 );
-        map::get_tile_values( primary.to_i(), adjacent, view.context_subtile,
-                              view.context_rotation, 0 );
+        ccb::domains::maps::get_tile_values( id.to_i(), adjacent, view.subtile, view.rotation, 0 );
+        ccb::domains::maps::get_tile_values( primary.to_i(), adjacent, view.context_subtile,
+                                             view.context_rotation, 0 );
         result.push_back( view );
     };
     if( overridden ) {

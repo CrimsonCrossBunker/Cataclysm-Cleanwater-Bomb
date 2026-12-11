@@ -1,10 +1,10 @@
-#include "calendar.h"
-#include "cata_variant.h"
-#include "dialogue.h"
-#include "enum_conversions.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_variant.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/systems/enum_conversions.h"
 #include "item.h"
-#include "line.h"
-#include "point.h"
+#include "domains/map/line.h"
+#include "domains/map/point.h"
 #include "stringmaker.h"
 
 // StringMaker specializations for Cata types for reporting via Catch2 macros

@@ -1,12 +1,18 @@
-#include <character_attire.h>
-#include <character_id.h>
-#include <coordinates.h>
-#include <item_location.h>
-#include <overmap_ui.h>
-#include <pimpl.h>
-#include <point.h>
-#include <type_id.h>
-#include <units.h>
+#include "domains/character/character_attire.h"
+#include "domains/character/character_id.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/character/player_session_state.h"
+#include "domains/systems/coordinates.h"
+#include "domains/game/sim_world.h"
+#include "domains/game/world_ops.h"
+#include "domains/items/item_location.h"
+#include "domains/worldgen/overmap_ui.h"
+#include "domains/character/pimpl.h"
+#include "domains/map/point.h"
+#include "domains/savegame/savegame.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
@@ -23,30 +29,31 @@
 #include <unordered_set>
 #include <vector>
 
-#include "avatar.h"
+#include "legacy_frontends/avatar.h"
 #include "cata_catch.h"
-#include "cata_path.h"
-#include "cata_scope_helpers.h"
-#include "cata_utility.h"
-#include "catacharset.h"
-#include "debug.h"
-#include "event.h"
-#include "event_bus.h"
-#include "event_subscriber.h"
-#include "faction.h"
-#include "flexbuffer_json.h"
-#include "game.h"
-#include "json.h"
-#include "json_loader.h"
-#include "map.h"
+#include "domains/systems/cata_path.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/event.h"
+#include "domains/systems/event_bus.h"
+#include "domains/systems/event_subscriber.h"
+#include "domains/npc/faction.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "legacy_frontends/game.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/map/map.h"
+#include "domains/map/mapbuffer.h"
 #include "options_helpers.h"
-#include "overmapbuffer.h"
-#include "path_info.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/systems/path_info.h"
 #include "player_helpers.h"
-#include "power_network.h"
-#include "weather.h"
-#include "worldfactory.h"
-#include "zzip.h"
+#include "domains/map/power_network.h"
+#include "domains/worldgen/weather.h"
+#include "domains/game/worldfactory.h"
+#include "domains/systems/zzip.h"
 
 static const dimension_id dimension_world_abyss( "abyss" );
 static const dimension_id dimension_world_default( "default" );
@@ -55,10 +62,10 @@ namespace
 void reset_save_test_state()
 {
     g->reset_game_state();
-    g->faction_manager_ptr->create_if_needed();
-    get_avatar().setID( g->assign_npc_id(), true );
+    g->sim_world().faction_manager_ptr->create_if_needed();
+    ccb::domains::character::setID( get_avatar(), g->assign_npc_id(), true );
     clear_avatar();
-    get_avatar().ensure_player_id();
+    ccb::domains::character::ensure_player_id( get_avatar() );
     g->bind_local_player_control();
     CHECK( get_map().inbounds( get_avatar().pos_bub() ) );
 }
@@ -172,16 +179,22 @@ TEST_CASE( "new_character_world_loads_retained_state_and_blocks_corruption",
     const dimension_id previous_dimension = g->get_dimension_prefix();
     const units::temperature previous_temperature = get_weather().temperature;
     const overmap_global_state previous_overmap_state = overmap_buffer.global_state;
-    REQUIRE( world_generator->active_world != nullptr );
-    WORLD *previous_world = world_generator->active_world;
+    REQUIRE( world_generator->current_world != nullptr );
+    WORLD *previous_world = world_generator->current_world;
     const std::string previous_savedir = PATH_INFO::savedir();
     const std::filesystem::path directory = save_integrity_directory();
     WORLD world( "new-character-world" );
     world.WORLD_OPTIONS = previous_world->WORLD_OPTIONS;
+    const tripoint_abs_sm previous_map_position = get_map().get_abs_sub();
     on_out_of_scope cleanup( [&]() {
         world_generator->set_active_world( previous_world );
         PATH_INFO::set_savedir( previous_savedir );
         select_dimension_for_load( previous_dimension );
+        MAPBUFFER.clear();
+        overmap_buffer.clear();
+        get_map() = map();
+        get_map().bind_world( &g->runtime() );
+        get_map().load( previous_map_position, false );
         reset_save_test_state();
         g->set_seed( previous_seed );
         get_weather().temperature = previous_temperature;
@@ -194,7 +207,7 @@ TEST_CASE( "new_character_world_loads_retained_state_and_blocks_corruption",
     const cata_path worldpath = world.folder_path();
     std::filesystem::create_directories( worldpath.get_unrelative_path() );
     g->reset_game_state();
-    REQUIRE( g->load_new_character_world() );
+    REQUIRE( ccb::domains::game::load_new_character_world( g->runtime() ) );
     const std::string kind = GENERATE( "fresh", "fresh-dictionaries", "fresh-empty-directories",
                                        "retained", "legacy", "legacy-unique-specials", "legacy-missing-weather",
                                        "legacy-missing-overmap", "missing-dimension", "travel-new", "travel-empty",
@@ -223,7 +236,7 @@ TEST_CASE( "new_character_world_loads_retained_state_and_blocks_corruption",
             }
         }
         g->reset_game_state();
-        REQUIRE( g->load_new_character_world() );
+        REQUIRE( ccb::domains::game::load_new_character_world( g->runtime() ) );
         CHECK_FALSE( std::filesystem::exists( master.get_unrelative_path() ) );
         CHECK_FALSE( std::filesystem::exists( dimension.get_unrelative_path() ) );
         save_probe probe;
@@ -253,7 +266,7 @@ TEST_CASE( "new_character_world_loads_retained_state_and_blocks_corruption",
         } );
         REQUIRE( world.world_saves.empty() );
         const std::string errors = capture_debugmsg_during( [&]() {
-            CHECK_FALSE( g->load_new_character_world() );
+            CHECK_FALSE( ccb::domains::game::load_new_character_world( g->runtime() ) );
         } );
         CHECK( errors.find( SAVE_MASTER ) != std::string::npos );
         save_probe probe;
@@ -265,8 +278,8 @@ TEST_CASE( "new_character_world_loads_retained_state_and_blocks_corruption",
         return;
     }
     g->set_seed( 0xf1234567u );
-    get_avatar().set_save_id( "retained-survivor" );
-    get_avatar().setID( g->assign_npc_id(), true );
+    ccb::domains::character::set_save_id( get_avatar(), "retained-survivor" );
+    ccb::domains::character::setID( get_avatar(), g->assign_npc_id(), true );
     for( const int offset_x : {
              0, get_map().getmapsize() - 1
          } ) {
@@ -337,7 +350,7 @@ TEST_CASE( "new_character_world_loads_retained_state_and_blocks_corruption",
     const bool valid = kind == "retained" || kind == "legacy" ||
                        kind == "legacy-unique-specials" || travel;
     const std::string errors = capture_debugmsg_during( [&]() {
-        CHECK( g->load_new_character_world() == valid );
+        CHECK( ccb::domains::game::load_new_character_world( g->runtime() ) == valid );
     } );
     CHECK( savegame_loading_version == savegame_version );
     if( valid ) {
@@ -385,7 +398,7 @@ TEST_CASE( "new_character_world_loads_retained_state_and_blocks_corruption",
                 CHECK( std::filesystem::exists( ( destination / SAVE_DIMENSION_DATA ).get_unrelative_path() ) );
             } else {
                 CHECK( travel_errors.find( SAVE_DIMENSION_DATA ) != std::string::npos );
-                CHECK( g->uquit == QUIT_NOSAVED );
+                CHECK( g->sim_world().uquit == QUIT_NOSAVED );
                 save_probe probe;
                 get_event_bus().subscribe( &probe );
                 CHECK_FALSE( g->save() );
@@ -413,15 +426,15 @@ TEST_CASE( "new_character_world_loads_retained_state_and_blocks_corruption",
 TEST_CASE( "player_save_failure_preserves_dependent_files", "[save_integrity][save][player_save]" )
 {
     restore_on_out_of_scope restore_version( savegame_loading_version );
-    REQUIRE( world_generator->active_world != nullptr );
-    WORLD *previous_world = world_generator->active_world;
+    REQUIRE( world_generator->current_world != nullptr );
+    WORLD *previous_world = world_generator->current_world;
     const std::string previous_savedir = PATH_INFO::savedir();
-    const std::string previous_save_id = get_avatar().get_save_id();
+    const std::string previous_save_id = ccb::domains::character::get_save_id( get_avatar() );
     const tripoint_abs_sm previous_map_position = get_map().get_abs_sub();
     const dimension_id previous_dimension = g->get_dimension_prefix();
     const unsigned int previous_seed = g->get_seed();
     const overmap_global_state previous_overmap_state = overmap_buffer.global_state;
-    restore_on_out_of_scope restore_name( get_avatar().name );
+    restore_on_out_of_scope restore_name( get_avatar().identity().name );
     const std::filesystem::path directory = save_integrity_directory();
     const std::string world_name = "player-save-failure";
     REQUIRE_FALSE( world_generator->has_world( world_name ) );
@@ -432,7 +445,7 @@ TEST_CASE( "player_save_failure_preserves_dependent_files", "[save_integrity][sa
         world_generator->set_active_world( previous_world );
         world_generator->remove_world( world_name );
         PATH_INFO::set_savedir( previous_savedir );
-        get_avatar().set_save_id( previous_save_id );
+        ccb::domains::character::set_save_id( get_avatar(), previous_save_id );
         select_dimension_for_load( previous_dimension );
         overmap_buffer.clear();
         overmap_buffer.global_state = previous_overmap_state;
@@ -452,11 +465,11 @@ TEST_CASE( "player_save_failure_preserves_dependent_files", "[save_integrity][sa
     overmap_buffer.clear();
     overmap_buffer.init_region_layout();
     g->reset_game_state();
-    get_avatar().set_save_id( "player-save-survivor" );
-    get_avatar().setID( g->assign_npc_id(), true );
-    get_avatar().name = "Player save survivor";
+    ccb::domains::character::set_save_id( get_avatar(), "player-save-survivor" );
+    ccb::domains::character::setID( get_avatar(), g->assign_npc_id(), true );
+    get_avatar().identity().name = "Player save survivor";
     std::filesystem::create_directories(
-        PATH_INFO::current_dimension_save_path().get_unrelative_path() );
+        PATH_INFO::current_dimension_save_path( &g->runtime() ).get_unrelative_path() );
     bool compressed = false;
     bool block_compaction = false;
     bool travel = false;
@@ -514,7 +527,7 @@ TEST_CASE( "player_save_failure_preserves_dependent_files", "[save_integrity][sa
         } );
         CHECK( errors.find( blocked.get_unrelative_path().filename().u8string() ) != std::string::npos );
         CHECK( g->get_dimension_prefix() == original_dimension );
-        CHECK( g->uquit == QUIT_NOSAVED );
+        CHECK( g->sim_world().uquit == QUIT_NOSAVED );
         save_probe probe;
         get_event_bus().subscribe( &probe );
         CHECK_FALSE( g->save() );
@@ -523,10 +536,10 @@ TEST_CASE( "player_save_failure_preserves_dependent_files", "[save_integrity][sa
     }
     const std::vector<cata_path> dependent_files = {
         playerfile + SAVE_EXTENSION_LOG,
-        PATH_INFO::world_base_save_path() / ( base64_encode( get_avatar().get_save_id() + "_diary" ) +
+        PATH_INFO::world_base_save_path() / ( base64_encode( ccb::domains::character::get_save_id( get_avatar() ) + "_diary" ) +
                                               ".json" ),
         PATH_INFO::world_base_save_path() / SAVE_MASTER,
-        PATH_INFO::current_dimension_save_path() / SAVE_DIMENSION_DATA
+        PATH_INFO::current_dimension_save_path( &g->runtime() ) / SAVE_DIMENSION_DATA
     };
     for( const cata_path &path : dependent_files ) {
         write_to_file( path, []( std::ostream & output ) {
@@ -557,7 +570,7 @@ TEST_CASE( "player_save_failure_preserves_dependent_files", "[save_integrity][sa
     for( const std::string name : {
              "First successful save", "Updated successful save"
          } ) {
-        get_avatar().name = name;
+        get_avatar().identity().name = name;
         REQUIRE( g->save() );
         if( compressed ) {
             std::optional<zzip> archive = zzip::load( target.get_unrelative_path() );
@@ -588,12 +601,12 @@ TEST_CASE( "player_save_failure_preserves_dependent_files", "[save_integrity][sa
     }
     load_probe probe;
     get_event_bus().subscribe( &probe );
-    const save_t save = save_t::from_save_id( get_avatar().get_save_id() );
+    const save_t save = save_t::from_save_id( ccb::domains::character::get_save_id( get_avatar() ) );
     capture_debugmsg_during( [&]() {
         CHECK_FALSE( g->reload_active_save( save ) );
     } );
     CHECK( probe.loaded );
-    CHECK( get_avatar().name == "Updated successful save" );
+    CHECK( get_avatar().identity().name == "Updated successful save" );
 }
 
 TEST_CASE( "failed_critical_loads_block_saving", "[save_integrity][save]" )
@@ -653,8 +666,8 @@ TEST_CASE( "valid_critical_loads_allow_saving", "[save_integrity][save]" )
     } );
     restore_on_out_of_scope restore_version( savegame_loading_version );
     const std::filesystem::path directory = save_integrity_directory();
-    REQUIRE( world_generator->active_world != nullptr );
-    WORLD *previous_world = world_generator->active_world;
+    REQUIRE( world_generator->current_world != nullptr );
+    WORLD *previous_world = world_generator->current_world;
     const std::string previous_savedir = PATH_INFO::savedir();
     WORLD world( "valid-save" );
     world.WORLD_OPTIONS = previous_world->WORLD_OPTIONS;
@@ -669,16 +682,16 @@ TEST_CASE( "valid_critical_loads_allow_saving", "[save_integrity][save]" )
     world_generator->set_active_world( &world );
     g->reset_game_state();
     std::filesystem::create_directories(
-        PATH_INFO::current_dimension_save_path().get_unrelative_path() );
-    get_avatar().set_save_id( "valid-survivor" );
-    get_avatar().setID( g->assign_npc_id(), true );
+        PATH_INFO::current_dimension_save_path( &g->runtime() ).get_unrelative_path() );
+    ccb::domains::character::set_save_id( get_avatar(), "valid-survivor" );
+    ccb::domains::character::setID( get_avatar(), g->assign_npc_id(), true );
     REQUIRE( g->save() );
     const bool master = GENERATE( false, true );
     const bool legacy = GENERATE( false, true );
     const cata_path path( cata_path::root_path::unknown,
                           directory / std::filesystem::u8path( "save.json" ) );
     const auto original = read_whole_file( ( master ? PATH_INFO::world_base_save_path() / SAVE_MASTER :
-                                           PATH_INFO::current_dimension_save_path() / SAVE_DIMENSION_DATA ).get_unrelative_path() );
+                                           PATH_INFO::current_dimension_save_path( &g->runtime() ) / SAVE_DIMENSION_DATA ).get_unrelative_path() );
     REQUIRE( original.has_value() );
     std::string contents = *original;
     if( legacy ) {
@@ -713,8 +726,8 @@ TEST_CASE( "critical_save_schema_rejects_missing_and_invalid_members", "[save_in
     restore_on_out_of_scope restore_version( savegame_loading_version );
     const unsigned int previous_seed = g->get_seed();
     const std::filesystem::path directory = save_integrity_directory();
-    REQUIRE( world_generator->active_world != nullptr );
-    WORLD *previous_world = world_generator->active_world;
+    REQUIRE( world_generator->current_world != nullptr );
+    WORLD *previous_world = world_generator->current_world;
     const std::string previous_savedir = PATH_INFO::savedir();
     WORLD world( "save-schema" );
     world.WORLD_OPTIONS = previous_world->WORLD_OPTIONS;
@@ -730,9 +743,9 @@ TEST_CASE( "critical_save_schema_rejects_missing_and_invalid_members", "[save_in
     world_generator->set_active_world( &world );
     g->reset_game_state();
     std::filesystem::create_directories(
-        PATH_INFO::current_dimension_save_path().get_unrelative_path() );
-    get_avatar().set_save_id( "schema-survivor" );
-    get_avatar().setID( g->assign_npc_id(), true );
+        PATH_INFO::current_dimension_save_path( &g->runtime() ).get_unrelative_path() );
+    ccb::domains::character::set_save_id( get_avatar(), "schema-survivor" );
+    ccb::domains::character::setID( get_avatar(), g->assign_npc_id(), true );
     REQUIRE( g->save() );
     const std::string kind = GENERATE( "master", "dimension", "character" );
     std::vector<std::string> fields;
@@ -753,7 +766,7 @@ TEST_CASE( "critical_save_schema_rejects_missing_and_invalid_members", "[save_in
     const cata_path path( cata_path::root_path::unknown,
                           directory / std::filesystem::u8path( "save.json" ) );
     const cata_path source_path = kind == "master" ? PATH_INFO::world_base_save_path() / SAVE_MASTER :
-                                  kind == "dimension" ? PATH_INFO::current_dimension_save_path() / SAVE_DIMENSION_DATA :
+                                  kind == "dimension" ? PATH_INFO::current_dimension_save_path( &g->runtime() ) / SAVE_DIMENSION_DATA :
                                   PATH_INFO::player_base_save_path() + SAVE_EXTENSION;
     const auto original = read_whole_file( source_path.get_unrelative_path() );
     REQUIRE( original.has_value() );
@@ -761,10 +774,8 @@ TEST_CASE( "critical_save_schema_rejects_missing_and_invalid_members", "[save_in
         std::ostringstream output;
         g->serialize_json( output );
         output << g->get_seed();
-        JsonOut json( output );
-        weather_manager::serialize_all( json );
-        overmap_buffer.global_state.serialize( json );
-        g->power_networks().serialize( json );
+        ccb::domains::game::serialize_master( g->runtime(), output );
+        ccb::domains::game::serialize_dimension_data( g->runtime(), output );
         return output.str();
     };
     for( const std::string &field : fields ) {
@@ -812,9 +823,9 @@ TEST_CASE( "critical_saves_round_trip_and_reject_incomplete_reloads", "[save_int
         CHECK( savegame_loading_version == previous_version );
     } );
     REQUIRE( world_generator != nullptr );
-    REQUIRE( world_generator->active_world != nullptr );
+    REQUIRE( world_generator->current_world != nullptr );
     const std::filesystem::path directory = save_integrity_directory();
-    WORLD *previous_world = world_generator->active_world;
+    WORLD *previous_world = world_generator->current_world;
     const tripoint_abs_sm previous_map_position = get_map().get_abs_sub();
     const dimension_id previous_dimension = g->get_dimension_prefix();
     const std::string previous_savedir = PATH_INFO::savedir();
@@ -837,13 +848,13 @@ TEST_CASE( "critical_saves_round_trip_and_reject_incomplete_reloads", "[save_int
     world.world_saves.push_back( save );
     g->reset_game_state();
     std::filesystem::create_directories(
-        PATH_INFO::current_dimension_save_path().get_unrelative_path() );
+        PATH_INFO::current_dimension_save_path( &g->runtime() ).get_unrelative_path() );
     const cata_path master = PATH_INFO::world_base_save_path() / SAVE_MASTER;
-    const cata_path dimension = PATH_INFO::current_dimension_save_path() / SAVE_DIMENSION_DATA;
+    const cata_path dimension = PATH_INFO::current_dimension_save_path( &g->runtime() ) / SAVE_DIMENSION_DATA;
     const cata_path character = PATH_INFO::world_base_save_path() /
                                 ( save.base_path() + SAVE_EXTENSION );
-    get_avatar().set_save_id( save.decoded_name() );
-    get_avatar().setID( g->assign_npc_id(), true );
+    ccb::domains::character::set_save_id( get_avatar(), save.decoded_name() );
+    ccb::domains::character::setID( get_avatar(), g->assign_npc_id(), true );
     REQUIRE( g->save() );
     const std::string failure = GENERATE( "round-trip", "master", "missing-master", "dimension",
                                           "missing-dimension",
@@ -877,7 +888,7 @@ TEST_CASE( "critical_saves_round_trip_and_reject_incomplete_reloads", "[save_int
         if( failure == "legacy-position" ) {
             CHECK( get_avatar().pos_abs() == get_map().get_abs( position ) );
         } else {
-            CHECK( get_avatar().worn.empty() );
+            CHECK( get_avatar().inventory_state().worn.empty() );
         }
         return;
     }
@@ -914,7 +925,7 @@ TEST_CASE( "critical_saves_round_trip_and_reject_incomplete_reloads", "[save_int
         const dimension_id &unrelated_dimension = dimension_world_abyss;
         REQUIRE( unrelated_dimension.is_valid() );
         select_dimension_for_load( unrelated_dimension );
-        const cata_path unrelated = PATH_INFO::current_dimension_save_path() / SAVE_DIMENSION_DATA;
+        const cata_path unrelated = PATH_INFO::current_dimension_save_path( &g->runtime() ) / SAVE_DIMENSION_DATA;
         std::filesystem::create_directories( unrelated.get_unrelative_path().parent_path() );
         write_to_file( unrelated, []( std::ostream & output ) {
             output << "{";
@@ -1065,7 +1076,7 @@ TEST_CASE( "critical_saves_round_trip_and_reject_incomplete_reloads", "[save_int
             write_to_file( character, [&]( std::ostream & output ) {
                 output << contents;
             } );
-            rejected = PATH_INFO::dimensions_save_path() / std::filesystem::u8path( "abyss" ) /
+            rejected = PATH_INFO::dimensions_save_path( &g->runtime() ) / std::filesystem::u8path( "abyss" ) /
                        SAVE_DIMENSION_DATA;
             CHECK_FALSE( std::filesystem::exists( rejected.get_unrelative_path() ) );
         } else {
@@ -1114,7 +1125,7 @@ TEST_CASE( "critical_saves_round_trip_and_reject_incomplete_reloads", "[save_int
         failure == "compressed-empty-player" ) {
         CHECK( errors.find( "player" ) != std::string::npos );
     }
-    CHECK( g->uquit == QUIT_NOSAVED );
+    CHECK( g->sim_world().uquit == QUIT_NOSAVED );
     save_probe probe;
     get_event_bus().subscribe( &probe );
     CHECK_FALSE( g->save() );

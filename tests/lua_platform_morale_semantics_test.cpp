@@ -1,28 +1,30 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include <talker.h>
+#include "domains/dialogue/talker.h"
 #include <functional>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character.h"
-#include "character_id.h"
-#include "dialogue.h"
-#include "debug.h"
-#include "dialogue_helpers.h"
-#include "flexbuffer_json.h"
-#include "json_loader.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_sol.h"
-#include "npc.h"
-#include "type_id.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
+#include "domains/character/character_id.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/type_id.h"
 
 static const morale_type morale_feeling_good( "morale_feeling_good" );
 
@@ -44,10 +46,10 @@ TEST_CASE( "lua_platform_morale_semantics_match_legacy_character_operations",
     new_player.normalize();
     old_npc.normalize();
     new_npc.normalize();
-    old_player.setID( character_id( 4201 ), true );
-    new_player.setID( character_id( 4202 ), true );
-    old_npc.setID( character_id( 4203 ), true );
-    new_npc.setID( character_id( 4204 ), true );
+    ccb::domains::character::setID( old_player,  character_id( 4201 ), true );
+    ccb::domains::character::setID( new_player,  character_id( 4202 ), true );
+    ccb::domains::character::setID( old_npc,  character_id( 4203 ), true );
+    ccb::domains::character::setID( new_npc,  character_id( 4204 ), true );
     cata::lua_platform::register_npc_handle_identity( new_npc );
     const on_out_of_scope retire( [&]() {
         cata::lua_platform::retire_npc_handle_identity( new_npc );
@@ -115,8 +117,8 @@ TEST_CASE( "lua_platform_morale_semantics_match_legacy_character_operations",
         add();
         add();
         for( int minute = 0; minute < 61; ++minute ) {
-            old_target.update_morale();
-            new_target.update_morale();
+            ccb::domains::character::update_morale( old_target );
+            ccb::domains::character::update_morale( new_target );
             CHECK( old_target.has_morale( type ) == new_target.has_morale( type ) );
         }
         CHECK( old_target.has_morale( type ) == 0 );

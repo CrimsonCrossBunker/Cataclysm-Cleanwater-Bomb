@@ -2,16 +2,17 @@
 #include <unordered_set>
 
 #include "cata_catch.h"
-#include "clzones.h"
-#include "coordinates.h"
+#include "domains/map/clzones.h"
+#include "domains/systems/coordinates.h"
 #include "item.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_scale_constants.h"
-#include "pocket_type.h"
-#include "point.h"
-#include "ret_val.h"
-#include "type_id.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
 
 static const itype_id itype_bag_plastic( "bag_plastic" );
 static const itype_id itype_bow_saw( "bow_saw" );
@@ -62,7 +63,7 @@ TEST_CASE( "zones_custom", "[zones]" )
         mapgen_place_zone( m_zone_loc, m_zone_loc, zone_type_LOOT_CUSTOM, your_fac, {},
                            "plastic bag" );
 
-        zone_manager &zmgr = zone_manager::get_manager();
+        zone_manager &zmgr = get_zone_manager();
         REQUIRE( zmgr.get_near_zone_type_for_item( hammer, where ) == zone_type_LOOT_CUSTOM );
         REQUIRE( zmgr.get_near_zone_type_for_item( bow_saw, where ) == zone_type_LOOT_CUSTOM );
         REQUIRE( !zmgr.get_near_zone_type_for_item( item( itype_test_glaive ), where ).is_valid() );

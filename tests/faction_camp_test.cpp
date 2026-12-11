@@ -11,30 +11,33 @@
 #include <utility>
 #include <vector>
 
-#include "basecamp.h"
-#include "calendar.h"
+#include "domains/camp/basecamp.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "cata_utility.h"
-#include "cata_variant.h"
-#include "character.h"
-#include "clzones.h"
-#include "coordinates.h"
-#include "faction.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/cata_variant.h"
+#include "domains/character/character.h"
+#include "domains/map/clzones.h"
+#include "domains/systems/coordinates.h"
+#include "domains/npc/faction.h"
+#include "game.h"
 #include "item.h"
-#include "item_components.h"
-#include "itype.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_scale_constants.h"
-#include "mapgendata.h"
-#include "mission_companion.h"
-#include "overmapbuffer.h"
+#include "sim/world/choice_session.h"
+#include "domains/items/item_components.h"
+#include "domains/items/itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/systems/mapgendata.h"
+#include "domains/missions/mission_companion.h"
+#include "domains/systems/overmapbuffer.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "stomach.h"
-#include "type_id.h"
-#include "value_ptr.h"
+#include "domains/map/point.h"
+#include "domains/character/stomach.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/value_ptr.h"
 
 static const itype_id itype_hacksaw( "hacksaw" );
 static const itype_id itype_metal_tank( "metal_tank" );
@@ -77,21 +80,30 @@ TEST_CASE( "camp_calorie_counting", "[camp]" )
         test_camp->place_results( item() );
         CHECK( m.i_at( dump ).size() == items_before );
     }
+    std::vector<ccb::protocol::ChoiceAnswer> choice_answers;
+    ccb::sim::ChoiceSession choice_session( choice_answers );
+    const ccb::sim::ScopedChoiceSession bind_choices( g->runtime(), &choice_session );
+    ccb::protocol::ChoiceAnswer distribute_no;
+    distribute_no.choice_id = "basecamp::distribute_food";
+    distribute_no.confirmed = false;
+    distribute_no.cancelled = false;
+
     WHEN( "a base item is added to larder" ) {
         camp_faction->empty_food_supply();
-        item test_100_kcal( itype_test_100_kcal );
+        item test_100_kcal( itype_test_100_kcal, calendar::turn, -1, &g->runtime() );
         tripoint_bub_ms zone_local = m.get_bub( zone_loc );
         m.i_clear( zone_local );
         m.add_item_or_charges( zone_local, test_100_kcal );
         REQUIRE( m.has_items( zone_local ) );
+        choice_session.push_answer( distribute_no );
         test_camp->distribute_food();
         CHECK( camp_faction->food_supply().kcal() == 100 );
     }
 
     WHEN( "an item with inherited components is added to larder" ) {
         camp_faction->empty_food_supply();
-        item test_100_kcal( itype_test_100_kcal );
-        item test_200_kcal( itype_test_200_kcal );
+        item test_100_kcal( itype_test_100_kcal, calendar::turn, -1, &g->runtime() );
+        item test_200_kcal( itype_test_200_kcal, calendar::turn, -1, &g->runtime() );
         item_components made_of;
         made_of.add( test_100_kcal );
         made_of.add( test_100_kcal );
@@ -100,16 +112,18 @@ TEST_CASE( "camp_calorie_counting", "[camp]" )
         tripoint_bub_ms zone_local = m.get_bub( zone_loc );
         m.i_clear( zone_local );
         m.add_item_or_charges( zone_local, test_200_kcal );
+        choice_session.push_answer( distribute_no );
         test_camp->distribute_food();
         CHECK( camp_faction->food_supply().kcal() == 200 );
     }
 
     WHEN( "an item with vitamins is added to larder" ) {
         camp_faction->empty_food_supply();
-        item test_500_kcal( itype_test_500_kcal );
+        item test_500_kcal( itype_test_500_kcal, calendar::turn, -1, &g->runtime() );
         tripoint_bub_ms zone_local = m.get_bub( zone_loc );
         m.i_clear( zone_local );
         m.add_item_or_charges( zone_local, test_500_kcal );
+        choice_session.push_answer( distribute_no );
         test_camp->distribute_food();
         REQUIRE( camp_faction->food_supply().kcal() == 500 );
         REQUIRE( camp_faction->food_supply().get_vitamin( vitamin_mutant_toxin ) == 100 );
@@ -170,10 +184,11 @@ TEST_CASE( "camp_calorie_counting", "[camp]" )
     WHEN( "an item that expires is added to larder" ) {
         restore_on_out_of_scope restore_calendar_turn( calendar::turn );
         camp_faction->empty_food_supply();
-        item test_100_kcal( itype_test_100_kcal );
+        item test_100_kcal( itype_test_100_kcal, calendar::turn, -1, &g->runtime() );
         tripoint_bub_ms zone_local = m.get_bub( zone_loc );
         m.i_clear( zone_local );
         m.add_item_or_charges( zone_local, test_100_kcal );
+        choice_session.push_answer( distribute_no );
         test_camp->distribute_food();
         REQUIRE( camp_faction->food_supply().kcal() == 100 );
         REQUIRE( test_100_kcal.type->comestible != nullptr );

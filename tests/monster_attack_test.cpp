@@ -6,36 +6,45 @@
 #include <string>
 #include <vector>
 
-#include "bodypart.h"
-#include "calendar.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character.h"
-#include "character_martial_arts.h"
-#include "coordinates.h"
-#include "creature.h"
-#include "effect.h"
-#include "enums.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
+#include "domains/character/character_martial_arts.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature.h"
+#include "domains/character/effect.h"
+#include "domains/systems/enums.h"
 #include "game.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "map_iterator.h"
-#include "mattack_common.h"
-#include "messages.h"
-#include "monster.h"
-#include "mtype.h"
+#include "domains/map/map_iterator.h"
+#include "domains/creatures/mattack_common.h"
+#include "domains/systems/messages.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/mtype.h"
 #include "options_helpers.h"
-#include "pimpl.h"
+#include "domains/character/pimpl.h"
 #include "player_helpers.h"
-#include "point.h"
+#include "domains/map/point.h"
 #include "test_statistics.h"
-#include "type_id.h"
-#include "units.h"
-#include "vehicle.h"
-#include "vpart_position.h"
-#include "weather.h"
-#include "weather_type.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vpart_position.h"
+#include "domains/worldgen/weather.h"
+#include "domains/worldgen/weather_type.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_grabbed( "grabbed" );
@@ -63,22 +72,22 @@ static void reset_caches( int a_zlev, int t_zlev )
     here.invalidate_visibility_cache();
     here.update_visibility_cache( a_zlev );
     here.invalidate_map_cache( a_zlev );
-    here.build_map_cache( a_zlev );
+    ccb::domains::maps::build_map_cache( here,  a_zlev );
     here.invalidate_visibility_cache();
     here.update_visibility_cache( a_zlev );
     here.invalidate_map_cache( a_zlev );
-    here.build_map_cache( a_zlev );
+    ccb::domains::maps::build_map_cache( here,  a_zlev );
     if( a_zlev != t_zlev ) {
         here.invalidate_visibility_cache();
         here.update_visibility_cache( t_zlev );
         here.invalidate_map_cache( t_zlev );
-        here.build_map_cache( t_zlev );
+        ccb::domains::maps::build_map_cache( here,  t_zlev );
         here.invalidate_visibility_cache();
         here.update_visibility_cache( t_zlev );
         here.invalidate_map_cache( t_zlev );
-        here.build_map_cache( t_zlev );
+        ccb::domains::maps::build_map_cache( here,  t_zlev );
     }
-    you.recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( you );
 }
 
 static void test_monster_attack( const tripoint &target_offset, bool expect_attack,
@@ -219,7 +228,7 @@ TEST_CASE( "monster_throwing_sanity_test", "[throwing] [balance]" )
     // You got a player
     Character &you = get_player_character();
     clear_avatar();
-    you.set_dodges_left( 1 ) ;
+    ccb::domains::character::set_dodges_left( you,  1 ) ;
     REQUIRE( Approx( you.get_dodge() ) == 4.0 );
     you.setpos( here, target_location );
     const tripoint_abs_ms abs_target_location = you.pos_abs();
@@ -248,7 +257,7 @@ TEST_CASE( "monster_throwing_sanity_test", "[throwing] [balance]" )
             you.set_stamina( you.get_stamina_max() ); // Resets stamina so dummy can keep dodging
             // Remove stagger/winded effects
             you.clear_effects();
-            you.set_dodges_left( 1 );
+            ccb::domains::character::set_dodges_left( you,  1 );
             int prev_hp = you.get_hp();
             // monster shoots the player
             REQUIRE( attack->call( test_monster ) == true );
@@ -434,26 +443,26 @@ TEST_CASE( "ranged_pull_cannot_drag_targets_from_airborne_vehicle_ladders",
         here.ter_set( p, ter_id( "t_open_air" ) );
     }
     here.invalidate_map_cache( 1 );
-    here.build_map_cache( 1, true );
+    ccb::domains::maps::build_map_cache( here,  1, true );
 
     const tripoint_bub_ms vehicle_pos( 60, 60, 1 );
     vehicle *veh = here.add_vehicle( vehicle_prototype_test_turret_rig, vehicle_pos,
                                      0_degrees, 0, veh_spawn_status::PRISTINE,
                                      false, true );
     REQUIRE( veh != nullptr );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_aisle ) >= 0 );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_ladder_3 ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_aisle ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_ladder_3 ) >= 0 );
     veh->refresh();
-    veh->set_flying( true );
+    ccb::domains::vehicles::kinematics::set_flying( *(veh),  true );
 
     Character &you = get_player_character();
     // board_vehicle() keeps the avatar on the map's current z-level.  Make the
     // airborne level current so the fixture cannot silently move the target
     // back to ground level while boarding.
-    here.vertical_shift( vehicle_pos.z() );
+    ccb::domains::maps::vertical_shift( here,  vehicle_pos.z() );
     you.setpos( here, vehicle_pos );
-    here.board_vehicle( vehicle_pos, &you );
-    REQUIRE( you.in_vehicle );
+    ccb::domains::maps::board_vehicle( here,  vehicle_pos, &you );
+    REQUIRE( you.body_state().in_vehicle );
     REQUIRE( you.pos_bub() == vehicle_pos );
 
     const tripoint_bub_ms puller_pos = vehicle_pos + tripoint( -1, 0, -1 );
@@ -470,11 +479,11 @@ TEST_CASE( "ranged_pull_cannot_drag_targets_from_airborne_vehicle_ladders",
         *puller.type->special_attacks.at( "ranged_pull" );
     CHECK_FALSE( attack.call( puller ) );
     CHECK( you.pos_bub() == vehicle_pos );
-    CHECK( you.in_vehicle );
+    CHECK( you.body_state().in_vehicle );
 
-    here.unboard_vehicle( you.pos_bub() );
+    ccb::domains::maps::unboard_vehicle( here,  you.pos_bub() );
     here.destroy_vehicle( veh );
-    here.vertical_shift( 0 );
+    ccb::domains::maps::vertical_shift( here,  0 );
     you.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );
 }
 
@@ -623,7 +632,7 @@ TEST_CASE( "Unified_grab_break_test", "[mattack][grab]" )
     REQUIRE( you.get_str() == 8 );
     if( lategame ) {
         you.set_skill_level( skill_unarmed, 8 );
-        you.martial_arts_data->set_style( style_brawling, true );
+        you.progression().martial_arts_data->set_style( style_brawling, true );
         REQUIRE( you.get_skill_level( skill_unarmed ) == 8 );
         REQUIRE( you.has_grab_break_tec() );
     } else {
@@ -641,7 +650,7 @@ TEST_CASE( "Unified_grab_break_test", "[mattack][grab]" )
             CHECK( grab.get_intensity() == expected_grab_strength );
         }
         for( int i = 0; i < 10000; i++ ) {
-            if( you.try_remove_grab() ) {
+            if( ccb::domains::character::try_remove_grab( you ) ) {
                 // Record success and reapply grab
                 success++;
                 you.clear_effects();
@@ -667,7 +676,7 @@ TEST_CASE( "Unified_grab_break_test", "[mattack][grab]" )
         REQUIRE( attack_3.call( test_monster_3 ) );
         for( int i = 0; i < 10000; i++ ) {
             REQUIRE( you.get_effects_with_flag( json_flag_GRAB ).size() == 3 );
-            if( you.try_remove_grab() ) {
+            if( ccb::domains::character::try_remove_grab( you ) ) {
                 // Record success if all grabs are broken
                 success++;
             }

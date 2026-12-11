@@ -3,15 +3,18 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "character.h"
-#include "coordinates.h"
-#include "enums.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "point.h"
-#include "type_id.h"
-#include "units.h"
-#include "vehicle.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
+#include "game.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const vproto_id vehicle_prototype_car( "car" );
 static const vproto_id vehicle_prototype_circle_split_test( "circle_split_test" );
@@ -24,7 +27,7 @@ TEST_CASE( "vehicle_split_section", "[vehicle]" )
     map &here = get_map();
     Character &player_character = get_player_character();
     for( units::angle dir = 0_degrees; dir < 360_degrees; dir += vehicles::steer_increment ) {
-        CHECK( !player_character.in_vehicle );
+        CHECK( !player_character.body_state().in_vehicle );
         const tripoint_bub_ms test_origin( 15, 15, 0 );
         player_character.setpos( here, test_origin );
         tripoint_bub_ms vehicle_origin{ 10, 10, 0 };
@@ -37,7 +40,7 @@ TEST_CASE( "vehicle_split_section", "[vehicle]" )
         std::set<tripoint_abs_ms> original_points = veh_ptr->get_points( true );
 
         here.destroy_vehicle( vehicle_origin );
-        veh_ptr->part_removal_cleanup( here );
+        ccb::domains::vehicles::topology::part_removal_cleanup( *(veh_ptr),  here );
         REQUIRE( veh_ptr->get_parts_at( &here, vehicle_origin, "", part_status_flag::available ).empty() );
         vehs = here.get_vehicles();
         // destroying the center frame results in 4 new vehicles
@@ -78,7 +81,7 @@ TEST_CASE( "vehicle_split_section", "[vehicle]" )
                                     veh_spawn_status::UNDAMAGED );
         REQUIRE( veh_ptr != nullptr );
         here.destroy_vehicle( vehicle_origin );
-        veh_ptr->part_removal_cleanup( here );
+        ccb::domains::vehicles::topology::part_removal_cleanup( *(veh_ptr),  here );
         REQUIRE( veh_ptr->get_parts_at( &here, vehicle_origin, "", part_status_flag::available ).empty() );
         vehs = here.get_vehicles();
         CHECK( vehs.size() == 1 );
@@ -99,7 +102,7 @@ TEST_CASE( "conjoined_vehicles", "[vehicle]" )
 
 TEST_CASE( "crater_crash", "[vehicle]" )
 {
-    tinymap here;
+    tinymap here( &g->runtime() );
     tripoint_abs_omt map_location( 30, 30, 0 );
     here.load( map_location, true );
     here.add_vehicle( vehicle_prototype_car, { 14, 11, 0 }, 45_degrees );
@@ -118,7 +121,7 @@ TEST_CASE( "split_vehicle_during_mapgen", "[vehicle]" )
     clear_vehicles();
     REQUIRE( here.get_vehicles().empty() );
 
-    tinymap tm;
+    tinymap tm( &g->runtime() );
     // Wherever the main map is, create this tinymap outside its bounds.
     tm.load( tripoint_abs_omt( project_to<coords::omt>( here.get_abs_sub().xy() ), 0 )
              + tripoint_rel_omt( 10, 10, 0 ), false );

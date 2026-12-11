@@ -5,9 +5,10 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "rng.h"
-#include "thread_pool.h"
-#include "tile_preparation.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/systems/rng.h"
+#include "session/thread_pool.h"
+#include "legacy_frontends/sdl/tile_preparation.h"
 
 namespace
 {

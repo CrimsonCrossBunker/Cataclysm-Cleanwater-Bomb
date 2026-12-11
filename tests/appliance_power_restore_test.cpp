@@ -1,20 +1,24 @@
 #include <optional>
 #include <sstream>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "flexbuffer_json.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "item.h"
-#include "json.h"
-#include "json_loader.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "player_helpers.h"
-#include "type_id.h"
-#include "veh_appliance.h"
-#include "vehicle.h"
-#include "vpart_position.h"
-#include "vpart_range.h"
+#include "domains/systems/type_id.h"
+#include "domains/vehicles/veh_appliance.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vpart_position.h"
+#include "domains/vehicles/vpart_range.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 
 TEST_CASE( "appliance_power_failure_recovers_after_save_load", "[vehicle][power][save]" )
 {
@@ -30,7 +34,7 @@ TEST_CASE( "appliance_power_failure_recovers_after_save_load", "[vehicle][power]
     place_appliance( here, lamp_pos, vpart_id( "ap_test_standing_lamp" ),
                      get_player_character(), lamp );
     item cord( itype_id( "test_power_cord" ) );
-    REQUIRE( cord.link_to( here.veh_at( battery_pos ), here.veh_at( lamp_pos ),
+    REQUIRE( ccb::domains::items::link_to( cord,  here.veh_at( battery_pos ), here.veh_at( lamp_pos ),
                            link_state::vehicle_port ).success() );
     vehicle &consumer = here.veh_at( lamp_pos )->vehicle();
     vehicle &supply = here.veh_at( battery_pos )->vehicle();
@@ -50,10 +54,10 @@ TEST_CASE( "appliance_power_failure_recovers_after_save_load", "[vehicle][power]
         restored.deserialize( json_loader::from_string( saved.str() ).get_object() );
         CHECK( restored.power_disabled == deficit );
         vp.part().power_disabled = restored.power_disabled;
-        supply.discharge_battery( here, 100000000 );
-        REQUIRE( supply.charge_battery( here, 1000 ) == 0 );
+        ccb::domains::vehicles::power_grid::discharge_battery( supply,  here, 100000000 );
+        REQUIRE( ccb::domains::vehicles::power_grid::charge_battery( supply,  here, 1000 ) == 0 );
         calendar::turn += 1_turns;
-        here.vehmove();
+        ccb::domains::maps::vehmove( here );
         CHECK( vp.part().enabled == deficit );
         CHECK_FALSE( vp.part().power_disabled );
     }

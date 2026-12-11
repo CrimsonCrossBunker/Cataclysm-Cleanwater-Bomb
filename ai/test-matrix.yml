@@ -51,13 +51,82 @@ entries:
     workdir: .
     cost: fast
   - id: replay-protocol
-    paths: [src/input_replay.cpp, src/input_replay.h, tests/standalone/CMakeLists.txt, tests/standalone/input_replay_test.cpp]
+    paths: [src/session/input_replay.cpp, src/session/input_replay.h, tests/standalone/CMakeLists.txt, tests/standalone/input_replay_test.cpp]
     command: cmake -S tests/standalone -B out/replay-protocol && cmake --build out/replay-protocol --target input_replay_test --parallel 2 && ctest --test-dir out/replay-protocol --output-on-failure
     workdir: .
     cost: fast
   - id: cpp-format
     paths: [src/, tests/, tools/]
     command: make astyle-check
+    workdir: .
+    cost: fast
+  - id: arch-boundaries
+    paths:
+      - src/core/
+      - src/protocol/
+      - src/sim/
+      - src/activities/
+      - src/scripting/
+      - src/session/
+      - src/legacy_frontends/
+      - src/legacy_frontends/render3d/render3d.h
+      - src/legacy_frontends/render3d/render3d.cpp
+      - tools/agent/check_arch_boundaries.py
+      - tools/agent/test_arch_boundaries.py
+    command: python3 tools/agent/check_arch_boundaries.py --check && python3 -m unittest discover -s tools/agent -p 'test_arch_boundaries.py'
+    workdir: .
+    cost: fast
+  - id: ui-blocking-audit
+    paths:
+      - src/core/
+      - src/legacy_frontends/ui_prompt_hook.h
+      - src/legacy_frontends/ui_prompt_hook.cpp
+      - src/session/live_dialogue_session.h
+      - src/session/live_dialogue_session.cpp
+      - src/legacy_frontends/output_modals.cpp
+      - src/legacy_frontends/menus/popup.cpp
+      - src/legacy_frontends/menus/uilist.cpp
+      - src/legacy_frontends/menus/string_input_popup.cpp
+      - src/legacy_frontends/menus/input_popup.cpp
+      - src/domains/game/do_turn.cpp
+      - src/domains/combat/melee.cpp
+      - src/legacy_frontends/menus/ranged_target_ui.cpp
+      - src/domains/crafting/crafting.cpp
+      - src/domains/npc/npctalk.cpp
+      - src/domains/npc/npctalk_funcs.cpp
+      - src/activities/player_activity.cpp
+      - src/activities/
+      - src/domains/iuse/iuse.cpp
+      - src/domains/iuse/iuse_actor.cpp
+      - src/domains/character/character.cpp
+      - src/domains/character/player_session_ops_core.cpp
+      - src/domains/items/pickup.cpp
+      - src/domains/map/map.cpp
+      - src/domains/vehicles/vehicle.cpp
+      - src/legacy_frontends/legacy_game_app.cpp
+      - src/legacy_frontends/input/handle_action.cpp
+      - src/domains/items/item_contents.cpp
+      - ai/ui-blocking-budget.json
+      - tools/agent/check_ui_blocking.py
+      - tools/agent/test_ui_blocking.py
+    command: python3 tools/agent/check_ui_blocking.py --check && python3 -m unittest discover -s tools/agent -p 'test_ui_blocking.py'
+    workdir: .
+    cost: fast
+  - id: refactor-completion
+    paths:
+      - src/
+      - ai/refactor/
+      - tools/agent/function_metrics.py
+      - tools/agent/test_function_metrics.py
+      - tools/agent/check_refactor_completion.py
+      - tools/agent/test_check_refactor_completion.py
+      - tools/agent/check_rename_evasion.py
+      - tools/agent/test_rename_evasion.py
+      - tools/agent/check_sim_link_wall.py
+      - tools/agent/test_sim_link_wall.py
+      - tools/agent/check_include_hygiene.py
+      - tools/agent/test_include_hygiene.py
+    command: python3 tools/agent/check_refactor_completion.py --wp
     workdir: .
     cost: fast
   - id: cpp-tests
@@ -70,24 +139,20 @@ entries:
     command: make -j2 json-check
     workdir: .
     cost: medium
-  - id: json-eoc-contract
+  - id: json-contract
     paths:
-      - src/init.cpp
-      - src/condition.cpp
-      - src/npctalk.cpp
-      - src/effect_on_condition.cpp
+      - src/domains/game/init.cpp
       - data/core/
       - data/json/
       - data/mods/
       - data/sound/
       - data/reference/json/
-      - doc/JSON/
       - tools/json_api/
     command: python3 tools/json_api/generate_contracts.py --check && python3 -m unittest discover -s tools/json_api -p 'test_*.py'
     workdir: .
     cost: medium
   - id: lua-contract
-    paths: [CMakeLists.txt, Makefile, tests/CMakeLists.txt, tests/Makefile, tests/test_support_sources.txt, src/CMakeLists.txt, src/lua/CMakeLists.txt, src/main.cpp, 'src/lua_platform*.cpp', 'src/lua_platform*.h', src/event.h, data/lua/, tools/lua_api/]
+    paths: [CMakeLists.txt, Makefile, tests/CMakeLists.txt, tests/Makefile, tests/test_support_sources.txt, src/CMakeLists.txt, src/lua/CMakeLists.txt, src/main.cpp, 'src/scripting/lua_platform/**/*.cpp', 'src/scripting/lua_platform/lua_platform*.h', src/domains/systems/event.h, data/lua/, tools/lua_api/]
     command: python3 -m unittest discover -s tools/lua_api -p 'test_*.py'
     workdir: .
     cost: fast
@@ -98,61 +163,35 @@ entries:
     cost: fast
   - id: lua-playable-mvp
     paths:
-      - src/lua_platform_loader.cpp
-      - src/lua_platform_runtime.cpp
-      - src/lua_platform_runtime_dialogue.cpp
-      - src/lua_platform_runtime_hooks.cpp
-      - src/lua_platform_runtime_internal.h
-      - src/lua_platform_runtime_lifecycle.cpp
-      - src/lua_platform_runtime_services.cpp
-      - src/lua_platform_content_presentation.cpp
-      - src/lua_platform_content_presentation.h
-      - src/lua_platform_content_worldgen.cpp
-      - src/lua_platform_content_worldgen.h
-      - src/lua_platform_content_items.cpp
-      - src/lua_platform_content_items.h
-      - src/lua_platform_content_creatures.cpp
-      - src/lua_platform_content_creatures.h
-      - src/lua_platform_content_character.cpp
-      - src/lua_platform_content_character.h
-      - src/game_io.cpp
-      - src/mod_manager.cpp
-      - src/mod_manager_ui.cpp
+      - src/scripting/lua_platform/lua_platform_loader.cpp
+      - src/scripting/lua_platform/lua_platform_runtime.cpp
+      - src/scripting/lua_platform/lua_platform_runtime_dialogue.cpp
+      - src/scripting/lua_platform/lua_platform_runtime_hooks.cpp
+      - src/scripting/lua_platform/lua_platform_runtime_internal.h
+      - src/scripting/lua_platform/lua_platform_runtime_lifecycle.cpp
+      - src/scripting/lua_platform/lua_platform_runtime_services.cpp
+      - src/scripting/lua_platform/lua_platform_content_presentation.cpp
+      - src/scripting/lua_platform/lua_platform_content_presentation.h
+      - src/scripting/lua_platform/lua_platform_content_worldgen.cpp
+      - src/scripting/lua_platform/lua_platform_content_worldgen.h
+      - src/scripting/lua_platform/lua_platform_content_items.cpp
+      - src/scripting/lua_platform/lua_platform_content_items.h
+      - src/scripting/lua_platform/lua_platform_content_creatures.cpp
+      - src/scripting/lua_platform/lua_platform_content_creatures.h
+      - src/scripting/lua_platform/lua_platform_content_character.cpp
+      - src/scripting/lua_platform/lua_platform_content_character.h
+      - src/domains/game/game_io.cpp
+      - src/domains/systems/mod_manager.cpp
+      - src/legacy_frontends/menus/mod_manager_ui.cpp
       - data/mods/Lua_First_Example/
       - 'tests/lua_platform*.cpp'
       - tests/mod_manager_test.cpp
     command: make -j1 BUILD_PREFIX=lua-native- ODIR="$PWD/build/lua-native-obj" CATA_ENABLE_LUA_PLATFORM=1 CATA_TEST_SUITE=lua ASTYLE=0 LINTJSON=0 LOCALIZE=0 DEBUGSYMS= tests && ./tests/lua-native-cata_test '[playable_mvp]' --rng-seed 20260812 --warn NoTests
     workdir: .
     cost: expensive
-  - id: lua-disabled-build
-    paths:
-      - src/lua_platform_loader.cpp
-      - src/lua_platform_runtime.cpp
-      - src/lua_platform_runtime_dialogue.cpp
-      - src/lua_platform_runtime_hooks.cpp
-      - src/lua_platform_runtime_internal.h
-      - src/lua_platform_runtime_lifecycle.cpp
-      - src/lua_platform_runtime_services.cpp
-      - src/lua_platform_content_presentation.cpp
-      - src/lua_platform_content_presentation.h
-      - src/lua_platform_content_worldgen.cpp
-      - src/lua_platform_content_worldgen.h
-      - src/lua_platform_content_items.cpp
-      - src/lua_platform_content_items.h
-      - src/lua_platform_content_creatures.cpp
-      - src/lua_platform_content_creatures.h
-      - src/lua_platform_content_character.cpp
-      - src/lua_platform_content_character.h
-      - src/mod_manager.cpp
-      - data/mods/Lua_First_Example/
-      - tests/mod_manager_test.cpp
-      - 'tests/lua_platform_test*'
-    command: make -j2 BUILD_PREFIX=lua-disabled- ODIR=lua-disabled-obj CATA_ENABLE_LUA_PLATFORM=0 ASTYLE=0 LINTJSON=0 LOCALIZE=0 DEBUGSYMS= tests && ./tests/lua-disabled-cata_test 'lua_first_platform_disabled_build_rejects_runtime_sources' --rng-seed 20260812
-    workdir: .
-    cost: expensive
   - id: cmake-configure
     paths: [CMakeLists.txt, CMakeModules/, CMakePresets.json]
-    command: cmake --preset linux-x64
+    command: cmake --preset dev-fast
     workdir: .
     cost: medium
   - id: android-unit

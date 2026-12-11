@@ -6,16 +6,17 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "debug.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
 #include "item.h"
-#include "map.h"
-#include "mapgen.h"
-#include "mapgendata.h"
-#include "map_helpers.h"
-#include "point.h"
-#include "type_id.h"
-#include "weighted_list.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/worldgen/mapgen.h"
+#include "domains/systems/mapgendata.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/weighted_list.h"
 
 static const furn_str_id furn_f_chair( "f_chair" );
 static const itype_id itype_rock( "rock" );

@@ -4,14 +4,16 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
+#include "domains/game/world_ops.h"
 #include "game.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "overmapbuffer.h"
-#include "point.h"
-#include "type_id.h"
-#include "vehicle.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/vehicles/vehicle.h"
 
 static const oter_str_id oter_field( "field" );
 static const oter_str_id oter_forest( "forest" );
@@ -20,7 +22,8 @@ static const vproto_id vehicle_prototype_airship( "airship" );
 
 struct starting_vehicle_test_access {
     static vehicle *place( game &world, const point_abs_omt &origin ) {
-        return world.place_vehicle_nearby( vehicle_prototype_airship, origin, 1, 1, { "field" } );
+        return ccb::domains::game::place_vehicle_nearby(
+                   world.runtime(), vehicle_prototype_airship, origin, 1, 1, { "field" } );
     }
 };
 

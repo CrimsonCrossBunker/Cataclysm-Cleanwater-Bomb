@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "point.h"
+#include "domains/map/point.h"
 
 // A larger number for this would be GREAT, but the test isn't efficient enough to make it larger.
 // Previously tried inserting into an unordered_set,

@@ -15,7 +15,7 @@ from check_docs_impact import (
     documentation_field_warnings,
     impacts,
     inventory_metadata_only_change,
-    JSON_EOC_INVENTORIES,
+    JSON_CONTRACT_INVENTORIES,
     load_rules,
     main,
     report,
@@ -130,20 +130,20 @@ TBD
     def test_each_required_mapping_needs_an_affected_id(self) -> None:
         rules = self.rules + [
             {
-                "id": "eoc",
+                "id": "json",
                 "enforcement": "required",
                 "patterns": ["tools/contracts.py"],
-                "documentation_ids": ["eoc.overview"],
+                "documentation_ids": ["json.overview"],
                 "generated_reference_impact": True,
-                "required_check_ids": ["json-eoc-contract"],
+                "required_check_ids": ["json-contract"],
             }
         ]
         rules[1] = {**rules[1], "patterns": ["tools/contracts.py"]}
         result = impacts(["tools/contracts.py"], rules)
         errors = validate_pr_body(complete_body(), result)
         self.assertEqual(len(errors), 1)
-        self.assertIn("eoc", errors[0])
-        body = complete_body("architecture.lua-first-platform, eoc.overview")
+        self.assertIn("json", errors[0])
+        body = complete_body("architecture.lua-first-platform, json.overview")
         self.assertEqual(validate_pr_body(body, result), [])
 
     def test_responsible_human_cannot_be_placeholder_or_bot(self) -> None:
@@ -190,30 +190,47 @@ entries:
             {item["enforcement"] for item in result}, {"advisory"}
         )
 
-    def test_repository_rules_require_json_eoc_contracts(self) -> None:
+    def test_repository_rules_require_json_contract(self) -> None:
         result = impacts(
             ["tools/json_api/generate_contracts.py"], load_rules()
         )
         required = {
-            item["id"]
-            for item in result
-            if item["enforcement"] == "required"
+            item["id"] for item in result if item["enforcement"] == "required"
         }
-        self.assertEqual(
-            required, {"json-public-contract", "eoc-public-contract"}
-        )
+        self.assertEqual(required, {"json-public-contract"})
 
 
 class InventoryMetadataImpactTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.path = "data/reference/json/ccb_eoc_effects.json"
+        self.path = "data/reference/json/ccb_json_object_types.json"
         self.before = {
             "source": {
                 "source_fingerprint": "sha256:" + "a" * 64,
                 "project": "CCB",
             },
-            "entries": [{"key": "effect", "shape": "string"}],
-            "summary": {"public_keys": 1},
+            "entries": [
+                {
+                    "type": "MONSTER",
+                    "instance_evidence": {
+                        "occurrences": 2,
+                        "examples": [
+                            {
+                                "path": "data/json/monsters.json",
+                                "pointer": "/1",
+                            }
+                        ],
+                    },
+                    "documentation": {
+                        "status": "not_found",
+                        "evidence": [],
+                        "confidence": "lexical_only",
+                    },
+                }
+            ],
+            "summary": {
+                "tracked_json_files": 10,
+                "top_level_objects": 40,
+            },
         }
         self.after = copy.deepcopy(self.before)
         self.after["source"]["source_fingerprint"] = "sha256:" + "b" * 64
@@ -231,19 +248,32 @@ class InventoryMetadataImpactTest(unittest.TestCase):
             )
 
     def test_only_known_inventory_fingerprints_are_exempt(self) -> None:
-        for path in sorted(JSON_EOC_INVENTORIES):
+        for path in sorted(JSON_CONTRACT_INVENTORIES):
             with self.subTest(path=path):
                 self.assertTrue(self.compare(self.after, path))
         with mock.patch("check_docs_impact.subprocess.run") as git:
-            self.assertFalse(inventory_metadata_only_change(
-                "src/condition.cpp", "base", "head"
-            ))
+            self.assertFalse(
+                inventory_metadata_only_change(
+                    "src/domains/game/init.cpp", "base", "head"
+                )
+            )
             git.assert_not_called()
 
     def test_contract_changes_are_not_exempt(self) -> None:
         for field, value in (
-            ("entries", [{"key": "effect", "shape": "object"}]),
-            ("summary", {"public_keys": 2}),
+            (
+                "entries",
+                [
+                    {
+                        "type": "ITEM",
+                        "instance_evidence": {
+                            "occurrences": 1,
+                            "examples": [],
+                        },
+                    }
+                ],
+            ),
+            ("summary", {"tracked_json_files": 99}),
             ("schema_version", 2),
         ):
             after = {**self.after, field: value}
@@ -253,143 +283,58 @@ class InventoryMetadataImpactTest(unittest.TestCase):
         self.assertFalse(self.compare(self.after))
 
     def test_corpus_counter_refreshes_are_exempt(self) -> None:
-        self.before["summary"].update({
-            "tracked_json_files": 10,
-            "top_level_objects": 40,
-        })
-        self.before["entries"][0]["instance_evidence"] = {
-            "occurrences": 2,
-            "examples": [{"path": "data/json/example.json"}],
-        }
         for field in (
-            "tracked_json_files", "top_level_objects", "occurrences"
+            "tracked_json_files",
+            "top_level_objects",
+            "occurrences",
         ):
             after = copy.deepcopy(self.before)
             target = (
                 after["entries"][0]["instance_evidence"]
-                if field == "occurrences" else after["summary"]
+                if field == "occurrences"
+                else after["summary"]
             )
             target[field] += 1
             with self.subTest(field=field):
                 self.assertTrue(self.compare(after))
 
-    def test_counter_refresh_preserves_contract_checks(self) -> None:
-        self.before["summary"]["top_level_objects"] = 40
-        self.before["entries"][0]["instance_evidence"] = {
-            "occurrences": 2,
-            "examples": [{"path": "data/json/example.json"}],
-        }
-        for field, value in (
-            ("shape", "object"),
-            ("instance_evidence", {"occurrences": 3, "examples": []}),
-        ):
-            after = copy.deepcopy(self.before)
-            after["summary"]["top_level_objects"] += 1
-            after["entries"][0][field] = value
-            with self.subTest(field=field):
-                self.assertFalse(self.compare(after))
-
-    def test_eoc_counter_and_array_position_refreshes_are_exempt(self) -> None:
-        self.before["entries"][0]["example_evidence"] = {
-            "status": "lexical_candidate",
-            "occurrences": 2,
-            "examples": [{
-                "path": "data/json/effects.json",
-                "pointer": "/1/effect/0/effect",
-            }],
-        }
+    def test_instance_evidence_array_position_refreshes_are_exempt(
+        self,
+    ) -> None:
         after = copy.deepcopy(self.before)
-        after["entries"][0]["example_evidence"].update({
-            "occurrences": 3,
-            "examples": [{
-                "path": "data/json/effects.json",
-                "pointer": "/2/effect/1/effect",
-            }],
-        })
+        after["entries"][0]["instance_evidence"]["occurrences"] = 3
+        after["entries"][0]["instance_evidence"]["examples"][0]["pointer"] = (
+            "/42"
+        )
         self.assertTrue(self.compare(after))
-        after["entries"][0]["shape"] = "object"
+        after["entries"][0]["type"] = "ITEM"
         self.assertFalse(self.compare(after))
 
-    def test_eoc_evidence_changes_are_not_exempt(self) -> None:
-        self.before["entries"][0]["example_evidence"] = {
-            "status": "lexical_candidate",
-            "occurrences": 2,
-            "examples": [{
-                "path": "data/json/effects.json",
-                "pointer": "/1/effect/0/effect",
-            }],
-        }
-        for field, value in (
-            ("status", "complete"),
-            ("occurrences", -1),
-            ("occurrences", True),
-            ("occurrences", "3"),
-            ("examples", []),
-            ("examples", None),
-        ):
-            after = copy.deepcopy(self.before)
-            after["entries"][0]["example_evidence"][field] = value
-            with self.subTest(field=field, value=value):
-                self.assertFalse(self.compare(after))
+    def test_instance_evidence_changes_are_not_exempt(self) -> None:
         for reference in (
-            {"path": "data/json/other.json", "pointer": "/1/effect/0/effect"},
-            {"path": "data/json/effects.json", "pointer": "/1/effect/0/other"},
+            {"path": "data/json/other.json", "pointer": "/1"},
+            {"path": "data/json/../monsters.json", "pointer": "/1"},
+            {"path": "src/monsters.json", "pointer": "/1"},
+            {"path": "data/json/monsters.json", "pointer": "/~2"},
+            {"path": "data/json/monsters.json", "pointer": 1},
+            {"path": "data/json/monsters.json"},
             {
-                "path": "data/json/../effects.json",
-                "pointer": "/1/effect/0/effect",
-            },
-            {"path": "src/effects.json", "pointer": "/1/effect/0/effect"},
-            {"path": "data/json/effects.json", "pointer": "/1/~2/effect"},
-            {"path": "data/json/effects.json", "pointer": 1},
-            {"path": "data/json/effects.json"},
-            {
-                "path": "data/json/effects.json",
-                "pointer": "/1/effect",
+                "path": "data/json/monsters.json",
+                "pointer": "/1",
                 "extra": True,
             },
         ):
             after = copy.deepcopy(self.before)
-            after["entries"][0]["example_evidence"]["examples"] = [reference]
+            after["entries"][0]["instance_evidence"]["examples"] = [reference]
             with self.subTest(reference=reference):
                 self.assertFalse(self.compare(after))
 
-    def test_documentation_reference_moves_are_exempt(self) -> None:
-        self.before["entries"][0]["documentation"] = {
-            "status": "lexically_mentioned",
-            "evidence": [{"path": "doc/JSON/JSON_INFO.md", "line": 505}],
-            "confidence": "lexical_only",
-        }
+    def test_documentation_mutation_is_not_exempt(self) -> None:
         after = copy.deepcopy(self.before)
-        after["entries"][0]["documentation"]["evidence"][0] = {
-            "path": "doc/JSON/ITEM.md", "line": 475,
-        }
-        self.assertTrue(self.compare(after))
-        after["entries"][0]["documentation"]["status"] = "none"
-        self.assertFalse(self.compare(after))
-
-    def test_reference_schema_changes_are_not_exempt(self) -> None:
-        self.before["entries"][0]["documentation"] = {
-            "evidence": [{"path": "doc/JSON/ITEM.md", "line": 95}],
-        }
-        for reference in (
-            {"path": "src/item.cpp", "line": 95},
-            {"path": "doc/JSON/../ITEM.md", "line": 95},
-            {"path": "doc/JSON/ITEM.md", "line": 0},
-            {"path": "doc/JSON/ITEM.md", "line": True},
-            {"path": "doc/JSON/ITEM.md", "line": "95"},
-            {"path": "doc/JSON/ITEM.md"},
-            {"path": "doc/JSON/ITEM.md", "line": 95, "extra": True},
-        ):
-            after = copy.deepcopy(self.before)
-            after["entries"][0]["documentation"]["evidence"] = [reference]
-            with self.subTest(reference=reference):
-                self.assertFalse(self.compare(after))
-        after = copy.deepcopy(self.before)
-        after["entries"][0]["documentation"]["evidence"] = []
+        after["entries"][0]["documentation"]["status"] = "lexically_mentioned"
         self.assertFalse(self.compare(after))
 
     def test_counter_schema_changes_are_not_exempt(self) -> None:
-        self.before["summary"]["top_level_objects"] = 40
         for value in (None, -1, True, "41", 41.0):
             after = copy.deepcopy(self.before)
             after["summary"]["top_level_objects"] = value
@@ -413,16 +358,16 @@ class InventoryMetadataImpactTest(unittest.TestCase):
             "check_docs_impact.subprocess.run",
             side_effect=subprocess.CalledProcessError(128, ["git", "show"]),
         ):
-            self.assertFalse(inventory_metadata_only_change(
-                self.path, "base", "head"
-            ))
+            self.assertFalse(
+                inventory_metadata_only_change(self.path, "base", "head")
+            )
         with mock.patch(
             "check_docs_impact.subprocess.run",
             return_value=subprocess.CompletedProcess([], 0, stdout="invalid"),
         ):
-            self.assertFalse(inventory_metadata_only_change(
-                self.path, "base", "head"
-            ))
+            self.assertFalse(
+                inventory_metadata_only_change(self.path, "base", "head")
+            )
 
     def cli_result(self, files: list[str], revisions: bool = True) -> int:
         argv = ["check_docs_impact.py", "--check-pr-body"]
@@ -438,10 +383,13 @@ class InventoryMetadataImpactTest(unittest.TestCase):
                 "check_docs_impact.inventory_metadata_only_change",
                 side_effect=lambda path, base, head: path == self.path,
             ),
-            mock.patch.dict(os.environ, {
-                "PR_BODY": "#### Responsible human\n@maintainer\n",
-                "GITHUB_STEP_SUMMARY": "",
-            }),
+            mock.patch.dict(
+                os.environ,
+                {
+                    "PR_BODY": "#### Responsible human\n@maintainer\n",
+                    "GITHUB_STEP_SUMMARY": "",
+                },
+            ),
             redirect_stdout(io.StringIO()),
             redirect_stderr(io.StringIO()),
         ):
@@ -449,7 +397,9 @@ class InventoryMetadataImpactTest(unittest.TestCase):
 
     def test_refresh_does_not_hide_a_source_contract_change(self) -> None:
         self.assertEqual(self.cli_result([self.path]), 0)
-        self.assertEqual(self.cli_result([self.path, "src/condition.cpp"]), 1)
+        self.assertEqual(
+            self.cli_result([self.path, "src/domains/game/init.cpp"]), 1
+        )
 
     def test_without_revision_evidence_inventory_stays_required(self) -> None:
         self.assertEqual(self.cli_result([self.path], revisions=False), 1)

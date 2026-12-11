@@ -1,16 +1,18 @@
 #include <memory>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character_attire.h"
+#include "domains/character/character_attire.h"
 #include "item.h"
-#include "item_location.h"
-#include "itype.h"
-#include "pocket_type.h"
-#include "ret_val.h"
-#include "type_id.h"
-#include "value_ptr.h"
+#include "domains/items/item_location.h"
+#include "domains/items/itype.h"
+#include "domains/items/pocket_type.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/value_ptr.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const flag_id json_flag_RELOAD_ONE( "RELOAD_ONE" );
 
@@ -32,13 +34,12 @@ static const itype_id itype_water_clean( "water_clean" );
 TEST_CASE( "revolver_reload_option", "[reload] [reload_option] [gun]" )
 {
     avatar dummy;
-    dummy.set_body();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     item_location gun = dummy.i_add( item( itype_sw_619, calendar::turn_zero, 0 ) );
     const ammotype &gun_ammo_type = item::find_type( gun->ammo_default() )->ammo->type;
     item_location ammo = dummy.i_add( item( itype_38_special, calendar::turn_zero,
-                                            gun->ammo_capacity( gun_ammo_type ) ) );
+                                            ccb::domains::items::ammo_capacity( *(gun),  gun_ammo_type ) ) );
     REQUIRE( gun->has_flag( json_flag_RELOAD_ONE ) );
     REQUIRE( gun->ammo_remaining( ) == 0 );
 
@@ -50,28 +51,27 @@ TEST_CASE( "revolver_reload_option", "[reload] [reload_option] [gun]" )
 
     const item::reload_option speedloader_option( &dummy, speedloader, ammo,
             item::reload_option::POCKET_FALLBACK );
-    CHECK( speedloader_option.qty() == speedloader->ammo_capacity( gun_ammo_type ) );
+    CHECK( speedloader_option.qty() == ccb::domains::items::ammo_capacity( *(speedloader),  gun_ammo_type ) );
 
     speedloader->put_in( *ammo, pocket_type::MAGAZINE );
     const item::reload_option gun_speedloader_option( &dummy, gun, speedloader,
             item::reload_option::POCKET_FALLBACK );
-    CHECK( gun_speedloader_option.qty() == speedloader->ammo_capacity( gun_ammo_type ) );
+    CHECK( gun_speedloader_option.qty() == ccb::domains::items::ammo_capacity( *(speedloader),  gun_ammo_type ) );
 }
 
 TEST_CASE( "magazine_reload_option", "[reload] [reload_option] [gun]" )
 {
     avatar dummy;
-    dummy.set_body();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     item_location magazine = dummy.i_add( item( itype_glockmag, calendar::turn_zero, 0 ) );
     const ammotype &mag_ammo_type = item::find_type( magazine->ammo_default() )->ammo->type;
     item_location ammo = dummy.i_add( item( itype_9mm, calendar::turn_zero,
-                                            magazine->ammo_capacity( mag_ammo_type ) ) );
+                                            ccb::domains::items::ammo_capacity( *(magazine),  mag_ammo_type ) ) );
 
     const item::reload_option magazine_option( &dummy, magazine, ammo,
             item::reload_option::POCKET_FALLBACK );
-    CHECK( magazine_option.qty() == magazine->ammo_capacity( mag_ammo_type ) );
+    CHECK( magazine_option.qty() == ccb::domains::items::ammo_capacity( *(magazine),  mag_ammo_type ) );
 
     magazine->put_in( *ammo, pocket_type::MAGAZINE );
     item_location gun = dummy.i_add( item( itype_glock_19, calendar::turn_zero, 0 ) );
@@ -83,20 +83,20 @@ TEST_CASE( "belt_reload_option", "[reload] [reload_option] [gun]" )
 {
     avatar dummy;
     dummy.set_body();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     item_location belt = dummy.i_add( item( itype_belt308, calendar::turn_zero, 0 ) );
     const ammotype &belt_ammo_type = item::find_type( belt->ammo_default() )->ammo->type;
     item_location ammo = dummy.i_add( item( itype_308, calendar::turn_zero,
-                                            belt->ammo_capacity( belt_ammo_type ) ) );
+                                            ccb::domains::items::ammo_capacity( *(belt),  belt_ammo_type ) ) );
     dummy.i_add( item( itype_ammolink308, calendar::turn_zero,
-                       belt->ammo_capacity( belt_ammo_type ) ) );
+                       ccb::domains::items::ammo_capacity( *(belt),  belt_ammo_type ) ) );
     // Belt is populated with "charges" rounds by the item constructor.
-    belt->ammo_unset();
+    ccb::domains::items::ammo_unset( *(belt) );
 
     REQUIRE( belt->ammo_remaining( ) == 0 );
     const item::reload_option belt_option( &dummy, belt, ammo, item::reload_option::POCKET_FALLBACK );
-    CHECK( belt_option.qty() == belt->ammo_capacity( belt_ammo_type ) );
+    CHECK( belt_option.qty() == ccb::domains::items::ammo_capacity( *(belt),  belt_ammo_type ) );
 
     belt->put_in( *ammo, pocket_type::MAGAZINE );
     item_location gun = dummy.i_add( item( itype_m134, calendar::turn_zero, 0 ) );
@@ -109,8 +109,7 @@ TEST_CASE( "belt_reload_option", "[reload] [reload_option] [gun]" )
 TEST_CASE( "canteen_reload_option", "[reload] [reload_option] [liquid]" )
 {
     avatar dummy;
-    dummy.set_body();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     item plastic_bottle( itype_bottle_plastic );
     item_location bottle = dummy.i_add( plastic_bottle );
@@ -121,7 +120,7 @@ TEST_CASE( "canteen_reload_option", "[reload] [reload_option] [liquid]" )
 
     const item::reload_option bottle_option( &dummy, bottle, water_bottle,
             item::reload_option::POCKET_FALLBACK );
-    CHECK( bottle_option.qty() == bottle->get_remaining_capacity_for_liquid( water, true ) );
+    CHECK( bottle_option.qty() == ccb::domains::items::get_remaining_capacity_for_liquid( *(bottle),  water, true ) );
 
     item_location canteen = dummy.i_add( item( itype_2lcanteen ) );
 

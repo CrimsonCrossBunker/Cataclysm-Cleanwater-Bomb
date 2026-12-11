@@ -2,20 +2,20 @@
 #include <string>
 
 #include "cata_catch.h"
-#include "cata_imgui.h"
-#include "cata_scope_helpers.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "imgui/imgui.h"
 #include "imgui/imgui_internal.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 #if defined(TILES)
     #include <initializer_list>
     #include <memory>
 
-    #include "point.h"
-    #include "sdl_renderer_recovery.h"
-    #include "sdl_wrappers.h"
-    #include "sdltiles.h"
+    #include "domains/map/point.h"
+    #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
+    #include "legacy_frontends/sdl/sdl_wrappers.h"
+    #include "legacy_frontends/sdl/sdltiles.h"
 #endif
 
 namespace

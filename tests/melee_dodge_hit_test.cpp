@@ -2,17 +2,20 @@
 #include <string>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "creature.h"
-#include "flag.h"
+#include "domains/creatures/creature.h"
+#include "domains/items/flag.h"
 #include "item.h"
-#include "item_location.h"
-#include "map_helpers.h"
-#include "monster.h"
-#include "mtype.h"
+#include "domains/items/item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map_helpers.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/mtype.h"
 #include "player_helpers.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const itype_id itype_roller_shoes_on( "roller_shoes_on" );
 static const itype_id itype_test_roller_blades( "test_roller_blades" );
@@ -68,7 +71,7 @@ static float dodge_wearing_item( avatar &dummy, item &clothing )
 
     std::list<item> temp;
     while( true ) {
-        item &it = dummy.i_at( -2 );
+        item &it = ccb::domains::character::i_at( dummy,  -2 );
 
         if( it.is_null() ) {
             break;
@@ -99,7 +102,7 @@ TEST_CASE( "Character_get_hit_base", "[character][melee][hit][dex]" )
 
     avatar &dummy = get_avatar();
     clear_character( dummy );
-    dummy.set_dodges_left( 1 );
+    ccb::domains::character::set_dodges_left( dummy,  1 );
 
     SECTION( "character get_hit_base increases by 1/4 for each point of DEX" ) {
         CHECK( hit_base_with_dex( dummy, 1 ) == 0.25f );
@@ -221,7 +224,7 @@ TEST_CASE( "player_get_dodge", "[player][melee][dodge]" )
     avatar &dummy = get_avatar();
     clear_character( dummy );
     dodge_base_with_dex_and_skill( dummy, 10, 10 );
-    dummy.set_dodges_left( 1 );
+    ccb::domains::character::set_dodges_left( dummy,  1 );
 
     const float base_dodge = dummy.get_dodge_base();
 

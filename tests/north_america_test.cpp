@@ -6,148 +6,116 @@
 #include <string_view>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "city.h"
-#include "coordinates.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/worldgen/city.h"
+#include "domains/systems/coordinates.h"
 #include "game.h"
-#include "item.h"
-#include "item_group.h"
-#include "mapdata.h"
-#include "north_america.h"
-#include "north_america_soil.h"
-#include "north_america_transport.h"
-#include "omdata.h"
-#include "options.h"
+#include "domains/game/sim_world.h"
+#include "domains/items/item_group.h"
+#include "domains/map/mapdata.h"
+#include "domains/worldgen/north_america.h"
+#include "domains/worldgen/north_america_soil.h"
+#include "domains/worldgen/north_america_transport.h"
+#include "domains/worldgen/omdata.h"
+#include "domains/systems/options.h"
 #include "options_helpers.h"
-#include "overmap.h"
-#include "point.h"
-#include "regional_climate.h"
-#include "type_id.h"
-#include "units.h"
-#include "weather.h"
-#include "weather_gen.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/worldgen/weather.h"
+#include "domains/worldgen/weather_gen.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
-static const item_group_id Item_spawn_data_cop_shoes( "cop_shoes" );
-static const item_group_id Item_spawn_data_fresh_produce( "fresh_produce" );
-static const item_group_id Item_spawn_data_fresh_produce_CA_ON( "fresh_produce-CA-ON" );
-static const item_group_id Item_spawn_data_fresh_produce_MX_CMX( "fresh_produce-MX-CMX" );
-static const item_group_id Item_spawn_data_guns_swat( "guns_swat" );
-static const item_group_id Item_spawn_data_guns_swat_CA( "guns_swat-CA" );
-static const item_group_id Item_spawn_data_guns_swat_MX( "guns_swat-MX" );
-static const item_group_id Item_spawn_data_mags_common( "mags_common" );
-static const item_group_id Item_spawn_data_mags_common_US_TX( "mags_common-US-TX" );
-static const item_group_id Item_spawn_data_police_armory_any_pistol( "police_armory_any_pistol" );
-static const item_group_id
-Item_spawn_data_police_armory_any_pistol_CA( "police_armory_any_pistol-CA" );
-static const item_group_id
-Item_spawn_data_police_armory_any_pistol_MX( "police_armory_any_pistol-MX" );
-static const item_group_id Item_spawn_data_roadmap_stock( "roadmap_stock" );
-static const item_group_id Item_spawn_data_roadmap_stock_CA_ON( "roadmap_stock-CA-ON" );
-
-static const itype_id itype_boots_western( "boots_western" );
-
-static const mtype_id mon_zombie_swat( "mon_zombie_swat" );
-static const mtype_id mon_zombie_swat_ca( "mon_zombie_swat_ca" );
-
-static const ter_str_id ter_t_atlas_soil_heavy_clay( "t_atlas_soil_heavy_clay" );
-static const ter_str_id ter_t_atlas_soil_loam( "t_atlas_soil_loam" );
-static const ter_str_id ter_t_atlas_soil_prairie( "t_atlas_soil_prairie" );
-static const ter_str_id ter_t_atlas_soil_prairie_dead_grass( "t_atlas_soil_prairie_dead_grass" );
-static const ter_str_id ter_t_atlas_soil_prairie_grass( "t_atlas_soil_prairie_grass" );
-static const ter_str_id ter_t_atlas_soil_prairie_long_grass( "t_atlas_soil_prairie_long_grass" );
-static const ter_str_id ter_t_atlas_soil_prairie_tilled( "t_atlas_soil_prairie_tilled" );
-static const ter_str_id ter_t_atlas_soil_sandy_loam( "t_atlas_soil_sandy_loam" );
-static const ter_str_id ter_t_dirt( "t_dirt" );
-static const ter_str_id ter_t_dirtmound( "t_dirtmound" );
-static const ter_str_id ter_t_grass_dead( "t_grass_dead" );
-static const ter_str_id ter_t_grass_long( "t_grass_long" );
-
-static void check_regional_item_group( const item_group_id &base, const item_group_id &expected )
+namespace
 {
-    const item_group_id *const regional = north_america::regional_item_group( base );
-    REQUIRE( regional != nullptr );
-    CHECK( *regional == expected );
+const item_group_id &resolved_regional_group( const item_group_id &base )
+{
+    const item_group_id *const resolved = north_america::regional_item_group( base );
+    return resolved != nullptr ? *resolved : base;
 }
+} // namespace
 
 TEST_CASE( "north_america_sets_local_civic_flags_and_supplies", "[north_america][worldgen]" )
 {
-    const restore_on_out_of_scope saved_mode( g->north_america_world );
+    const restore_on_out_of_scope saved_mode( g->sim_world().north_america_world );
+    const item_group_id produce( "fresh_produce" );
+    const item_group_id police( "police_armory_any_pistol" );
+    const item_group_id swat_drops( "guns_swat" );
+    const item_group_id maps( "roadmap_stock" );
     const point_abs_ms toronto( -649984, -162480 );
     const point_abs_ms mexico_city( -2966130, 2139454 );
 
-    g->north_america_world = true;
+    g->sim_world().north_america_world = true;
     {
-        const north_america::scoped_regional_loot canada( toronto );
+        const north_america::scoped_regional_loot canada( &g->runtime(), toronto );
         CHECK( north_america::civic_flag_variant() == "canadian_flag" );
-        check_regional_item_group( Item_spawn_data_fresh_produce, Item_spawn_data_fresh_produce_CA_ON );
-        check_regional_item_group( Item_spawn_data_police_armory_any_pistol,
-                                   Item_spawn_data_police_armory_any_pistol_CA );
-        check_regional_item_group( Item_spawn_data_guns_swat, Item_spawn_data_guns_swat_CA );
-        check_regional_item_group( Item_spawn_data_roadmap_stock, Item_spawn_data_roadmap_stock_CA_ON );
+        CHECK( resolved_regional_group( produce ) == item_group_id( "fresh_produce-CA-ON" ) );
+        CHECK( resolved_regional_group( police ) ==
+               item_group_id( "police_armory_any_pistol-CA" ) );
+        CHECK( resolved_regional_group( swat_drops ) == item_group_id( "guns_swat-CA" ) );
+        CHECK( resolved_regional_group( maps ) == item_group_id( "roadmap_stock-CA-ON" ) );
     }
     {
-        const north_america::scoped_regional_loot mexico( mexico_city );
+        const north_america::scoped_regional_loot mexico( &g->runtime(), mexico_city );
         CHECK( north_america::civic_flag_variant() == "mexican_flag" );
-        check_regional_item_group( Item_spawn_data_fresh_produce, Item_spawn_data_fresh_produce_MX_CMX );
-        check_regional_item_group( Item_spawn_data_police_armory_any_pistol,
-                                   Item_spawn_data_police_armory_any_pistol_MX );
-        check_regional_item_group( Item_spawn_data_guns_swat, Item_spawn_data_guns_swat_MX );
+        CHECK( resolved_regional_group( produce ) == item_group_id( "fresh_produce-MX-CMX" ) );
+        CHECK( resolved_regional_group( police ) ==
+               item_group_id( "police_armory_any_pistol-MX" ) );
+        CHECK( resolved_regional_group( swat_drops ) == item_group_id( "guns_swat-MX" ) );
     }
-    g->north_america_world = false;
-    const north_america::scoped_regional_loot classic( toronto );
+    g->sim_world().north_america_world = false;
+    const north_america::scoped_regional_loot classic( &g->runtime(), toronto );
     CHECK( north_america::civic_flag_variant().empty() );
-    CHECK( north_america::regional_item_group( Item_spawn_data_fresh_produce ) == nullptr );
-    CHECK( north_america::regional_item_group( Item_spawn_data_police_armory_any_pistol ) == nullptr );
-    CHECK( north_america::regional_item_group( Item_spawn_data_roadmap_stock ) == nullptr );
+    CHECK( resolved_regional_group( produce ) == produce );
+    CHECK( resolved_regional_group( police ) == police );
+    CHECK( resolved_regional_group( maps ) == maps );
 }
 
 TEST_CASE( "prairie_soil_keeps_its_terrain_through_planting", "[north_america][farming]" )
 {
+    const ter_str_id prairie( "t_atlas_soil_prairie" );
+    const ter_str_id prairie_tilled( "t_atlas_soil_prairie_tilled" );
+    const ter_str_id dirt( "t_dirt" );
+    const ter_str_id dirtmound( "t_dirtmound" );
 
-    CHECK( north_america::mapped_soil_at( point_abs_ms( -2341315,
-                                          -1609560 ) ) == ter_t_atlas_soil_prairie );
-    CHECK( north_america::mapped_soil_at( point_abs_ms( -2015172,
-                                          -1184597 ) ) == ter_t_atlas_soil_prairie );
-    CHECK( north_america::mapped_soil_at( point_abs_ms( -2660946,
-                                          -1974662 ) ) == ter_t_atlas_soil_prairie );
-    REQUIRE( ter_t_atlas_soil_prairie.is_valid() );
-    REQUIRE( ter_t_atlas_soil_prairie_tilled.is_valid() );
-    CHECK( ter_t_atlas_soil_prairie->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) );
-    CHECK( ter_t_atlas_soil_prairie->has_flag( ter_furn_flag::TFLAG_PLOWABLE ) );
-    CHECK( ter_t_atlas_soil_prairie_tilled->has_flag( ter_furn_flag::TFLAG_PLANTABLE ) );
-    CHECK( north_america::canonical_soil( ter_t_atlas_soil_prairie.id() ) == ter_t_dirt );
-    CHECK( north_america::canonical_soil( ter_t_atlas_soil_prairie_tilled.id() ) == ter_t_dirtmound );
-    CHECK( north_america::tilled_soil( ter_t_atlas_soil_prairie.id() ) ==
-           ter_t_atlas_soil_prairie_tilled );
-    CHECK( north_america::planted_soil( ter_t_atlas_soil_prairie_tilled.id() ) ==
-           ter_t_atlas_soil_prairie );
-    CHECK( north_america::tilled_soil( ter_t_dirt.id() ) == ter_t_dirtmound );
-    CHECK( north_america::planted_soil( ter_t_dirtmound.id() ) == ter_t_dirt );
+    CHECK( north_america::mapped_soil_at( point_abs_ms( -2341315, -1609560 ) ) == prairie );
+    CHECK( north_america::mapped_soil_at( point_abs_ms( -2015172, -1184597 ) ) == prairie );
+    CHECK( north_america::mapped_soil_at( point_abs_ms( -2660946, -1974662 ) ) == prairie );
+    REQUIRE( prairie.is_valid() );
+    REQUIRE( prairie_tilled.is_valid() );
+    CHECK( prairie->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) );
+    CHECK( prairie->has_flag( ter_furn_flag::TFLAG_PLOWABLE ) );
+    CHECK( prairie_tilled->has_flag( ter_furn_flag::TFLAG_PLANTABLE ) );
+    CHECK( north_america::canonical_soil( prairie.id() ) == dirt );
+    CHECK( north_america::canonical_soil( prairie_tilled.id() ) == dirtmound );
+    CHECK( north_america::tilled_soil( prairie.id() ) == prairie_tilled );
+    CHECK( north_america::planted_soil( prairie_tilled.id() ) == prairie );
+    CHECK( north_america::tilled_soil( dirt.id() ) == dirtmound );
+    CHECK( north_america::planted_soil( dirtmound.id() ) == dirt );
 
-    REQUIRE( ter_t_atlas_soil_prairie_long_grass.is_valid() );
-    CHECK( north_america::canonical_soil( ter_t_atlas_soil_prairie_long_grass.id() ) ==
-           ter_t_grass_long );
-    CHECK( ter_t_atlas_soil_prairie_long_grass->has_flag( ter_furn_flag::TFLAG_SMALL_HIDE ) );
-    CHECK( ter_t_atlas_soil_prairie_long_grass->transforms_into == ter_t_atlas_soil_prairie_grass );
-    CHECK( north_america::tilled_soil( ter_t_atlas_soil_prairie_long_grass.id() ) ==
-           ter_t_atlas_soil_prairie_tilled );
-    CHECK( north_america::preserve_soil( ter_t_atlas_soil_prairie_long_grass.id(),
-                                         ter_t_grass_dead.id() ) ==
-           ter_t_atlas_soil_prairie_dead_grass );
+    const ter_str_id long_grass( "t_atlas_soil_prairie_long_grass" );
+    REQUIRE( long_grass.is_valid() );
+    CHECK( north_america::canonical_soil( long_grass.id() ) == ter_str_id( "t_grass_long" ) );
+    CHECK( long_grass->has_flag( ter_furn_flag::TFLAG_SMALL_HIDE ) );
+    CHECK( long_grass->transforms_into == ter_str_id( "t_atlas_soil_prairie_grass" ) );
+    CHECK( north_america::tilled_soil( long_grass.id() ) == prairie_tilled );
+    CHECK( north_america::preserve_soil( long_grass.id(), ter_str_id( "t_grass_dead" ).id() ) ==
+           ter_str_id( "t_atlas_soil_prairie_dead_grass" ) );
 }
 
 TEST_CASE( "atlas_soils_affect_the_crop_root_zone_after_tilling", "[north_america][farming]" )
 {
-    const north_america::crop_soil_properties baseline = north_america::crop_soil_at(
-                ter_t_atlas_soil_loam.id() );
-    const north_america::crop_soil_properties loose = north_america::crop_soil_at(
-                north_america::tilled_soil( ter_t_atlas_soil_sandy_loam.id() ) );
-    const north_america::crop_soil_properties dense = north_america::crop_soil_at(
-                ter_t_atlas_soil_heavy_clay.id() );
-    const north_america::crop_soil_properties black_soil = north_america::crop_soil_at(
-                ter_t_atlas_soil_prairie.id() );
+    const ter_str_id loam( "t_atlas_soil_loam" );
+    const ter_str_id sand( "t_atlas_soil_sandy_loam" );
+    const ter_str_id clay( "t_atlas_soil_heavy_clay" );
+    const ter_str_id prairie( "t_atlas_soil_prairie" );
+    const auto baseline = north_america::crop_soil_at( loam.id() );
+    const auto loose = north_america::crop_soil_at( north_america::tilled_soil( sand.id() ) );
+    const auto dense = north_america::crop_soil_at( clay.id() );
+    const auto black_soil = north_america::crop_soil_at( prairie.id() );
 
     CHECK( loose.water_capacity < baseline.water_capacity );
     CHECK( loose.drainage > dense.drainage );
@@ -155,10 +123,9 @@ TEST_CASE( "atlas_soils_affect_the_crop_root_zone_after_tilling", "[north_americ
     CHECK( black_soil.water_capacity > baseline.water_capacity );
     CHECK( black_soil.root_growth > dense.root_growth );
 
-    const ter_id planted = north_america::planted_soil( north_america::tilled_soil(
-                               ter_t_atlas_soil_prairie.id() ) );
+    const ter_id planted = north_america::planted_soil( north_america::tilled_soil( prairie.id() ) );
     CHECK( north_america::crop_soil_at( planted ).water_capacity == black_soil.water_capacity );
-    CHECK( north_america::crop_soil_at( ter_t_dirt.id() ).root_growth ==
+    CHECK( north_america::crop_soil_at( ter_str_id( "t_dirt" ).id() ).root_growth ==
            baseline.root_growth );
 }
 
@@ -168,7 +135,7 @@ TEST_CASE( "atlas_housing_resolves_by_jurisdiction", "[north_america][worldgen]"
         const overmap_special_id home = north_america::regional_house_for( code );
         CHECK( home == overmap_special_id( expected ) );
         REQUIRE( home.is_valid() );
-        const auto generated = std::make_unique<overmap>( point_abs_om::zero );
+        const auto generated = std::make_unique<overmap>( overmap_buffer, point_abs_om::zero );
         const tripoint_om_omt origin( 60, 60, 0 );
         REQUIRE_FALSE( generated->place_special( *home, origin, om_direction::type::north,
                        city{}, false, true ).empty() );
@@ -210,17 +177,17 @@ TEST_CASE( "atlas_roads_agree_across_chunk_edges", "[north_america][worldgen]" )
 TEST_CASE( "reusing_climate_normals_preserves_water_freeze_temperature_samples",
            "[north_america][weather]" )
 {
-    const restore_on_out_of_scope saved_mode( g->north_america_world );
-    g->north_america_world = true;
-    const weather_generator &generator = get_weather().get_cur_weather_gen();
+    const restore_on_out_of_scope saved_mode( g->sim_world().north_america_world );
+    g->sim_world().north_america_world = true;
+    const auto &generator = get_weather().get_cur_weather_gen();
     const tripoint_abs_ms water( -1825851, -1120910, 0 );
-    const auto climate = generator.climate_at( water );
+    const auto climate = generator.climate_at( &g->runtime(), water );
     REQUIRE( climate );
     const time_point start = calendar::turn_zero + calendar::year_length() + 8_hours;
     for( int day = 1; day <= 10; ++day ) {
         const time_point sample = start - day * 1_days;
-        CHECK( generator.get_weather_temperature( water, sample, 1326, &climate ) ==
-               generator.get_weather_temperature( water, sample, 1326 ) );
+        CHECK( generator.get_weather_temperature( water, sample, 1326, &climate, &g->runtime() ) ==
+               generator.get_weather_temperature( water, sample, 1326, nullptr, &g->runtime() ) );
     }
 }
 
@@ -230,14 +197,14 @@ TEST_CASE( "atlas_subsoil_uses_permafrost_and_annual_normals", "[north_america][
     CHECK( north_america::permafrost_coverage_at( point_abs_ms( -2272670, -3965536 ) ) == 70 );
     CHECK( north_america::permafrost_coverage_at( point_abs_ms::zero ) == 0 );
 
-    const restore_on_out_of_scope saved_mode( g->north_america_world );
-    g->north_america_world = true;
+    const restore_on_out_of_scope saved_mode( g->sim_world().north_america_world );
+    g->sim_world().north_america_world = true;
     const weather_generator &generator = get_weather().get_cur_weather_gen();
     const time_point summer = calendar::turn_zero + calendar::season_length() * 1.5;
     const time_point winter = calendar::turn_zero + calendar::season_length() * 3.5;
     const auto temperature = [&]( int z, const time_point & turn ) {
         return units::to_celsius( generator.get_ground_temperature( tripoint_abs_ms( 0, 0, z ),
-                                  turn, 0 ) );
+                                  turn, 0, &g->runtime() ) );
     };
     CHECK( std::abs( temperature( -1, summer ) - temperature( -1, winter ) ) > 1.0 );
     CHECK( temperature( -6, summer ) == Approx( temperature( -6, winter ) ) );
@@ -257,37 +224,42 @@ TEST_CASE( "north_america_jurisdictions_follow_borders", "[north_america][worldg
 TEST_CASE( "north_america_regional_loot_scope_uses_spawn_location",
            "[north_america][item_group]" )
 {
-    const restore_on_out_of_scope saved_mode( g->north_america_world );
+    const restore_on_out_of_scope saved_mode( g->sim_world().north_america_world );
+    const item_group_id magazines( "mags_common" );
+    const item_group_id texas_magazines( "mags_common-US-TX" );
+    const item_group_id police_footwear( "cop_shoes" );
     const point_abs_ms dallas( -2366147, 738224 );
     const point_abs_ms toronto( -649984, -162480 );
-    REQUIRE( item_group::group_is_defined( Item_spawn_data_mags_common_US_TX ) );
+    const mtype_id swat( "mon_zombie_swat" );
+    const mtype_id ert( "mon_zombie_swat_ca" );
+    REQUIRE( item_group::group_is_defined( texas_magazines ) );
 
-    g->north_america_world = false;
+    g->sim_world().north_america_world = false;
     {
-        const north_america::scoped_regional_loot classic( dallas );
-        CHECK( north_america::regional_item_group( Item_spawn_data_mags_common ) == nullptr );
-        CHECK( north_america::regional_monster( mon_zombie_swat, toronto ) == mon_zombie_swat );
+        const north_america::scoped_regional_loot classic( &g->runtime(), dallas );
+        CHECK( resolved_regional_group( magazines ) == magazines );
+        CHECK( north_america::regional_monster( swat, toronto ) == swat );
     }
 
-    g->north_america_world = true;
+    g->sim_world().north_america_world = true;
     {
-        const north_america::scoped_regional_loot texas( dallas );
-        check_regional_item_group( Item_spawn_data_mags_common, Item_spawn_data_mags_common_US_TX );
-        CHECK( item_group::item_from( Item_spawn_data_cop_shoes ).typeId() == itype_boots_western );
+        const north_america::scoped_regional_loot texas( &g->runtime(), dallas );
+        CHECK( resolved_regional_group( magazines ) == texas_magazines );
+        CHECK( item_group::item_from( police_footwear ).typeId() == itype_id( "boots_western" ) );
         {
-            const north_america::scoped_regional_loot massachusetts( point_abs_ms::zero );
-            CHECK( north_america::regional_item_group( Item_spawn_data_mags_common ) == nullptr );
+            const north_america::scoped_regional_loot massachusetts( &g->runtime(), point_abs_ms::zero );
+            CHECK( resolved_regional_group( magazines ) == magazines );
         }
-        check_regional_item_group( Item_spawn_data_mags_common, Item_spawn_data_mags_common_US_TX );
+        CHECK( resolved_regional_group( magazines ) == texas_magazines );
     }
-    CHECK( north_america::regional_item_group( Item_spawn_data_mags_common ) == nullptr );
-    CHECK( north_america::regional_monster( mon_zombie_swat, toronto ) == mon_zombie_swat_ca );
-    CHECK( north_america::regional_monster( mon_zombie_swat, dallas ) == mon_zombie_swat );
+    CHECK( resolved_regional_group( magazines ) == magazines );
+    CHECK( north_america::regional_monster( swat, toronto ) == ert );
+    CHECK( north_america::regional_monster( swat, dallas ) == swat );
 }
 
 TEST_CASE( "north_america_is_a_new_world_map_option", "[north_america][option]" )
 {
-    const options_manager::options_container defaults = get_options().get_world_defaults();
+    const auto defaults = get_options().get_world_defaults();
     CHECK( defaults.at( "WORLD_MAP_GENERATION" ).getDefaultValue() == "north_america" );
 
     override_option map_mode( "WORLD_MAP_GENERATION", "classic_random" );
@@ -295,8 +267,8 @@ TEST_CASE( "north_america_is_a_new_world_map_option", "[north_america][option]" 
     CHECK_FALSE( north_america::available() );
     CHECK_FALSE( north_america::offer_starting_city() );
 
-    const restore_on_out_of_scope saved_mode( g->north_america_world );
-    g->north_america_world = true;
+    const restore_on_out_of_scope saved_mode( g->sim_world().north_america_world );
+    g->sim_world().north_america_world = true;
     CHECK( north_america::active() );
 }
 
@@ -328,9 +300,8 @@ TEST_CASE( "north_america_atlas_contains_real_water_and_land", "[north_america]"
 
 TEST_CASE( "north_american_latitude_changes_seasonal_daylight", "[north_america][calendar]" )
 {
-    const regional_climate::coordinates bedford = north_america::location( point_abs_ms::zero );
-    const regional_climate::coordinates mexico = north_america::location( point_abs_ms( -2966130,
-            2139454 ) );
+    const auto bedford = north_america::location( point_abs_ms::zero );
+    const auto mexico = north_america::location( point_abs_ms( -2966130, 2139454 ) );
     CHECK( bedford.latitude == Approx( 42.47 ) );
     CHECK( bedford.longitude == Approx( -71.2894 ) );
     CHECK( mexico.latitude == Approx( 19.43 ).margin( 0.001 ) );

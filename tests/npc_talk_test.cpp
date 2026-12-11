@@ -14,75 +14,84 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character.h"
-#include "character_attire.h"
-#include "character_id.h"
-#include "condition.h"
-#include "coordinates.h"
-#include "creature.h"
-#include "dialogue.h"
-#include "dialogue_chatbin.h"
-#include "dialogue_helpers.h"
-#include "dialogue_win.h"
-#include "effect.h"
-#include "effect_on_condition.h"
-#include "enums.h"
-#include "event.h"
-#include "event_bus.h"
-#include "faction.h"
-#include "flexbuffer_json.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
+#include "domains/character/character_attire.h"
+#include "domains/character/character_id.h"
+#include "domains/worldgen/climate_seasons.h"
+#include "domains/dialogue/condition.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_chatbin.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/character/player_session_state.h"
+#include "legacy_frontends/menus/dialogue_win.h"
+#include "domains/character/effect.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/event.h"
+#include "domains/systems/event_bus.h"
+#include "domains/npc/faction.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "game.h"
-#include "global_vars.h"
-#include "input_enums.h"
-#include "inventory.h"
+#include "domains/game/sim_world.h"
+#include "domains/systems/global_vars.h"
+#include "domains/systems/input_enums.h"
+#include "domains/items/inventory.h"
 #include "item.h"
-#include "item_category.h"
-#include "item_location.h"
-#include "json.h"
-#include "json_loader.h"
-#include "kill_statistics.h"
-#include "lua_platform_handle.h"
-#include "player_identity.h"
-#include "talker_npc.h"
-#include "translation.h"
+#include "domains/items/item_category.h"
+#include "domains/items/item_location.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/combat/kill_statistics.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "domains/character/player_identity.h"
+#include "domains/dialogue/talker_npc.h"
+#include "domains/systems/translation.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-    #include "lua_platform_dialogue.h"
-    #include "lua_platform_runtime.h"
-    #include "lua_platform_sol.h"
+    #include "scripting/lua_platform/lua_platform_dialogue.h"
+    #include "scripting/lua_platform/lua_platform_loader.h"
+    #include "scripting/lua_platform/lua_platform_runtime.h"
+    #include "scripting/lua_platform/lua_platform_sol.h"
 #endif
-#include "magic.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/systems/magic.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "math_parser_diag_value.h"
-#include "messages.h"
-#include "mission.h"
-#include "mission_dialogue.h"
-#include "monster.h"
-#include "mutation.h"
-#include "npc.h"
-#include "npc_lifetime.h"
-#include "npc_opinion.h"
-#include "npctalk.h"
-#include "overmapbuffer.h"
-#include "pimpl.h"
-#include "player_activity.h"
-#include "player_control.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/systems/messages.h"
+#include "domains/missions/mission.h"
+#include "domains/missions/mission_dialogue.h"
+#include "domains/creatures/monster.h"
+#include "domains/character/mutation.h"
+#include "domains/npc/npc.h"
+#include "domains/npc/npc_lifetime.h"
+#include "domains/npc/npc_opinion.h"
+#include "domains/npc/npctalk.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/character/pimpl.h"
+#include "activities/player_activity.h"
+#include "domains/character/player_control.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "rng.h"
-#include "sounds.h"
-#include "string_formatter.h"
-#include "talker.h"
-#include "talker_topic.h"
-#include "translations.h"
-#include "type_id.h"
-#include "units.h"
-#include "weather.h"
-#include "weather_gen.h"
+#include "domains/map/point.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/sounds.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/dialogue/talker.h"
+#include "domains/dialogue/talker_topic.h"
+#include "domains/systems/translations.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/worldgen/weather.h"
+#include "domains/worldgen/weather_gen.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 
 static std::string gameplay_rng_state()
@@ -159,7 +168,7 @@ static npc &create_test_talker( bool shopkeep = false )
     for( const trait_id &tr : model_npc->get_mutations() ) {
         model_npc->unset_mutation( tr );
     }
-    model_npc->name = "Beta NPC";
+    model_npc->identity().name = "Beta NPC";
     model_npc->set_hunger( 0 );
     model_npc->set_thirst( 0 );
     model_npc->set_sleepiness( 0 );
@@ -174,7 +183,7 @@ static void gen_response_lines( dialogue &d, size_t expected_count )
 {
     d.gen_responses( d.topic_stack.back() );
     for( talk_response &response : d.responses ) {
-        response.create_option_line( d, input_event() );
+        response.create_option_line( d, "" );
     }
     if( d.responses.size() != expected_count ) {
         printf( "Test failure in %s\n", d.topic_stack.back().id.c_str() );
@@ -195,25 +204,28 @@ static std::string gen_dynamic_line( dialogue &d )
 static void change_om_type( const std::string &new_type )
 {
     const tripoint_abs_omt omt_pos( coords::project_to<coords::omt>( get_map().get_abs(
-                                        get_player_character().pos_bub() ) ) );
+                get_player_character().pos_bub() ) ) );
     overmap_buffer.ter_set( omt_pos, oter_id( new_type ) );
 }
 
 static npc &prep_test( dialogue &d, bool shopkeep = false )
 {
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    cata::lua_platform::on_world_ready( true, &g->runtime() );
+#endif
     map &here = get_map();
     clear_avatar();
     clear_vehicles();
     clear_map_without_vision();
     avatar &player_character = get_avatar();
     player_character.set_value( "test_var", "It's avatar" );
-    player_character.name = "Alpha Avatar";
-    REQUIRE_FALSE( player_character.in_vehicle );
+    player_character.identity().name = "Alpha Avatar";
+    REQUIRE_FALSE( player_character.body_state().in_vehicle );
 
     const tripoint_bub_ms test_origin( 15, 15, 0 );
     player_character.setpos( here, test_origin );
 
-    g->faction_manager_ptr->create_if_needed();
+    g->sim_world().faction_manager_ptr->create_if_needed();
 
     npc &beta = create_test_talker( shopkeep );
     beta.set_value( "test_var", "It's npc" );
@@ -396,11 +408,11 @@ TEST_CASE( "npc_talk_service", "[npc_talk]" )
     Character &player_character = get_avatar();
 
     d.add_topic( "TALK_TEST_SERVICE" );
-    player_character.cash = 0;
+    player_character.identity().cash = 0;
     talker_npc.add_effect( effect_currently_busy, 9999_turns );
     gen_response_lines( d, 1 );
     CHECK( d.responses[0].text == "This is a basic test response." );
-    player_character.cash = 800;
+    player_character.identity().cash = 800;
     gen_response_lines( d, 2 );
     CHECK( d.responses[0].text == "This is a basic test response." );
     CHECK( d.responses[1].text == "This is a cash test response." );
@@ -517,7 +529,7 @@ TEST_CASE( "npc_talk_mission_goal", "[npc_talk]" )
     bool set_mission = false;
     for( const mission_type &some_mission : all_missions ) {
         if( some_mission.goal == MGOAL_ASSASSINATE ) {
-            mission *assassinate = mission::reserve_new( some_mission.id, talker_npc.getID() );
+            mission *assassinate = get_missions().reserve_new( some_mission.id, talker_npc.getID() );
             talker_npc.chatbin.missions.push_back( assassinate );
             talker_npc.chatbin.mission_selected = assassinate;
             d.actor( true )->select_mission( assassinate );
@@ -535,25 +547,34 @@ TEST_CASE( "npc_talk_season", "[npc_talk]" )
 {
     dialogue d;
     prep_test( d );
+    regional_climate::set_calendar_location( std::nullopt );
+    on_out_of_scope restore_climate_location( []() {
+        get_weather().update_weather();
+    } );
 
     const time_point old_calendar = calendar::turn;
+    const time_point old_runtime_now = calendar::now( g->runtime() );
     calendar::turn = calendar::start_of_cataclysm;
+    calendar::set_now( g->runtime(), calendar::turn );
     d.add_topic( "TALK_TEST_SEASON" );
     gen_response_lines( d, 2 );
     CHECK( d.responses[0].text == "This is a basic test response." );
     CHECK( d.responses[1].text == "This is a season spring test response." );
     calendar::turn += calendar::season_length();
+    calendar::set_now( g->runtime(), calendar::turn );
     gen_response_lines( d, 3 );
     CHECK( d.responses[0].text == "This is a basic test response." );
     CHECK( d.responses[1].text == "This is a days since Cataclysm 30 test response." );
     CHECK( d.responses[2].text == "This is a season summer test response." );
     calendar::turn += calendar::season_length();
+    calendar::set_now( g->runtime(), calendar::turn );
     gen_response_lines( d, 4 );
     CHECK( d.responses[0].text == "This is a basic test response." );
     CHECK( d.responses[1].text == "This is a days since Cataclysm 30 test response." );
     CHECK( d.responses[2].text == "This is a days since Cataclysm 120 test response." );
     CHECK( d.responses[3].text == "This is a season autumn test response." );
     calendar::turn += calendar::season_length();
+    calendar::set_now( g->runtime(), calendar::turn );
     gen_response_lines( d, 5 );
     CHECK( d.responses[0].text == "This is a basic test response." );
     CHECK( d.responses[1].text == "This is a days since Cataclysm 30 test response." );
@@ -561,6 +582,7 @@ TEST_CASE( "npc_talk_season", "[npc_talk]" )
     CHECK( d.responses[3].text == "This is a days since Cataclysm 210 test response." );
     CHECK( d.responses[4].text == "This is a season winter test response." );
     calendar::turn += calendar::season_length();
+    calendar::set_now( g->runtime(), calendar::turn );
     gen_response_lines( d, 6 );
     CHECK( d.responses[0].text == "This is a basic test response." );
     CHECK( d.responses[1].text == "This is a season spring test response." );
@@ -569,6 +591,7 @@ TEST_CASE( "npc_talk_season", "[npc_talk]" )
     CHECK( d.responses[4].text == "This is a days since Cataclysm 210 test response." );
     CHECK( d.responses[5].text == "This is a days since Cataclysm 300 test response." );
     calendar::turn = old_calendar;
+    calendar::set_now( g->runtime(), old_runtime_now );
 }
 
 TEST_CASE( "npc_talk_time", "[npc_talk]" )
@@ -596,23 +619,23 @@ TEST_CASE( "npc_talk_switch", "[npc_talk]" )
     Character &player_character = get_avatar();
 
     d.add_topic( "TALK_TEST_SWITCH" );
-    player_character.cash = 1000;
+    player_character.identity().cash = 1000;
     gen_response_lines( d, 3 );
     CHECK( d.responses[0].text == "This is a basic test response." );
     CHECK( d.responses[1].text == "This is a switch 1 test response." );
     CHECK( d.responses[2].text == "This is another basic test response." );
-    player_character.cash = 100;
+    player_character.identity().cash = 100;
     gen_response_lines( d, 3 );
     CHECK( d.responses[0].text == "This is a basic test response." );
     CHECK( d.responses[1].text == "This is a switch 2 test response." );
     CHECK( d.responses[2].text == "This is another basic test response." );
-    player_character.cash = 10;
+    player_character.identity().cash = 10;
     gen_response_lines( d, 4 );
     CHECK( d.responses[0].text == "This is a basic test response." );
     CHECK( d.responses[1].text == "This is a switch default 1 test response." );
     CHECK( d.responses[2].text == "This is a switch default 2 test response." );
     CHECK( d.responses[3].text == "This is another basic test response." );
-    player_character.cash = 0;
+    player_character.identity().cash = 0;
     gen_response_lines( d, 3 );
     CHECK( d.responses[0].text == "This is a basic test response." );
     CHECK( d.responses[1].text == "This is a switch default 2 test response." );
@@ -626,7 +649,7 @@ TEST_CASE( "npc_talk_or", "[npc_talk]" )
     Character &player_character = get_avatar();
 
     d.add_topic( "TALK_TEST_OR" );
-    player_character.cash = 0;
+    player_character.identity().cash = 0;
     talker_npc.add_effect( effect_currently_busy, 9999_turns );
     gen_response_lines( d, 1 );
     CHECK( d.responses[0].text == "This is a basic test response." );
@@ -646,7 +669,7 @@ TEST_CASE( "npc_talk_and", "[npc_talk]" )
     d.add_topic( "TALK_TEST_AND" );
     gen_response_lines( d, 1 );
     CHECK( d.responses[0].text == "This is a basic test response." );
-    player_character.cash = 800;
+    player_character.identity().cash = 800;
     talker_npc.remove_effect( effect_currently_busy );
     gen_response_lines( d, 2 );
     CHECK( d.responses[0].text == "This is a basic test response." );
@@ -661,10 +684,10 @@ TEST_CASE( "npc_talk_nested", "[npc_talk]" )
 
     d.add_topic( "TALK_TEST_NESTED" );
     talker_npc.add_effect( effect_currently_busy, 9999_turns );
-    player_character.cash = 0;
+    player_character.identity().cash = 0;
     gen_response_lines( d, 1 );
     CHECK( d.responses[0].text == "This is a basic test response." );
-    player_character.cash = 800;
+    player_character.identity().cash = 800;
     player_character.set_int_base( 11 );
     player_character.set_int_bonus( 0 );
     gen_response_lines( d, 2 );
@@ -677,7 +700,7 @@ TEST_CASE( "npc_talk_conditionals", "[npc_talk]" )
     dialogue d;
     Character &player_character = get_avatar();
     prep_test( d );
-    player_character.cash = 800;
+    player_character.identity().cash = 800;
 
     d.add_topic( "TALK_TEST_TRUE_FALSE_CONDITIONAL" );
     gen_response_lines( d, 3 );
@@ -689,7 +712,7 @@ TEST_CASE( "npc_talk_conditionals", "[npc_talk]" )
     CHECK( trial_success == true );
     talk_effect_t &trial_effect = trial_success ? chosen.success : chosen.failure;
     CHECK( trial_effect.next_topic.id == "TALK_TEST_TRUE_CONDITION_NEXT" );
-    player_character.cash = 0;
+    player_character.identity().cash = 0;
     gen_response_lines( d, 3 );
     CHECK( d.responses[0].text == "This is a basic test response." );
     CHECK( d.responses[1].text == "This is a true/false false response." );
@@ -708,8 +731,8 @@ TEST_CASE( "npc_talk_items", "[npc_talk]" )
     Character &player_character = get_avatar();
 
     player_character.remove_items_with( []( const item & it ) {
-        return it.get_category_shallow().get_id() == item_category_manual ||
-               it.get_category_shallow().get_id() == item_category_food ||
+        return ccb::domains::items::get_category_shallow( it ).get_id() == item_category_manual ||
+               ccb::domains::items::get_category_shallow( it ).get_id() == item_category_food ||
                it.typeId() == itype_bottle_glass;
     } );
     d.add_topic( "TALK_TEST_HAS_ITEM" );
@@ -730,9 +753,9 @@ TEST_CASE( "npc_talk_items", "[npc_talk]" )
     const auto has_beer_bottle = [&]( Character & p, int count ) {
         return has_item( p, itype_bottle_glass, 1 ) && has_item( p, itype_beer, count );
     };
-    player_character.cash = 1000;
+    player_character.identity().cash = 1000;
     player_character.set_int_base( 8 );
-    player_character.worn.wear_item( player_character, item( itype_backpack ), false, false );
+    player_character.inventory_state().worn.wear_item( player_character, item( itype_backpack ), false, false );
     d.add_topic( "TALK_TEST_EFFECTS" );
     gen_response_lines( d, 19 );
     // add and remove effect
@@ -944,8 +967,8 @@ TEST_CASE( "npc_talk_bionics", "[npc_talk]" )
     npc &beta = prep_test( d );
     Character &player_character = get_avatar();
 
-    player_character.clear_bionics();
-    beta.clear_bionics();
+    ccb::domains::character::clear_bionics( player_character );
+    ccb::domains::character::clear_bionics( beta );
     d.add_topic( "TALK_TEST_BIONICS" );
     gen_response_lines( d, 1 );
     CHECK( d.responses[0].text == "This is a basic test response." );
@@ -998,7 +1021,7 @@ TEST_CASE( "npc_talk_effects", "[npc_talk]" )
     Character &player_character = get_avatar();
 
     // speaker effects just use are owed because I don't want to do anything complicated
-    player_character.cash = 1000;
+    player_character.identity().cash = 1000;
     talker_npc.op_of_u.owed = 2000;
     CHECK( talker_npc.op_of_u.owed == 2000 );
     d.add_topic( "TALK_TEST_SPEAKER_EFFECT_SIMPLE" );
@@ -1103,21 +1126,21 @@ TEST_CASE( "npc_test_tags", "[npc_talk]" )
     d.add_topic( "TALK_TEST_TAGS" );
     d.set_value( "test_var", "It's context" );
     gen_response_lines( d, 8 );
-    CHECK( d.responses[0].create_option_line( d, input_event() ).text ==
+    CHECK( d.responses[0].create_option_line( d, "" ).text ==
            "Avatar tag is set to It's avatar." );
-    CHECK( d.responses[1].create_option_line( d, input_event() ).text ==
+    CHECK( d.responses[1].create_option_line( d, "" ).text ==
            "NPC tag is set to It's npc." );
-    CHECK( d.responses[2].create_option_line( d, input_event() ).text ==
+    CHECK( d.responses[2].create_option_line( d, "" ).text ==
            "Global tag is set to It's global." );
-    CHECK( d.responses[3].create_option_line( d, input_event() ).text ==
+    CHECK( d.responses[3].create_option_line( d, "" ).text ==
            "Item name is TEST rock." );
-    CHECK( d.responses[4].create_option_line( d, input_event() ).text ==
+    CHECK( d.responses[4].create_option_line( d, "" ).text ==
            "Item description is A rock the size of a baseball.  Makes a decent melee weapon, and is also good for throwing at enemies." );
-    CHECK( d.responses[5].create_option_line( d, input_event() ).text ==
+    CHECK( d.responses[5].create_option_line( d, "" ).text ==
            "Trait name is Ink glands." );
-    CHECK( d.responses[6].create_option_line( d, input_event() ).text ==
+    CHECK( d.responses[6].create_option_line( d, "" ).text ==
            "Trait description is A mutation to test enchantments." );
-    CHECK( d.responses[7].create_option_line( d, input_event() ).text ==
+    CHECK( d.responses[7].create_option_line( d, "" ).text ==
            "Context tag is set to It's context." );
     globvars.clear_global_values();
 }
@@ -1188,11 +1211,11 @@ TEST_CASE( "npc_compare_int", "[npc_talk]" )
     beta.set_dex_base( 8 );
     beta.set_int_base( 8 );
     beta.set_per_base( 8 );
-    player_character.kill_xp = 50;
+    player_character.identity().kill_xp = 50;
     for( npc *guy : g->allies() ) {
         talk_function::leave( *guy );
     }
-    player_character.cash = 0;
+    player_character.identity().cash = 0;
     beta.op_of_u.owed = 0;
     const skill_id skill = skill_driving;
     player_character.set_skill_level( skill, 0 );
@@ -1209,15 +1232,15 @@ TEST_CASE( "npc_compare_int", "[npc_talk]" )
     get_weather().clear_temp_cache();
     player_character.set_stored_kcal( 118169 );
     player_character.remove_items_with( []( const item & it ) {
-        return it.get_category_shallow().get_id() == item_category_manual ||
-               it.get_category_shallow().get_id() == item_category_food ||
+        return ccb::domains::items::get_category_shallow( it ).get_id() == item_category_manual ||
+               ccb::domains::items::get_category_shallow( it ).get_id() == item_category_food ||
                it.typeId() == itype_bottle_glass;
     } );
     player_character.remove_value( "test_var_time_test_test" );
     calendar::turn = calendar::turn_zero;
 
     int expected_answers = 7;
-    if( player_character.magic->max_mana( player_character ) == 900 ) {
+    if( player_character.progression().magic->max_mana( player_character ) == 900 ) {
         expected_answers++;
     }
 
@@ -1247,7 +1270,7 @@ TEST_CASE( "npc_compare_int", "[npc_talk]" )
     effects = d.responses[ 2 ].success;
     effects.apply( d );
     talk_function::follow( beta );
-    player_character.cash = 13;
+    player_character.identity().cash = 13;
     beta.op_of_u.owed = 14;
     player_character.set_skill_level( skill, 8 );
     get_weather().weather_precise->temperature = units::from_fahrenheit( 21 );
@@ -1259,32 +1282,32 @@ TEST_CASE( "npc_compare_int", "[npc_talk]" )
     player_character.set_pain( 21 );
     player_character.add_bionic( bio_power_storage );
     player_character.set_power_level( 22_mJ );
-    player_character.set_max_power_level( 44_mJ );
+    ccb::domains::character::set_max_power_level( player_character,  44_mJ );
     player_character.clear_morale();
     player_character.add_morale( morale_haircut, 23 );
     player_character.set_hunger( 26 );
     player_character.set_thirst( 27 );
     player_character.set_stored_kcal( 118169 );
-    player_character.worn.wear_item( player_character, item( itype_backpack ), false, false );
-    player_character.inv->add_item( item( itype_bottle_glass ) );
-    player_character.inv->add_item( item( itype_bottle_glass ) );
-    player_character.inv->add_item( item( itype_bottle_glass ) );
+    player_character.inventory_state().worn.wear_item( player_character, item( itype_backpack ), false, false );
+    player_character.inventory_state().inv->add_item( item( itype_bottle_glass ) );
+    player_character.inventory_state().inv->add_item( item( itype_bottle_glass ) );
+    player_character.inventory_state().inv->add_item( item( itype_bottle_glass ) );
     cata::event e = cata::event::make<event_type::character_kills_monster>(
                         get_player_character().getID(), mon_zombie, 0 );
     get_event_bus().send_with_talker( get_player_character().as_character(), dummy_monster.as_monster(),
                                       e );
-    player_character.magic->learn_spell( spell_test_spell_json, player_character, false );
+    player_character.progression().magic->learn_spell( spell_test_spell_json, player_character, false );
     player_character.set_mutation( trait_test_trait ); // Give the player the spell scool test_trait
-    player_character.magic->set_spell_level( spell_test_spell_json, 1, &player_character );
-    player_character.magic->learn_spell( spell_test_spell_pew, player_character, true );
-    player_character.magic->set_spell_level( spell_test_spell_pew, 4, &player_character );
-    player_character.magic->learn_spell( spell_test_spell_lava, player_character, true );
-    player_character.magic->set_spell_level( spell_test_spell_lava, 12, &player_character );
-    player_character.set_proficiency_practice( proficiency_prof_test, 12_hours );
+    player_character.progression().magic->set_spell_level( spell_test_spell_json, 1, &player_character );
+    player_character.progression().magic->learn_spell( spell_test_spell_pew, player_character, true );
+    player_character.progression().magic->set_spell_level( spell_test_spell_pew, 4, &player_character );
+    player_character.progression().magic->learn_spell( spell_test_spell_lava, player_character, true );
+    player_character.progression().magic->set_spell_level( spell_test_spell_lava, 12, &player_character );
+    ccb::domains::character::set_proficiency_practice( player_character,  proficiency_prof_test, 12_hours );
     // Set focus after killing monster, since the character
     // gains weakpoint proficiency practice which lowers focus
     // (see kill_tracker::notify() -> weakpoint_families::practice_kill())
-    player_character.set_focus( 24 );
+    ccb::domains::character::set_focus( player_character,  24 );
     player_character.set_str_bonus( 0 );
     player_character.set_dex_bonus( 0 );
     player_character.set_int_bonus( 0 );
@@ -1293,7 +1316,7 @@ TEST_CASE( "npc_compare_int", "[npc_talk]" )
     player_character.set_dex_base( 6 );
     player_character.set_int_base( 7 );
     player_character.set_per_base( 8 );
-    player_character.magic->set_mana( 25 );
+    player_character.progression().magic->set_mana( 25 );
 
     // Each response is separated out into a single line for easier browsing.
     // TODO: Reliably test the random number generator.
@@ -1364,8 +1387,8 @@ TEST_CASE( "npc_compare_int", "[npc_talk]" )
     const std::string extra_test_response = "This is a time since u_var test response for > 3_days.";
 
     const int extra_response_pos = std::distance( expected_responses.begin(),
-                                   std::find( expected_responses.begin(), expected_responses.end(),
-                                           "time_since_cataclysm in days > 3" ) ) + 1;
+        std::find( expected_responses.begin(), expected_responses.end(),
+                   "time_since_cataclysm in days > 3" ) ) + 1;
     expected_responses.insert( expected_responses.begin() + extra_response_pos, extra_test_response );
     expected_answers = expected_responses.size();
     gen_response_lines( d, expected_answers );
@@ -1492,7 +1515,7 @@ TEST_CASE( "npc_arithmetic", "[npc_talk]" )
 
     player_character.add_bionic( bio_power_storage );
     player_character.set_power_level( 10_mJ );
-    player_character.set_max_power_level( 44_mJ );
+    ccb::domains::character::set_max_power_level( player_character,  44_mJ );
     // "Sets power to 18."
     effects = d.responses[ 16 ].success;
     effects.apply( d );
@@ -1511,12 +1534,12 @@ TEST_CASE( "npc_arithmetic", "[npc_talk]" )
     // "Sets mana to 21."
     effects = d.responses[ 19 ].success;
     effects.apply( d );
-    CHECK( player_character.magic->available_mana() == 21 );
+    CHECK( player_character.progression().magic->available_mana() == 21 );
 
     // "Sets mana to 25%."
     effects = d.responses[ 20 ].success;
     effects.apply( d );
-    CHECK( player_character.magic->available_mana() == ( player_character.magic->max_mana(
+    CHECK( player_character.progression().magic->available_mana() == ( player_character.progression().magic->max_mana(
                 player_character ) * 25 ) / 100 );
 
     // "Sets thirst to 22."
@@ -1530,37 +1553,40 @@ TEST_CASE( "npc_arithmetic", "[npc_talk]" )
     CHECK( player_character.get_stored_kcal() == 23 );
 
     // Spell tests setup
-    if( player_character.magic->knows_spell( spell_test_spell_pew ) ) {
-        player_character.magic->forget_spell( spell_test_spell_pew );
+    if( player_character.progression().magic->knows_spell( spell_test_spell_pew ) ) {
+        player_character.progression().magic->forget_spell( spell_test_spell_pew,
+                player_character.world() );
     }
-    CHECK( player_character.magic->knows_spell( spell_test_spell_pew ) == false );
+    CHECK( player_character.progression().magic->knows_spell( spell_test_spell_pew ) == false );
 
     // "Sets pew pew's level to -1."
     effects = d.responses[23].success;
     effects.apply( d );
-    CHECK( player_character.magic->knows_spell( spell_test_spell_pew ) == false );
+    CHECK( player_character.progression().magic->knows_spell( spell_test_spell_pew ) == false );
 
     // "Sets pew pew's level to 4."
     effects = d.responses[24].success;
     effects.apply( d );
-    CHECK( player_character.magic->knows_spell( spell_test_spell_pew ) == true );
-    CHECK( player_character.magic->get_spell( spell_test_spell_pew ).get_level() == 4 );
+    CHECK( player_character.progression().magic->knows_spell( spell_test_spell_pew ) == true );
+    CHECK( player_character.progression().magic->get_spell( spell_test_spell_pew ).get_level(
+               player_character.world() ) == 4 );
 
     // "Sets pew pew's level to -1."
     effects = d.responses[23].success;
     effects.apply( d );
-    CHECK( player_character.magic->knows_spell( spell_test_spell_pew ) == false );
+    CHECK( player_character.progression().magic->knows_spell( spell_test_spell_pew ) == false );
 
     // "Sets pew pew's exp to 11006."
     effects = d.responses[26].success;
     effects.apply( d );
-    CHECK( player_character.magic->knows_spell( spell_test_spell_pew ) == true );
-    CHECK( player_character.magic->get_spell( spell_test_spell_pew ).get_level() == 4 );
+    CHECK( player_character.progression().magic->knows_spell( spell_test_spell_pew ) == true );
+    CHECK( player_character.progression().magic->get_spell( spell_test_spell_pew ).get_level(
+               player_character.world() ) == 4 );
 
     // "Sets pew pew's exp to -1."
     effects = d.responses[25].success;
     effects.apply( d );
-    CHECK( player_character.magic->knows_spell( spell_test_spell_pew ) == false );
+    CHECK( player_character.progression().magic->knows_spell( spell_test_spell_pew ) == false );
 
     // Setup proficiency tests
     if( player_character.has_proficiency( proficiency_prof_test ) ) {
@@ -1618,7 +1644,7 @@ TEST_CASE( "npc_arithmetic", "[npc_talk]" )
     };
 
     // For 100 focus
-    player_character.set_focus( 100 );
+    ccb::domains::character::set_focus( player_character,  100 );
     // No starting XP
     REQUIRE( prof_xp() == 0 );
 
@@ -1636,11 +1662,11 @@ TEST_CASE( "npc_arithmetic", "[npc_talk]" )
                        proficiency_prof_test ) == 1 );
 
     // Reset progress
-    player_character.set_proficiency_practice( proficiency_prof_test, 0_seconds );
+    ccb::domains::character::set_proficiency_practice( player_character,  proficiency_prof_test, 0_seconds );
     REQUIRE( prof_xp() == 0 );
 
     // For 5 focus
-    player_character.set_focus( 5 );
+    ccb::domains::character::set_focus( player_character,  5 );
 
     // "Learns Test Proficiency for 1h"
     effects = d.responses[30].success;
@@ -1672,7 +1698,7 @@ TEST_CASE( "test_topic_item_mutator", "[npc_talk]" )
     global_variables &globvars = get_globals();
     globvars.clear_global_values();
 
-    player_character.inv->add_item( item( itype_bottle_glass ) );
+    player_character.inventory_state().inv->add_item( item( itype_bottle_glass ) );
     CHECK( player_character.has_amount( itype_bottle_glass, 1 ) );
     d.add_topic( "TALK_TEST_TOPIC_ITEM_MUTATOR" );
     gen_response_lines( d, 2 );
@@ -1695,8 +1721,9 @@ TEST_CASE( "dialogue_opinions_belong_to_the_interlocutor", "[npc_talk][multiplay
     host_dialogue.actor( true )->add_debt( 900 );
 
     npc remote;
+    remote.bind_world( provider.world() );
     remote.normalize();
-    remote.setID( character_id( 700001 ) );
+    ccb::domains::character::setID( remote,  character_id( 700001 ) );
     REQUIRE( remote.getID() != get_avatar().getID() );
     dialogue remote_dialogue( get_talker_for( remote ), get_talker_for( provider ) );
     REQUIRE( remote_dialogue.const_actor( true )->get_npc_trust() == 0 );
@@ -1734,7 +1761,7 @@ TEST_CASE( "event_eoc_with_monster_and_fake_shooter_preserves_npc_opinions",
     dialogue setup;
     prep_test( setup );
     monster target( mon_zombie );
-    standard_npc shooter( "temporary monster shooter" );
+    standard_npc shooter( &g->runtime(), "temporary monster shooter" );
     shooter.set_fake( true );
     shooter.personality.aggression = 0;
     shooter.personality.bravery = 0;
@@ -1746,18 +1773,17 @@ TEST_CASE( "event_eoc_with_monster_and_fake_shooter_preserves_npc_opinions",
     JsonOut before_json( before );
     shooter.serialize( before_json );
     int applications = 0;
-    effect_on_condition eoc;
-    eoc.type = ACTIVATION;
-    eoc.true_effect.set_effect( talk_effect_fun_t( [&applications, &target, &shooter]( dialogue & d ) {
+    talk_effect_t effect;
+    effect.set_effect( talk_effect_fun_t( [&applications, &target, &shooter]( dialogue & d ) {
         CHECK( d.actor( false )->get_monster() == &target );
         CHECK( d.actor( true )->get_npc() == &shooter );
         ++applications;
     } ) );
 
     // Even the default zero opinion used to assert after applying the effect.
-    CHECK( eoc.activate( event_dialogue, false ) );
-    eoc.true_effect.opinion.trust = 7;
-    CHECK( eoc.activate( event_dialogue, false ) );
+    effect.apply( event_dialogue );
+    effect.opinion.trust = 7;
+    effect.apply( event_dialogue );
     CHECK( applications == 2 );
     std::ostringstream after;
     JsonOut after_json( after );
@@ -1774,15 +1800,16 @@ TEST_CASE( "npc_opinion_writes_require_a_live_character_interlocutor",
     provider.op_of_u.owed = 123;
     monster target( mon_zombie );
     npc speaker;
+    speaker.bind_world( provider.world() );
     speaker.normalize();
-    speaker.setID( character_id( 700091 ) );
+    ccb::domains::character::setID( speaker,  character_id( 700091 ) );
     dialogue d;
     SECTION( "monster has no character identity" ) {
         d = dialogue( get_talker_for( target ), get_talker_for( provider ) );
     }
     SECTION( "character identity changed after binding" ) {
         d = dialogue( get_talker_for( speaker ), get_talker_for( provider ) );
-        speaker.setID( character_id( 700092 ), true );
+        ccb::domains::character::setID( speaker,  character_id( 700092 ), true );
     }
     std::ostringstream before;
     JsonOut before_json( before );
@@ -1824,8 +1851,9 @@ TEST_CASE( "dialogue_trials_and_hostility_use_the_same_player_opinion", "[npc_ta
     provider.op_of_u.fear = 20;
     provider.op_of_u.anger = 25;
     npc remote;
+    remote.bind_world( provider.world() );
     remote.normalize();
-    remote.setID( character_id( 700001 ) );
+    ccb::domains::character::setID( remote,  character_id( 700001 ) );
     dialogue remote_dialogue( get_talker_for( remote ), get_talker_for( provider ) );
     talker &remote_provider = *remote_dialogue.actor( true );
     remote_provider.set_npc_trust( -2 );
@@ -1875,6 +1903,7 @@ TEST_CASE( "npc_opinions_keep_their_owners_across_save_and_reload",
     provider.serialize( out );
 
     npc restored;
+    restored.bind_world( provider.world() );
     restored.deserialize( json_loader::from_string( encoded.str() ).get_object() );
     CHECK( restored.opinion_of( host ).trust == 14 );
     CHECK( restored.opinion_of( remote ).trust == -3 );
@@ -1884,21 +1913,22 @@ TEST_CASE( "npc_opinions_keep_their_owners_across_save_and_reload",
     // Client replicas may have a different local avatar. The saved legacy slot
     // must remain the host's relationship, not silently become the client's.
     const on_out_of_scope restore_player_id( [host]() {
-        get_avatar().setID( host, true );
+        ccb::domains::character::setID( get_avatar(),  host, true );
     } );
-    get_avatar().setID( remote, true );
+    ccb::domains::character::setID( get_avatar(),  remote, true );
     npc replica;
+    replica.bind_world( provider.world() );
     replica.deserialize( json_loader::from_string( encoded.str() ).get_object() );
     const int replica_host_debt = replica.opinion_of( host ).owed;
     const int replica_remote_debt = replica.opinion_of( remote ).owed;
-    get_avatar().setID( host, true );
+    ccb::domains::character::setID( get_avatar(),  host, true );
     CHECK( replica_host_debt == 500 );
     CHECK( replica_remote_debt == 80 );
 
     // Loading another save into the same object must discard stale entries.
     restored.opinion_of( character_id( 700002 ) ).trust = 99;
     // Character loading expects an unassigned identity.
-    restored.setID( character_id(), true );
+    ccb::domains::character::setID( restored,  character_id(), true );
     restored.deserialize( json_loader::from_string( encoded.str() ).get_object() );
     CHECK( std::as_const( restored ).opinion_of( character_id( 700002 ) ).trust == 0 );
 }
@@ -1935,10 +1965,12 @@ TEST_CASE( "legacy_npc_opinion_is_not_inherited_by_the_first_remote_speaker",
     }
     legacy_json.end_object();
     npc restored;
+    restored.bind_world( &g->runtime() );
     restored.deserialize( json_loader::from_string( legacy.str() ).get_object() );
     npc remote;
+    remote.bind_world( &g->runtime() );
     remote.normalize();
-    remote.setID( character_id( 700001 ) );
+    ccb::domains::character::setID( remote,  character_id( 700001 ) );
     dialogue remote_dialogue( get_talker_for( remote ), get_talker_for( restored ) );
     CHECK( remote_dialogue.const_actor( true )->debt() == 0 );
     remote_dialogue.actor( true )->add_debt( 20 );
@@ -1954,21 +1986,21 @@ TEST_CASE( "interleaved_dialogues_isolate_selected_missions_and_preserve_clones"
     clear_avatar();
     clear_map();
     avatar &host = get_avatar();
-    host.reset_all_missions();
-    mission::clear_all();
+    ccb::domains::character::reset_all_missions( host );
+    get_missions().clear_all();
     npc &provider = create_test_talker();
     npc &remote = spawn_npc( point_bub_ms( 26, 25 ), "test_talker" );
     clear_character( remote, true );
     const on_out_of_scope cleanup( [&]() {
-        host.reset_all_missions();
-        remote.reset_all_missions();
-        mission::clear_all();
+        ccb::domains::character::reset_all_missions( host );
+        ccb::domains::character::reset_all_missions( remote );
+        get_missions().clear_all();
         clear_npcs();
     } );
 
-    mission *host_available = mission::reserve_new(
+    mission *host_available = get_missions().reserve_new(
                                   mission_TEST_MISSION_FIND_ITEM, provider.getID() );
-    mission *remote_available = mission::reserve_new(
+    mission *remote_available = get_missions().reserve_new(
                                     mission_TEST_MISSION_GOAL_CONDITION1, provider.getID() );
     REQUIRE( host_available != nullptr );
     REQUIRE( remote_available != nullptr );
@@ -2046,16 +2078,16 @@ TEST_CASE( "competing_dialogue_mission_assignment_and_unauthorized_selection_are
     clear_avatar();
     clear_map();
     avatar &host = get_avatar();
-    host.reset_all_missions();
-    mission::clear_all();
+    ccb::domains::character::reset_all_missions( host );
+    get_missions().clear_all();
     npc &provider = create_test_talker();
     npc &other_npc = create_test_talker();
     npc &remote = spawn_npc( point_bub_ms( 26, 25 ), "test_talker" );
     clear_character( remote, true );
     const on_out_of_scope cleanup( [&]() {
-        host.reset_all_missions();
-        remote.reset_all_missions();
-        mission::clear_all();
+        ccb::domains::character::reset_all_missions( host );
+        ccb::domains::character::reset_all_missions( remote );
+        get_missions().clear_all();
         clear_npcs();
     } );
 
@@ -2064,9 +2096,9 @@ TEST_CASE( "competing_dialogue_mission_assignment_and_unauthorized_selection_are
     const restore_on_out_of_scope restore_follow_up( reward_def.follow_up );
     reward_def.follow_up = mission_TEST_MISSION_FIND_ITEM;
 
-    mission *contested = mission::reserve_new(
+    mission *contested = get_missions().reserve_new(
                              mission_TEST_MISSION_GENERIC_REWARD, provider.getID() );
-    mission *foreign_npc_mission = mission::reserve_new(
+    mission *foreign_npc_mission = get_missions().reserve_new(
                                        mission_TEST_MISSION_FIND_ITEM, other_npc.getID() );
     REQUIRE( contested != nullptr );
     REQUIRE( foreign_npc_mission != nullptr );
@@ -2141,14 +2173,14 @@ TEST_CASE( "mission_dialogue_callbacks_survive_mission_replacement_and_actor_ret
     clear_avatar();
     clear_map();
     avatar &host = get_avatar();
-    host.reset_all_missions();
-    mission::clear_all();
+    ccb::domains::character::reset_all_missions( host );
+    get_missions().clear_all();
     npc &provider = create_test_talker();
     npc &remote = spawn_npc( point_bub_ms( 26, 25 ), "test_talker" );
     clear_character( remote, true );
     const on_out_of_scope cleanup( [&]() {
-        host.reset_all_missions();
-        mission::clear_all();
+        ccb::domains::character::reset_all_missions( host );
+        get_missions().clear_all();
         clear_npcs();
     } );
 
@@ -2157,7 +2189,7 @@ TEST_CASE( "mission_dialogue_callbacks_survive_mission_replacement_and_actor_ret
     const restore_on_out_of_scope restore_start( reward_def.start );
 
     SECTION( "same_uid_replacement_rejects_stale_session_selection" ) {
-        mission *original = mission::reserve_new(
+        mission *original = get_missions().reserve_new(
                                 mission_TEST_MISSION_GENERIC_REWARD, provider.getID() );
         REQUIRE( original != nullptr );
         const int uid = original->get_id();
@@ -2169,8 +2201,8 @@ TEST_CASE( "mission_dialogue_callbacks_survive_mission_replacement_and_actor_ret
         REQUIRE( remote_dialogue.const_actor( true )->selected_mission() == original );
 
         mission replacement = *original;
-        mission::add_existing( replacement );
-        mission *replaced_ptr = mission::find( uid, true );
+        get_missions().add_existing( replacement );
+        mission *replaced_ptr = get_missions().find( uid, true );
         REQUIRE( replaced_ptr != nullptr );
         CHECK( replaced_ptr->identity_generation() != original_gen );
         CHECK( remote_dialogue.const_actor( true )->selected_mission() == nullptr );
@@ -2197,12 +2229,12 @@ TEST_CASE( "mission_dialogue_callbacks_survive_mission_replacement_and_actor_ret
             } else {
                 REQUIRE( unassigned_snapshot );
                 who.remove_active_mission( *task );
-                mission::add_existing( *unassigned_snapshot );
-                provider.chatbin.missions = { mission::find( unassigned_snapshot->get_id(), true ) };
+                get_missions().add_existing( *unassigned_snapshot );
+                provider.chatbin.missions = { get_missions().find( unassigned_snapshot->get_id(), true ) };
             }
         };
 
-        mission *task = mission::reserve_new(
+        mission *task = get_missions().reserve_new(
                             mission_TEST_MISSION_GENERIC_REWARD, provider.getID() );
         REQUIRE( task != nullptr );
         const int uid = task->get_id();
@@ -2219,10 +2251,10 @@ TEST_CASE( "mission_dialogue_callbacks_survive_mission_replacement_and_actor_ret
 
         if( !retire_remote_in_callback ) {
             REQUIRE( provider.chatbin.missions.size() == 1 );
-            CHECK( provider.chatbin.missions.front() == mission::find( uid, true ) );
+            CHECK( provider.chatbin.missions.front() == get_missions().find( uid, true ) );
             CHECK( provider.chatbin.missions_assigned.empty() );
             CHECK( remote_dialogue.const_actor( true )->selected_mission() == nullptr );
-            mission *after = mission::find( uid, true );
+            mission *after = get_missions().find( uid, true );
             REQUIRE( after != nullptr );
             CHECK_FALSE( after->has_succeeded() );
             CHECK_FALSE( after->is_assigned() );
@@ -2238,15 +2270,15 @@ TEST_CASE( "native_talk_effects_and_lua_dialogue_context_share_session_mission_s
     clear_avatar();
     clear_map();
     avatar &host = get_avatar();
-    host.reset_all_missions();
-    mission::clear_all();
+    ccb::domains::character::reset_all_missions( host );
+    get_missions().clear_all();
     npc &provider = create_test_talker();
     npc &remote = spawn_npc( point_bub_ms( 26, 25 ), "test_talker" );
     clear_character( remote, true );
     const on_out_of_scope cleanup( [&]() {
-        host.reset_all_missions();
-        remote.reset_all_missions();
-        mission::clear_all();
+        ccb::domains::character::reset_all_missions( host );
+        ccb::domains::character::reset_all_missions( remote );
+        get_missions().clear_all();
         clear_npcs();
     } );
 
@@ -2291,7 +2323,8 @@ TEST_CASE( "native_talk_effects_and_lua_dialogue_context_share_session_mission_s
     lua_ctx.clear_selected_mission();
     CHECK( provider.chatbin.missions_assigned.empty() );
     CHECK( remote_dialogue.const_actor( true )->selected_mission() == nullptr );
-    mission *failed = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, provider.getID() );
+    mission *failed = get_missions().reserve_new(
+                          mission_TEST_MISSION_GENERIC_REWARD, provider.getID() );
     provider.chatbin.missions.push_back( failed );
     remote_dialogue.actor( true )->select_mission( failed );
     mission_dialogue::assign_selected_mission( remote_dialogue );
@@ -2310,14 +2343,14 @@ TEST_CASE( "mission_phase_removal_stops_the_outer_dialogue_effect_chain",
     clear_avatar();
     clear_map();
     avatar &owner = get_avatar();
-    owner.reset_all_missions();
-    mission::clear_all();
+    ccb::domains::character::reset_all_missions( owner );
+    get_missions().clear_all();
     npc &provider = create_test_talker();
     const character_id provider_id = provider.getID();
     const npc_lifetime reference = g->npc_lifetimes().track_active( provider );
     const on_out_of_scope cleanup( [&]() {
-        owner.reset_all_missions();
-        mission::clear_all();
+        ccb::domains::character::reset_all_missions( owner );
+        get_missions().clear_all();
         clear_npcs();
     } );
     mission_type &definition = const_cast<mission_type &>( mission_TEST_MISSION_GENERIC_REWARD.obj() );
@@ -2327,7 +2360,7 @@ TEST_CASE( "mission_phase_removal_stops_the_outer_dialogue_effect_chain",
     const auto remove_provider = [provider_id]( mission *, Character & ) {
         g->remove_npc( provider_id );
     };
-    mission *task = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, provider_id );
+    mission *task = get_missions().reserve_new( mission_TEST_MISSION_GENERIC_REWARD, provider_id );
     provider.chatbin.missions = { task };
     dialogue conversation( get_talker_for( owner ), get_talker_for( provider ) );
     conversation.actor( true )->select_mission( task );
@@ -2376,27 +2409,27 @@ TEST_CASE( "mission_dialogue_rejects_freed_objects_and_same_id_substitutes",
 {
     clear_avatar();
     clear_map();
-    mission::clear_all();
+    get_missions().clear_all();
     npc &provider = create_test_talker();
     const on_out_of_scope cleanup( []() {
-        mission::clear_all();
+        get_missions().clear_all();
         clear_npcs();
     } );
     auto speaker = std::make_unique<npc>();
     speaker->normalize();
-    speaker->setID( get_avatar().getID() );
+    ccb::domains::character::setID( *(speaker),  get_avatar().getID() );
     dialogue conversation( get_talker_for( *speaker ), get_talker_for( provider ) );
     CHECK( mission_dialogue::resolve_dialogue_character( conversation ) == speaker.get() );
-    mission *task = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, provider.getID() );
+    mission *task = get_missions().reserve_new( mission_TEST_MISSION_GENERIC_REWARD, provider.getID() );
     provider.chatbin.missions = { task };
     conversation.actor( true )->select_mission( task );
     REQUIRE( conversation.const_actor( true )->selected_mission() == task );
     const int uid = task->get_id();
-    REQUIRE( mission::remove_unassigned( uid ) );
+    REQUIRE( get_missions().remove_unassigned( uid ) );
     CHECK_FALSE( mission_dialogue::identify_mission( task ).is_set() );
     CHECK( conversation.const_actor( true )->selected_mission() == nullptr );
     CHECK( conversation.const_actor( true )->available_missions().empty() );
-    CHECK( mission::to_uid_vector( provider.chatbin.missions ).empty() );
+    CHECK( mission::to_uid_vector( provider.world(), provider.chatbin.missions ).empty() );
     speaker = nullptr;
     CHECK( mission_dialogue::resolve_dialogue_character( conversation ) == nullptr );
     const_dialogue copied( static_cast<const const_dialogue &>( conversation ) );
@@ -2411,20 +2444,21 @@ TEST_CASE( "dialogue_training_uses_its_selected_reward_and_preserves_paid_traini
     clear_avatar();
     clear_map();
     avatar &owner = get_avatar();
-    owner.reset_all_missions();
-    mission::clear_all();
+    ccb::domains::character::reset_all_missions( owner );
+    get_missions().clear_all();
     npc &teacher = create_test_talker();
     const on_out_of_scope cleanup( [&]() {
-        owner.activity.set_to_null();
-        owner.reset_all_missions();
-        mission::clear_all();
+        owner.mind().activity.set_to_null();
+        ccb::domains::character::reset_all_missions( owner );
+        get_missions().clear_all();
         clear_npcs();
     } );
     teacher.chatbin.skill = skill_driving;
     teacher.set_skill_level( skill_driving, 4 );
     owner.set_skill_level( skill_driving, 0 );
     teacher.op_of_u.owed = 1000000;
-    mission *reward = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, teacher.getID() );
+    mission *reward = get_missions().reserve_new(
+                          mission_TEST_MISSION_GENERIC_REWARD, teacher.getID() );
     reward->assign( owner );
     reward->wrap_up( owner );
     REQUIRE( reward->has_succeeded() );
@@ -2441,8 +2475,8 @@ TEST_CASE( "dialogue_training_uses_its_selected_reward_and_preserves_paid_traini
     talk_effect_t start;
     start.set_effect( &talk_function::start_training );
     start.apply( conversation );
-    CHECK( static_cast<bool>( owner.activity ) );
-    CHECK( static_cast<bool>( teacher.activity ) );
+    CHECK( static_cast<bool>( owner.mind().activity ) );
+    CHECK( static_cast<bool>( teacher.mind().activity ) );
     if( use_reward ) {
         CHECK( teacher.op_of_u.owed == 1000000 );
         CHECK( teacher.chatbin.missions_assigned.empty() );
@@ -2463,8 +2497,8 @@ TEST_CASE( "dialogue_total_kills_belongs_to_its_speaker", "[npc_talk][multiplaye
     const on_out_of_scope cleanup( []() {
         clear_npcs();
     } );
-    host.get_kill_statistics().reset( { { mon_zombie, 9 } }, {} );
-    speaker.get_kill_statistics().reset( { { mon_zombie, 2 } }, {} );
+    ccb::domains::character::get_kill_statistics( host ).reset( { { mon_zombie, 9 } }, {} );
+    ccb::domains::character::get_kill_statistics( speaker ).reset( { { mon_zombie, 2 } }, {} );
     std::string local_text = "<total_kills>";
     std::string remote_text = "<total_kills>";
     parse_tags( local_text, host, speaker );
@@ -2512,7 +2546,7 @@ TEST_CASE( "dialogue_choice_revalidates_and_commits_only_once", "[npc_talk][owne
     conversation.responses.front().deferred_text_condition = []( dialogue & ) {
         return rng( 1, 100 ) > 0;
     };
-    conversation.responses.front().create_option_line( conversation, input_event() );
+    conversation.responses.front().create_option_line( conversation, "" );
     CHECK( gameplay_rng_state() == before );
     CHECK_FALSE( conversation.select_response( 9, revision ) );
     CHECK_FALSE( conversation.select_response( 0, old_revision ) );
@@ -2559,7 +2593,8 @@ TEST_CASE( "dialogue_opens_native_topics_only_once", "[npc_talk]" )
         private:
             int &queries_;
     };
-    CHECK( get_avatar().talk_to( std::make_unique<counting_talker>( topic_queries ) ) ==
+    CHECK( ccb::domains::character::talk_to(
+               get_avatar(), std::make_unique<counting_talker>( topic_queries ) ) ==
            avatar_talk_to_result::not_started );
     CHECK( topic_queries == 1 );
 }
@@ -2570,22 +2605,23 @@ TEST_CASE( "dialogue_choice_rejects_mission_taken_by_another_player",
     clear_avatar();
     clear_map();
     avatar &owner = get_avatar();
-    owner.reset_all_missions();
-    mission::clear_all();
+    ccb::domains::character::reset_all_missions( owner );
+    get_missions().clear_all();
     npc &provider = create_test_talker();
     npc remote;
+    remote.bind_world( provider.world() );
     remote.normalize();
-    remote.setID( character_id( 87433 ) );
+    ccb::domains::character::setID( remote,  character_id( 87433 ) );
     const on_out_of_scope cleanup( [&]() {
-        remote.reset_all_missions();
-        owner.reset_all_missions();
-        mission::clear_all();
+        ccb::domains::character::reset_all_missions( remote );
+        ccb::domains::character::reset_all_missions( owner );
+        get_missions().clear_all();
         clear_npcs();
     } );
     mission_type &definition = const_cast<mission_type &>( mission_TEST_MISSION_GENERIC_REWARD.obj() );
     const restore_on_out_of_scope restore_start( definition.start );
     definition.start = []( mission *, Character & ) {};
-    mission *task = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, provider.getID() );
+    mission *task = get_missions().reserve_new( mission_TEST_MISSION_GENERIC_REWARD, provider.getID() );
     provider.chatbin.missions = { task };
     dialogue first( get_talker_for( owner ), get_talker_for( provider ) );
     first.gen_responses( talk_topic( "TALK_MISSION_LIST" ) );
@@ -2660,32 +2696,32 @@ TEST_CASE( "dialogue_native_topic_actions_run_once_outside_text_preview",
     npc &provider = create_test_talker();
     npc remote;
     clear_character( remote );
-    remote.setID( character_id( 87434 ), true );
+    ccb::domains::character::setID( remote,  character_id( 87434 ), true );
     remote.setpos( get_map(), tripoint_bub_ms( 26, 25, 0 ) );
-    remote.set_underwater( true );
-    remote.oxygen = 200;
+    ccb::domains::character::set_underwater( remote,  true );
+    remote.metabolism().oxygen = 200;
     const on_out_of_scope cleanup( []() {
         sounds::reset_sounds();
         clear_npcs();
     } );
     avatar &host = get_avatar();
-    const int host_oxygen = host.oxygen;
+    const int host_oxygen = host.metabolism().oxygen;
     dialogue conversation( get_talker_for( remote ), get_talker_for( provider ) );
     const std::string preview_rng = gameplay_rng_state();
     CHECK_FALSE( conversation.dynamic_line( talk_topic( "TALK_SHOUT" ) ).empty() );
-    CHECK( remote.oxygen == 200 );
+    CHECK( remote.metabolism().oxygen == 200 );
     CHECK( gameplay_rng_state() == preview_rng );
     REQUIRE( conversation.begin_conversation( false, "TALK_SHOUT", true ) ==
              dialogue_start_result::started );
     REQUIRE( conversation.prepare_topic() );
-    const int after_shout = remote.oxygen;
-    CHECK( after_shout == 200 - remote.get_shout_volume() );
-    CHECK( host.oxygen == host_oxygen );
+    const int after_shout = remote.metabolism().oxygen;
+    CHECK( after_shout == 200 - ccb::domains::character::get_shout_volume( remote ) );
+    CHECK( host.metabolism().oxygen == host_oxygen );
     const std::uint64_t revision = conversation.response_revision();
     const std::string after_rng = gameplay_rng_state();
     const std::string line = conversation.prepared_challenge();
     REQUIRE( conversation.prepare_topic() );
-    CHECK( remote.oxygen == after_shout );
+    CHECK( remote.metabolism().oxygen == after_shout );
     CHECK( conversation.prepared_challenge() == line );
     CHECK( conversation.response_revision() == revision );
     CHECK( gameplay_rng_state() == after_rng );
@@ -2693,7 +2729,7 @@ TEST_CASE( "dialogue_native_topic_actions_run_once_outside_text_preview",
     conversation.finish_conversation();
     CHECK_FALSE( conversation.prepare_topic() );
     CHECK_FALSE( conversation.select_response( 0, revision ) );
-    CHECK( remote.oxygen == after_shout );
+    CHECK( remote.metabolism().oxygen == after_shout );
 }
 
 TEST_CASE( "dialogue_native_lifecycle_rejects_a_retired_participant",
@@ -2734,18 +2770,18 @@ TEST_CASE( "dialogue_npc_services_use_session_character_ownership",
     clear_map();
     npc &provider = create_test_talker();
     npc &remote = create_test_talker();
-    remote.name = "Remote Player";
+    remote.identity().name = "Remote Player";
     remote.setpos( get_map(), tripoint_bub_ms( 26, 25, 0 ) );
 
     const on_out_of_scope cleanup( [&]() {
-        remote.reset_all_missions();
-        get_avatar().reset_all_missions();
+        ccb::domains::character::reset_all_missions( remote );
+        ccb::domains::character::reset_all_missions( get_avatar() );
         clear_npcs();
     } );
 
     avatar &host = get_avatar();
-    host.cash = 1000;
-    remote.cash = 2000;
+    host.identity().cash = 1000;
+    remote.identity().cash = 2000;
     provider.op_of_u.owed = 50000;
     provider.opinion_of( remote.getID() ).owed = 50000;
 
@@ -2757,32 +2793,39 @@ TEST_CASE( "dialogue_npc_services_use_session_character_ownership",
         learn_contact.apply( remote_d );
 
         CHECK( provider.faction_representative );
-        CHECK( remote.faction_representatives.count( provider.getID() ) == 1 );
-        CHECK( host.faction_representatives.count( provider.getID() ) == 0 );
+        CHECK( remote.identity().faction_representatives.count( provider.getID() ) == 1 );
+        CHECK( host.identity().faction_representatives.count( provider.getID() ) == 0 );
 
         std::ostringstream encoded;
         JsonOut out( encoded );
         remote.serialize( out );
         npc restored;
+        restored.bind_world( &g->runtime() );
         restored.deserialize( json_loader::from_string( encoded.str() ).get_object() );
-        CHECK( restored.faction_representatives == remote.faction_representatives );
+        CHECK( restored.identity().faction_representatives == remote.identity().faction_representatives );
     }
 
     SECTION( "session_training_selection_and_remote_paid_or_reward_training" ) {
         provider.set_skill_level( skill_driving, 5 );
+        provider.set_knowledge_level( skill_driving, 5 );
         provider.set_skill_level( skill_speech, 5 );
+        provider.set_knowledge_level( skill_speech, 5 );
         host.set_skill_level( skill_driving, 0 );
+        host.set_knowledge_level( skill_driving, 0 );
         host.set_skill_level( skill_speech, 0 );
+        host.set_knowledge_level( skill_speech, 0 );
         remote.set_skill_level( skill_driving, 0 );
+        remote.set_knowledge_level( skill_driving, 0 );
         remote.set_skill_level( skill_speech, 0 );
+        remote.set_knowledge_level( skill_speech, 0 );
 
         dialogue remote_d( get_talker_for( remote ), get_talker_for( provider ) );
         dialogue host_d( get_talker_for( host ), get_talker_for( provider ) );
 
         remote_d.actor( true )->store_chosen_training(
-            skill_driving, matype_id(), spell_id(), proficiency_id() );
+                    skill_driving, matype_id(), spell_id(), proficiency_id() );
         host_d.actor( true )->store_chosen_training(
-            skill_speech, matype_id(), spell_id(), proficiency_id() );
+                  skill_speech, matype_id(), spell_id(), proficiency_id() );
 
         CHECK( remote_d.const_actor( true )->chosen_training_skill() == skill_driving );
         CHECK( host_d.const_actor( true )->chosen_training_skill() == skill_speech );
@@ -2796,13 +2839,13 @@ TEST_CASE( "dialogue_npc_services_use_session_character_ownership",
 
         CHECK( provider.op_of_u.owed == host_owed_before );
         CHECK( provider.opinion_of( remote.getID() ).owed < remote_owed_before );
-        CHECK( remote.activity.id() == ACT_TRAIN );
-        CHECK_FALSE( host.activity.id() == ACT_TRAIN );
+        CHECK( remote.mind().activity.id() == ACT_TRAIN );
+        CHECK_FALSE( host.mind().activity.id() == ACT_TRAIN );
 
         remote.cancel_activity();
         provider.cancel_activity();
 
-        mission *reward_miss = mission::reserve_new(
+        mission *reward_miss = get_missions().reserve_new(
                                    mission_TEST_MISSION_GENERIC_REWARD,
                                    provider.getID() );
         REQUIRE( reward_miss != nullptr );
@@ -2814,16 +2857,16 @@ TEST_CASE( "dialogue_npc_services_use_session_character_ownership",
 
         const int remote_owed_after_paid = provider.opinion_of( remote.getID() ).owed;
         remote_d.actor( true )->store_chosen_training(
-            skill_speech, matype_id(), spell_id(), proficiency_id() );
+                    skill_speech, matype_id(), spell_id(), proficiency_id() );
         train_effect.apply( remote_d );
 
         CHECK( provider.opinion_of( remote.getID() ).owed == remote_owed_after_paid );
         CHECK( provider.chatbin.missions_assigned.empty() );
-        CHECK( remote.activity.id() == ACT_TRAIN );
+        CHECK( remote.mind().activity.id() == ACT_TRAIN );
     }
 
     SECTION( "remote_mission_reward_credits_remote_debt_without_host_ui" ) {
-        mission *miss = mission::reserve_new(
+        mission *miss = get_missions().reserve_new(
                             mission_TEST_MISSION_GENERIC_REWARD,
                             provider.getID() );
         REQUIRE( miss != nullptr );
@@ -2850,7 +2893,7 @@ TEST_CASE( "dialogue_npc_services_use_session_character_ownership",
                                            player_id( std::string( 32, 'c' ) ), remote );
         REQUIRE( control.get() == &remote );
         provider.setpos( get_map(), remote.pos_bub() + tripoint::west );
-        provider.clear_worn();
+        ccb::domains::character::clear_worn( provider );
         REQUIRE( provider.wear_item( item( itype_debug_backpack ), false ) );
         host.set_wielded_item( item( itype_knife_huge ) );
         item_location offered = host.get_wielded_item();
@@ -2901,13 +2944,13 @@ TEST_CASE( "dialogue_npc_services_use_session_character_ownership",
         CHECK( provider.op_of_u.owed == host_owed_before );
         CHECK( provider.opinion_of( remote.getID() ).owed == remote_owed_before - 1500 );
 
-        provider.cash = 750;
-        const int host_cash_before = host.cash;
-        const int remote_cash_before = remote.cash;
+        provider.identity().cash = 750;
+        const int host_cash_before = host.identity().cash;
+        const int remote_cash_before = remote.identity().cash;
         CHECK( remote_d.actor( true )->enslave_mind() );
-        CHECK( host.cash == host_cash_before );
-        CHECK( remote.cash == remote_cash_before + 750 );
-        CHECK( provider.cash == 0 );
+        CHECK( host.identity().cash == host_cash_before );
+        CHECK( remote.identity().cash == remote_cash_before + 750 );
+        CHECK( provider.identity().cash == 0 );
 
         talk_effect_t haircut_effect;
         haircut_effect.set_effect( &talk_function::buy_haircut );

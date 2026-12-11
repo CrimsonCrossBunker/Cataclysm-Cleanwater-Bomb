@@ -2,26 +2,29 @@
 #include <string>
 #include <vector>
 
-#include "activity_actor_definitions.h"
-#include "butchery.h"
-#include "calendar.h"
+#include "activities/activity_actor_definitions.h"
+#include "domains/crafting/butchery.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "character_attire.h"
-#include "coordinates.h"
+#include "domains/character/character.h"
+#include "domains/character/character_attire.h"
+#include "domains/systems/coordinates.h"
 #include "item.h"
-#include "item_group.h"
-#include "item_location.h"
-#include "map.h"
-#include "map_scale_constants.h"
-#include "map_selector.h"
-#include "monster.h"
+#include "domains/items/item_group.h"
+#include "domains/items/item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/map_selector.h"
+#include "domains/creatures/monster.h"
 #include "options_helpers.h"
-#include "player_activity.h"
+#include "activities/player_activity.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "proficiency.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "domains/character/proficiency.h"
+#include "domains/systems/type_id.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const item_group_id
 Item_spawn_data_cattle_sample_single( "cattle_sample_single" );
@@ -67,18 +70,18 @@ static void butcher_mon( const mtype_id &monid, butcher_type butchery_type, int 
         u.set_skill_level( skill_firstaid, 10 );
         u.set_skill_level( skill_survival, 10 );
         u.wield( scalpel );
-        monster cow( monid, mon_pos );
+        monster cow( here, monid, mon_pos );
         const tripoint_bub_ms cow_loc = cow.pos_bub();
         cow.die( &here, nullptr );
         u.move_to( cow.pos_abs() );
 
-        item_location loc = item_location( map_cursor( u.pos_abs() ), &*here.i_at( cow_loc ).begin() );
+        item_location loc = item_location( map_cursor( here, u.pos_abs() ), &*here.i_at( cow_loc ).begin() );
         butchery_data bd( loc, butchery_type );
         butchery_activity_actor act( bd );
         act.calculate_butchery_data( u, bd );
         destroy_the_carcass( bd, u );
         for( const item &it : here.i_at( cow_loc ) ) {
-            if( it.is_bionic() ) {
+            if( ccb::domains::items::is_bionic( it ) ) {
                 ( *cbm_count )++;
             } else if( item_group::group_contains_item( Item_spawn_data_cattle_sample_single,
                        it.typeId() ) ) {
@@ -120,11 +123,11 @@ TEST_CASE( "zombie_corpses_do_not_trigger_butchery_empathy", "[harvest][butchery
     Character &u = get_player_character();
     clear_character( u, true );
 
-    REQUIRE( u.empathizes_with_monster( mon_civilian_panic ) );
+    REQUIRE( ccb::domains::character::empathizes_with_monster( u,  mon_civilian_panic ) );
     CHECK( character_has_butchery_empathy( u, mon_civilian_panic ) );
 
     // Keep general species empathy intact; only butchery exempts zombified corpses.
-    REQUIRE( u.empathizes_with_monster( mon_zombie ) );
+    REQUIRE( ccb::domains::character::empathizes_with_monster( u,  mon_zombie ) );
     CHECK_FALSE( character_has_butchery_empathy( u, mon_zombie ) );
 
     // NPC corpses use the null monster id and remain human for butchery purposes.
@@ -144,14 +147,14 @@ TEST_CASE( "human_autopsy_proficiency_from_dissection", "[harvest][butchery]" )
         clear_character( u, true );
         u.set_skill_level( skill_firstaid, 10 );
         u.set_skill_level( skill_survival, 10 );
-        u.set_focus( 100 );
+        ccb::domains::character::set_focus( u,  100 );
         item scalpel( itype_scalpel );
         REQUIRE( u.wield( scalpel ) );
         if( has_prerequisite ) {
             u.add_proficiency( proficiency_prof_physiology, false, true );
         }
         if( almost_learned ) {
-            u.set_proficiency_practice( proficiency_prof_dissect_humans,
+            ccb::domains::character::set_proficiency_practice( u,  proficiency_prof_dissect_humans,
                                         proficiency_prof_dissect_humans->time_to_learn() - 1_seconds );
         }
         REQUIRE_FALSE( u.has_proficiency( proficiency_prof_dissect_humans ) );
@@ -196,13 +199,13 @@ static void do_butchery_timing( int expected_turns, butcher_type butchery_type,
     clear_character( u, true );
     u.set_skill_level( skill_firstaid, skill );
     u.set_skill_level( skill_survival, skill );
-    u.worn.wear_item( u, item( itype_debug_backpack ), false, false );
+    u.inventory_state().worn.wear_item( u, item( itype_debug_backpack ), false, false );
     u.i_add( item( itype_fake_lift_light ) );
     u.i_add( item( itype_hacksaw ) );
     u.i_add( item( itype_knife_combat ) );
     u.i_add( item( itype_plastic_sheet ) );
     u.i_add( item( itype_rope_30 ) );
-    monster butcherable_animal( mon_type, mon_pos );
+    monster butcherable_animal( here, mon_type, mon_pos );
     const tripoint_bub_ms animal_loc = butcherable_animal.pos_bub();
     const tripoint_abs_ms animal_loc_abs = butcherable_animal.pos_abs();
     here.i_clear( animal_loc );
@@ -210,7 +213,7 @@ static void do_butchery_timing( int expected_turns, butcher_type butchery_type,
     u.move_to( animal_loc_abs );
     REQUIRE( u.pos_abs() == animal_loc_abs );
     CAPTURE( here.i_at( animal_loc ) );
-    item_location loc = item_location( map_cursor( u.pos_abs() ), &*here.i_at( animal_loc ).begin() );
+    item_location loc = item_location( map_cursor( here, u.pos_abs() ), &*here.i_at( animal_loc ).begin() );
     butchery_data bd( loc, butchery_type );
     butchery_activity_actor act( bd );
     player_activity p_act{ act };
@@ -244,16 +247,16 @@ TEST_CASE( "butchery_sub_gram_harvest_items", "[harvest]" )
     clear_character( u, true );
     u.set_skill_level( skill_firstaid, 10 );
     u.set_skill_level( skill_survival, 10 );
-    u.worn.wear_item( u, item( itype_debug_backpack ), false, false );
+    u.inventory_state().worn.wear_item( u, item( itype_debug_backpack ), false, false );
     u.i_add( item( itype_knife_combat ) );
 
-    monster bird( mon_chicken, mon_pos );
+    monster bird( here, mon_chicken, mon_pos );
     const tripoint_bub_ms bird_loc = bird.pos_bub();
     here.i_clear( bird_loc );
     bird.die( &here, nullptr );
     u.move_to( bird.pos_abs() );
 
-    item_location loc = item_location( map_cursor( u.pos_abs() ), &*here.i_at( bird_loc ).begin() );
+    item_location loc = item_location( map_cursor( here, u.pos_abs() ), &*here.i_at( bird_loc ).begin() );
     butchery_data bd( loc, butcher_type::FULL );
     butchery_activity_actor act( bd );
     act.calculate_butchery_data( u, bd );

@@ -1,8 +1,8 @@
 #if defined(TILES)
 
 #include "cata_catch.h"
-#include "cata_tiles.h"
-#include "map.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
+#include "domains/map/map.h"
 
 TEST_CASE( "sprite_screen_bounds_first_expand_sets_valid", "[tint_overlay]" )
 {

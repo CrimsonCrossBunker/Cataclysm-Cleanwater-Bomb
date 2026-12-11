@@ -1,5 +1,5 @@
-#include <flexbuffer_json.h>
-#include <visitable.h>
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/items/visitable.h"
 #include <climits>
 #include <cstddef>
 #include <functional>
@@ -15,41 +15,59 @@
 #include <utility>
 #include <vector>
 
-#include "activity_actor.h"
-#include "activity_actor_definitions.h"
-#include "activity_item_handling.h"
+#include "activities/activity_actor.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/player_session_state.h"
+#include "activities/activity_actor_definitions.h"
+#include "activities/activity_item_handling.h"
 #include "avatar.h"
-#include "cached_options.h"
-#include "calendar.h"
+#include "domains/systems/cached_options.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character.h"
-#include "character_attire.h"
-#include "clone_ptr.h"
-#include "clzones.h"
-#include "coordinates.h"
-#include "debug.h"
-#include "enums.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
+#include "domains/character/character_attire.h"
+#include "domains/systems/clone_ptr.h"
+#include "domains/map/clzones.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/enums.h"
+#include "game.h"
 #include "item.h"
-#include "item_location.h"
-#include "item_pocket.h"
-#include "json.h"
-#include "json_loader.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_scale_constants.h"
-#include "npc.h"
-#include "player_activity.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_pocket.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/map_selector.h"
+#include "domains/npc/npc.h"
+#include "activities/player_activity.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "point.h"
-#include "ret_val.h"
-#include "type_id.h"
-#include "units.h"
-#include "veh_type.h"
-#include "vehicle.h"
-#include "vpart_position.h"
-#include "vpart_range.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vpart_position.h"
+#include "domains/vehicles/vpart_range.h"
+#include "domains/items/pickup.h"
+#include "domains/crafting/crafting_internal.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
 
@@ -115,7 +133,7 @@ int count_items_or_charges( const tripoint_bub_ms src, const itype_id &id,
 void create_tile_zone( const std::string &name, const zone_type_id &zone_type, tripoint_abs_ms pos,
                        bool veh = false )
 {
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.add( name, zone_type, faction_your_followers, false, true, pos, pos, nullptr, veh );
 }
 
@@ -129,7 +147,7 @@ TEST_CASE( "zone_manager_remove_invalidates_area_cache", "[zones]" )
     clear_avatar();
     clear_map_without_vision();
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     const tripoint_bub_ms zone_pos( 60, 60, 0 );
@@ -168,7 +186,7 @@ TEST_CASE( "zone_manager_personal_zone_count_resets_on_reload", "[zones]" )
     clear_avatar();
     clear_map_without_vision();
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     dummy.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );
@@ -208,7 +226,7 @@ TEST_CASE( "vehicle_zone_identity_distinguishes_same_mount_and_refresh_return",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     const tripoint_bub_ms vehicle_pos( 60, 60, 0 );
@@ -225,7 +243,7 @@ TEST_CASE( "vehicle_zone_identity_distinguishes_same_mount_and_refresh_return",
                           false, true, zone_abs, zone_abs );
     cart->zones_dirty = true;
     zone_data *first = zm.create_vehicle_loot_zone( *cart, cargo->mount_pos3(), first_data,
-                       &here );
+        &here );
     REQUIRE( first != nullptr );
 
     bool returned_pointer_is_current = false;
@@ -239,7 +257,7 @@ TEST_CASE( "vehicle_zone_identity_distinguishes_same_mount_and_refresh_return",
     zone_data second_data( "Second", zone_type_LOOT_FOOD, faction_your_followers,
                            false, true, zone_abs, zone_abs );
     zone_data *second = zm.create_vehicle_loot_zone( *cart, cargo->mount_pos3(), second_data,
-                        &here );
+        &here );
     REQUIRE( second != nullptr );
 
     REQUIRE( zm.remove( *first, &here ) );
@@ -260,7 +278,7 @@ TEST_CASE( "vehicle_zone_identity_survives_shift_and_refresh", "[zones][vehicle]
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     const tripoint_bub_ms vehicle_pos( 60, 60, 0 );
@@ -278,7 +296,7 @@ TEST_CASE( "vehicle_zone_identity_survives_shift_and_refresh", "[zones][vehicle]
                            false, true, zone_abs, zone_abs );
     stable_zone.set_is_vehicle( true );
     cart->loot_zones.emplace( old_mount, stable_zone );
-    here.register_vehicle_zone( cart );
+    ccb::domains::maps::register_vehicle_zone( here,  cart );
     cart->zones_dirty = true;
     zm.cache_vzones( &here );
 
@@ -289,10 +307,10 @@ TEST_CASE( "vehicle_zone_identity_survives_shift_and_refresh", "[zones][vehicle]
         }
     }
     REQUIRE( edited != nullptr );
-    edited->set_enabled( false );
+    edited->set_enabled( zm, false );
     CHECK_FALSE( edited->get_enabled() );
 
-    cart->shift_parts( here, point_rel_ms( 1, 0 ) );
+    ccb::domains::vehicles::topology::shift_parts( *(cart),  here, point_rel_ms( 1, 0 ) );
     zm.cache_vzones( &here );
 
     zone_data *shifted = nullptr;
@@ -324,10 +342,10 @@ TEST_CASE( "vehicle_zone_remove_uses_non_global_map_context", "[zones][vehicle]"
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
-    tinymap other_map;
+    tinymap other_map( &g->runtime() );
     const tripoint_abs_omt other_location =
         tripoint_abs_omt( project_to<coords::omt>( here.get_abs_sub().xy() ), 0 ) +
         tripoint_rel_omt( 10, 10, 0 );
@@ -344,9 +362,9 @@ TEST_CASE( "vehicle_zone_remove_uses_non_global_map_context", "[zones][vehicle]"
     zone_data new_zone( "Outside reality bubble", zone_type_LOOT_FOOD,
                         faction_your_followers, false, true, zone_abs, zone_abs );
     zone_data *created = zm.create_vehicle_loot_zone( *cart, cargo->mount_pos3(), new_zone,
-                         other_map.cast_to_map() );
+        other_map.cast_to_map() );
     REQUIRE( created != nullptr );
-    created->set_enabled( false );
+    created->set_enabled( zm, false );
     CHECK_FALSE( created->get_enabled() );
 
     REQUIRE( zm.remove( *created, other_map.cast_to_map() ) );
@@ -358,7 +376,7 @@ TEST_CASE( "vehicle_zone_edit_snapshot_failure_is_fail_closed", "[zones][vehicle
 {
     clear_avatar();
     clear_map_without_vision();
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     zone_data detached_zone( "Detached", zone_type_LOOT_FOOD, faction_your_followers,
@@ -366,8 +384,8 @@ TEST_CASE( "vehicle_zone_edit_snapshot_failure_is_fail_closed", "[zones][vehicle
     detached_zone.set_is_vehicle( true );
     const std::string diagnostics = capture_debugmsg_during( [&]() {
         CHECK_FALSE( zm.zone_edited( detached_zone ) );
-        CHECK_FALSE( detached_zone.set_name( "Must stay detached" ) );
-        detached_zone.set_enabled( false );
+        CHECK_FALSE( detached_zone.set_name( zm, "Must stay detached" ) );
+        detached_zone.set_enabled( zm, false );
     } );
     const std::string diagnostic = "Could not snapshot vehicle zone before editing";
     CHECK( diagnostics == diagnostic + diagnostic + diagnostic );
@@ -387,7 +405,7 @@ TEST_CASE( "zone_unloading_ammo_belts", "[zones][items][ammo_belt][activities][u
     clear_map_without_vision();
 
     tripoint_abs_ms const start = here.get_abs( tripoint_bub_ms::zero + tripoint::east );
-    dummy.set_pos_abs_only( start );
+    ccb::domains::character::set_pos_abs_only( dummy, start );
 
     if( in_vehicle ) {
         REQUIRE( here.add_vehicle( vehicle_prototype_test_shopping_cart,
@@ -412,7 +430,7 @@ TEST_CASE( "zone_unloading_ammo_belts", "[zones][items][ammo_belt][activities][u
             here.add_item_or_charges( tripoint_bub_ms( tripoint::east ), ammo_belt );
         }
         dummy.assign_activity( unload_loot_activity_actor() );
-        CAPTURE( dummy.activity.id() );
+        CAPTURE( dummy.mind().activity.id() );
         process_activity( dummy );
 
         THEN( "check that the ammo and linkages are both unloaded and the ammo belt is removed" ) {
@@ -431,7 +449,7 @@ TEST_CASE( "zone_unloading_ammo_belts", "[zones][items][ammo_belt][activities][u
 TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
 {
     clear_map_without_vision();
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
 
     const tripoint_abs_ms origin_pos;
     create_tile_zone( "Food", zone_type_LOOT_FOOD, tripoint_abs_ms::zero + tripoint::east );
@@ -440,7 +458,7 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
     SECTION( "without perishable zones" ) {
         GIVEN( "a non-perishable food" ) {
             item nonperishable_food( itype_test_bitter_almond );
-            REQUIRE_FALSE( nonperishable_food.goes_bad() );
+            REQUIRE_FALSE( ccb::domains::items::goes_bad( nonperishable_food ) );
 
             WHEN( "sorting without a container" ) {
                 THEN( "should put in the food zone" ) {
@@ -451,7 +469,7 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
 
         GIVEN( "a non-perishable drink" ) {
             item nonperishable_drink( itype_test_wine );
-            REQUIRE_FALSE( nonperishable_drink.goes_bad() );
+            REQUIRE_FALSE( ccb::domains::items::goes_bad( nonperishable_drink ) );
 
             WHEN( "sorting without a container" ) {
                 THEN( "should put in the drink zone" ) {
@@ -462,7 +480,7 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
 
         GIVEN( "a perishable food" ) {
             item perishable_food( itype_test_apple );
-            REQUIRE( perishable_food.goes_bad() );
+            REQUIRE( ccb::domains::items::goes_bad( perishable_food ) );
 
             WHEN( "sorting without a container" ) {
                 THEN( "should put in the food zone" ) {
@@ -473,7 +491,7 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
 
         GIVEN( "a perishable drink" ) {
             item perishable_drink( itype_test_milk );
-            REQUIRE( perishable_drink.goes_bad() );
+            REQUIRE( ccb::domains::items::goes_bad( perishable_drink ) );
 
             WHEN( "sorting without a container" ) {
                 THEN( "should put in the drink zone" ) {
@@ -489,7 +507,7 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
 
         GIVEN( "a non-perishable food" ) {
             item nonperishable_food( itype_test_bitter_almond );
-            REQUIRE_FALSE( nonperishable_food.goes_bad() );
+            REQUIRE_FALSE( ccb::domains::items::goes_bad( nonperishable_food ) );
 
             WHEN( "sorting without a container" ) {
                 THEN( "should put in the food zone" ) {
@@ -500,7 +518,7 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
             WHEN( "sorting within an unsealed container" ) {
                 item container( itype_test_watertight_open_sealed_container_250ml );
                 REQUIRE( container.put_in( nonperishable_food, pocket_type::CONTAINER ).success() );
-                REQUIRE( !container.any_pockets_sealed() );
+                REQUIRE( !ccb::domains::items::any_pockets_sealed( container ) );
 
                 THEN( "should put in the food zone" ) {
                     CHECK( zm.get_near_zone_type_for_item( container, origin_pos ) == zone_type_LOOT_FOOD );
@@ -510,10 +528,10 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
             WHEN( "sorting within a sealed container" ) {
                 item container( itype_test_watertight_open_sealed_container_250ml );
                 REQUIRE( container.put_in( nonperishable_food, pocket_type::CONTAINER ).success() );
-                REQUIRE( container.seal() );
-                REQUIRE( container.get_container_pockets().front()->spoil_multiplier() ==
+                REQUIRE( ccb::domains::items::seal( container ) );
+                REQUIRE( ccb::domains::items::get_container_pockets( container ).front()->spoil_multiplier() ==
                          0.0f );
-                REQUIRE( container.all_pockets_sealed() );
+                REQUIRE( ccb::domains::items::all_pockets_sealed( container ) );
 
                 THEN( "should put in the food zone" ) {
                     CHECK( zm.get_near_zone_type_for_item( container, origin_pos ) == zone_type_LOOT_FOOD );
@@ -523,7 +541,7 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
 
         GIVEN( "a non-perishable drink" ) {
             item nonperishable_drink( itype_test_wine );
-            REQUIRE_FALSE( nonperishable_drink.goes_bad() );
+            REQUIRE_FALSE( ccb::domains::items::goes_bad( nonperishable_drink ) );
 
             WHEN( "sorting without a container" ) {
                 THEN( "should put in the drink zone" ) {
@@ -534,7 +552,7 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
             WHEN( "sorting within an unsealed container" ) {
                 item container( itype_test_watertight_open_sealed_container_250ml );
                 REQUIRE( container.put_in( nonperishable_drink, pocket_type::CONTAINER ).success() );
-                REQUIRE( !container.any_pockets_sealed() );
+                REQUIRE( !ccb::domains::items::any_pockets_sealed( container ) );
 
                 THEN( "should put in the drink zone" ) {
                     CHECK( zm.get_near_zone_type_for_item( container, origin_pos ) == zone_type_LOOT_DRINK );
@@ -544,10 +562,10 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
             WHEN( "sorting within a sealed container" ) {
                 item container( itype_test_watertight_open_sealed_container_250ml );
                 REQUIRE( container.put_in( nonperishable_drink, pocket_type::CONTAINER ).success() );
-                REQUIRE( container.seal() );
-                REQUIRE( container.get_container_pockets().front()->spoil_multiplier() ==
+                REQUIRE( ccb::domains::items::seal( container ) );
+                REQUIRE( ccb::domains::items::get_container_pockets( container ).front()->spoil_multiplier() ==
                          0.0f );
-                REQUIRE( container.all_pockets_sealed() );
+                REQUIRE( ccb::domains::items::all_pockets_sealed( container ) );
 
                 THEN( "should put in the drink zone" ) {
                     CHECK( zm.get_near_zone_type_for_item( container, origin_pos ) == zone_type_LOOT_DRINK );
@@ -557,7 +575,7 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
 
         GIVEN( "a perishable food" ) {
             item perishable_food( itype_test_apple );
-            REQUIRE( perishable_food.goes_bad() );
+            REQUIRE( ccb::domains::items::goes_bad( perishable_food ) );
 
             WHEN( "sorting without a container" ) {
                 THEN( "should put in the perishable food zone" ) {
@@ -568,7 +586,7 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
             WHEN( "sorting within an unsealed container" ) {
                 item container( itype_test_watertight_open_sealed_container_250ml );
                 REQUIRE( container.put_in( perishable_food, pocket_type::CONTAINER ).success() );
-                REQUIRE( !container.any_pockets_sealed() );
+                REQUIRE( !ccb::domains::items::any_pockets_sealed( container ) );
 
                 THEN( "should put in the perishable food zone" ) {
                     CHECK( zm.get_near_zone_type_for_item( container, origin_pos ) == zone_type_LOOT_PFOOD );
@@ -578,10 +596,10 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
             WHEN( "sorting within a sealed container" ) {
                 item container( itype_test_watertight_open_sealed_container_250ml );
                 REQUIRE( container.put_in( perishable_food, pocket_type::CONTAINER ).success() );
-                REQUIRE( container.seal() );
-                REQUIRE( container.get_container_pockets().front()->spoil_multiplier() ==
+                REQUIRE( ccb::domains::items::seal( container ) );
+                REQUIRE( ccb::domains::items::get_container_pockets( container ).front()->spoil_multiplier() ==
                          0.0f );
-                REQUIRE( container.all_pockets_sealed() );
+                REQUIRE( ccb::domains::items::all_pockets_sealed( container ) );
 
                 THEN( "should put in the food zone" ) {
                     CHECK( zm.get_near_zone_type_for_item( container, origin_pos ) == zone_type_LOOT_FOOD );
@@ -591,7 +609,7 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
 
         GIVEN( "a perishable drink" ) {
             item perishable_drink( itype_test_milk );
-            REQUIRE( perishable_drink.goes_bad() );
+            REQUIRE( ccb::domains::items::goes_bad( perishable_drink ) );
 
             WHEN( "sorting without a container" ) {
                 THEN( "should put in the perishable drink zone" ) {
@@ -602,7 +620,7 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
             WHEN( "sorting within an unsealed container" ) {
                 item container( itype_test_watertight_open_sealed_container_250ml );
                 REQUIRE( container.put_in( perishable_drink, pocket_type::CONTAINER ).success() );
-                REQUIRE( !container.any_pockets_sealed() );
+                REQUIRE( !ccb::domains::items::any_pockets_sealed( container ) );
 
                 THEN( "should put in the perishable drink zone" ) {
                     CHECK( zm.get_near_zone_type_for_item( container, origin_pos ) == zone_type_LOOT_PDRINK );
@@ -612,10 +630,10 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
             WHEN( "sorting within a sealed container" ) {
                 item container( itype_test_watertight_open_sealed_container_250ml );
                 REQUIRE( container.put_in( perishable_drink, pocket_type::CONTAINER ).success() );
-                REQUIRE( container.seal() );
-                REQUIRE( container.get_container_pockets().front()->spoil_multiplier() ==
+                REQUIRE( ccb::domains::items::seal( container ) );
+                REQUIRE( ccb::domains::items::get_container_pockets( container ).front()->spoil_multiplier() ==
                          0.0f );
-                REQUIRE( container.all_pockets_sealed() );
+                REQUIRE( ccb::domains::items::all_pockets_sealed( container ) );
 
                 THEN( "should put in the drink zone" ) {
                     CHECK( zm.get_near_zone_type_for_item( container, origin_pos ) == zone_type_LOOT_DRINK );
@@ -640,7 +658,7 @@ TEST_CASE( "zone_sorting_skips_items_with_unreachable_destinations",
     // Player at east of origin (matching existing test pattern)
     const tripoint_bub_ms start_pos = tripoint_bub_ms::zero + tripoint::east;
     const tripoint_abs_ms start_abs = here.get_abs( start_pos );
-    dummy.set_pos_abs_only( start_abs );
+    ccb::domains::character::set_pos_abs_only( dummy, start_abs );
 
     // Source: LOOT_UNSORTED zone at player position
     create_tile_zone( "Unsorted", zone_type_LOOT_UNSORTED, start_abs );
@@ -664,13 +682,13 @@ TEST_CASE( "zone_sorting_skips_items_with_unreachable_destinations",
         }
     }
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     create_tile_zone( "Food", zone_type_LOOT_FOOD, dest_abs );
 
     // Verify the destination is recognized for sorting
     item test_food( itype_test_apple );
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     REQUIRE( zm.get_near_zone_type_for_item( test_food, start_abs ) == zone_type_LOOT_FOOD );
 
     // Run the sort activity
@@ -682,7 +700,7 @@ TEST_CASE( "zone_sorting_skips_items_with_unreachable_destinations",
     // Player inventory should not contain the food item
     CHECK( dummy.charges_of( itype_test_apple ) == 0 );
     // Activity should have completed (no hang)
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
 }
 
 // Count-full destinations must gate pickup, not just volume-full ones.
@@ -694,12 +712,12 @@ TEST_CASE( "zone_sorting_skips_source_when_all_destinations_count_full",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    ccb::domains::character::clear_destination( dummy );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     const tripoint_bub_ms src_pos = start_pos;
     const tripoint_abs_ms src_abs = here.get_abs( src_pos );
@@ -732,14 +750,14 @@ TEST_CASE( "zone_sorting_skips_source_when_all_destinations_count_full",
         REQUIRE( inserted >= cargo_fill_target - 1 );
 
         create_tile_zone( "Food", zone_type_LOOT_FOOD, dest_abs, /*veh=*/true );
-        REQUIRE( zone_manager::get_manager().has_vehicle( zone_type_LOOT_FOOD, dest_abs ) );
+        REQUIRE( get_zone_manager().has_vehicle( zone_type_LOOT_FOOD, dest_abs ) );
     }
 
     SECTION( "ground destination at max_item_in_square" ) {
         int inserted = 0;
         for( int i = 0; i < max_item_in_square; ++i ) {
             item *added = here.add_item_or_charges_ret_loc( dest_pos, item( itype_test_rod_14cm ),
-                          false ).get_item();
+                false ).get_item();
             if( added == nullptr ) {
                 break;
             }
@@ -755,19 +773,19 @@ TEST_CASE( "zone_sorting_skips_source_when_all_destinations_count_full",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, std::nullopt ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
-    REQUIRE( zone_manager::get_manager().get_near_zone_type_for_item(
+    REQUIRE( get_zone_manager().get_near_zone_type_for_item(
                  item( itype_test_apple ), src_abs ) == zone_type_LOOT_FOOD );
 
     bool pickup_failure = false;
     bool spillable_skipped = false;
-    zone_sorting::zone_items items = zone_sorting::populate_items( src_pos );
+    zone_sorting::zone_items items = ccb::internal::crafting_split::zone_populate_items( here, src_pos );
     zone_sorting::unload_sort_options opts = zone_sorting::set_unload_options( dummy, src_abs,
-            false );
+        false );
     std::vector<item_location> other_activity;
     CHECK_FALSE( zone_sorting::has_items_to_sort( dummy, src_abs, opts, other_activity, items,
-                 &pickup_failure, &spillable_skipped ) );
+            &pickup_failure, &spillable_skipped ) );
 }
 
 // Activity must terminate even when every destination is count-full.
@@ -779,12 +797,12 @@ TEST_CASE( "zone_sorting_activity_terminates_with_count_full_vehicle_destination
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    ccb::domains::character::clear_destination( dummy );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     const tripoint_bub_ms src_pos = start_pos;
     const tripoint_abs_ms src_abs = here.get_abs( src_pos );
@@ -817,21 +835,21 @@ TEST_CASE( "zone_sorting_activity_terminates_with_count_full_vehicle_destination
     here.add_item_or_charges( src_pos, item( itype_test_apple ) );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
 
     const int max_turns = 500;
     int turns = 0;
-    while( dummy.activity && turns < max_turns ) {
+    while( dummy.mind().activity && turns < max_turns ) {
         dummy.mod_moves( dummy.get_speed() );
-        while( dummy.get_moves() > 0 && dummy.activity ) {
-            dummy.activity.do_turn( dummy );
+        while( dummy.get_moves() > 0 && dummy.mind().activity ) {
+            dummy.mind().activity.do_turn( dummy );
         }
         ++turns;
     }
 
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
     CHECK( turns < max_turns );
 }
 
@@ -847,13 +865,13 @@ TEST_CASE( "zone_sorting_with_grabbed_single_tile_vehicle",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     // Player at source tile - no routing needed to reach source
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     const tripoint_abs_ms start_abs = here.get_abs( start_pos );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     // Spawn shopping cart adjacent to player (east) and grab it
     const tripoint_bub_ms cart_pos = start_pos + tripoint::east;
@@ -878,9 +896,9 @@ TEST_CASE( "zone_sorting_with_grabbed_single_tile_vehicle",
     create_tile_zone( "Food", zone_type_LOOT_FOOD, dest_abs );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     item test_food( itype_test_apple );
     REQUIRE( zm.get_near_zone_type_for_item( test_food, start_abs ) == zone_type_LOOT_FOOD );
 
@@ -905,13 +923,13 @@ TEST_CASE( "zone_sorting_with_grabbed_multi_tile_vehicle",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     // Player at source tile
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     const tripoint_abs_ms start_abs = here.get_abs( start_pos );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     // Spawn multi-tile vehicle (test_turret_rig) adjacent to player and grab it
     const tripoint_bub_ms veh_pos = start_pos + tripoint::east;
@@ -935,9 +953,9 @@ TEST_CASE( "zone_sorting_with_grabbed_multi_tile_vehicle",
     create_tile_zone( "Food", zone_type_LOOT_FOOD, dest_abs );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     item test_food( itype_test_apple );
     REQUIRE( zm.get_near_zone_type_for_item( test_food, start_abs ) == zone_type_LOOT_FOOD );
 
@@ -962,11 +980,11 @@ TEST_CASE( "zone_sorting_cart_on_source_full_inventory",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     // Source tile is one tile south, where we'll also put the cart
     const tripoint_bub_ms src_pos = start_pos + tripoint::south;
@@ -1001,12 +1019,12 @@ TEST_CASE( "zone_sorting_cart_on_source_full_inventory",
     REQUIRE( !dummy.can_add( item( itype_test_apple ) ) );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     item test_food( itype_test_apple );
     REQUIRE( zm.get_near_zone_type_for_item( test_food,
-             here.get_abs( start_pos ) ) == zone_type_LOOT_FOOD );
+            here.get_abs( start_pos ) ) == zone_type_LOOT_FOOD );
 
     // Run the sort activity
     dummy.assign_activity( zone_sort_activity_actor() );
@@ -1016,7 +1034,7 @@ TEST_CASE( "zone_sorting_cart_on_source_full_inventory",
     // provides storage even when inventory is full: ground item is picked up
     // into cart cargo for delivery. Activity terminates cleanly.
     CHECK( count_items_or_charges( src_pos, itype_test_apple, std::nullopt ) == 0 );
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
 }
 
 // Virtual pickup: when grabbed cart sits on the source tile, items stay in
@@ -1030,11 +1048,11 @@ TEST_CASE( "zone_sorting_virtual_pickup_from_cart",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     // Cart at source tile (south of player)
     const tripoint_bub_ms src_pos = start_pos + tripoint::south;
@@ -1050,7 +1068,7 @@ TEST_CASE( "zone_sorting_virtual_pickup_from_cart",
     // Zones: vehicle UNSORTED at source (items in cart cargo need vehicle zone),
     // LOOT_FOOD adjacent (east of player)
     create_tile_zone( "Unsorted", zone_type_LOOT_UNSORTED, src_abs, true );
-    REQUIRE( zone_manager::get_manager().has_vehicle( zone_type_LOOT_UNSORTED, src_abs ) );
+    REQUIRE( get_zone_manager().has_vehicle( zone_type_LOOT_UNSORTED, src_abs ) );
     const tripoint_bub_ms dest_pos = start_pos + tripoint::east;
     const tripoint_abs_ms dest_abs = here.get_abs( dest_pos );
     here.ter_set( dest_pos, ter_t_floor );
@@ -1063,12 +1081,12 @@ TEST_CASE( "zone_sorting_virtual_pickup_from_cart",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, cargo ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     item test_food( itype_test_apple );
     REQUIRE( zm.get_near_zone_type_for_item( test_food,
-             here.get_abs( start_pos ) ) == zone_type_LOOT_FOOD );
+            here.get_abs( start_pos ) ) == zone_type_LOOT_FOOD );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1076,7 +1094,7 @@ TEST_CASE( "zone_sorting_virtual_pickup_from_cart",
     // Food delivered to destination, cart empty
     CHECK( count_items_or_charges( dest_pos, itype_test_apple, std::nullopt ) == 1 );
     CHECK( count_items_or_charges( src_pos, itype_test_apple, cargo ) == 0 );
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
 }
 
 // Virtual pickup works even when player inventory is completely full.
@@ -1088,11 +1106,11 @@ TEST_CASE( "zone_sorting_virtual_pickup_full_inventory",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     // Cart at source (south)
     const tripoint_bub_ms src_pos = start_pos + tripoint::south;
@@ -1107,7 +1125,7 @@ TEST_CASE( "zone_sorting_virtual_pickup_full_inventory",
 
     // Vehicle UNSORTED zone (items in cart cargo need vehicle zone)
     create_tile_zone( "Unsorted", zone_type_LOOT_UNSORTED, src_abs, true );
-    REQUIRE( zone_manager::get_manager().has_vehicle( zone_type_LOOT_UNSORTED, src_abs ) );
+    REQUIRE( get_zone_manager().has_vehicle( zone_type_LOOT_UNSORTED, src_abs ) );
     const tripoint_bub_ms dest_pos = start_pos + tripoint::east;
     const tripoint_abs_ms dest_abs = here.get_abs( dest_pos );
     here.ter_set( dest_pos, ter_t_floor );
@@ -1126,12 +1144,12 @@ TEST_CASE( "zone_sorting_virtual_pickup_full_inventory",
     REQUIRE( !dummy.can_add( item( itype_test_apple ) ) );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     item test_food( itype_test_apple );
     REQUIRE( zm.get_near_zone_type_for_item( test_food,
-             here.get_abs( start_pos ) ) == zone_type_LOOT_FOOD );
+            here.get_abs( start_pos ) ) == zone_type_LOOT_FOOD );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1139,7 +1157,7 @@ TEST_CASE( "zone_sorting_virtual_pickup_full_inventory",
     // Virtual pickup bypasses inventory capacity
     CHECK( count_items_or_charges( dest_pos, itype_test_apple, std::nullopt ) == 1 );
     CHECK( count_items_or_charges( src_pos, itype_test_apple, cargo ) == 0 );
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
 }
 
 // Direct delivery: when grabbed cart has a destination zone, items from a
@@ -1152,11 +1170,11 @@ TEST_CASE( "zone_sorting_direct_delivery_to_cart",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     // Source: ground tile south of player with UNSORTED zone
     const tripoint_bub_ms src_pos = start_pos + tripoint::south;
@@ -1182,12 +1200,12 @@ TEST_CASE( "zone_sorting_direct_delivery_to_cart",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, std::nullopt ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     item test_food( itype_test_apple );
     REQUIRE( zm.get_near_zone_type_for_item( test_food,
-             here.get_abs( start_pos ) ) == zone_type_LOOT_FOOD );
+            here.get_abs( start_pos ) ) == zone_type_LOOT_FOOD );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1197,7 +1215,7 @@ TEST_CASE( "zone_sorting_direct_delivery_to_cart",
     REQUIRE( cargo.has_value() );
     CHECK( count_items_or_charges( cart_pos, itype_test_apple, cargo ) == 1 );
     CHECK( count_items_or_charges( src_pos, itype_test_apple, std::nullopt ) == 0 );
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
 }
 
 // When cart at source has items that already belong to a destination zone
@@ -1210,11 +1228,11 @@ TEST_CASE( "zone_sorting_cart_source_with_dest_zone",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     // Cart at source (south) with UNSORTED + LOOT_FOOD zones
     const tripoint_bub_ms src_pos = start_pos + tripoint::south;
@@ -1239,14 +1257,14 @@ TEST_CASE( "zone_sorting_cart_source_with_dest_zone",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, cargo ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
 
     // Food stays in cart (sort_skip_item sees it's already at LOOT_FOOD destination)
     CHECK( count_items_or_charges( src_pos, itype_test_apple, cargo ) == 1 );
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
 }
 
 // When direct delivery target cart is full, fall back to normal pickup.
@@ -1258,11 +1276,11 @@ TEST_CASE( "zone_sorting_direct_delivery_cart_full",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     // Source tile south with UNSORTED
     const tripoint_bub_ms src_pos = start_pos + tripoint::south;
@@ -1299,7 +1317,7 @@ TEST_CASE( "zone_sorting_direct_delivery_cart_full",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, std::nullopt ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1309,7 +1327,7 @@ TEST_CASE( "zone_sorting_direct_delivery_cart_full",
     // Fallback delivery: item dropped on ground at the LOOT_FOOD destination
     // (cart cargo was full, so the item goes on the map tile instead)
     CHECK( count_items_or_charges( cart_pos, itype_test_apple, std::nullopt ) == 1 );
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
 }
 
 // Virtual pickup with adjacent destination exercises both num_processed reset
@@ -1322,11 +1340,11 @@ TEST_CASE( "zone_sorting_virtual_pickup_adjacent_dest",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     // Cart at source (south)
     const tripoint_bub_ms src_pos = start_pos + tripoint::south;
@@ -1341,7 +1359,7 @@ TEST_CASE( "zone_sorting_virtual_pickup_adjacent_dest",
 
     // Vehicle UNSORTED zone (items in cart cargo need vehicle zone)
     create_tile_zone( "Unsorted", zone_type_LOOT_UNSORTED, src_abs, true );
-    REQUIRE( zone_manager::get_manager().has_vehicle( zone_type_LOOT_UNSORTED, src_abs ) );
+    REQUIRE( get_zone_manager().has_vehicle( zone_type_LOOT_UNSORTED, src_abs ) );
     const tripoint_bub_ms dest_pos = start_pos + tripoint::east;
     const tripoint_abs_ms dest_abs = here.get_abs( dest_pos );
     here.ter_set( dest_pos, ter_t_floor );
@@ -1356,7 +1374,7 @@ TEST_CASE( "zone_sorting_virtual_pickup_adjacent_dest",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, cargo ) == 3 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1364,7 +1382,7 @@ TEST_CASE( "zone_sorting_virtual_pickup_adjacent_dest",
     // All items delivered to adjacent destination
     CHECK( count_items_or_charges( dest_pos, itype_test_apple, std::nullopt ) == 3 );
     CHECK( count_items_or_charges( src_pos, itype_test_apple, cargo ) == 0 );
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
 }
 
 // A walled destination may be rejected by pathfinding or handled by CCB's
@@ -1378,11 +1396,11 @@ TEST_CASE( "zone_sorting_virtual_pickup_walled_dest_preserves_item",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     // Cart at source (south)
     const tripoint_bub_ms src_pos = start_pos + tripoint::south;
@@ -1397,7 +1415,7 @@ TEST_CASE( "zone_sorting_virtual_pickup_walled_dest_preserves_item",
 
     // Vehicle UNSORTED zone (items in cart cargo need vehicle zone)
     create_tile_zone( "Unsorted", zone_type_LOOT_UNSORTED, src_abs, true );
-    REQUIRE( zone_manager::get_manager().has_vehicle( zone_type_LOOT_UNSORTED, src_abs ) );
+    REQUIRE( get_zone_manager().has_vehicle( zone_type_LOOT_UNSORTED, src_abs ) );
 
     // Destination walled off: LOOT_FOOD zone surrounded by walls
     const tripoint_bub_ms dest_pos = start_pos + tripoint( 5, 0, 0 );
@@ -1421,16 +1439,16 @@ TEST_CASE( "zone_sorting_virtual_pickup_walled_dest_preserves_item",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, cargo ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
 
     const int at_source = count_items_or_charges( src_pos, itype_test_apple, cargo );
     const int at_destination = count_items_or_charges( dest_pos, itype_test_apple,
-                               std::nullopt );
+        std::nullopt );
     CHECK( at_source + at_destination == 1 );
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
 }
 
 // Adjacent delivery works for plain ground tiles without any vehicle.
@@ -1442,11 +1460,11 @@ TEST_CASE( "zone_sorting_adjacent_ground_delivery",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     // Source tile south with UNSORTED zone
     const tripoint_bub_ms src_pos = start_pos + tripoint::south;
@@ -1465,7 +1483,7 @@ TEST_CASE( "zone_sorting_adjacent_ground_delivery",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, std::nullopt ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1476,7 +1494,7 @@ TEST_CASE( "zone_sorting_adjacent_ground_delivery",
     CHECK( !dummy.has_item_with( []( const item & it ) {
         return it.typeId() == itype_test_apple;
     } ) );
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
 }
 
 // Terrain UNSORTED zone with grabbed cart at source: ground items get sorted,
@@ -1489,11 +1507,11 @@ TEST_CASE( "zone_sorting_vehicle_on_terrain_unsorted_both_items",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     // Source tile south
     const tripoint_bub_ms src_pos = start_pos + tripoint::south;
@@ -1510,7 +1528,7 @@ TEST_CASE( "zone_sorting_vehicle_on_terrain_unsorted_both_items",
     cart->set_owner( dummy );
     dummy.grab( object_type::VEHICLE, tripoint_rel_ms::south );
 
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = get_zone_manager();
     mgr.cache_vzones();
     REQUIRE( mgr.has_terrain( zone_type_LOOT_UNSORTED, src_abs ) );
     REQUIRE( !mgr.has_vehicle( zone_type_LOOT_UNSORTED, src_abs ) );
@@ -1531,7 +1549,7 @@ TEST_CASE( "zone_sorting_vehicle_on_terrain_unsorted_both_items",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, cargo ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1539,7 +1557,7 @@ TEST_CASE( "zone_sorting_vehicle_on_terrain_unsorted_both_items",
     // Ground item sorted, vehicle cargo untouched
     CHECK( count_items_or_charges( dest_pos, itype_test_apple, std::nullopt ) == 1 );
     CHECK( count_items_or_charges( src_pos, itype_test_apple, cargo ) == 1 );
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
 }
 
 // Vehicle UNSORTED zone with grabbed cart: vehicle zone lets cart cargo be
@@ -1553,11 +1571,11 @@ TEST_CASE( "zone_sorting_vehicle_unsorted_zone_ground_items_ignored",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     // Source tile south
     const tripoint_bub_ms src_pos = start_pos + tripoint::south;
@@ -1574,7 +1592,7 @@ TEST_CASE( "zone_sorting_vehicle_unsorted_zone_ground_items_ignored",
     // Create vehicle UNSORTED zone
     create_tile_zone( "Unsorted", zone_type_LOOT_UNSORTED, src_abs, true );
 
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = get_zone_manager();
     REQUIRE( !mgr.has_terrain( zone_type_LOOT_UNSORTED, src_abs ) );
     REQUIRE( mgr.has_vehicle( zone_type_LOOT_UNSORTED, src_abs ) );
 
@@ -1594,7 +1612,7 @@ TEST_CASE( "zone_sorting_vehicle_unsorted_zone_ground_items_ignored",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, cargo ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1604,7 +1622,7 @@ TEST_CASE( "zone_sorting_vehicle_unsorted_zone_ground_items_ignored",
     CHECK( count_items_or_charges( dest_pos, itype_test_apple, std::nullopt ) == 2 );
     CHECK( count_items_or_charges( src_pos, itype_test_apple, std::nullopt ) == 0 );
     CHECK( count_items_or_charges( src_pos, itype_test_apple, cargo ) == 0 );
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
 }
 
 // Both terrain and vehicle UNSORTED zones at same position: all items sorted.
@@ -1616,11 +1634,11 @@ TEST_CASE( "zone_sorting_both_zones_at_same_position",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     // Source tile south
     const tripoint_bub_ms src_pos = start_pos + tripoint::south;
@@ -1640,7 +1658,7 @@ TEST_CASE( "zone_sorting_both_zones_at_same_position",
     // Create vehicle UNSORTED zone
     create_tile_zone( "Unsorted Vehicle", zone_type_LOOT_UNSORTED, src_abs, true );
 
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = get_zone_manager();
     mgr.cache_vzones();
     REQUIRE( mgr.has_terrain( zone_type_LOOT_UNSORTED, src_abs ) );
     REQUIRE( mgr.has_vehicle( zone_type_LOOT_UNSORTED, src_abs ) );
@@ -1658,7 +1676,7 @@ TEST_CASE( "zone_sorting_both_zones_at_same_position",
     cargo->vehicle().add_item( here, cargo->part(), item( itype_test_apple ) );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1667,7 +1685,7 @@ TEST_CASE( "zone_sorting_both_zones_at_same_position",
     CHECK( count_items_or_charges( dest_pos, itype_test_apple, std::nullopt ) == 2 );
     CHECK( count_items_or_charges( src_pos, itype_test_apple, std::nullopt ) == 0 );
     CHECK( count_items_or_charges( src_pos, itype_test_apple, cargo ) == 0 );
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
 }
 
 // Terrain-only UNSORTED zone with a non-grabbed vehicle (like a parked van):
@@ -1680,11 +1698,11 @@ TEST_CASE( "zone_sorting_terrain_zone_sorts_non_grabbed_vehicle_cargo",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     // Source tile south
     const tripoint_bub_ms src_pos = start_pos + tripoint::south;
@@ -1701,7 +1719,7 @@ TEST_CASE( "zone_sorting_terrain_zone_sorts_non_grabbed_vehicle_cargo",
     van->set_owner( dummy );
     // No grab - this is a parked vehicle
 
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = get_zone_manager();
     mgr.cache_vzones();
     REQUIRE( mgr.has_terrain( zone_type_LOOT_UNSORTED, src_abs ) );
     REQUIRE( !mgr.has_vehicle( zone_type_LOOT_UNSORTED, src_abs ) );
@@ -1722,7 +1740,7 @@ TEST_CASE( "zone_sorting_terrain_zone_sorts_non_grabbed_vehicle_cargo",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, cargo ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1732,7 +1750,7 @@ TEST_CASE( "zone_sorting_terrain_zone_sorts_non_grabbed_vehicle_cargo",
     CHECK( count_items_or_charges( dest_pos, itype_test_apple, std::nullopt ) == 2 );
     CHECK( count_items_or_charges( src_pos, itype_test_apple, std::nullopt ) == 0 );
     CHECK( count_items_or_charges( src_pos, itype_test_apple, cargo ) == 0 );
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
 }
 
 // Unit test for has_terrain/has_vehicle/has helper methods.
@@ -1742,7 +1760,7 @@ TEST_CASE( "zone_sorting_has_terrain_has_vehicle_helpers",
     map &here = get_map();
 
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms pos_a_bub( 60, 60, 0 );
     const tripoint_abs_ms pos_a = here.get_abs( pos_a_bub );
@@ -1767,7 +1785,7 @@ TEST_CASE( "zone_sorting_has_terrain_has_vehicle_helpers",
     // Create terrain-only zone at pos_b (no vehicle there)
     create_tile_zone( "Food Ground B", zone_type_LOOT_FOOD, pos_b );
 
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = get_zone_manager();
     mgr.cache_vzones();
 
     // pos_a: both terrain and vehicle zones
@@ -1795,13 +1813,13 @@ TEST_CASE( "zone_sorting_fast_delivers_nearby_sources",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms s1_pos( 60, 60, 0 );
     dummy.setpos( here, s1_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
     // Backpack so can_stash succeeds for batching capacity check
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     // S1: player starts here, UNSORTED zone with 10 apples
     const tripoint_abs_ms s1_abs = here.get_abs( s1_pos );
@@ -1835,7 +1853,7 @@ TEST_CASE( "zone_sorting_fast_delivers_nearby_sources",
     REQUIRE( count_items_or_charges( s2_pos, itype_test_apple, std::nullopt ) == 10 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1858,11 +1876,11 @@ TEST_CASE( "zone_sorting_fast_delivers_with_grabbed_vehicle",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms s1_pos( 60, 60, 0 );
     dummy.setpos( here, s1_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     // Spawn shopping cart south of player and grab it
     const tripoint_bub_ms cart_pos = s1_pos + tripoint::south;
@@ -1901,7 +1919,7 @@ TEST_CASE( "zone_sorting_fast_delivers_with_grabbed_vehicle",
     REQUIRE( count_items_or_charges( s2_pos, itype_test_apple, std::nullopt ) == 10 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1923,11 +1941,11 @@ TEST_CASE( "zone_sorting_adjacent_dest_both_full",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     // Source south of player with UNSORTED zone
     const tripoint_bub_ms src_pos = start_pos + tripoint::south;
@@ -1961,24 +1979,24 @@ TEST_CASE( "zone_sorting_adjacent_dest_both_full",
 
     // Fill ground at destination to capacity (bypass capacity checks)
     const item filler_item( itype_test_apple );
-    while( here.free_volume( dest_pos ) >= filler_item.volume() ) {
+    while( ccb::domains::maps::free_volume( here,  dest_pos ) >= filler_item.volume() ) {
         here.add_item( dest_pos, filler_item );
     }
-    REQUIRE( here.free_volume( dest_pos ) < filler_item.volume() );
+    REQUIRE( ccb::domains::maps::free_volume( here,  dest_pos ) < filler_item.volume() );
 
     // Place food at source
     here.add_item_or_charges( src_pos, item( itype_test_apple ) );
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, std::nullopt ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
 
     // Item stays at source - dest was completely full
     CHECK( count_items_or_charges( src_pos, itype_test_apple, std::nullopt ) == 1 );
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
 
     // No items spilled onto adjacent tiles (excluding src which has 1 apple)
     for( int dx = -1; dx <= 1; dx++ ) {
@@ -2004,11 +2022,11 @@ TEST_CASE( "zone_sorting_adjacent_ground_dest_full",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     // Source south with UNSORTED zone
     const tripoint_bub_ms src_pos = start_pos + tripoint::south;
@@ -2024,24 +2042,24 @@ TEST_CASE( "zone_sorting_adjacent_ground_dest_full",
 
     // Fill ground at destination
     const item filler_item( itype_test_apple );
-    while( here.free_volume( dest_pos ) >= filler_item.volume() ) {
+    while( ccb::domains::maps::free_volume( here,  dest_pos ) >= filler_item.volume() ) {
         here.add_item( dest_pos, filler_item );
     }
-    REQUIRE( here.free_volume( dest_pos ) < filler_item.volume() );
+    REQUIRE( ccb::domains::maps::free_volume( here,  dest_pos ) < filler_item.volume() );
 
     // Place food at source
     here.add_item_or_charges( src_pos, item( itype_test_apple ) );
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, std::nullopt ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
 
     // Item stays at source
     CHECK( count_items_or_charges( src_pos, itype_test_apple, std::nullopt ) == 1 );
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
 
     // No spill to adjacent tiles
     for( int dx = -1; dx <= 1; dx++ ) {
@@ -2067,11 +2085,11 @@ TEST_CASE( "zone_sorting_vehicle_dest_cargo_full_ground_fallback",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     // Source south with UNSORTED
     const tripoint_bub_ms src_pos = start_pos + tripoint::south;
@@ -2109,7 +2127,7 @@ TEST_CASE( "zone_sorting_vehicle_dest_cargo_full_ground_fallback",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, std::nullopt ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -2117,7 +2135,7 @@ TEST_CASE( "zone_sorting_vehicle_dest_cargo_full_ground_fallback",
     // Vehicle-only zone with full cargo: item stays at source, no ground fallback
     CHECK( count_items_or_charges( src_pos, itype_test_apple, std::nullopt ) == 1 );
     CHECK( count_items_or_charges( cart_pos, itype_test_apple, std::nullopt ) == 0 );
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
 }
 
 // When a terrain-bound zone (e.g. LOOT_FOOD) sits on a tile with a vehicle
@@ -2133,11 +2151,11 @@ TEST_CASE( "zone_sorting_terrain_zone_vehicle_cargo_no_loop",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     // Cart south of player with terrain-bound UNSORTED + LOOT_FOOD zones
     const tripoint_bub_ms src_pos = start_pos + tripoint::south;
@@ -2162,7 +2180,7 @@ TEST_CASE( "zone_sorting_terrain_zone_vehicle_cargo_no_loop",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, cargo ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
 
@@ -2171,14 +2189,14 @@ TEST_CASE( "zone_sorting_terrain_zone_vehicle_cargo_no_loop",
     const int max_turns = 20;
     do {
         dummy.mod_moves( dummy.get_speed() );
-        while( dummy.get_moves() > 0 && dummy.activity ) {
-            dummy.activity.do_turn( dummy );
+        while( dummy.get_moves() > 0 && dummy.mind().activity ) {
+            dummy.mind().activity.do_turn( dummy );
         }
         turns++;
-    } while( dummy.activity && turns < max_turns );
+    } while( dummy.mind().activity && turns < max_turns );
 
     REQUIRE( turns < max_turns );
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
 
     // Food stays in cart cargo (recognized as already at LOOT_FOOD destination)
     CHECK( count_items_or_charges( src_pos, itype_test_apple, cargo ) == 1 );
@@ -2201,7 +2219,7 @@ TEST_CASE( "zone_sorting_multi_dest_processes_all_items",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     // Layout: dest1 is 1 tile north of source, player 1 tile south.
     // When the sort picks up the first item (apple, destined for PFOOD
@@ -2220,7 +2238,7 @@ TEST_CASE( "zone_sorting_multi_dest_processes_all_items",
 
     const tripoint_bub_ms start_pos( 60, 61, 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     const tripoint_bub_ms src_pos( 60, 60, 0 );
     here.ter_set( src_pos, ter_t_floor );
@@ -2245,7 +2263,7 @@ TEST_CASE( "zone_sorting_multi_dest_processes_all_items",
     REQUIRE( count_items_or_charges( src_pos, itype_test_bitter_almond, std::nullopt ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
 
@@ -2255,23 +2273,23 @@ TEST_CASE( "zone_sorting_multi_dest_processes_all_items",
     const int max_teleports = 30;
     do {
         int turns = 0;
-        while( dummy.activity && turns < 200 ) {
+        while( dummy.mind().activity && turns < 200 ) {
             dummy.mod_moves( dummy.get_speed() );
-            while( dummy.get_moves() > 0 && dummy.activity ) {
-                dummy.activity.do_turn( dummy );
+            while( dummy.get_moves() > 0 && dummy.mind().activity ) {
+                dummy.mind().activity.do_turn( dummy );
             }
             turns++;
         }
-        if( dummy.destination_point ) {
-            dummy.setpos( here, here.get_bub( *dummy.destination_point ) );
+        if( dummy.mind().destination_point ) {
+            dummy.setpos( here, here.get_bub( *dummy.mind().destination_point ) );
             if( dummy.has_destination_activity() ) {
-                dummy.start_destination_activity();
+                ccb::domains::character::start_destination_activity( dummy );
             } else {
-                dummy.clear_destination();
+                ccb::domains::character::clear_destination( dummy );
             }
             teleports++;
         }
-    } while( ( dummy.activity || dummy.destination_point ) && teleports < max_teleports );
+    } while( ( dummy.mind().activity || dummy.mind().destination_point ) && teleports < max_teleports );
 
     REQUIRE( teleports < max_teleports );
 
@@ -2291,13 +2309,13 @@ TEST_CASE( "zone_sorting_fast_delivery_preserves_heavy_items",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
     // Backpack for stashing items (large volume, won't be the bottleneck)
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     // Use a below-average STR to cover weaker characters (Refugee Center
     // beggars and similar NPCs can have very poor stats).
@@ -2327,7 +2345,7 @@ TEST_CASE( "zone_sorting_fast_delivery_preserves_heavy_items",
     }
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -2346,7 +2364,7 @@ TEST_CASE( "zone_sorting_fast_delivery_preserves_heavy_items",
     // After delivery the player should not be overloaded.
     CHECK( dummy.weight_carried() <= dummy.weight_capacity() );
     // Activity should have completed rather than stalling.
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
 }
 
 // With a grabbed cart, zone sorting should stop loading items into the cart
@@ -2360,7 +2378,7 @@ TEST_CASE( "zone_sorting_fast_delivery_preserves_heavy_items_with_cart",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     // Low strength so the drag gate triggers at reasonable weights.
     // str 4 -> arm_str ~4, weight_capacity = 13+16 = 29 kg
@@ -2369,9 +2387,9 @@ TEST_CASE( "zone_sorting_fast_delivery_preserves_heavy_items_with_cart",
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
     // Backpack for overflow items
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     // Cart adjacent to player (south) and grab it
     const tripoint_bub_ms cart_pos = start_pos + tripoint::south;
@@ -2400,16 +2418,16 @@ TEST_CASE( "zone_sorting_fast_delivery_preserves_heavy_items_with_cart",
     create_tile_zone( "Food", zone_type_LOOT_FOOD, dest_abs );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
-    const int arm_str = dummy.get_arm_str();
+    const int arm_str = ccb::domains::character::get_arm_str( dummy );
     CAPTURE( arm_str );
     CAPTURE( cart->total_mass( here ).value() );
 
     // Verify drag_str_req_at produces meaningful values on grass
     {
         // With just the cart's own mass, drag should be easy
-        const int easy_req = cart->drag_str_req_at( here, dest_pos );
+        const int easy_req = ccb::domains::vehicles::kinematics::drag_str_req_at( *(cart),  here, dest_pos );
         CAPTURE( easy_req );
         CHECK( easy_req <= arm_str );
 
@@ -2417,7 +2435,7 @@ TEST_CASE( "zone_sorting_fast_delivery_preserves_heavy_items_with_cart",
         int threshold_kg = -1;
         for( int extra_kg = 10; extra_kg <= 300; extra_kg += 10 ) {
             units::mass proj = cart->total_mass( here ) + extra_kg * 1_kilogram;
-            int req = cart->drag_str_req_at( here, dest_pos, proj );
+            int req = ccb::domains::vehicles::kinematics::drag_str_req_at( *(cart),  here, dest_pos, proj );
             if( req > arm_str ) {
                 threshold_kg = extra_kg;
                 break;
@@ -2427,7 +2445,7 @@ TEST_CASE( "zone_sorting_fast_delivery_preserves_heavy_items_with_cart",
         REQUIRE( threshold_kg > 0 );
 
         units::mass heavy = cart->total_mass( here ) + 200_kilogram;
-        const int hard_req = cart->drag_str_req_at( here, dest_pos, heavy );
+        const int hard_req = ccb::domains::vehicles::kinematics::drag_str_req_at( *(cart),  here, dest_pos, heavy );
         CAPTURE( hard_req );
         REQUIRE( hard_req > arm_str );
     }
@@ -2438,8 +2456,8 @@ TEST_CASE( "zone_sorting_fast_delivery_preserves_heavy_items_with_cart",
         auto worst = zone_sorting::worst_drag_tile_on_route( dummy, test_dropoffs );
         REQUIRE( worst.has_value() );
         if( worst ) {
-            int req_at_worst = cart->drag_str_req_at( here, *worst,
-                               cart->total_mass( here ) + 200_kilogram );
+            int req_at_worst = ccb::domains::vehicles::kinematics::drag_str_req_at( *cart,  here, *worst,
+                cart->total_mass( here ) + 200_kilogram );
             CAPTURE( req_at_worst );
             CAPTURE( worst->x() );
             CAPTURE( worst->y() );
@@ -2453,7 +2471,7 @@ TEST_CASE( "zone_sorting_fast_delivery_preserves_heavy_items_with_cart",
         std::vector<tripoint_abs_ms> test_drops = { here.get_abs( dest_pos ) };
         auto wt = zone_sorting::worst_drag_tile_on_route( dummy, test_drops );
         if( wt ) {
-            int req10 = cart->drag_str_req_at( here, *wt, after_10 );
+            int req10 = ccb::domains::vehicles::kinematics::drag_str_req_at( *cart,  here, *wt, after_10 );
             CAPTURE( req10 );
             // After loading 10 boulders (100kg), should exceed arm_str
             REQUIRE( req10 > arm_str );
@@ -2477,7 +2495,7 @@ TEST_CASE( "zone_sorting_fast_delivery_preserves_heavy_items_with_cart",
     CHECK( at_source == 0 );
     CHECK( delivered == num_boulders );
     // Activity should have completed rather than stalling.
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
 }
 
 static void build_open_area( map &here, const tripoint_bub_ms &center, int radius = 15 )
@@ -2494,7 +2512,7 @@ static vehicle *setup_grabbed_cart( avatar &dummy, map &here,
                                     const tripoint_rel_ms &grab_dir )
 {
     dummy.setpos( here, player_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     const tripoint_bub_ms cart_pos = player_pos + grab_dir;
     vehicle *cart = here.add_vehicle( vehicle_prototype_test_shopping_cart,
@@ -2515,7 +2533,7 @@ TEST_CASE( "route_with_grab_strength_gating",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     const tripoint_bub_ms dest_pos( 60, 70, 0 );
@@ -2545,12 +2563,12 @@ TEST_CASE( "route_with_grab_strength_gating",
     }
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
-    const int drag_req = cart->drag_str_req_at( here, start_pos + tripoint::south );
+    const int drag_req = ccb::domains::vehicles::kinematics::drag_str_req_at( *(cart),  here, start_pos + tripoint::south );
     CAPTURE( drag_req );
-    CAPTURE( dummy.get_arm_str() );
-    REQUIRE( drag_req > dummy.get_arm_str() );
+    CAPTURE( ccb::domains::character::get_arm_str( dummy ) );
+    REQUIRE( drag_req > ccb::domains::character::get_arm_str( dummy ) );
 
     dummy.setpos( here, start_pos + tripoint::north );
     dummy.setpos( here, start_pos );
@@ -2558,7 +2576,7 @@ TEST_CASE( "route_with_grab_strength_gating",
 
     dummy.set_str_base( 20 );
     dummy.set_str_bonus( 0 );
-    REQUIRE( dummy.get_arm_str() >= drag_req );
+    REQUIRE( ccb::domains::character::get_arm_str( dummy ) >= drag_req );
 
     dummy.setpos( here, start_pos + tripoint::north );
     dummy.setpos( here, start_pos );
@@ -2576,7 +2594,7 @@ TEST_CASE( "route_cache_invalidation_on_mass_change",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     const tripoint_bub_ms dest_pos( 60, 70, 0 );
@@ -2592,7 +2610,7 @@ TEST_CASE( "route_cache_invalidation_on_mass_change",
     here.add_item_or_charges( start_pos, item( itype_test_apple ) );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     const int len_before = zone_sorting::route_length( dummy, dest_pos );
     CHECK( len_before != INT_MAX );
@@ -2610,16 +2628,16 @@ TEST_CASE( "route_cache_invalidation_on_mass_change",
     dummy.set_str_base( 4 );
     dummy.set_str_bonus( 0 );
 
-    const int drag_req = cart->drag_str_req_at( here, cart_pos );
+    const int drag_req = ccb::domains::vehicles::kinematics::drag_str_req_at( *(cart),  here, cart_pos );
     CAPTURE( drag_req );
-    CAPTURE( dummy.get_arm_str() );
-    REQUIRE( drag_req > dummy.get_arm_str() );
+    CAPTURE( ccb::domains::character::get_arm_str( dummy ) );
+    REQUIRE( drag_req > ccb::domains::character::get_arm_str( dummy ) );
 
     const int len_after = zone_sorting::route_length( dummy, dest_pos );
     CHECK( len_after == INT_MAX );
 
     dummy.grab( object_type::NONE );
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
     clear_map_without_vision();
 }
 
@@ -2637,7 +2655,7 @@ TEST_CASE( "zone_sort_unload_liquid_container_hang", "[zones][items][activities]
 
     const tripoint_bub_ms start_pos = tripoint_bub_ms::zero + tripoint::east;
     const tripoint_abs_ms start_abs = here.get_abs( start_pos );
-    dummy.set_pos_abs_only( start_abs );
+    ccb::domains::character::set_pos_abs_only( dummy, start_abs );
 
     // Adjacent destination so process_activity completes without routing
     // (non-adjacent would leave stale destination_point for later tests).
@@ -2660,7 +2678,7 @@ TEST_CASE( "zone_sort_unload_liquid_container_hang", "[zones][items][activities]
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
 
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
 }
 
 // Large UNSORTED zone with many empty tiles and one item adjacent to the
@@ -2680,7 +2698,7 @@ TEST_CASE( "zone_sort_think_prunes_empty_sources", "[zones][items][activities][s
     // 20x20 UNSORTED zone -- 400 tiles, mostly empty
     const tripoint_abs_ms zone_start = here.get_abs( start_pos - point( 10, 10 ) );
     const tripoint_abs_ms zone_end = here.get_abs( start_pos + point( 9, 9 ) );
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.add( "Unsorted", zone_type_LOOT_UNSORTED, faction_your_followers,
             false, true, zone_start, zone_end );
 
@@ -2696,7 +2714,7 @@ TEST_CASE( "zone_sort_think_prunes_empty_sources", "[zones][items][activities][s
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
 
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
     // Apple should have been delivered to the food zone
     CHECK( count_items_or_charges( dest_pos, itype_test_apple, std::nullopt ) == 1 );
 }
@@ -2716,9 +2734,9 @@ TEST_CASE( "cancel_activity_clears_auto_resume_for_multi_type",
     // unload_loot has multi_activity: true in player_activities.json,
     // so assign_activity(actor) sets auto_resume = true.
     dummy.assign_activity( unload_loot_activity_actor() );
-    REQUIRE( dummy.activity );
-    REQUIRE( dummy.activity.is_multi_type() );
-    REQUIRE( dummy.activity.auto_resume );
+    REQUIRE( dummy.mind().activity );
+    REQUIRE( dummy.mind().activity.is_multi_type() );
+    REQUIRE( dummy.mind().activity.auto_resume );
 
     // Simulate what cancel_activity_query does when the player presses '.'
     // and confirms: cancel_activity() followed by resume_backlog_activity().
@@ -2726,9 +2744,9 @@ TEST_CASE( "cancel_activity_clears_auto_resume_for_multi_type",
     dummy.resume_backlog_activity();
 
     // The activity must stay cancelled -- not silently restored.
-    CHECK( !dummy.activity );
-    CHECK( ( dummy.backlog.empty() ||
-             !dummy.backlog.front().auto_resume ) );
+    CHECK( !dummy.mind().activity );
+    CHECK( ( dummy.mind().backlog.empty() ||
+             !dummy.mind().backlog.front().auto_resume ) );
 }
 
 // When a multi-zone activity spawns a sub with can_resume=false, cancelling
@@ -2744,22 +2762,22 @@ TEST_CASE( "cancel_non_resumable_sub_blocks_parent_auto_resume",
     // Parent multi-zone in backlog with auto_resume=true, as if it had
     // pushed itself when assigning a sub-activity.
     dummy.assign_activity( multi_chop_planks_activity_actor() );
-    REQUIRE( dummy.activity.is_multi_type() );
-    REQUIRE( dummy.activity.auto_resume );
-    player_activity parent = dummy.activity;
-    dummy.backlog.push_front( parent );
+    REQUIRE( dummy.mind().activity.is_multi_type() );
+    REQUIRE( dummy.mind().activity.auto_resume );
+    player_activity parent = dummy.mind().activity;
+    dummy.mind().backlog.push_front( parent );
 
     // Sub-activity with can_resume=false (ACT_CHOP_PLANKS).
-    dummy.activity = player_activity(
+    dummy.mind().activity = player_activity(
                          chop_planks_activity_actor( 100 ) );
-    REQUIRE( !dummy.activity.can_resume() );
-    REQUIRE( dummy.backlog.front().auto_resume );
+    REQUIRE( !dummy.mind().activity.can_resume() );
+    REQUIRE( dummy.mind().backlog.front().auto_resume );
 
     // cancel + resume -- mirrors cancel_activity_query().
     dummy.cancel_activity();
     dummy.resume_backlog_activity();
 
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
 }
 
 // #85853: selecting Vehicle Repair from zone activities freezes the game
@@ -2773,10 +2791,10 @@ TEST_CASE( "multi_zone_vehicle_repair_large_zone_no_hang",
 
     clear_avatar();
     clear_map_without_vision();
-    dummy.activity = player_activity();
-    dummy.backlog.clear();
-    dummy.clear_destination();
-    zone_manager::get_manager().clear();
+    dummy.mind().activity = player_activity();
+    dummy.mind().backlog.clear();
+    ccb::domains::character::clear_destination( dummy );
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
@@ -2796,7 +2814,7 @@ TEST_CASE( "multi_zone_vehicle_repair_large_zone_no_hang",
     // 20x20 VEHICLE_REPAIR zone -- 400 tiles, mostly empty
     const tripoint_abs_ms zone_start = here.get_abs( start_pos - point( 10, 10 ) );
     const tripoint_abs_ms zone_end = here.get_abs( start_pos + point( 9, 9 ) );
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.add( "Vehicle Repair", zone_type_VEHICLE_REPAIR, faction_your_followers,
             false, true, zone_start, zone_end );
 
@@ -2808,20 +2826,20 @@ TEST_CASE( "multi_zone_vehicle_repair_large_zone_no_hang",
     // or exceeds the turn limit (re-scanning failed sources every turn).
     int turns = 0;
     const int max_turns = 50;
-    while( ( !dummy.activity.is_null() || dummy.is_auto_moving() ) && turns < max_turns ) {
+    while( ( !dummy.mind().activity.is_null() || dummy.is_auto_moving() ) && turns < max_turns ) {
         dummy.set_moves( dummy.get_speed() );
         if( dummy.is_auto_moving() ) {
-            dummy.setpos( here, here.get_bub( *dummy.destination_point ) );
-            here.build_map_cache( dummy.posz() );
-            dummy.start_destination_activity();
+            dummy.setpos( here, here.get_bub( *dummy.mind().destination_point ) );
+            ccb::domains::maps::build_map_cache( here,  dummy.posz() );
+            ccb::domains::character::start_destination_activity( dummy );
         }
-        if( dummy.activity ) {
-            dummy.activity.do_turn( dummy );
+        if( dummy.mind().activity ) {
+            dummy.mind().activity.do_turn( dummy );
         }
         turns++;
     }
 
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
     // Should finish quickly -- not use all 50 turns
     CHECK( turns < max_turns );
 }
@@ -2955,7 +2973,7 @@ TEST_CASE( "zone_sort_viewport_lifecycle", "[zones][viewport][activities]" )
 
     clear_avatar();
     clear_map();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     // Layout:
     //   source (UNSORTED) at (60,60)
@@ -2963,8 +2981,9 @@ TEST_CASE( "zone_sort_viewport_lifecycle", "[zones][viewport][activities]" )
     //   player starts at (60,61)
     const tripoint_bub_ms start_pos( 60, 61, 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
-    dummy.zone_sort_viewport = avatar::zone_sort_viewport_t{};
+    ccb::domains::character::clear_destination( dummy );
+    ccb::domains::character::player_session( dummy ).zone_sort_viewport =
+        ccb::domains::character::zone_sort_viewport_t{};
 
     const tripoint_bub_ms src_pos( 60, 60, 0 );
     here.ter_set( src_pos, ter_t_floor );
@@ -2977,49 +2996,49 @@ TEST_CASE( "zone_sort_viewport_lifecycle", "[zones][viewport][activities]" )
     here.add_item_or_charges( src_pos, item( itype_test_apple ) );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     SECTION( "activates on sort start and deactivates on completion" ) {
-        CHECK_FALSE( dummy.zone_sort_viewport.active );
+        CHECK_FALSE( ccb::domains::character::player_session( dummy ).zone_sort_viewport.active );
 
         dummy.assign_activity( zone_sort_activity_actor() );
 
         // Run one turn to trigger stage_init
         dummy.mod_moves( dummy.get_speed() );
-        while( dummy.get_moves() > 0 && dummy.activity ) {
-            dummy.activity.do_turn( dummy );
+        while( dummy.get_moves() > 0 && dummy.mind().activity ) {
+            dummy.mind().activity.do_turn( dummy );
         }
 
         // Viewport should be active after init
-        CHECK( dummy.zone_sort_viewport.active );
+        CHECK( ccb::domains::character::player_session( dummy ).zone_sort_viewport.active );
 
         // Run to completion using teleport pattern
         int teleports = 0;
         const int max_teleports = 30;
         do {
             int turns = 0;
-            while( dummy.activity && turns < 200 ) {
+            while( dummy.mind().activity && turns < 200 ) {
                 dummy.mod_moves( dummy.get_speed() );
-                while( dummy.get_moves() > 0 && dummy.activity ) {
-                    dummy.activity.do_turn( dummy );
+                while( dummy.get_moves() > 0 && dummy.mind().activity ) {
+                    dummy.mind().activity.do_turn( dummy );
                 }
                 turns++;
             }
-            if( dummy.destination_point ) {
-                dummy.setpos( here, here.get_bub( *dummy.destination_point ) );
+            if( dummy.mind().destination_point ) {
+                dummy.setpos( here, here.get_bub( *dummy.mind().destination_point ) );
                 if( dummy.has_destination_activity() ) {
-                    dummy.start_destination_activity();
+                    ccb::domains::character::start_destination_activity( dummy );
                 } else {
-                    dummy.clear_destination();
+                    ccb::domains::character::clear_destination( dummy );
                 }
                 teleports++;
             }
-        } while( ( dummy.activity || dummy.destination_point ) && teleports < max_teleports );
+        } while( ( dummy.mind().activity || dummy.mind().destination_point ) && teleports < max_teleports );
 
         REQUIRE( teleports < max_teleports );
 
         // Viewport should be deactivated after completion
-        CHECK_FALSE( dummy.zone_sort_viewport.active );
+        CHECK_FALSE( ccb::domains::character::player_session( dummy ).zone_sort_viewport.active );
     }
 
     SECTION( "stays active during auto-move leg" ) {
@@ -3027,18 +3046,18 @@ TEST_CASE( "zone_sort_viewport_lifecycle", "[zones][viewport][activities]" )
 
         // Run until activity goes null (route_to_destination triggers auto-move)
         int turns = 0;
-        while( dummy.activity && turns < 200 ) {
+        while( dummy.mind().activity && turns < 200 ) {
             dummy.mod_moves( dummy.get_speed() );
-            while( dummy.get_moves() > 0 && dummy.activity ) {
-                dummy.activity.do_turn( dummy );
+            while( dummy.get_moves() > 0 && dummy.mind().activity ) {
+                dummy.mind().activity.do_turn( dummy );
             }
             turns++;
         }
 
         // If we have a destination, we're in an auto-move leg
-        if( dummy.destination_point ) {
+        if( dummy.mind().destination_point ) {
             // Viewport should still be active during the leg
-            CHECK( dummy.zone_sort_viewport.active );
+            CHECK( ccb::domains::character::player_session( dummy ).zone_sort_viewport.active );
         }
     }
 
@@ -3047,18 +3066,18 @@ TEST_CASE( "zone_sort_viewport_lifecycle", "[zones][viewport][activities]" )
 
         // Run until auto-move starts
         int turns = 0;
-        while( dummy.activity && turns < 200 ) {
+        while( dummy.mind().activity && turns < 200 ) {
             dummy.mod_moves( dummy.get_speed() );
-            while( dummy.get_moves() > 0 && dummy.activity ) {
-                dummy.activity.do_turn( dummy );
+            while( dummy.get_moves() > 0 && dummy.mind().activity ) {
+                dummy.mind().activity.do_turn( dummy );
             }
             turns++;
         }
 
-        if( dummy.destination_point ) {
-            CHECK( dummy.zone_sort_viewport.active );
-            dummy.abort_automove();
-            CHECK_FALSE( dummy.zone_sort_viewport.active );
+        if( dummy.mind().destination_point ) {
+            CHECK( ccb::domains::character::player_session( dummy ).zone_sort_viewport.active );
+            ccb::domains::character::abort_automove( dummy );
+            CHECK_FALSE( ccb::domains::character::player_session( dummy ).zone_sort_viewport.active );
         }
     }
 
@@ -3067,19 +3086,19 @@ TEST_CASE( "zone_sort_viewport_lifecycle", "[zones][viewport][activities]" )
         map_stack items_at_src = here.i_at( src_pos );
         items_at_src.clear();
 
-        CHECK_FALSE( dummy.zone_sort_viewport.active );
+        CHECK_FALSE( ccb::domains::character::player_session( dummy ).zone_sort_viewport.active );
 
         dummy.assign_activity( zone_sort_activity_actor() );
 
         // Single turn: stage_init activates viewport, stage_think finds
         // nothing sortable, activity ends in the same do_turn call.
         dummy.mod_moves( dummy.get_speed() );
-        while( dummy.get_moves() > 0 && dummy.activity ) {
-            dummy.activity.do_turn( dummy );
+        while( dummy.get_moves() > 0 && dummy.mind().activity ) {
+            dummy.mind().activity.do_turn( dummy );
         }
 
-        CHECK_FALSE( dummy.activity );
-        CHECK_FALSE( dummy.zone_sort_viewport.active );
+        CHECK_FALSE( dummy.mind().activity );
+        CHECK_FALSE( ccb::domains::character::player_session( dummy ).zone_sort_viewport.active );
     }
 
     SECTION( "deactivates when no matching destination zone" ) {
@@ -3088,17 +3107,17 @@ TEST_CASE( "zone_sort_viewport_lifecycle", "[zones][viewport][activities]" )
         items_at_src.clear();
         here.add_item_or_charges( src_pos, item( itype_test_heavy_boulder ) );
 
-        CHECK_FALSE( dummy.zone_sort_viewport.active );
+        CHECK_FALSE( ccb::domains::character::player_session( dummy ).zone_sort_viewport.active );
 
         dummy.assign_activity( zone_sort_activity_actor() );
 
         dummy.mod_moves( dummy.get_speed() );
-        while( dummy.get_moves() > 0 && dummy.activity ) {
-            dummy.activity.do_turn( dummy );
+        while( dummy.get_moves() > 0 && dummy.mind().activity ) {
+            dummy.mind().activity.do_turn( dummy );
         }
 
-        CHECK_FALSE( dummy.activity );
-        CHECK_FALSE( dummy.zone_sort_viewport.active );
+        CHECK_FALSE( dummy.mind().activity );
+        CHECK_FALSE( ccb::domains::character::player_session( dummy ).zone_sort_viewport.active );
     }
 
     SECTION( "viewport_saved_zoom survives serialize roundtrip" ) {
@@ -3106,15 +3125,15 @@ TEST_CASE( "zone_sort_viewport_lifecycle", "[zones][viewport][activities]" )
 
         // Run one turn to trigger stage_init
         dummy.mod_moves( dummy.get_speed() );
-        while( dummy.get_moves() > 0 && dummy.activity ) {
-            dummy.activity.do_turn( dummy );
+        while( dummy.get_moves() > 0 && dummy.mind().activity ) {
+            dummy.mind().activity.do_turn( dummy );
         }
 
-        REQUIRE( dummy.zone_sort_viewport.active );
+        REQUIRE( ccb::domains::character::player_session( dummy ).zone_sort_viewport.active );
 
         // Serialize and deserialize the activity
         const zone_sort_activity_actor *actor =
-            dynamic_cast<const zone_sort_activity_actor *>( dummy.activity.actor.get() );
+            dynamic_cast<const zone_sort_activity_actor *>( dummy.mind().activity.actor.get() );
         if( actor ) {
             CHECK( actor->viewport_was_active );
             CHECK( actor->viewport_saved_zoom == 16 );  // DEFAULT_TILESET_ZOOM
@@ -3133,15 +3152,15 @@ TEST_CASE( "zone_sort_skips_spillable_container_in_mixed_source",
 
     clear_avatar();
     clear_map_without_vision();
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     restore_on_out_of_scope<test_mode_spilling_action_t> restore_spill( test_mode_spilling_action );
     test_mode_spilling_action = test_mode_spilling_action_t::spill_all;
 
     const tripoint_bub_ms start_pos = tripoint_bub_ms::zero + tripoint::east;
     const tripoint_abs_ms start_abs = here.get_abs( start_pos );
-    dummy.set_pos_abs_only( start_abs );
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    ccb::domains::character::set_pos_abs_only( dummy, start_abs );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     const tripoint_bub_ms dest_pos = start_pos + tripoint( 3, 0, 0 );
     here.ter_set( dest_pos, ter_t_floor );
@@ -3157,14 +3176,14 @@ TEST_CASE( "zone_sort_skips_spillable_container_in_mixed_source",
     item liquid( itype_test_liquid_1ml );
     liquid.charges = 5;
     REQUIRE( container.put_in( liquid, pocket_type::CONTAINER ).success() );
-    REQUIRE( container.is_bucket_nonempty() );
+    REQUIRE( ccb::domains::items::is_bucket_nonempty( container ) );
     here.add_item_or_charges( start_pos, container );
 
     // Normal food item alongside the spillable container
     here.add_item_or_charges( start_pos, item( itype_test_apple ) );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
 
@@ -3174,23 +3193,23 @@ TEST_CASE( "zone_sort_skips_spillable_container_in_mixed_source",
     const int max_teleports = 30;
     do {
         int turns = 0;
-        while( dummy.activity && turns < 200 ) {
+        while( dummy.mind().activity && turns < 200 ) {
             dummy.mod_moves( dummy.get_speed() );
-            while( dummy.get_moves() > 0 && dummy.activity ) {
-                dummy.activity.do_turn( dummy );
+            while( dummy.get_moves() > 0 && dummy.mind().activity ) {
+                dummy.mind().activity.do_turn( dummy );
             }
             turns++;
         }
-        if( dummy.destination_point ) {
-            dummy.setpos( here, here.get_bub( *dummy.destination_point ) );
+        if( dummy.mind().destination_point ) {
+            dummy.setpos( here, here.get_bub( *dummy.mind().destination_point ) );
             if( dummy.has_destination_activity() ) {
-                dummy.start_destination_activity();
+                ccb::domains::character::start_destination_activity( dummy );
             } else {
-                dummy.clear_destination();
+                ccb::domains::character::clear_destination( dummy );
             }
             teleports++;
         }
-    } while( ( dummy.activity || dummy.destination_point ) && teleports < max_teleports );
+    } while( ( dummy.mind().activity || dummy.mind().destination_point ) && teleports < max_teleports );
 
     REQUIRE( teleports < max_teleports );
 
@@ -3217,15 +3236,15 @@ TEST_CASE( "zone_sort_completes_when_only_spillable_items_at_source",
 
     clear_avatar();
     clear_map_without_vision();
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     restore_on_out_of_scope<test_mode_spilling_action_t> restore_spill( test_mode_spilling_action );
     test_mode_spilling_action = test_mode_spilling_action_t::spill_all;
 
     const tripoint_bub_ms start_pos = tripoint_bub_ms::zero + tripoint::east;
     const tripoint_abs_ms start_abs = here.get_abs( start_pos );
-    dummy.set_pos_abs_only( start_abs );
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    ccb::domains::character::set_pos_abs_only( dummy, start_abs );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     const tripoint_bub_ms dest_pos = start_pos + tripoint( 3, 0, 0 );
     here.ter_set( dest_pos, ter_t_floor );
@@ -3238,7 +3257,7 @@ TEST_CASE( "zone_sort_completes_when_only_spillable_items_at_source",
     item liquid( itype_test_liquid_1ml );
     liquid.charges = 5;
     REQUIRE( container.put_in( liquid, pocket_type::CONTAINER ).success() );
-    REQUIRE( container.is_bucket_nonempty() );
+    REQUIRE( ccb::domains::items::is_bucket_nonempty( container ) );
     here.add_item_or_charges( start_pos, container );
 
     dummy.assign_activity( zone_sort_activity_actor() );
@@ -3255,7 +3274,7 @@ TEST_CASE( "zone_sort_completes_when_only_spillable_items_at_source",
     }
     CHECK( found_container_with_liquid );
 
-    CHECK( !dummy.activity );
+    CHECK( !dummy.mind().activity );
 }
 
 // Direct characterization: has_items_to_sort must return false when a source
@@ -3268,11 +3287,11 @@ TEST_CASE( "has_items_to_sort_returns_false_for_spillable_only_source",
 
     clear_avatar();
     clear_map_without_vision();
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     const tripoint_bub_ms start_pos = tripoint_bub_ms::zero + tripoint::east;
     const tripoint_abs_ms start_abs = here.get_abs( start_pos );
-    dummy.set_pos_abs_only( start_abs );
+    ccb::domains::character::set_pos_abs_only( dummy, start_abs );
 
     const tripoint_bub_ms dest_pos = start_pos + tripoint( 3, 0, 0 );
     here.ter_set( dest_pos, ter_t_floor );
@@ -3284,10 +3303,11 @@ TEST_CASE( "has_items_to_sort_returns_false_for_spillable_only_source",
     item liquid( itype_test_liquid_1ml );
     liquid.charges = 5;
     REQUIRE( container.put_in( liquid, pocket_type::CONTAINER ).success() );
-    REQUIRE( container.is_bucket_nonempty() );
+    REQUIRE( ccb::domains::items::is_bucket_nonempty( container ) );
     here.add_item_or_charges( start_pos, container );
 
-    zone_sorting::zone_items items = zone_sorting::populate_items( start_pos );
+    zone_sorting::zone_items items =
+        ccb::internal::crafting_split::zone_populate_items( here, start_pos );
     REQUIRE( !items.empty() );
 
     zone_sorting::unload_sort_options zone_unload_options =
@@ -3297,7 +3317,7 @@ TEST_CASE( "has_items_to_sort_returns_false_for_spillable_only_source",
     bool pickup_failure = false;
 
     bool result = zone_sorting::has_items_to_sort( dummy, start_abs, zone_unload_options,
-                  other_activity_items, items, &pickup_failure );
+        other_activity_items, items, &pickup_failure );
 
     CHECK_FALSE( result );
 }
@@ -3310,12 +3330,12 @@ TEST_CASE( "zone_sort_sealed_liquid_container_is_sorted_normally",
 
     clear_avatar();
     clear_map_without_vision();
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     const tripoint_bub_ms start_pos = tripoint_bub_ms::zero + tripoint::east;
     const tripoint_abs_ms start_abs = here.get_abs( start_pos );
-    dummy.set_pos_abs_only( start_abs );
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    ccb::domains::character::set_pos_abs_only( dummy, start_abs );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     const tripoint_bub_ms dest_pos = start_pos + tripoint( 3, 0, 0 );
     const tripoint_abs_ms dest_abs = here.get_abs( dest_pos );
@@ -3328,17 +3348,17 @@ TEST_CASE( "zone_sort_sealed_liquid_container_is_sorted_normally",
     item liquid( itype_test_liquid_1ml );
     liquid.charges = 5;
     REQUIRE( container.put_in( liquid, pocket_type::CONTAINER ).success() );
-    REQUIRE( container.seal() );
-    REQUIRE( !container.is_bucket_nonempty() );
+    REQUIRE( ccb::domains::items::seal( container ) );
+    REQUIRE( !ccb::domains::items::is_bucket_nonempty( container ) );
 
     // Verify zone classification recognizes this item
-    const zone_manager &mgr = zone_manager::get_manager();
+    const zone_manager &mgr = get_zone_manager();
     REQUIRE( mgr.get_near_zone_type_for_item( container, start_abs ) == zone_type_LOOT_DEFAULT );
 
     here.add_item_or_charges( start_pos, container );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
 
@@ -3346,23 +3366,23 @@ TEST_CASE( "zone_sort_sealed_liquid_container_is_sorted_normally",
     const int max_teleports = 30;
     do {
         int turns = 0;
-        while( dummy.activity && turns < 200 ) {
+        while( dummy.mind().activity && turns < 200 ) {
             dummy.mod_moves( dummy.get_speed() );
-            while( dummy.get_moves() > 0 && dummy.activity ) {
-                dummy.activity.do_turn( dummy );
+            while( dummy.get_moves() > 0 && dummy.mind().activity ) {
+                dummy.mind().activity.do_turn( dummy );
             }
             turns++;
         }
-        if( dummy.destination_point ) {
-            dummy.setpos( here, here.get_bub( *dummy.destination_point ) );
+        if( dummy.mind().destination_point ) {
+            dummy.setpos( here, here.get_bub( *dummy.mind().destination_point ) );
             if( dummy.has_destination_activity() ) {
-                dummy.start_destination_activity();
+                ccb::domains::character::start_destination_activity( dummy );
             } else {
-                dummy.clear_destination();
+                ccb::domains::character::clear_destination( dummy );
             }
             teleports++;
         }
-    } while( ( dummy.activity || dummy.destination_point ) && teleports < max_teleports );
+    } while( ( dummy.mind().activity || dummy.mind().destination_point ) && teleports < max_teleports );
 
     REQUIRE( teleports < max_teleports );
 
@@ -3393,7 +3413,7 @@ TEST_CASE( "npc_zone_sorting_ignores_personal_zones", "[zones][items][activities
     clear_avatar();
     clear_map_without_vision();
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     // NPC camp area: source and destination are static zones
@@ -3410,7 +3430,7 @@ TEST_CASE( "npc_zone_sorting_ignores_personal_zones", "[zones][items][activities
     // Avatar stands near the camp with a personal FOOD zone
     const tripoint_bub_ms avatar_pos = camp_pos + tripoint( 0, 3, 0 );
     const tripoint_abs_ms avatar_abs = here.get_abs( avatar_pos );
-    dummy.set_pos_abs_only( avatar_abs );
+    ccb::domains::character::set_pos_abs_only( dummy, avatar_abs );
 
     // Personal FOOD destination zone at relative (1,0,0) from avatar
     const tripoint_rel_ms personal_dest_rel( 1, 0, 0 );
@@ -3422,9 +3442,9 @@ TEST_CASE( "npc_zone_sorting_ignores_personal_zones", "[zones][items][activities
     here.ter_set( personal_dest_pos, ter_t_floor );
 
     // NPC worker at camp source
-    standard_npc worker( "Worker", camp_pos, {}, 0, 8, 8, 8, 8 );
+    standard_npc worker( &g->runtime(), "Worker", camp_pos, {}, 0, 8, 8, 8, 8 );
     worker.set_fac( faction_your_followers );
-    worker.set_pos_abs_only( camp_abs );
+    ccb::domains::character::set_pos_abs_only( worker, camp_abs );
     worker.wear_item( item( itype_backpack ) );
 
     // Place food at the camp unsorted zone
@@ -3452,7 +3472,7 @@ TEST_CASE( "npc_zone_sorting_works_when_personal_overlaps_static",
     clear_avatar();
     clear_map_without_vision();
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     // Camp source
@@ -3471,7 +3491,7 @@ TEST_CASE( "npc_zone_sorting_works_when_personal_overlaps_static",
     // the camp's static FOOD destination
     const tripoint_bub_ms avatar_pos = camp_dest_pos + tripoint::south;
     const tripoint_abs_ms avatar_abs = here.get_abs( avatar_pos );
-    dummy.set_pos_abs_only( avatar_abs );
+    ccb::domains::character::set_pos_abs_only( dummy, avatar_abs );
 
     // Personal FOOD zone at relative (0,-1,0) from avatar = camp_dest_pos
     const tripoint_rel_ms personal_dest_rel( 0, -1, 0 );
@@ -3480,9 +3500,9 @@ TEST_CASE( "npc_zone_sorting_works_when_personal_overlaps_static",
     zm.cache_avatar_location();
 
     // NPC worker at camp source
-    standard_npc worker( "Worker", camp_pos, {}, 0, 8, 8, 8, 8 );
+    standard_npc worker( &g->runtime(), "Worker", camp_pos, {}, 0, 8, 8, 8, 8 );
     worker.set_fac( faction_your_followers );
-    worker.set_pos_abs_only( camp_abs );
+    ccb::domains::character::set_pos_abs_only( worker, camp_abs );
     worker.wear_item( item( itype_backpack ) );
 
     // Place food at camp source
@@ -3509,13 +3529,13 @@ TEST_CASE( "npc_zone_sorting_ignores_personal_unsorted_source",
     clear_avatar();
     clear_map_without_vision();
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     // Avatar with a personal UNSORTED zone at relative (0,0,0)
     const tripoint_bub_ms avatar_pos = tripoint_bub_ms::zero + tripoint::east;
     const tripoint_abs_ms avatar_abs = here.get_abs( avatar_pos );
-    dummy.set_pos_abs_only( avatar_abs );
+    ccb::domains::character::set_pos_abs_only( dummy, avatar_abs );
 
     zm.add( "Personal Unsorted", zone_type_LOOT_UNSORTED, faction_your_followers,
             false, true, tripoint_rel_ms::zero, tripoint_rel_ms::zero, nullptr );
@@ -3527,9 +3547,9 @@ TEST_CASE( "npc_zone_sorting_ignores_personal_unsorted_source",
     create_tile_zone( "Food Dest", zone_type_LOOT_FOOD, here.get_abs( dest_pos ) );
 
     // NPC at avatar's position (near the personal UNSORTED zone)
-    standard_npc worker( "Worker", avatar_pos, {}, 0, 8, 8, 8, 8 );
+    standard_npc worker( &g->runtime(), "Worker", avatar_pos, {}, 0, 8, 8, 8, 8 );
     worker.set_fac( faction_your_followers );
-    worker.set_pos_abs_only( avatar_abs );
+    ccb::domains::character::set_pos_abs_only( worker, avatar_abs );
     worker.wear_item( item( itype_backpack ) );
 
     // Place food at the personal UNSORTED zone tile
@@ -3556,13 +3576,13 @@ TEST_CASE( "npc_zone_sorting_from_vehicle_unsorted_source",
     clear_avatar();
     clear_map_without_vision();
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     // Avatar stands nearby with a personal FOOD zone so skip_personal is true.
     const tripoint_bub_ms avatar_pos = tripoint_bub_ms::zero + tripoint::east;
     const tripoint_abs_ms avatar_abs = here.get_abs( avatar_pos );
-    dummy.set_pos_abs_only( avatar_abs );
+    ccb::domains::character::set_pos_abs_only( dummy, avatar_abs );
 
     const tripoint_rel_ms personal_food_rel( 1, 0, 0 );
     zm.add( "Personal Food", zone_type_LOOT_FOOD, faction_your_followers,
@@ -3587,9 +3607,9 @@ TEST_CASE( "npc_zone_sorting_from_vehicle_unsorted_source",
     create_tile_zone( "Camp Food", zone_type_LOOT_FOOD, camp_dest_abs );
 
     // NPC worker at the camp source.
-    standard_npc worker( "Worker", camp_pos, {}, 0, 8, 8, 8, 8 );
+    standard_npc worker( &g->runtime(), "Worker", camp_pos, {}, 0, 8, 8, 8, 8 );
     worker.set_fac( faction_your_followers );
-    worker.set_pos_abs_only( camp_abs );
+    ccb::domains::character::set_pos_abs_only( worker, camp_abs );
     worker.wear_item( item( itype_backpack ) );
 
     // Place food inside the cart cargo.
@@ -3620,13 +3640,13 @@ TEST_CASE( "npc_zone_sorting_to_vehicle_destination",
     clear_avatar();
     clear_map_without_vision();
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     // Avatar stands nearby with a personal FOOD zone so skip_personal is true.
     const tripoint_bub_ms avatar_pos = tripoint_bub_ms::zero + tripoint::east;
     const tripoint_abs_ms avatar_abs = here.get_abs( avatar_pos );
-    dummy.set_pos_abs_only( avatar_abs );
+    ccb::domains::character::set_pos_abs_only( dummy, avatar_abs );
 
     const tripoint_rel_ms personal_food_rel( 1, 0, 0 );
     zm.add( "Personal Food", zone_type_LOOT_FOOD, faction_your_followers,
@@ -3651,9 +3671,9 @@ TEST_CASE( "npc_zone_sorting_to_vehicle_destination",
     REQUIRE( zm.has_vehicle( zone_type_LOOT_FOOD, camp_dest_abs, faction_your_followers ) );
 
     // NPC worker at the camp source.
-    standard_npc worker( "Worker", camp_pos, {}, 0, 8, 8, 8, 8 );
+    standard_npc worker( &g->runtime(), "Worker", camp_pos, {}, 0, 8, 8, 8, 8 );
     worker.set_fac( faction_your_followers );
-    worker.set_pos_abs_only( camp_abs );
+    ccb::domains::character::set_pos_abs_only( worker, camp_abs );
     worker.wear_item( item( itype_backpack ) );
 
     // Place food at the camp source.
@@ -3681,12 +3701,12 @@ TEST_CASE( "vehicle_zone_refresh_preserves_personal_zone_positions",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
     here.ter_set( start_pos, ter_t_floor );
 
     const tripoint_abs_ms start_abs = here.get_abs( start_pos );
@@ -3717,7 +3737,7 @@ TEST_CASE( "vehicle_zone_refresh_preserves_personal_zone_positions",
     zm.cache_vzones();
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     const tripoint_abs_ms food_abs = start_abs + tripoint( 2, 0, 0 );
     REQUIRE( zm.has( zone_type_LOOT_FOOD, food_abs, faction_your_followers ) );
@@ -3731,8 +3751,8 @@ TEST_CASE( "vehicle_zone_refresh_preserves_personal_zone_positions",
 
     cart->zones_dirty = true;
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
-    if( here.check_vehicle_zones( 0 ) ) {
+    ccb::domains::maps::build_map_cache( here,  0, true );
+    if( ccb::domains::maps::check_vehicle_zones( here,  0 ) ) {
         zm.cache_vzones();
     }
 
@@ -3757,12 +3777,12 @@ TEST_CASE( "avatar_zone_sorting_multi_tile_personal_zones",
     clear_avatar();
     clear_map_without_vision();
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     const tripoint_bub_ms player_pos( 60, 60, 0 );
     dummy.setpos( here, player_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
     here.ter_set( player_pos, ter_t_floor );
 
     // Personal LOOT_UNSORTED zone: four adjacent tiles around the player.
@@ -3784,7 +3804,7 @@ TEST_CASE( "avatar_zone_sorting_multi_tile_personal_zones",
     zm.cache_vzones();
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     // Place 3 apples on each orthogonal source tile (skip the player's own tile).
     const std::vector<tripoint_bub_ms> source_positions = {
@@ -3826,12 +3846,12 @@ TEST_CASE( "avatar_zone_sorting_non_adjacent_personal_zones",
     clear_avatar();
     clear_map_without_vision();
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     const tripoint_bub_ms player_pos( 60, 60, 0 );
     dummy.setpos( here, player_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
     here.ter_set( player_pos, ter_t_floor );
 
     // Personal LOOT_UNSORTED zone three tiles east of the player.
@@ -3852,7 +3872,7 @@ TEST_CASE( "avatar_zone_sorting_non_adjacent_personal_zones",
     zm.cache_vzones();
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     const std::vector<tripoint_bub_ms> source_positions = {
         player_pos + tripoint( 2, 0, 0 ),
@@ -3877,23 +3897,23 @@ TEST_CASE( "avatar_zone_sorting_non_adjacent_personal_zones",
     const int max_teleports = 30;
     do {
         int turns = 0;
-        while( dummy.activity && turns < 200 ) {
+        while( dummy.mind().activity && turns < 200 ) {
             dummy.mod_moves( dummy.get_speed() );
-            while( dummy.get_moves() > 0 && dummy.activity ) {
-                dummy.activity.do_turn( dummy );
+            while( dummy.get_moves() > 0 && dummy.mind().activity ) {
+                dummy.mind().activity.do_turn( dummy );
             }
             turns++;
         }
-        if( dummy.destination_point ) {
-            dummy.setpos( here, here.get_bub( *dummy.destination_point ) );
+        if( dummy.mind().destination_point ) {
+            dummy.setpos( here, here.get_bub( *dummy.mind().destination_point ) );
             if( dummy.has_destination_activity() ) {
-                dummy.start_destination_activity();
+                ccb::domains::character::start_destination_activity( dummy );
             } else {
-                dummy.clear_destination();
+                ccb::domains::character::clear_destination( dummy );
             }
             teleports++;
         }
-    } while( ( dummy.activity || dummy.destination_point ) && teleports < max_teleports );
+    } while( ( dummy.mind().activity || dummy.mind().destination_point ) && teleports < max_teleports );
 
     REQUIRE( teleports < max_teleports );
 
@@ -3924,7 +3944,7 @@ static bool load_cart_to_drag_edge( avatar &dummy, map &here, vehicle &cart,
         return false;
     }
     const std::vector<tripoint_abs_ms> dropoffs = { dest_abs };
-    const int arm_str = dummy.get_arm_str();
+    const int arm_str = ccb::domains::character::get_arm_str( dummy );
     for( int loaded = 0; loaded < 200; loaded++ ) {
         // Worst tile moves as load grows, sorter refuses destination it can't
         // route cart to, so re-check both here.
@@ -3935,8 +3955,8 @@ static bool load_cart_to_drag_edge( avatar &dummy, map &here, vehicle &cart,
             return false;
         }
         const units::mass mass = cart.total_mass( here );
-        const int req_one = cart.drag_str_req_at( here, *worst, mass + 10_kilogram );
-        const int req_two = cart.drag_str_req_at( here, *worst, mass + 20_kilogram );
+        const int req_one = ccb::domains::vehicles::kinematics::drag_str_req_at( cart,  here, *worst, mass + 10_kilogram );
+        const int req_two = ccb::domains::vehicles::kinematics::drag_str_req_at( cart,  here, *worst, mass + 20_kilogram );
         if( req_one <= arm_str && req_two > arm_str ) {
             return true;
         }
@@ -3963,7 +3983,7 @@ TEST_CASE( "zone_sorting_adjacent_sources_do_not_oscillate",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     // low strength, grass everywhere except the tiles set below, so the cart's
     // drag limit is reachable with a handful of boulders
@@ -3972,8 +3992,8 @@ TEST_CASE( "zone_sorting_adjacent_sources_do_not_oscillate",
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    ccb::domains::character::clear_destination( dummy );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     const tripoint_bub_ms cart_pos = start_pos + tripoint::east;
     vehicle *cart = setup_grabbed_cart( dummy, here, start_pos, tripoint_rel_ms::east );
@@ -4000,9 +4020,9 @@ TEST_CASE( "zone_sorting_adjacent_sources_do_not_oscillate",
     }
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
-    CAPTURE( dummy.get_arm_str() );
+    CAPTURE( ccb::domains::character::get_arm_str( dummy ) );
     REQUIRE( load_cart_to_drag_edge( dummy, here, *cart, cart_pos, dest_abs ) );
     CAPTURE( cart->total_mass( here ).value() );
 
@@ -4018,7 +4038,7 @@ TEST_CASE( "zone_custom_filter_query_spans_the_whole_zone",
 {
     clear_map_without_vision();
     map &here = get_map();
-    zone_manager &zmgr = zone_manager::get_manager();
+    zone_manager &zmgr = get_zone_manager();
     zmgr.clear();
 
     const int zone_width = 4;
@@ -4071,7 +4091,7 @@ static vehicle *setup_drag_limited_sort( avatar &dummy, map &here,
     dummy.set_str_base( 4 );
     dummy.set_str_bonus( 0 );
     dummy.setpos( here, start_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     const tripoint_bub_ms cart_pos = start_pos + tripoint::east;
     vehicle *cart = setup_grabbed_cart( dummy, here, start_pos, tripoint_rel_ms::east );
@@ -4089,7 +4109,7 @@ static vehicle *setup_drag_limited_sort( avatar &dummy, map &here,
     }
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     REQUIRE( load_cart_to_drag_edge( dummy, here, *cart, cart_pos, dest_abs ) );
     return cart;
@@ -4115,24 +4135,24 @@ TEST_CASE( "zone_sorting_drag_refused_items_reach_the_inventory",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     const tripoint_bub_ms src_pos = start_pos + tripoint::south;
     const int boulders = 3;
 
     SECTION( "into a worn container" ) {
-        dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+        dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
         setup_drag_limited_sort( dummy, here, start_pos, boulders );
 
         dummy.assign_activity( zone_sort_activity_actor() );
         // CCB delivers the batch directly on the next dispatch. Observe the
         // pickup dispatch before that delivery, while the drag/carry gate applies.
         dummy.set_moves( 100000 );
-        dummy.activity.do_turn( dummy );
+        dummy.mind().activity.do_turn( dummy );
 
         const int at_source = count_items_or_charges( src_pos, itype_test_heavy_boulder,
-                              std::nullopt );
+            std::nullopt );
         const int carried = count_carried( dummy, itype_test_heavy_boulder );
         CAPTURE( at_source );
         CAPTURE( carried );
@@ -4143,24 +4163,24 @@ TEST_CASE( "zone_sorting_drag_refused_items_reach_the_inventory",
     }
 
     SECTION( "by wielding when there is no container" ) {
-        REQUIRE( dummy.worn.empty() );
+        REQUIRE( dummy.inventory_state().worn.empty() );
         setup_drag_limited_sort( dummy, here, start_pos, boulders );
-        REQUIRE_FALSE( dummy.can_stash( item( itype_test_heavy_boulder ) ) );
+        REQUIRE_FALSE( ccb::domains::character::can_stash( dummy,  item( itype_test_heavy_boulder ) ) );
 
         dummy.assign_activity( zone_sort_activity_actor() );
         // CCB delivers the batch directly on the next dispatch. Observe the
         // pickup dispatch before that delivery, while the drag/carry gate applies.
         dummy.set_moves( 100000 );
-        dummy.activity.do_turn( dummy );
+        dummy.mind().activity.do_turn( dummy );
 
         const int at_source = count_items_or_charges( src_pos, itype_test_heavy_boulder,
-                              std::nullopt );
+            std::nullopt );
         CAPTURE( at_source );
         CHECK( at_source < boulders - 1 );
     }
 
     SECTION( "but not past the carry limit" ) {
-        dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+        dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
         setup_drag_limited_sort( dummy, here, start_pos, boulders );
         // load the character over weight_capacity. i_add spills to the ground
         // once the pockets are full, so stop when carried weight stops rising
@@ -4178,7 +4198,7 @@ TEST_CASE( "zone_sorting_drag_refused_items_reach_the_inventory",
         // CCB delivers the batch directly on the next dispatch. Observe the
         // pickup dispatch before that delivery, while the drag/carry gate applies.
         dummy.set_moves( 100000 );
-        dummy.activity.do_turn( dummy );
+        dummy.mind().activity.do_turn( dummy );
 
         CHECK( count_carried( dummy, itype_test_heavy_boulder ) == carried_before );
         CHECK( count_items_or_charges( src_pos, itype_test_heavy_boulder,
@@ -4291,7 +4311,7 @@ TEST_CASE( "zone_activity_zero_move_passes_are_bounded",
     avatar &dummy = get_avatar();
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     // budget with empty coord_set, matching zone_activity_actor
     const int budget = 8;
@@ -4317,8 +4337,8 @@ TEST_CASE( "zone_activity_zero_move_passes_are_bounded",
         map &here = get_map();
         const tripoint_bub_ms start_pos( 60, 60, 0 );
         dummy.setpos( here, start_pos );
-        dummy.clear_destination();
-        dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+        ccb::domains::character::clear_destination( dummy );
+        dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
         const tripoint_bub_ms src_pos = start_pos + tripoint::south;
         const tripoint_bub_ms dest_pos = start_pos + tripoint( 0, 8, 0 );
@@ -4327,16 +4347,16 @@ TEST_CASE( "zone_activity_zero_move_passes_are_bounded",
         create_tile_zone( "Food", zone_type_LOOT_FOOD, here.get_abs( dest_pos ) );
         here.add_item_or_charges( src_pos, item( itype_test_apple ) );
         here.invalidate_map_cache( 0 );
-        here.build_map_cache( 0, true );
+        ccb::domains::maps::build_map_cache( here,  0, true );
 
         dummy.assign_activity( zone_sort_activity_actor() );
         // one move per dispatch, so the pickup ends the pass before the sorter
         // routes to the destination and hands the activity to auto-movement
         zone_sort_activity_actor *actor = nullptr;
-        for( int i = 0; i < 20 && dummy.activity; i++ ) {
+        for( int i = 0; i < 20 && dummy.mind().activity; i++ ) {
             dummy.set_moves( 1 );
-            dummy.activity.do_turn( dummy );
-            actor = dynamic_cast<zone_sort_activity_actor *>( dummy.activity.actor.get() );
+            dummy.mind().activity.do_turn( dummy );
+            actor = dynamic_cast<zone_sort_activity_actor *>( dummy.mind().activity.actor.get() );
             if( actor != nullptr && !actor->get_dropoff_coords().empty() &&
                 dummy.has_amount( itype_test_apple, 1 ) ) {
                 break;
@@ -4356,22 +4376,22 @@ TEST_CASE( "zone_activity_zero_move_passes_are_bounded",
     SECTION( "a pass that swaps in another activity is not followed up" ) {
         dummy.set_moves( 100 );
         dummy.assign_activity( replacing_zone_actor() );
-        REQUIRE( dummy.activity.id() == ACT_MOVE_LOOT );
-        const activity_actor *const dispatched = dummy.activity.actor.get();
+        REQUIRE( dummy.mind().activity.id() == ACT_MOVE_LOOT );
+        const activity_actor *const dispatched = dummy.mind().activity.actor.get();
 
         // actor is gone once stage_do returns, so don't read anything it owned
-        dummy.activity.do_turn( dummy );
+        dummy.mind().activity.do_turn( dummy );
 
-        CHECK( dummy.activity.actor.get() != dispatched );
-        CHECK( dynamic_cast<stalling_zone_actor *>( dummy.activity.actor.get() ) != nullptr );
+        CHECK( dummy.mind().activity.actor.get() != dispatched );
+        CHECK( dynamic_cast<stalling_zone_actor *>( dummy.mind().activity.actor.get() ) != nullptr );
     }
 
     SECTION( "routing hands over a cleared count" ) {
         map &here = get_map();
         const tripoint_bub_ms start_pos( 60, 60, 0 );
         dummy.setpos( here, start_pos );
-        dummy.clear_destination();
-        dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+        ccb::domains::character::clear_destination( dummy );
+        dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
         const tripoint_bub_ms src_pos = start_pos + tripoint( 0, 8, 0 );
         const tripoint_bub_ms dest_pos = src_pos + tripoint::south;
@@ -4380,22 +4400,22 @@ TEST_CASE( "zone_activity_zero_move_passes_are_bounded",
         create_tile_zone( "Food", zone_type_LOOT_FOOD, here.get_abs( dest_pos ) );
         here.add_item_or_charges( src_pos, item( itype_test_apple ) );
         here.invalidate_map_cache( 0 );
-        here.build_map_cache( 0, true );
+        ccb::domains::maps::build_map_cache( here,  0, true );
 
         dummy.assign_activity( stall_count_probe_actor() );
-        for( int i = 0; i < 40 && dummy.activity && !dummy.has_destination(); i++ ) {
+        for( int i = 0; i < 40 && dummy.mind().activity && !dummy.has_destination(); i++ ) {
             dummy.mod_moves( dummy.get_speed() );
-            while( dummy.get_moves() > 0 && dummy.activity ) {
-                dummy.activity.do_turn( dummy );
+            while( dummy.get_moves() > 0 && dummy.mind().activity ) {
+                dummy.mind().activity.do_turn( dummy );
             }
         }
 
         // routing stores a copy of the actor for when the walk finishes
         REQUIRE( dummy.has_destination() );
-        REQUIRE_FALSE( dummy.peek_destination_activity().is_null() );
+        REQUIRE_FALSE( ccb::domains::character::peek_destination_activity( dummy ).is_null() );
         const stall_count_probe_actor *saved =
             dynamic_cast<const stall_count_probe_actor *>(
-                dummy.peek_destination_activity().actor.get() );
+                ccb::domains::character::peek_destination_activity( dummy ).actor.get() );
         REQUIRE( saved != nullptr );
         CHECK( saved->stall_count() == 0 );
     }
@@ -4420,3 +4440,208 @@ TEST_CASE( "zone_activity_zero_move_passes_are_bounded",
         CHECK_FALSE( actor->recovered );
     }
 }
+
+namespace merged_zone_activity_scope_test
+{
+
+TEST_CASE( "unload_activity_scope_survives_save_and_reload", "[zones][activities][save]" )
+{
+    clear_avatar();
+    const zone_scope scope = GENERATE( zone_scope::all, zone_scope::static_only,
+                                       zone_scope::personal_only );
+    JsonValue input = json_loader::from_string(
+                          "{\"scope\":" + std::to_string( static_cast<int>( scope ) ) + "}" );
+    std::unique_ptr<activity_actor> restored = unload_loot_activity_actor::deserialize( input );
+    const unload_loot_activity_actor *unloading =
+        dynamic_cast<const unload_loot_activity_actor *>( restored.get() );
+    REQUIRE( unloading );
+    CHECK( unloading->query_for( get_avatar() ).scope == scope );
+
+    std::ostringstream saved;
+    JsonOut output( saved );
+    unloading->serialize( output );
+    JsonValue serialized = json_loader::from_string( saved.str() );
+    JsonObject saved_data = serialized.get_object();
+    saved_data.allow_omitted_members();
+    CHECK( saved_data.get_int( "scope" ) == static_cast<int>( scope ) );
+    restored = unload_loot_activity_actor::deserialize( serialized );
+    unloading = dynamic_cast<const unload_loot_activity_actor *>( restored.get() );
+    REQUIRE( unloading );
+    CHECK( unloading->query_for( get_avatar() ).scope == scope );
+}
+
+TEST_CASE( "unload_activity_scope_preserves_legacy_default", "[zones][activities][save]" )
+{
+    clear_avatar();
+    JsonValue input = json_loader::from_string( "{}" );
+    const std::unique_ptr<activity_actor> restored = unload_loot_activity_actor::deserialize( input );
+    const unload_loot_activity_actor *unloading =
+        dynamic_cast<const unload_loot_activity_actor *>( restored.get() );
+    REQUIRE( unloading );
+    CHECK( unloading->query_for( get_avatar() ).scope == zone_scope::all );
+}
+
+TEST_CASE( "unload_activity_scope_rejects_invalid_values", "[zones][activities][save]" )
+{
+    const int scope = GENERATE( -1, 3 );
+    JsonValue input = json_loader::from_string( "{\"scope\":" + std::to_string( scope ) + "}" );
+    CHECK_THROWS_AS( unload_loot_activity_actor::deserialize( input ), JsonError );
+}
+
+} // namespace merged_zone_activity_scope_test
+
+namespace merged_zone_activity_serialization_test
+{
+
+TEST_CASE( "unload_activity_preserves_zone_scope", "[zones][activities][serialization]" )
+{
+    const int scope = GENERATE( 0, 1, 2 );
+    CAPTURE( scope );
+    JsonValue data = json_loader::from_string( "{\"scope\":" + std::to_string( scope ) + "}" );
+    const std::unique_ptr<activity_actor> actor = unload_loot_activity_actor::deserialize( data );
+    REQUIRE( actor );
+    std::ostringstream saved;
+    JsonOut writer( saved );
+    actor->serialize( writer );
+    JsonObject object = json_loader::from_string( saved.str() ).get_object();
+    object.allow_omitted_members();
+    CHECK( object.get_int( "scope" ) == scope );
+}
+
+TEST_CASE( "legacy_unload_activity_defaults_to_all_zones", "[zones][activities][serialization]" )
+{
+    JsonValue data = json_loader::from_string( "{}" );
+    const std::unique_ptr<activity_actor> actor = unload_loot_activity_actor::deserialize( data );
+    REQUIRE( actor );
+    std::ostringstream saved;
+    JsonOut writer( saved );
+    actor->serialize( writer );
+    JsonObject object = json_loader::from_string( saved.str() ).get_object();
+    object.allow_omitted_members();
+    CHECK( object.get_int( "scope" ) == 0 );
+}
+
+TEST_CASE( "unload_activity_rejects_invalid_zone_scope", "[zones][activities][serialization]" )
+{
+    const int scope = GENERATE( -1, 3 );
+    CAPTURE( scope );
+    JsonValue data = json_loader::from_string( "{\"scope\":" + std::to_string( scope ) + "}" );
+    CHECK_THROWS_AS( unload_loot_activity_actor::deserialize( data ), JsonError );
+}
+
+} // namespace merged_zone_activity_serialization_test
+
+namespace merged_zone_gunmod_removal_test
+{
+
+static const activity_id ACT_GUNMOD_REMOVE( "ACT_GUNMOD_REMOVE" );
+static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
+
+TEST_CASE( "zone_gunmod_removal_preserves_location_and_resumes_sorting",
+           "[zones][activities][gunmod]" )
+{
+    clear_avatar();
+    clear_map_without_vision();
+    avatar &you = get_avatar();
+    map &here = get_map();
+    zone_manager &zones = get_zone_manager();
+    zones.clear();
+    on_out_of_scope cleanup( [&]() {
+        you.cancel_activity();
+        you.mind().backlog.clear();
+        zones.clear();
+    } );
+    const tripoint_bub_ms pos( 60, 60, 0 );
+    you.setpos( here, pos );
+    const tripoint_abs_ms abs = here.get_abs( pos );
+    zones.add( "Unload", zone_type_id( "UNLOAD_ALL" ), faction_id( "your_followers" ),
+               false, true, abs, abs );
+    zones.cache_data();
+    item gun( itype_id( "win70" ) );
+    REQUIRE( gun.put_in( item( itype_id( "shoulder_strap" ) ), pocket_type::MOD ).success() );
+    item *stored = nullptr;
+    std::optional<vpart_reference> cargo;
+    if( GENERATE( false, true ) ) {
+        vehicle *cart = here.add_vehicle( vproto_id( "test_shopping_cart" ), pos,
+                                          0_degrees, 0, veh_spawn_status::UNDAMAGED );
+        REQUIRE( cart );
+        cargo = here.veh_at( pos ).cargo();
+        REQUIRE( cargo );
+        const auto added = cart->add_item( here, cargo->part(), gun );
+        REQUIRE( added );
+        stored = & **added;
+    } else {
+        stored = &here.add_item_or_charges( pos, gun );
+    }
+    REQUIRE( stored );
+    you.assign_activity( zone_sort_activity_actor() );
+    you.set_moves( 1000 );
+    zone_sorting::unload_sort_options options;
+    options.unload_mods = true;
+    int processed = 0;
+    CHECK_FALSE( zone_sorting::unload_item( you, abs, options, cargo, stored, {}, processed ) );
+    REQUIRE( you.mind().activity.id() == ACT_GUNMOD_REMOVE );
+    REQUIRE_FALSE( you.mind().backlog.empty() );
+    CHECK( you.mind().backlog.front().id() == ACT_MOVE_LOOT );
+    CHECK( you.mind().backlog.front().auto_resume );
+    you.mind().activity.actor->finish( you.mind().activity, you );
+    CHECK( ccb::domains::items::gunmods( *(stored) ).empty() );
+    you.resume_backlog_activity();
+    REQUIRE( you.mind().activity.id() == ACT_MOVE_LOOT );
+    // With no remaining sortable items, the resumed parent restores the view.
+    ccb::domains::character::player_session( you ).zone_sort_viewport.active = true;
+    process_activity( you );
+    CHECK_FALSE( you.mind().activity );
+    CHECK_FALSE( ccb::domains::character::player_session( you ).zone_sort_viewport.active );
+}
+
+} // namespace merged_zone_gunmod_removal_test
+
+namespace merged_zone_reservation_cleanup_test
+{
+
+TEST_CASE( "zone_disassembly_releases_reservation_on_cancel", "[activities][zones][reservation]" )
+{
+    clear_avatar();
+    clear_map_without_vision();
+    avatar &you = get_avatar();
+    you.identity().name = "Reservation test";
+    map &here = get_map();
+    const tripoint_bub_ms pos = you.pos_bub( here );
+    item &target = here.add_item_or_charges( pos, item( itype_id( "sheet" ) ) );
+    REQUIRE( ccb::domains::items::is_disassemblable( target ) );
+    you.i_add( item( itype_id( "scissors" ) ) );
+    multi_disassemble_activity_actor actor;
+    you.assign_activity( actor );
+    actor.multi_activity_can_do( you, pos );
+    REQUIRE( target.get_var( "activity_var" ) == you.identity().name );
+    you.cancel_activity();
+    CHECK_FALSE( target.has_var( "activity_var" ) );
+    CHECK( you.inventory_state().may_activity_occupancy_after_end_items_loc.empty() );
+    you.mind().backlog.clear();
+}
+
+TEST_CASE( "pickup_releases_legacy_own_reservation", "[activities][zones][reservation]" )
+{
+    clear_avatar();
+    clear_map_without_vision();
+    avatar &you = get_avatar();
+    you.identity().name = "Reservation test";
+    you.wear_item( item( itype_id( "backpack" ) ), false );
+    map &here = get_map();
+    const tripoint_bub_ms pos = you.pos_bub( here );
+    item &target = here.add_item_or_charges( pos, item( itype_id( "hammer" ) ) );
+    target.set_var( "activity_var", you.identity().name );
+    std::vector<item_location> targets{ item_location( map_cursor( here, pos ), &target ) };
+    std::vector<int> quantities{ 0 };
+    bool stashed = true;
+    Pickup::pick_info info;
+    you.set_moves( 1000 );
+    REQUIRE( Pickup::do_pickup( you, targets, quantities, true, stashed, info,
+                                Pickup::interaction::interactive ) );
+    const auto hammers = ccb::domains::character::cache_get_items_with( you,  itype_id( "hammer" ) );
+    REQUIRE( hammers.size() == 1 );
+    CHECK_FALSE( hammers.front()->has_var( "activity_var" ) );
+}
+
+} // namespace merged_zone_reservation_cleanup_test

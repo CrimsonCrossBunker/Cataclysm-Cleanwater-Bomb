@@ -1,4 +1,3 @@
-#include <lua_platform_state.h>
 #include <cstddef>
 #include <functional>
 #include <list>
@@ -9,36 +8,45 @@
 #include <vector>
 
 #include "avatar.h"
-#include "bionics.h"
-#include "calendar.h"
+#include "domains/character/bionics.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "character_attire.h"
-#include "character_id.h"
-#include "character_martial_arts.h"
-#include "coordinates.h"
-#include "enums.h"
+#include "domains/character/character.h"
+#include "domains/character/character_attire.h"
+#include "domains/character/character_id.h"
+#include "domains/character/character_martial_arts.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
 #include "game.h"
-#include "inventory.h"
+#include "domains/items/inventory.h"
 #include "item.h"
-#include "item_location.h"
-#include "itype.h"
-#include "magic.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "npc.h"
-#include "pimpl.h"
-#include "player_activity.h"
+#include "domains/items/item_location.h"
+#include "domains/items/itype.h"
+#include "domains/systems/magic.h"
+#include "domains/map/map_helpers.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
+#include "domains/character/pimpl.h"
+#include "activities/player_activity.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "point.h"
-#include "profession.h"
-#include "ret_val.h"
-#include "skill.h"
-#include "stomach.h"
-#include "temp_crafting_inventory.h"
-#include "type_id.h"
-#include "value_ptr.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/systems/profession.h"
+#include "domains/systems/ret_val.h"
+#include "domains/character/skill.h"
+#include "domains/character/stomach.h"
+#include "domains/crafting/temp_crafting_inventory.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/value_ptr.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const itype_id itype_debug_backpack( "debug_backpack" );
 static const itype_id itype_debug_nutrition( "debug_nutrition" );
@@ -63,7 +71,7 @@ int get_remaining_charges( const itype_id &tool_id )
 
 bool player_has_item_of_type( const itype_id &id )
 {
-    std::vector<item *> matching_items = get_player_character().inv->items_with(
+    std::vector<item *> matching_items = get_player_character().inventory_state().inv->items_with(
     [&]( const item & i ) {
         return i.typeId() == id;
     } );
@@ -83,55 +91,62 @@ bool character_has_item_with_var_val( const Character &they, const std::string &
 void clear_character( Character &dummy, bool skip_nutrition )
 {
     map &here = get_map();
-    dummy.lua_character_state = {};
+    if( g != nullptr ) {
+        dummy.bind_world( &g->runtime() );
+    }
+    dummy.identity().lua_character_state = {};
 
     dummy.set_body();
     dummy.normalize(); // In particular this clears martial arts style
 
     // delete all worn items.
-    dummy.clear_worn();
+    ccb::domains::character::clear_worn( dummy );
     dummy.calc_encumbrance();
     dummy.invalidate_crafting_inventory();
-    dummy.inv->clear();
+    dummy.inventory_state().inv->clear();
     dummy.remove_weapon();
-    dummy.clear_mutations();
+    ccb::domains::character::clear_mutations( dummy );
     // clear_mutations() removes traits but does not rebuild bodypart topology.
     // Rebuild anatomy now so tests see baseline human limbs (e.g. feet, not talons).
     dummy.set_body();
-    dummy.tally_organic_size();
-    dummy.mutation_category_level.clear();
-    dummy.clear_bionics();
+    ccb::domains::character::tally_organic_size( dummy );
+    dummy.body_state().mutation_category_level.clear();
+    ccb::domains::character::clear_bionics( dummy );
 
     // Clear stomach and then eat a nutritious meal to normalize stomach
     // contents (needs to happen before clear_morale).
-    dummy.stomach.empty();
-    dummy.guts.empty();
-    dummy.clear_vitamins();
-    dummy.health_tally = 0;
-    dummy.set_sensitive( 100 );
-    dummy.set_sensitive_mod( 100 );
+    dummy.metabolism().stomach.empty();
+    dummy.metabolism().guts.empty();
+    ccb::domains::character::clear_vitamins( dummy );
+    dummy.metabolism().health_tally = 0;
+    ccb::domains::character::set_sensitive( dummy,  100 );
+    ccb::domains::character::set_sensitive_mod( dummy,  100 );
     dummy.update_body( calendar::turn, calendar::turn ); // sets last_updated to current turn
     if( !skip_nutrition ) {
         item food( itype_debug_nutrition, calendar::turn, 1 );
-        dummy.consume( food );
+        ccb::domains::character::consume( dummy,  food );
     }
 
-    dummy.prof = profession::generic();
-    dummy.hobbies.clear();
-    dummy._skills->clear();
-    *dummy.martial_arts_data = character_martial_arts();
+    dummy.identity().prof = profession::generic();
+    dummy.identity().hobbies.clear();
+    dummy.progression()._skills->clear();
+    for( const Skill &sk : Skill::skills ) {
+        dummy.progression()._skills->get_skill_level_object( sk.ident() );
+    }
+    *dummy.progression().martial_arts_data = character_martial_arts();
     dummy.clear_morale();
-    dummy.activity = player_activity();
-    dummy.backlog.clear();
-    dummy.clear_destination();
-    dummy.mounted_creature = nullptr;
-    dummy.mounted_creature_id = 0;
-    dummy.in_vehicle = false;
-    dummy.controlling_vehicle = false;
+    dummy.mind().activity.set_to_null();
+    dummy.mind().activity = player_activity();
+    dummy.mind().backlog.clear();
+    ccb::domains::character::clear_destination( dummy );
+    dummy.body_state().mounted_creature = nullptr;
+    dummy.body_state().mounted_creature_id = 0;
+    dummy.body_state().in_vehicle = false;
+    dummy.body_state().controlling_vehicle = false;
     // Reset age/height before stored kcal since get_healthy_kcal()
     // depends on height.
-    dummy.reset_chargen_attributes();
-    dummy.environmental_revert_effect();
+    ccb::domains::character::reset_chargen_attributes( dummy );
+    ccb::domains::character::environmental_revert_effect( dummy );
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
 
     dummy.set_pain( 0 );
@@ -140,8 +155,8 @@ void clear_character( Character &dummy, bool skip_nutrition )
     dummy.set_speed_bonus( 0 );
     dummy.set_sleep_deprivation( 0 );
     dummy.set_moves( 0 );
-    dummy.oxygen = dummy.get_oxygen_max();
-    for( const proficiency_id &prof : dummy.known_proficiencies() ) {
+    dummy.metabolism().oxygen = dummy.get_oxygen_max();
+    for( const proficiency_id &prof : ccb::domains::character::known_proficiencies( dummy ) ) {
         dummy.lose_proficiency( prof, true );
     }
     for( const proficiency_id &prof : dummy.learning_proficiencies() ) {
@@ -149,16 +164,16 @@ void clear_character( Character &dummy, bool skip_nutrition )
     }
 
     // Reset cardio_acc to baseline
-    dummy.reset_cardio_acc();
+    ccb::domains::character::reset_cardio_acc( dummy );
     // Restore all stamina and go to walk mode
     dummy.set_stamina( dummy.get_stamina_max() );
     dummy.set_movement_mode( move_mode_walk );
-    dummy.reset_activity_level();
+    ccb::domains::character::reset_activity_level( dummy );
 
     // Make sure we don't carry around weird effects.
     dummy.clear_effects();
-    dummy.set_dodges_left( dummy.get_num_dodges() );
-    dummy.set_underwater( false );
+    ccb::domains::character::set_dodges_left( dummy,  dummy.get_num_dodges() );
+    ccb::domains::character::set_underwater( dummy,  false );
 
     // Make stats nominal.
     dummy.set_str_base( 8 );
@@ -170,19 +185,20 @@ void clear_character( Character &dummy, bool skip_nutrition )
     dummy.set_int_bonus( 0 );
     dummy.set_per_bonus( 0 );
 
-    dummy.cash = 0;
+    dummy.identity().cash = 0;
 
     const tripoint_bub_ms spot( 60, 60, 0 );
     dummy.setpos( here, spot );
     dummy.clear_values();
-    dummy.magic = pimpl<known_magic>();
-    dummy.forget_all_recipes();
-    dummy.set_focus( dummy.calc_focus_equilibrium() );
+    dummy.progression().magic = pimpl<known_magic>();
+    ccb::domains::character::forget_all_recipes( dummy );
+    dummy.progression().valid_autolearn_skills->clear();
+    ccb::domains::character::set_focus( dummy,  ccb::domains::character::calc_focus_equilibrium( dummy ) );
 
     // Final stored_kcal sync after all attribute resets.
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
     // Recompute hp_max now that stats, body, and kcal are all finalized.
-    dummy.recalc_hp();
+    ccb::domains::character::recalc_hp( dummy );
 }
 
 void arm_shooter( Character &shooter, const itype_id &gun_type,
@@ -192,7 +208,7 @@ void arm_shooter( Character &shooter, const itype_id &gun_type,
     shooter.remove_weapon();
     // XL so arrows can fit.
     if( !shooter.is_wearing( itype_debug_backpack ) ) {
-        shooter.worn.wear_item( shooter, item( itype_debug_backpack ), false, false );
+        shooter.inventory_state().worn.wear_item( shooter, item( itype_debug_backpack ), false, false );
     }
 
     const itype_id &gun_id( gun_type );
@@ -202,7 +218,7 @@ void arm_shooter( Character &shooter, const itype_id &gun_type,
     // if ammo is not supplied we want the default
     if( ammo_type.is_null() ) {
         if( gun->ammo_default().is_null() ) {
-            ammo_id = item( gun->magazine_default() ).ammo_default();
+            ammo_id = item( ccb::domains::items::magazine_default( *(gun) ) ).ammo_default();
         } else {
             ammo_id = gun->ammo_default();
         }
@@ -210,21 +226,21 @@ void arm_shooter( Character &shooter, const itype_id &gun_type,
         ammo_id = ammo_type;
     }
     const ammotype &type_of_ammo = item::find_type( ammo_id )->ammo->type;
-    if( gun->magazine_integral() ) {
+    if( ccb::domains::items::magazine_integral( *(gun) ) ) {
         item_location ammo = shooter.i_add( item( ammo_id, calendar::turn,
-                                            gun->ammo_capacity( type_of_ammo ) ) );
+            ccb::domains::items::ammo_capacity( *(gun),  type_of_ammo ) ) );
         REQUIRE( gun.can_reload_with( ammo, true ) );
-        REQUIRE( shooter.can_reload( *gun, &*ammo ) );
-        gun->reload( shooter, ammo, gun->ammo_capacity( type_of_ammo ) );
+        REQUIRE( ccb::domains::character::can_reload( shooter,  *gun, &*ammo ) );
+        ccb::domains::items::reload( *(gun),  shooter, ammo, ccb::domains::items::ammo_capacity( *(gun),  type_of_ammo ) );
     } else {
-        const itype_id magazine_id = gun->magazine_default();
+        const itype_id magazine_id = ccb::domains::items::magazine_default( *(gun) );
         item_location magazine = shooter.i_add( item( magazine_id ) );
         item_location ammo = shooter.i_add( item( ammo_id, calendar::turn,
-                                            magazine->ammo_capacity( type_of_ammo ) ) );
+            ccb::domains::items::ammo_capacity( *(magazine),  type_of_ammo ) ) );
         REQUIRE( magazine.can_reload_with( ammo,  true ) );
-        REQUIRE( shooter.can_reload( *magazine, &*ammo ) );
-        magazine->reload( shooter, ammo, magazine->ammo_capacity( type_of_ammo ) );
-        gun->reload( shooter, magazine, magazine->ammo_capacity( type_of_ammo ) );
+        REQUIRE( ccb::domains::character::can_reload( shooter,  *magazine, &*ammo ) );
+        ccb::domains::items::reload( *(magazine),  shooter, ammo, ccb::domains::items::ammo_capacity( *(magazine),  type_of_ammo ) );
+        ccb::domains::items::reload( *(gun),  shooter, magazine, ccb::domains::items::ammo_capacity( *(magazine),  type_of_ammo ) );
     }
     for( const itype_id &mod : mods ) {
         gun->put_in( item( mod ), pocket_type::MOD );
@@ -237,20 +253,25 @@ void clear_avatar()
     avatar &avatar = get_avatar();
     clear_character( avatar );
     avatar.grab( object_type::NONE );
-    avatar.clear_destination();
-    avatar.clear_identified();
+    ccb::domains::character::clear_destination( avatar );
+    ccb::domains::character::clear_identified( avatar );
     avatar.clear_nutrition();
-    avatar.reset_all_missions();
-    avatar.zone_sort_viewport = {};
+    ccb::domains::character::reset_all_missions( avatar );
+    if( ccb::domains::character::zone_sort_viewport_t *vp = avatar.zone_sort_viewport_ptr() ) {
+        *vp = {};
+    }
     // Records outlive the items they claim.
     clear_reservations();
+    if( g != nullptr && avatar.getID().is_valid() ) {
+        g->bind_local_player_control();
+    }
 }
 
 void equip_shooter( npc &shooter, const std::vector<itype_id> &apparel )
 {
-    CHECK( !shooter.in_vehicle );
-    shooter.clear_worn();
-    shooter.inv->clear();
+    CHECK( !shooter.body_state().in_vehicle );
+    ccb::domains::character::clear_worn( shooter );
+    shooter.inventory_state().inv->clear();
     for( const itype_id &article : apparel ) {
         shooter.wear_item( item( article ) );
     }
@@ -260,30 +281,30 @@ void process_activity( Character &dummy, bool pass_time )
 {
     do {
         dummy.mod_moves( dummy.get_speed() );
-        while( dummy.get_moves() > 0 && dummy.activity ) {
-            dummy.activity.do_turn( dummy );
+        while( dummy.get_moves() > 0 && dummy.mind().activity ) {
+            dummy.mind().activity.do_turn( dummy );
             if( pass_time ) {
                 calendar::turn += 1_seconds;
             }
         }
-    } while( dummy.activity );
+    } while( dummy.mind().activity );
 }
 
 bool process_activity_bounded( Character &dummy, const int max_turns, const int max_dispatches )
 {
     int turns = 0;
     int dispatches = 0;
-    while( dummy.activity && turns < max_turns ) {
+    while( dummy.mind().activity && turns < max_turns ) {
         dummy.mod_moves( dummy.get_speed() );
-        while( dummy.get_moves() > 0 && dummy.activity ) {
-            dummy.activity.do_turn( dummy );
+        while( dummy.get_moves() > 0 && dummy.mind().activity ) {
+            dummy.mind().activity.do_turn( dummy );
             if( ++dispatches >= max_dispatches ) {
                 return false;
             }
         }
         ++turns;
     }
-    return !dummy.activity;
+    return !dummy.mind().activity;
 }
 
 npc &spawn_npc( const point_bub_ms &p, const std::string &npc_class )
@@ -294,14 +315,14 @@ npc &spawn_npc( const point_bub_ms &p, const std::string &npc_class )
 
     npc *guy = g->find_npc( model_id );
     REQUIRE( guy != nullptr );
-    CHECK( !guy->in_vehicle );
+    CHECK( !guy->body_state().in_vehicle );
     return *guy;
 }
 
 // Clear player traits and give them a single trait by name
 void set_single_trait( Character &dummy, const std::string &trait_name )
 {
-    dummy.clear_mutations();
+    ccb::domains::character::clear_mutations( dummy );
     dummy.toggle_trait( trait_id( trait_name ) );
     REQUIRE( dummy.has_trait( trait_id( trait_name ) ) );
 }
@@ -317,15 +338,15 @@ void give_and_activate_bionic( Character &you, bionic_id const &bioid )
 
     // get bionic's index - might not be "last added" due to "integrated" ones
     int bioindex = -1;
-    for( size_t i = 0; i < you.my_bionics->size(); i++ ) {
-        const bionic &bio = ( *you.my_bionics )[ i ];
+    for( size_t i = 0; i < you.body_state().my_bionics->size(); i++ ) {
+        const bionic &bio = ( *you.body_state().my_bionics )[ i ];
         if( bio.id == bioid ) {
             bioindex = i;
         }
     }
     REQUIRE( bioindex != -1 );
 
-    bionic &bio = you.bionic_at_index( bioindex );
+    bionic &bio = ccb::domains::character::bionic_at_index( you,  bioindex );
     REQUIRE( bio.id == bioid );
 
     // turn on if possible
@@ -336,7 +357,7 @@ void give_and_activate_bionic( Character &you, bionic_id const &bioid )
         }
         you.activate_bionic( bio );
         INFO( "bionic " + bio.id.str() + " with index " + std::to_string( bioindex ) + " is active " );
-        REQUIRE( you.has_active_bionic( bioid ) );
+        REQUIRE( ccb::domains::character::has_active_bionic( you,  bioid ) );
         if( !fuel_opts.empty() ) {
             you.remove_value( fuel_opts.front().str() );
         }
@@ -348,8 +369,8 @@ item tool_with_ammo( const itype_id &tool, const int qty )
     item tool_it( tool );
     if( !tool_it.ammo_default().is_null() ) {
         tool_it.ammo_set( tool_it.ammo_default(), qty );
-    } else if( !tool_it.magazine_default().is_null() ) {
-        item tool_it_mag( tool_it.magazine_default() );
+    } else if( !ccb::domains::items::magazine_default( tool_it ).is_null() ) {
+        item tool_it_mag( ccb::domains::items::magazine_default( tool_it ) );
         tool_it_mag.ammo_set( tool_it_mag.ammo_default(), qty );
         tool_it.put_in( tool_it_mag, pocket_type::MAGAZINE_WELL );
     }

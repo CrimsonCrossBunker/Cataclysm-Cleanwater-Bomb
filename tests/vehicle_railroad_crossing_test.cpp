@@ -1,26 +1,32 @@
-#include <point.h>
-#include <vpart_position.h>
+#include "domains/map/point.h"
+#include "domains/vehicles/vpart_position.h"
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
+#include "legacy_frontends/avatar.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "enums.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/player_session_state.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "map_scale_constants.h"
-#include "mapdata.h"
-#include "pathfinding.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/mapdata.h"
+#include "domains/map/pathfinding.h"
 #include "player_helpers.h"
-#include "sounds.h"
-#include "tileray.h"
-#include "type_id.h"
-#include "units.h"
-#include "vehicle.h"
-#include "vpart_range.h"
+#include "domains/systems/sounds.h"
+#include "domains/map/tileray.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_autopilot_planner.h"
+#include "domains/vehicles/vpart_range.h"
 
 static const furn_str_id furn_f_bookcase( "f_bookcase" );
 
@@ -100,8 +106,8 @@ TEST_CASE( "road_vehicle_drives_over_railroad_tracks", "[vehicle][collision][rai
     CHECK( veh->can_use_rails( here ) == on_rails );
     veh->velocity = speed;
     if( !on_rails ) {
-        const float traction = here.vehicle_wheel_traction( *veh );
-        CHECK( traction < here.vehicle_wheel_traction( *veh, true ) );
+        const float traction = ccb::domains::maps::vehicle_wheel_traction( here, *veh );
+        CHECK( traction < ccb::domains::maps::vehicle_wheel_traction( here, *veh, true ) );
     }
     std::vector<int> original_hp( veh->part_count() );
     std::vector<tripoint_bub_ms> original_positions( veh->part_count() );
@@ -111,7 +117,7 @@ TEST_CASE( "road_vehicle_drives_over_railroad_tracks", "[vehicle][collision][rai
     }
     sounds::reset_sounds();
     const tripoint_rel_ms displacement( speed > 0 ? 1 : -1, 0, 0 );
-    REQUIRE( here.move_vehicle( *veh, displacement, tileray( 0_degrees ) ) == veh );
+    REQUIRE( ccb::domains::maps::move_vehicle( here, *veh, displacement, tileray( 0_degrees ) ) == veh );
     CHECK( veh->velocity == speed );
     for( const vpart_reference &part : veh->get_all_parts() ) {
         CHECK( part.part().hp() == original_hp[part.part_index()] );
@@ -151,16 +157,17 @@ TEST_CASE( "autodrive_crosses_railroad_tracks", "[vehicle][autodrive][railroads]
         }
     }
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here, 0, true );
 
     avatar &driver = get_avatar();
-    driver.clear_map_memory();
-    driver.prepare_map_memory_region( omt_origin,
-                                      omt_origin + tripoint( omt_size - 1, omt_size - 1, 0 ) );
+    ccb::domains::character::clear_map_memory( driver );
+    ccb::domains::character::prepare_map_memory_region( driver, omt_origin,
+            omt_origin + tripoint( omt_size - 1, omt_size - 1, 0 ) );
     for( int offset_x = 0; offset_x < omt_size; ++offset_x ) {
         for( int offset_y = 0; offset_y < omt_size; ++offset_y ) {
             const tripoint_abs_ms position = omt_origin + tripoint( offset_x, offset_y, 0 );
-            driver.memorize_terrain( position, here.ter( here.get_bub( position ) ).id().str(), 0, 0 );
+            ccb::domains::character::memorize_terrain( driver, position,
+                    here.ter( here.get_bub( position ) ).id().str(), 0, 0 );
         }
     }
     REQUIRE( driver.is_map_memory_valid() );
@@ -175,26 +182,28 @@ TEST_CASE( "autodrive_crosses_railroad_tracks", "[vehicle][autodrive][railroads]
     veh->velocity = cautious_speed;
     veh->cruise_velocity = cautious_speed;
     veh->is_autodriving = true;
-    driver.omt_path = { current_omt + tripoint::east };
+    driver.mind().omt_path = { current_omt + tripoint::east };
     driver.set_moves( 1000 );
 
     if( obstacle == "none" ) {
         for( int step = 0; step < 3; ++step ) {
             CAPTURE( step );
             driver.set_moves( 1000 );
-            REQUIRE( veh->do_autodrive( here, driver ) == autodrive_result::ok );
+            REQUIRE( ccb::domains::vehicles::autopilot::do_autodrive( *veh, here, driver ) ==
+                     autodrive_result::ok );
             REQUIRE( veh->cruise_velocity > 0 );
-            REQUIRE( here.displace_vehicle( *veh, tripoint_rel_ms( 3, 0, 0 ) ) );
+            REQUIRE( ccb::domains::maps::displace_vehicle( here, *veh, tripoint_rel_ms( 3, 0, 0 ) ) );
             veh->skidding = false;
             REQUIRE( veh->pos_bub( here ) == start + tripoint( 3 * ( step + 1 ), 0, 0 ) );
         }
         CHECK( veh->pos_bub( here ).x() > track_x );
     } else {
-        CHECK( veh->do_autodrive( here, driver ) == autodrive_result::abort );
+        CHECK( ccb::domains::vehicles::autopilot::do_autodrive( *veh, here, driver ) ==
+               autodrive_result::abort );
         CHECK_FALSE( veh->is_autodriving );
         CHECK( veh->pos_bub( here ) == start );
     }
-    driver.omt_path.clear();
+    driver.mind().omt_path.clear();
     here.destroy_vehicle( veh );
     sounds::reset_sounds();
 }
@@ -222,14 +231,14 @@ TEST_CASE( "route_with_grab_crosses_railroad_tracks", "[pathfinding][vehicle][ra
         here.furn_set( crossing, furn_f_bookcase );
     }
     you.setpos( here, start );
-    you.clear_destination();
+    ccb::domains::character::clear_destination( you );
     vehicle *cart = here.add_vehicle( vehicle_prototype_test_shopping_cart, start + grab_direction,
                                       0_degrees, 0, veh_spawn_status::UNDAMAGED );
     REQUIRE( cart != nullptr );
     cart->set_owner( you );
     you.grab( object_type::VEHICLE, grab_direction );
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here, 0, true );
 
     const std::vector<tripoint_bub_ms> route =
         route_with_grab( here, you, pathfinding_target::adjacent( destination ) );

@@ -3,9 +3,9 @@
 #include <algorithm>
 #include <array>
 
-#include "calendar.h"
-#include "climate_seasons.h"
-#include "regional_climate.h"
+#include "domains/systems/calendar.h"
+#include "domains/worldgen/climate_seasons.h"
+#include "domains/worldgen/regional_climate.h"
 
 namespace
 {

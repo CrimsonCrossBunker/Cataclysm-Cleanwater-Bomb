@@ -4,30 +4,33 @@
 #include <utility>
 #include <vector>
 
-#include "activity_actor.h"
-#include "activity_actor_definitions.h"
+#include "activities/activity_actor.h"
+#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "enums.h"
-#include "flexbuffer_json.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "item.h"
-#include "json.h"
-#include "json_loader.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "npc.h"
-#include "npctalk.h"
-#include "player_activity.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/npc/npc.h"
+#include "domains/npc/npctalk.h"
+#include "activities/player_activity.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
-#include "units.h"
-#include "veh_interact.h"
-#include "veh_type.h"
-#include "vehicle.h"
-#include "vpart_position.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "legacy_frontends/menus/veh_interact.h"
+#include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vpart_position.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const efftype_id effect_currently_busy( "currently_busy" );
 
@@ -66,12 +69,12 @@ struct installation_service_fixture {
         target = here.add_vehicle( vehicle_prototype_none, tripoint_bub_ms( 64, 60, 0 ),
                                    0_degrees, 0, veh_spawn_status::UNDAMAGED );
         REQUIRE( target != nullptr );
-        REQUIRE( target->install_part( here, point_rel_ms::zero, vpart_frame ) >= 0 );
-        REQUIRE( target->install_part( here, point_rel_ms::east, vpart_frame ) >= 0 );
-        REQUIRE( target->install_part( here, point_rel_ms( 2, 0 ), vpart_frame ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, vpart_frame ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::east, vpart_frame ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms( 2, 0 ), vpart_frame ) >= 0 );
         target->set_owner( player );
         target->set_value( "vehicle_part_repair_target", "yes" );
-        here.add_vehicle_to_cache( target );
+        ccb::domains::maps::add_vehicle_to_cache( here,  target );
         selected_mounts = veh_interact::service_installation_mounts( here, *target,
                           point_rel_ms::zero, point_rel_ms( 2, 0 ), vpart_horn_bicycle.obj() );
         const std::vector<point_rel_ms> expected_mounts = {
@@ -138,14 +141,14 @@ TEST_CASE( "vehicle_installation_service_preserves_the_selected_deck",
     }
     for( vehicle_part_install_service_entry &entry : entries ) {
         entry.mount_level = 1;
-        REQUIRE( f.target->install_part( f.here, tripoint_rel_ms( entry.mount, 1 ),
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(f.target),  f.here, tripoint_rel_ms( entry.mount, 1 ),
                                          vpart_frame ) >= 0 );
-        REQUIRE( f.target->install_part( f.here, entry.mount, vpart_horn_bicycle ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(f.target),  f.here, entry.mount, vpart_horn_bicycle ) >= 0 );
         const std::vector<point_rel_ms> expected{ entry.mount };
         CHECK( veh_interact::service_installation_mounts( f.here, *f.target, entry.mount,
                 entry.mount, vpart_horn_bicycle.obj(), 1 ) == expected );
     }
-    f.here.add_vehicle_to_cache( f.target );
+    ccb::domains::maps::add_vehicle_to_cache( f.here,  f.target );
     REQUIRE( vehicle_part_install_service_activity_actor::can_install_order(
                  f.here, *f.target, vpart_horn_bicycle, entries ) );
     const int original_count = f.target->part_count();
@@ -173,7 +176,7 @@ TEST_CASE( "vehicle_installation_service_checks_obstructions_on_the_selected_dec
     std::vector<vehicle_part_install_service_entry> entries = f.entries();
     for( vehicle_part_install_service_entry &entry : entries ) {
         entry.mount_level = 1;
-        REQUIRE( f.target->install_part( f.here, tripoint_rel_ms( entry.mount, 1 ),
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(f.target),  f.here, tripoint_rel_ms( entry.mount, 1 ),
                                          vpart_frame ) >= 0 );
     }
     SECTION( "single_part" ) {
@@ -181,13 +184,13 @@ TEST_CASE( "vehicle_installation_service_checks_obstructions_on_the_selected_dec
     }
     SECTION( "batch" ) {
     }
-    f.here.add_vehicle_to_cache( f.target );
+    ccb::domains::maps::add_vehicle_to_cache( f.here,  f.target );
     const point_rel_ms mount = entries.front().mount;
-    f.here.ter_set( f.target->mount_to_tripoint( &f.here, tripoint_rel_ms( mount, 0 ) ),
+    f.here.ter_set( ccb::domains::vehicles::topology::mount_to_tripoint( *(f.target),  &f.here, tripoint_rel_ms( mount, 0 ) ),
                     ter_t_wall );
     CHECK( vehicle_part_install_service_activity_actor::can_install_order(
                f.here, *f.target, vpart_horn_bicycle, entries ) );
-    f.here.ter_set( f.target->mount_to_tripoint( &f.here, tripoint_rel_ms( mount, 1 ) ),
+    f.here.ter_set( ccb::domains::vehicles::topology::mount_to_tripoint( *(f.target),  &f.here, tripoint_rel_ms( mount, 1 ) ),
                     ter_t_wall );
     CHECK_FALSE( vehicle_part_install_service_activity_actor::can_install_order(
                      f.here, *f.target, vpart_horn_bicycle, entries ) );

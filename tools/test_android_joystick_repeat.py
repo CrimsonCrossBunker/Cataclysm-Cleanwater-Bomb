@@ -3,8 +3,9 @@
 
 This checks scheduling and input ownership without an Android device. The SDL
 queue and normal dispatcher are simulated; this is not a full SDL/game test.
-Set CCB_SDLTILES_SOURCE to compare against an older src/sdltiles.cpp.
+Set CCB_SDLTILES_SOURCE to compare against an older sdltiles.cpp.
 """
+
 import os
 from pathlib import Path
 import subprocess
@@ -12,7 +13,11 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = Path(os.environ.get("CCB_SDLTILES_SOURCE", ROOT / "src/sdltiles.cpp"))
+SOURCE = Path(
+    os.environ.get(
+        "CCB_SDLTILES_SOURCE", ROOT / "src/legacy_frontends/sdltiles.cpp"
+    )
+)
 
 
 def braced_block(source, start):
@@ -30,23 +35,38 @@ class JoystickRepeatTest(unittest.TestCase):
     def setUpClass(cls):
         source = SOURCE.read_text()
         function = braced_block(
-            source, source.index("static void CheckMessages()"))
+            source, source.index("static void CheckMessages()")
+        )
         start = function.index("// Handle repeating inputs from touch + holds")
         block = braced_block(function, function.index("if(", start))
         # Preserve production ordering relative to the normal SDL dispatcher.
         dispatcher = function.index(
             "while( SDL_PollEvent( &ev ) )",
-            function.index("using cata::options::mouse"))
-        body = ("dispatch();\n" + block if start > dispatcher
-                else "if(!needupdate) {" + block + "}\ndispatch();")
+            function.index("using cata::options::mouse"),
+        )
+        body = (
+            "dispatch();\n" + block
+            if start > dispatcher
+            else "if(!needupdate) {" + block + "}\ndispatch();"
+        )
         cls.temp = tempfile.TemporaryDirectory()
         root = Path(cls.temp.name)
         cpp = root / "probe.cpp"
         cpp.write_text(FIXTURE.replace("// PRODUCTION_REPEAT", body))
         cls.binary = root / "probe"
         subprocess.run(
-            [os.environ.get("CXX", "c++"), "-std=c++17", "-Wall", "-Wextra",
-             str(cpp), "-o", str(cls.binary)], check=True, capture_output=True)
+            [
+                os.environ.get("CXX", "c++"),
+                "-std=c++17",
+                "-Wall",
+                "-Wextra",
+                str(cpp),
+                "-o",
+                str(cls.binary),
+            ],
+            check=True,
+            capture_output=True,
+        )
 
     @classmethod
     def tearDownClass(cls):
@@ -54,7 +74,8 @@ class JoystickRepeatTest(unittest.TestCase):
 
     def check_case(self, case):
         result = subprocess.run(
-            [str(self.binary), case], capture_output=True, text=True)
+            [str(self.binary), case], capture_output=True, text=True
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_turn_left(self):
@@ -88,7 +109,7 @@ class JoystickRepeatTest(unittest.TestCase):
         self.check_case("redraw")
 
 
-FIXTURE = r'''#include <algorithm>
+FIXTURE = r"""#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstdint>
@@ -195,7 +216,7 @@ int main(int argc, char **argv) {
     if(scenario == "early" || scenario == "redraw") assert(repeats == 0);
     assert(events.empty());
 }
-'''
+"""
 
 if __name__ == "__main__":
     unittest.main()

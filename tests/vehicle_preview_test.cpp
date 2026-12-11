@@ -2,9 +2,9 @@
 #include <utility>
 
 #include "cata_catch.h"
-#include "cata_tiles.h"
-#include "coordinates.h"
-#include "point.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/point.h"
 
 TEST_CASE( "vehicle_preview_selection_covers_both_corners", "[tiles][vehicle_preview]" )
 {

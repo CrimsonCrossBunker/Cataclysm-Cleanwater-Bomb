@@ -16,7 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 class CraftingShortcutContextTest(unittest.TestCase):
     def test_refresh_preserves_crafting_shortcuts_and_cancel_binding(self):
         source = Path(os.environ.get(
-            "CCB_CRAFTING_SOURCE", ROOT / "src/crafting_gui.cpp")).read_text()
+            "CCB_CRAFTING_SOURCE",
+            ROOT / "src/legacy_frontends/crafting_gui.cpp")).read_text()
         start = source.index("        static_popup popup;", source.index(
             "void crafting_ui_impl::recalculate_recipes()"))
         end = source.index("        std::function<void", start)

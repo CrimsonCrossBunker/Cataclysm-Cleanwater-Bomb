@@ -5,32 +5,36 @@
 #include <sstream>
 
 #include "avatar.h"
-#include "avatar_action.h"
-#include "calendar.h"
-#include "rng.h"
-#include "activity_actor_definitions.h"
-#include "cata_scope_helpers.h"
-#include "character_id.h"
-#include "creature_tracker.h"
-#include "display.h"
+#include "domains/character/avatar_action.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/rng.h"
+#include "activities/activity_actor_definitions.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_id.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/systems/display.h"
 #include "game.h"
-#include "json.h"
-#include "json_loader.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "mapbuffer.h"
-#include "monster.h"
-#include "mp_client_conn.h"
-#include "mp_gamestate.h"
-#include "mp_world_session.h"
-#include "npc.h"
-#include "overmapbuffer.h"
-#include "player_activity.h"
-#include "mtype.h"
+#include "domains/game/sim_world.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/mapbuffer.h"
+#include "domains/creatures/monster.h"
+#include "session/multiplayer/mp_client_conn.h"
+#include "session/multiplayer/mp_gamestate.h"
+#include "session/multiplayer/mp_world_session.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/overmapbuffer.h"
+#include "activities/player_activity.h"
+#include "domains/creatures/mtype.h"
 #include "player_helpers.h"
-#include "submap.h"
-#include "widget.h"
-#include "worldfactory.h"
+#include "domains/map/submap.h"
+#include "domains/systems/widget.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/game/worldfactory.h"
+#include "domains/character/player_session_state.h"
+#include "domains/map/map_vision_ops.h"
 
 namespace
 {
@@ -76,7 +80,7 @@ TEST_CASE( "compass_drops_retired_npcs_before_the_next_visibility_update",
 {
     clear_avatar();
     clear_map_without_vision();
-    auto &visible = get_avatar().get_mon_visible();
+    auto &visible = ccb::domains::character::get_mon_visible( get_avatar() );
     const restore_on_out_of_scope restore_visible( visible );
     auto &east = visible.unique_types[static_cast<int>( cardinal_direction::EAST )];
     east.clear();
@@ -116,7 +120,7 @@ TEST_CASE( "mp_client_pins_authority_world_independently_of_local_world",
     const on_out_of_scope cleanup( [&]() {
         session.reset();
     } );
-    const world_id local = world_generator->active_world->identity();
+    const world_id local = world_generator->current_world->identity();
     const std::string remote_id( 32, local.str() == std::string( 32, '1' ) ? '2' : '1' );
     cata_mp::set_client_mode( true );
     cata_mp::mp_store_pending_welcome( "{\"type\":\"welcome\",\"world_id\":\"" + remote_id + "\"}" );
@@ -131,7 +135,7 @@ TEST_CASE( "mp_client_pins_authority_world_independently_of_local_world",
     CHECK( session.admission.pending_welcome == pending );
     CHECK( session.admission.host_world.str() == remote_id );
     CHECK( g->get_seed() == seed );
-    CHECK( world_generator->active_world->identity() == local );
+    CHECK( world_generator->current_world->identity() == local );
     session.reset();
     CHECK_FALSE( session.admission.host_world.valid() );
 }
@@ -141,14 +145,14 @@ TEST_CASE( "mp_client_exits_replica_without_switching_to_solo",
 {
     auto &session = g->multiplayer_session();
     session.reset();
-    const restore_on_out_of_scope restore_quit( g->uquit );
+    const restore_on_out_of_scope restore_quit( g->sim_world().uquit );
     avatar &guest = get_avatar();
     const int previous_moves = guest.get_moves();
     const on_out_of_scope cleanup( [&]() {
         session.reset();
         guest.set_moves( previous_moves );
     } );
-    g->uquit = QUIT_NO;
+    g->sim_world().uquit = QUIT_NO;
     guest.set_moves( 100 );
     cata_mp::set_client_mode( true );
     const std::string packet = GENERATE(
@@ -158,7 +162,7 @@ TEST_CASE( "mp_client_exits_replica_without_switching_to_solo",
     REQUIRE( cata_mp::client_apply_message( packet ) );
     CHECK( cata_mp::is_client_mode() );
     CHECK( guest.get_moves() == 0 );
-    CHECK( g->uquit == QUIT_NOSAVED );
+    CHECK( g->sim_world().uquit == QUIT_NOSAVED );
     CHECK_FALSE( session.client_turn.exit_reason.empty() );
     CHECK_FALSE( cata_mp::client_apply_message( packet ) );
 }
@@ -174,8 +178,8 @@ TEST_CASE( "mp_client_applies_terrain_after_following_a_distant_authoritative_po
         session.reset();
         clear_overmaps();
     } );
-    const restore_on_out_of_scope restore_quit( g->uquit );
-    g->uquit = QUIT_NO;
+    const restore_on_out_of_scope restore_quit( g->sim_world().uquit );
+    g->sim_world().uquit = QUIT_NO;
     cata_mp::set_client_mode( true );
     map &here = get_map();
     const tripoint_bub_ms local( HALF_MAPSIZE_X, HALF_MAPSIZE_Y, 0 );
@@ -224,9 +228,9 @@ TEST_CASE( "mp_client_new_admission_does_not_import_retained_monster_ids",
     cata_mp::mp_store_pending_welcome(
         R"({"type":"welcome","world_id":"11111111111111111111111111111111"})" );
     session.host_observation.mp_remote_pos = get_avatar().pos_abs();
-    auto first = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ),
+    auto first = make_shared_fast<monster>( get_map(), mtype_id( "mon_test_zombie" ),
                                             tripoint_bub_ms( 62, 60, 0 ) );
-    auto second = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ),
+    auto second = make_shared_fast<monster>( get_map(), mtype_id( "mon_test_zombie" ),
                   tripoint_bub_ms( 66, 60, 0 ) );
     REQUIRE( get_creature_tracker().add( first ) );
     REQUIRE( get_creature_tracker().add( second ) );
@@ -273,7 +277,7 @@ TEST_CASE( "mp_monster_replica_uses_host_hp_and_despawns_without_death_effects",
     cata_mp::mp_store_pending_welcome(
         R"({"type":"welcome","world_id":"11111111111111111111111111111111"})" );
     session.host_observation.mp_remote_pos = get_avatar().pos_abs();
-    auto original = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ),
+    auto original = make_shared_fast<monster>( get_map(), mtype_id( "mon_test_zombie" ),
                     tripoint_bub_ms( 62, 60, 0 ) );
     REQUIRE( get_creature_tracker().add( original ) );
     REQUIRE( cata_mp::client_apply_message( state_message( {{ 17, original.get(), 70 }} ) ) );
@@ -321,7 +325,7 @@ TEST_CASE( "mp_client_duplicate_wire_ids_do_not_rebind_another_monster",
     cata_mp::mp_store_pending_welcome(
         R"({"type":"welcome","world_id":"11111111111111111111111111111111"})" );
     session.host_observation.mp_remote_pos = get_avatar().pos_abs();
-    auto original = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ),
+    auto original = make_shared_fast<monster>( get_map(), mtype_id( "mon_test_zombie" ),
                     tripoint_bub_ms( 62, 60, 0 ) );
     REQUIRE( get_creature_tracker().add( original ) );
     REQUIRE( cata_mp::client_apply_message( state_message( {{ 17, original.get(), 70 }} ) ) );
@@ -360,7 +364,7 @@ TEST_CASE( "client_turn_packets_do_not_execute_activities_or_replay_a_grant",
         return text.str();
     };
     REQUIRE( cata_mp::client_apply_message( packet( 1000, 41, 100 ) ) );
-    CHECK( actor.activity.moves_left == 10000 );
+    CHECK( actor.mind().activity.moves_left == 10000 );
     CHECK( actor.get_moves() == 100 );
     CHECK_FALSE( cata_mp::should_advance_calendar() );
     CHECK( cata_mp::client_begin_simulation_turn() );
@@ -383,7 +387,7 @@ TEST_CASE( "client_turn_packets_do_not_execute_activities_or_replay_a_grant",
     REQUIRE( cata_mp::client_apply_message( packet( 1002, 42, -50 ) ) );
     CHECK( cata_mp::client_begin_simulation_turn() );
     CHECK( actor.get_moves() == -50 );
-    CHECK( actor.activity.moves_left == 10000 );
+    CHECK( actor.mind().activity.moves_left == 10000 );
 }
 
 TEST_CASE( "client_autoattack_submits_intent_without_local_damage_or_rng", "[multiplayer][melee]" )
@@ -403,13 +407,13 @@ TEST_CASE( "client_autoattack_submits_intent_without_local_damage_or_rng", "[mul
     cata_mp::set_client_mode( true );
     avatar &actor = get_avatar();
     actor.setpos( get_map(), tripoint_bub_ms( 60, 60, 0 ) );
-    monster source( mtype_id( "mon_test_zombie" ), tripoint_bub_ms( 61, 60, 0 ) );
+    monster source( get_map(), mtype_id( "mon_test_zombie" ), tripoint_bub_ms( 61, 60, 0 ) );
     REQUIRE( cata_mp::client_apply_message( state_message( { { 81, &source, 100 } } ) ) );
     monster *target = session.replication.client.monsters.find( 81 );
     REQUIRE( target );
     session.client_turn.client_last_grant_seq = 41;
     actor.set_moves( 100 );
-    get_map().build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( get_map(),  0 );
     const int stamina = actor.get_stamina();
     const auto rng = rng_get_engine();
     avatar_action::autoattack( actor, get_map() );

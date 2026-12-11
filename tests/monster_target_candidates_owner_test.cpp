@@ -1,7 +1,7 @@
-#include <coordinates.h>
-#include <memory_fast.h>
-#include <point.h>
-#include <type_id.h>
+#include "domains/systems/coordinates.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
@@ -11,15 +11,16 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
+#include "legacy_frontends/avatar.h"
 #include "cata_catch.h"
-#include "creature_tracker.h"
-#include "line.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/map/line.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "monster.h"
-#include "mtype.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/mtype.h"
 #include "player_helpers.h"
 
 TEST_CASE( "monster_candidate_owner_tracks_move_swap_remove_and_add",

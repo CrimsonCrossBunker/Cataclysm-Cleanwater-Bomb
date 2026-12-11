@@ -3,23 +3,25 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "creature.h"
-#include "creature_tracker.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/character/player_session_state.h"
 #include "game.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "map_scale_constants.h"
+#include "domains/map/map_scale_constants.h"
 #include "mapgen_helpers.h"
-#include "npc.h"
-#include "overmapbuffer.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/overmapbuffer.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "safe_reference.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "domains/systems/safe_reference.h"
+#include "domains/systems/type_id.h"
 
 static const string_id<npc_template> npc_template_test_npc_trader( "test_npc_trader" );
 static const string_id<npc_template> npc_template_thug( "thug" );
@@ -60,7 +62,8 @@ void remove_npc_and_check( map &m, tripoint_bub_ms const &loc, update_mapgen_id 
     manual_mapgen( omt, manual_update_mapgen, id );
     check_creature( loc, nid, false );
 
-    for( const auto &visible_npcs : get_avatar().get_mon_visible().unique_types ) {
+    for( const auto &visible_npcs :
+         ccb::domains::character::get_mon_visible( get_avatar() ).unique_types ) {
         for( const safe_reference<Creature> &entry : visible_npcs ) {
             REQUIRE( entry );
             const npc *visible = entry->as_npc();

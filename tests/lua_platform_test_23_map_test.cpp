@@ -1,17 +1,19 @@
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_vision_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-#include <avatar.h>
-#include <calendar.h>
-#include <cata_scope_helpers.h>
-#include "debug.h"
-#include <character_id.h>
-#include <coordinates.h>
-#include <creature_tracker.h>
-#include <field_type.h>
+#include "legacy_frontends/avatar.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/debug.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/map/field_type.h"
 #include <item.h>
-#include <monster_uid.h>
-#include <talker.h>
-#include <vehicle.h>
-#include <vpart_position.h>
+#include "domains/creatures/monster_uid.h"
+#include "domains/dialogue/talker.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vpart_position.h"
 
 #include "lua_platform_test_map_support.h"
 
@@ -21,23 +23,23 @@ using cata::lua_platform::test::platform_vehicle_relocation_fixture;
 extern "C" {
 #include <lua.h>
 }
-#include <lua_platform_bindings_coords.h>
-#include <lua_platform_bindings_values.h>
-#include <lua_platform_handle.h>
-#include <lua_platform_items.h>
-#include <lua_platform_trade.h>
-#include <lua_platform_world.h>
-#include <map.h>
-#include <map_scale_constants.h>
-#include <memory_fast.h>
-#include <monster.h>
-#include <npc.h>
-#include <point.h>
-#include <rng.h>
-#include <talker_npc.h>
-#include <trap.h>
-#include <type_id.h>
-#include <viewer.h>
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_items.h"
+#include "scripting/lua_platform/lua_platform_trade.h"
+#include "scripting/lua_platform/lua_platform_world.h"
+#include "domains/map/map.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/creatures/monster.h"
+#include "domains/npc/npc.h"
+#include "domains/map/point.h"
+#include "domains/systems/rng.h"
+#include "domains/dialogue/talker_npc.h"
+#include "domains/map/trap.h"
+#include "domains/systems/type_id.h"
+#include "domains/game/viewer.h"
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -52,8 +54,10 @@ extern "C" {
 #include <vector>
 
 #include "cata_catch.h"
-#include "lua_platform_creatures.h"
-#include "lua_platform_sol.h"
+#include "game.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_creatures.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 #include "lua_platform_test_support.h"
 
 static const itype_id itype_knife_combat( "knife_combat" );
@@ -129,7 +133,7 @@ TEST_CASE( "lua_platform_player_can_see_uses_active_player_view",
     avatar &player = get_avatar();
     const tripoint_bub_ms target_position = player.pos_bub() + tripoint::east;
     const shared_ptr_fast<monster> target = make_shared_fast<monster>(
-            mon_zombie, target_position );
+            fixture.get_map(), mon_zombie, target_position );
     REQUIRE( target );
     target->set_hp( 1 );
     REQUIRE( get_creature_tracker().add( target ) );
@@ -206,7 +210,7 @@ TEST_CASE( "lua_platform_character_vehicle_condition_uses_map_occupancy",
 
     avatar &player = get_avatar();
     player.setpos( fixture.get_map(), fixture.source_local );
-    player.in_vehicle = false;
+    player.body_state().in_vehicle = false;
     fixture.lua.open_libraries( sol::lib::base );
     fixture.lua["services"] = fixture.services;
 
@@ -217,13 +221,13 @@ TEST_CASE( "lua_platform_character_vehicle_condition_uses_map_occupancy",
     REQUIRE( on_vehicle.valid() );
     const sol::table on_vehicle_result = on_vehicle.get<sol::table>();
     REQUIRE( on_vehicle_result["ok"].get<bool>() );
-    CHECK_FALSE( player.in_vehicle );
+    CHECK_FALSE( player.body_state().in_vehicle );
     CHECK( get_map().veh_at( player.pos_bub() ).has_value() );
     CHECK( on_vehicle_result["value"].get<bool>() ==
            get_map().veh_at( player.pos_bub() ).has_value() );
 
     player.setpos( fixture.get_map(), fixture.target_local );
-    player.in_vehicle = true;
+    player.body_state().in_vehicle = true;
     const sol::protected_function_result off_vehicle = fixture.lua.safe_script(
                 "local player = services.characters.avatar(); "
                 "return services.characters.is_in_vehicle(player)",
@@ -231,7 +235,7 @@ TEST_CASE( "lua_platform_character_vehicle_condition_uses_map_occupancy",
     REQUIRE( off_vehicle.valid() );
     const sol::table off_vehicle_result = off_vehicle.get<sol::table>();
     REQUIRE( off_vehicle_result["ok"].get<bool>() );
-    CHECK( player.in_vehicle );
+    CHECK( player.body_state().in_vehicle );
     CHECK_FALSE( get_map().veh_at( player.pos_bub() ).has_value() );
     CHECK_FALSE( off_vehicle_result["value"].get<bool>() );
 
@@ -301,8 +305,11 @@ TEST_CASE( "lua_platform_character_snapshot_matches_npc_movement_conditions",
     fixture.services, current_runtime, current_world, []() {}, []() {} );
 
     npc beta;
+    if( g != nullptr ) {
+        beta.bind_world( &g->runtime() );
+    }
     beta.normalize();
-    beta.setID( character_id( 7334 ), true );
+    ccb::domains::character::setID( beta,  character_id( 7334 ), true );
     beta.spawn_at_precise( fixture.get_map().get_abs( fixture.source_local ) );
     beta.set_attitude( NPCATT_FOLLOW );
     const talker_npc_const native_beta( &beta );
@@ -385,7 +392,7 @@ TEST_CASE( "lua_platform_nil_query_selector_preserves_explicit_options",
              1, 2, 4
          } ) {
         const shared_ptr_fast<monster> entry = make_shared_fast<monster>(
-                mon_zombie, fixture.local + tripoint( offset, 0, 0 ) );
+                fixture.get_map(), mon_zombie, fixture.local + tripoint( offset, 0, 0 ) );
         entry->friendly = offset == 2 ? 0 : -1;
         REQUIRE( get_creature_tracker().add( entry ) );
     }
@@ -764,7 +771,7 @@ TEST_CASE( "lua_platform_map_trap_set_matches_native_same_id_and_builtin_semanti
     here.ter_set( local, ter_t_floor.id() );
     REQUIRE( here.ter( local ) == ter_t_floor.id() );
     here.trap_set( local, tr_beartrap.id() );
-    here.memory_cache_dec_set_dirty( local, false );
+    ccb::domains::maps::memory_cache_dec_set_dirty( here,  local, false );
 
     const sol::table map_api = fixture.map_api();
     const sol::protected_function_result tile_result = map_api["tile"](
@@ -794,7 +801,7 @@ TEST_CASE( "lua_platform_map_trap_set_matches_native_same_id_and_builtin_semanti
     CHECK( here.tr_at( local ).id.id() == tr_beartrap.id() );
     // Native map::trap_set marks decoration memory dirty even when asked to
     // reapply the trap already at this position.
-    CHECK( here.memory_cache_dec_is_dirty( local ) );
+    CHECK( ccb::domains::maps::memory_cache_dec_is_dirty( here,  local ) );
     CHECK( cata::lua_platform::map_mutation_epoch() == epoch_before + 1 );
 
     const sol::protected_function_result stale = trap_set(

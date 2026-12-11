@@ -1,39 +1,24 @@
 #if defined(TILES)
 #include "cata_catch.h"
-
-#include <functional>
-#include <memory>
-#include <optional>
-#include <random>
-#include <sstream>
-#include <string>
-#include <utility>
-#include <vector>
-
 #include "avatar.h"
-#include "calendar.h"
-#include "cata_scope_helpers.h"
-#include "character.h"
-#include "coordinates.h"
-#include "creature.h"
-#include "creature_render_view.h"
-#include "magic_enchantment.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/character/character.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/creatures/creature.h"
+#include "domains/creatures/creature_render_view.h"
+#include "domains/character/effect.h"
+#include "domains/creatures/monster.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/creatures/mtype.h"
+#include "domains/map/map.h"
+#include "domains/systems/magic_enchantment.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_vision_ops.h"
 #include "map_helpers_tests.h"
-#include "monster.h"
-#include "mtype.h"
-#include "pimpl.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "rng.h"
-#include "type_id.h"
-
-struct const_dialogue;
-
-static const efftype_id effect_ridden( "ridden" );
-static const efftype_id effect_stunned( "stunned" );
-static const mtype_id mon_zombie( "mon_zombie" );
+#include "domains/systems/rng.h"
+#include "domains/systems/type_id.h"
 
 TEST_CASE( "character_render_view_owns_appearance_after_character_changes",
            "[tiles][semantic_view]" )
@@ -42,10 +27,9 @@ TEST_CASE( "character_render_view_owns_appearance_after_character_changes",
     clear_character( ch );
     ch.set_gender( false, false );
     ch.facing = FacingDirection::LEFT;
-    ch.add_effect( effect_stunned, 1_minutes );
+    ch.add_effect( efftype_id( "stunned" ), 1_minutes );
     const auto expected = ch.get_overlay_ids();
-    std::ostringstream engine_before;
-    engine_before << rng_get_engine();
+    const auto engine = rng_get_engine();
     const entity_render_view view = capture_character_render_view( ch, FacingDirection::NONE );
     CHECK( view.body == "player_female" );
     CHECK( view.category == "none" );
@@ -53,9 +37,7 @@ TEST_CASE( "character_render_view_owns_appearance_after_character_changes",
     CHECK_FALSE( view.male );
     CHECK_FALSE( view.stack_overlays );
     CHECK( view.overlays == expected );
-    std::ostringstream engine_after;
-    engine_after << rng_get_engine();
-    CHECK( engine_after.str() == engine_before.str() );
+    CHECK( rng_get_engine() == engine );
     clear_character( ch );
     ch.set_gender( true, false );
     ch.facing = FacingDirection::RIGHT;
@@ -68,22 +50,20 @@ TEST_CASE( "monster_overlay_view_survives_actor_destruction_without_rng", "[tile
 {
     entity_render_view view;
     std::vector<std::pair<std::string, std::string>> expected;
-    std::ostringstream engine_before;
+    auto engine = rng_get_engine();
     {
-        monster mon( mon_zombie );
+        monster mon( mtype_id( "mon_zombie" ) );
         mon.facing = FacingDirection::RIGHT;
-        mon.add_effect( effect_stunned, 1_minutes );
+        mon.add_effect( efftype_id( "stunned" ), 1_minutes );
         expected = mon.get_overlay_ids();
-        engine_before << rng_get_engine();
+        engine = rng_get_engine();
         view = capture_monster_overlay_view( mon );
     }
     CHECK( view.rotation == 0 );
     CHECK( view.male );
     CHECK( view.stack_overlays );
     CHECK( view.overlays == expected );
-    std::ostringstream engine_after;
-    engine_after << rng_get_engine();
-    CHECK( engine_after.str() == engine_before.str() );
+    CHECK( rng_get_engine() == engine );
 }
 TEST_CASE( "creature_view_freezes_visibility_mount_and_copied_appearance",
            "[tiles][semantic_view]" )
@@ -98,11 +78,11 @@ TEST_CASE( "creature_view_freezes_visibility_mount_and_copied_appearance",
     monster &mon = spawn_test_monster( "mon_zombie", { 52, 50, 0 } );
     mon.facing = FacingDirection::LEFT;
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here, 0, true );
     here.invalidate_visibility_cache();
     here.update_visibility_cache( 0 );
-    here.build_map_cache( 0, true );
-    you.recalc_sight_limits();
+    ccb::domains::maps::build_map_cache( here, 0, true );
+    ccb::domains::character::recalc_sight_limits( you );
     REQUIRE( you.sees( here, mon ) );
     SECTION( "normal body and overlays survive actor changes" ) {
         const auto view = capture_creature_render_view( here, you, &mon, mon.pos_bub(), false );
@@ -112,7 +92,7 @@ TEST_CASE( "creature_view_freezes_visibility_mount_and_copied_appearance",
         REQUIRE( view->monster_overlays );
         const auto expected = mon.get_overlay_ids();
         mon.facing = FacingDirection::RIGHT;
-        mon.add_effect( effect_stunned, 1_minutes );
+        mon.add_effect( efftype_id( "stunned" ), 1_minutes );
         CHECK( view->rotation == -1 );
         CHECK( view->monster_overlays->overlays == expected );
     }
@@ -120,7 +100,7 @@ TEST_CASE( "creature_view_freezes_visibility_mount_and_copied_appearance",
         CHECK_FALSE( capture_creature_render_view( here, you, &mon, mon.pos_bub(), true ) );
     }
     SECTION( "ridden creature captures its passenger first" ) {
-        mon.add_effect( effect_ridden, 1_minutes );
+        mon.add_effect( efftype_id( "ridden" ), 1_minutes );
         mon.mounted_player = &you;
         const auto view = capture_creature_render_view( here, you, &mon, mon.pos_bub(), false );
         REQUIRE( view );
@@ -175,11 +155,11 @@ TEST_CASE( "creature_view_keeps_special_vision_conditions_lazy", "[tiles][semant
     you.setpos( here, { 50, 50, 0 } );
     monster &mon = spawn_test_monster( "mon_zombie", { 52, 50, 0 } );
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here, 0, true );
     here.invalidate_visibility_cache();
     here.update_visibility_cache( 0 );
-    here.build_map_cache( 0, true );
-    you.recalc_sight_limits();
+    ccb::domains::maps::build_map_cache( here, 0, true );
+    ccb::domains::character::recalc_sight_limits( you );
     REQUIRE_FALSE( get_avatar().cant_see( mon.pos_bub() ) );
     int conditions = 0;
     int descriptions = 0;

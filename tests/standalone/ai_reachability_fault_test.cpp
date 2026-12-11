@@ -8,9 +8,9 @@
 #include <memory>
 #include <new>
 
-#include "ai_reachability.h"
-#include "compute_budget.h"
-#include "thread_pool.h"
+#include "domains/creatures/ai_reachability.h"
+#include "core/compute_budget.h"
+#include "session/thread_pool.h"
 
 namespace
 {

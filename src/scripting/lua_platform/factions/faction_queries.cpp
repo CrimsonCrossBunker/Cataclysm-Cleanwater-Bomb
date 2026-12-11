@@ -1,0 +1,603 @@
+#if CATA_ENABLE_LUA_PLATFORM
+
+#include "scripting/lua_platform/lua_platform_factions.h"
+
+#include "domains/systems/calendar.h"
+#include "domains/character/character_id.h"
+#include "domains/character/pimpl.h"
+#include "domains/character/stomach.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/type_id.h"
+#include <algorithm>
+#include <bitset>
+#include <cctype>
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
+#include <limits>
+#include <map>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "domains/npc/faction.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "sim/world/world_runtime.h"
+
+#include "scripting/lua_platform/factions/factions_internal.h"
+
+namespace cata::lua_platform::factions_detail
+{
+namespace
+{
+struct faction_options {
+    int offset = 0;
+    int limit = default_faction_limit;
+    std::string query;
+};
+
+std::string lowercase_ascii( std::string value )
+{
+    std::transform( value.begin(), value.end(), value.begin(),
+    []( const unsigned char ch ) {
+        return static_cast<char>( std::tolower( ch ) );
+    } );
+    return value;
+}
+
+faction_options read_faction_options(
+    const sol::optional<sol::table> &requested )
+{
+    faction_options result;
+    if( requested ) {
+        result.offset = requested->get_or(
+                            "offset", result.offset );
+        result.limit = requested->get_or(
+                           "limit", result.limit );
+        result.query = requested->get_or(
+                           "query", result.query );
+    }
+    if( result.offset < 0 ||
+        result.offset > maximum_faction_offset ) {
+        throw std::invalid_argument(
+            "services.factions.list offset must be within 0..1000000" );
+    }
+    if( result.limit < 0 ) {
+        throw std::invalid_argument(
+            "services.factions.list limit cannot be negative" );
+    }
+    result.limit = std::min(
+                       result.limit, maximum_faction_limit );
+    if( result.query.size() > maximum_query_bytes ) {
+        throw std::invalid_argument(
+            "services.factions.list query exceeds 128 bytes" );
+    }
+    return result;
+}
+
+std::string steal_policy( const faction &entry )
+{
+    if( !entry.steal_persist ) {
+        return "ask";
+    }
+    return *entry.steal_persist ? "always" : "never";
+}
+
+std::vector<const faction *> matching_factions(
+    const ccb::sim::WorldRuntime *world,
+    const std::string &requested_query )
+{
+    std::vector<const faction *> result;
+    if( world == nullptr || world->factions() == nullptr ) {
+        return result;
+    }
+    const std::string query =
+        lowercase_ascii( requested_query );
+    for( const auto &pair :
+         world->factions()->all() ) {
+        const faction &entry = pair.second;
+        if( query.empty() ||
+            lowercase_ascii(
+                entry.id.str() ).find( query ) !=
+            std::string::npos ||
+            lowercase_ascii(
+                entry.get_name() ).find( query ) !=
+            std::string::npos ) {
+            result.push_back( &entry );
+        }
+    }
+    std::sort(
+        result.begin(), result.end(),
+    []( const faction * lhs, const faction * rhs ) {
+        return lhs->id.str() < rhs->id.str();
+    } );
+    return result;
+}
+
+} // namespace
+
+sol::table snapshot_reputation(
+    sol::state_view lua, const faction &entry )
+{
+    sol::table result = lua.create_table();
+    result["likes"] = entry.likes_u;
+    result["respects"] = entry.respects_u;
+    result["trusts"] = entry.trusts_u;
+    result["ranking"] =
+        fac_ranking_text( entry.likes_u );
+    result["respect"] =
+        fac_respect_text( entry.respects_u );
+    return result;
+}
+
+sol::table snapshot_resources(
+    sol::state_view lua, const faction &entry )
+{
+    sol::table result = lua.create_table();
+    result["size"] = entry.size;
+    result["power"] = entry.power;
+    result["wealth"] = entry.wealth;
+    result["food_kcal"] =
+        entry.food_supply().kcal();
+    result["wealth_description"] =
+        entry.size > 0 ?
+        fac_wealth_text(
+            entry.wealth, entry.size ) :
+        std::string();
+    result["combat_ability"] =
+        fac_combat_ability_text(
+            entry.power );
+    return result;
+}
+
+sol::table snapshot_relationship(
+    sol::state_view lua, const std::string &target,
+    const relationship_bits &bits )
+{
+    sol::table result = lua.create_table();
+    result["target"] =
+        script_game_id( "faction", target );
+    result["kill_on_sight"] =
+        bits.test( static_cast<std::size_t>(
+                       npc_factions::relationship::kill_on_sight ) );
+    result["watch_your_back"] =
+        bits.test( static_cast<std::size_t>(
+                       npc_factions::relationship::watch_your_back ) );
+    result["share_my_stuff"] =
+        bits.test( static_cast<std::size_t>(
+                       npc_factions::relationship::share_my_stuff ) );
+    result["share_public_goods"] =
+        bits.test( static_cast<std::size_t>(
+                       npc_factions::relationship::share_public_goods ) );
+    result["guard_your_stuff"] =
+        bits.test( static_cast<std::size_t>(
+                       npc_factions::relationship::guard_your_stuff ) );
+    result["lets_you_in"] =
+        bits.test( static_cast<std::size_t>(
+                       npc_factions::relationship::lets_you_in ) );
+    result["defend_your_space"] =
+        bits.test( static_cast<std::size_t>(
+                       npc_factions::relationship::defend_your_space ) );
+    result["knows_your_voice"] =
+        bits.test( static_cast<std::size_t>(
+                       npc_factions::relationship::knows_your_voice ) );
+    return result;
+}
+
+
+void require_faction_id( const script_game_id &id )
+{
+    if( id.kind() != "faction" ) {
+        throw std::invalid_argument(
+            "services.factions.get requires GameId<faction>" );
+    }
+    if( !id.is_valid() ) {
+        throw std::invalid_argument(
+            "services.factions.get requires a valid GameId<faction>" );
+    }
+}
+
+detail_options read_detail_options(
+    const sol::optional<sol::table> &requested,
+    const std::string &api_name )
+{
+    detail_options result;
+    if( requested ) {
+        result.offset = requested->get_or(
+                            "offset", result.offset );
+        result.limit = requested->get_or(
+                           "limit", result.limit );
+    }
+    if( result.offset < 0 ||
+        result.offset > maximum_detail_offset ) {
+        throw std::invalid_argument(
+            api_name +
+            " offset must be within 0..1000000" );
+    }
+    if( result.limit < 0 ) {
+        throw std::invalid_argument(
+            api_name +
+            " limit cannot be negative" );
+    }
+    result.limit = std::min(
+                       result.limit,
+                       maximum_detail_limit );
+    return result;
+}
+
+faction *resolve_faction(
+    const ccb::sim::WorldRuntime *world,
+    const script_game_id &id )
+{
+    require_faction_id( id );
+    if( world == nullptr || world->factions() == nullptr ) {
+        return nullptr;
+    }
+    return world->factions()->get(
+               faction_id( id.value() ), false );
+}
+
+sol::table snapshot_policy(
+    sol::state_view lua, const faction &entry )
+{
+    sol::table result = lua.create_table();
+    result["consumes_food"] =
+        entry.consumes_food;
+    result["lone_wolf"] =
+        entry.lone_wolf_faction;
+    result["limited_area_claim"] =
+        entry.limited_area_claim;
+    result["stealing"] =
+        steal_policy( entry );
+    return result;
+}
+
+sol::table snapshot_faction(
+    sol::state_view lua, const faction &entry )
+{
+    sol::table result = lua.create_table();
+    result["id"] = script_game_id(
+                       "faction", entry.id.str() );
+    result["name"] = entry.get_name();
+    result["description"] =
+        entry.desc.translated();
+    result["summary"] =
+        entry.describe();
+    result["known_by_player"] =
+        entry.known_by_u;
+    result["reputation"] =
+        snapshot_reputation( lua, entry );
+    result["resources"] =
+        snapshot_resources( lua, entry );
+    result["policy"] =
+        snapshot_policy( lua, entry );
+    if( entry.currency.is_empty() ) {
+        result["currency"] = sol::nil;
+    } else {
+        result["currency"] = script_game_id(
+                                 "item",
+                                 entry.currency.str() );
+    }
+    if( entry.mon_faction.is_null() ) {
+        result["monster_faction"] = sol::nil;
+    } else {
+        result["monster_faction"] =
+            script_game_id(
+                "monster_faction",
+                entry.mon_faction.str() );
+    }
+    result["members"] = entry.members.size();
+    result["relationship_targets"] =
+        entry.relations.size();
+    return result;
+}
+
+sol::table list_factions(
+    sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
+    const sol::optional<sol::table> &requested )
+{
+    const faction_options options =
+        read_faction_options( requested );
+    sol::state_view state( lua );
+    if( world == nullptr || world->factions() == nullptr ) {
+        return make_game_error_result(
+        state, {
+            "unavailable", "No active game is available"
+        } );
+    }
+    const std::vector<const faction *> entries =
+        matching_factions( world, options.query );
+    const std::size_t first =
+        std::min<std::size_t>(
+            options.offset, entries.size() );
+    const std::size_t last =
+        std::min<std::size_t>(
+            first + options.limit, entries.size() );
+    sol::table items = state.create_table(
+                           static_cast<int>(
+                               last - first ), 0 );
+    for( std::size_t index = first;
+         index < last; ++index ) {
+        items[index - first + 1] =
+            snapshot_faction(
+                state, *entries[index] );
+    }
+    sol::table value = state.create_table();
+    value["items"] = std::move( items );
+    value["offset"] = options.offset;
+    value["limit"] = options.limit;
+    value["total"] = entries.size();
+    value["returned"] = last - first;
+    value["has_more"] =
+        last < entries.size();
+    return make_game_value_result(
+               state, sol::make_object(
+                   state, std::move( value ) ) );
+}
+
+sol::table get_faction(
+    sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
+    const script_game_id &id )
+{
+    sol::state_view state( lua );
+    if( world == nullptr || world->factions() == nullptr ) {
+        return make_game_error_result(
+        state, {
+            "unavailable", "No active game is available"
+        } );
+    }
+    faction *entry = resolve_faction( world, id );
+    if( entry == nullptr ) {
+        return make_game_error_result(
+        state, {
+            "not_found",
+            "The requested faction does not exist"
+        } );
+    }
+    return make_game_value_result(
+               state, sol::make_object(
+                   state, snapshot_faction(
+                       state, *entry ) ) );
+}
+
+sol::table faction_members(
+    sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
+    const script_game_id &id,
+    const sol::optional<sol::table> &requested )
+{
+    const detail_options options =
+        read_detail_options(
+            requested, "services.factions.members" );
+    sol::state_view state( lua );
+    if( world == nullptr || world->factions() == nullptr ) {
+        return make_game_error_result(
+        state, {
+            "unavailable", "No active game is available"
+        } );
+    }
+    faction *entry = resolve_faction( world, id );
+    if( entry == nullptr ) {
+        return make_game_error_result(
+        state, {
+            "not_found",
+            "The requested faction does not exist"
+        } );
+    }
+    const std::size_t first =
+        std::min<std::size_t>(
+            options.offset, entry->members.size() );
+    const std::size_t last =
+        std::min<std::size_t>(
+            first + options.limit,
+            entry->members.size() );
+    sol::table items = state.create_table(
+                           static_cast<int>(
+                               last - first ), 0 );
+    auto iterator = entry->members.cbegin();
+    std::advance(
+        iterator,
+        static_cast<std::ptrdiff_t>( first ) );
+    for( std::size_t index = first;
+         index < last; ++index, ++iterator ) {
+        sol::table member = state.create_table();
+        member["id"] =
+            iterator->first.get_value();
+        member["name"] =
+            iterator->second.first;
+        member["known_by_player"] =
+            iterator->second.second;
+        items[index - first + 1] =
+            std::move( member );
+    }
+    sol::table value = state.create_table();
+    value["items"] = std::move( items );
+    value["offset"] = options.offset;
+    value["limit"] = options.limit;
+    value["total"] = entry->members.size();
+    value["returned"] = last - first;
+    value["has_more"] =
+        last < entry->members.size();
+    return make_game_value_result(
+               state, sol::make_object(
+                   state, std::move( value ) ) );
+}
+
+using relationship_bits =
+    std::bitset<static_cast<std::size_t>(
+        npc_factions::relationship::rel_types )>;
+
+sol::table faction_relationships(
+    sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
+    const script_game_id &id,
+    const sol::optional<sol::table> &requested )
+{
+    const detail_options options =
+        read_detail_options(
+            requested, "services.factions.relationships" );
+    sol::state_view state( lua );
+    if( world == nullptr || world->factions() == nullptr ) {
+        return make_game_error_result(
+        state, {
+            "unavailable", "No active game is available"
+        } );
+    }
+    faction *entry = resolve_faction( world, id );
+    if( entry == nullptr ) {
+        return make_game_error_result(
+        state, {
+            "not_found",
+            "The requested faction does not exist"
+        } );
+    }
+    const std::size_t first =
+        std::min<std::size_t>(
+            options.offset, entry->relations.size() );
+    const std::size_t last =
+        std::min<std::size_t>(
+            first + options.limit,
+            entry->relations.size() );
+    sol::table items = state.create_table(
+                           static_cast<int>(
+                               last - first ), 0 );
+    auto iterator = entry->relations.cbegin();
+    std::advance(
+        iterator,
+        static_cast<std::ptrdiff_t>( first ) );
+    for( std::size_t index = first;
+         index < last; ++index, ++iterator ) {
+        items[index - first + 1] =
+            snapshot_relationship(
+                state, iterator->first,
+                iterator->second );
+    }
+    sol::table value = state.create_table();
+    value["items"] = std::move( items );
+    value["offset"] = options.offset;
+    value["limit"] = options.limit;
+    value["total"] = entry->relations.size();
+    value["returned"] = last - first;
+    value["has_more"] =
+        last < entry->relations.size();
+    return make_game_value_result(
+               state, sol::make_object(
+                   state, std::move( value ) ) );
+}
+
+sol::table faction_relationship(
+    sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
+    const script_game_id &id,
+    const script_game_id &target )
+{
+    require_faction_id( target );
+    sol::state_view state( lua );
+    if( world == nullptr || world->factions() == nullptr ) {
+        return make_game_error_result(
+        state, {
+            "unavailable", "No active game is available"
+        } );
+    }
+    faction *entry = resolve_faction( world, id );
+    if( entry == nullptr ) {
+        return make_game_error_result(
+        state, {
+            "not_found",
+            "The requested faction does not exist"
+        } );
+    }
+    const auto found =
+        entry->relations.find( target.value() );
+    const relationship_bits empty;
+    sol::table value = snapshot_relationship(
+                           state, target.value(),
+                           found == entry->relations.end() ?
+                           empty : found->second );
+    value["defined"] =
+        found != entry->relations.end();
+    return make_game_value_result(
+               state, sol::make_object(
+                   state, std::move( value ) ) );
+}
+
+sol::table faction_food(
+    sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
+    const script_game_id &id,
+    const sol::optional<sol::table> &requested )
+{
+    const detail_options options =
+        read_detail_options(
+            requested, "services.factions.food" );
+    sol::state_view state( lua );
+    if( world == nullptr || world->factions() == nullptr ) {
+        return make_game_error_result(
+        state, {
+            "unavailable", "No active game is available"
+        } );
+    }
+    faction *entry = resolve_faction( world, id );
+    if( entry == nullptr ) {
+        return make_game_error_result(
+        state, {
+            "not_found",
+            "The requested faction does not exist"
+        } );
+    }
+    const nutrients supply =
+        entry->food_supply();
+    const std::map<vitamin_id, int> vitamins =
+        supply.vitamins();
+    const std::size_t first =
+        std::min<std::size_t>(
+            options.offset, vitamins.size() );
+    const std::size_t last =
+        std::min<std::size_t>(
+            first + options.limit,
+            vitamins.size() );
+    sol::table items = state.create_table(
+                           static_cast<int>(
+                               last - first ), 0 );
+    auto iterator = vitamins.cbegin();
+    std::advance(
+        iterator,
+        static_cast<std::ptrdiff_t>( first ) );
+    for( std::size_t index = first;
+         index < last; ++index, ++iterator ) {
+        sol::table vitamin = state.create_table();
+        vitamin["id"] = script_game_id(
+                            "vitamin",
+                            iterator->first.str() );
+        vitamin["amount"] =
+            iterator->second;
+        items[index - first + 1] =
+            std::move( vitamin );
+    }
+    sol::table page = state.create_table();
+    page["items"] = std::move( items );
+    page["offset"] = options.offset;
+    page["limit"] = options.limit;
+    page["total"] = vitamins.size();
+    page["returned"] = last - first;
+    page["has_more"] =
+        last < vitamins.size();
+    sol::table value = state.create_table();
+    value["kcal"] = supply.kcal();
+    value["vitamins"] = std::move( page );
+    return make_game_value_result(
+               state, sol::make_object(
+                   state, std::move( value ) ) );
+}
+
+
+} // namespace cata::lua_platform::factions_detail
+
+#endif // CATA_ENABLE_LUA_PLATFORM

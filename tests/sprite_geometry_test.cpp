@@ -1,12 +1,12 @@
 #include <array>
-#include <point.h>
+#include "domains/map/point.h"
 #include <stddef.h>
 #include <optional>
 #include <future>
 #include <vector>
 
 #include "cata_catch.h"
-#include "sprite_geometry.h"
+#include "legacy_frontends/sdl/sprite_geometry.h"
 
 static sprite_geometry_input ordinary_sprite()
 {

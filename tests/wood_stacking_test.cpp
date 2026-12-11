@@ -5,20 +5,22 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_utility.h"
-#include "coordinates.h"
-#include "flexbuffer_json.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "item.h"
-#include "item_stack.h"
-#include "iuse.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/items/item_stack.h"
+#include "domains/iuse/iuse.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "player_helpers.h"
-#include "requirements.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/crafting/requirements.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const faction_id faction_free_merchants( "free_merchants" );
 static const faction_id faction_your_followers( "your_followers" );
@@ -42,7 +44,7 @@ TEST_CASE( "legacy_wood_pieces_stack_without_losing_material", "[item][save][woo
     const units::volume volume = unit.volume();
     item stack = unit;
     for( int i = 1; i < 1300; ++i ) {
-        REQUIRE( stack.merge_charges( unit ) );
+        REQUIRE( ccb::domains::items::merge_charges( stack,  unit ) );
     }
     CHECK( stack.charges == 1300 );
     CHECK( stack.weight() == weight * 1300 );
@@ -93,7 +95,7 @@ TEST_CASE( "wood_stacks_preserve_distinct_ownership", "[item][ownership][wood_st
     item other( type );
     owned.set_owner( faction_your_followers );
     other.set_owner( faction_free_merchants );
-    CHECK_FALSE( owned.merge_charges( other ) );
+    CHECK_FALSE( ccb::domains::items::merge_charges( owned,  other ) );
     CHECK( owned.charges == 1 );
     CHECK( other.charges == 1 );
 }

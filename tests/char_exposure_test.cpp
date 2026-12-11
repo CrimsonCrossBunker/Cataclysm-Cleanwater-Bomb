@@ -1,12 +1,16 @@
 #include <map>
 #include <utility>
 
-#include "bodypart.h"
+#include "domains/character/bodypart.h"
 #include "cata_catch.h"
-#include "character.h"
+#include "domains/character/character.h"
 #include "item.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_armor_ops.h"
 
 static const itype_id itype_test_croc_socks( "test_croc_socks" );
 static const itype_id itype_test_longshirt( "test_longshirt" );
@@ -25,10 +29,10 @@ TEST_CASE( "character_body_part_exposure", "[char][bodypart][exposure]" )
     std::map<bodypart_id, float> bp_exposure;
 
     GIVEN( "nothing is worn" ) {
-        dummy.clear_worn();
+        ccb::domains::character::clear_worn( dummy );
 
         THEN( "exposure is 100% on all body parts" ) {
-            bp_exposure = dummy.bodypart_exposure();
+            bp_exposure = ccb::domains::character::bodypart_exposure( dummy );
             for( std::pair<const bodypart_id, float> &bp_exp : bp_exposure ) {
                 CHECK( bp_exp.second == 1.0 );
             }
@@ -36,11 +40,11 @@ TEST_CASE( "character_body_part_exposure", "[char][bodypart][exposure]" )
 
         WHEN( "wearing an item with 100% coverage on some parts" ) {
             item socks( itype_test_socks );
-            REQUIRE( socks.get_coverage( body_part_foot_l ) == 100 );
-            REQUIRE( socks.get_coverage( body_part_foot_r ) == 100 );
+            REQUIRE( ccb::domains::items::get_coverage( socks,  body_part_foot_l ) == 100 );
+            REQUIRE( ccb::domains::items::get_coverage( socks,  body_part_foot_r ) == 100 );
             dummy.wear_item( socks, false );
 
-            bp_exposure = dummy.bodypart_exposure();
+            bp_exposure = ccb::domains::character::bodypart_exposure( dummy );
 
             THEN( "exposure is 0 on covered parts" ) {
                 CHECK( bp_exposure[body_part_foot_l] == 0.0f );
@@ -55,11 +59,11 @@ TEST_CASE( "character_body_part_exposure", "[char][bodypart][exposure]" )
 
         WHEN( "wearing an item with 50% coverage on some parts" ) {
             item croc_socks( itype_test_croc_socks );
-            REQUIRE( croc_socks.get_coverage( body_part_foot_l ) == 50 );
-            REQUIRE( croc_socks.get_coverage( body_part_foot_r ) == 50 );
+            REQUIRE( ccb::domains::items::get_coverage( croc_socks,  body_part_foot_l ) == 50 );
+            REQUIRE( ccb::domains::items::get_coverage( croc_socks,  body_part_foot_r ) == 50 );
             dummy.wear_item( croc_socks, false );
 
-            bp_exposure = dummy.bodypart_exposure();
+            bp_exposure = ccb::domains::character::bodypart_exposure( dummy );
 
             THEN( "exposure is 50% on covered parts" ) {
                 CHECK( bp_exposure[body_part_foot_l] == 0.5f );
@@ -70,7 +74,7 @@ TEST_CASE( "character_body_part_exposure", "[char][bodypart][exposure]" )
                 item croc_socks2( itype_test_croc_socks );
                 dummy.wear_item( croc_socks2, false );
 
-                bp_exposure = dummy.bodypart_exposure();
+                bp_exposure = ccb::domains::character::bodypart_exposure( dummy );
 
                 THEN( "exposure is reduced to 25% on doubly-covered parts" ) {
                     CHECK( bp_exposure[body_part_foot_l] == 0.25f );
@@ -81,12 +85,12 @@ TEST_CASE( "character_body_part_exposure", "[char][bodypart][exposure]" )
 
         WHEN( "wearing an item with 90% coverage on some parts" ) {
             item shirt( itype_test_longshirt );
-            REQUIRE( shirt.get_coverage( body_part_torso ) == 90 );
-            REQUIRE( shirt.get_coverage( body_part_arm_l ) == 90 );
-            REQUIRE( shirt.get_coverage( body_part_arm_r ) == 90 );
+            REQUIRE( ccb::domains::items::get_coverage( shirt,  body_part_torso ) == 90 );
+            REQUIRE( ccb::domains::items::get_coverage( shirt,  body_part_arm_l ) == 90 );
+            REQUIRE( ccb::domains::items::get_coverage( shirt,  body_part_arm_r ) == 90 );
             dummy.wear_item( shirt, false );
 
-            bp_exposure = dummy.bodypart_exposure();
+            bp_exposure = ccb::domains::character::bodypart_exposure( dummy );
 
             THEN( "exposure is 10% on covered parts" ) {
                 CHECK( bp_exposure[body_part_torso] == Approx( 0.1f ) );
@@ -107,7 +111,7 @@ TEST_CASE( "character_body_part_exposure", "[char][bodypart][exposure]" )
                 item shirt2( itype_test_longshirt );
                 dummy.wear_item( shirt2, false );
 
-                bp_exposure = dummy.bodypart_exposure();
+                bp_exposure = ccb::domains::character::bodypart_exposure( dummy );
 
                 THEN( "exposure is reduced to 1% on doubly-covered parts" ) {
                     CHECK( bp_exposure[body_part_torso] == Approx( 0.01f ) );

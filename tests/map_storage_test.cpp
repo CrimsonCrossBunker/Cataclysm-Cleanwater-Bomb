@@ -1,4 +1,4 @@
-#include <map_scale_constants.h>
+#include "domains/map/map_scale_constants.h"
 #include <chrono>
 #include <cstddef>
 #include <filesystem>
@@ -12,31 +12,37 @@
 #include <thread>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_path.h"
-#include "cata_scope_helpers.h"
-#include "character_id.h"
-#include "coordinates.h"
-#include "current_map.h"
+#include "domains/systems/cata_path.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/current_map.h"
 #include "game.h"
 #include "item.h"
-#include "map.h"
-#include "map_simulation_regions.h"
-#include "map_storage_context.h"
-#include "mapbuffer.h"
-#include "memory_fast.h"
-#include "npc.h"
-#include "overmapbuffer.h"
-#include "path_info.h"
-#include "point.h"
-#include "rng.h"
-#include "scent_map.h"
-#include "sounds.h"
-#include "submap.h"
-#include "type_id.h"
-#include "world_identity.h"
-#include "worldfactory.h"
+#include "domains/map/map.h"
+#include "domains/map/map_simulation_regions.h"
+#include "domains/map/map_storage_context.h"
+#include "domains/map/mapbuffer.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/systems/path_info.h"
+#include "domains/map/point.h"
+#include "domains/systems/rng.h"
+#include "domains/creatures/scent_map.h"
+#include "domains/systems/sounds.h"
+#include "domains/map/submap.h"
+#include "domains/systems/type_id.h"
+#include "domains/game/world_identity.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "sim/world/world_runtime.h"
+#include "domains/game/worldfactory.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const dimension_id dimension_world_default( "default" );
 static const dimension_id dimension_world_elsewhere( "elsewhere" );
@@ -60,8 +66,8 @@ class storage_fixture
     public:
         storage_fixture() {
             for( int i = 0; i < 1000; ++i ) {
-                const std::filesystem::path candidate = std::filesystem::temp_directory_path() /
-                                                        std::filesystem::u8path( "ccb-map-storage-test-" + std::to_string( i ) );
+                const auto candidate = std::filesystem::temp_directory_path() /
+                                       ( "ccb-map-storage-test-" + std::to_string( i ) );
                 std::error_code error;
                 if( std::filesystem::create_directory( candidate, error ) ) {
                     root = candidate;
@@ -77,12 +83,11 @@ class storage_fixture
         }
         map_storage_context context( const std::string &world, const std::string &dimension,
                                      bool compressed ) const {
-            const std::filesystem::path directory = root / std::filesystem::u8path( world );
+            const auto directory = root / world;
             std::filesystem::create_directories( directory );
             // Different world dictionaries exercise namespace ownership as well
             // as the archive path. Raw content dictionaries are supported by ZSTD.
-            std::ofstream dictionary( directory / std::filesystem::u8path( "maps.dict" ),
-                                      std::ios::binary );
+            std::ofstream dictionary( directory / "maps.dict", std::ios::binary );
             dictionary << std::string( 512, world.front() );
             REQUIRE( dictionary.good() );
             return map_storage_context( world_id( std::string( 32, world.front() ) ),
@@ -96,6 +101,9 @@ class residency_map : public map
 {
     public:
         explicit residency_map( const tripoint_abs_sm &origin ) {
+            if( g != nullptr ) {
+                bind_world( &g->runtime() );
+            }
             set_abs_sub( origin );
         }
 };
@@ -104,6 +112,9 @@ class simulation_test_map : public map
 {
     public:
         explicit simulation_test_map( const tripoint_abs_sm &origin ) : map( 2, false ) {
+            if( g != nullptr ) {
+                bind_world( &g->runtime() );
+            }
             set_abs_sub( origin );
         }
 
@@ -160,23 +171,19 @@ TEST_CASE( "map_storage_captures_resolved_paths_and_dimension_namespace", "[map_
     PATH_INFO::set_savedir( fixture.root.generic_u8string() );
     const cata_path relative( cata_path::root_path::save, "a" );
     const world_id id( std::string( 32, 'a' ) );
-    const map_storage_context normal( id, dimension_world_default, relative, false );
-    const map_storage_context other( id, dimension_world_elsewhere, relative, true );
-    const std::filesystem::path moved = fixture.root / std::filesystem::u8path( "moved" );
-    PATH_INFO::set_savedir( moved.generic_u8string() );
-    const std::filesystem::path world_dir = fixture.root / std::filesystem::u8path( "a" );
+    const map_storage_context normal( id, dimension_id( "default" ), relative, false );
+    const map_storage_context other( id, dimension_id( "elsewhere" ), relative, true );
+    PATH_INFO::set_savedir( ( fixture.root / "moved" ).generic_u8string() );
     CHECK( normal.world() == id );
-    CHECK( other.dimension() == dimension_world_elsewhere );
-    CHECK( normal.directory().get_unrelative_path() == world_dir );
-    CHECK( other.directory().get_unrelative_path() ==
-           world_dir / std::filesystem::u8path( "dimensions/elsewhere" ) );
-    CHECK( other.dictionary().get_unrelative_path() ==
-           world_dir / std::filesystem::u8path( "maps.dict" ) );
+    CHECK( other.dimension() == dimension_id( "elsewhere" ) );
+    CHECK( normal.directory().get_unrelative_path() == fixture.root / "a" );
+    CHECK( other.directory().get_unrelative_path() == fixture.root / "a/dimensions/elsewhere" );
+    CHECK( other.dictionary().get_unrelative_path() == fixture.root / "a/maps.dict" );
     CHECK_FALSE( normal.compressed() );
     CHECK( other.compressed() );
-    CHECK_THROWS_AS( map_storage_context( world_id(), dimension_world_default, relative, false ),
+    CHECK_THROWS_AS( map_storage_context( world_id(), dimension_id( "default" ), relative, false ),
                      std::invalid_argument );
-    CHECK_THROWS_AS( map_storage_context( id, dimension_world_other, relative, false ),
+    CHECK_THROWS_AS( map_storage_context( id, dimension_id( "../other" ), relative, false ),
                      std::invalid_argument );
 }
 
@@ -189,13 +196,13 @@ TEST_CASE( "map_buffers_keep_same_coordinates_in_separate_storage_namespaces", "
     mapbuffer first( fixture.context( "a", "default", compressed ) );
     mapbuffer second( fixture.context( different_world ? "b" : "a", "elsewhere", compressed ) );
     const tripoint_abs_sm base( 0, 0, 0 );
-    const cata_default_random_engine rng_before = rng_get_engine(); // NOLINT(cata-determinism)
+    const auto rng_before = rng_get_engine();
     insert_quad( first, base, ter_t_dirt );
     insert_quad( second, base, ter_t_floor );
     first.save( true );
     second.save();
-    CHECK( first.submap_count() == 0 );
-    CHECK( second.submap_count() != 0 );
+    CHECK( first.begin() == first.end() );
+    CHECK( second.begin() != second.end() );
     first.clear();
     second.clear();
     check_quad( second, base, ter_t_floor );
@@ -256,16 +263,16 @@ TEST_CASE( "overlapping_map_views_tick_shared_fields_and_items_once",
     CHECK( regions.owner_at( tripoint_abs_sm( -1, -1, 1 ) ) == nullptr );
     REQUIRE( other.add_field( other_tile, field_fd_marker1, 1, 0_turns, false ) );
     REQUIRE( other.add_field( distant_tile, field_fd_marker1, 1, 0_turns, false ) );
-    CHECK( primary.has_field_at( primary_tile, field_fd_marker1 ) );
+    CHECK( ccb::domains::maps::has_field_at( primary,  primary_tile, field_fd_marker1 ) );
 
     item wet( itype_test_2x4 );
     wet.wetness = 10;
     item &shared_item = other.add_item( other_tile, wet );
     item &distant_item = other.add_item( distant_tile, wet );
-    primary.process_fields( get_scent(), regions );
-    other.process_fields( get_scent(), regions );
-    primary.process_items( &regions );
-    other.process_items( &regions );
+    ccb::domains::maps::process_fields( primary,  get_scent(), regions );
+    ccb::domains::maps::process_fields( other,  get_scent(), regions );
+    ccb::domains::maps::process_items( primary,  &regions );
+    ccb::domains::maps::process_items( other,  &regions );
     CHECK( primary.get_field_age( primary_tile, field_fd_marker1 ) == 1_turns );
     CHECK( other.get_field_age( distant_tile, field_fd_marker1 ) == 1_turns );
     CHECK( shared_item.wetness == 9 );
@@ -274,8 +281,8 @@ TEST_CASE( "overlapping_map_views_tick_shared_fields_and_items_once",
     // The same submap changes owner when the primary window leaves it.
     const map_simulation_regions after_shift( { std::cref( other ) } );
     CHECK( after_shift.owner_at( shared_pos ) == &other );
-    other.process_fields( get_scent(), after_shift );
-    other.process_items( &after_shift );
+    ccb::domains::maps::process_fields( other,  get_scent(), after_shift );
+    ccb::domains::maps::process_items( other,  &after_shift );
     CHECK( other.get_field_age( other_tile, field_fd_marker1 ) == 2_turns );
     CHECK( shared_item.wetness == 8 );
 }
@@ -288,14 +295,16 @@ TEST_CASE( "queued_sound_keeps_its_world_position_across_map_views",
         sounds::reset_sounds();
     } );
     simulation_test_map first( tripoint_abs_sm( -2, -1, 0 ) );
+    first.bind_world( &g->runtime() );
     simulation_test_map second( tripoint_abs_sm( -1, -1, 0 ) );
+    second.bind_world( &g->runtime() );
     const tripoint_bub_ms source( SEEX + 1, 1, 0 );
     {
         const swap_map context( first );
         sounds::sound( source, 10, sounds::sound_t::combat, std::string( "test sound" ) );
     }
     const swap_map context( second );
-    const cata_default_random_engine rng_before = rng_get_engine(); // NOLINT(cata-determinism)
+    const auto rng_before = rng_get_engine();
     const auto [locations, centroids] = sounds::get_monster_sounds();
     const tripoint_bub_ms expected( 1, 1, 0 );
     REQUIRE( locations.size() == 1 );
@@ -324,12 +333,12 @@ TEST_CASE( "loading_an_already_active_submap_indexes_without_advancing_it",
     const time_point last_touched = shared.last_touched;
     const map_simulation_regions regions( { std::cref( primary ), std::cref( joined ) } );
     CHECK( regions.loaded_elsewhere( joined, origin ) );
-    CHECK( joined.trap_locations( tr_beartrap ).empty() );
+    CHECK( ccb::domains::maps::trap_locations( joined,  tr_beartrap ).empty() );
     joined.actualize( tripoint_rel_sm::zero, &regions );
     CHECK( shared_item.wetness == 10 );
     CHECK( shared.last_touched == last_touched );
-    REQUIRE( joined.trap_locations( tr_beartrap ).size() == 1 );
-    CHECK( joined.trap_locations( tr_beartrap ).front() == tile );
+    REQUIRE( ccb::domains::maps::trap_locations( joined,  tr_beartrap ).size() == 1 );
+    CHECK( ccb::domains::maps::trap_locations( joined,  tr_beartrap ).front() == tile );
 }
 
 TEST_CASE( "npc_activation_uses_the_requested_map_and_shared_tracker",
@@ -342,9 +351,12 @@ TEST_CASE( "npc_activation_uses_the_requested_map_and_shared_tracker",
     simulation_test_map remote( origin );
     remote.attach( tripoint_rel_sm( 0, 0, origin.z() ), empty );
     const auto inhabitant = make_shared_fast<npc>();
+    if( g != nullptr ) {
+        inhabitant->bind_world( &g->runtime() );
+    }
     inhabitant->normalize();
     const character_id id = g->assign_npc_id();
-    inhabitant->setID( id );
+    ccb::domains::character::setID( *(inhabitant),  id );
     inhabitant->spawn_at_precise( remote.get_abs( tile ) );
     REQUIRE_FALSE( get_map().inbounds( inhabitant->pos_abs() ) );
     overmap_buffer.insert_npc( inhabitant );
@@ -369,9 +381,10 @@ TEST_CASE( "legacy_map_buffer_binds_on_insertion_and_rebinds_only_after_clear", 
 {
     storage_fixture fixture;
     const std::string old_save = PATH_INFO::savedir();
-    WORLD *old_world = world_generator->active_world;
+    WORLD *old_world = world_generator->current_world;
     on_out_of_scope restore( [&]() {
-        world_generator->active_world = old_world;
+        world_generator->current_world = old_world;
+        g->runtime().set_current_world( old_world );
         PATH_INFO::set_savedir( old_save );
     } );
     PATH_INFO::set_savedir( fixture.root.generic_u8string() );
@@ -383,15 +396,17 @@ TEST_CASE( "legacy_map_buffer_binds_on_insertion_and_rebinds_only_after_clear", 
             first_world.folder_path(), false );
     const map_storage_context second_context( second_world.identity(), g->get_dimension_prefix(),
             second_world.folder_path(), false );
-    world_generator->active_world = &first_world;
+    world_generator->current_world = &first_world;
+    g->runtime().set_current_world( &first_world );
     mapbuffer legacy;
+    legacy.bind_world( &g->runtime() );
     insert_quad( legacy, tripoint_abs_sm::zero, ter_t_dirt );
-    world_generator->active_world = &second_world;
+    world_generator->current_world = &second_world;
+    g->runtime().set_current_world( &second_world );
     legacy.save( true );
     mapbuffer first_reader( first_context );
     check_quad( first_reader, tripoint_abs_sm::zero, ter_t_dirt );
-    CHECK_FALSE( std::filesystem::exists( second_context.directory().get_unrelative_path() /
-                                          std::filesystem::u8path( "maps" ) ) );
+    CHECK_FALSE( std::filesystem::exists( second_context.directory().get_unrelative_path() / "maps" ) );
     legacy.clear();
     insert_quad( legacy, tripoint_abs_sm::zero, ter_t_floor );
     legacy.save( true );
@@ -404,8 +419,8 @@ TEST_CASE( "map_buffer_clear_and_save_do_not_cancel_another_owners_prefetch",
 {
     const bool compressed = GENERATE( false, true );
     storage_fixture fixture;
-    const map_storage_context first_context = fixture.context( "a", "default", compressed );
-    const map_storage_context second_context = fixture.context( "b", "default", compressed );
+    const auto first_context = fixture.context( "a", "default", compressed );
+    const auto second_context = fixture.context( "b", "default", compressed );
     mapbuffer first( first_context );
     mapbuffer second( second_context );
     const tripoint_abs_sm base( 0, 0, 0 );
@@ -425,10 +440,9 @@ TEST_CASE( "map_buffer_clear_and_save_do_not_cancel_another_owners_prefetch",
     CHECK( second.prefetch_status().ready == 1 );
     // Remove the backing file: synchronous fallback must not conceal a cancelled
     // result or bytes accidentally obtained from the other world's same quad.
-    const std::filesystem::path directory = second_context.directory().get_unrelative_path() /
-                                            std::filesystem::u8path( "maps" );
-    const std::string backing_name = compressed ? "0.0.0.zzip" : "0.0.0/0.0.0.map";
-    REQUIRE( std::filesystem::remove( directory / std::filesystem::u8path( backing_name ) ) );
+    const auto directory = second_context.directory().get_unrelative_path() / "maps";
+    REQUIRE( std::filesystem::remove( compressed ? directory / "0.0.0.zzip" :
+                                      directory / "0.0.0/0.0.0.map" ) );
     check_quad( second, base, ter_t_floor );
     CHECK( second.prefetch_status().ready == 0 );
 }
@@ -437,7 +451,7 @@ TEST_CASE( "partial_quad_restores_uniform_submaps_only_in_its_own_buffer", "[map
 {
     const bool compressed = GENERATE( false, true );
     storage_fixture fixture;
-    const map_storage_context context = fixture.context( "a", "default", compressed );
+    const auto context = fixture.context( "a", "default", compressed );
     int lookups = 0;
     mapbuffer buffer( context, [&]( const tripoint_abs_omt & p ) {
         CHECK( p == tripoint_abs_omt::zero );
@@ -492,13 +506,12 @@ TEST_CASE( "failed_map_save_retains_owned_submaps_for_retry", "[map_storage][sav
 {
     const bool compressed = GENERATE( false, true );
     storage_fixture fixture;
-    const map_storage_context context = fixture.context( "a", "default", compressed );
+    const auto context = fixture.context( "a", "default", compressed );
     mapbuffer buffer( context );
     const tripoint_abs_sm base( 0, 0, 0 );
     insert_quad( buffer, base, ter_t_floor );
     submap *original = buffer.lookup_submap( base );
-    const std::filesystem::path maps = context.directory().get_unrelative_path() /
-                                       std::filesystem::u8path( "maps" );
+    const auto maps = context.directory().get_unrelative_path() / "maps";
     {
         std::ofstream blocked( maps );
         blocked << "not a directory";
@@ -509,7 +522,7 @@ TEST_CASE( "failed_map_save_retains_owned_submaps_for_retry", "[map_storage][sav
     check_quad( buffer, base, ter_t_floor );
     REQUIRE( std::filesystem::remove( maps ) );
     buffer.save( true );
-    REQUIRE( buffer.submap_count() == 0 );
+    REQUIRE( buffer.begin() == buffer.end() );
     check_quad( buffer, base, ter_t_floor );
 }
 
@@ -520,7 +533,7 @@ TEST_CASE( "owned_uniform_maps_persist_without_a_terrain_resolver", "[map_storag
     mapbuffer buffer( fixture.context( "a", "default", compressed ) );
     REQUIRE( buffer.generate_uniform_omt( tripoint_abs_sm::zero, oter_id( "solid_earth" ) ) );
     buffer.save( true );
-    REQUIRE( buffer.submap_count() == 0 );
+    REQUIRE( buffer.begin() == buffer.end() );
     for( int x = 0; x < 2; ++x ) {
         for( int y = 0; y < 2; ++y ) {
             submap *restored = buffer.lookup_submap( tripoint_abs_sm( x, y, 0 ) );

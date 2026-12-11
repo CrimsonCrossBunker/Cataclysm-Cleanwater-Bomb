@@ -9,28 +9,31 @@
 #include <utility>
 #include <vector>
 
-#include "activity_actor.h"
-#include "activity_actor_definitions.h"
+#include "activities/activity_actor.h"
+#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "clone_ptr.h"
-#include "flag.h"
-#include "flexbuffer_json.h"
-#include "gunmod_ui.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/clone_ptr.h"
+#include "domains/items/flag.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/items/gunmod_ui.h"
 #include "item.h"
-#include "item_location.h"
-#include "item_pocket.h"
-#include "itype.h"
-#include "json.h"
-#include "json_loader.h"
-#include "player_activity.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_pocket.h"
+#include "domains/items/itype.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "activities/player_activity.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "ret_val.h"
-#include "type_id.h"
-#include "value_ptr.h"
+#include "domains/items/pocket_type.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/value_ptr.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const activity_id ACT_GUNMOD_ADD( "ACT_GUNMOD_ADD" );
 static const itype_id itype_223( "223" );
@@ -81,13 +84,13 @@ TEST_CASE( "gunmod_preview_adds_and_expands_slots_without_mutating_items", "[gun
     }
     item gun( gun_type.get(), calendar::turn );
     item mod( itype_offset_sight_rail );
-    const auto original_slots = gun.get_mod_locations();
-    REQUIRE( gun.is_gunmod_compatible( mod ).success() );
+    const auto original_slots = ccb::domains::items::get_mod_locations( gun );
+    REQUIRE( ccb::domains::items::is_gunmod_compatible( gun,  mod ).success() );
     const item preview = gunmod_ui::preview_change( gun, mod, true );
-    CHECK( gun.gunmods().empty() );
-    CHECK( gun.get_mod_locations() == original_slots );
+    CHECK( ccb::domains::items::gunmods( gun ).empty() );
+    CHECK( ccb::domains::items::get_mod_locations( gun ) == original_slots );
     CHECK( mod.typeId() == itype_offset_sight_rail );
-    CHECK( preview.gunmod_find( itype_offset_sight_rail ) );
+    CHECK( ccb::domains::items::gunmod_find( preview,  itype_offset_sight_rail ) );
     const auto slots = gunmod_ui::preview_slots( gun, preview );
     const auto sight_slot = std::find_if( slots.begin(), slots.end(), []( const auto & entry ) {
         return entry.location == location_sights;
@@ -108,12 +111,12 @@ TEST_CASE( "gunmod_removal_preview_restores_slots", "[gunmod][ui]" )
 {
     item gun( itype_sl8 );
     item adapter( itype_offset_sight_rail );
-    const auto original_slots = gun.get_mod_locations();
+    const auto original_slots = ccb::domains::items::get_mod_locations( gun );
     REQUIRE( gun.put_in( adapter, pocket_type::MOD ).success() );
     const item preview = gunmod_ui::preview_change( gun, adapter, false );
-    CHECK( gun.gunmod_find( itype_offset_sight_rail ) );
-    CHECK_FALSE( preview.gunmod_find( itype_offset_sight_rail ) );
-    CHECK( preview.get_mod_locations() == original_slots );
+    CHECK( ccb::domains::items::gunmod_find( gun,  itype_offset_sight_rail ) );
+    CHECK_FALSE( ccb::domains::items::gunmod_find( preview,  itype_offset_sight_rail ) );
+    CHECK( ccb::domains::items::get_mod_locations( preview ) == original_slots );
 }
 
 TEST_CASE( "gunmod_removal_accounts_for_every_added_slot", "[gunmod][ui]" )
@@ -127,7 +130,7 @@ TEST_CASE( "gunmod_removal_accounts_for_every_added_slot", "[gunmod][ui]" )
     REQUIRE( gun.put_in( adapter, pocket_type::MOD ).success() );
     REQUIRE( gunmod_ui::removal_denial( gun, adapter ).empty() );
     REQUIRE( gun.put_in( item( itype_red_dot_sight ), pocket_type::MOD ).success() );
-    REQUIRE( gun.get_free_mod_locations( location_sights ) == 1 );
+    REQUIRE( ccb::domains::items::get_free_mod_locations( gun,  location_sights ) == 1 );
     CHECK_FALSE( gunmod_ui::removal_denial( gun, adapter ).empty() );
     const item preview = gunmod_ui::preview_change( gun, adapter, false );
     const auto slots = gunmod_ui::preview_slots( gun, preview );
@@ -164,7 +167,7 @@ TEST_CASE( "gunmod_removal_frees_its_own_added_slot_type", "[gunmod][ui]" )
     for( int index = 0; index < other_mods; ++index ) {
         REQUIRE( gun.put_in( item( itype_match_trigger ), pocket_type::MOD ).success() );
     }
-    const item *adapter = gun.gunmod_find( itype_offset_sight_rail );
+    const item *adapter = ccb::domains::items::gunmod_find( gun,  itype_offset_sight_rail );
     REQUIRE( adapter );
     CHECK( gunmod_ui::removal_denial( gun, *adapter ).empty() == ( other_mods <= 2 ) );
 }
@@ -176,7 +179,7 @@ TEST_CASE( "gunmod_menu_uses_authoritative_compatibility_reason", "[gunmod][ui]"
     arm_shooter( you, itype_sl8 );
     const item_location gun = you.get_wielded_item();
     item mod( itype_bow_sight );
-    const auto result = gun->is_gunmod_compatible( mod );
+    const auto result = ccb::domains::items::is_gunmod_compatible( *(gun),  mod );
     REQUIRE_FALSE( result.success() );
     CHECK( gunmod_ui::installation_denial( you, gun, mod ) == result.str() );
 }
@@ -189,7 +192,7 @@ TEST_CASE( "gunmod_tool_preview_matches_installation_choices", "[gunmod][ui]" )
     const item_location gun = you.get_wielded_item();
     item mod( itype_shoulder_strap );
     mod.set_flag( flag_INSTALL_DIFFICULT );
-    const auto odds = you.gunmod_installation_odds( gun, mod );
+    const auto odds = ccb::domains::character::gunmod_installation_odds( you,  gun, mod );
     REQUIRE( odds.first < 100 );
     auto options = gunmod_ui::installation_options( you, gun, mod );
     REQUIRE( options.size() == 3 );
@@ -232,10 +235,10 @@ TEST_CASE( "gunmod_installation_consumes_only_the_selected_tool", "[gunmod][acti
     REQUIRE( second_kit );
     REQUIRE( you.has_charges( kit.typeId(), 100 ) );
     you.assign_activity( gunmod_add_activity_actor( 0, "small_repairkit" ) );
-    you.activity.targets = { gun, mod };
-    you.activity.values = { 0, 100, 0, 100 };
-    you.activity.actor->finish( you.activity, you );
-    CHECK( gun->gunmod_find( itype_shoulder_strap ) );
+    you.mind().activity.targets = { gun, mod };
+    you.mind().activity.values = { 0, 100, 0, 100 };
+    you.mind().activity.actor->finish( you.mind().activity, you );
+    CHECK( ccb::domains::items::gunmod_find( *(gun),  itype_shoulder_strap ) );
     CHECK( stored_kit->ammo_remaining() + second_kit->ammo_remaining() == 12 );
 }
 
@@ -261,15 +264,15 @@ TEST_CASE( "gunmod_installation_keeps_selected_item_instance", "[gunmod][activit
         REQUIRE( you.wield( second ) );
         selected = you.get_wielded_item();
     }
-    you.gunmod_add( *gun, *selected, itype_id::NULL_ID() );
-    REQUIRE( you.activity.id() == ACT_GUNMOD_ADD );
-    REQUIRE( you.activity.targets.size() == 2 );
+    ccb::domains::character::gunmod_add( you,  *gun, *selected, itype_id::NULL_ID() );
+    REQUIRE( you.mind().activity.id() == ACT_GUNMOD_ADD );
+    REQUIRE( you.mind().activity.targets.size() == 2 );
     if( !wielded_mod ) {
-        CHECK( you.activity.targets[1] == selected );
+        CHECK( you.mind().activity.targets[1] == selected );
     }
-    CHECK( you.activity.targets[1]->damage() == 2000 );
-    you.activity.actor->finish( you.activity, you );
-    const item *installed = you.get_wielded_item()->gunmod_find( itype_shoulder_strap );
+    CHECK( you.mind().activity.targets[1]->damage() == 2000 );
+    you.mind().activity.actor->finish( you.mind().activity, you );
+    const item *installed = ccb::domains::items::gunmod_find( *(you.get_wielded_item()),  itype_shoulder_strap );
     REQUIRE( installed );
     CHECK( installed->damage() == 2000 );
 }
@@ -295,13 +298,13 @@ TEST_CASE( "gunmod_installation_preserves_mod_inside_relocated_gun", "[gunmod][a
     REQUIRE( stored_gun );
     REQUIRE_FALSE( you.get_wielded_item() );
     item &selected = *stored_gun->all_items_top( pocket_type::CONTAINER ).front();
-    you.gunmod_add( *stored_gun, selected, itype_id::NULL_ID() );
-    REQUIRE( you.activity.id() == ACT_GUNMOD_ADD );
-    REQUIRE( you.activity.targets.size() == 2 );
-    CHECK( you.activity.targets[1]->damage() == 2000 );
+    ccb::domains::character::gunmod_add( you,  *stored_gun, selected, itype_id::NULL_ID() );
+    REQUIRE( you.mind().activity.id() == ACT_GUNMOD_ADD );
+    REQUIRE( you.mind().activity.targets.size() == 2 );
+    CHECK( you.mind().activity.targets[1]->damage() == 2000 );
     CHECK( you.get_wielded_item()->all_items_top( pocket_type::CONTAINER ).empty() );
-    you.activity.actor->finish( you.activity, you );
-    const item *installed = you.get_wielded_item()->gunmod_find( itype_shoulder_strap );
+    you.mind().activity.actor->finish( you.mind().activity, you );
+    const item *installed = ccb::domains::items::gunmod_find( *(you.get_wielded_item()),  itype_shoulder_strap );
     REQUIRE( installed );
     CHECK( installed->damage() == 2000 );
 }
@@ -323,8 +326,8 @@ TEST_CASE( "gunmod_installation_stages_mod_outside_wielded_container", "[gunmod]
     REQUIRE( you.wield( bag ) );
     item_location held_bag = you.get_wielded_item();
     item &selected = *held_bag->all_items_top( pocket_type::CONTAINER ).front();
-    you.gunmod_add( gun, selected, itype_id::NULL_ID() );
-    CHECK_FALSE( you.activity );
+    ccb::domains::character::gunmod_add( you,  gun, selected, itype_id::NULL_ID() );
+    CHECK_FALSE( you.mind().activity );
     REQUIRE( held_bag );
     CHECK( held_bag->all_items_top( pocket_type::CONTAINER ).empty() == storage_available );
     const std::vector<item *> mods = you.items_with( []( const item & candidate ) {
@@ -342,12 +345,12 @@ TEST_CASE( "gunmod_installation_rechecks_tool_charges_at_completion", "[gunmod][
     item_location gun = you.get_wielded_item();
     item_location mod = you.i_add( item( itype_shoulder_strap ) );
     you.assign_activity( gunmod_add_activity_actor( 0, "small_repairkit" ) );
-    you.activity.targets = { gun, mod };
-    you.activity.values = { 0, 100, 0, 100 };
-    you.activity.actor->finish( you.activity, you );
-    CHECK_FALSE( gun->gunmod_find( itype_shoulder_strap ) );
+    you.mind().activity.targets = { gun, mod };
+    you.mind().activity.values = { 0, 100, 0, 100 };
+    you.mind().activity.actor->finish( you.mind().activity, you );
+    CHECK_FALSE( ccb::domains::items::gunmod_find( *(gun),  itype_shoulder_strap ) );
     CHECK( mod );
-    CHECK_FALSE( you.activity );
+    CHECK_FALSE( you.mind().activity );
 }
 
 TEST_CASE( "gunmod_menu_return_flag_round_trips_and_defaults_off", "[gunmod][activities][save]" )
@@ -375,3 +378,4 @@ TEST_CASE( "gunmod_menu_return_flag_round_trips_and_defaults_off", "[gunmod][act
     const auto restored_removal = gunmod_remove_activity_actor::deserialize( removal_data );
     CHECK( dynamic_cast<const gunmod_remove_activity_actor &>( *restored_removal ).reopen_menu );
 }
+

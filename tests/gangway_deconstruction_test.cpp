@@ -1,20 +1,22 @@
 #include <map>
 #include <vector>
 
-#include "activity_actor_definitions.h"
+#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
 #include "cata_catch.h"
-#include "construction.h"
-#include "coordinates.h"
+#include "domains/crafting/construction.h"
+#include "domains/systems/coordinates.h"
 #include "item.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "player_activity.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "activities/player_activity.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "requirements.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/map/point.h"
+#include "domains/crafting/requirements.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/map/map_world_ops.h"
 
 static const construction_str_id construction_constr_metal_gangway( "constr_metal_gangway" );
 static const itype_id itype_2x4( "2x4" );
@@ -43,20 +45,20 @@ TEST_CASE( "gangways_have_working_deconstruction_recipes", "[construction][gangw
     CHECK( con.time == 180000 );
     CHECK( con.requirements.is_valid() );
     here.ter_set( bridge, ter_t_floor );
-    CHECK_FALSE( can_construct( con, bridge ) );
+    CHECK_FALSE( can_construct( here, con, bridge ) );
     here.ter_set( bridge, ter_str_id( metal ? "t_floor_metal_gangway" : "t_floor_wooden_gangway" ) );
-    REQUIRE( can_construct( con, bridge ) );
+    REQUIRE( can_construct( here, con, bridge ) );
     partial_con partial;
     partial.id = id.id();
-    here.partial_con_set( bridge, partial );
+    ccb::domains::maps::partial_con_set( here,  bridge, partial );
     build_construction_activity_actor actor( here.get_abs( bridge ) );
     player_activity activity;
     actor.complete_construction( activity, you );
     CHECK( here.ter( bridge ) == ter_t_open_air );
-    CHECK( here.partial_con_at( bridge ) == nullptr );
+    CHECK( ccb::domains::maps::partial_con_at( here,  bridge ) == nullptr );
     CHECK( here.ter( standing ) == ter_t_floor );
     CHECK( you.pos_bub() == standing );
-    CHECK_FALSE( can_construct( con, bridge ) );
+    CHECK_FALSE( can_construct( here, con, bridge ) );
 
     std::map<itype_id, int> salvage;
     for( const item &it : here.i_at( standing ) ) {

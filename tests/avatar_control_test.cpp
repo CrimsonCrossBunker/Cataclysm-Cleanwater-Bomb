@@ -6,27 +6,30 @@
 #include <vector>
 
 #include "avatar.h"
-#include "activity_actor_definitions.h"
-#include "calendar.h"
-#include "cata_scope_helpers.h"
-#include "debug.h"
+#include "activities/activity_actor_definitions.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/debug.h"
 #include "game.h"
-#include "json.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "monster.h"
-#include "mission.h"
-#include "creature_tracker.h"
-#include "mp_gamestate.h"
-#include "mp_world_session.h"
+#include "domains/systems/json.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/creatures/monster.h"
+#include "domains/missions/mission.h"
+#include "domains/creatures/creature_tracker.h"
+#include "session/multiplayer/mp_gamestate.h"
+#include "session/multiplayer/mp_world_session.h"
 #include "mp_test_helpers.h"
-#include "player_activity.h"
-#include "mp_actor_binding.h"
-#include "npc.h"
+#include "activities/player_activity.h"
+#include "session/multiplayer/mp_actor_binding.h"
+#include "domains/npc/npc.h"
 #include "options_helpers.h"
 #include "player_helpers.h"
-#include "player_control.h"
-#include "rng.h"
+#include "domains/character/player_control.h"
+#include "domains/systems/rng.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/character/player_session_state.h"
 
 namespace
 {
@@ -50,10 +53,10 @@ class control_fixture
             local = avatar();
             clear_avatar();
             clear_map();
-            local.setID( g->assign_npc_id(), true );
-            local.name = "Local controller";
-            local.set_save_id( "local-control-slot" );
-            local.ensure_player_id();
+            ccb::domains::character::setID( local,  g->assign_npc_id(), true );
+            local.identity().name = "Local controller";
+            ccb::domains::character::set_save_id( local, "local-control-slot" );
+            ccb::domains::character::ensure_player_id( local );
             g->bind_local_player_control();
             local.setpos( get_map(), tripoint_bub_ms( 60, 60, 0 ) );
         }
@@ -96,7 +99,7 @@ TEST_CASE( "local_takeover_cannot_steal_a_multiplayer_actor", "[avatar][control]
     const auto before_remote = saved_character( remote );
     const auto before_rng = rng_get_engine();
     const std::string diagnostic = capture_debugmsg_during( [&]() {
-        fixture.local.control_npc( remote, debug );
+        ccb::domains::character::control_npc( fixture.local, remote, debug );
     } );
     CHECK( diagnostic.find( "multiplayer" ) != std::string::npos );
     CHECK( saved_character( fixture.local ) == before_local );
@@ -110,26 +113,26 @@ TEST_CASE( "local_takeover_keeps_the_save_slot_and_exchanges_character_roles", "
     control_fixture fixture;
     npc &follower = fixture.follower();
     const auto original = fixture.local.getID();
-    const auto player = fixture.local.get_player_id();
+    const auto player = ccb::domains::character::get_player_id( fixture.local );
     const auto target = follower.getID();
     const auto target_position = follower.pos_abs();
     const auto old_control = g->player_controls().find( player );
     REQUIRE( old_control.resolve( g->player_controls() ) == &fixture.local );
     REQUIRE( original != target );
-    fixture.local.control_npc( follower );
+    ccb::domains::character::control_npc( fixture.local, follower );
     CHECK( fixture.local.getID() == target );
     CHECK( follower.getID() == original );
     CHECK( fixture.local.pos_abs() == target_position );
-    CHECK( fixture.local.get_save_id() == "local-control-slot" );
-    CHECK( fixture.local.get_player_id() == player );
+    CHECK( ccb::domains::character::get_save_id( fixture.local ) == "local-control-slot" );
+    CHECK( ccb::domains::character::get_player_id( fixture.local ) == player );
     CHECK_FALSE( old_control.resolve( g->player_controls() ) );
     CHECK( g->player_controls().find( player ).resolve( g->player_controls() ) == &fixture.local );
     // Returning control must preserve the same local save ownership.
-    fixture.local.control_npc( follower );
+    ccb::domains::character::control_npc( fixture.local, follower );
     CHECK( fixture.local.getID() == original );
     CHECK( follower.getID() == target );
-    CHECK( fixture.local.get_save_id() == "local-control-slot" );
-    CHECK( fixture.local.get_player_id() == player );
+    CHECK( ccb::domains::character::get_save_id( fixture.local ) == "local-control-slot" );
+    CHECK( ccb::domains::character::get_player_id( fixture.local ) == player );
     CHECK( g->player_controls().find( player ).resolve( g->player_controls() ) == &fixture.local );
 }
 
@@ -139,7 +142,8 @@ TEST_CASE( "local_takeover_cannot_steal_another_local_control_role", "[avatar][c
     npc &other = fixture.follower();
     const player_id second_player( std::string( 32, '8' ) );
     auto second_control = g->player_controls().claim( second_player, other );
-    const auto first_reference = g->player_controls().find( fixture.local.get_player_id() );
+    const auto first_reference = g->player_controls().find(
+                                     ccb::domains::character::get_player_id( fixture.local ) );
     const auto second_reference = g->player_controls().find( second_player );
     REQUIRE( first_reference.resolve( g->player_controls() ) == &fixture.local );
     REQUIRE( second_reference.resolve( g->player_controls() ) == &other );
@@ -149,7 +153,7 @@ TEST_CASE( "local_takeover_cannot_steal_another_local_control_role", "[avatar][c
     const auto rng_before = rng_get_engine();
     const bool debug = GENERATE( false, true );
     const std::string error = capture_debugmsg_during( [&]() {
-        fixture.local.control_npc( other, debug );
+        ccb::domains::character::control_npc( fixture.local, other, debug );
     } );
     CHECK( error.find( "controlled actor" ) != std::string::npos );
     CHECK( saved_character( fixture.local ) == local_before );
@@ -159,9 +163,9 @@ TEST_CASE( "local_takeover_cannot_steal_another_local_control_role", "[avatar][c
     CHECK( second_reference.resolve( g->player_controls() ) == &other );
     second_control.reset();
     CHECK_FALSE( second_reference.resolve( g->player_controls() ) );
-    fixture.local.control_npc( other );
+    ccb::domains::character::control_npc( fixture.local, other );
     CHECK_FALSE( first_reference.resolve( g->player_controls() ) );
-    CHECK( g->player_controls().find( fixture.local.get_player_id() ).resolve(
+    CHECK( g->player_controls().find( ccb::domains::character::get_player_id( fixture.local ) ).resolve(
                g->player_controls() ) == &fixture.local );
 }
 
@@ -169,7 +173,7 @@ TEST_CASE( "world_reset_revokes_local_control_even_if_the_avatar_survives",
            "[avatar][control][lifetime]" )
 {
     control_fixture fixture;
-    const auto player = fixture.local.get_player_id();
+    const auto player = ccb::domains::character::get_player_id( fixture.local );
     const auto id = fixture.local.getID();
     const auto previous = g->player_controls().find( player );
     REQUIRE( previous.resolve( g->player_controls() ) == &fixture.local );
@@ -288,10 +292,10 @@ TEST_CASE( "native_control_excludes_automatic_overmap_travel",
     const tripoint_abs_omt destination( origin.x() + 2, origin.y(), origin.z() );
     const tripoint_abs_omt next( origin.x() + 1, origin.y(), origin.z() );
     second.goal = destination;
-    second.omt_path = { next };
+    second.mind().omt_path = { next };
     auto control = g->player_controls().claim( player_id( std::string( 32, 'a' ) ), second );
     const auto position = second.pos_abs();
-    const auto route = second.omt_path;
+    const auto route = second.mind().omt_path;
     second.set_moves( -37 );
 
     // This production boundary also runs automatic overmap travel for NPCs
@@ -300,7 +304,7 @@ TEST_CASE( "native_control_excludes_automatic_overmap_travel",
     g->simulate_turn_suffix();
     CHECK( second.pos_abs() == position );
     CHECK( second.goal == destination );
-    CHECK( second.omt_path == route );
+    CHECK( second.mind().omt_path == route );
     CHECK( second.get_moves() == -37 + second.get_speed() );
 
     // Release control, suppress local AI movement with a negative move budget,
@@ -333,15 +337,15 @@ TEST_CASE( "host_wait_activity_keeps_monsters_advancing",
     REQUIRE( cata_mp::is_hosting() );
     fixture.local.assign_activity( wait_activity_actor( 100_seconds ) );
     REQUIRE( cata_mp::host_is_in_wait_activity() );
-    auto zombie = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ),
-                  tripoint_bub_ms( 65, 60, 0 ) );
+    auto zombie = make_shared_fast<monster>( get_map(), mtype_id( "mon_test_zombie" ),
+        tripoint_bub_ms( 65, 60, 0 ) );
     const efftype_id stunned( "stunned" );
     zombie->add_effect( stunned, 10_turns );
     REQUIRE( get_creature_tracker().add( zombie ) );
     calendar::turn += 1_turns;
     g->simulate_turn_suffix();
     CHECK( zombie->get_effect_dur( stunned ) == 9_turns );
-    CHECK( fixture.local.activity.id() == activity_id( "ACT_WAIT" ) );
+    CHECK( fixture.local.mind().activity.id() == activity_id( "ACT_WAIT" ) );
 }
 
 TEST_CASE( "remote_player_body_and_combat_effects_advance_without_npc_ai",
@@ -365,9 +369,10 @@ TEST_CASE( "remote_player_body_and_combat_effects_advance_without_npc_ai",
     actor.set_value( "mp_proxy", std::string( "1" ) );
     actor.set_value( "mp_player_id", owner.str() );
     peer.actor.bind_player( actor, owner, g->npc_lifetimes(), g->player_controls().claim( owner,
-                            actor ) );
+            actor ) );
     peer.connected = true;
-    REQUIRE( cata_mp::is_remote_player( actor.getID() ) );
+    REQUIRE( g->player_controls().controlled( actor ) );
+    REQUIRE( cata_mp::is_partner_npc( actor.getID() ) );
     const efftype_id blind( "blind" );
     actor.add_effect( blind, 500_turns );
     actor.set_moves( -37 );
@@ -401,48 +406,48 @@ TEST_CASE( "local_takeover_transfers_only_the_players_mission_ledger",
     const character_id target = follower.getID();
     const mission_type_id type( "TEST_MISSION_GENERIC_REWARD" );
     const mtype_id killed( "mon_zombie" );
-    fixture.local.get_kill_statistics().reset( { { killed, 8 } }, {} );
-    follower.get_kill_statistics().reset( { { killed, 3 } }, {} );
+    ccb::domains::character::get_kill_statistics( fixture.local ).reset( { { killed, 8 } }, {} );
+    ccb::domains::character::get_kill_statistics( follower ).reset( { { killed, 3 } }, {} );
     npc &giver = spawn_npc( point_bub_ms( 63, 60 ), "test_talker" );
-    mission *owned = mission::reserve_new( type, giver.getID() );
-    mission *unassigned = mission::reserve_new( type, giver.getID() );
-    mission *other = mission::reserve_new( type, giver.getID() );
+    mission *owned = get_missions().reserve_new( type, giver.getID() );
+    mission *unassigned = get_missions().reserve_new( type, giver.getID() );
+    mission *other = get_missions().reserve_new( type, giver.getID() );
     giver.chatbin.missions_assigned = { owned, unassigned, other };
     owned->assign( fixture.local );
     unassigned->assign( fixture.local );
     other->assign( fixture.local );
-    fixture.local.reset_all_missions();
-    fixture.local.on_mission_assignment( *owned );
+    ccb::domains::character::reset_all_missions( fixture.local );
+    ccb::domains::character::on_mission_assignment( fixture.local,  *owned );
     unassigned->set_assigned_player_id( character_id() );
     const character_id other_player( 700011 );
     other->set_assigned_player_id( other_player );
     const on_out_of_scope cleanup( [&]() {
         giver.chatbin.missions_assigned.clear();
-        fixture.local.reset_all_missions();
-        follower.reset_all_missions();
-        owned->remove_active_world_mission( *owned );
-        unassigned->remove_active_world_mission( *unassigned );
-        other->remove_active_world_mission( *other );
+        ccb::domains::character::reset_all_missions( fixture.local );
+        ccb::domains::character::reset_all_missions( follower );
+        get_missions().remove_active_world_mission( *owned );
+        get_missions().remove_active_world_mission( *unassigned );
+        get_missions().remove_active_world_mission( *other );
     } );
 
     if( GENERATE( false, true ) ) {
-        mission::on_creature_death( fixture.local );
+        get_missions().on_creature_death( fixture.local );
         REQUIRE_FALSE( owned->is_assigned() );
     }
-    fixture.local.control_npc( follower );
+    ccb::domains::character::control_npc( fixture.local, follower );
     CHECK( fixture.local.get_active_mission() == owned );
     CHECK( fixture.local.get_active_missions() == std::vector<mission *> { owned } );
     CHECK( owned->get_assigned_player_id() == target );
-    CHECK( fixture.local.get_kill_statistics().kill_count( killed ) == 8 );
-    CHECK( follower.get_kill_statistics().monster_kill_count() == 0 );
+    CHECK( ccb::domains::character::get_kill_statistics( fixture.local ).kill_count( killed ) == 8 );
+    CHECK( ccb::domains::character::get_kill_statistics( follower ).monster_kill_count() == 0 );
     CHECK( follower.get_active_missions().empty() );
     CHECK_FALSE( unassigned->is_assigned() );
     CHECK( other->get_assigned_player_id() == other_player );
     CHECK( giver.chatbin.missions_assigned == std::vector<mission *> { owned, unassigned, other } );
-    fixture.local.control_npc( follower );
+    ccb::domains::character::control_npc( fixture.local, follower );
     CHECK( owned->get_assigned_player_id() == original );
-    CHECK( fixture.local.get_kill_statistics().kill_count( killed ) == 8 );
-    CHECK( follower.get_kill_statistics().monster_kill_count() == 0 );
+    CHECK( ccb::domains::character::get_kill_statistics( fixture.local ).kill_count( killed ) == 8 );
+    CHECK( ccb::domains::character::get_kill_statistics( follower ).monster_kill_count() == 0 );
     CHECK( fixture.local.get_active_mission() == owned );
     CHECK( follower.get_active_missions().empty() );
     CHECK_FALSE( unassigned->is_assigned() );

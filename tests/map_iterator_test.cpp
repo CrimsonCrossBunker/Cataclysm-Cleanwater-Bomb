@@ -6,10 +6,10 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "line.h"
-#include "map_iterator.h"
-#include "point.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/line.h"
+#include "domains/map/map_iterator.h"
+#include "domains/map/point.h"
 
 static std::array<tripoint, 9> range_1_2d_centered = {
     {   {tripoint::north_west}, {tripoint::north}, {tripoint::north_east},

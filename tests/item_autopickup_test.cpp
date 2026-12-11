@@ -12,33 +12,38 @@
 #include <utility>
 #include <vector>
 
-#include "auto_pickup.h"
+#include "domains/items/auto_pickup.h"
 #include "avatar.h"
-#include "avatar_action.h"
-#include "calendar.h"
+#include "domains/character/avatar_action.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "clzones.h"
-#include "coordinates.h"
-#include "craft_reservation.h"
-#include "enums.h"
+#include "domains/map/clzones.h"
+#include "domains/systems/coordinates.h"
+#include "domains/crafting/craft_reservation.h"
+#include "domains/systems/enums.h"
+#include "game.h"
 #include "item.h"
-#include "item_factory.h"
-#include "item_location.h"
-#include "item_stack.h"
-#include "item_uid.h"
-#include "itype.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_selector.h"
-#include "options.h"
+#include "domains/items/item_factory.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_stack.h"
+#include "domains/items/item_uid.h"
+#include "domains/items/itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_selector.h"
+#include "domains/systems/options.h"
 #include "options_helpers.h"
-#include "pickup.h"
+#include "domains/items/pickup.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "point.h"
-#include "ret_val.h"
-#include "rng.h"
-#include "type_id.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/type_id.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const faction_id faction_your_followers( "your_followers" );
 static const itype_id itype_1l_bronze( "1l_bronze" );
@@ -106,7 +111,7 @@ class unique_item
             instance = item( type );
             instance.set_var( "uid", random_string( 10 ) );
             for( const unique_item *entry : content ) {
-                instance.force_insert_item( *entry->get(), pocket_type_container );
+                ccb::domains::items::force_insert_item( instance,  *entry->get(), pocket_type_container );
             }
         }
         // Returns the UID value assigned to this item.
@@ -197,7 +202,7 @@ static void add_autopickup_rules( const std::vector<unique_item *> &what, bool i
 // Simulate character moving over a tile that contains items.
 static void simulate_auto_pickup( const tripoint_bub_ms &pos, avatar &they )
 {
-    Pickup::autopickup( pos );
+    Pickup::autopickup( g->runtime(), pos );
     process_activity( they );
 }
 
@@ -238,7 +243,7 @@ TEST_CASE( "adjacent_auto_pickup_diverse_items_performance", "[.][performance][a
     avatar &dude = get_avatar();
     map &here = get_map();
     clear_everything();
-    zone_manager &zones = zone_manager::get_manager();
+    zone_manager &zones = get_zone_manager();
     zones.clear();
 
     override_option auto_pickup( "AUTO_PICKUP", "true" );
@@ -279,7 +284,7 @@ TEST_CASE( "adjacent_auto_pickup_diverse_items_performance", "[.][performance][a
         item candidate( type->id, calendar::turn );
         if( candidate.is_null() ||
             candidate.made_of( phase_id::LIQUID ) ||
-            candidate.has_temperature() ||
+            ccb::domains::items::has_temperature( candidate ) ||
             candidate.is_corpse()
           ) {
             continue;
@@ -388,7 +393,7 @@ TEST_CASE( "adjacent_auto_pickup_diverse_items_performance", "[.][performance][a
         for( int x = -1; x <= 1; ++x ) {
             for( int y = -1; y <= 1; ++y ) {
                 const tripoint_bub_ms point = start + tripoint_rel_ms{ x, y, 0 };
-                selected_item_count += auto_pickup::select_items( items_per_tile[tile_index], point ).size();
+                selected_item_count += auto_pickup::select_items( here, items_per_tile[tile_index], point ).size();
                 ++tile_index;
             }
         }
@@ -406,7 +411,7 @@ TEST_CASE( "auto_pickup_should_recognize_container_content", "[autopickup][item]
 
     // this is where items will be picked up from
     const tripoint_bub_ms ground = they.pos_bub();
-    const map_cursor location = map_cursor( ground );
+    const map_cursor location = map_cursor( get_map(), ground );
 
     // wear backpack and store item reference
     auto backpack_iter = *they.wear_item( item( itype_backpack ) );
@@ -484,7 +489,7 @@ TEST_CASE( "auto_pickup_should_improve_your_life", "[autopickup][item]" )
 
     // this is where items will be picked up from
     const tripoint_bub_ms ground = they.pos_bub();
-    const map_cursor location = map_cursor( ground );
+    const map_cursor location = map_cursor( get_map(), ground );
 
     // wear backpack and store item reference
     auto backpack_iter = *they.wear_item( item( itype_backpack ) );
@@ -498,9 +503,9 @@ TEST_CASE( "auto_pickup_should_improve_your_life", "[autopickup][item]" )
         REQUIRE_FALSE( item_light_battery->is_null() );
 
         // insert light battery into flashlight by reloading the item
-        item_flashlight.reload( they, item_location( location, item_light_battery ), 1 );
+        ccb::domains::items::reload( item_flashlight,  they, item_location( location, item_light_battery ), 1 );
         // battery was removed from ground so update variable
-        item_light_battery = item_flashlight.magazine_current();
+        item_light_battery = ccb::domains::items::magazine_current( item_flashlight );
 
         unique_item uitem_light_battery = unique_item( *item_light_battery, true );
         unique_item uitem_flashlight = unique_item( item_flashlight );
@@ -525,7 +530,7 @@ TEST_CASE( "auto_pickup_should_consider_item_rigidness_and_seal", "[autopickup][
 
     // this is where items will be picked up from
     const tripoint_bub_ms ground = they.pos_bub();
-    const map_cursor location = map_cursor( ground );
+    const map_cursor location = map_cursor( get_map(), ground );
 
     // wear backpack and store item reference
     auto backpack_iter = *they.wear_item( item( itype_backpack ) );
@@ -576,7 +581,7 @@ TEST_CASE( "auto_pickup_should_consider_item_rigidness_and_seal", "[autopickup][
         // construct and fill bottle with clean water
         item item_plastic_bottle = item( itype_bottle_plastic );
         unique_item item_clean_water = unique_item( itype_water_clean, 2 );
-        REQUIRE( item_plastic_bottle.fill_with( *item_clean_water.get() ) == 2 );
+        REQUIRE( ccb::domains::items::fill_with( item_plastic_bottle,  *item_clean_water.get() ) == 2 );
 
         // spawm bottle filled with clean water in the world
         unique_item item_bottled_water = unique_item( item_plastic_bottle );
@@ -597,9 +602,9 @@ TEST_CASE( "auto_pickup_should_consider_item_rigidness_and_seal", "[autopickup][
         unique_item item_canned_meat = unique_item( itype_meat_canned, true );
 
         // insert items inside can and seal it
-        item_medium_tin_can.force_insert_item( *item_canned_tuna.get(), pocket_type_container );
-        item_medium_tin_can.force_insert_item( *item_canned_meat.get(), pocket_type_container );
-        item_medium_tin_can.seal();
+        ccb::domains::items::force_insert_item( item_medium_tin_can,  *item_canned_tuna.get(), pocket_type_container );
+        ccb::domains::items::force_insert_item( item_medium_tin_can,  *item_canned_meat.get(), pocket_type_container );
+        ccb::domains::items::seal( item_medium_tin_can );
 
         unique_item item_sealed_tuna = unique_item( item_medium_tin_can );
         REQUIRE( item_sealed_tuna.spawn_item( ground ) );
@@ -609,7 +614,7 @@ TEST_CASE( "auto_pickup_should_consider_item_rigidness_and_seal", "[autopickup][
             simulate_auto_pickup( ground, they );
             expect_to_find( backpack, { &item_sealed_tuna } );
             // make sure the item seal was not broken
-            REQUIRE( item_sealed_tuna.find_in_container( backpack )->all_pockets_sealed() );
+            REQUIRE( ccb::domains::items::all_pockets_sealed( *(item_sealed_tuna.find_in_container( backpack )) ) );
         }
     }
     // small tin can (sealed) > canned tuna fish (WL), canned meat
@@ -620,9 +625,9 @@ TEST_CASE( "auto_pickup_should_consider_item_rigidness_and_seal", "[autopickup][
         unique_item item_canned_meat = unique_item( itype_meat_canned, true );
 
         // insert items inside can and seal it
-        item_medium_tin_can.force_insert_item( *item_canned_tuna.get(), pocket_type_container );
-        item_medium_tin_can.force_insert_item( *item_canned_meat.get(), pocket_type_container );
-        item_medium_tin_can.seal();
+        ccb::domains::items::force_insert_item( item_medium_tin_can,  *item_canned_tuna.get(), pocket_type_container );
+        ccb::domains::items::force_insert_item( item_medium_tin_can,  *item_canned_meat.get(), pocket_type_container );
+        ccb::domains::items::seal( item_medium_tin_can );
 
         unique_item item_sealed_tuna = unique_item( item_medium_tin_can );
         REQUIRE( item_sealed_tuna.spawn_item( ground ) );
@@ -634,7 +639,7 @@ TEST_CASE( "auto_pickup_should_consider_item_rigidness_and_seal", "[autopickup][
             expect_to_find( backpack, {} );
             // make sure the item seal was not broken
             REQUIRE( item_sealed_tuna.is_on_ground( ground ) );
-            REQUIRE( item_sealed_tuna.find_on_ground( ground )->all_pockets_sealed() );
+            REQUIRE( ccb::domains::items::all_pockets_sealed( *(item_sealed_tuna.find_on_ground( ground )) ) );
         }
     }
 }
@@ -646,7 +651,7 @@ TEST_CASE( "auto_pickup_should_respect_volume_and_weight_limits", "[autopickup][
 
     // this is where items will be picked up from
     const tripoint_bub_ms ground = they.pos_bub();
-    const map_cursor location = map_cursor( ground );
+    const map_cursor location = map_cursor( get_map(), ground );
 
     // wear backpack and store item reference
     auto backpack_iter = *they.wear_item( item( itype_backpack ) );
@@ -723,7 +728,7 @@ TEST_CASE( "auto_pickup_should_consider_item_ownership", "[autopickup][item]" )
 
     // this is where items will be picked up from
     const tripoint_bub_ms ground = they.pos_bub();
-    const map_cursor location = map_cursor( ground );
+    const map_cursor location = map_cursor( get_map(), ground );
 
     // wear backpack and store item reference
     auto backpack_iter = *they.wear_item( item( itype_backpack ) );
@@ -849,7 +854,7 @@ TEST_CASE( "auto_pickup_should_not_implicitly_pickup_corpses", "[autopickup][ite
 
     // this is where items will be picked up from
     const tripoint_bub_ms ground = they.pos_bub();
-    const map_cursor location = map_cursor( ground );
+    const map_cursor location = map_cursor( get_map(), ground );
 
     // wield body bag and store item reference
     they.set_wielded_item( item( itype_bag_body_bag ) );
@@ -877,8 +882,8 @@ TEST_CASE( "auto_pickup_should_not_implicitly_pickup_corpses", "[autopickup][ite
                 unique_item item_rolling_paper = unique_item( itype_rolling_paper );
 
                 item *found = item_corpse.find_on_ground( ground );
-                found->force_insert_item( *item_cigarette.get(), pocket_type_container );
-                found->force_insert_item( *item_rolling_paper.get(), pocket_type_container );
+                ccb::domains::items::force_insert_item( *(found),  *item_cigarette.get(), pocket_type_container );
+                ccb::domains::items::force_insert_item( *(found),  *item_rolling_paper.get(), pocket_type_container );
 
                 add_autopickup_rules( { &item_cigarette, &item_rolling_paper }, true );
                 THEN( "whitelisted items should be picked up without the corpse" ) {

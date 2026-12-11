@@ -1,21 +1,24 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include "lua_platform_test_support.h"
-#include <avatar.h>
-#include <character_id.h>
-#include <lua_platform_handle.h>
+#include "legacy_frontends/avatar.h"
+#include "domains/character/character_id.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
 #include <initializer_list>
-#include "cata_path.h"
-#include "calendar.h"
-#include "lua_platform_state.h"
-#include "lua_platform_bindings_coords.h"
+#include "domains/systems/cata_path.h"
+#include "domains/systems/calendar.h"
+#include "game.h"
+#include "scripting/lua_platform/lua_platform_state.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
 #include <variant>
-#include "lua_platform_runtime_internal.h"
-#include "path_info.h"
-#include "worldfactory.h"
-#include <cata_scope_helpers.h>
-#include "flexbuffer_json.h"
-#include <json_loader.h>
-#include <lua_platform_runtime.h>
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "domains/systems/path_info.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "sim/world/world_runtime.h"
+#include "domains/game/worldfactory.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json_loader.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -25,7 +28,7 @@
 #include <string>
 #include <vector>
 #include "cata_catch.h"
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 
 TEST_CASE( "lua_platform_task_counter_survives_empty_save_and_exhaustion",
            "[lua][platform][tasks][persistence]" )
@@ -35,17 +38,19 @@ TEST_CASE( "lua_platform_task_counter_survives_empty_save_and_exhaustion",
     REQUIRE( world_generator != nullptr );
     const platform_lua_test_directory temporary;
     const std::string old_savedir = PATH_INFO::savedir();
-    WORLD *old_world = world_generator->active_world;
+    WORLD *old_world = world_generator->current_world;
     WORLD isolated_world( "task_counter_persistence" );
     sol::state old_lua;
     sol::state new_lua;
     const on_out_of_scope cleanup( [&]() {
         platform::clear_active_runtimes();
-        world_generator->active_world = old_world;
+        world_generator->current_world = old_world;
+        g->runtime().set_current_world( old_world );
         PATH_INFO::set_savedir( old_savedir );
     } );
     PATH_INFO::set_savedir( temporary.root.string() + "/" );
-    world_generator->active_world = &isolated_world;
+    world_generator->current_world = &isolated_world;
+    g->runtime().set_current_world( &isolated_world );
     REQUIRE( std::filesystem::create_directory( isolated_world.folder_path().get_unrelative_path() ) );
     const auto install = []( sol::state & lua ) {
         const std::shared_ptr<platform::runtime> owner = platform::make_runtime(
@@ -77,11 +82,11 @@ TEST_CASE( "lua_platform_task_counter_survives_empty_save_and_exhaustion",
         REQUIRE( before->tasks.empty() );
     }
     SECTION( "exhausted signed id space remains exhausted" ) {
-        before->next_task_id = static_cast<std::uint64_t>(
-                                   std::numeric_limits<std::int64_t>::max() ) + 1;
+        before->next_world_task_id = static_cast<std::uint64_t>(
+                                         std::numeric_limits<std::int64_t>::max() ) + 1;
         exhausted = true;
     }
-    const std::uint64_t expected_next = before->next_task_id;
+    const std::uint64_t expected_next = before->next_world_task_id;
     std::string error;
     REQUIRE( platform::runtime_save( error ) );
     const cata_path saved = isolated_world.folder_path() / "lua_platform_world.json";
@@ -96,7 +101,7 @@ TEST_CASE( "lua_platform_task_counter_survives_empty_save_and_exhaustion",
     const std::shared_ptr<platform::runtime> after = install( new_lua );
     platform::runtime_world_ready( false );
     REQUIRE( after->tasks.empty() );
-    CHECK( after->next_task_id == expected_next );
+    CHECK( after->next_world_task_id == expected_next );
     if( exhausted ) {
         const sol::protected_function_result result = new_lua["ccb"]["tasks"]["after"](
                     100, "tick", new_lua.create_table(), 1, "world" );
@@ -121,16 +126,18 @@ TEST_CASE( "lua_platform_preserves_absent_mod_task_counters_and_reads_legacy_rec
     REQUIRE( world_generator != nullptr );
     const platform_lua_test_directory temporary;
     const std::string old_savedir = PATH_INFO::savedir();
-    WORLD *old_world = world_generator->active_world;
+    WORLD *old_world = world_generator->current_world;
     WORLD isolated_world( "orphan_task_counter" );
     sol::state lua;
     const on_out_of_scope cleanup( [&]() {
         platform::clear_active_runtimes();
-        world_generator->active_world = old_world;
+        world_generator->current_world = old_world;
+        g->runtime().set_current_world( old_world );
         PATH_INFO::set_savedir( old_savedir );
     } );
     PATH_INFO::set_savedir( temporary.root.string() + "/" );
-    world_generator->active_world = &isolated_world;
+    world_generator->current_world = &isolated_world;
+    g->runtime().set_current_world( &isolated_world );
     REQUIRE( std::filesystem::create_directory( isolated_world.folder_path().get_unrelative_path() ) );
     const cata_path saved = isolated_world.folder_path() / "lua_platform_world.json";
     std::string source;
@@ -169,18 +176,20 @@ TEST_CASE( "lua_platform_null_payload_and_world_state_survive_runtime_reload",
     REQUIRE( world_generator != nullptr );
     const platform_lua_test_directory temporary;
     const std::string old_savedir = PATH_INFO::savedir();
-    WORLD *old_world = world_generator->active_world;
+    WORLD *old_world = world_generator->current_world;
     WORLD isolated_world( "null_payload_persistence" );
     sol::state old_lua;
     sol::state new_lua;
     restore_on_out_of_scope restore_turn( calendar::turn );
     const on_out_of_scope cleanup( [&]() {
         platform::clear_active_runtimes();
-        world_generator->active_world = old_world;
+        world_generator->current_world = old_world;
+        g->runtime().set_current_world( old_world );
         PATH_INFO::set_savedir( old_savedir );
     } );
     PATH_INFO::set_savedir( temporary.root.string() + "/" );
-    world_generator->active_world = &isolated_world;
+    world_generator->current_world = &isolated_world;
+    g->runtime().set_current_world( &isolated_world );
     REQUIRE( std::filesystem::create_directory( isolated_world.folder_path().get_unrelative_path() ) );
     int calls = 0;
     const auto install = [&calls]( sol::state & lua ) {
@@ -257,16 +266,18 @@ TEST_CASE( "lua_platform_nil_task_payload_preserves_metadata_and_save_scope",
     REQUIRE( world_generator != nullptr );
     const platform_lua_test_directory temporary;
     const std::string old_savedir = PATH_INFO::savedir();
-    WORLD *old_world = world_generator->active_world;
+    WORLD *old_world = world_generator->current_world;
     WORLD isolated_world( "nil_task_payload" );
     sol::state lua;
     const on_out_of_scope cleanup( [&]() {
         platform::clear_active_runtimes();
-        world_generator->active_world = old_world;
+        world_generator->current_world = old_world;
+        g->runtime().set_current_world( old_world );
         PATH_INFO::set_savedir( old_savedir );
     } );
     PATH_INFO::set_savedir( temporary.root.string() + "/" );
-    world_generator->active_world = &isolated_world;
+    world_generator->current_world = &isolated_world;
+    g->runtime().set_current_world( &isolated_world );
     REQUIRE( std::filesystem::create_directory( isolated_world.folder_path().get_unrelative_path() ) );
     lua.open_libraries( sol::lib::base );
     const std::shared_ptr<platform::runtime> owner = platform::make_runtime(
@@ -283,7 +294,8 @@ TEST_CASE( "lua_platform_nil_task_payload_preserves_metadata_and_save_scope",
                        get_avatar(), { "avatar", get_avatar().getID().get_value(), 0, 0, 0, {} },
                        owner->handle_runtime(), platform::runtime_world_generation() );
     lua["actor_id"] = get_avatar().getID().get_value();
-    const std::uint64_t next_id = owner->next_task_id;
+    const std::uint64_t next_world_id = owner->next_world_task_id;
+    const std::uint64_t next_character_id = owner->next_character_task_id;
     const sol::protected_function_result rejected = lua.safe_script( R"(
         for _, method in ipairs({"after", "every"}) do
             local create = ccb.tasks[method]
@@ -297,7 +309,8 @@ TEST_CASE( "lua_platform_nil_task_payload_preserves_metadata_and_save_scope",
     )", sol::script_pass_on_error );
     REQUIRE( rejected.valid() );
     CHECK( owner->tasks.empty() );
-    CHECK( owner->next_task_id == next_id );
+    CHECK( owner->next_world_task_id == next_world_id );
+    CHECK( owner->next_character_task_id == next_character_id );
     const sol::protected_function_result scheduled = lua.safe_script( R"(
         for _, method in ipairs({"after", "every"}) do
             local create = ccb.tasks[method]

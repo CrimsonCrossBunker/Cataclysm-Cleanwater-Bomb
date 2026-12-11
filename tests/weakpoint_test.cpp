@@ -9,18 +9,21 @@
 #include <vector>
 
 #include "avatar.h"
-#include "bodypart.h"
+#include "domains/character/bodypart.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "coordinates.h"
-#include "damage.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "domains/combat/damage.h"
 #include "item.h"
-#include "monster.h"
-#include "mtype.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/mtype.h"
+#include "domains/map/map.h"
 #include "player_helpers.h"
-#include "string_formatter.h"
-#include "type_id.h"
-#include "weakpoint.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/type_id.h"
+#include "domains/combat/weakpoint.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_bullet( "bullet" );
@@ -91,7 +94,7 @@ static weakpoint_report damage_monster( const mtype_id &target_type, const damag
 {
     weakpoint_report ret{};
     for( int i = 0; i < attacks; i++ ) {
-        monster target{ mtype_id( target_type ), tripoint_bub_ms::zero };
+        monster target{ get_map(), mtype_id( target_type ), tripoint_bub_ms::zero };
         ret.Accumulate( target.deal_damage( nullptr, bodypart_id( "torso" ), dam ) );
     }
 
@@ -100,7 +103,7 @@ static weakpoint_report damage_monster( const mtype_id &target_type, const damag
 
 static void reset_proficiencies( Character &dummy, const proficiency_id &prof )
 {
-    dummy.set_focus( 100 );
+    ccb::domains::character::set_focus( dummy,  100 );
     dummy.add_proficiency( prof, true );
     dummy.lose_proficiency( prof, true );
 }
@@ -302,7 +305,7 @@ static std::unordered_map<std::string, int> weakpoint_hit_distribution_proj(
 {
     avatar &player_character = get_avatar();
 
-    monster target{ test_values.mon, tripoint_bub_ms::zero };
+    monster target{ get_map(), test_values.mon, tripoint_bub_ms::zero };
 
     weakpoint_attack wp_attack = weakpoint_attack();
     wp_attack.type = weakpoint_attack::attack_type::PROJECTILE;
@@ -314,7 +317,7 @@ static std::unordered_map<std::string, int> weakpoint_hit_distribution_proj(
 
     wp_attack.accuracy = test_values.accuracy;
 
-    player_character.set_all_skills( test_values.skill_lvl );
+    ccb::domains::character::set_all_skills( player_character,  test_values.skill_lvl );
 
     std::unordered_map<std::string, int> hits;
 

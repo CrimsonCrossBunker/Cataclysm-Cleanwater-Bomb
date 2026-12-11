@@ -1,8 +1,9 @@
 # Ownership and review
 
-This file describes responsibility without inventing file owners or GitHub
-teams. CCB does not currently publish a `CODEOWNERS` file. Add one only after
-real maintainers and teams explicitly accept durable path ownership.
+This file records contributor accountability and explicit human maintainership
+without inventing unverified file owners or GitHub teams. A minimal
+`.github/CODEOWNERS` covers verification gates, architecture rules, and PR CI
+under `@LYHGLYTX`, matching the confirmed reviewer record below.
 
 ## Authority and responsibility
 

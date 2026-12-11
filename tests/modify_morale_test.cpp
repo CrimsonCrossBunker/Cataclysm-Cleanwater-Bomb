@@ -4,16 +4,23 @@
 #include <vector>
 
 #include "avatar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character_attire.h"
-#include "coordinates.h"
-#include "flag.h"
+#include "domains/character/character_attire.h"
+#include "domains/systems/coordinates.h"
+#include "domains/items/flag.h"
 #include "item.h"
-#include "item_location.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/items/item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const itype_id itype_apple( "apple" );
 static const itype_id itype_aspirin( "aspirin" );
@@ -99,28 +106,27 @@ static const vitamin_id vitamin_human_flesh_vitamin( "human_flesh_vitamin" );
 TEST_CASE( "food_enjoyability", "[food][modify_morale][fun]" )
 {
     avatar dummy;
-    dummy.set_body();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
     std::pair<int, int> fun;
 
     GIVEN( "food with positive fun" ) {
         item_location toastem = dummy.i_add( item( itype_toastem ) );
-        fun = dummy.fun_for( *toastem );
+        fun = ccb::domains::character::fun_for( dummy,  *toastem );
         REQUIRE( fun.first > 0 );
 
         THEN( "character gets a morale bonus because it tastes good" ) {
-            dummy.modify_morale( *toastem );
+            ccb::domains::character::modify_morale( dummy,  *toastem );
             CHECK( dummy.has_morale( morale_food_good ) >= fun.first );
         }
     }
 
     GIVEN( "food with negative fun" ) {
         item_location garlic = dummy.i_add( item( itype_garlic ) );
-        fun = dummy.fun_for( *garlic );
+        fun = ccb::domains::character::fun_for( dummy,  *garlic );
         REQUIRE( fun.first < 0 );
 
         THEN( "character gets a morale penalty because it tastes bad" ) {
-            dummy.modify_morale( *garlic );
+            ccb::domains::character::modify_morale( dummy,  *garlic );
             CHECK( dummy.has_morale( morale_food_bad ) <= fun.first );
         }
     }
@@ -134,11 +140,11 @@ TEST_CASE( "dining_with_table_and_chair", "[food][modify_morale][table][chair]" 
     dummy.set_body();
     const tripoint_bub_ms avatar_pos( 60, 60, 0 );
     dummy.setpos( here, avatar_pos );
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     // Morale bonus only applies to unspoiled food that is not junk
     item_location bread = dummy.i_add( item( itype_sourdough_bread ) );
-    REQUIRE( bread->is_fresh() );
+    REQUIRE( ccb::domains::items::is_fresh( *(bread) ) );
     REQUIRE_FALSE( bread->has_flag( flag_ALLERGEN_JUNK ) );
 
     // Much of the below code is to support the "Rigid Table Manners" trait, notoriously prone to
@@ -160,15 +166,15 @@ TEST_CASE( "dining_with_table_and_chair", "[food][modify_morale][table][chair]" 
     };
 
     GIVEN( "no table or chair are nearby" ) {
-        REQUIRE_FALSE( here.has_nearby_table( dummy.pos_bub(), 1 ) );
-        REQUIRE_FALSE( here.has_nearby_chair( dummy.pos_bub(), 1 ) );
+        REQUIRE_FALSE( ccb::domains::maps::has_nearby_table( here,  dummy.pos_bub(), 1 ) );
+        REQUIRE_FALSE( ccb::domains::maps::has_nearby_chair( here,  dummy.pos_bub(), 1 ) );
 
         AND_GIVEN( "character has normal table manners" ) {
             REQUIRE_FALSE( dummy.has_trait( trait_TABLEMANNERS ) );
 
             THEN( "their morale is unaffected by eating without a table" ) {
                 dummy.clear_morale();
-                dummy.modify_morale( *bread );
+                ccb::domains::character::modify_morale( dummy,  *bread );
                 CHECK_FALSE( dummy.has_morale( morale_ate_without_table ) );
             }
         }
@@ -179,7 +185,7 @@ TEST_CASE( "dining_with_table_and_chair", "[food][modify_morale][table][chair]" 
 
             THEN( "they get a morale penalty for eating food without a table" ) {
                 dummy.clear_morale();
-                dummy.modify_morale( *bread );
+                ccb::domains::character::modify_morale( dummy,  *bread );
                 CHECK( dummy.has_morale( morale_ate_without_table ) <= -2 );
             }
 
@@ -188,7 +194,7 @@ TEST_CASE( "dining_with_table_and_chair", "[food][modify_morale][table][chair]" 
 
                 THEN( "they get no morale penalty for using " << item_id.c_str() << " at a table" ) {
                     dummy.clear_morale();
-                    dummy.modify_morale( test_item );
+                    ccb::domains::character::modify_morale( dummy,  test_item );
                     CHECK_FALSE( dummy.has_morale( morale_ate_without_table ) );
                 }
             }
@@ -198,15 +204,15 @@ TEST_CASE( "dining_with_table_and_chair", "[food][modify_morale][table][chair]" 
     GIVEN( "a table and chair are nearby" ) {
         here.furn_set( avatar_pos + tripoint::north, furn_id( "f_table" ) );
         here.furn_set( avatar_pos + tripoint::east, furn_id( "f_chair" ) );
-        REQUIRE( here.has_nearby_table( dummy.pos_bub(), 1 ) );
-        REQUIRE( here.has_nearby_chair( dummy.pos_bub(), 1 ) );
+        REQUIRE( ccb::domains::maps::has_nearby_table( here,  dummy.pos_bub(), 1 ) );
+        REQUIRE( ccb::domains::maps::has_nearby_chair( here,  dummy.pos_bub(), 1 ) );
 
         AND_GIVEN( "character has normal table manners" ) {
             REQUIRE_FALSE( dummy.has_trait( trait_TABLEMANNERS ) );
 
             THEN( "they get a minimal morale bonus for eating with a table" ) {
                 dummy.clear_morale();
-                dummy.modify_morale( *bread );
+                ccb::domains::character::modify_morale( dummy,  *bread );
                 CHECK( dummy.has_morale( morale_ate_with_table ) >= 1 );
             }
 
@@ -215,7 +221,7 @@ TEST_CASE( "dining_with_table_and_chair", "[food][modify_morale][table][chair]" 
 
                 THEN( "they get no morale bonus for using " << item_id.c_str() << " at a table" ) {
                     dummy.clear_morale();
-                    dummy.modify_morale( test_item );
+                    ccb::domains::character::modify_morale( dummy,  test_item );
                     CHECK_FALSE( dummy.has_morale( morale_ate_with_table ) );
                 }
             }
@@ -227,7 +233,7 @@ TEST_CASE( "dining_with_table_and_chair", "[food][modify_morale][table][chair]" 
 
             THEN( "they get a small morale bonus for eating with a table" ) {
                 dummy.clear_morale();
-                dummy.modify_morale( *bread );
+                ccb::domains::character::modify_morale( dummy,  *bread );
                 CHECK( dummy.has_morale( morale_ate_with_table ) >= 3 );
             }
 
@@ -236,7 +242,7 @@ TEST_CASE( "dining_with_table_and_chair", "[food][modify_morale][table][chair]" 
 
                 THEN( "they get no morale bonus for using " << item_id.c_str() << " at a table" ) {
                     dummy.clear_morale();
-                    dummy.modify_morale( test_item );
+                    ccb::domains::character::modify_morale( dummy,  test_item );
                     CHECK_FALSE( dummy.has_morale( morale_ate_with_table ) );
                 }
             }
@@ -247,8 +253,7 @@ TEST_CASE( "dining_with_table_and_chair", "[food][modify_morale][table][chair]" 
 TEST_CASE( "eating_hot_food", "[food][modify_morale][hot]" )
 {
     avatar dummy;
-    dummy.set_body();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     GIVEN( "some food that tastes better when hot" ) {
         item_location bread = dummy.i_add( item( itype_sourdough_bread ) );
@@ -260,7 +265,7 @@ TEST_CASE( "eating_hot_food", "[food][modify_morale][hot]" )
 
             THEN( "character gets a morale bonus for having a hot meal" ) {
                 dummy.clear_morale();
-                dummy.modify_morale( *bread );
+                ccb::domains::character::modify_morale( dummy,  *bread );
                 CHECK( dummy.has_morale( morale_food_hot ) > 0 );
             }
         }
@@ -270,7 +275,7 @@ TEST_CASE( "eating_hot_food", "[food][modify_morale][hot]" )
 
             THEN( "character does not get any morale bonus" ) {
                 dummy.clear_morale();
-                dummy.modify_morale( *bread );
+                ccb::domains::character::modify_morale( dummy,  *bread );
                 CHECK_FALSE( dummy.has_morale( morale_food_hot ) );
             }
         }
@@ -280,7 +285,6 @@ TEST_CASE( "eating_hot_food", "[food][modify_morale][hot]" )
 TEST_CASE( "drugs", "[food][modify_morale][drug]" )
 {
     avatar dummy;
-    dummy.set_body();
     std::pair<int, int> fun;
 
     const std::vector<itype_id> drugs_to_test = {
@@ -308,11 +312,11 @@ TEST_CASE( "drugs", "[food][modify_morale][drug]" )
 
         for( const itype_id &drug_id : drugs_to_test ) {
             item drug( drug_id );
-            fun = dummy.fun_for( drug );
+            fun = ccb::domains::character::fun_for( dummy,  drug );
             REQUIRE( fun.first > 0 );
 
             THEN( "they enjoy " << drug_id.c_str() ) {
-                dummy.modify_morale( drug );
+                ccb::domains::character::modify_morale( dummy,  drug );
                 CHECK( dummy.has_morale( morale_food_good ) >= fun.first );
             }
         }
@@ -323,11 +327,11 @@ TEST_CASE( "cannibalism", "[food][modify_morale][cannibal]" )
 {
     avatar dummy;
     dummy.set_body();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
     // CCB: keep the original morale thresholds for cannibalism, psychopathy,
     // and spirituality.
     item_location human = dummy.i_add( item( itype_bone_human ) );
-    REQUIRE( human->has_vitamin( vitamin_human_flesh_vitamin ) );
+    REQUIRE( ccb::domains::items::has_vitamin( *(human),  vitamin_human_flesh_vitamin ) );
 
     GIVEN( "character is not a cannibal or sapiovore" ) {
         REQUIRE_FALSE( dummy.has_trait( trait_CANNIBAL ) );
@@ -335,7 +339,7 @@ TEST_CASE( "cannibalism", "[food][modify_morale][cannibal]" )
 
         THEN( "they get a large morale penalty for eating humans" ) {
             dummy.clear_morale();
-            dummy.modify_morale( *human );
+            ccb::domains::character::modify_morale( dummy,  *human );
             CHECK( dummy.has_morale( morale_cannibal ) <= -60 );
         }
 
@@ -345,7 +349,7 @@ TEST_CASE( "cannibalism", "[food][modify_morale][cannibal]" )
 
             THEN( "their morale is unaffected by eating humans" ) {
                 dummy.clear_morale();
-                dummy.modify_morale( *human );
+                ccb::domains::character::modify_morale( dummy,  *human );
                 CHECK( dummy.has_morale( morale_cannibal ) == 0 );
             }
 
@@ -355,7 +359,7 @@ TEST_CASE( "cannibalism", "[food][modify_morale][cannibal]" )
 
                 THEN( "they get a small morale bonus for eating humans" ) {
                     dummy.clear_morale();
-                    dummy.modify_morale( *human );
+                    ccb::domains::character::modify_morale( dummy,  *human );
                     CHECK( dummy.has_morale( morale_cannibal ) >= 5 );
                 }
             }
@@ -368,7 +372,7 @@ TEST_CASE( "cannibalism", "[food][modify_morale][cannibal]" )
 
         THEN( "they get a morale bonus for eating humans" ) {
             dummy.clear_morale();
-            dummy.modify_morale( *human );
+            ccb::domains::character::modify_morale( dummy,  *human );
             CHECK( dummy.has_morale( morale_cannibal ) >= 10 );
         }
 
@@ -378,7 +382,7 @@ TEST_CASE( "cannibalism", "[food][modify_morale][cannibal]" )
 
             THEN( "they get a substantial morale bonus for eating humans" ) {
                 dummy.clear_morale();
-                dummy.modify_morale( *human );
+                ccb::domains::character::modify_morale( dummy,  *human );
                 CHECK( dummy.has_morale( morale_cannibal ) >= 15 );
             }
 
@@ -388,7 +392,7 @@ TEST_CASE( "cannibalism", "[food][modify_morale][cannibal]" )
 
                 THEN( "they get a large morale bonus for eating humans" ) {
                     dummy.clear_morale();
-                    dummy.modify_morale( *human );
+                    ccb::domains::character::modify_morale( dummy,  *human );
                     CHECK( dummy.has_morale( morale_cannibal ) >= 25 );
                 }
             }
@@ -400,7 +404,7 @@ TEST_CASE( "sweet_junk_food", "[food][modify_morale][junk][sweet]" )
 {
     avatar dummy;
     dummy.set_body();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     GIVEN( "some sweet junk food" ) {
         item_location necco = dummy.i_add( item( itype_neccowafers ) );
@@ -411,7 +415,7 @@ TEST_CASE( "sweet_junk_food", "[food][modify_morale][junk][sweet]" )
 
             THEN( "they get a morale bonus from its sweetness" ) {
                 dummy.clear_morale();
-                dummy.modify_morale( *necco );
+                ccb::domains::character::modify_morale( dummy,  *necco );
                 CHECK( dummy.has_morale( morale_sweettooth ) >= 5 );
                 CHECK( dummy.has_morale( morale_sweettooth ) <= 5 );
 
@@ -427,7 +431,7 @@ TEST_CASE( "sweet_junk_food", "[food][modify_morale][junk][sweet]" )
 
             THEN( "they get a significant morale bonus from its sweetness" ) {
                 dummy.clear_morale();
-                dummy.modify_morale( *necco );
+                ccb::domains::character::modify_morale( dummy,  *necco );
                 CHECK( dummy.has_morale( morale_sweettooth ) >= 10 );
                 CHECK( dummy.has_morale( morale_sweettooth ) <= 50 );
 
@@ -443,7 +447,7 @@ TEST_CASE( "sweet_junk_food", "[food][modify_morale][junk][sweet]" )
 
             THEN( "they get an morale penalty due to indigestion" ) {
                 dummy.clear_morale();
-                dummy.modify_morale( *necco );
+                ccb::domains::character::modify_morale( dummy,  *necco );
                 CHECK( dummy.has_morale( morale_no_digest ) <= -25 );
             }
         }
@@ -454,7 +458,7 @@ TEST_CASE( "junk_food_that_is_not_ingested", "[modify_morale][junk][no_ingest]" 
 {
     avatar dummy;
     dummy.set_body();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     item_location caff_gum = dummy.i_add( item( itype_caff_gum ) );
 
@@ -476,7 +480,7 @@ TEST_CASE( "junk_food_that_is_not_ingested", "[modify_morale][junk][no_ingest]" 
 
         THEN( "they do not get an extra morale bonus for chewing gum" ) {
             dummy.clear_morale();
-            dummy.modify_morale( *caff_gum );
+            ccb::domains::character::modify_morale( dummy,  *caff_gum );
             CHECK( dummy.has_morale( morale_sweettooth ) == 0 );
 
             AND_THEN( "they still enjoy it" ) {
@@ -491,7 +495,7 @@ TEST_CASE( "junk_food_that_is_not_ingested", "[modify_morale][junk][no_ingest]" 
 
         THEN( "they do not get an extra morale bonus for chewing gum" ) {
             dummy.clear_morale();
-            dummy.modify_morale( *caff_gum );
+            ccb::domains::character::modify_morale( dummy,  *caff_gum );
             CHECK( dummy.has_morale( morale_sweettooth ) == 0 );
 
             AND_THEN( "they still enjoy it" ) {
@@ -506,7 +510,7 @@ TEST_CASE( "junk_food_that_is_not_ingested", "[modify_morale][junk][no_ingest]" 
 
         THEN( "they do not get a morale penalty for chewing gum" ) {
             dummy.clear_morale();
-            dummy.modify_morale( *caff_gum );
+            ccb::domains::character::modify_morale( dummy,  *caff_gum );
             CHECK( dummy.has_morale( morale_antijunk ) == 0 );
 
             AND_THEN( "they still enjoy it" ) {
@@ -520,7 +524,7 @@ TEST_CASE( "food_allergies_and_intolerances", "[food][modify_morale][allergy]" )
 {
     avatar dummy;
     dummy.set_body();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
     int penalty = -75;
 
     GIVEN( "character is vegetarian" ) {
@@ -531,7 +535,7 @@ TEST_CASE( "food_allergies_and_intolerances", "[food][modify_morale][allergy]" )
             item_location meat = dummy.i_add( item( itype_meat ) );
             REQUIRE( meat->has_flag( flag_ALLERGEN_MEAT ) );
             dummy.clear_morale();
-            dummy.modify_morale( *meat );
+            ccb::domains::character::modify_morale( dummy,  *meat );
             CHECK( dummy.has_morale( morale_antimeat ) <= penalty );
         }
     }
@@ -541,12 +545,12 @@ TEST_CASE( "food_allergies_and_intolerances", "[food][modify_morale][allergy]" )
         REQUIRE( dummy.has_trait( trait_LACTOSE ) );
 
         THEN( "they get a morale penalty for drinking milk" ) {
-            item_location milk_container = dummy.i_add( item( itype_milk ).in_container( itype_jug_plastic,
+            item_location milk_container = dummy.i_add( ccb::domains::items::in_container( item( itype_milk ),  itype_jug_plastic,
                                            1 ) );
             item &milk = milk_container->only_item();
             REQUIRE( milk.has_flag( flag_ALLERGEN_MILK ) );
             dummy.clear_morale();
-            dummy.modify_morale( milk );
+            ccb::domains::character::modify_morale( dummy,  milk );
             CHECK( dummy.has_morale( morale_lactose ) <= penalty );
         }
     }
@@ -559,7 +563,7 @@ TEST_CASE( "food_allergies_and_intolerances", "[food][modify_morale][allergy]" )
             item_location wheat = dummy.i_add( item( itype_wheat ) );
             REQUIRE( wheat->has_flag( flag_ALLERGEN_WHEAT ) );
             dummy.clear_morale();
-            dummy.modify_morale( *wheat );
+            ccb::domains::character::modify_morale( dummy,  *wheat );
             CHECK( dummy.has_morale( morale_antiwheat ) <= penalty );
         }
     }
@@ -572,7 +576,7 @@ TEST_CASE( "food_allergies_and_intolerances", "[food][modify_morale][allergy]" )
             item_location veggy = dummy.i_add( item( itype_broccoli ) );
             REQUIRE( veggy->has_flag( flag_ALLERGEN_VEGGY ) );
             dummy.clear_morale();
-            dummy.modify_morale( *veggy );
+            ccb::domains::character::modify_morale( dummy,  *veggy );
             CHECK( dummy.has_morale( morale_antiveggy ) <= penalty );
         }
     }
@@ -585,7 +589,7 @@ TEST_CASE( "food_allergies_and_intolerances", "[food][modify_morale][allergy]" )
             item_location fruit = dummy.i_add( item( itype_apple ) );
             REQUIRE( fruit->has_flag( flag_ALLERGEN_FRUIT ) );
             dummy.clear_morale();
-            dummy.modify_morale( *fruit );
+            ccb::domains::character::modify_morale( dummy,  *fruit );
             CHECK( dummy.has_morale( morale_antifruit ) <= penalty );
         }
     }
@@ -598,7 +602,7 @@ TEST_CASE( "food_allergies_and_intolerances", "[food][modify_morale][allergy]" )
             item_location junk = dummy.i_add( item( itype_neccowafers ) );
             REQUIRE( junk->has_flag( flag_ALLERGEN_JUNK ) );
             dummy.clear_morale();
-            dummy.modify_morale( *junk );
+            ccb::domains::character::modify_morale( dummy,  *junk );
             CHECK( dummy.has_morale( morale_antijunk ) <= penalty );
         }
     }
@@ -608,7 +612,7 @@ TEST_CASE( "saprophage_character", "[food][modify_morale][saprophage]" )
 {
     avatar dummy;
     dummy.set_body();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     GIVEN( "character is a saprophage, preferring rotted food" ) {
         dummy.clear_morale();
@@ -618,11 +622,11 @@ TEST_CASE( "saprophage_character", "[food][modify_morale][saprophage]" )
         AND_GIVEN( "some rotten chewable food" ) {
             item_location toastem = dummy.i_add( item( itype_toastem ) );
             // food rot > 1.0 is rotten
-            toastem->set_relative_rot( 1.5 );
-            REQUIRE( toastem->rotten() );
+            ccb::domains::items::set_relative_rot( *( toastem ),  1.5, calendar::turn );
+            REQUIRE( ccb::domains::items::rotten( *( toastem ) ) );
 
             THEN( "they enjoy it" ) {
-                dummy.modify_morale( *toastem );
+                ccb::domains::character::modify_morale( dummy,  *toastem );
                 CHECK( dummy.has_morale( morale_food_good ) > 10 );
             }
         }
@@ -630,11 +634,11 @@ TEST_CASE( "saprophage_character", "[food][modify_morale][saprophage]" )
         AND_GIVEN( "some fresh chewable food" ) {
             item_location toastem = dummy.i_add( item( itype_toastem ) );
             // food rot < 0.1 is fresh
-            toastem->set_relative_rot( 0.0 );
-            REQUIRE( toastem->is_fresh() );
+            ccb::domains::items::set_relative_rot( *( toastem ),  0.0, calendar::turn );
+            REQUIRE( ccb::domains::items::is_fresh( *( toastem ) ) );
 
             THEN( "they get a morale penalty due to indigestion" ) {
-                dummy.modify_morale( *toastem );
+                ccb::domains::character::modify_morale( dummy,  *toastem );
                 CHECK( dummy.has_morale( morale_no_digest ) <= -25 );
             }
         }
@@ -645,7 +649,7 @@ TEST_CASE( "ursine_honey", "[food][modify_morale][ursine][honey]" )
 {
     avatar dummy;
     dummy.set_body();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     item_location honeycomb = dummy.i_add( item( itype_honeycomb ) );
     REQUIRE( honeycomb->has_flag( flag_URSINE_HONEY ) );
@@ -663,10 +667,10 @@ TEST_CASE( "ursine_honey", "[food][modify_morale][ursine][honey]" )
             dummy.mutate_towards( trait_URSINE_FUR );
             dummy.mutate_towards( trait_URSINE_EYE );
             dummy.mutate_towards( trait_PADDED_FEET );
-            REQUIRE( dummy.mutation_category_level[mutation_category_URSINE] > 20 );
+            REQUIRE( dummy.body_state().mutation_category_level[mutation_category_URSINE] > 20 );
 
             THEN( "they get an extra honey morale bonus for eating it" ) {
-                dummy.modify_morale( *honeycomb );
+                ccb::domains::character::modify_morale( dummy,  *honeycomb );
                 CHECK( dummy.has_morale( morale_honey ) > 0 );
 
                 AND_THEN( "they enjoy it" ) {

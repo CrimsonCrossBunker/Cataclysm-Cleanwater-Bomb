@@ -1,28 +1,29 @@
 #include <string>
 #include <utility>
 
-#include "activity_actor_definitions.h"
+#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
-#include "butchery.h"
-#include "calendar.h"
+#include "domains/crafting/butchery.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "event.h"
-#include "event_bus.h"
-#include "event_subscriber.h"
-#include "flag.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/event.h"
+#include "domains/systems/event_bus.h"
+#include "domains/systems/event_subscriber.h"
+#include "domains/items/flag.h"
 #include "item.h"
-#include "item_location.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_selector.h"
-#include "monster.h"
-#include "player_activity.h"
+#include "domains/items/item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_selector.h"
+#include "domains/creatures/monster.h"
+#include "activities/player_activity.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "recipe_dictionary.h"
-#include "ret_val.h"
-#include "type_id.h"
+#include "domains/items/pocket_type.h"
+#include "domains/crafting/recipe_dictionary.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
 
 static const itype_id itype_knife_combat( "knife_combat" );
 static const itype_id itype_test_rag_bundle( "test_rag_bundle" );
@@ -47,12 +48,12 @@ TEST_CASE( "completed_butchery_delivers_products_and_consumes_the_corpse",
     const mtype_id type = GENERATE( mon_deer, mon_chicken, mon_zombie );
     CAPTURE( type );
     const tripoint_bub_ms position = you.pos_bub();
-    monster victim( type, position );
+    monster victim( here, type, position );
     victim.die( &here, nullptr );
     item_location corpse;
     for( item &value : here.i_at( position ) ) {
         if( value.is_corpse() ) {
-            corpse = item_location( map_cursor( position ), &value );
+            corpse = item_location( map_cursor( here, position ), &value );
             break;
         }
     }
@@ -70,8 +71,8 @@ TEST_CASE( "completed_butchery_delivers_products_and_consumes_the_corpse",
     work.time_to_butcher = 1_seconds;
     work.progress = work.time_to_butcher;
     you.assign_activity( butchery_activity_actor( work ) );
-    REQUIRE( you.activity );
-    you.activity.do_turn( you );
+    REQUIRE( you.mind().activity );
+    you.mind().activity.do_turn( you );
     CHECK_FALSE( corpse );
     bool produced_material = false;
     for( const item &value : here.i_at( position ) ) {

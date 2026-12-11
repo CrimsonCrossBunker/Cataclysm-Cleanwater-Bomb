@@ -1,6 +1,6 @@
 // RUN: %check_clang_tidy -allow-stdinc %s cata-use-point-apis %t -- --load=%cata_plugin -- -isystem %cata_include
 
-#include "point.h"
+#include "domains/map/point.h"
 
 int f0( int x, int y );
 int f0( const point &p );

@@ -1,9 +1,9 @@
 #if defined(TILES)
 #include "avatar.h"
 #include "cata_catch.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "sdl_renderer_recovery.h"
+#include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 
 TEST_CASE( "character_preview_uses_scaled_opaque_sprite_bounds", "[tiles][character_preview]" )
 {

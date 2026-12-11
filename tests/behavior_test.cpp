@@ -8,50 +8,55 @@
 #include <unordered_map>
 #include <vector>
 
-#include "basecamp.h"
-#include "behavior.h"
-#include "behavior_oracle.h"
-#include "behavior_strategy.h"
-#include "bodypart.h"
-#include "calendar.h"
+#include "domains/camp/basecamp.h"
+#include "domains/creatures/behavior.h"
+#include "domains/creatures/behavior_oracle.h"
+#include "domains/creatures/behavior_strategy.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character.h"
-#include "character_attire.h"
-#include "character_oracle.h"
-#include "coordinates.h"
-#include "creature.h"
-#include "npc_decision_category.h"
-#include "flexbuffer_json.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
+#include "domains/character/character_attire.h"
+#include "domains/character/character_oracle.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature.h"
+#include "domains/npc/npc_decision_category.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "game.h"
 #include "item.h"
-#include "json_loader.h"
-#include "item_group.h"
-#include "item_location.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/systems/json_loader.h"
+#include "domains/items/item_group.h"
+#include "domains/items/item_location.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "map_iterator.h"
-#include "map_scale_constants.h"
-#include "mapdata.h"
-#include "mapgen.h"
-#include "mapgendata.h"
-#include "monattack.h"
-#include "monster.h"
-#include "monster_oracle.h"
-#include "mtype.h"
-#include "npc.h"
-#include "npc_class.h"
+#include "domains/map/map_iterator.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/mapdata.h"
+#include "domains/worldgen/mapgen.h"
+#include "domains/systems/mapgendata.h"
+#include "domains/creatures/monattack.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/monster_oracle.h"
+#include "domains/creatures/mtype.h"
+#include "domains/npc/npc.h"
+#include "domains/npc/npc_class.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "options_helpers.h"
-#include "overmapbuffer.h"
+#include "domains/systems/overmapbuffer.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "point.h"
-#include "sounds.h"
-#include "type_id.h"
-#include "units.h"
-#include "weather.h"
-#include "weighted_list.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/systems/sounds.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/worldgen/weather.h"
+#include "domains/systems/weighted_list.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const efftype_id effect_meth( "meth" );
 static const efftype_id effect_npc_run_away( "npc_run_away" );
@@ -221,10 +226,10 @@ TEST_CASE( "check_npc_behavior_tree", "[npc][behavior]" )
         weather.temperature = units::from_fahrenheit( 0 );
         weather.clear_temp_cache();
         REQUIRE( units::to_fahrenheit( weather.get_temperature( test_npc.pos_bub() ) ) == Approx( 0 ) );
-        test_npc.update_bodytemp();
+        ccb::domains::character::update_bodytemp( test_npc );
         REQUIRE( oracle.needs_warmth_badly( "" ) == behavior::status_t::running );
         CHECK( npc_needs.tick( &oracle ) == "idle" );
-        test_npc.worn.wear_item( test_npc, item( itype_backpack ), false, false );
+        test_npc.inventory_state().worn.wear_item( test_npc, item( itype_backpack ), false, false );
         item_location sweater = test_npc.i_add( item( itype_sweater ) );
         // With warmth unified under seek_warmth, inventory clothing
         // triggers can_obtain_warmth (not legacy can_wear_warmer_clothes).
@@ -236,7 +241,7 @@ TEST_CASE( "check_npc_behavior_tree", "[npc][behavior]" )
         CHECK( npc_needs.tick( &oracle ) == "idle" );
         test_npc.i_add( tool_with_ammo( itype_lighter, 20 ) );
         test_npc.i_add( item( itype_2x4 ) );
-        get_map().build_map_cache( 0 );
+        ccb::domains::maps::build_map_cache( get_map(),  0 );
         REQUIRE( oracle.can_make_fire( "" ) == behavior::status_t::running );
         // Fire supplies make can_obtain_warmth return running (fire is
         // a warmth strategy), so npc_obtain_warmth succeeds with seek_warmth.
@@ -255,7 +260,7 @@ TEST_CASE( "check_npc_behavior_tree", "[npc][behavior]" )
     }
     SECTION( "NO_NPC_FOOD suppresses hunger, thirst and sleep" ) {
         override_option no_food( "NO_NPC_FOOD", "true" );
-        REQUIRE_FALSE( test_npc.needs_food() );
+        REQUIRE_FALSE( ccb::domains::character::needs_food( test_npc ) );
 
         // Extreme values that would normally trigger needs.
         test_npc.set_hunger( 500 );
@@ -354,14 +359,14 @@ TEST_CASE( "check_npc_behavior_tree", "[npc][behavior]" )
         weather_manager &weather = get_weather();
         weather.temperature = units::from_fahrenheit( 0 );
         weather.clear_temp_cache();
-        test_npc.update_bodytemp();
+        ccb::domains::character::update_bodytemp( test_npc );
         REQUIRE( oracle.needs_warmth_badly( "" ) == behavior::status_t::running );
 
         test_npc.set_thirst( 700 );
         REQUIRE( oracle.needs_water_badly( "" ) == behavior::status_t::running );
 
         // Warm clothes + water available
-        test_npc.worn.wear_item( test_npc, item( itype_backpack ), false, false );
+        test_npc.inventory_state().worn.wear_item( test_npc, item( itype_backpack ), false, false );
         test_npc.i_add( item( itype_sweater ) );
         const item_group::ItemList water_items = item_group::items_from(
                     Item_spawn_data_test_bottle_water );
@@ -379,21 +384,21 @@ TEST_CASE( "check_npc_behavior_tree", "[npc][behavior]" )
         weather_manager &weather = get_weather();
         weather.temperature = units::from_fahrenheit( 0 );
         weather.clear_temp_cache();
-        test_npc.update_bodytemp();
+        ccb::domains::character::update_bodytemp( test_npc );
         REQUIRE( oracle.needs_warmth_badly( "" ) == behavior::status_t::running );
 
         test_npc.set_thirst( 700 );
         REQUIRE( oracle.needs_water_badly( "" ) == behavior::status_t::running );
 
         // Fire supplies + water, no warm clothes or shelter
-        test_npc.worn.wear_item( test_npc, item( itype_backpack ), false, false );
+        test_npc.inventory_state().worn.wear_item( test_npc, item( itype_backpack ), false, false );
         test_npc.i_add( tool_with_ammo( itype_lighter, 20 ) );
         test_npc.i_add( item( itype_2x4 ) );
         const item_group::ItemList water_items = item_group::items_from(
                     Item_spawn_data_test_bottle_water );
         test_npc.i_add( water_items.front() );
         // find_fire_spot needs map cache for move_cost/is_flammable.
-        get_map().build_map_cache( 0 );
+        ccb::domains::maps::build_map_cache( get_map(),  0 );
         // Fire supplies make can_obtain_warmth return running (fire is
         // a warmth strategy inside find_warmth_candidates).
         REQUIRE( oracle.can_obtain_warmth( "" ) == behavior::status_t::running );
@@ -496,7 +501,7 @@ TEST_CASE( "check_npc_behavior_tree", "[npc][behavior]" )
         const tripoint_bub_ms shelter = test_npc.pos_bub() + tripoint( 2, 0, 0 );
         here.ter_set( shelter, ter_t_floor );
         here.invalidate_map_cache( 0 );
-        here.build_map_cache( 0, true );
+        ccb::domains::maps::build_map_cache( here,  0, true );
         REQUIRE( here.has_flag( ter_furn_flag::TFLAG_INDOORS, shelter ) );
         REQUIRE( here.passable( shelter ) );
         REQUIRE( test_npc.sees( here, shelter ) );
@@ -506,7 +511,7 @@ TEST_CASE( "check_npc_behavior_tree", "[npc][behavior]" )
         map &here = get_map();
         here.ter_set( test_npc.pos_bub() + tripoint( 7, 0, 0 ), ter_t_floor );
         here.invalidate_map_cache( 0 );
-        here.build_map_cache( 0, true );
+        ccb::domains::maps::build_map_cache( here,  0, true );
         CHECK( oracle.can_take_shelter( "" ) == behavior::status_t::failure );
     }
     SECTION( "can_take_shelter fails without LOS" ) {
@@ -516,14 +521,14 @@ TEST_CASE( "check_npc_behavior_tree", "[npc][behavior]" )
         here.ter_set( wall_pos, ter_t_wall );
         here.ter_set( shelter, ter_t_floor );
         here.invalidate_map_cache( 0 );
-        here.build_map_cache( 0, true );
+        ccb::domains::maps::build_map_cache( here,  0, true );
         CHECK( oracle.can_take_shelter( "" ) == behavior::status_t::failure );
     }
     SECTION( "Freezing outdoors next to building" ) {
         weather_manager &weather = get_weather();
         weather.temperature = units::from_fahrenheit( 0 );
         weather.clear_temp_cache();
-        test_npc.update_bodytemp();
+        ccb::domains::character::update_bodytemp( test_npc );
         REQUIRE( oracle.needs_warmth_badly( "" ) == behavior::status_t::running );
 
         // No warm clothes, no fire, but indoor tile adjacent
@@ -540,7 +545,7 @@ TEST_CASE( "check_npc_behavior_tree", "[npc][behavior]" )
         weather_manager &weather = get_weather();
         weather.temperature = units::from_fahrenheit( 0 );
         weather.clear_temp_cache();
-        test_npc.update_bodytemp();
+        ccb::domains::character::update_bodytemp( test_npc );
         REQUIRE( oracle.needs_warmth_badly( "" ) == behavior::status_t::running );
         REQUIRE( oracle.can_obtain_warmth( "" ) == behavior::status_t::failure );
 
@@ -568,7 +573,7 @@ TEST_CASE( "tree_tick_full_returns_score", "[behavior]" )
     test_npc.set_thirst( 700 );
     test_npc.set_stored_kcal( 55000 );
     test_npc.set_hunger( 0 );
-    test_npc.worn.wear_item( test_npc, item( itype_backpack ), false, false );
+    test_npc.inventory_state().worn.wear_item( test_npc, item( itype_backpack ), false, false );
 
     // Give warmth source (inventory sweater) and water source (inventory).
     test_npc.i_add( item( itype_sweater ) );
@@ -577,7 +582,7 @@ TEST_CASE( "tree_tick_full_returns_score", "[behavior]" )
     test_npc.i_add( water_items.front() );
 
     map &here = get_map();
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
 
     behavior::character_oracle_t oracle( &test_npc );
     behavior::tree bt;
@@ -619,10 +624,10 @@ TEST_CASE( "check_monster_behavior_tree_locust", "[monster][behavior]" )
         tripoint_abs_omt pos;
         point_omt_ms pos_rel;
         std::tie( pos, pos_rel ) = project_remain<coords::omt>( abs_pos );
-        tinymap tm;
+        tinymap tm( &g->runtime() );
         tm.load( pos, true );
         mapgendata md( pos, *tm.cast_to_map(), 0.0f, calendar::turn, nullptr );
-        const auto &ptr = nested_mapgens[nested_mapgen_test_seedling].funcs().pick();
+        const auto &ptr = nested_mapgens[nested_mapgen_test_seedling].funcs().pick( rng_bits() );
         ( *ptr )->nest( md, tripoint_rel_ms( rebase_rel( pos_rel ), 0 ), "test" );
 
         CHECK( monster_goals.tick( &oracle ) == "EAT_CROP" );
@@ -710,7 +715,7 @@ TEST_CASE( "check_monster_behavior_tree_theoretical_corpse_eater", "[monster][be
         CHECK( monster_goals.tick( &oracle ) == "idle" );
 
         item corpse( itype_corpse );
-        corpse.force_insert_item( item( itype_pencil ), pocket_type::CONTAINER );
+        ccb::domains::items::force_insert_item( corpse,  item( itype_pencil ), pocket_type::CONTAINER );
 
         here.add_item( test_monster.pos_bub(), corpse );
         CHECK( monster_goals.tick( &oracle ) == "ABSORB_ITEMS" );
@@ -768,7 +773,7 @@ TEST_CASE( "check_monster_behavior_tree_theoretical_absorb", "[monster][behavior
         CHECK( monster_goals.tick( &oracle ) == "idle" );
 
         item corpse( itype_corpse );
-        corpse.force_insert_item( item( itype_pencil ), pocket_type::CONTAINER );
+        ccb::domains::items::force_insert_item( corpse,  item( itype_pencil ), pocket_type::CONTAINER );
 
         here.add_item( test_monster.pos_bub(), corpse );
         CHECK( monster_goals.tick( &oracle ) == "ABSORB_ITEMS" );
@@ -1018,14 +1023,14 @@ TEST_CASE( "npc_decision_combat_predicates", "[npc][behavior]" )
                                             guy.pos_bub() + point::east );
         REQUIRE( zed != nullptr );
         REQUIRE( zed->attitude_to( guy ) == Creature::Attitude::HOSTILE );
-        guy.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( guy );
         REQUIRE( guy.sees( here, *zed ) );
         guy.regen_ai_cache();
         REQUIRE( guy.get_ai_danger() > 0 );
         CHECK( oracle.in_danger( "" ) == behavior::status_t::running );
     }
     SECTION( "in_danger failure when no danger" ) {
-        guy.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( guy );
         guy.regen_ai_cache();
         CHECK( oracle.in_danger( "" ) == behavior::status_t::failure );
     }
@@ -1046,14 +1051,14 @@ TEST_CASE( "npc_decision_combat_predicates", "[npc][behavior]" )
         monster *zed = g->place_critter_at( mon_zombie,
                                             guy.pos_bub() + point::east );
         REQUIRE( zed != nullptr );
-        guy.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( guy );
         REQUIRE( guy.sees( here, *zed ) );
         guy.regen_ai_cache();
         REQUIRE( guy.get_ai_danger() > 0 );
         CHECK( oracle.has_target( "" ) == behavior::status_t::running );
     }
     SECTION( "has_target failure when no target" ) {
-        guy.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( guy );
         guy.regen_ai_cache();
         CHECK( oracle.has_target( "" ) == behavior::status_t::failure );
     }
@@ -1167,7 +1172,7 @@ TEST_CASE( "npc_decision_tree_priorities", "[npc][behavior]" )
         monster *zed = g->place_critter_at( mon_zombie,
                                             guy.pos_bub() + point::east );
         REQUIRE( zed != nullptr );
-        guy.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( guy );
         guy.regen_ai_cache();
         REQUIRE( guy.get_ai_danger() > 0 );
         guy.set_stored_kcal( 1000 );
@@ -1182,7 +1187,7 @@ TEST_CASE( "npc_decision_tree_priorities", "[npc][behavior]" )
         monster *zed = g->place_critter_at( mon_zombie,
                                             guy.pos_bub() + point::east );
         REQUIRE( zed != nullptr );
-        guy.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( guy );
         guy.regen_ai_cache();
         REQUIRE( guy.get_ai_danger() > 0 );
         guy.add_effect( effect_npc_run_away, 10_turns );
@@ -1417,10 +1422,10 @@ TEST_CASE( "npc_is_following_predicate", "[npc][behavior]" )
     SECTION( "failure when player in vehicle and NPC not" ) {
         guy.set_attitude( NPCATT_FOLLOW );
         guy.rules.set_flag( ally_rule::follow_close );
-        get_player_character().in_vehicle = true;
-        guy.in_vehicle = false;
+        get_player_character().body_state().in_vehicle = true;
+        guy.body_state().in_vehicle = false;
         CHECK( oracle.npc_is_following( "" ) == behavior::status_t::failure );
-        get_player_character().in_vehicle = false;
+        get_player_character().body_state().in_vehicle = false;
     }
     SECTION( "success when within follow_distance" ) {
         guy.set_attitude( NPCATT_FOLLOW );
@@ -1557,36 +1562,36 @@ TEST_CASE( "npc_should_embark_predicate", "[npc][behavior]" )
     behavior::character_oracle_t oracle( &guy );
 
     SECTION( "fires: walking_with + player in vehicle + NPC not in vehicle" ) {
-        get_player_character().in_vehicle = true;
-        guy.in_vehicle = false;
+        get_player_character().body_state().in_vehicle = true;
+        guy.body_state().in_vehicle = false;
         CHECK( oracle.npc_should_embark( "" ) == behavior::status_t::running );
         CHECK( oracle.npc_embark_urgency( "" ) > 0.0f );
-        get_player_character().in_vehicle = false;
+        get_player_character().body_state().in_vehicle = false;
     }
     SECTION( "failure: not walking_with" ) {
         guy.set_attitude( NPCATT_NULL );
-        get_player_character().in_vehicle = true;
+        get_player_character().body_state().in_vehicle = true;
         CHECK( oracle.npc_should_embark( "" ) == behavior::status_t::failure );
         CHECK( oracle.npc_embark_urgency( "" ) == Approx( 0.0f ) );
-        get_player_character().in_vehicle = false;
+        get_player_character().body_state().in_vehicle = false;
     }
     SECTION( "failure: player not in vehicle" ) {
-        get_player_character().in_vehicle = false;
+        get_player_character().body_state().in_vehicle = false;
         CHECK( oracle.npc_should_embark( "" ) == behavior::status_t::failure );
     }
     SECTION( "fires while NPC is in vehicle: action handler routes to seat" ) {
-        get_player_character().in_vehicle = true;
-        guy.in_vehicle = true;
+        get_player_character().body_state().in_vehicle = true;
+        guy.body_state().in_vehicle = true;
         CHECK( oracle.npc_should_embark( "" ) == behavior::status_t::running );
-        get_player_character().in_vehicle = false;
-        guy.in_vehicle = false;
+        get_player_character().body_state().in_vehicle = false;
+        guy.body_state().in_vehicle = false;
     }
     SECTION( "follow predicate suppressed under embark conditions: predicates mutex" ) {
-        get_player_character().in_vehicle = true;
-        guy.in_vehicle = false;
+        get_player_character().body_state().in_vehicle = true;
+        guy.body_state().in_vehicle = false;
         CHECK( oracle.npc_should_embark( "" ) == behavior::status_t::running );
         CHECK( oracle.npc_is_following( "" ) == behavior::status_t::failure );
-        get_player_character().in_vehicle = false;
+        get_player_character().body_state().in_vehicle = false;
     }
 }
 
@@ -1819,19 +1824,19 @@ TEST_CASE( "bt_priority_matrix", "[npc][behavior]" )
         guy.set_attitude( NPCATT_FOLLOW );
         guy.rules.set_flag( ally_rule::follow_close );
         get_player_character().setpos( here, tripoint_bub_ms( 70, 50, 0 ) );
-        get_player_character().in_vehicle = true;
-        guy.in_vehicle = false;
+        get_player_character().body_state().in_vehicle = true;
+        guy.body_state().in_vehicle = false;
         CHECK( bt_goal( guy ) == "follow_embarked" );
-        get_player_character().in_vehicle = false;
+        get_player_character().body_state().in_vehicle = false;
     }
     SECTION( "both in vehicle: BT keeps follow_embarked so handler can re-seat" ) {
         guy.set_attitude( NPCATT_FOLLOW );
         guy.rules.set_flag( ally_rule::follow_close );
-        get_player_character().in_vehicle = true;
-        guy.in_vehicle = true;
+        get_player_character().body_state().in_vehicle = true;
+        guy.body_state().in_vehicle = true;
         CHECK( bt_goal( guy ) == "follow_embarked" );
-        get_player_character().in_vehicle = false;
-        guy.in_vehicle = false;
+        get_player_character().body_state().in_vehicle = false;
+        guy.body_state().in_vehicle = false;
     }
     SECTION( "camp resident idle: free_time" ) {
         guy.set_mission( NPC_MISSION_CAMP_RESIDENT );

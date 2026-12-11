@@ -3,7 +3,7 @@
 #include <utility>
 
 #include "cata_catch.h"
-#include "pinyin.h"
+#include "domains/systems/pinyin.h"
 #include "third-party/pinyin/pinyin_data.hpp"
 
 TEST_CASE( "pinyin_search_preserves_literal_and_chinese_matching", "[pinyin]" )

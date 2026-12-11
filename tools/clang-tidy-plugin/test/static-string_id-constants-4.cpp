@@ -1,6 +1,6 @@
 // RUN: %check_clang_tidy -allow-stdinc %s cata-static-string_id-constants %t -- --load=%cata_plugin -- -isystem %cata_include
 
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 
 static const activity_id ACT_WASH( "ACT_WASH" );
 // CHECK-FIXES: static const activity_id ACT_ZZZ( "ACT_ZZZ" );

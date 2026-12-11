@@ -1,9 +1,9 @@
 // RUN: %check_clang_tidy -allow-stdinc %s cata-translations-in-debug-messages %t -- --load=%cata_plugin -- -I %cata_include -isystem %cata_third_party_include -DLOCALIZE
 
-#include "calendar.h"
-#include "creature.h"
-#include "messages.h"
-#include "translations.h"
+#include "domains/systems/calendar.h"
+#include "domains/creatures/creature.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/translations.h"
 
 static void f( const time_duration &duration, Creature &c )
 {

@@ -7,13 +7,15 @@
 #include <string>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "condition.h"
-#include "dialogue.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_sol.h"
+#include "game.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/dialogue/condition.h"
+#include "domains/dialogue/dialogue.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 
 namespace cata::lua_platform
 {
@@ -45,6 +47,9 @@ TEST_CASE( "lua_platform_is_day_matches_legacy_calendar_boundaries",
                                             "return not services.gameplay.environment.is_night()" );
     conditional_t legacy( "is_day" );
     dialogue context;
+    if( g != nullptr ) {
+        context.bind_world( &g->runtime() );
+    }
     for( const bool eternal_day : {
              false, true
          } ) {

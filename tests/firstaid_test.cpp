@@ -2,23 +2,24 @@
 #include <string>
 #include <vector>
 
-#include "activity_actor_definitions.h"
+#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
-#include "bodypart.h"
-#include "calendar.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "coordinates.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
 #include "item.h"
-#include "item_location.h"
-#include "itype.h"
-#include "map_helpers.h"
+#include "domains/items/item_location.h"
+#include "domains/items/itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "npc.h"
-#include "player_activity.h"
+#include "domains/npc/npc.h"
+#include "activities/player_activity.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 
 static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
 
@@ -33,8 +34,8 @@ static void process_activity_interrupt( Character &guy, const int interrupt_time
     do {
         guy.mod_moves( guy.get_speed() );
         while( guy.get_moves() > 0 && guy.has_activity( ACT_FIRSTAID ) ) {
-            guy.activity.do_turn( guy );
-            if( guy.activity.moves_total - guy.activity.moves_left >= interrupt_time ) {
+            guy.mind().activity.do_turn( guy );
+            if( guy.mind().activity.moves_total - guy.mind().activity.moves_left >= interrupt_time ) {
                 // Assume the player confirms the option to cancel the activity when getting interrupted,
                 // as in Character::react_to_felt_pain()
                 guy.cancel_activity();
@@ -62,8 +63,8 @@ TEST_CASE( "avatar_does_healing", "[activity][firstaid][avatar]" )
         dummy.apply_damage( nullptr, right_arm, 20 );
         WHEN( "avatar bandages self" ) {
             dummy.assign_activity( firstaid_activity_actor( moves, bandages->tname(), dummy.getID() ) );
-            dummy.activity.targets.emplace_back( bandages );
-            dummy.activity.str_values.emplace_back( right_arm.id().c_str() );
+            dummy.mind().activity.targets.emplace_back( bandages );
+            dummy.mind().activity.str_values.emplace_back( right_arm.id().c_str() );
             process_activity( dummy );
             THEN( "Check that bandage was consumed and arm is bandaged" ) {
                 CHECK( start_bandage_count - dummy.charges_of( itype_bandages ) == 1 );
@@ -75,8 +76,8 @@ TEST_CASE( "avatar_does_healing", "[activity][firstaid][avatar]" )
         dummy.apply_damage( nullptr, right_arm, 20 );
         WHEN( "avatar bandages self and is interrupted before finishing" ) {
             dummy.assign_activity( firstaid_activity_actor( moves, bandages->tname(), dummy.getID() ) );
-            dummy.activity.targets.emplace_back( bandages );
-            dummy.activity.str_values.emplace_back( right_arm.id().c_str() );
+            dummy.mind().activity.targets.emplace_back( bandages );
+            dummy.mind().activity.str_values.emplace_back( right_arm.id().c_str() );
             process_activity_interrupt( dummy, moves / 2 );
             THEN( "Check that bandage was not consumed and arm is not bandaged" ) {
                 CHECK( start_bandage_count - dummy.charges_of( itype_bandages ) == 0 );
@@ -88,8 +89,8 @@ TEST_CASE( "avatar_does_healing", "[activity][firstaid][avatar]" )
         dunsel.apply_damage( nullptr, right_arm, 20 );
         WHEN( "avatar bandages npc" ) {
             dummy.assign_activity( firstaid_activity_actor( moves, bandages->tname(), dunsel.getID() ) );
-            dummy.activity.targets.emplace_back( bandages );
-            dummy.activity.str_values.emplace_back( right_arm.id().c_str() );
+            dummy.mind().activity.targets.emplace_back( bandages );
+            dummy.mind().activity.str_values.emplace_back( right_arm.id().c_str() );
             process_activity( dummy );
             THEN( "Check that bandage was consumed and npc's arm is bandaged" ) {
                 CHECK( start_bandage_count - dummy.charges_of( itype_bandages ) == 1 );

@@ -306,22 +306,6 @@ jobs:
             artifact: linux-with-graphics-and-sounds-x64
             ext: tar.gz
             content: application/gzip
-          - name: Linux Curses x64
-            os: ubuntu-24.04
-            android: none
-            libbacktrace: 1
-            tiles: 0
-            sound: 0
-            artifact: linux-terminal-only-x64
-            ext: tar.gz
-            content: application/gzip
-          - name: macOS Curses Universal Binary (x64 and arm64)
-            os: macos-15
-            tiles: 0
-            sound: 0
-            artifact: osx-terminal-only-universal
-            ext: dmg
-            content: application/x-apple-diskimage
           - name: macOS Tiles Universal Binary (x64 and arm64)
             os: macos-15
             tiles: 1
@@ -503,7 +487,7 @@ jobs:
           apt_options=(-o Acquire::Retries=3 -o Acquire::http::Timeout=30
                        -o Acquire::https::Timeout=30)
           sudo apt-get "${apt_options[@]}" update --error-on=any
-          sudo apt-get "${apt_options[@]}" install -y libncursesw5-dev libpulse-dev ccache gettext parallel
+          sudo apt-get "${apt_options[@]}" install -y libpulse-dev ccache gettext parallel
       - name: Setup SDL3 stack (Linux)
         if: runner.os == 'Linux' && matrix.android == 'none' && matrix.tiles == 1
         uses: ./.github/actions/setup-sdl3-stack
@@ -580,11 +564,6 @@ jobs:
       - name: Install Rust targets for the universal macOS co-op runtime
         if: runner.os == 'macOS'
         run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
-      - name: Build CDDA (osx, curses)
-        if: runner.os == 'macOS' && matrix.tiles != 1
-        run: |
-          make -j3 TILES=${{ matrix.tiles }} SOUND=${{ matrix.tiles }} RELEASE=1 LOCALIZE=1 LANGUAGES=all BACKTRACE=0 PCH=0 USE_HOME_DIR=1 UNIVERSAL_BINARY=1 WARN_STALE_DATA=1 dmgdist
-          mv Cataclysm.dmg ccb-${{ matrix.artifact }}-${{ needs.release.outputs.timestamp }}.dmg
       - name: Build CDDA (osx, SDL3)
         if: runner.os == 'macOS' && matrix.sdl3 == 1
         env:

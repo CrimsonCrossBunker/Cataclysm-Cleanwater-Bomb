@@ -1,0 +1,2 @@
+# Monotonic shrink-only allowlist for legacy_runtime() calls (R-Plan v2 WP2.1).
+# Emptied in R6.3c: legacy_runtime() removed.

@@ -6,25 +6,30 @@
 #include <vector>
 
 #include "avatar.h"
-#include "bodypart.h"
-#include "calendar.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "character_attire.h"
-#include "coordinates.h"
+#include "domains/character/character.h"
+#include "domains/character/character_attire.h"
+#include "domains/systems/coordinates.h"
 #include "game.h"
 #include "item.h"
-#include "item_contents.h"
-#include "item_location.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_selector.h"
-#include "npc.h"
+#include "domains/items/item_contents.h"
+#include "domains/items/item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_selector.h"
+#include "domains/npc/npc.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "point.h"
-#include "ret_val.h"
-#include "type_id.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_reload.h"
 
 static const itype_id itype_aspirin( "aspirin" );
 static const itype_id itype_backpack( "backpack" );
@@ -45,15 +50,15 @@ static constexpr point_bub_ms player_pos{ 50, 50 };
 static void wield_check_from_inv( avatar &guy, const itype_id &item_name, const int expected_moves )
 {
     guy.remove_weapon();
-    guy.clear_worn();
+    ccb::domains::character::clear_worn( guy );
     item spawned_item( item_name, calendar::turn, 1 );
     item backpack( itype_backpack );
-    REQUIRE( backpack.can_contain( spawned_item ).success() );
-    auto item_iter = guy.worn.wear_item( guy, backpack, false, false );
+    REQUIRE( ccb::domains::items::can_contain( backpack,  spawned_item ).success() );
+    auto item_iter = guy.inventory_state().worn.wear_item( guy, backpack, false, false );
 
     item_location backpack_loc( guy, & **item_iter );
     backpack_loc->put_in( spawned_item, pocket_type::CONTAINER );
-    REQUIRE( backpack_loc->num_item_stacks() == 1 );
+    REQUIRE( ccb::domains::items::num_item_stacks( *(backpack_loc) ) == 1 );
     item_location item_loc( backpack_loc, &backpack_loc->only_item() );
     CAPTURE( item_name );
     CAPTURE( item_loc->typeId() );
@@ -73,7 +78,7 @@ static void wield_check_from_ground( avatar &guy, const itype_id &item_name,
 {
     item &spawned_item = get_map().add_item_or_charges( guy.pos_bub(), item( item_name, calendar::turn,
                          1 ) );
-    item_location item_loc( map_cursor( guy.pos_abs() ), &spawned_item );
+    item_location item_loc( map_cursor( get_map(), guy.pos_abs() ), &spawned_item );
     CHECK( item_loc.obtain_cost( guy ) == Approx( expected_moves ).epsilon( 0.1f ) );
 }
 
@@ -83,20 +88,20 @@ TEST_CASE( "wool_gloves_preserve_two_handed_wielding", "[wield]" )
     avatar &guy = get_avatar();
     const item tool{ itype_hammer_sledge };
     REQUIRE( itype_hammer_sledge.is_valid() );
-    REQUIRE( tool.is_two_handed( guy ) );
+    REQUIRE( ccb::domains::items::is_two_handed( tool, guy ) );
     // Wounded but usable hands must not become a missing arm just from gloves.
     for( const bodypart_id hand : {
              bodypart_id( "hand_l" ), bodypart_id( "hand_r" )
          } ) {
         guy.set_part_hp_cur( hand, guy.get_part_hp_max( hand ) / 2 );
     }
-    REQUIRE( guy.has_two_arms_lifting() );
+    REQUIRE( ccb::domains::character::has_two_arms_lifting( guy ) );
     REQUIRE( guy.can_wield( tool ).success() );
     guy.wear_item( item( itype_gloves_wool ) );
-    CHECK( guy.has_two_arms_lifting() );
+    CHECK( ccb::domains::character::has_two_arms_lifting( guy ) );
     CHECK( guy.can_wield( tool ).success() );
     guy.set_part_hp_cur( bodypart_id( "arm_l" ), 0 );
-    CHECK_FALSE( guy.has_two_arms_lifting() );
+    CHECK_FALSE( ccb::domains::character::has_two_arms_lifting( guy ) );
     CHECK_FALSE( guy.can_wield( tool ).success() );
 }
 
@@ -109,14 +114,14 @@ TEST_CASE( "Wield_test", "[wield]" )
     item sheath( itype_sheath );
     item ammo_9mm( itype_test_9mm_ammo );
 
-    REQUIRE( sheath.can_holster( knife_combat ) );
+    REQUIRE( ccb::domains::items::can_holster( sheath,  knife_combat ) );
 
     map &here = get_map();
 
     avatar &player = get_avatar();
     player.setpos( here, {player_pos.x(), player_pos.y(), 0} );
     player.set_body();
-    player.clear_worn();
+    ccb::domains::character::clear_worn( player );
     player.remove_weapon();
 
     GIVEN( "A Player" ) {
@@ -124,7 +129,7 @@ TEST_CASE( "Wield_test", "[wield]" )
 
         GIVEN( "with an item is on the ground" ) {
             item &spawned_item = here.add_item_or_charges( pos, knife_hunting );
-            item_location item_loc( map_cursor( pos ), &spawned_item );
+            item_location item_loc( map_cursor( here, pos ), &spawned_item );
 
             REQUIRE_FALSE( here.i_at( pos ).empty() );
 
@@ -183,7 +188,7 @@ TEST_CASE( "Wield_test", "[wield]" )
         GIVEN( "Wearing an sheath with another item in its pocket" ) {
             REQUIRE( player.amount_worn( itype_sheath ) == 0 );
             player.wear_item( sheath );
-            item_location sheath_loc = player.worn.top_items_loc( player ).front();
+            item_location sheath_loc = player.inventory_state().worn.top_items_loc( player ).front();
             REQUIRE( sheath_loc );
             REQUIRE( player.amount_worn( itype_sheath ) == 1 );
             REQUIRE( sheath_loc->empty() );
@@ -211,7 +216,7 @@ TEST_CASE( "Wield_test", "[wield]" )
                 }
 
                 AND_THEN( "you no longer wear the item" ) {
-                    INFO( player.worn.top_items_loc( player ).size() );
+                    INFO( player.inventory_state().worn.top_items_loc( player ).size() );
                     REQUIRE( player.amount_worn( itype_sheath ) == 0 );
                 }
 
@@ -247,7 +252,7 @@ TEST_CASE( "Wield_test", "[wield]" )
             ammo_9mm.charges = charges;
             ammo_9mm.set_owner( player );
             item &spawned_item = here.add_item_or_charges( pos, ammo_9mm );
-            item_location item_loc( map_cursor( pos ), &spawned_item );
+            item_location item_loc( map_cursor( here, pos ), &spawned_item );
             REQUIRE( item_loc );
             REQUIRE( player.wield( ammo_9mm ) );
             item_location wielded = player.get_wielded_item();
@@ -294,7 +299,7 @@ TEST_CASE( "Wield_test", "[wield]" )
             item &spawned_item = here.add_item_or_charges( guy.pos_bub(), item( itype_knife_hunting,
                                  calendar::turn,
                                  1 ) );
-            item_location item_loc( map_cursor( guy.pos_bub() ), &spawned_item );
+            item_location item_loc( map_cursor( here, guy.pos_bub() ), &spawned_item );
 
             REQUIRE_FALSE( here.i_at( guy.pos_bub() ).empty() );
 
@@ -316,7 +321,7 @@ TEST_CASE( "Wield_test", "[wield]" )
         GIVEN( "Wearing an sheath with another item in its pocket" ) {
             REQUIRE( guy.amount_worn( itype_sheath ) == 0 );
             guy.wear_item( sheath );
-            item_location sheath_loc = guy.worn.top_items_loc( guy ).front();
+            item_location sheath_loc = guy.inventory_state().worn.top_items_loc( guy ).front();
             REQUIRE( sheath_loc );
             REQUIRE( sheath_loc->typeId() == itype_sheath );
             REQUIRE( guy.amount_worn( itype_sheath ) == 1 );
@@ -343,7 +348,7 @@ TEST_CASE( "Wield_test", "[wield]" )
                 }
 
                 AND_THEN( "you no longer wear the item" ) {
-                    INFO( guy.worn.top_items_loc( guy ).size() );
+                    INFO( guy.inventory_state().worn.top_items_loc( guy ).size() );
                     REQUIRE( guy.amount_worn( itype_sheath ) == 0 );
                 }
 
@@ -386,7 +391,7 @@ TEST_CASE( "Wield_test", "[wield]" )
             }
 
             AND_WHEN( "trying and wield another item" ) {
-                REQUIRE_FALSE( guy.can_stash( *weapon ) );
+                REQUIRE_FALSE( ccb::domains::character::can_stash( guy,  *weapon ) );
                 REQUIRE( guy.wield( knife_combat ) );
                 THEN( "wield the other item" ) {
                     REQUIRE( guy.get_wielded_item() );
@@ -414,22 +419,22 @@ TEST_CASE( "Wield_time_test", "[wield]" )
 
         avatar guy;
         guy.set_body();
-        auto item_iter = guy.worn.wear_item( guy, backpack, false, false );
+        auto item_iter = guy.inventory_state().worn.wear_item( guy, backpack, false, false );
         item_location backpack_loc( guy, & **item_iter );
         backpack_loc->put_in( plastic_bag, pocket_type::CONTAINER );
-        REQUIRE( backpack_loc->num_item_stacks() == 1 );
+        REQUIRE( ccb::domains::items::num_item_stacks( *(backpack_loc) ) == 1 );
 
         item_location plastic_bag_loc( backpack_loc, &backpack_loc->only_item() );
         plastic_bag_loc->put_in( cargo_pants, pocket_type::CONTAINER );
-        REQUIRE( plastic_bag_loc->num_item_stacks() == 1 );
+        REQUIRE( ccb::domains::items::num_item_stacks( *(plastic_bag_loc) ) == 1 );
 
         item_location cargo_pants_loc( plastic_bag_loc, &plastic_bag_loc->only_item() );
         cargo_pants_loc->put_in( sheath, pocket_type::CONTAINER );
-        REQUIRE( cargo_pants_loc->num_item_stacks() == 1 );
+        REQUIRE( ccb::domains::items::num_item_stacks( *(cargo_pants_loc) ) == 1 );
 
         item_location sheath_loc( cargo_pants_loc, &cargo_pants_loc->only_item() );
         sheath_loc->put_in( knife, pocket_type::CONTAINER );
-        REQUIRE( sheath_loc->num_item_stacks() == 1 );
+        REQUIRE( ccb::domains::items::num_item_stacks( *(sheath_loc) ) == 1 );
 
         item_location knife_loc( sheath_loc, &sheath_loc->only_item() );
 
@@ -464,13 +469,13 @@ TEST_CASE( "unwield_to_pocket_preserves_inventory_cache",
     clear_character( they );
 
     item backpack( itype_backpack_hiking );
-    auto iter = they.worn.wear_item( they, backpack, false, false );
+    auto iter = they.inventory_state().worn.wear_item( they, backpack, false, false );
     REQUIRE( iter.has_value() );
     item_location backpack_loc( they, & **iter );
     REQUIRE( backpack_loc );
 
     item halligan( itype_halligan );
-    REQUIRE( backpack_loc->can_contain( halligan ).success() );
+    REQUIRE( ccb::domains::items::can_contain( *(backpack_loc),  halligan ).success() );
     REQUIRE( they.wield( halligan ) );
     REQUIRE( they.is_armed() );
 
@@ -482,11 +487,11 @@ TEST_CASE( "unwield_to_pocket_preserves_inventory_cache",
     // Mimic the exact call dispose_item makes for "Store in <worn bag>".
     item &wielded_ref = *they.get_wielded_item();
     they.store( *backpack_loc, wielded_ref, false,
-                backpack_loc->insert_cost( wielded_ref ),
+                ccb::domains::items::insert_cost( *(backpack_loc),  wielded_ref ),
                 pocket_type::CONTAINER, true );
 
     REQUIRE_FALSE( they.is_armed() );
-    REQUIRE( backpack_loc->num_item_stacks() == 1 );
+    REQUIRE( ccb::domains::items::num_item_stacks( *(backpack_loc) ) == 1 );
 
     CHECK( they.cache_has_item_with( itype_halligan ) );
 }

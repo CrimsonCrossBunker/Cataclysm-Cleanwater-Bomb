@@ -4,6 +4,8 @@ import copy
 import unittest
 from datetime import date
 
+from unittest import mock
+
 from audit_repository_governance import (
     DEPENDABOT_PATH,
     GOVERNANCE_PATH,
@@ -11,6 +13,7 @@ from audit_repository_governance import (
     governance_policy_errors,
     load_yaml,
     validate_dependabot,
+    validate_ownership,
     validate_repository,
     validate_target,
     workflow_permission_errors,
@@ -160,6 +163,17 @@ class RepositoryGovernanceTest(unittest.TestCase):
         )
         self.assertEqual(len(errors), 1)
         self.assertIn("unknown repository-projects", errors[0])
+
+    def test_codeowners_must_match_confirmed_reviewers(self) -> None:
+        self.assertEqual(validate_ownership(self.target), [])
+        empty_target = copy.deepcopy(self.target)
+        empty_target["entries"][0]["manual_record"]["confirmed_reviewers"] = []
+        with mock.patch("audit_repository_governance.tracked_paths", return_value=[".github/CODEOWNERS"]):
+            errors = validate_ownership(empty_target)
+        self.assertTrue(
+            any("CODEOWNERS must not exist before owners are confirmed" in e for e in errors),
+            errors,
+        )
 
 
 if __name__ == "__main__":

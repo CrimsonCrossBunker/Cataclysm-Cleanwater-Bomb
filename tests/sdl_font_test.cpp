@@ -11,18 +11,18 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "catacharset.h"
-#include "cursesdef.h"
-#include "cursesport.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/catacharset.h"
+#include "legacy_frontends/curses/cursesdef.h"
+#include "legacy_frontends/curses/cursesport.h"
 #include "options_helpers.h"
-#include "path_info.h"
-#include "point.h"
-#include "sdl_font.h"
-#include "sdl_renderer_recovery.h"
-#include "sdl_utils.h"
-#include "sdl_wrappers.h"
-#include "sdltiles.h"
+#include "domains/systems/path_info.h"
+#include "domains/map/point.h"
+#include "legacy_frontends/sdl/sdl_font.h"
+#include "legacy_frontends/sdl/sdl_renderer_recovery.h"
+#include "legacy_frontends/sdl/sdl_utils.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
+#include "legacy_frontends/sdl/sdltiles.h"
 
 // Characterization: pins what draw_window paints for TrueType and bitmap fonts.
 

@@ -1,14 +1,18 @@
 #include <string>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "enums.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
 #include "item.h"
-#include "map.h"
-#include "type_id.h"
-#include "units.h"
-#include "weather.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/worldgen/weather.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const flag_id json_flag_FROZEN( "FROZEN" );
 
@@ -36,45 +40,45 @@ TEST_CASE( "Rate_of_rotting", "[rot]" )
             calendar::turn = calendar::start_of_cataclysm + 1_minutes;
         }
 
-        item normal_item( itype_meat_cooked );
+        item normal_item( itype_meat_cooked, calendar::turn );
 
-        item freeze_item( itype_offal_canned );
+        item freeze_item( itype_offal_canned, calendar::turn );
 
-        item sealed_item( itype_offal_canned );
-        sealed_item = sealed_item.in_its_container();
+        item sealed_item( itype_offal_canned, calendar::turn );
+        sealed_item = ccb::domains::items::in_its_container( sealed_item );
 
         set_map_temperature( units::from_fahrenheit( 65 ) ); // 18,3 C
 
-        normal_item.process( get_map(), nullptr, tripoint_bub_ms::zero, 1, temperature_flag::NORMAL );
-        sealed_item.process( get_map(), nullptr, tripoint_bub_ms::zero, 1, temperature_flag::NORMAL );
-        freeze_item.process( get_map(), nullptr, tripoint_bub_ms::zero, 1, temperature_flag::NORMAL );
+        ccb::domains::items::process( normal_item,  get_map(), nullptr, tripoint_bub_ms::zero, 1, temperature_flag::NORMAL );
+        ccb::domains::items::process( sealed_item,  get_map(), nullptr, tripoint_bub_ms::zero, 1, temperature_flag::NORMAL );
+        ccb::domains::items::process( freeze_item,  get_map(), nullptr, tripoint_bub_ms::zero, 1, temperature_flag::NORMAL );
 
         // Item should exist with no rot when it is brand new
-        CHECK( normal_item.get_rot() == 0_turns );
-        CHECK( sealed_item.get_rot() == 0_turns );
-        CHECK( freeze_item.get_rot() == 0_turns );
+        CHECK( ccb::domains::items::get_rot( normal_item ) == 0_turns );
+        CHECK( ccb::domains::items::get_rot( sealed_item ) == 0_turns );
+        CHECK( ccb::domains::items::get_rot( freeze_item ) == 0_turns );
 
         INFO( "Initial turn: " << to_turn<int>( calendar::turn ) );
 
         calendar::turn += 20_minutes;
-        sealed_item.process( get_map(), nullptr, tripoint_bub_ms::zero, 1, temperature_flag::NORMAL );
-        normal_item.process( get_map(), nullptr, tripoint_bub_ms::zero, 1, temperature_flag::NORMAL );
-        freeze_item.process( get_map(), nullptr, tripoint_bub_ms::zero, 1, temperature_flag::FREEZER );
+        ccb::domains::items::process( sealed_item,  get_map(), nullptr, tripoint_bub_ms::zero, 1, temperature_flag::NORMAL );
+        ccb::domains::items::process( normal_item,  get_map(), nullptr, tripoint_bub_ms::zero, 1, temperature_flag::NORMAL );
+        ccb::domains::items::process( freeze_item,  get_map(), nullptr, tripoint_bub_ms::zero, 1, temperature_flag::FREEZER );
 
         // After 20 minutes the normal item should have 20 minutes of rot
-        CHECK( to_turns<int>( normal_item.get_rot() )
+        CHECK( to_turns<int>( ccb::domains::items::get_rot( normal_item ) )
                == Approx( to_turns<int>( 20_minutes ) ).epsilon( 0.01 ) );
         // Item in freezer and in preserving container should have no rot
-        CHECK( sealed_item.get_rot() == 0_turns );
-        CHECK( freeze_item.get_rot() == 0_turns );
+        CHECK( ccb::domains::items::get_rot( sealed_item ) == 0_turns );
+        CHECK( ccb::domains::items::get_rot( freeze_item ) == 0_turns );
 
         // Move time 110 minutes
         calendar::turn += 110_minutes;
-        sealed_item.process( get_map(), nullptr, tripoint_bub_ms::zero, 1, temperature_flag::NORMAL );
-        freeze_item.process( get_map(), nullptr, tripoint_bub_ms::zero, 1, temperature_flag::FREEZER );
+        ccb::domains::items::process( sealed_item,  get_map(), nullptr, tripoint_bub_ms::zero, 1, temperature_flag::NORMAL );
+        ccb::domains::items::process( freeze_item,  get_map(), nullptr, tripoint_bub_ms::zero, 1, temperature_flag::FREEZER );
         // In freezer and in preserving container still should be no rot
-        CHECK( sealed_item.get_rot() == 0_turns );
-        CHECK( freeze_item.get_rot() == 0_turns );
+        CHECK( ccb::domains::items::get_rot( sealed_item ) == 0_turns );
+        CHECK( ccb::domains::items::get_rot( freeze_item ) == 0_turns );
 
         // The item in freezer should still not be frozen
         CHECK( !freeze_item.has_own_flag( json_flag_FROZEN ) );
@@ -90,18 +94,18 @@ TEST_CASE( "Items_rot_away", "[rot]" )
             calendar::turn = calendar::start_of_cataclysm + 1_minutes;
         }
 
-        item test_item( itype_meat_cooked );
+        item test_item( itype_meat_cooked, calendar::turn );
 
         // Process item once to set all of its values.
-        test_item.process( get_map(), nullptr, tripoint_bub_ms::zero, 1, temperature_flag::HEATER );
+        ccb::domains::items::process( test_item,  get_map(), nullptr, tripoint_bub_ms::zero, 1, temperature_flag::HEATER );
 
         // Set rot to >2 days and process again. process_temperature_rot should return true.
         calendar::turn += 20_minutes;
-        test_item.mod_rot( 2_days );
+        ccb::domains::items::mod_rot( test_item,  2_days );
 
-        CHECK( test_item.process_temperature_rot( 1, tripoint_bub_ms::zero, get_map(), nullptr,
+        CHECK( ccb::domains::items::process_temperature_rot( test_item,  1, tripoint_bub_ms::zero, get_map(), nullptr,
                 temperature_flag::HEATER ) );
-        INFO( "Rot: " << to_turns<int>( test_item.get_rot() ) );
+        INFO( "Rot: " << to_turns<int>( ccb::domains::items::get_rot( test_item ) ) );
     }
 }
 
@@ -110,51 +114,51 @@ TEST_CASE( "Hourly_rotpoints", "[rot]" )
     item normal_item( itype_meat_cooked );
 
     // No rot below 32F/0C
-    CHECK( normal_item.calc_hourly_rotpoints_at_temp( units::from_celsius( 0 ) ) == 0 );
+    CHECK( ccb::domains::items::calc_hourly_rotpoints_at_temp( normal_item,  units::from_celsius( 0 ) ) == 0 );
 
     // Rot is severely slowed above 145F/63C
-    CHECK( normal_item.calc_hourly_rotpoints_at_temp( units::from_celsius( 63 ) ) == Approx(
+    CHECK( ccb::domains::items::calc_hourly_rotpoints_at_temp( normal_item,  units::from_celsius( 63 ) ) == Approx(
                636.396 ) );
 
     // Rot is slowed near 145F/63C
-    CHECK( normal_item.calc_hourly_rotpoints_at_temp( units::from_celsius( 62 ) ) == Approx(
+    CHECK( ccb::domains::items::calc_hourly_rotpoints_at_temp( normal_item,  units::from_celsius( 62 ) ) == Approx(
                718.469 ) );
 
     // 3200 point/h at 65F/18C
-    CHECK( normal_item.calc_hourly_rotpoints_at_temp( units::from_fahrenheit( 65 ) ) == Approx(
+    CHECK( ccb::domains::items::calc_hourly_rotpoints_at_temp( normal_item,  units::from_fahrenheit( 65 ) ) == Approx(
                3600 ) );
 
     // Doubles after +16F
-    CHECK( normal_item.calc_hourly_rotpoints_at_temp( units::from_fahrenheit( 65 + 16 ) ) == Approx(
+    CHECK( ccb::domains::items::calc_hourly_rotpoints_at_temp( normal_item,  units::from_fahrenheit( 65 + 16 ) ) == Approx(
                3600.0 * 2 ) );
 
     // Halves after -16F
-    CHECK( normal_item.calc_hourly_rotpoints_at_temp( units::from_fahrenheit( 65 - 16 ) ) == Approx(
+    CHECK( ccb::domains::items::calc_hourly_rotpoints_at_temp( normal_item,  units::from_fahrenheit( 65 - 16 ) ) == Approx(
                3600.0 / 2 ) );
 
     // Test the linear area. Halfway between 32F/9C (0 point/hour) and 38F/3C (1117.672 point/hour)
-    CHECK( normal_item.calc_hourly_rotpoints_at_temp( units::from_fahrenheit( 35 ) ) == Approx(
+    CHECK( ccb::domains::items::calc_hourly_rotpoints_at_temp( normal_item,  units::from_fahrenheit( 35 ) ) == Approx(
                1117.672 / 2 ) );
 
     // Maximum rot at 105 F
-    CHECK( normal_item.calc_hourly_rotpoints_at_temp( units::from_fahrenheit( 105 ) ) == Approx(
+    CHECK( ccb::domains::items::calc_hourly_rotpoints_at_temp( normal_item,  units::from_fahrenheit( 105 ) ) == Approx(
                20364.67 ) );
 
     // Rot decays above 105 F
-    CHECK( normal_item.calc_hourly_rotpoints_at_temp( units::from_fahrenheit( 107 ) ) == Approx(
+    CHECK( ccb::domains::items::calc_hourly_rotpoints_at_temp( normal_item,  units::from_fahrenheit( 107 ) ) == Approx(
                17124.58 ) );
 
     // Rot halves every 8 F above 105 F
-    CHECK( normal_item.calc_hourly_rotpoints_at_temp( units::from_fahrenheit( 105 + 8 ) ) == Approx(
+    CHECK( ccb::domains::items::calc_hourly_rotpoints_at_temp( normal_item,  units::from_fahrenheit( 105 + 8 ) ) == Approx(
                20364.67 / 2 ) );
-    CHECK( normal_item.calc_hourly_rotpoints_at_temp( units::from_fahrenheit( 105 + 16 ) ) == Approx(
+    CHECK( ccb::domains::items::calc_hourly_rotpoints_at_temp( normal_item,  units::from_fahrenheit( 105 + 16 ) ) == Approx(
                20364.67 / 4 ) );
-    CHECK( normal_item.calc_hourly_rotpoints_at_temp( units::from_fahrenheit( 105 + 24 ) ) == Approx(
+    CHECK( ccb::domains::items::calc_hourly_rotpoints_at_temp( normal_item,  units::from_fahrenheit( 105 + 24 ) ) == Approx(
                20364.67 / 8 ) );
-    CHECK( normal_item.calc_hourly_rotpoints_at_temp( units::from_fahrenheit( 105 + 32 ) ) == Approx(
+    CHECK( ccb::domains::items::calc_hourly_rotpoints_at_temp( normal_item,  units::from_fahrenheit( 105 + 32 ) ) == Approx(
                20364.67 / 16 ) );
 
     // Rot is constant above 145 F
-    CHECK( normal_item.calc_hourly_rotpoints_at_temp( units::from_fahrenheit( 212 ) ) == Approx(
+    CHECK( ccb::domains::items::calc_hourly_rotpoints_at_temp( normal_item,  units::from_fahrenheit( 212 ) ) == Approx(
                636.396 ) );
 }

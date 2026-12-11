@@ -4,15 +4,19 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "character.h"
-#include "character_attire.h"
+#include "domains/character/character.h"
+#include "domains/character/character_attire.h"
 #include "item.h"
-#include "item_location.h"
-#include "itype.h"
+#include "domains/items/item_location.h"
+#include "domains/items/itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "ret_val.h"
-#include "type_id.h"
+#include "domains/items/pocket_type.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_UPS_ON( "UPS_ON" );
 static const itype_id itype_battery_ups( "battery_ups" );
@@ -46,20 +50,20 @@ TEST_CASE( "get_quality", "[tool][quality]" )
 {
     SECTION( "get_quality returns numeric level of given quality" ) {
         item sonic( itype_test_sonic_screwdriver );
-        CHECK( sonic.get_quality( qual_LOCKPICK ) == 30 );
-        CHECK( sonic.get_quality( qual_PRY ) == 2 );
-        CHECK( sonic.get_quality( qual_SCREW ) == 2 );
-        CHECK( sonic.get_quality( qual_SCREW_FINE ) == 1 );
-        CHECK( sonic.get_quality( qual_WRENCH ) == 1 );
+        CHECK( ccb::domains::items::get_quality( sonic,  qual_LOCKPICK ) == 30 );
+        CHECK( ccb::domains::items::get_quality( sonic,  qual_PRY ) == 2 );
+        CHECK( ccb::domains::items::get_quality( sonic,  qual_SCREW ) == 2 );
+        CHECK( ccb::domains::items::get_quality( sonic,  qual_SCREW_FINE ) == 1 );
+        CHECK( ccb::domains::items::get_quality( sonic,  qual_WRENCH ) == 1 );
     }
 
     SECTION( "charged_qualities" ) {
         // Without charges, the cordless drill cannot drill, but with charges, it can drill
         SECTION( "with 0 charge, get_quality returns 0" ) {
-            CHECK( tool_with_ammo( itype_test_cordless_drill, 0 ).get_quality( qual_DRILL ) == 0 );
+            CHECK( ccb::domains::items::get_quality( tool_with_ammo( itype_test_cordless_drill, 0 ),  qual_DRILL ) == 0 );
         }
         SECTION( "with sufficient charge, get_quality returns quality level" ) {
-            CHECK( tool_with_ammo( itype_test_cordless_drill, 20 ).get_quality( qual_DRILL ) == 3 );
+            CHECK( ccb::domains::items::get_quality( tool_with_ammo( itype_test_cordless_drill, 20 ),  qual_DRILL ) == 3 );
         }
     }
 
@@ -67,18 +71,18 @@ TEST_CASE( "get_quality", "[tool][quality]" )
         // Tools that can BOIL and have a CONTAINER pocket have BOIL quality only when empty
         item tin_can( itype_test_can_food );
         SECTION( "get_quality returns BOIL quality if container is empty" ) {
-            REQUIRE( tin_can.empty_container() );
+            REQUIRE( ccb::domains::items::empty_container( tin_can ) );
 
-            CHECK( tin_can.get_quality( qual_BOIL ) == 1 );
+            CHECK( ccb::domains::items::get_quality( tin_can,  qual_BOIL ) == 1 );
         }
         SECTION( "get_quality returns INT_MIN for BOIL quality if container is not empty" ) {
             item broth( itype_test_liquid );
             tin_can.put_in( broth, pocket_type::CONTAINER );
-            REQUIRE_FALSE( tin_can.empty_container() );
+            REQUIRE_FALSE( ccb::domains::items::empty_container( tin_can ) );
 
-            CHECK( tin_can.get_quality( qual_BOIL ) == INT_MIN );
+            CHECK( ccb::domains::items::get_quality( tin_can,  qual_BOIL ) == INT_MIN );
             // Passing strict_boiling = false to get_quality ignores the emptiness rule
-            CHECK( tin_can.get_quality( qual_BOIL, false ) == 1 );
+            CHECK( ccb::domains::items::get_quality( tin_can,  qual_BOIL, false ) == 1 );
         }
     }
 }
@@ -105,7 +109,7 @@ TEST_CASE( "battery-powered_tool_qualities", "[tool][battery][quality]" )
     // effort of screw-turning, compared with manual wrist-twisting.
 
     WHEN( "tool has no battery" ) {
-        REQUIRE_FALSE( drill.magazine_current() );
+        REQUIRE_FALSE( ccb::domains::items::magazine_current( drill ) );
 
         // Screwing should work, but drilling should not
         THEN( "inherent qualities can be used" ) {
@@ -122,7 +126,7 @@ TEST_CASE( "battery-powered_tool_qualities", "[tool][battery][quality]" )
         REQUIRE( battery.ammo_remaining( ) == 0 );
         // Install the battery in the drill
         drill.put_in( battery, pocket_type::MAGAZINE_WELL );
-        REQUIRE( drill.magazine_current() );
+        REQUIRE( ccb::domains::items::magazine_current( drill ) );
         REQUIRE( drill.ammo_remaining( ) == 0 );
 
         // Screwing should work, but drilling should not
@@ -141,7 +145,7 @@ TEST_CASE( "battery-powered_tool_qualities", "[tool][battery][quality]" )
         REQUIRE( battery.ammo_remaining( ) == bat_charges );
         // Install the battery in the drill
         drill.put_in( battery, pocket_type::MAGAZINE_WELL );
-        REQUIRE( drill.magazine_current() );
+        REQUIRE( ccb::domains::items::magazine_current( drill ) );
         REQUIRE( drill.ammo_remaining( ) == bat_charges );
 
         // Ensure there is enough charge
@@ -161,7 +165,7 @@ TEST_CASE( "battery-powered_tool_qualities", "[tool][battery][quality]" )
         REQUIRE( battery.ammo_remaining( ) == bat_charges );
         // Install the battery in the drill
         drill.put_in( battery, pocket_type::MAGAZINE_WELL );
-        REQUIRE( drill.magazine_current() );
+        REQUIRE( ccb::domains::items::magazine_current( drill ) );
         REQUIRE( drill.ammo_remaining( ) == bat_charges );
 
         // Ensure there is not enough charge
@@ -180,7 +184,7 @@ TEST_CASE( "battery-powered_tool_qualities", "[tool][battery][quality]" )
         // Need avatar as "carrier" for the UPS
         Character &they = get_player_character();
         clear_character( they );
-        they.worn.wear_item( they, item( itype_debug_backpack ), false, false );
+        they.inventory_state().worn.wear_item( they, item( itype_debug_backpack ), false, false );
 
         // Use i_add to place everything in the avatar's inventory (backpack)
         // so the UPS power will be available to the cordless drill after modding
@@ -201,11 +205,11 @@ TEST_CASE( "battery-powered_tool_qualities", "[tool][battery][quality]" )
 
             WHEN( "UPS battery mod is installed into the drill" ) {
                 // Ensure drill currently has no mods
-                REQUIRE( drill->toolmods().empty() );
+                REQUIRE( ccb::domains::items::toolmods( *(drill) ).empty() );
                 REQUIRE( drill->tname() == "test cordless drill" );
                 // Install the UPS mod and ensure it worked
                 drill->put_in( *ups_mod, pocket_type::MOD );
-                REQUIRE_FALSE( drill->toolmods().empty() );
+                REQUIRE_FALSE( ccb::domains::items::toolmods( *(drill) ).empty() );
                 REQUIRE( drill->tname() == "test cordless drill+1 (UPS)" );
                 // Ensure avatar actually has the drill and UPS in possession
                 CHECK( they.has_item( *drill ) );

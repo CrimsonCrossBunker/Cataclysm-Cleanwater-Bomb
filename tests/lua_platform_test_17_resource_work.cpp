@@ -1,11 +1,13 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_test_support.h"
+#include "domains/game/sim_world.h"
 
 TEST_CASE( "lua_platform_camp_resource_work_create_keeps_typed_descriptor_detached",
            "[lua][platform][camp][tasks][resource_work]" )
 {
     const faction_id owner( "your_followers" );
-    basecamp camp( "Resource Work Create Camp", tripoint_abs_omt{ 103, 104, 0 } );
+    basecamp camp( "Resource Work Create Camp", tripoint_abs_omt{ 103, 104, 0 }, &g->runtime() );
     camp.set_owner( owner );
     const npc_ptr worker = make_platform_test_npc(
                                character_id( 9845 ), owner, camp.camp_omt_pos() );
@@ -82,7 +84,7 @@ TEST_CASE( "lua_platform_camp_resource_work_start_reserves_inputs_and_blocks_dou
            "[lua][platform][camp][tasks][resource_work]" )
 {
     const faction_id owner( "your_followers" );
-    basecamp camp( "Resource Work Reservation Camp", tripoint_abs_omt{ 104, 104, 0 } );
+    basecamp camp( "Resource Work Reservation Camp", tripoint_abs_omt{ 104, 104, 0 }, &g->runtime() );
     camp.set_owner( owner );
     const npc_ptr worker = make_platform_test_npc(
                                character_id( 9851 ), owner, camp.camp_omt_pos() );
@@ -134,7 +136,7 @@ TEST_CASE( "lua_platform_camp_resource_work_reservation_liability_has_a_bounded_
     Character &avatar = get_avatar();
     REQUIRE( avatar.get_faction() != nullptr );
     REQUIRE( g != nullptr );
-    faction *owner_faction = g->faction_manager_ptr->get(
+    faction *owner_faction = g->sim_world().faction_manager_ptr->get(
                                   avatar.get_faction()->id, false );
     REQUIRE( owner_faction != nullptr );
     platform_food_state_scope food_scope( *owner_faction );
@@ -149,7 +151,7 @@ TEST_CASE( "lua_platform_camp_resource_work_reservation_liability_has_a_bounded_
     owner_faction->add_to_food_supply( { { calendar::turn_zero, initial_food } } );
 
     const faction_id owner_id = avatar.get_faction()->id;
-    basecamp camp( "Resource Work Liability Camp", tripoint_abs_omt{ 104, 105, 0 } );
+    basecamp camp( "Resource Work Liability Camp", tripoint_abs_omt{ 104, 105, 0 }, &g->runtime() );
     camp.set_owner( owner_id );
     const npc_ptr first_worker = make_platform_test_npc(
                                      character_id( 9853 ), owner_id, camp.camp_omt_pos() );
@@ -192,7 +194,7 @@ TEST_CASE( "lua_platform_camp_resource_work_cancel_refunds_reservation_atomicall
            "[lua][platform][camp][tasks][resource_work]" )
 {
     const faction_id owner( "your_followers" );
-    basecamp camp( "Resource Work Cancel Camp", tripoint_abs_omt{ 105, 105, 0 } );
+    basecamp camp( "Resource Work Cancel Camp", tripoint_abs_omt{ 105, 105, 0 }, &g->runtime() );
     camp.set_owner( owner );
     const npc_ptr worker = make_platform_test_npc(
                                character_id( 9861 ), owner, camp.camp_omt_pos() );
@@ -236,7 +238,7 @@ TEST_CASE( "lua_platform_camp_resource_work_complete_is_atomic_and_retryable_on_
            "[lua][platform][camp][tasks][resource_work]" )
 {
     const faction_id owner( "your_followers" );
-    basecamp camp( "Resource Work Complete Camp", tripoint_abs_omt{ 106, 106, 0 } );
+    basecamp camp( "Resource Work Complete Camp", tripoint_abs_omt{ 106, 106, 0 }, &g->runtime() );
     camp.set_owner( owner );
     const npc_ptr worker = make_platform_test_npc(
                                character_id( 9871 ), owner, camp.camp_omt_pos() );
@@ -490,7 +492,7 @@ TEST_CASE( "lua_platform_camp_resource_work_terminal_lifecycle_policy_is_explici
     work.resource_inputs = { { itype_id( "water" ), 1 } };
     work.duration_turns = 1;
     const faction_id owner( "your_followers" );
-    basecamp camp( "Resource Work Lifecycle Policy Camp", tripoint_abs_omt{ 108, 108, 0 } );
+    basecamp camp( "Resource Work Lifecycle Policy Camp", tripoint_abs_omt{ 108, 108, 0 }, &g->runtime() );
     camp.set_owner( owner );
     const npc_ptr worker = make_platform_test_npc(
                                character_id( 9881 ), owner, camp.camp_omt_pos() );
@@ -519,7 +521,7 @@ TEST_CASE( "lua_platform_camp_resource_work_death_and_owner_change_refund",
     Character &avatar = get_avatar();
     REQUIRE( avatar.get_faction() != nullptr );
     REQUIRE( g != nullptr );
-    faction *owner_faction = g->faction_manager_ptr->get(
+    faction *owner_faction = g->sim_world().faction_manager_ptr->get(
                                   avatar.get_faction()->id, false );
     REQUIRE( owner_faction != nullptr );
     platform_food_state_scope food_scope( *owner_faction );
@@ -531,7 +533,7 @@ TEST_CASE( "lua_platform_camp_resource_work_death_and_owner_change_refund",
 
     const faction_id owner_id = avatar.get_faction()->id;
     const faction_id replacement_owner( "resource_work_replacement_owner" );
-    basecamp camp( "Resource Work Death Camp", tripoint_abs_omt{ 109, 109, 0 } );
+    basecamp camp( "Resource Work Death Camp", tripoint_abs_omt{ 109, 109, 0 }, &g->runtime() );
     camp.set_owner( owner_id );
     const npc_ptr worker = make_platform_test_npc(
                                character_id( 9891 ), owner_id, camp.camp_omt_pos() );
@@ -555,7 +557,7 @@ TEST_CASE( "lua_platform_camp_resource_work_death_and_owner_change_refund",
     CHECK_FALSE( death_cancelled.reservation_discarded );
     CHECK( owner_faction->food_supply().calories == 100000 );
 
-    basecamp owner_change_camp( "Resource Work Owner Camp", tripoint_abs_omt{ 110, 110, 0 } );
+    basecamp owner_change_camp( "Resource Work Owner Camp", tripoint_abs_omt{ 110, 110, 0 }, &g->runtime() );
     owner_change_camp.set_owner( owner_id );
     const npc_ptr second_worker = make_platform_test_npc(
                                       character_id( 9892 ), owner_id,
@@ -579,7 +581,7 @@ TEST_CASE( "lua_platform_camp_resource_work_camp_removal_records_discard_when_re
     Character &avatar = get_avatar();
     REQUIRE( avatar.get_faction() != nullptr );
     REQUIRE( g != nullptr );
-    faction *owner_faction = g->faction_manager_ptr->get(
+    faction *owner_faction = g->sim_world().faction_manager_ptr->get(
                                   avatar.get_faction()->id, false );
     REQUIRE( owner_faction != nullptr );
     platform_food_state_scope food_scope( *owner_faction );
@@ -590,7 +592,7 @@ TEST_CASE( "lua_platform_camp_resource_work_camp_removal_records_discard_when_re
     owner_faction->add_to_food_supply( { { calendar::turn_zero, initial_food } } );
 
     const faction_id owner_id = avatar.get_faction()->id;
-    basecamp camp( "Resource Work Discard Camp", tripoint_abs_omt{ 111, 111, 0 } );
+    basecamp camp( "Resource Work Discard Camp", tripoint_abs_omt{ 111, 111, 0 }, &g->runtime() );
     camp.set_owner( owner_id );
     const npc_ptr worker = make_platform_test_npc(
                                character_id( 9893 ), owner_id, camp.camp_omt_pos() );

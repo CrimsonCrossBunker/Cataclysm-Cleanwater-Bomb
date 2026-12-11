@@ -1,0 +1,270 @@
+#include "legacy_frontends/menus/veh_interact.h"
+
+#include <algorithm>
+#include <array>
+#include <climits>
+#include <map>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "avatar.h"
+#include "domains/character/pimpl.h"
+#include "domains/map/point.h"
+#include "domains/systems/color.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/translations.h"
+#include "domains/systems/units.h"
+#include "domains/systems/units_utility.h"
+#include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_part_location.h"
+#include "game.h"
+#include "legacy_frontends/curses/cursesdef.h"
+#include "legacy_frontends/menus/uilist.h"
+#include "legacy_frontends/output.h"
+#include "legacy_frontends/output_ui.h"
+
+#if defined(TILES)
+    #include "legacy_frontends/sdl/cata_tiles.h"
+    #include "legacy_frontends/sdl/sdltiles.h"
+#endif
+
+namespace
+{
+struct ascii_cell {
+    int z_order = INT_MIN;
+    bool is_center = false;
+    nc_color col = c_black;
+    int sym = ' ';
+    int part_idx = -1;
+};
+
+void record_ascii_cell( const catacurses::window &w_disp, std::map<point, ascii_cell> &grid,
+                        const point &screen_pt, const int z_order, const bool is_center,
+                        const nc_color col, const int sym, const int idx )
+{
+    if( screen_pt.x < 0 || screen_pt.x >= getmaxx( w_disp ) ||
+        screen_pt.y < 0 || screen_pt.y >= getmaxy( w_disp ) ) {
+        return;
+    }
+    ascii_cell &cell = grid[screen_pt];
+    if( is_center > cell.is_center ||
+        ( is_center == cell.is_center && z_order >= cell.z_order ) ) {
+        cell = { z_order, is_center, col, sym, idx };
+    }
+}
+
+void stamp_subtile_part_cells( const vehicle &veh, const catacurses::window &w_disp,
+                               const point &h_size, const point_rel_ms &cursor_vp_mount,
+                               const std::optional<std::pair<point_rel_ms, point_rel_ms>> &area,
+                               const int idx, const vehicle_part &vp,
+                               std::map<point, ascii_cell> &grid )
+{
+    const vpart_info &vpi = vp.info();
+    const vpart_display vd = ccb::domains::vehicles::interaction::get_display_of_tile(
+                                 veh, vp.mount_pos3(), false, false );
+    const point half_size( std::max( 0, ( vpi.sub_size.x - 1 ) / 2 ),
+                           std::max( 0, ( vpi.sub_size.y - 1 ) / 2 ) );
+    const point offset( std::max( 0, vpi.sub_size.x - 1 - half_size.x ),
+                        std::max( 0, vpi.sub_size.y - 1 - half_size.y ) );
+    const int z_ord = vpi.location->z_order;
+    for( int lx = vp.mount.x() - half_size.x; lx <= vp.mount.x() + offset.x; ++lx ) {
+        for( int ly = vp.mount.y() - half_size.y; ly <= vp.mount.y() + offset.y; ++ly ) {
+            const point_rel_ms q = ( point_rel_ms( lx, ly ) + cursor_vp_mount ).rotate( 3 );
+            const point scr = h_size + q.raw();
+            const bool is_ctr = lx == vp.mount.x() && ly == vp.mount.y();
+            int cell_sym = vd.symbol_curses;
+            if( !is_ctr && !vd.is_open && vpi.sub_size.x > 1 && vpi.sub_size.y > 1 &&
+                ( vpi.has_flag( "SEAT" ) || vpi.has_flag( "BED" ) ||
+                  vpi.has_flag( VPFLAG_ROOF ) ) ) {
+                cell_sym = '.';
+            }
+            const bool selected = area &&
+                                  lx >= std::min( area->first.x(), area->second.x() ) &&
+                                  lx <= std::max( area->first.x(), area->second.x() ) &&
+                                  ly >= std::min( area->first.y(), area->second.y() ) &&
+                                  ly <= std::max( area->first.y(), area->second.y() );
+            const nc_color cell_col = selected ? hilite( vd.color ) : vd.color;
+            record_ascii_cell( w_disp, grid, scr, z_ord, is_ctr, cell_col, cell_sym, idx );
+        }
+    }
+}
+} // namespace
+
+units::angle query_vehicle_part_direction( map &here, const vehicle &target, const vpart_info &info,
+        const std::optional<point_rel_ms> &part_placement )
+{
+    return query_vehicle_part_direction( here,
+                                         target.pos_bub( here ) + part_placement.value_or( point_rel_ms::zero ),
+                                         info, target.face.dir() );
+}
+
+units::angle query_vehicle_part_direction( map &here, const tripoint_bub_ms &position,
+        const vpart_info &info, units::angle facing )
+{
+    if( info.has_flag( "SELECTABLE_ORIENTATION" ) ) {
+        uilist orientation;
+        orientation.text = _( "Select installation orientation" );
+        orientation.addentry( 0, true, 'l', _( "Longitudinal (front to rear)" ) );
+        orientation.addentry( 1, true, 't', _( "Transverse (side to side)" ) );
+        do {
+            orientation.query();
+        } while( orientation.ret < 0 );
+        return orientation.ret == 1 ? 90_degrees : 0_degrees;
+    }
+    avatar &player_character = get_avatar();
+    // Stash offset and set it to the location of the part so look_around will
+    // start there.
+    const tripoint_rel_ms old_view_offset = player_character.mind().view_offset;
+    player_character.mind().view_offset = position - player_character.pos_bub( here );
+
+    point_rel_ms delta;
+    do {
+        popup( _( "Press space, choose a facing direction for the new %s and "
+                  "confirm with enter." ),
+               info.name() );
+
+        const std::optional<tripoint_bub_ms> chosen = g->look_around();
+        if( !chosen ) {
+            continue;
+        }
+        delta = ( *chosen - position ).xy();
+        // atan2 only gives reasonable values when delta is not all zero
+    } while( delta == point_rel_ms::zero );
+
+    // Restore previous view offsets.
+    player_character.mind().view_offset = old_view_offset;
+
+    return normalize( atan2( delta.raw() ) - facing );
+}
+
+void orient_part( map &here, vehicle *veh, const vpart_info &vpinfo, int partnum,
+                  const std::optional<point_rel_ms> &part_placement )
+{
+    veh->part( partnum ).direction = query_vehicle_part_direction( here, *veh, vpinfo, part_placement );
+}
+
+bool veh_interact::handle_preview_click( map &here )
+{
+#if defined( TILES )
+    if( tilecontext != nullptr ) {
+        if( const std::optional<point> coord = main_context.get_raw_coordinate() ) {
+            if( const std::optional<point_rel_ms> delta =
+                    tilecontext->vehicle_preview_click_delta( w_disp, *veh, *coord ) ) {
+                move_cursor( here, *delta );
+                return true;
+            }
+        }
+    }
+#else
+    ( void )here;
+#endif
+    return false;
+}
+
+int veh_interact::part_at_mount( const vehicle &veh, const point_rel_ms &mount )
+{
+    return part_at_mount( veh, tripoint_rel_ms( mount, 0 ) );
+}
+
+int veh_interact::part_at_mount( const vehicle &veh, const tripoint_rel_ms &mount )
+{
+    const int displayed = veh.part_displayed_at( mount );
+    if( displayed >= 0 ) {
+        return displayed;
+    }
+    const std::vector<int> remaining = veh.parts_at_relative( mount, true, false );
+    if( !remaining.empty() ) {
+        return remaining.front();
+    }
+    if( veh.is_subtile() ) {
+        int best_idx = -1;
+        int best_z = INT_MIN;
+        const point center = 2 * mount.xy().raw();
+        for( int idx = 0; idx < veh.part_count(); ++idx ) {
+            const vehicle_part &vp = veh.part( idx );
+            if( vp.removed || vp.is_fake || vp.mount_level != mount.z() ) {
+                continue;
+            }
+            const vpart_info &vpi = vp.info();
+            const int ax1 = 2 * vp.mount.x() - vpi.sub_size.x;
+            const int ax2 = 2 * vp.mount.x() + vpi.sub_size.x;
+            const int ay1 = 2 * vp.mount.y() - vpi.sub_size.y;
+            const int ay2 = 2 * vp.mount.y() + vpi.sub_size.y;
+            if( center.x >= ax1 && center.x <= ax2 && center.y >= ay1 && center.y <= ay2 ) {
+                const int z_ord = vpi.location->z_order;
+                if( z_ord > best_z ) {
+                    best_z = z_ord;
+                    best_idx = idx;
+                }
+            }
+        }
+        return best_idx;
+    }
+    return -1;
+}
+
+int veh_interact::part_at( const point_rel_ms &d )
+{
+    const point_rel_ms vd{ -cursor_vp_mount + d.rotate( 1 ) };
+    return part_at_mount( *veh, tripoint_rel_ms( vd, cursor_level ) );
+}
+
+void veh_interact::display_veh_subtile( const point &h_size, nc_color &col_at_cursor,
+        int &sym_at_cursor )
+{
+    std::optional<std::pair<point_rel_ms, point_rel_ms>> area;
+    if( service_area_start ) {
+        area = std::make_pair( *service_area_start,
+                               service_area_end.value_or( -cursor_vp_mount ) );
+    }
+    std::map<point, ascii_cell> grid;
+    for( int idx = 0; idx < veh->part_count(); ++idx ) {
+        const vehicle_part &vp = veh->part( idx );
+        if( vp.removed || vp.is_fake || vp.hidden || vp.mount_level != cursor_level ) {
+            continue;
+        }
+        stamp_subtile_part_cells( *veh, w_disp, h_size, cursor_vp_mount, area, idx, vp, grid );
+        if( ( vp.mount + cursor_vp_mount ).rotate( 3 ) == point_rel_ms::zero ) {
+            cpart = idx;
+        }
+    }
+    const point ctr_disp( getmaxx( w_disp ) / 2, getmaxy( w_disp ) / 2 );
+    for( const auto &[scr, cell] : grid ) {
+        if( scr == ctr_disp ) {
+            col_at_cursor = cell.col;
+            sym_at_cursor = cell.sym;
+            if( cpart < 0 ) {
+                cpart = cell.part_idx;
+            }
+        } else {
+            mvwputch( w_disp, scr, cell.col, cell.sym );
+        }
+    }
+}
+
+void veh_interact::display_flight_stats( map &here,
+        const std::array<const catacurses::window *, 24> &win,
+        const std::array<int, 24> &row, int &i ) const
+{
+    const int slots = 24;
+    if( const auto limits = veh->estimate_flight_limits( here ); limits && i + 2 < slots ) {
+        const auto add_stat = [&]( const std::string & text ) {
+            trim_and_print( *win[i], point( 0, row[i] ), getmaxx( *win[i] ), c_light_gray, text );
+            ++i;
+        };
+        add_stat( string_format( _( "Airframe limit: %d m MSL" ), limits->operating_altitude_m ) );
+        add_stat( limits->climb_ceiling_m ?
+                  string_format( _( "Climb ceiling: %d m MSL" ), *limits->climb_ceiling_m ) :
+                  _( "Climb ceiling unavailable" ) );
+        if( limits->rotorcraft && i + 1 < slots ) {
+            add_stat( limits->hover_ceiling_m ?
+                      string_format( _( "Free-air hover: %d m MSL" ), *limits->hover_ceiling_m ) :
+                      _( "Free-air hover unavailable" ) );
+        }
+    }
+}

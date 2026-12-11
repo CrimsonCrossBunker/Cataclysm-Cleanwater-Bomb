@@ -7,19 +7,22 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "debug.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
 #include "item.h"
-#include "item_location.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_selector.h"
+#include "domains/items/item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_selector.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "point.h"
-#include "ret_val.h"
-#include "rng.h"
-#include "type_id.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/type_id.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_backpack_hiking( "backpack_hiking" );
 static const itype_id itype_debug_modular_m4_carbine( "debug_modular_m4_carbine" );
@@ -61,7 +64,7 @@ TEST_CASE( "putting_items_into_inventory_with_put_in_or_i_add", "[pickup][invent
     REQUIRE_FALSE( character_has_item_with_var_val( they, "uid", rope_uid ) );
 
     WHEN( "avatar wears a hiking backpack from the ground with wear_item" ) {
-        they.clear_worn();
+        ccb::domains::character::clear_worn( they );
         // Get the backpack from the iterator returned by wear_item,
         // for the reference to the backpack that the avatar is wearing now
         std::optional<std::list<item>::iterator> worn = they.wear_item( backpack_map );
@@ -113,10 +116,10 @@ TEST_CASE( "putting_items_into_inventory_with_put_in_or_i_add", "[pickup][invent
     // But Character::pick_up cannot wield or wear items in the act of picking them up;
     // the available storage needs to be worn ahead of time.
     GIVEN( "avatar is not wearing anything that can store items" ) {
-        they.clear_worn();
+        ccb::domains::character::clear_worn( they );
 
         WHEN( "avatar tries to get the backpack with pick_up" ) {
-            item_location backpack_loc( map_cursor( tripoint_bub_ms( ground ) ), &backpack_map );
+            item_location backpack_loc( map_cursor( get_map(), tripoint_bub_ms( ground ) ), &backpack_map );
             const drop_locations &pack_droplocs = { std::make_pair( backpack_loc, 1 ) };
             they.pick_up( pack_droplocs );
             process_activity( they );
@@ -127,7 +130,7 @@ TEST_CASE( "putting_items_into_inventory_with_put_in_or_i_add", "[pickup][invent
         }
 
         WHEN( "avatar tries to get the rope with pick_up" ) {
-            item_location rope_loc( map_cursor( tripoint_bub_ms( ground ) ), &rope_map );
+            item_location rope_loc( map_cursor( get_map(), tripoint_bub_ms( ground ) ), &rope_map );
             const drop_locations &rope_droplocs = { std::make_pair( rope_loc, 1 ) };
             they.pick_up( rope_droplocs );
             process_activity( they );
@@ -165,9 +168,9 @@ TEST_CASE( "pickup_m4_with_a_rope_in_a_hiking_backpack", "[pickup][container]" )
     // Ensure that rope and backpack are containers, both capable of holding the M4
     REQUIRE( rope_map.is_container() );
     REQUIRE( backpack_map.is_container() );
-    REQUIRE( rope_map.can_contain( m4a1 ).success() );
-    REQUIRE( backpack_map.can_contain( m4a1 ).success() );
-    REQUIRE( backpack_map.can_contain( rope_map ).success() );
+    REQUIRE( ccb::domains::items::can_contain( rope_map,  m4a1 ).success() );
+    REQUIRE( ccb::domains::items::can_contain( backpack_map,  m4a1 ).success() );
+    REQUIRE( ccb::domains::items::can_contain( backpack_map,  rope_map ).success() );
 
     // Give the M4 a serial number (and the rope too, it's also a deadly weapon)
     std::string m4_uid = random_string( 10 );
@@ -188,7 +191,7 @@ TEST_CASE( "pickup_m4_with_a_rope_in_a_hiking_backpack", "[pickup][container]" )
 
         WHEN( "they pick up the M4" ) {
             // Get item_location for m4 on the map
-            item_location m4_loc( map_cursor( they.pos_abs() ), &m4a1 );
+            item_location m4_loc( map_cursor( here, they.pos_abs() ), &m4a1 );
             const drop_locations &thing = { std::make_pair( m4_loc, 1 ) };
             CHECK_FALSE( backpack.has_item( m4a1 ) );
             // Now pick up the M4
@@ -254,7 +257,7 @@ TEST_CASE( "charged_item_pickup_full_merge_no_debugmsg", "[pickup][charges]" )
     const int total_before = inv_before + ground_before;
 
     // Build pickup list from items on the ground
-    item_location nail_loc( map_cursor( they.pos_abs() ),
+    item_location nail_loc( map_cursor( here, they.pos_abs() ),
                             &here.i_at( ground ).only_item() );
     const drop_locations to_pick_up = { std::make_pair( nail_loc, 0 ) };
 
@@ -289,7 +292,7 @@ TEST_CASE( "charged_item_pickup_partial_merge_no_debugmsg", "[pickup][charges]" 
     item probe_nail( itype_nail );
     probe_nail.charges = 1;
     int remaining = INT_MAX;
-    they.can_stash_partial( probe_nail, remaining );
+    ccb::domains::character::can_stash_partial( they,  probe_nail, remaining );
     const int total_capacity = INT_MAX - remaining;
     REQUIRE( total_capacity > 100 );
 
@@ -297,7 +300,7 @@ TEST_CASE( "charged_item_pickup_partial_merge_no_debugmsg", "[pickup][charges]" 
     const int margin = 50;
     item prefill_nails( itype_nail );
     prefill_nails.charges = total_capacity - margin;
-    they.i_add_or_fill( prefill_nails, true, nullptr, nullptr,
+    ccb::domains::character::i_add_or_fill( they,  prefill_nails, true, nullptr, nullptr,
                         /*allow_drop=*/false, /*allow_wield=*/false );
 
     const int inv_before = they.charges_of( itype_nail );
@@ -308,7 +311,7 @@ TEST_CASE( "charged_item_pickup_partial_merge_no_debugmsg", "[pickup][charges]" 
 
     // Re-probe remaining capacity after prefill
     int post_fill_remaining = INT_MAX;
-    they.can_stash_partial( probe_nail, post_fill_remaining );
+    ccb::domains::character::can_stash_partial( they,  probe_nail, post_fill_remaining );
     const int can_still_fit = INT_MAX - post_fill_remaining;
 
     // Place more nails on ground than remaining capacity
@@ -326,7 +329,7 @@ TEST_CASE( "charged_item_pickup_partial_merge_no_debugmsg", "[pickup][charges]" 
     REQUIRE( ground_before == ground_count );
 
     // Build pickup list
-    item_location nail_loc( map_cursor( they.pos_abs() ),
+    item_location nail_loc( map_cursor( here, they.pos_abs() ),
                             &here.i_at( ground ).only_item() );
     const drop_locations to_pick_up = { std::make_pair( nail_loc, 0 ) };
 

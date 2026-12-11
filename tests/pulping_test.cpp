@@ -4,17 +4,18 @@
 #include <memory>
 #include <map>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "character_attire.h"
+#include "domains/character/character.h"
+#include "domains/character/character_attire.h"
 #include "game.h"
 #include "item.h"
-#include "map_helpers.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map_helpers.h"
 #include "player_helpers.h"
-#include "proficiency.h"
-#include "test_data.h"
-#include "type_id.h"
+#include "domains/character/proficiency.h"
+#include "domains/systems/test_data.h"
+#include "domains/systems/type_id.h"
 
 class Skill;
 
@@ -29,7 +30,7 @@ TEST_CASE( "monster_pulping_test" )
         // to reset character weight
         you.set_stored_kcal( 120000 );
 
-        you.worn.wear_item( you, item( itype_debug_backpack ), false, false );
+        you.inventory_state().worn.wear_item( you, item( itype_debug_backpack ), false, false );
 
         for( const itype_id it : test.items ) {
             you.i_add( item( it ) );

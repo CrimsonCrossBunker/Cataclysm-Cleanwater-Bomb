@@ -7,28 +7,32 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_utility.h"
-#include "coordinates.h"
-#include "crafting.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/coordinates.h"
+#include "domains/crafting/crafting.h"
+#include "game.h"
 #include "item.h"
-#include "iteminfo_query.h"
-#include "localized_comparator.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "output.h"
+#include "domains/items/iteminfo_query.h"
+#include "domains/systems/localized_comparator.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "legacy_frontends/output.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "recipe.h"
-#include "recipe_dictionary.h"
-#include "requirements.h"
+#include "domains/map/point.h"
+#include "domains/crafting/recipe.h"
+#include "domains/crafting/recipe_dictionary.h"
+#include "domains/crafting/requirements.h"
 #include "rng_helpers.h"
-#include "string_formatter.h"
-#include "temp_crafting_inventory.h"
-#include "translations.h"
-#include "type_id.h"
-#include "visitable.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/crafting/temp_crafting_inventory.h"
+#include "domains/systems/translations.h"
+#include "domains/systems/type_id.h"
+#include "domains/items/visitable.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
 
 static const itype_id itype_hammer( "hammer" );
 static const itype_id itype_leather( "leather" );
@@ -65,7 +69,7 @@ static std::string material_recipe_info( const itype_id &type )
 {
     std::vector<iteminfo> info;
     const iteminfo_query query( { iteminfo_parts::DESCRIPTION_APPLICABLE_RECIPES } );
-    item( type ).info( info, &query );
+    ccb::domains::items::info( item( type ),  info, &query, 1, &g->runtime() );
     return format_item_info( info, {} );
 }
 
@@ -76,7 +80,7 @@ static std::string exhaustive_recipe_info( const itype_id &type )
     avatar &you = get_avatar();
     const temp_crafting_inventory &inv = you.crafting_inventory();
     scoped_provider_quality_cache qualities( inv );
-    const std::set<const recipe *> &recipes = you.get_group_available_recipes().of_component( type );
+    const std::set<const recipe *> &recipes = ccb::domains::character::get_group_available_recipes( you ).of_component( type );
     std::vector<std::string> names;
     for( const recipe *r : recipes ) {
         const bool can_make = r->deduped_requirements().can_make_with_inventory(
@@ -102,7 +106,7 @@ TEST_CASE( "material_recipe_preview_matches_the_exhaustive_listing",
     const itype_id type = GENERATE( itype_sinew, itype_leather, itype_plant_fibre );
     CAPTURE( type.str() );
     prepare_material_inspection();
-    REQUIRE( get_avatar().get_group_available_recipes().of_component( type ).size() > 15 );
+    REQUIRE( ccb::domains::character::get_group_available_recipes( get_avatar() ).of_component( type ).size() > 15 );
     const std::string expected = exhaustive_recipe_info( type );
     calendar::turn += 1_turns;
     CHECK( material_recipe_info( type ) == expected );
@@ -175,7 +179,7 @@ TEST_CASE( "boolean_recipe_queries_preserve_results_and_random_state",
     avatar &you = get_avatar();
     const temp_crafting_inventory &inv = you.crafting_inventory();
     scoped_provider_quality_cache qualities( inv );
-    for( const recipe *r : you.get_group_available_recipes().of_component( type ) ) {
+    for( const recipe *r : ccb::domains::character::get_group_available_recipes( you ).of_component( type ) ) {
         CAPTURE( type.str(), r->ident().str() );
         const std::string initial_rng = capture_rng_state();
         const bool complete = r->deduped_requirements().can_make_with_inventory(
@@ -192,7 +196,7 @@ BENCHMARK_TEST_CASE( "material_recipe_preview_cold_inventory_benchmark", "[mater
 {
     const itype_id type = GENERATE( itype_sinew, itype_leather, itype_plant_fibre );
     prepare_material_inspection();
-    CAPTURE( type.str(), get_avatar().get_group_available_recipes().of_component( type ).size() );
+    CAPTURE( type.str(), ccb::domains::character::get_group_available_recipes( get_avatar() ).of_component( type ).size() );
     BENCHMARK( type.str() + " preview with 1300 distinct nearby items" ) {
         // Advancing time invalidates the existing per-turn craftability cache.
         calendar::turn += 1_turns;

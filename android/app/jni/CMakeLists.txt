@@ -1,5 +1,19 @@
 cmake_minimum_required(VERSION 3.22)
 
+option(CATA_ANDROID_CCACHE
+       "Use ccache for Android native builds when available" ON)
+if(CATA_ANDROID_CCACHE)
+  find_program(CCACHE_FOUND ccache)
+  if(CCACHE_FOUND)
+    if(NOT CMAKE_C_COMPILER_LAUNCHER)
+      set(CMAKE_C_COMPILER_LAUNCHER "${CCACHE_FOUND}")
+    endif()
+    if(NOT CMAKE_CXX_COMPILER_LAUNCHER)
+      set(CMAKE_CXX_COMPILER_LAUNCHER "${CCACHE_FOUND}")
+    endif()
+  endif()
+endif()
+
 # Output libmain.so; SDL3 dlsym's SDL_main from it
 # (CataclysmDDA.java::getMainSharedObject).
 project(cataclysm-android LANGUAGES C CXX)
@@ -41,14 +55,33 @@ foreach(lib SDL3 SDL3_image SDL3_ttf SDL3_mixer)
 endforeach()
 list(REMOVE_DUPLICATES _sdl3_subdir_inc)
 
+include_directories(${CATA_REPO_ROOT}/src/domains/systems)
 add_subdirectory(${CATA_REPO_ROOT}/src/third-party third-party)
 
 file(GLOB CATA_SOURCES CONFIGURE_DEPENDS ${CATA_REPO_ROOT}/src/*.cpp
-     ${CATA_REPO_ROOT}/src/cata_allocator_c.c)
+     ${CATA_REPO_ROOT}/src/core/cata_allocator_c.c)
+file(GLOB_RECURSE CATA_MODULAR_SOURCES CONFIGURE_DEPENDS
+     ${CATA_REPO_ROOT}/src/core/*.cpp
+     ${CATA_REPO_ROOT}/src/protocol/*.cpp
+     ${CATA_REPO_ROOT}/src/sim/*.cpp
+     ${CATA_REPO_ROOT}/src/scripting/*.cpp
+     ${CATA_REPO_ROOT}/src/session/*.cpp
+     ${CATA_REPO_ROOT}/src/domains/*.cpp
+     ${CATA_REPO_ROOT}/src/legacy_frontends/*.cpp
+     ${CATA_REPO_ROOT}/src/activities/*.cpp)
+file(GLOB_RECURSE CATA_LEGACY_FRONTEND_SOURCES CONFIGURE_DEPENDS
+     ${CATA_REPO_ROOT}/src/legacy_frontends/*.cpp)
+list(APPEND CATA_SOURCES ${CATA_MODULAR_SOURCES})
+list(REMOVE_ITEM CATA_SOURCES ${CATA_REPO_ROOT}/src/session/headless_main.cpp)
+set_source_files_properties(
+  ${CATA_LEGACY_FRONTEND_SOURCES} ${CATA_REPO_ROOT}/src/main.cpp
+  PROPERTIES INCLUDE_DIRECTORIES "${CATA_REPO_ROOT}/src/legacy_frontends")
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
-file(GLOB_RECURSE BUILTIN_MODINFO CONFIGURE_DEPENDS
-     ${CATA_REPO_ROOT}/data/mods/**/modinfo.json)
+file(GLOB_RECURSE BUILTIN_MOD_SOURCES CONFIGURE_DEPENDS
+     ${CATA_REPO_ROOT}/data/mods/**/modinfo.json
+     ${CATA_REPO_ROOT}/data/mods/*/main.lua
+     ${CATA_REPO_ROOT}/data/mods/*/mod.lua)
 set(BUILTIN_MODS_HEADER ${CMAKE_CURRENT_BINARY_DIR}/builtin_mods_generated.h)
 execute_process(
   COMMAND ${Python3_EXECUTABLE} ${CATA_REPO_ROOT}/tools/generate_builtin_mods.py
@@ -64,34 +97,51 @@ add_custom_command(
   COMMAND ${Python3_EXECUTABLE} ${CATA_REPO_ROOT}/tools/generate_builtin_mods.py
           --source ${CATA_REPO_ROOT}/data/mods
           --output ${BUILTIN_MODS_HEADER}
-  DEPENDS ${CATA_REPO_ROOT}/tools/generate_builtin_mods.py ${BUILTIN_MODINFO}
+  DEPENDS ${CATA_REPO_ROOT}/tools/generate_builtin_mods.py
+                ${CATA_REPO_ROOT}/tools/bundled_mod_metadata.py
+                ${CATA_REPO_ROOT}/tools/lua_api/extract_translations.py
+                ${BUILTIN_MOD_SOURCES}
   WORKING_DIRECTORY ${CATA_REPO_ROOT}
   VERBATIM)
 add_custom_target(builtin_mod_manifest DEPENDS ${BUILTIN_MODS_HEADER})
 
 option(CCB_ANDROID_NEW_UI
        "Enable the opt-in Android touch UI and customizable HUD" OFF)
+option(CATA_ANDROID_PCH
+       "Enable precompiled headers for Android native builds" ON)
 option(CATA_ENABLE_LUA_PLATFORM "Enable the Lua-first Platform runtime" ON)
+if(NOT CATA_ENABLE_LUA_PLATFORM)
+  message(FATAL_ERROR "The core game data requires the Lua-first Platform runtime")
+endif()
 
 set(
   LUA_PLATFORM_ENABLED_SOURCES
-  ${CATA_REPO_ROOT}/src/lua_platform_mapgen_dispatch.cpp
-  ${CATA_REPO_ROOT}/src/lua_platform_snapshots.cpp
-  ${CATA_REPO_ROOT}/src/lua_platform_registry.cpp
-  ${CATA_REPO_ROOT}/src/lua_platform_services.cpp
-  ${CATA_REPO_ROOT}/src/lua_platform_state.cpp
-  ${CATA_REPO_ROOT}/src/lua_platform_values.cpp)
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_content_registry_forwarders_a.cpp
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_content_registry_forwarders_b.cpp
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_dialogue.cpp
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_mapgen_dispatch.cpp
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_snapshots.cpp
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_registry.cpp
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_services.cpp
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_values.cpp
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_script_hook_adapter_ext.cpp
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/loader/static_vehicles_powertrain.cpp
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/rt_hooks/platform_event_dispatch.cpp)
 if(CATA_ENABLE_LUA_PLATFORM)
   add_subdirectory(${CATA_REPO_ROOT}/src/lua lua)
   add_subdirectory(${CATA_REPO_ROOT}/src/sol sol)
   list(REMOVE_ITEM CATA_SOURCES
-       ${CATA_REPO_ROOT}/src/lua_platform_disabled.cpp)
+       ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_disabled.cpp)
 else()
   list(REMOVE_ITEM CATA_SOURCES ${LUA_PLATFORM_ENABLED_SOURCES})
 endif()
 
 add_library(main SHARED ${CATA_SOURCES})
 add_dependencies(main builtin_mod_manifest)
+if(CATA_ANDROID_PCH AND NOT CMAKE_EXPORT_COMPILE_COMMANDS)
+  target_precompile_headers(
+    main PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${CATA_REPO_ROOT}/pch/main-pch.hpp>")
+endif()
 
 # Android always uses SDL3's Vulkan GPU backend when available, so every APK
 # needs SPIR-V shader artifacts. Release CI downloads and validates prebuilt

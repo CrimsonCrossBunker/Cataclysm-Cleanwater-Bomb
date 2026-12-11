@@ -1,11 +1,12 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 
-#include <coordinates.h>
-#include <math_parser_diag_value.h>
-#include <pimpl.h>
-#include <talker.h>
+#include "domains/systems/coordinates.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/character/pimpl.h"
+#include "domains/dialogue/talker.h"
 #include <cstddef>
 #include <optional>
 #include <random>
@@ -18,40 +19,41 @@
 #include <utility>
 #include <vector>
 
-#include "activity_actor_definitions.h"
+#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character.h"
-#include "character_id.h"
-#include "character_martial_arts.h"
-#include "condition.h"
-#include "debug.h"
-#include "dialogue.h"
-#include "dialogue_helpers.h"
-#include "effect_on_condition.h"
-#include "flag.h"
-#include "flexbuffer_json.h"
-#include "global_vars.h"
+#include "game.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
+#include "domains/character/character_id.h"
+#include "domains/character/character_martial_arts.h"
+#include "domains/dialogue/condition.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/items/flag.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/global_vars.h"
 #include "item.h"
-#include "json.h"
-#include "json_loader.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_dialogue.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_sol.h"
-#include "magic.h"
-#include "martialarts.h"
-#include "messages.h"
-#include "mtype.h"
-#include "npc.h"
-#include "options.h"
-#include "rng.h"
-#include "skill.h"
-#include "talker_topic.h"
-#include "translation.h"
-#include "type_id.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_dialogue.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/magic.h"
+#include "domains/character/martialarts.h"
+#include "domains/systems/messages.h"
+#include "domains/creatures/mtype.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/options.h"
+#include "domains/systems/rng.h"
+#include "domains/character/skill.h"
+#include "domains/dialogue/talker_topic.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/type_id.h"
 
 static const itype_id itype_longsword( "longsword" );
 static const itype_id itype_test_hazmat_shirt( "test_hazmat_shirt" );
@@ -84,18 +86,27 @@ TEST_CASE( "lua_platform_knowledge_semantics_match_both_dialogue_participants",
 {
     cata::lua_platform::clear_active_runtimes();
     avatar player;
+    if( g != nullptr ) {
+        player.bind_world( &g->runtime() );
+    }
     npc partner;
+    if( g != nullptr ) {
+        partner.bind_world( &g->runtime() );
+    }
     player.normalize();
     partner.normalize();
-    player.setID( character_id( 4301 ), true );
-    partner.setID( character_id( 4302 ), true );
+    ccb::domains::character::setID( player,  character_id( 4301 ), true );
+    ccb::domains::character::setID( partner,  character_id( 4302 ), true );
     partner.assign_activity( wait_activity_actor( 100_turns ) );
-    partner.omt_path.emplace_back( 4, 5, 0 );
+    partner.mind().omt_path.emplace_back( 4, 5, 0 );
     cata::lua_platform::register_npc_handle_identity( partner );
     const on_out_of_scope retire( [&]() {
         cata::lua_platform::retire_npc_handle_identity( partner );
     } );
     dialogue conversation( get_talker_for( player ), get_talker_for( partner ) );
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     sol::state lua;
     sol::table ccb = lua.create_table();
     const auto runtime = cata::lua_platform::make_runtime( "knowledge_semantics", 4303, lua );
@@ -253,14 +264,14 @@ TEST_CASE( "lua_platform_knowledge_semantics_match_both_dialogue_participants",
                     }
                 }
             }
-            player.martial_arts_data->clear_styles();
-            partner.martial_arts_data->clear_styles();
+            player.progression().martial_arts_data->clear_styles();
+            partner.progression().martial_arts_data->clear_styles();
             const matype_id &training_style = is_npc ? style_judo :
                                               style_karate;
-            teacher.martial_arts_data->add_martialart( training_style );
+            teacher.progression().martial_arts_data->add_martialart( training_style );
             const spell_id &training_spell = is_npc ? spell_test_spell_lava :
                                              spell_test_spell_pew;
-            teacher.magic->learn_spell( training_spell, teacher, true );
+            teacher.progression().magic->learn_spell( training_spell, teacher, true );
             const conditional_t styles_condition( prefix + "train_styles" );
             const conditional_t spells_condition( prefix + "train_spells" );
             const auto compare_training_offers = [&]() {
@@ -294,10 +305,10 @@ TEST_CASE( "lua_platform_knowledge_semantics_match_both_dialogue_participants",
             CHECK( styles_condition( conversation ) );
             CHECK( spells_condition( conversation ) );
             for( const matype_id &offered : teacher.styles_offered_to( &student ) ) {
-                student.martial_arts_data->add_martialart( offered );
+                student.progression().martial_arts_data->add_martialart( offered );
             }
             for( const spell_id &offered : teacher.spells_offered_to( &student ) ) {
-                student.magic->learn_spell( offered, student, true );
+                student.progression().magic->learn_spell( offered, student, true );
             }
             compare_training_offers();
             CHECK_FALSE( styles_condition( conversation ) );
@@ -488,16 +499,25 @@ TEST_CASE( "lua_platform_proficiency_query_matches_native_id_sources",
 {
     cata::lua_platform::clear_active_runtimes();
     avatar player;
+    if( g != nullptr ) {
+        player.bind_world( &g->runtime() );
+    }
     npc partner;
+    if( g != nullptr ) {
+        partner.bind_world( &g->runtime() );
+    }
     player.normalize();
     partner.normalize();
-    player.setID( character_id( 4321 ), true );
-    partner.setID( character_id( 4322 ), true );
+    ccb::domains::character::setID( player,  character_id( 4321 ), true );
+    ccb::domains::character::setID( partner,  character_id( 4322 ), true );
     cata::lua_platform::register_npc_handle_identity( partner );
     const on_out_of_scope retire( [&]() {
         cata::lua_platform::retire_npc_handle_identity( partner );
     } );
     dialogue conversation( get_talker_for( player ), get_talker_for( partner ) );
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     sol::state lua;
     sol::table ccb = lua.create_table();
     const auto runtime = cata::lua_platform::make_runtime( "proficiency_id_sources", 4323, lua );
@@ -573,7 +593,7 @@ TEST_CASE( "lua_platform_proficiency_query_matches_native_id_sources",
             return conditional_t( json_loader::from_string( source.str() ).get_object() );
         };
         const auto make_variable_condition = [&]( const std::string & selector,
-                                             const std::string & scope, const std::string & key, const std::string & default_id,
+            const std::string & scope, const std::string & key, const std::string & default_id,
         const bool with_default ) {
             std::ostringstream source;
             {
@@ -875,16 +895,11 @@ TEST_CASE( "lua_platform_proficiency_query_matches_native_id_sources",
                 const conditional_t condition = make_topic_condition( selector );
                 CHECK( compare_id( selector, condition, platform_item ) ==
                        ( selector == "u" && id_text == carving.str() ) );
-                effect_on_condition activated;
-                activated.has_condition = true;
-                std::string observed_item = "not_evaluated";
-                activated.condition = [&]( const const_dialogue & frame ) {
-                    observed_item = frame.cur_item.str();
-                    return condition( frame );
-                };
+                const_dialogue frame = conversation;
+                const std::string observed_item = frame.cur_item.str();
                 const bool topic_match = value_of( services["proficiencies"]["has_id_text"],
                                                    handle_for_selector( selector ), id_text ).as<bool>();
-                CHECK( activated.activate( conversation, false ) == topic_match );
+                CHECK( condition( frame ) == topic_match );
                 CHECK( observed_item == id_text );
                 CHECK( conversation.cur_item.str() == id_text );
             }
@@ -954,7 +969,7 @@ TEST_CASE( "lua_platform_proficiency_query_matches_native_id_sources",
         CHECK_FALSE( stale_topic.valid() );
         for( const std::string &method : dialogue_string_methods ) {
             const sol::protected_function_result stale_string = read_dialogue_string( topic_context, method,
-                    "" );
+                "" );
             CHECK_FALSE( stale_string.valid() );
         }
 
@@ -976,13 +991,13 @@ TEST_CASE( "lua_platform_proficiency_query_matches_native_id_sources",
                 runtime_identity, world_generation );
             REQUIRE( selection_context.valid() );
             const sol::protected_function_result sampler_loaded = lua.safe_script(
-                        "return function(ctx, c, d, b, blacklist) "
-                        "return ctx:sample_technique(c, d, b, blacklist) end", sol::script_pass_on_error );
+                    "return function(ctx, c, d, b, blacklist) "
+                    "return ctx:sample_technique(c, d, b, blacklist) end", sol::script_pass_on_error );
             REQUIRE( sampler_loaded.valid() );
             const sol::protected_function sample_technique = sampler_loaded.get<sol::protected_function>();
             player.set_skill_level( skill_unarmed, 10 );
-            player.martial_arts_data->add_martialart( style_karate );
-            player.martial_arts_data->set_style( style_karate );
+            player.progression().martial_arts_data->add_martialart( style_karate );
+            player.progression().martial_arts_data->set_style( style_karate );
             const std::string nul_blacklist_id( "tec_karate_rapid\0missing",
                                                 sizeof( "tec_karate_rapid\0missing" ) - 1 );
             const std::vector<std::vector<std::string>> blacklists = {
@@ -1031,7 +1046,7 @@ TEST_CASE( "lua_platform_proficiency_query_matches_native_id_sources",
                         // pair and consumes exactly the same shared RNG state.
                         rng_set_engine_seed( seed );
                         const sol::protected_function_result sampled = sample_technique(
-                                    selection_context, critical, dodge_counter, block_counter, raw_blacklist );
+                                selection_context, critical, dodge_counter, block_counter, raw_blacklist );
                         REQUIRE( sampled.valid() );
                         CHECK( sampled.get<std::string>() == native_id );
                         CHECK( rng_get_engine() == native_rng_after );
@@ -1093,13 +1108,16 @@ TEST_CASE( "lua_platform_proficiency_query_matches_native_id_sources",
             CHECK_FALSE( selection_context.valid() );
             const cata_default_random_engine rng_before_stale = rng_get_engine(); // NOLINT(cata-determinism)
             const sol::protected_function_result stale_sample = sample_technique(
-                        selection_context, false, false, false, sol::nil );
+                    selection_context, false, false, false, sol::nil );
             CHECK_FALSE( stale_sample.valid() );
             CHECK( rng_get_engine() == rng_before_stale );
 
             // A non-Character speaker inherits the native empty-ID fallback,
             // rather than being converted into a fictitious Character handle.
             dialogue topic_speaker( std::make_unique<talker_topic>(), get_talker_for( partner ) );
+            if( g != nullptr ) {
+                topic_speaker.bind_world( &g->runtime() );
+            }
             cata::lua_platform::dialogue::begin_session( topic_speaker, runtime_identity, world_generation );
             const on_out_of_scope retire_topic_speaker( [&]() {
                 cata::lua_platform::dialogue::end_session( topic_speaker );
@@ -1116,7 +1134,7 @@ TEST_CASE( "lua_platform_proficiency_query_matches_native_id_sources",
                                                     partner, false, false, false ).str();
             REQUIRE( native_fallback.empty() );
             const sol::protected_function_result sampled_fallback = sample_technique(
-                        fallback_context, false, false, false, sol::nil );
+                    fallback_context, false, false, false, sol::nil );
             REQUIRE( sampled_fallback.valid() );
             CHECK( sampled_fallback.get<std::string>() == native_fallback );
             CHECK( rng_get_engine() == rng_before_fallback );
@@ -1124,6 +1142,9 @@ TEST_CASE( "lua_platform_proficiency_query_matches_native_id_sources",
             // Native callers must supply a Creature target. An invalid pair
             // fails before selection instead of dereferencing a null target.
             dialogue topic_target( get_talker_for( player ), std::make_unique<talker_topic>() );
+            if( g != nullptr ) {
+                topic_target.bind_world( &g->runtime() );
+            }
             cata::lua_platform::dialogue::begin_session( topic_target, runtime_identity, world_generation );
             const on_out_of_scope retire_topic_target( [&]() {
                 cata::lua_platform::dialogue::end_session( topic_target );
@@ -1136,7 +1157,7 @@ TEST_CASE( "lua_platform_proficiency_query_matches_native_id_sources",
                 "proficiency invalid target context is stale", {}, invalid_session,
                 runtime_identity, world_generation );
             const sol::protected_function_result invalid_target = sample_technique(
-                        invalid_context, false, false, false, sol::nil );
+                    invalid_context, false, false, false, sol::nil );
             CHECK_FALSE( invalid_target.valid() );
             CHECK( rng_get_engine() == rng_before_fallback );
         }
@@ -1199,7 +1220,7 @@ TEST_CASE( "lua_platform_proficiency_query_matches_native_id_sources",
                                         const std::string & key, const std::string & default_id, const bool with_default,
         const bool expect_type_diagnostic = false ) {
             const conditional_t condition = make_variable_condition( selector, scope, key,
-                                            default_id, with_default );
+                default_id, with_default );
             bool native = false;
             std::string native_diagnostic;
             if( expect_type_diagnostic ) {
@@ -1403,7 +1424,7 @@ TEST_CASE( "lua_platform_proficiency_query_matches_native_id_sources",
                                           const std::string & default_id, const bool expect_pointer_type_diagnostic,
         const bool expect_target_type_diagnostic ) {
             const conditional_t condition = make_variable_condition( selector, "var_val",
-                                            pointer_key, default_id, true );
+                pointer_key, default_id, true );
             bool native = false;
             if( expect_pointer_type_diagnostic || expect_target_type_diagnostic ) {
                 const std::string diagnostic = capture_debugmsg_during( [&]() {
@@ -1497,7 +1518,7 @@ TEST_CASE( "lua_platform_proficiency_query_matches_native_id_sources",
             get_globals().remove_global_value( var_prefixed_key );
         };
         const auto compare_indirect_source = [&]( const std::string & pointer_text,
-                                             const std::string & scope, const std::string & key, const std::string & stored_id,
+            const std::string & scope, const std::string & key, const std::string & stored_id,
         const std::string & default_id, const bool expected ) {
             clear_indirect_targets();
             set_scope_value( scope, key, diag_value( stored_id ), sol::make_object( lua, stored_id ) );
@@ -1534,14 +1555,14 @@ TEST_CASE( "lua_platform_proficiency_query_matches_native_id_sources",
         clear_indirect_targets();
         const std::string numeric_target_pointer = std::string( "u_" ) + alpha_target_key;
         set_pointer( diag_value( numeric_target_pointer ), sol::make_object( lua,
-                     numeric_target_pointer ) );
+                numeric_target_pointer ) );
         set_scope_value( "u_val", alpha_target_key, diag_value( 73 ), sol::make_object( lua, 73 ) );
         for( const std::string &selector : selectors ) {
             CHECK_FALSE( compare_var_val( selector, carving.str(), false, true ) );
         }
         clear_indirect_targets();
         set_pointer( diag_value( numeric_target_pointer ), sol::make_object( lua,
-                     numeric_target_pointer ) );
+                numeric_target_pointer ) );
         set_scope_value( "u_val", alpha_target_key, diag_value{}, null_value );
         for( const std::string &selector : selectors ) {
             CHECK_FALSE( compare_var_val( selector, carving.str(), false, false ) );
@@ -1561,9 +1582,15 @@ TEST_CASE( "lua_platform_roll_contested_matches_native_rng_semantics",
 {
     cata::lua_platform::clear_active_runtimes();
     avatar player;
+    if( g != nullptr ) {
+        player.bind_world( &g->runtime() );
+    }
     player.normalize();
-    player.setID( character_id( 4311 ), true );
+    ccb::domains::character::setID( player,  character_id( 4311 ), true );
     dialogue conversation( get_talker_for( player ), get_talker_for( player ) );
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     const cata_default_random_engine saved_rng = rng_get_engine(); // NOLINT(cata-determinism)
     const on_out_of_scope restore_rng( [&saved_rng]() {
         rng_get_engine() = saved_rng;
@@ -1590,7 +1617,7 @@ TEST_CASE( "lua_platform_roll_contested_matches_native_rng_semantics",
     // NOLINTNEXTLINE(bugprone-random-generator-seed,cert-msc32-c,cert-msc51-cpp,cata-determinism)
     cata_default_random_engine expected_native_engine;
     lua.set_function( "native_roll_contested", [&native_conditions, &conversation,
-                                          &expected_native_engine](
+            &expected_native_engine](
     const int index, const unsigned int seed ) {
         rng_set_engine_seed( seed );
         const conditional_t condition( json_loader::from_string(

@@ -6,10 +6,10 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "cata_utility.h"
-#include "catacharset.h"
-#include "debug.h"
-#include "output.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/debug.h"
+#include "legacy_frontends/output.h"
 
 static void test_remove_color_tags( const std::string_view original, const std::string &expected )
 {

@@ -10,20 +10,24 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "damage.h"
-#include "flag.h"
+#include "domains/combat/damage.h"
+#include "domains/items/flag.h"
 #include "item.h"
-#include "item_factory.h"
-#include "item_location.h"
-#include "itype.h"
-#include "melee.h"
-#include "monster.h"
+#include "domains/items/item_factory.h"
+#include "domains/items/item_location.h"
+#include "domains/items/itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/combat/melee.h"
+#include "domains/creatures/monster.h"
 #include "player_helpers.h"
-#include "ret_val.h"
-#include "sounds.h"
-#include "string_formatter.h"
-#include "test_data.h"
-#include "type_id.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/sounds.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/test_data.h"
+#include "domains/systems/type_id.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const damage_type_id damage_cut( "cut" );
 
@@ -60,11 +64,11 @@ static double weapon_dps_trials( avatar &attacker, monster &defender, item &weap
 
     const int healthy_kcal = attacker.get_healthy_kcal();
     melee::clear_stats();
-    melee_statistic_data melee_stats = melee::get_stats();
+    melee_statistic_data melee_stats = melee::combat_stats();
     for( int i = 0; i < 10 && melee_stats.actual_crit_count < 100;
-         i++, melee_stats = melee::get_stats() ) {
+         i++, melee_stats = melee::combat_stats() ) {
         for( int j = 0; j < trials; j++ ) {
-            attacker.empty_skills();
+            ccb::domains::character::empty_skills( attacker );
             attacker.set_stamina( attacker.get_stamina_max() );
             attacker.set_stored_kcal( healthy_kcal );
             attacker.set_thirst( 0 );
@@ -76,7 +80,7 @@ static double weapon_dps_trials( avatar &attacker, monster &defender, item &weap
             attacker.set_per_bonus( 0 );
             attacker.reset_bonuses();
             attacker.clear_effects();
-            attacker.clear_miss_reasons();
+            ccb::domains::character::clear_miss_reasons( attacker );
             attacker.set_moves( 0 );
             // CCB melee wear can add faults independently of ordinary damage.
             // Restore the original weapon, not just its damage indicator.
@@ -90,7 +94,7 @@ static double weapon_dps_trials( avatar &attacker, monster &defender, item &weap
             defender.set_hp( starting_hp );
 
             // Attack once
-            attacker.melee_attack_abstract( defender, false, matec_id( "" ) );
+            ccb::domains::character::melee_attack_abstract( attacker,  defender, false, matec_id( "" ) );
 
             // Tally total damage and moves
             total_damage += std::max( 0, starting_hp - defender.get_hp() );
@@ -111,7 +115,7 @@ static double weapon_dps_trials( avatar &attacker, monster &defender, item &weap
 static void check_actual_dps( avatar &attacker, monster &defender, item &weapon )
 {
     clear_character( attacker );
-    double expect_dps = weapon.effective_dps( attacker, defender );
+    double expect_dps = ccb::domains::items::effective_dps( weapon,  attacker, defender );
     double actual_dps = weapon_dps_trials( attacker, defender, weapon );
     CHECK( actual_dps == Approx( expect_dps ).epsilon( 0.2f ) );
 }
@@ -122,13 +126,13 @@ static void check_accuracy_dps( avatar &attacker, monster &defender, item &wpn1,
     clear_character( attacker );
     melee::clear_stats();
     double dps_wpn1 = weapon_dps_trials( attacker, defender, wpn1 );
-    const melee_statistic_data wpn1_stats = melee::get_stats();
+    const melee_statistic_data wpn1_stats = melee::combat_stats();
     melee::clear_stats();
     double dps_wpn2 = weapon_dps_trials( attacker, defender, wpn2 );
-    const melee_statistic_data wpn2_stats = melee::get_stats();
+    const melee_statistic_data wpn2_stats = melee::combat_stats();
     melee::clear_stats();
     double dps_wpn3 = weapon_dps_trials( attacker, defender, wpn3 );
-    const melee_statistic_data wpn3_stats = melee::get_stats();
+    const melee_statistic_data wpn3_stats = melee::combat_stats();
     REQUIRE( wpn1_stats.hit_count > 0 );
     REQUIRE( wpn2_stats.hit_count > 0 );
     REQUIRE( wpn3_stats.hit_count > 0 );
@@ -155,23 +159,23 @@ TEST_CASE( "effective_damage_per_second", "[effective][dps]" )
     SECTION( "against a debug monster with no armor or dodge" ) {
         monster mummy( pseudo_debug_mon );
 
-        CHECK( clumsy_sword.effective_dps( dummy, mummy ) == Approx( 25.0f ).epsilon( 0.15f ) );
-        CHECK( good_sword.effective_dps( dummy, mummy ) == Approx( 38.0f ).epsilon( 0.15f ) );
+        CHECK( ccb::domains::items::effective_dps( clumsy_sword,  dummy, mummy ) == Approx( 25.0f ).epsilon( 0.15f ) );
+        CHECK( ccb::domains::items::effective_dps( good_sword,  dummy, mummy ) == Approx( 38.0f ).epsilon( 0.15f ) );
     }
 
     SECTION( "against an agile target" ) {
         monster smoker( mon_zombie_smoker_no_weakpoints );
         REQUIRE( smoker.get_dodge() >= 4 );
 
-        CHECK( clumsy_sword.effective_dps( dummy, smoker ) == Approx( 11.0f ).epsilon( 0.15f ) );
-        CHECK( good_sword.effective_dps( dummy, smoker ) == Approx( 25.0f ).epsilon( 0.15f ) );
+        CHECK( ccb::domains::items::effective_dps( clumsy_sword,  dummy, smoker ) == Approx( 11.0f ).epsilon( 0.15f ) );
+        CHECK( ccb::domains::items::effective_dps( good_sword,  dummy, smoker ) == Approx( 25.0f ).epsilon( 0.15f ) );
     }
 
     SECTION( "against an armored target" ) {
         monster soldier( mon_zombie_soldier_no_weakpoints );
 
-        CHECK( clumsy_sword.effective_dps( dummy, soldier ) == Approx( 8.0f ).epsilon( 0.15f ) );
-        CHECK( good_sword.effective_dps( dummy, soldier ) == Approx( 15.0f ).epsilon( 0.15f ) );
+        CHECK( ccb::domains::items::effective_dps( clumsy_sword,  dummy, soldier ) == Approx( 8.0f ).epsilon( 0.15f ) );
+        CHECK( ccb::domains::items::effective_dps( good_sword,  dummy, soldier ) == Approx( 15.0f ).epsilon( 0.15f ) );
     }
 
     SECTION( "effect of STR and DEX on damage per second" ) {
@@ -181,27 +185,27 @@ TEST_CASE( "effective_damage_per_second", "[effective][dps]" )
             dummy.set_str_base( 6 );
             dummy.set_dex_base( 6 );
 
-            CHECK( clumsy_sword.effective_dps( dummy, mummy ) == Approx( 20.0f ).epsilon( 0.15f ) );
-            CHECK( normal_sword.effective_dps( dummy, mummy ) == Approx( 26.0f ).epsilon( 0.15f ) );
-            CHECK( good_sword.effective_dps( dummy, mummy ) == Approx( 33.0f ).epsilon( 0.15f ) );
+            CHECK( ccb::domains::items::effective_dps( clumsy_sword,  dummy, mummy ) == Approx( 20.0f ).epsilon( 0.15f ) );
+            CHECK( ccb::domains::items::effective_dps( normal_sword,  dummy, mummy ) == Approx( 26.0f ).epsilon( 0.15f ) );
+            CHECK( ccb::domains::items::effective_dps( good_sword,  dummy, mummy ) == Approx( 33.0f ).epsilon( 0.15f ) );
         }
 
         SECTION( "STR 8, DEX 10" ) {
             dummy.set_str_base( 8 );
             dummy.set_dex_base( 10 );
 
-            CHECK( clumsy_sword.effective_dps( dummy, mummy ) == Approx( 25.0f ).epsilon( 0.15f ) );
-            CHECK( normal_sword.effective_dps( dummy, mummy ) == Approx( 32.0f ).epsilon( 0.15f ) );
-            CHECK( good_sword.effective_dps( dummy, mummy ) == Approx( 38.0f ).epsilon( 0.15f ) );
+            CHECK( ccb::domains::items::effective_dps( clumsy_sword,  dummy, mummy ) == Approx( 25.0f ).epsilon( 0.15f ) );
+            CHECK( ccb::domains::items::effective_dps( normal_sword,  dummy, mummy ) == Approx( 32.0f ).epsilon( 0.15f ) );
+            CHECK( ccb::domains::items::effective_dps( good_sword,  dummy, mummy ) == Approx( 38.0f ).epsilon( 0.15f ) );
         }
 
         SECTION( "STR 10, DEX 10" ) {
             dummy.set_str_base( 10 );
             dummy.set_dex_base( 10 );
 
-            CHECK( clumsy_sword.effective_dps( dummy, mummy ) == Approx( 27.0f ).epsilon( 0.15f ) );
-            CHECK( normal_sword.effective_dps( dummy, mummy ) == Approx( 34.0f ).epsilon( 0.15f ) );
-            CHECK( good_sword.effective_dps( dummy, mummy ) == Approx( 41.0f ).epsilon( 0.15f ) );
+            CHECK( ccb::domains::items::effective_dps( clumsy_sword,  dummy, mummy ) == Approx( 27.0f ).epsilon( 0.15f ) );
+            CHECK( ccb::domains::items::effective_dps( normal_sword,  dummy, mummy ) == Approx( 34.0f ).epsilon( 0.15f ) );
+            CHECK( ccb::domains::items::effective_dps( good_sword,  dummy, mummy ) == Approx( 41.0f ).epsilon( 0.15f ) );
         }
     }
 }
@@ -311,7 +315,7 @@ TEST_CASE( "cutting_critical_bonus_respects_armor_and_stat_boundaries", "[melee]
     avatar &attacker = get_avatar();
     make_experienced_tester( attacker );
     const item weapon( itype_katana );
-    const float raw_damage = weapon.damage_melee( damage_cut );
+    const float raw_damage = ccb::domains::items::damage_melee( weapon,  damage_cut );
     REQUIRE( raw_damage > 0 );
 
     for( const std::pair<int, int> &stats : std::vector<std::pair<int, int>> {
@@ -325,7 +329,7 @@ TEST_CASE( "cutting_critical_bonus_respects_armor_and_stat_boundaries", "[melee]
              } ) {
             const auto damage_at_armor = [&]( const float armor ) {
                 damage_instance damage;
-                attacker.roll_damage( damage_cut, critical, damage, true, weapon,
+                ccb::domains::character::roll_damage( attacker,  damage_cut, critical, damage, true, weapon,
                                       attack_vector_id::NULL_ID(), sub_bodypart_str_id::NULL_ID(), 1.0f, armor );
                 return damage.type_damage( damage_cut );
             };
@@ -356,7 +360,7 @@ TEST_CASE( "expected_weapon_dps", "[expected][dps]" )
 
     const auto calc_expected_dps = [&test_guy]( const itype_id & weapon_id ) {
         item weapon( weapon_id );
-        return Approx( test_guy.melee_value( weapon ) ).margin( 0.5 );
+        return Approx( ccb::domains::character::melee_value( test_guy,  weapon ) ).margin( 0.5 );
     };
 
     std::unordered_set<itype_id> tested;

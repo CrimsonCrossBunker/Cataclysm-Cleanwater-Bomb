@@ -9,29 +9,32 @@
 #include <vector>
 
 #include "avatar.h"
-#include "cached_options.h"
+#include "domains/systems/cached_options.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character.h"
-#include "character_attire.h"
-#include "contents_change_handler.h"
-#include "coordinates.h"
-#include "enums.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
+#include "domains/character/character_attire.h"
+#include "domains/items/contents_change_handler.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
 #include "item.h"
-#include "item_location.h"
-#include "item_pocket.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_selector.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_pocket.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_selector.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "ret_val.h"
-#include "type_id.h"
-#include "units.h"
-#include "veh_type.h"
-#include "vehicle.h"
-#include "vehicle_selector.h"
-#include "vpart_position.h"
+#include "domains/items/pocket_type.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_selector.h"
+#include "domains/vehicles/vpart_position.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 // *INDENT-OFF*
 static const itype_id itype_test_liquid_1ml( "test_liquid_1ml" );
@@ -197,7 +200,7 @@ item initialize( const item_initialization &init )
     for( const item_initialization &content_init : init.contents ) {
         item content = initialize( content_init );
         if( content_init.fill_parent ) {
-            REQUIRE( it.fill_with( content ) >= 1 );
+            REQUIRE( ccb::domains::items::fill_with( it,  content ) >= 1 );
         } else {
             ret_val<void> ret = it.put_in( content, pocket_type::CONTAINER );
             INFO( ret.str() );
@@ -205,7 +208,7 @@ item initialize( const item_initialization &init )
         }
     }
     if( init.seal ) {
-        REQUIRE( it.seal() );
+        REQUIRE( ccb::domains::items::seal( it ) );
     }
     return it;
 }
@@ -302,7 +305,7 @@ void match( item_location loc, const item_result &result )
 {
     INFO( "match: id = " << result.id.str() );
     REQUIRE( loc->typeId() == result.id );
-    CHECK( result.sealed == loc->any_pockets_sealed() );
+    CHECK( result.sealed == ccb::domains::items::any_pockets_sealed( *(loc) ) );
     match( loc, loc->all_items_top( pocket_type::CONTAINER ), result.contents );
 }
 
@@ -412,7 +415,7 @@ item_location prepare_item( avatar &guy, map &here, item &it,
             vehicle *veh = here.add_vehicle( vehicle_prototype_test_cargo_space, guy.pos_bub(),
                                              -90_degrees, 0, veh_spawn_status::UNDAMAGED );
             REQUIRE( veh );
-            here.board_vehicle( guy.pos_bub(), &guy );
+            ccb::domains::maps::board_vehicle( here,  guy.pos_bub(), &guy );
             std::optional<vpart_reference> vp =
                 here.veh_at( guy.pos_bub() ).part_with_feature( vpart_bitflags::VPFLAG_CARGO, true );
             REQUIRE( vp.has_value() );
@@ -422,7 +425,7 @@ item_location prepare_item( avatar &guy, map &here, item &it,
         }
         case container_location::ground: {
             item &added = here.add_item( guy.pos_bub(), it );
-            return item_location( map_cursor( guy.pos_abs() ), &added );
+            return item_location( map_cursor( here, guy.pos_abs() ), &added );
         }
         default: {
             FAIL( "unknown container_location" );
@@ -706,7 +709,7 @@ void test_scenario::run()
         REQUIRE( !it_loc );
     }
     INFO( "checking ground items" );
-    match( map_cursor( guy.pos_abs() ), here.i_at( guy.pos_bub() ), ground );
+    match( map_cursor( here, guy.pos_abs() ), here.i_at( guy.pos_bub() ), ground );
     INFO( "checking vehicle items" );
     std::optional<vpart_reference> vp = here.veh_at( guy.pos_bub() )
                                         .part_with_feature( vpart_bitflags::VPFLAG_CARGO, true );
@@ -718,7 +721,7 @@ void test_scenario::run()
         REQUIRE( !vp.has_value() );
     }
     INFO( "checking worn items" );
-    match( guy, guy.worn.top_items_loc( guy ), worn_results );
+    match( guy, guy.inventory_state().worn.top_items_loc( guy ), worn_results );
     INFO( "checking wielded item" );
     if( wielded_results ) {
         match( guy.get_wielded_item(), *wielded_results );

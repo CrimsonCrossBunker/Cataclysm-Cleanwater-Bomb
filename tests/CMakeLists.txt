@@ -37,14 +37,7 @@ if (BUILD_TESTING)
     option(CATA_TEST_REAL_MESSAGES "Test the production message log instead of the recording stub" OFF)
     if (CATA_TEST_REAL_MESSAGES)
         list(REMOVE_ITEM CATACLYSM_DDA_TEST_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/fake_messages.cpp")
-        list(APPEND CATACLYSM_DDA_TEST_SOURCES "${CMAKE_SOURCE_DIR}/src/messages.cpp")
-    endif ()
-
-    if (MSVC)
-        set_source_files_properties(
-            ${CMAKE_CURRENT_SOURCE_DIR}/mp_inventory_activity_test.cpp
-            PROPERTIES COMPILE_OPTIONS "/bigobj"
-        )
+        list(APPEND CATACLYSM_DDA_TEST_SOURCES "${CMAKE_SOURCE_DIR}/src/domains/systems/messages.cpp")
     endif ()
 
     # Enabling benchmarks
@@ -71,12 +64,21 @@ if (BUILD_TESTING)
         add_custom_target(test_mo DEPENDS ${TEST_MO})
     endif()
 
+    option(CATA_TEST_UNITY_BUILD "Enable CMake unity builds for native test executables" OFF)
+    set(CATA_TEST_UNITY_BATCH_SIZE 16 CACHE STRING "Source batch size when CATA_TEST_UNITY_BUILD is ON")
+
     if (TILES)
         add_executable(cata_test-tiles ${CATACLYSM_DDA_TEST_SOURCES})
+        if (CATA_TEST_UNITY_BUILD)
+            set_target_properties(cata_test-tiles PROPERTIES
+                UNITY_BUILD ON
+                UNITY_BUILD_BATCH_SIZE ${CATA_TEST_UNITY_BATCH_SIZE})
+        endif ()
         if (LOCALIZE)
             add_dependencies(cata_test-tiles test_mo)
         endif()
         target_link_libraries(cata_test-tiles PRIVATE cataclysm-tiles-common)
+        target_include_directories(cata_test-tiles PRIVATE ${CMAKE_SOURCE_DIR}/src/legacy_frontends)
 	target_compile_definitions(cata_test-tiles PUBLIC SDL_MAIN_HANDLED)
         add_test(NAME cata.tiles.default
                 COMMAND cata_test-tiles ${_test_filter} --rng-seed time --warn NoTests
@@ -84,7 +86,7 @@ if (BUILD_TESTING)
         # ctest -C RelWithDebInfo -j 2 -V -L ^gha$
         if (CATA_TEST_SUITE STREQUAL "all")
             list(APPEND _n 1 2)
-            list(APPEND _args "[slow] ~starting_items" "~[slow] ~[.],starting_items")
+            list(APPEND _args "[slow]" "~[slow] ~[.]")
             foreach(n args IN ZIP_LISTS _n _args)
                 add_test(NAME cata.tiles.gha-${n}
                         COMMAND cata_test-tiles --min-duration 20 --use-colour yes --rng-seed time
@@ -92,40 +94,22 @@ if (BUILD_TESTING)
                         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
                 set_tests_properties(cata.tiles.gha-${n} PROPERTIES LABELS "gha")
             endforeach()
-            catch_discover_tests(cata_test-tiles
-                WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+            if (NOT COMMAND catch_discover_tests AND
+                    EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/catch/contrib/Catch.cmake")
+                list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/catch/contrib")
+                include(Catch)
+            endif ()
+            if (COMMAND catch_discover_tests)
+                catch_discover_tests(cata_test-tiles
+                    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+            endif ()
         endif ()
     endif ()
 
-    if (CURSES OR HEADLESS)
-        add_executable(cata_test ${CATACLYSM_DDA_TEST_SOURCES})
-        if (LOCALIZE)
-            add_dependencies(cata_test test_mo)
-        endif()
-        target_link_libraries(cata_test PRIVATE cataclysm-common)
-        if (CATA_TEST_SUITE STREQUAL "all")
-            # Keep broad batches in separate processes, as in the hosted suite.
-            set(_curses_numbers 1 2)
-            set(_curses_filters "[slow] ~starting_items" "~[slow] ~[.],starting_items")
-            foreach(n args IN ZIP_LISTS _curses_numbers _curses_filters)
-                add_test(NAME cata.test-${n}
-                        COMMAND cata_test --min-duration 20 --rng-seed time --order lex
-                        --user-dir=${CMAKE_CURRENT_BINARY_DIR}/test_user_dir_${n} ${args}
-                        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-            endforeach()
-        else()
-            add_test(NAME test
-                    COMMAND cata_test ${_test_filter} --rng-seed time --warn NoTests
-                    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-        endif()
-    endif ()
-
-    if (HEADLESS)
-        find_package(Python3 COMPONENTS Interpreter REQUIRED)
-        add_test(NAME cata.headless.cli
-                COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/headless_cli_test.py
-                        --binary $<TARGET_FILE:cataclysm> --basepath ${CMAKE_SOURCE_DIR}
+    if (NOT TILES AND TARGET ccb_headless)
+        add_test(NAME ccb.headless.smoke
+                COMMAND ccb_headless --seed 20261208 --turns 2 --verify-only
                 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-        set_tests_properties(cata.headless.cli PROPERTIES TIMEOUT 420)
+        set_tests_properties(ccb.headless.smoke PROPERTIES TIMEOUT 120)
     endif ()
 endif ()

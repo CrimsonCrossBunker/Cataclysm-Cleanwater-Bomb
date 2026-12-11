@@ -5,11 +5,12 @@
 #include <random>
 
 #include "cata_catch.h"
-#include "line.h"
-#include "rng.h"
-#include "cata_scope_helpers.h"
-#include "thread_pool.h"
-#include "vision_preparation.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/line.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "session/thread_pool.h"
+#include "domains/systems/vision_preparation.h"
 
 namespace
 {

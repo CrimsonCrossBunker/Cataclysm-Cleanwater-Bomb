@@ -3,24 +3,28 @@
 #include <memory>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "character_attire.h"
-#include "coordinates.h"
-#include "creature_tracker.h"
+#include "domains/character/character.h"
+#include "domains/character/character_attire.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature_tracker.h"
 #include "game.h"
 #include "item.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_iterator.h"
-#include "map_scale_constants.h"
-#include "monster.h"
-#include "pocket_type.h"
-#include "point.h"
-#include "ret_val.h"
-#include "submap.h"
-#include "type_id.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_iterator.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/creatures/monster.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/systems/ret_val.h"
+#include "domains/map/submap.h"
+#include "domains/systems/type_id.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const itype_id itype_blindfold( "blindfold" );
 static const itype_id itype_medium_battery_cell( "medium_battery_cell" );
@@ -37,12 +41,13 @@ monster &spawn_test_monster( const std::string &monster_type, const tripoint_bub
     REQUIRE( get_creature_tracker().creature_at( start ) == nullptr );
     monster mon( type );
     map &here = get_map();
+    mon.bind_world( here.world() );
     CAPTURE( here.ter( start ) );
     CAPTURE( here.furn( start ) );
     CAPTURE( here.tr_at( start ) );
     CAPTURE( here.move_cost( start ) );
-    REQUIRE( mon.will_move_to( start ) );
-    REQUIRE( mon.know_danger_at( start ) );
+    REQUIRE( mon.will_move_to( &here, start ) );
+    REQUIRE( mon.know_danger_at( &here, start ) );
 
     monster *const test_monster_ptr = g->place_critter_at( type, start );
     REQUIRE( test_monster_ptr );
@@ -64,7 +69,7 @@ void build_test_map( const ter_id &terrain )
     }
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 }
 
 void build_water_test_map( const ter_id &surface, const ter_id &mid, const ter_id &bottom )
@@ -93,7 +98,7 @@ void build_water_test_map( const ter_id &surface, const ter_id &mid, const ter_i
     }
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 }
 
 void player_add_headlamp()
@@ -103,14 +108,14 @@ void player_add_headlamp()
     battery.ammo_set( battery.ammo_default(), -1 );
     headlamp.put_in( battery, pocket_type::MAGAZINE_WELL );
     Character &you = get_player_character();
-    you.worn.wear_item( you, headlamp, false, true );
+    you.inventory_state().worn.wear_item( you, headlamp, false, true );
 }
 
 void player_wear_blindfold()
 {
     item blindfold( itype_blindfold );
     Character &you = get_player_character();
-    you.worn.wear_item( you, blindfold, false, true );
+    you.inventory_state().worn.wear_item( you, blindfold, false, true );
 }
 
 void set_time_to_day()
@@ -129,17 +134,17 @@ void set_time( const time_point &time )
     g->reset_light_level();
     Character &you = get_player_character();
     int z = you.posz();
-    you.recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( you );
     map &here = get_map();
     here.invalidate_visibility_cache();
     here.update_visibility_cache( z );
     here.invalidate_map_cache( z );
-    here.build_map_cache( z );
+    ccb::domains::maps::build_map_cache( here,  z );
 }
 
 bool map_meddler::has_altered_submaps( map &m )
 {
-    for( submap *sm : m.grid ) {
+    for( submap *sm : m.grid_view().raw_grid() ) {
         if( sm->player_adjusted_map ) {
             return true;
         }
@@ -160,7 +165,7 @@ submap *map_meddler::get_submap_at_grid( map &m, const tripoint_rel_sm &p )
 void map_meddler::spawn_monsters_submap_group( map &m, const tripoint_rel_sm &p,
         mongroup &group, bool ignore_sight )
 {
-    m.spawn_monsters_submap_group( p, group, ignore_sight );
+    ccb::domains::maps::spawn_monsters_submap_group( m,  p, group, ignore_sight );
 }
 
 void map_meddler::set_abs_sub( map &m, const tripoint_abs_sm &p )

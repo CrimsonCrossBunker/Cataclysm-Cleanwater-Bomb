@@ -1,6 +1,6 @@
 // RUN: %check_clang_tidy -allow-stdinc %s cata-use-point-arithmetic %t -- --load=%cata_plugin -- -isystem %cata_include
 
-#include "point.h"
+#include "domains/map/point.h"
 
 point p0a, p0b;
 point p0( p0a.x + p0b.x, p0a.y + p0b.y );

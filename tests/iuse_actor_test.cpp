@@ -8,29 +8,34 @@
 #include <utility>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "coordinates.h"
-#include "creature_tracker.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature_tracker.h"
 #include "game.h"
 #include "item.h"
-#include "item_location.h"
-#include "itype.h"
-#include "iuse.h"
-#include "iuse_actor.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_selector.h"
-#include "material.h"
-#include "monster.h"
-#include "mtype.h"
+#include "domains/items/item_location.h"
+#include "domains/items/itype.h"
+#include "domains/iuse/iuse.h"
+#include "domains/iuse/iuse_actor.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_selector.h"
+#include "domains/items/material.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/mtype.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "point.h"
-#include "ret_val.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const ammotype ammo_battery( "battery" );
 
@@ -132,18 +137,18 @@ TEST_CASE( "tool_transform_when_activated", "[iuse][tool][transform]" )
     GIVEN( "flashlight with a charged battery installed" ) {
         item flashlight( itype_flashlight );
         item bat_cell( itype_medium_battery_cell );
-        REQUIRE( flashlight.can_reload_with( item( itype_medium_battery_cell ), true ) );
+        REQUIRE( ccb::domains::items::can_reload_with( flashlight,  item( itype_medium_battery_cell ), true ) );
 
         // Charge the battery
-        const int bat_charges = bat_cell.ammo_capacity( ammo_battery );
+        const int bat_charges = ccb::domains::items::ammo_capacity( bat_cell,  ammo_battery );
         bat_cell.ammo_set( bat_cell.ammo_default(), bat_charges );
         REQUIRE( bat_cell.ammo_remaining( ) == bat_charges );
 
         // Put battery in flashlight
-        REQUIRE( flashlight.has_pocket_type( pocket_type::MAGAZINE_WELL ) );
+        REQUIRE( ccb::domains::items::has_pocket_type( flashlight,  pocket_type::MAGAZINE_WELL ) );
         ret_val<void> result = flashlight.put_in( bat_cell, pocket_type::MAGAZINE_WELL );
         REQUIRE( result.success() );
-        REQUIRE( flashlight.magazine_current() );
+        REQUIRE( ccb::domains::items::magazine_current( flashlight ) );
 
         WHEN( "flashlight is turned on" ) {
             // Activation occurs via the iuse_transform actor
@@ -156,7 +161,7 @@ TEST_CASE( "tool_transform_when_activated", "[iuse][tool][transform]" )
                 CHECK( flashlight.active );
             }
             THEN( "the battery remains installed" ) {
-                CHECK( flashlight.magazine_current() );
+                CHECK( ccb::domains::items::magazine_current( flashlight ) );
             }
             THEN( "name indicates (on) status" ) {
                 CHECK( flashlight.tname() == "flashlight (on)" );
@@ -253,10 +258,10 @@ TEST_CASE( "timed_transform_spills_oversize_result_out_of_parent_pocket",
         WHEN( "the countdown fires and the inventory is reconciled" ) {
             stashed_baton.active = true;
             stashed_baton.countdown_point = calendar::turn - 1_seconds;
-            stashed_baton.process( get_map(), &dummy, dummy.pos_bub() );
-            dummy.drop_invalid_inventory();
+            ccb::domains::items::process( stashed_baton,  get_map(), &dummy, dummy.pos_bub() );
+            ccb::domains::character::drop_invalid_inventory( dummy );
             THEN( "the extended baton has spilled out onto the ground" ) {
-                CHECK( worn_vest.empty_container() );
+                CHECK( ccb::domains::items::empty_container( worn_vest ) );
                 bool spilled_to_ground = false;
                 for( const item &i : get_map().i_at( dummy.pos_bub() ) ) {
                     if( i.typeId() == itype_test_transform_baton_long ) {
@@ -282,10 +287,10 @@ TEST_CASE( "timed_transform_spills_oversize_result_out_of_parent_pocket",
         WHEN( "the countdown fires and the inventory is reconciled" ) {
             stashed_baton.active = true;
             stashed_baton.countdown_point = calendar::turn - 1_seconds;
-            stashed_baton.process( get_map(), &dummy, dummy.pos_bub() );
-            dummy.drop_invalid_inventory();
+            ccb::domains::items::process( stashed_baton,  get_map(), &dummy, dummy.pos_bub() );
+            ccb::domains::character::drop_invalid_inventory( dummy );
             THEN( "the extended baton stays in the pocket" ) {
-                REQUIRE_FALSE( worn_bag.empty_container() );
+                REQUIRE_FALSE( ccb::domains::items::empty_container( worn_bag ) );
                 CHECK( worn_bag.only_item().typeId() == itype_test_transform_baton_long );
             }
         }
@@ -320,7 +325,7 @@ static void cut_up_yields( const itype_id &target )
 
     units::mass cut_up_target_mass = cut_up_target.weight();
     item &spawned_item = here.add_item_or_charges( guy.pos_bub(), cut_up_target );
-    item_location item_loc( map_cursor( guy.pos_abs() ), &spawned_item );
+    item_location item_loc( map_cursor( here, guy.pos_abs() ), &spawned_item );
 
     REQUIRE( smallest_yield_mass <= cut_up_target_mass );
 

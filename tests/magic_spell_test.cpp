@@ -1,32 +1,33 @@
-#include <calendar.h>
-#include <player_activity.h>
+#include "domains/systems/calendar.h"
+#include "activities/player_activity.h"
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 
-#include "activity_actor_definitions.h"
+#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "creature.h"
-#include "creature_tracker.h"
-#include "debug.h"
-#include "dialogue_helpers.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue_helpers.h"
 #include "game.h"
 #include "item.h"
-#include "magic.h"
-#include "magic_type.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/systems/magic.h"
+#include "domains/systems/magic_type.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "messages.h"
-#include "monster.h"
-#include "npc.h"
-#include "pimpl.h"
+#include "domains/systems/messages.h"
+#include "domains/creatures/monster.h"
+#include "domains/npc/npc.h"
+#include "domains/character/pimpl.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 
 static const spell_id spell_test_spell_box( "test_spell_box" );
 static const spell_id spell_test_spell_json( "test_spell_json" );
@@ -103,25 +104,25 @@ TEST_CASE( "spell_level", "[magic][spell][level]" )
 
     GIVEN( "spell level 0" ) {
         spell pew_spell( pew_id );
-        REQUIRE( pew_spell.get_level() == 0 );
+        REQUIRE( pew_spell.get_level( &g->runtime() ) == 0 );
 
         WHEN( "spell levels up once" ) {
             pew_spell.gain_level( guy );
 
             THEN( "it is level 1" ) {
-                CHECK( pew_spell.get_level() == 1 );
+                CHECK( pew_spell.get_level( &g->runtime() ) == 1 );
             }
 
             AND_WHEN( "spell levels up to max_level" ) {
                 pew_spell.set_level( guy, pew_type.max_level.constant() );
 
                 THEN( "it is maximum level" ) {
-                    CHECK( pew_spell.get_level() == pew_type.max_level.constant() );
+                    CHECK( pew_spell.get_level( &g->runtime() ) == pew_type.max_level.constant() );
                 }
 
                 AND_THEN( "it cannot level up beyond max_level" ) {
                     pew_spell.set_level( guy, pew_type.max_level.constant() + 1 );
-                    CHECK( pew_spell.get_level() == pew_type.max_level.constant() );
+                    CHECK( pew_spell.get_level( &g->runtime() ) == pew_type.max_level.constant() );
                 }
             }
         }
@@ -133,20 +134,20 @@ TEST_CASE( "spell_cast_checks_components_at_start_and_finish", "[magic][spell][c
     avatar &caster = get_avatar();
     clear_character( caster );
     clear_map_without_vision();
-    caster.magic->set_mana( caster.magic->max_mana( caster ) );
-    caster.magic->learn_spell( spell_test_spell_json, caster, true );
+    caster.progression().magic->set_mana( caster.progression().magic->max_mana( caster ) );
+    caster.progression().magic->learn_spell( spell_test_spell_json, caster, true );
 
-    spell &component_spell = caster.magic->get_spell( spell_test_spell_json );
+    spell &component_spell = caster.progression().magic->get_spell( spell_test_spell_json );
     REQUIRE( component_spell.has_components() );
     REQUIRE_FALSE( component_spell.has_required_components( caster ) );
 
     CHECK_FALSE( caster.cast_spell( component_spell, false, std::nullopt ) );
-    CHECK( caster.activity.is_null() );
+    CHECK( caster.mind().activity.is_null() );
 
     caster.i_add( item( itype_test_rag ) );
     REQUIRE( component_spell.has_required_components( caster ) );
     CHECK( caster.cast_spell( component_spell, false, std::nullopt ) );
-    CHECK_FALSE( caster.activity.is_null() );
+    CHECK_FALSE( caster.mind().activity.is_null() );
     caster.cancel_activity();
 
     caster.remove_items_with( []( const item & it ) {
@@ -161,7 +162,7 @@ TEST_CASE( "spell_cast_checks_components_at_start_and_finish", "[magic][spell][c
         process_activity( caster );
     } );
     CHECK( debug_message.empty() );
-    CHECK( caster.activity.is_null() );
+    CHECK( caster.mind().activity.is_null() );
 }
 
 static int char_to_invlet( char c )
@@ -187,35 +188,35 @@ TEST_CASE( "spell_invlet", "[magic][invlet]" )
         GIVEN( "empty npc" ) {
             npc guy;
             WHEN( "getting spell invlet without setting it" ) {
-                int invlet = guy.magic->get_invlet( spell_1 );
+                int invlet = guy.progression().magic->get_invlet( spell_1 );
                 THEN( "spell assigned to 'a'" ) {
                     CHECK( invlet == char_to_invlet( 'a' ) );
-                    CHECK( guy.magic->get_invlet( spell_1 ) == invlet );
+                    CHECK( guy.progression().magic->get_invlet( spell_1 ) == invlet );
                 }
             }
         }
         GIVEN( "empty npc" ) {
             npc guy;
             WHEN( "getting two spell invlets without setting them" ) {
-                int spell_1_invlet = guy.magic->get_invlet( spell_1 );
-                int spell_2_invlet = guy.magic->get_invlet( spell_2 );
+                int spell_1_invlet = guy.progression().magic->get_invlet( spell_1 );
+                int spell_2_invlet = guy.progression().magic->get_invlet( spell_2 );
                 THEN( "spells assigned to 'a' and 'b'" ) {
                     CHECK( spell_1_invlet == char_to_invlet( 'a' ) );
                     CHECK( spell_2_invlet == char_to_invlet( 'b' ) );
-                    CHECK( guy.magic->get_invlet( spell_1 ) == spell_1_invlet );
-                    CHECK( guy.magic->get_invlet( spell_2 ) == spell_2_invlet );
+                    CHECK( guy.progression().magic->get_invlet( spell_1 ) == spell_1_invlet );
+                    CHECK( guy.progression().magic->get_invlet( spell_2 ) == spell_2_invlet );
                 }
             }
         }
         GIVEN( "NPC with 'a' and 'c' assigned" ) {
             npc guy;
-            guy.magic->set_invlet( spell_1, char_to_invlet( 'a' ) );
-            guy.magic->set_invlet( spell_2, char_to_invlet( 'c' ) );
+            guy.progression().magic->set_invlet( spell_1, char_to_invlet( 'a' ) );
+            guy.progression().magic->set_invlet( spell_2, char_to_invlet( 'c' ) );
             WHEN( "getting invlet of a new spell" ) {
-                int spell_3_invlet = guy.magic->get_invlet( spell_3 );
+                int spell_3_invlet = guy.progression().magic->get_invlet( spell_3 );
                 THEN( "spell assigned to 'b'" ) {
                     CHECK( spell_3_invlet == char_to_invlet( 'b' ) );
-                    CHECK( guy.magic->get_invlet( spell_3 ) == spell_3_invlet );
+                    CHECK( guy.progression().magic->get_invlet( spell_3 ) == spell_3_invlet );
                 }
             }
         }
@@ -224,17 +225,17 @@ TEST_CASE( "spell_invlet", "[magic][invlet]" )
         GIVEN( "empty npc" ) {
             npc guy;
             WHEN( "set_invlet to 'c'" ) {
-                CHECK( guy.magic->set_invlet( spell_1, char_to_invlet( 'c' ) ) );
+                CHECK( guy.progression().magic->set_invlet( spell_1, char_to_invlet( 'c' ) ) );
                 THEN( "spell assigned to 'c'" ) {
-                    CHECK( guy.magic->get_invlet( spell_1 ) == char_to_invlet( 'c' ) );
+                    CHECK( guy.progression().magic->get_invlet( spell_1 ) == char_to_invlet( 'c' ) );
                 }
             }
         }
         GIVEN( "npc with 'a' assigned" ) {
             npc guy;
-            CHECK( guy.magic->set_invlet( spell_1, char_to_invlet( 'a' ) ) );
+            CHECK( guy.progression().magic->set_invlet( spell_1, char_to_invlet( 'a' ) ) );
             WHEN( "another spell set to 'a'" ) {
-                bool success = guy.magic->set_invlet( spell_2, char_to_invlet( 'a' ) );
+                bool success = guy.progression().magic->set_invlet( spell_2, char_to_invlet( 'a' ) );
                 THEN( "assignment fails" ) {
                     CHECK( !success );
                 }
@@ -244,18 +245,18 @@ TEST_CASE( "spell_invlet", "[magic][invlet]" )
     SECTION( "rem_invlet" ) {
         GIVEN( "npc with 'a' assigned" ) {
             npc guy;
-            CHECK( guy.magic->set_invlet( spell_1, char_to_invlet( 'a' ) ) );
+            CHECK( guy.progression().magic->set_invlet( spell_1, char_to_invlet( 'a' ) ) );
             WHEN( "spell removed" ) {
-                guy.magic->rem_invlet( spell_1 );
+                guy.progression().magic->rem_invlet( spell_1 );
                 THEN( "another spell assigns to 'a'" ) {
-                    CHECK( guy.magic->set_invlet( spell_1, char_to_invlet( 'a' ) ) );
+                    CHECK( guy.progression().magic->set_invlet( spell_1, char_to_invlet( 'a' ) ) );
                 }
             }
         }
         GIVEN( "empty npc" ) {
             npc guy;
             WHEN( "non-set spell removed" ) {
-                guy.magic->rem_invlet( spell_1 );
+                guy.progression().magic->rem_invlet( spell_1 );
                 THEN( "nothing crashes" ) {}
             }
         }
@@ -263,58 +264,58 @@ TEST_CASE( "spell_invlet", "[magic][invlet]" )
     SECTION( "swap_invlet" ) {
         GIVEN( "npc with 'a' and 'b' assigned" ) {
             npc guy;
-            CHECK( guy.magic->set_invlet( spell_1, char_to_invlet( 'a' ) ) );
-            CHECK( guy.magic->set_invlet( spell_2, char_to_invlet( 'b' ) ) );
+            CHECK( guy.progression().magic->set_invlet( spell_1, char_to_invlet( 'a' ) ) );
+            CHECK( guy.progression().magic->set_invlet( spell_2, char_to_invlet( 'b' ) ) );
             WHEN( "spell_2 swapped to 'a'" ) {
-                guy.magic->swap_invlet( spell_2, char_to_invlet( 'a' ) );
+                guy.progression().magic->swap_invlet( spell_2, char_to_invlet( 'a' ) );
                 THEN( "spells are swapped" ) {
-                    CHECK( guy.magic->get_invlet( spell_1 ) == char_to_invlet( 'b' ) );
-                    CHECK( guy.magic->get_invlet( spell_2 ) == char_to_invlet( 'a' ) );
+                    CHECK( guy.progression().magic->get_invlet( spell_1 ) == char_to_invlet( 'b' ) );
+                    CHECK( guy.progression().magic->get_invlet( spell_2 ) == char_to_invlet( 'a' ) );
                 }
             }
         }
         GIVEN( "npc with 'a' and 'b' assigned" ) {
             npc guy;
-            CHECK( guy.magic->set_invlet( spell_1, char_to_invlet( 'a' ) ) );
-            CHECK( guy.magic->set_invlet( spell_2, char_to_invlet( 'b' ) ) );
+            CHECK( guy.progression().magic->set_invlet( spell_1, char_to_invlet( 'a' ) ) );
+            CHECK( guy.progression().magic->set_invlet( spell_2, char_to_invlet( 'b' ) ) );
             WHEN( "unassigned spell_3 swapped to 'a'" ) {
-                guy.magic->swap_invlet( spell_3, char_to_invlet( 'a' ) );
+                guy.progression().magic->swap_invlet( spell_3, char_to_invlet( 'a' ) );
                 THEN( "spell_1 unassigned, spell_3 set to 'a'" ) {
-                    CHECK( guy.magic->get_invlet( spell_3 ) == char_to_invlet( 'a' ) );
+                    CHECK( guy.progression().magic->get_invlet( spell_3 ) == char_to_invlet( 'a' ) );
                     // Assigned by get_invlet to next available letter.
-                    CHECK( guy.magic->get_invlet( spell_1 ) == char_to_invlet( 'c' ) );
+                    CHECK( guy.progression().magic->get_invlet( spell_1 ) == char_to_invlet( 'c' ) );
                 }
             }
         }
         GIVEN( "npc with 'a' and 'b' assigned" ) {
             npc guy;
-            CHECK( guy.magic->set_invlet( spell_1, char_to_invlet( 'a' ) ) );
-            CHECK( guy.magic->set_invlet( spell_2, char_to_invlet( 'b' ) ) );
+            CHECK( guy.progression().magic->set_invlet( spell_1, char_to_invlet( 'a' ) ) );
+            CHECK( guy.progression().magic->set_invlet( spell_2, char_to_invlet( 'b' ) ) );
             WHEN( "spell_1 is swapped with itself" ) {
-                guy.magic->swap_invlet( spell_1, char_to_invlet( 'a' ) );
+                guy.progression().magic->swap_invlet( spell_1, char_to_invlet( 'a' ) );
                 THEN( "nothing changes" ) {
-                    CHECK( guy.magic->get_invlet( spell_1 ) == char_to_invlet( 'a' ) );
-                    CHECK( guy.magic->get_invlet( spell_2 ) == char_to_invlet( 'b' ) );
+                    CHECK( guy.progression().magic->get_invlet( spell_1 ) == char_to_invlet( 'a' ) );
+                    CHECK( guy.progression().magic->get_invlet( spell_2 ) == char_to_invlet( 'b' ) );
                 }
             }
         }
         GIVEN( "npc with 'a' assigned" ) {
             npc guy;
-            CHECK( guy.magic->set_invlet( spell_1, char_to_invlet( 'a' ) ) );
+            CHECK( guy.progression().magic->set_invlet( spell_1, char_to_invlet( 'a' ) ) );
             WHEN( "spell_1 is swapped to 'b'" ) {
-                guy.magic->swap_invlet( spell_1, char_to_invlet( 'b' ) );
+                guy.progression().magic->swap_invlet( spell_1, char_to_invlet( 'b' ) );
                 THEN( "another spell will be assigned to 'a'" ) {
-                    CHECK( guy.magic->get_invlet( spell_1 ) == char_to_invlet( 'b' ) );
-                    CHECK( guy.magic->get_invlet( spell_2 ) == char_to_invlet( 'a' ) );
+                    CHECK( guy.progression().magic->get_invlet( spell_1 ) == char_to_invlet( 'b' ) );
+                    CHECK( guy.progression().magic->get_invlet( spell_2 ) == char_to_invlet( 'a' ) );
                 }
             }
         }
         GIVEN( "empty npc" ) {
             npc guy;
             WHEN( "spell_1 is swapped with unassigned letter" ) {
-                guy.magic->swap_invlet( spell_1, char_to_invlet( 'b' ) );
+                guy.progression().magic->swap_invlet( spell_1, char_to_invlet( 'b' ) );
                 THEN( "spell_1 assigned" ) {
-                    CHECK( guy.magic->get_invlet( spell_1 ) == char_to_invlet( 'b' ) );
+                    CHECK( guy.progression().magic->get_invlet( spell_1 ) == char_to_invlet( 'b' ) );
                 }
             }
         }
@@ -327,7 +328,7 @@ static int spell_xp_to_next_level( const spell_id &sp_id, const int from_level )
     npc guy;
     spell test_spell( sp_id );
     test_spell.set_level( guy, from_level );
-    return test_spell.exp_to_next_level();
+    return test_spell.exp_to_next_level( &g->runtime() );
 }
 
 TEST_CASE( "experience_to_gain_spell_levels", "[magic][spell][level][xp]" )
@@ -343,10 +344,10 @@ TEST_CASE( "experience_to_gain_spell_levels", "[magic][spell][level][xp]" )
 
     GIVEN( "spell is level 0" ) {
         lava_spell.set_level( guy, 0 );
-        REQUIRE( lava_spell.get_level() == 0 );
+        REQUIRE( lava_spell.get_level( &g->runtime() ) == 0 );
 
         THEN( "exp_to_next_level returns experience needed to reach level 1" ) {
-            level_1_xp = lava_spell.exp_to_next_level();
+            level_1_xp = lava_spell.exp_to_next_level( &g->runtime() );
             CHECK( level_1_xp > 1000 );
 
             // These sections all make the same assertion in different ways, basically:
@@ -359,7 +360,7 @@ TEST_CASE( "experience_to_gain_spell_levels", "[magic][spell][level][xp]" )
                 lava_spell.set_exp( current_xp );
 
                 THEN( "exp_to_next_level is that much closer to level 1" ) {
-                    CHECK( lava_spell.exp_to_next_level() == level_1_xp - current_xp );
+                    CHECK( lava_spell.exp_to_next_level( &g->runtime() ) == level_1_xp - current_xp );
                 }
             }
 
@@ -368,7 +369,7 @@ TEST_CASE( "experience_to_gain_spell_levels", "[magic][spell][level][xp]" )
                 lava_spell.set_exp( current_xp );
 
                 THEN( "exp_to_next_level is half way to zero" ) {
-                    CHECK( lava_spell.exp_to_next_level() == level_1_xp - current_xp );
+                    CHECK( lava_spell.exp_to_next_level( &g->runtime() ) == level_1_xp - current_xp );
                 }
             }
 
@@ -377,7 +378,7 @@ TEST_CASE( "experience_to_gain_spell_levels", "[magic][spell][level][xp]" )
                 lava_spell.set_exp( current_xp );
 
                 THEN( "exp_to_next_level is 10" ) {
-                    CHECK( lava_spell.exp_to_next_level() == 10 );
+                    CHECK( lava_spell.exp_to_next_level( &g->runtime() ) == 10 );
                 }
             }
 
@@ -386,11 +387,11 @@ TEST_CASE( "experience_to_gain_spell_levels", "[magic][spell][level][xp]" )
                 lava_spell.set_exp( current_xp );
 
                 THEN( "spell is level 1" ) {
-                    CHECK( lava_spell.get_level() == 1 );
+                    CHECK( lava_spell.get_level( &g->runtime() ) == 1 );
                 }
 
                 THEN( "exp_to_next_level returns experience needed to reach level 2" ) {
-                    level_2_xp = lava_spell.exp_to_next_level();
+                    level_2_xp = lava_spell.exp_to_next_level( &g->runtime() );
                     CHECK( level_2_xp > 1000 );
                 }
             }
@@ -796,7 +797,7 @@ TEST_CASE( "spell_effect_-_target_attack", "[magic][spell][effect][target_attack
     REQUIRE( pew_spell.range( dummy ) >= 2 );
 
     // Ensure avatar has enough mana to cast
-    REQUIRE( dummy.magic->has_enough_energy( dummy, pew_spell ) );
+    REQUIRE( dummy.progression().magic->has_enough_energy( dummy, pew_spell ) );
 
     // Cast the spell and measure the defender's change in HP
     before_hp = mummy.get_hp();
@@ -827,7 +828,7 @@ TEST_CASE( "spell_effect_-_summon", "[magic][spell][effect][summon]" )
     REQUIRE( g->num_creatures() == 1 );
 
     spell ghost_spell( spell_test_spell_tp_ghost );
-    REQUIRE( dummy.magic->has_enough_energy( dummy, ghost_spell ) );
+    REQUIRE( dummy.progression().magic->has_enough_energy( dummy, ghost_spell ) );
 
     // Summon the ghost in the adjacent space
     ghost_spell.cast_spell_effect( dummy, mummy_loc );
@@ -845,7 +846,7 @@ TEST_CASE( "spell_effect_-_summon", "[magic][spell][effect][summon]" )
     spell_id mummy_id( "test_spell_tp_mummy" );
 
     spell mummy_spell( mummy_id );
-    REQUIRE( dummy.magic->has_enough_energy( dummy, mummy_spell ) );
+    REQUIRE( dummy.progression().magic->has_enough_energy( dummy, mummy_spell ) );
 
     // Summon the mummy in the adjacent space
     mummy_spell.cast_spell_effect( dummy, mummy_loc );

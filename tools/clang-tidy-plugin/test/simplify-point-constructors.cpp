@@ -1,6 +1,6 @@
 // RUN: %check_clang_tidy -allow-stdinc %s cata-simplify-point-constructors %t -- --load=%cata_plugin -- -isystem %cata_include
 
-#include "point.h"
+#include "domains/map/point.h"
 
 point p0;
 point p0a( p0.x, p0.y );

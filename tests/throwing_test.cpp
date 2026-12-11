@@ -3,26 +3,29 @@
 #include <string>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "coordinates.h"
-#include "damage.h"
-#include "debug.h"
-#include "flexbuffer_json.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "domains/combat/damage.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "item.h"
-#include "item_stack.h"
-#include "itype.h"
-#include "json_loader.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/items/item_stack.h"
+#include "domains/items/itype.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "projectile.h"
-#include "ranged.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/map/point.h"
+#include "domains/combat/projectile.h"
+#include "domains/combat/ranged.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 
@@ -52,7 +55,7 @@ static void reset_player( Character &you, const throw_test_pstats &pstats,
                           const tripoint_bub_ms &pos )
 {
     clear_character( you );
-    CHECK( !you.in_vehicle );
+    CHECK( !you.body_state().in_vehicle );
     you.setpos( get_map(), pos );
     you.set_str_base( pstats.str );
     you.set_dex_base( pstats.dex );
@@ -89,7 +92,7 @@ TEST_CASE( "throw_cost_uses_half_attack_time_and_dexterity", "[throwing]" )
     avatar &you = get_avatar();
     reset_player( you, { 10, 8, 8, 8 }, { 30, 30, 0 } );
     const item rock( itype_test_throwing_stack, calendar::turn, 1 );
-    const int base_cost = rock.attack_time( you ) / 2;
+    const int base_cost = ccb::domains::items::attack_time( rock,  you ) / 2;
     const int skill_cost = base_cost / 2;
     CHECK( throw_cost( you, rock ) == base_cost + skill_cost - 8 );
 
@@ -121,11 +124,11 @@ TEST_CASE( "throwing_leverage_raises_weight_damage_cap", "[throwing]" )
     avatar &you = get_avatar();
     reset_player( you, { 10, 8, 8, 8 }, { 30, 30, 0 } );
     const item projectile( itype_test_throwing_stack, calendar::turn, 1 );
-    const double base_cap = you.thrown_item_adjusted_damage( projectile );
-    const double base_damage = projectile.base_damage_thrown().type_damage( damage_bash );
+    const double base_cap = ccb::domains::character::thrown_item_adjusted_damage( you,  projectile );
+    const double base_damage = ccb::domains::items::base_damage_thrown( projectile ).type_damage( damage_bash );
     REQUIRE( base_cap > 0 );
     REQUIRE( base_cap < units::to_gram( projectile.weight() ) / 100.0 );
-    CHECK( you.thrown_item_total_damage_raw( projectile ) == std::round( base_damage + base_cap ) );
+    CHECK( ccb::domains::character::thrown_item_total_damage_raw( you,  projectile ) == std::round( base_damage + base_cap ) );
 
     item aid( itype_test_throwing_aid );
     REQUIRE( aid.type->throw_correction );
@@ -134,7 +137,7 @@ TEST_CASE( "throwing_leverage_raises_weight_damage_cap", "[throwing]" )
     REQUIRE( you.wield( aid ) );
     const double cap = base_cap * ( 1.0 + 0.5 * ( correction.weight_multiplier - 1.0 ) );
     const double expected_damage = ( base_damage + cap ) * correction.damage_multiplier;
-    CHECK( you.thrown_item_total_damage_raw( projectile ) == std::round( expected_damage ) );
+    CHECK( ccb::domains::character::thrown_item_total_damage_raw( you,  projectile ) == std::round( expected_damage ) );
     const dealt_projectile_attack attack = you.throw_item( { 31, 30, 0 }, projectile );
     CHECK( attack.proj.impact.type_damage( damage_bash ) == Approx( expected_damage ) );
 }
@@ -287,12 +290,12 @@ static void check_throw_correction( const Character &you, const item &projectile
                                     const float stamina, const float dispersion,
                                     const float speed, const float weight )
 {
-    CHECK( you.throw_damage_multiplier( projectile ) == Approx( damage ) );
-    CHECK( you.throw_range_multiplier( projectile ) == Approx( range ) );
-    CHECK( you.throw_stamina_multiplier( projectile ) == Approx( stamina ) );
-    CHECK( you.throw_dispersion_multiplier( projectile ) == Approx( dispersion ) );
-    CHECK( you.throw_speed_multiplier( projectile ) == Approx( speed ) );
-    CHECK( you.throw_weight_multiplier( projectile ) == Approx( weight ) );
+    CHECK( ccb::domains::character::throw_damage_multiplier( you,  projectile ) == Approx( damage ) );
+    CHECK( ccb::domains::character::throw_range_multiplier( you,  projectile ) == Approx( range ) );
+    CHECK( ccb::domains::character::throw_stamina_multiplier( you,  projectile ) == Approx( stamina ) );
+    CHECK( ccb::domains::character::throw_dispersion_multiplier( you,  projectile ) == Approx( dispersion ) );
+    CHECK( ccb::domains::character::throw_speed_multiplier( you,  projectile ) == Approx( speed ) );
+    CHECK( ccb::domains::character::throw_weight_multiplier( you,  projectile ) == Approx( weight ) );
 }
 
 TEST_CASE( "throwing_aid_proficiency_preserves_penalties", "[throwing]" )
@@ -314,17 +317,17 @@ TEST_CASE( "throwing_aid_proficiency_preserves_penalties", "[throwing]" )
     if( lighter ) {
         check_throw_correction( you, projectile, 0.7f, 0.8f, 1.3f, 1.6f,
                                 1.0f - 0.3f * proficiency, 1.0f - 0.3f * proficiency );
-        CHECK( you.throw_weight_multiplier( projectile, true ) == Approx( 0.7f ) );
+        CHECK( ccb::domains::character::throw_weight_multiplier( you,  projectile, true ) == Approx( 0.7f ) );
     } else {
         check_throw_correction( you, projectile, 1.0f + 0.6f * proficiency,
                                 1.0f + 0.9f * proficiency, 1.0f - 0.3f * proficiency,
                                 1.0f - 0.6f * proficiency, 1.3f, 1.6f );
-        CHECK( you.throw_weight_multiplier( projectile, true ) ==
+        CHECK( ccb::domains::character::throw_weight_multiplier( you,  projectile, true ) ==
                Approx( 1.0f + 0.6f * proficiency ) );
     }
     const item incompatible( itype_test_throwing_plain );
     check_throw_correction( you, incompatible, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f );
-    CHECK( you.throw_weight_multiplier( incompatible, true ) == Approx( 1.0f ) );
+    CHECK( ccb::domains::character::throw_weight_multiplier( you,  incompatible, true ) == Approx( 1.0f ) );
 }
 
 TEST_CASE( "throw_correction_flag_requirements", "[throwing]" )

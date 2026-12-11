@@ -8,24 +8,27 @@
 #include <utility>
 #include <vector>
 
-#include "activity_actor_definitions.h"
+#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "character_attire.h"
-#include "coordinates.h"
-#include "inventory.h"
+#include "domains/character/character.h"
+#include "domains/character/character_attire.h"
+#include "domains/systems/coordinates.h"
+#include "domains/items/inventory.h"
 #include "item.h"
-#include "item_location.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_selector.h"
+#include "domains/items/item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_selector.h"
 #include "options_helpers.h"
-#include "pimpl.h"
-#include "player_activity.h"
-#include "point.h"
-#include "type_id.h"
-#include "visitable.h"
+#include "domains/character/pimpl.h"
+#include "activities/player_activity.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/items/visitable.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const itype_id itype_a( "a" );
 static const itype_id itype_b( "b" );
@@ -211,17 +214,17 @@ static std::string test_action_desc(
 
 static void assign_invlet( avatar &you, item &it, const char invlet, const invlet_state invstate )
 {
-    you.reassign_item( it, '\0' );
+    ccb::domains::character::reassign_item( you,  it, '\0' );
     switch( invstate ) {
         case NONE:
             break;
         case CACHED:
             // assigning it twice makes it a cached but non-player-assigned invlet
-            you.reassign_item( it, invlet );
-            you.reassign_item( it, invlet );
+            ccb::domains::character::reassign_item( you,  it, invlet );
+            ccb::domains::character::reassign_item( you,  it, invlet );
             break;
         case ASSIGNED:
-            you.reassign_item( it, invlet );
+            ccb::domains::character::reassign_item( you,  it, invlet );
             break;
         default:
             FAIL( "unimplemented" );
@@ -233,8 +236,8 @@ static invlet_state check_invlet( Character &you, item &it, const char invlet )
     if( it.invlet == '\0' ) {
         return NONE;
     } else if( it.invlet == invlet ) {
-        if( you.inv->assigned_invlet.find( invlet ) != you.inv->assigned_invlet.end() &&
-            you.inv->assigned_invlet[invlet] == it.typeId() ) {
+        if( you.inventory_state().inv->assigned_invlet.find( invlet ) != you.inventory_state().inv->assigned_invlet.end() &&
+            you.inventory_state().inv->assigned_invlet[invlet] == it.typeId() ) {
             return ASSIGNED;
         } else {
             return CACHED;
@@ -252,7 +255,7 @@ static void drop_at_feet( Character &you, const std::string &id )
     item_location loc( you, found );
     you.set_moves( 100 );
     you.drop( loc, you.pos_bub() );
-    you.activity.do_turn( you );
+    you.mind().activity.do_turn( you );
 
     REQUIRE( get_map().i_at( you.pos_bub() ).size() == size_before + 1 );
 }
@@ -262,13 +265,13 @@ static void pick_up_from_feet( Character &you, const std::string &id )
     map_stack items = get_map().i_at( you.pos_bub() );
     size_t size_before = items.size();
 
-    item *found = retrieve_item( map_cursor( you.pos_abs() ), id );
+    item *found = retrieve_item( map_cursor( get_map(), you.pos_abs() ), id );
     REQUIRE( found );
 
     you.set_moves( 100 );
-    const std::vector<item_location> target_items = { item_location( map_cursor( you.pos_abs() ), found ) };
+    const std::vector<item_location> target_items = { item_location( map_cursor( get_map(), you.pos_abs() ), found ) };
     you.assign_activity( pickup_activity_actor( target_items, { 0 }, you.pos_bub(), false ) );
-    you.activity.do_turn( you );
+    you.mind().activity.do_turn( you );
 
     REQUIRE( items.size() == size_before - 1 );
 }
@@ -278,7 +281,7 @@ static void wear_from_feet( Character &you, const std::string &id )
     map_stack items = get_map().i_at( you.pos_bub() );
     size_t size_before = items.size();
 
-    item *found = retrieve_item( map_cursor( you.pos_abs() ), id );
+    item *found = retrieve_item( map_cursor( get_map(), you.pos_abs() ), id );
     REQUIRE( found );
 
     you.wear_item( *found, false );
@@ -292,7 +295,7 @@ static void wield_from_feet( Character &you, const std::string &id )
     map_stack items = get_map().i_at( you.pos_bub() );
     size_t size_before = items.size();
 
-    item *found = retrieve_item( map_cursor( you.pos_abs() ), id );
+    item *found = retrieve_item( map_cursor( get_map(), you.pos_abs() ), id );
     REQUIRE( found );
 
     you.wield( *found );
@@ -331,7 +334,7 @@ static item &item_at( Character &you, const std::string &id, const inventory_loc
 {
     switch( loc ) {
         case GROUND: {
-            item *found = retrieve_item( map_cursor( you.pos_abs() ), id );
+            item *found = retrieve_item( map_cursor( get_map(), you.pos_abs() ), id );
             REQUIRE( found );
             return *found;
         }
@@ -416,9 +419,9 @@ static void move_item( Character &you, const std::string &id, const inventory_lo
             switch( to ) {
                 case GROUND:
                     drop_at_feet( you, id );
-                    if( !you.is_armed() && !you.worn.empty() ) {
+                    if( !you.is_armed() && !you.inventory_state().worn.empty() ) {
                         // wield the first worn item
-                        you.wield( you.worn.front() );
+                        you.wield( you.inventory_state().worn.front() );
                     }
                     break;
                 case INVENTORY:
@@ -427,9 +430,9 @@ static void move_item( Character &you, const std::string &id, const inventory_lo
                     } else {
                         you.takeoff( item_location( you, &item_at( you, id, from ) ) );
                     }
-                    if( !you.is_armed() && !you.worn.empty() ) {
+                    if( !you.is_armed() && !you.inventory_state().worn.empty() ) {
                         // wield the first worn item
-                        you.wield( you.worn.front() );
+                        you.wield( you.inventory_state().worn.front() );
                     }
                     break;
                 case WORN:
@@ -466,11 +469,11 @@ static void invlet_test( avatar &dummy, const inventory_location from, const inv
         invlet_state expected_second_invlet_state = second_invlet_state;
 
         // remove all items
-        dummy.inv->clear();
-        dummy.clear_worn();
+        dummy.inventory_state().inv->clear();
+        ccb::domains::character::clear_worn( dummy );
         dummy.remove_weapon();
         get_map().i_clear( dummy.pos_bub() );
-        dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+        dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
         // some two items that can be wielded, worn, and picked up
         item tshirt( itype_tshirt );
@@ -548,11 +551,11 @@ static void stack_invlet_test( avatar &dummy, inventory_location from, inventory
     }
 
     // remove all items
-    dummy.inv->clear();
-    dummy.clear_worn();
+    dummy.inventory_state().inv->clear();
+    ccb::domains::character::clear_worn( dummy );
     dummy.remove_weapon();
     get_map().i_clear( dummy.pos_bub() );
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     // some stackable item that can be wielded and worn
     item tshirt1( itype_tshirt );
@@ -601,15 +604,15 @@ static void swap_invlet_test( avatar &dummy, inventory_location loc )
     REQUIRE( loc != GROUND );
 
     // remove all items
-    dummy.inv->clear();
-    dummy.clear_worn();
+    dummy.inventory_state().inv->clear();
+    ccb::domains::character::clear_worn( dummy );
     dummy.remove_weapon();
     get_map().i_clear( dummy.pos_bub() );
 
     // two items of the same type that do not stack
     item tshirt1( itype_tshirt );
     item tshirt2( itype_tshirt );
-    tshirt2.mod_damage( -1 );
+    ccb::domains::items::mod_damage( tshirt2,  -1 );
 
     set_id( tshirt1, "1" );
     set_id( tshirt2, "2" );
@@ -623,8 +626,8 @@ static void swap_invlet_test( avatar &dummy, inventory_location loc )
     assign_invlet( dummy, item_at( dummy, "2", loc ), invlet_2, CACHED );
 
     // swap the invlets (invoking twice to make the invlet non-player-assigned)
-    dummy.reassign_item( item_at( dummy, "1", loc ), invlet_2 );
-    dummy.reassign_item( item_at( dummy, "1", loc ), invlet_2 );
+    ccb::domains::character::reassign_item( dummy,  item_at( dummy, "1", loc ), invlet_2 );
+    ccb::domains::character::reassign_item( dummy,  item_at( dummy, "1", loc ), invlet_2 );
 
     // drop the items
     move_item( dummy, "1", loc, GROUND );
@@ -686,11 +689,11 @@ static void merge_invlet_test( avatar &dummy, inventory_location from )
                                       invlet_2 : 0;
 
         // remove all items
-        dummy.inv->clear();
-        dummy.clear_worn();
+        dummy.inventory_state().inv->clear();
+        ccb::domains::character::clear_worn( dummy );
         dummy.remove_weapon();
         get_map().i_clear( dummy.pos_bub() );
-        dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+        dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
         // some stackable item
         item tshirt1( itype_tshirt );

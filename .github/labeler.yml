@@ -134,14 +134,12 @@ labels:
         - "**/**construction**"
         - "**/construction**"
 
-  - label: "EOC: Effects On Condition"
+  - label: "Lua Platform & Dialogue"
     matcher:
       files:
-        - "**/**effect_on_condition**"
-        - "**/effect_on_condition**"
-        - "**/**eoc**"
-        - "**/eoc**"
-        - "**/condition**"
+        - "data/lua/**"
+        - "**/dialogue**"
+        - "**/missions**"
 
   - label: "Fields / Furniture / Terrain / Traps"
     matcher:
@@ -258,8 +256,6 @@ labels:
   - label: "Lore"
     matcher:
       files:
-        - data/json/npcs/BG_trait_groups.json
-        - data/json/mutations/npc_personality.json
         - "**/**Backgrounds**"
         - "**/Backgrounds**"
         - "**/**snippets**"
@@ -270,7 +266,6 @@ labels:
       files:
         - "**/**bodypart**"
         - "**/bodypart**"
-        - "data/json/limb_scores.json"
 
   - label: "Spawn"
     matcher:
@@ -298,7 +293,6 @@ labels:
         - "**/**overmap**"
         - "**/overmap**"
         - "**/overmap/**"
-        - "data/json/region_settings/region_settings/regional_map_settings.json"
         - "**/mapgen_palettes/**"
 
   - label: "Martial Arts"

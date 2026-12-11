@@ -8,25 +8,27 @@
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_utility.h"
-#include "character.h"
-#include "coordinates.h"
-#include "creature.h"
-#include "enums.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature.h"
+#include "domains/systems/enums.h"
 #include "game.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "mongroup.h"
-#include "monster.h"
-#include "mtype.h"
-#include "options.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/creatures/mongroup.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/mtype.h"
+#include "domains/systems/options.h"
 #include "options_helpers.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "string_formatter.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/type_id.h"
+#include "domains/map/map_world_ops.h"
 
 static const mongroup_id GROUP_PETS( "GROUP_PETS" );
 static const mongroup_id GROUP_PET_DOGS( "GROUP_PET_DOGS" );
@@ -49,12 +51,13 @@ static void spawn_x_monsters( int x, const mongroup_id &grp, const std::vector<m
     std::set<mtype_id> rand_results;
     calendar::turn = time_point( 1 );
     for( int i = 0; i < x; i++ ) {
-        mtype_id tmp_get = MonsterGroupManager::GetRandomMonsterFromGroup( grp );
+        mtype_id tmp_get = MonsterGroupManager::GetRandomMonsterFromGroup( grp, &g->runtime() );
         if( !tmp_get.is_null() ) {
             rand_gets.emplace( tmp_get );
         }
 
-        mtype_id tmp_res = MonsterGroupManager::GetResultFromGroup( grp ).front().id;
+        mtype_id tmp_res = MonsterGroupManager::GetResultFromGroup( grp, nullptr, nullptr, false, nullptr,
+                           false, &g->runtime() ).front().id;
         if( !tmp_res.is_null() ) {
             rand_results.emplace( tmp_res );
         }
@@ -90,7 +93,7 @@ TEST_CASE( "Event-based_monster_spawns_do_not_spawn_outside_event", "[monster][m
             holiday cur_event = get_holiday_from_time( 1614574800L, true );
             REQUIRE( cur_event == holiday::none );
             THEN( "only spawn non-event monsters" ) {
-                std::vector<mtype_id> mons = MonsterGroupManager::GetMonstersFromGroup( test_group, true );
+                std::vector<mtype_id> mons = MonsterGroupManager::GetMonstersFromGroup( test_group, true, &g->runtime() );
                 CHECK( mons.size() == 1 );
                 CHECK( mons[0] == mon_test_speed_desc_base_immobile );
 
@@ -104,7 +107,7 @@ TEST_CASE( "Event-based_monster_spawns_do_not_spawn_outside_event", "[monster][m
             holiday cur_event = get_holiday_from_time( 1640408400L, true );
             REQUIRE( cur_event == holiday::christmas );
             THEN( "only spawn christmas and non-event monsters" ) {
-                std::vector<mtype_id> mons = MonsterGroupManager::GetMonstersFromGroup( test_group, true );
+                std::vector<mtype_id> mons = MonsterGroupManager::GetMonstersFromGroup( test_group, true, &g->runtime() );
                 CHECK( mons.size() == 4 );
 
                 const std::vector<mtype_id> ylist = { mon_test_speed_desc_base_immobile, mon_test_non_shearable, mon_test_shearable, mon_test_bovine };
@@ -117,7 +120,7 @@ TEST_CASE( "Event-based_monster_spawns_do_not_spawn_outside_event", "[monster][m
             holiday cur_event = get_holiday_from_time( 1635652800L, true );
             REQUIRE( cur_event == holiday::halloween );
             THEN( "only spawn halloween and non-event monsters" ) {
-                std::vector<mtype_id> mons = MonsterGroupManager::GetMonstersFromGroup( test_group, true );
+                std::vector<mtype_id> mons = MonsterGroupManager::GetMonstersFromGroup( test_group, true, &g->runtime() );
                 CHECK( mons.size() == 3 );
 
                 const std::vector<mtype_id> ylist = { mon_test_speed_desc_base_immobile, mon_test_CBM, mon_test_speed_desc_base };
@@ -141,7 +144,7 @@ TEST_CASE( "Event-based_monsters_from_an_event-only_mongroup", "[monster][mongro
             holiday cur_event = get_holiday_from_time( 1614574800L, true );
             REQUIRE( cur_event == holiday::none );
             THEN( "don't spawn any monsters" ) {
-                std::vector<mtype_id> mons = MonsterGroupManager::GetMonstersFromGroup( test_group, true );
+                std::vector<mtype_id> mons = MonsterGroupManager::GetMonstersFromGroup( test_group, true, &g->runtime() );
                 CHECK( mons.empty() );
 
                 const std::vector<mtype_id> ylist = {};
@@ -154,7 +157,7 @@ TEST_CASE( "Event-based_monsters_from_an_event-only_mongroup", "[monster][mongro
             holiday cur_event = get_holiday_from_time( 1640408400L, true );
             REQUIRE( cur_event == holiday::christmas );
             THEN( "spawn all monsters" ) {
-                std::vector<mtype_id> mons = MonsterGroupManager::GetMonstersFromGroup( test_group, true );
+                std::vector<mtype_id> mons = MonsterGroupManager::GetMonstersFromGroup( test_group, true, &g->runtime() );
                 CHECK( mons.size() == 3 );
 
                 const std::vector<mtype_id> ylist = { mon_test_non_shearable, mon_test_shearable, mon_test_bovine };
@@ -209,7 +212,8 @@ TEST_CASE( "Nested_monster_groups_spawn_chance", "[mongroup]" )
     calendar::turn += 1_turns;
 
     for( int i = 0; i < iters; i++ ) {
-        MonsterGroupResult res = MonsterGroupManager::GetResultFromGroup( mg ).front();
+        MonsterGroupResult res = MonsterGroupManager::GetResultFromGroup( mg, nullptr, nullptr, false,
+                                 nullptr, false, &g->runtime() ).front();
         auto iter = results.find( res.id );
         CAPTURE( res.id.c_str() );
         REQUIRE( iter != results.end() );
@@ -242,7 +246,7 @@ TEST_CASE( "Nested_monster_group_pack_size", "[mongroup]" )
         for( int i = 0; i < iters; i++ ) {
             bool found = false;
             std::vector<MonsterGroupResult> res =
-                MonsterGroupManager::GetResultFromGroup( mg, nullptr, &found );
+                MonsterGroupManager::GetResultFromGroup( mg, nullptr, &found, false, nullptr, false, &g->runtime() );
             REQUIRE( found );
 
             // pack_size == [2, 4] * 1
@@ -260,7 +264,7 @@ TEST_CASE( "Nested_monster_group_pack_size", "[mongroup]" )
         for( int i = 0; i < iters; i++ ) {
             bool found = false;
             std::vector<MonsterGroupResult> res =
-                MonsterGroupManager::GetResultFromGroup( mg, nullptr, &found );
+                MonsterGroupManager::GetResultFromGroup( mg, nullptr, &found, false, nullptr, false, &g->runtime() );
             REQUIRE( found );
 
             // pack_size == [2, 4] * [4, 6]
@@ -282,7 +286,7 @@ TEST_CASE( "mongroup_sets_quantity_correctly", "[mongroup]" )
     int quantity = 10;
     bool found = false;
     std::vector<MonsterGroupResult> res =
-        MonsterGroupManager::GetResultFromGroup( mg, &quantity, &found );
+        MonsterGroupManager::GetResultFromGroup( mg, &quantity, &found, false, nullptr, false, &g->runtime() );
     CHECK( found );
     CHECK( 10 - quantity == static_cast<int>( res.size() ) );
 }
@@ -318,7 +322,7 @@ static void test_multi_spawn( const mtype_id &old_mon, int range, int min, int m
 
         REQUIRE( new_mons.count( orig->type->id ) > 0 );
         int total_spawns = 0;
-        for( const Creature *c : m.get_creatures_in_radius( ground_zero, 10 ) ) {
+        for( const Creature *c : ccb::domains::maps::get_creatures_in_radius( m,  ground_zero, 10 ) ) {
             if( !c->is_monster() || new_mons.count( c->as_monster()->type->id ) == 0 ) {
                 continue;
             }

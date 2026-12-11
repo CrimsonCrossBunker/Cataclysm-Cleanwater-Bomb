@@ -2,7 +2,7 @@
 
 #include "cata_catch.h"
 
-#include "hover_mouse_input.h"
+#include "legacy_frontends/input/hover_mouse_input.h"
 
 TEST_CASE( "hover_mouse_input_follows_the_active_pointer_source", "[input][mouse]" )
 {

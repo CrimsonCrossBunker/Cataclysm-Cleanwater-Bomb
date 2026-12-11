@@ -4,12 +4,14 @@
 #include <string>
 #include <utility>
 
-#include "field.h"
-#include "level_cache.h"
-#include "map.h"
+#include "domains/map/field.h"
+#include "domains/map/level_cache.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
 #include "map_test_case.h"
-#include "mdarray.h"
-#include "shadowcasting.h"
+#include "domains/systems/mdarray.h"
+#include "domains/map/shadowcasting.h"
+#include "domains/map/map_vision_ops.h"
 
 tripoint_bub_ms map_test_case::get_origin()
 {
@@ -285,7 +287,7 @@ std::string map_test_case_common::printers::apparent_light( map_test_case &t, in
 {
     const level_cache &cache = get_map().access_cache( t.get_origin().z() + zshift );
     return print_and_format_helper( t, zshift, [&]( tripoint_bub_ms p, auto & out ) {
-        out << std::setprecision( 3 ) << map::apparent_light_helper( cache, p ).apparent_light << ' ';
+        out << std::setprecision( 3 ) << ccb::domains::maps::apparent_light_helper( cache, p ).apparent_light << ' ';
     } );
 }
 
@@ -293,7 +295,7 @@ std::string map_test_case_common::printers::obstructed( map_test_case &t, int zs
 {
     const level_cache &cache = get_map().access_cache( t.get_origin().z() + zshift );
     return print_and_format_helper( t, zshift, [&]( tripoint_bub_ms p, auto & out ) {
-        bool obs = map::apparent_light_helper( cache, p ).obstructed;
+        bool obs = ccb::domains::maps::apparent_light_helper( cache, p ).obstructed;
         out << ( obs ? '#' : '.' );
     } );
 }

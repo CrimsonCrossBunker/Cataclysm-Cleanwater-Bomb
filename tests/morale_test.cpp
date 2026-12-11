@@ -5,24 +5,29 @@
 #include <vector>
 
 #include "avatar.h"
-#include "bodypart.h"
-#include "calendar.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "debug.h"
-#include "coordinates.h"
+#include "domains/character/character.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/coordinates.h"
+#include "game.h"
 #include "item.h"
-#include "item_location.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/items/item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "morale.h"
-#include "npc.h"
-#include "pimpl.h"
+#include "domains/character/morale.h"
+#include "domains/npc/npc.h"
+#include "domains/character/pimpl.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "subbodypart.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "domains/character/subbodypart.h"
+#include "domains/systems/type_id.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
 
 static const efftype_id effect_cold( "cold" );
 static const efftype_id effect_hot( "hot" );
@@ -63,6 +68,8 @@ TEST_CASE( "player_morale_empty", "[player_morale]" )
 
 TEST_CASE( "player_morale_decay", "[player_morale]" )
 {
+    clear_avatar();
+    const Character &guy = get_player_character();
     player_morale m;
 
     GIVEN( "temporary morale (food)" ) {
@@ -75,19 +82,19 @@ TEST_CASE( "player_morale_decay", "[player_morale]" )
 
         WHEN( "it decays" ) {
             AND_WHEN( "it's just started" ) {
-                m.decay( 10_turns );
+                m.decay( guy, 10_turns );
                 CHECK( m.has( morale_food_good ) == 20 );
                 CHECK( m.has( morale_food_bad ) == -10 );
                 CHECK( m.get_level() == 10 );
             }
             AND_WHEN( "it's halfway there" ) {
-                m.decay( 15_turns );
+                m.decay( guy, 15_turns );
                 CHECK( m.has( morale_food_good ) == 10 );
                 CHECK( m.has( morale_food_bad ) == -5 );
                 CHECK( m.get_level() == 5 );
             }
             AND_WHEN( "it's finished" ) {
-                m.decay( 20_turns );
+                m.decay( guy, 20_turns );
                 CHECK( m.has( morale_food_good ) == 0 );
                 CHECK( m.has( morale_food_bad ) == 0 );
                 CHECK( m.get_level() == 0 );
@@ -138,6 +145,8 @@ TEST_CASE( "player_morale_decay", "[player_morale]" )
 
 TEST_CASE( "player_morale_persistent", "[player_morale]" )
 {
+    clear_avatar();
+    const Character &guy = get_player_character();
     player_morale m;
 
     GIVEN( "persistent morale" ) {
@@ -146,7 +155,7 @@ TEST_CASE( "player_morale_persistent", "[player_morale]" )
         CHECK( m.has( morale_perm_masochist ) == 5 );
 
         WHEN( "it decays" ) {
-            m.decay( 100_turns );
+            m.decay( guy, 100_turns );
             THEN( "nothing happens" ) {
                 CHECK( m.has( morale_perm_masochist ) == 5 );
                 CHECK( m.get_level() == 5 );
@@ -219,9 +228,9 @@ TEST_CASE( "player_morale_murdered_innocent", "[player_morale]" )
     map &here = get_map();
     clear_avatar();
     Character &player = get_player_character();
-    player_morale &m = *player.morale;
-    tripoint_bub_ms next_to = player.adjacent_tile();
-    standard_npc innocent( "Lapin", next_to, {}, 0, 8, 8, 8, 7 );
+    player_morale &m = *player.mind().morale;
+    tripoint_bub_ms next_to = ccb::domains::character::adjacent_tile( player );
+    standard_npc innocent( &g->runtime(), "Lapin", next_to, {}, 0, 8, 8, 8, 7 );
     // Innocent as could be.
     faction_id lapin( "lapin" );
     innocent.set_fac( lapin );
@@ -244,9 +253,9 @@ TEST_CASE( "player_morale_kills_hostile_bandit", "[player_morale]" )
     map &here = get_map();
     clear_avatar();
     Character &player = get_player_character();
-    player_morale &m = *player.morale;
-    tripoint_bub_ms next_to = player.adjacent_tile();
-    standard_npc badguy( "Raider", next_to, {}, 0, 8, 8, 8, 7 );
+    player_morale &m = *player.mind().morale;
+    tripoint_bub_ms next_to = ccb::domains::character::adjacent_tile( player );
+    standard_npc badguy( &g->runtime(), "Raider", next_to, {}, 0, 8, 8, 8, 7 );
     // Always-hostile
     faction_id hells_raiders( "hells_raiders" );
     badguy.set_fac( hells_raiders );
@@ -272,7 +281,7 @@ TEST_CASE( "player_morale_ranged_kill_of_unaware_hostile_bandit", "[player_moral
     set_time( calendar::turn_zero + 0_hours );
     // Give us a clairvoyance to clearly see the target in the night.
     player.set_mutation( trait_DEBUG_CLAIRVOYANCE );
-    player_morale &m = *player.morale;
+    player_morale &m = *player.mind().morale;
     const tripoint_bub_ms bandit_pos = player.pos_bub() + ( point::east * 2 );
     npc &badguy = spawn_npc( bandit_pos.xy(), "thug" );
     badguy.set_all_parts_hp_cur( 1 );
@@ -283,7 +292,7 @@ TEST_CASE( "player_morale_ranged_kill_of_unaware_hostile_bandit", "[player_moral
     for( size_t loop = 0; loop < 1000; loop++ ) {
         player.set_body();
         arm_shooter( player, itype_shotgun_s );
-        player.recoil = 0;
+        player.body_state().recoil = 0;
         player.fire_gun( here, bandit_pos, 1, *player.get_wielded_item() );
         if( badguy.is_dead_state() ) {
             break;
@@ -403,6 +412,8 @@ TEST_CASE( "player_morale_cenobite", "[player_morale]" )
 
 TEST_CASE( "player_morale_plant", "[player_morale]" )
 {
+    clear_avatar();
+    const Character &guy = get_player_character();
     player_morale m;
 
     GIVEN( "a humanoid plant" ) {
@@ -415,12 +426,12 @@ TEST_CASE( "player_morale_plant", "[player_morale]" )
         WHEN( "wearing a hat" ) {
             const item hat( itype_tinfoil_hat, calendar::turn_zero );
 
-            m.on_item_wear( hat );
+            m.on_item_wear( guy, hat );
             THEN( "the flowers need sunlight" ) {
                 CHECK( m.has( morale_perm_constrained ) == -10 );
 
                 AND_WHEN( "taking it off again" ) {
-                    m.on_item_takeoff( hat );
+                    m.on_item_takeoff( guy, hat );
                     CHECK( m.has( morale_perm_constrained ) == 0 );
                 }
             }
@@ -428,9 +439,9 @@ TEST_CASE( "player_morale_plant", "[player_morale]" )
 
         WHEN( "wearing a legpouch" ) {
             item legpouch( itype_legpouch, calendar::turn_zero );
-            legpouch.set_side( side::LEFT );
+            ccb::domains::items::set_side( legpouch,  side::LEFT );
 
-            m.on_item_wear( legpouch );
+            m.on_item_wear( guy, legpouch );
             THEN( "half of the roots are suffering" ) {
                 CHECK( m.has( morale_perm_constrained ) == -5 );
             }
@@ -439,7 +450,7 @@ TEST_CASE( "player_morale_plant", "[player_morale]" )
         WHEN( "wearing a pair of boots" ) {
             const item boots( itype_boots, calendar::turn_zero );
 
-            m.on_item_wear( boots );
+            m.on_item_wear( guy, boots );
             THEN( "all of the roots are suffering" ) {
                 CHECK( m.has( morale_perm_constrained ) == -10 );
             }
@@ -447,7 +458,7 @@ TEST_CASE( "player_morale_plant", "[player_morale]" )
             AND_WHEN( "even more constrains" ) {
                 const item hat( itype_tinfoil_hat, calendar::turn_zero );
 
-                m.on_item_wear( hat );
+                m.on_item_wear( guy, hat );
                 THEN( "it can't be worse" ) {
                     CHECK( m.has( morale_perm_constrained ) == -10 );
                 }
@@ -458,6 +469,8 @@ TEST_CASE( "player_morale_plant", "[player_morale]" )
 
 TEST_CASE( "player_morale_tough_temperature", "[player_morale]" )
 {
+    clear_avatar();
+    const Character &guy = get_player_character();
     player_morale m;
 
     GIVEN( "tough temperature conditions" ) {
@@ -479,19 +492,19 @@ TEST_CASE( "player_morale_tough_temperature", "[player_morale]" )
                 CHECK( m.get_level() == 0 );
             }
             AND_WHEN( "1 turn has passed" ) {
-                m.decay( 1_turns );
+                m.decay( guy, 1_turns );
                 CHECK( m.get_level() == -2 );
             }
             AND_WHEN( "2 turns have passed" ) {
-                m.decay( 2_turns );
+                m.decay( guy, 2_turns );
                 CHECK( m.get_level() == -4 );
             }
             AND_WHEN( "3 turns have passed" ) {
-                m.decay( 3_turns );
+                m.decay( guy, 3_turns );
                 CHECK( m.get_level() == -6 );
             }
             AND_WHEN( "6 minutes have passed" ) {
-                m.decay( 6_minutes );
+                m.decay( guy, 6_minutes );
                 CHECK( m.get_level() == -10 );
             }
         }
@@ -514,19 +527,19 @@ TEST_CASE( "player_morale_tough_temperature", "[player_morale]" )
                 CHECK( m.get_level() == 0 );
             }
             AND_WHEN( "1 turn has passed" ) {
-                m.decay( 1_turns );
+                m.decay( guy, 1_turns );
                 CHECK( m.get_level() == -2 );
             }
             AND_WHEN( "9 turns have passed" ) {
-                m.decay( 9_turns );
+                m.decay( guy, 9_turns );
                 CHECK( m.get_level() == -18 );
             }
             AND_WHEN( "1 minute has passed" ) {
-                m.decay( 1_minutes );
+                m.decay( guy, 1_minutes );
                 CHECK( m.get_level() == -20 );
             }
             AND_WHEN( "6 minutes have passed" ) {
-                m.decay( 6_minutes );
+                m.decay( guy, 6_minutes );
                 CHECK( m.get_level() == -20 );
             }
             AND_WHEN( "warmed up afterwards" ) {
@@ -543,7 +556,7 @@ TEST_CASE( "player_morale_tough_temperature", "[player_morale]" )
                 m.on_effect_int_change( effect_cold, 0, bodypart_id( "foot_l" ) );
                 m.on_effect_int_change( effect_cold, 0, bodypart_id( "foot_r" ) );
 
-                m.decay( 1_minutes );
+                m.decay( guy, 1_minutes );
                 CHECK( m.get_level() == 0 );
             }
         }
@@ -566,19 +579,19 @@ TEST_CASE( "player_morale_tough_temperature", "[player_morale]" )
                 CHECK( m.get_level() == 0 );
             }
             AND_WHEN( "1 turn has passed" ) {
-                m.decay( 1_turns );
+                m.decay( guy, 1_turns );
                 CHECK( m.get_level() == -2 );
             }
             AND_WHEN( "2 turns have passed" ) {
-                m.decay( 2_turns );
+                m.decay( guy, 2_turns );
                 CHECK( m.get_level() == -4 );
             }
             AND_WHEN( "3 turns have passed" ) {
-                m.decay( 3_turns );
+                m.decay( guy, 3_turns );
                 CHECK( m.get_level() == -6 );
             }
             AND_WHEN( "6 minutes have passed" ) {
-                m.decay( 6_minutes );
+                m.decay( guy, 6_minutes );
                 CHECK( m.get_level() == -10 );
             }
         }
@@ -601,19 +614,19 @@ TEST_CASE( "player_morale_tough_temperature", "[player_morale]" )
                 CHECK( m.get_level() == 0 );
             }
             AND_WHEN( "1 turn has passed" ) {
-                m.decay( 1_turns );
+                m.decay( guy, 1_turns );
                 CHECK( m.get_level() == -2 );
             }
             AND_WHEN( "9 turns have passed" ) {
-                m.decay( 9_turns );
+                m.decay( guy, 9_turns );
                 CHECK( m.get_level() == -18 );
             }
             AND_WHEN( "1 minute has passed" ) {
-                m.decay( 1_minutes );
+                m.decay( guy, 1_minutes );
                 CHECK( m.get_level() == -20 );
             }
             AND_WHEN( "6 minutes have passed" ) {
-                m.decay( 6_minutes );
+                m.decay( guy, 6_minutes );
                 CHECK( m.get_level() == -20 );
             }
             AND_WHEN( "cooled afterwards" ) {
@@ -630,7 +643,7 @@ TEST_CASE( "player_morale_tough_temperature", "[player_morale]" )
                 m.on_effect_int_change( effect_hot, 0, bodypart_id( "foot_l" ) );
                 m.on_effect_int_change( effect_hot, 0, bodypart_id( "foot_r" ) );
 
-                m.decay( 1_minutes );
+                m.decay( guy, 1_minutes );
                 CHECK( m.get_level() == 0 );
             }
         }
@@ -687,7 +700,7 @@ TEST_CASE( "check_and_recover_morale_preserves_temporary_morale", "[player_moral
 {
     clear_avatar();
     avatar &dummy = get_avatar();
-    player_morale &m = *dummy.morale;
+    player_morale &m = *dummy.mind().morale;
 
     SECTION( "temporary morale survives when permanent point is inconsistent" ) {
         // Add temporary morale
@@ -740,7 +753,7 @@ TEST_CASE( "morale_mutation_state_after_load_like_sequence", "[player_morale]" )
 {
     clear_avatar();
     avatar &dummy = get_avatar();
-    player_morale &m = *dummy.morale;
+    player_morale &m = *dummy.mind().morale;
 
     SECTION( "constrained penalty without mutation activation" ) {
         dummy.toggle_trait( trait_FLOWERS );
@@ -749,14 +762,14 @@ TEST_CASE( "morale_mutation_state_after_load_like_sequence", "[player_morale]" )
         // First verify correct behavior when properly set up
         const item hat( itype_tinfoil_hat, calendar::turn_zero );
         m.on_mutation_gain( trait_FLOWERS );
-        m.on_item_wear( hat );
+        m.on_item_wear( dummy, hat );
         REQUIRE( m.has( morale_perm_constrained ) == -10 );
 
         // Now simulate what save-load does: clear morale and rebuild
         // WITHOUT activating mutations (the bug)
         dummy.clear_morale();
         // Only replay item wear (as savegame_json.cpp:918 does)
-        m.on_item_wear( hat );
+        m.on_item_wear( dummy, hat );
         // Without mutation activation, constrained penalty is wrong
         CHECK( m.has( morale_perm_constrained ) == 0 );
 
@@ -773,7 +786,7 @@ TEST_CASE( "morale_mutation_state_after_load_like_sequence", "[player_morale]" )
         dummy.wear_item( item( itype_tinfoil_hat ) );
 
         // Activate mutations in morale (simulates the fix in savegame_json)
-        for( const trait_id &mut : dummy.get_functioning_mutations() ) {
+        for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( dummy ) ) {
             m.on_mutation_gain( mut );
         }
 

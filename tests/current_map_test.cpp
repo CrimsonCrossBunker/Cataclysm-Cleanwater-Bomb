@@ -5,10 +5,11 @@
 #include <utility>
 
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "current_map.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/map/current_map.h"
 #include "game.h"
-#include "map.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
 
 static_assert( !std::is_copy_constructible_v<current_map> );
 static_assert( !std::is_move_constructible_v<current_map> );
@@ -19,12 +20,12 @@ TEST_CASE( "unbound_map_context_is_only_selected_inside_its_override", "[current
 {
     map temporary;
     current_map context;
-    CHECK_THROWS_AS( context.get_map(), std::logic_error );
+    CHECK_THROWS_AS( context.get(), std::logic_error );
     {
         swap_map selection( context, temporary );
-        CHECK( &context.get_map() == &temporary );
+        CHECK( &context.get() == &temporary );
     }
-    CHECK_THROWS_AS( context.get_map(), std::logic_error );
+    CHECK_THROWS_AS( context.get(), std::logic_error );
 }
 
 TEST_CASE( "independent_map_contexts_restore_nested_scopes_on_exception", "[current_map]" )
@@ -38,22 +39,22 @@ TEST_CASE( "independent_map_contexts_restore_nested_scopes_on_exception", "[curr
     map *active = &get_map();
     {
         swap_map first_scope( first, outer );
-        CHECK( &first.get_map() == &outer );
-        CHECK( &second.get_map() == &second_base );
+        CHECK( &first.get() == &outer );
+        CHECK( &second.get() == &second_base );
         CHECK_THROWS_AS( [&]() {
             swap_map second_scope( second, inner );
             swap_map nested( first, inner );
-            CHECK( &first.get_map() == &inner );
-            CHECK( &second.get_map() == &inner );
+            CHECK( &first.get() == &inner );
+            CHECK( &second.get() == &inner );
             throw std::runtime_error( "cancel operation" );
         }
         (), std::runtime_error );
-        CHECK( &first.get_map() == &outer );
-        CHECK( &second.get_map() == &second_base );
+        CHECK( &first.get() == &outer );
+        CHECK( &second.get() == &second_base );
         CHECK( &get_map() == active );
     }
-    CHECK( &first.get_map() == &first_base );
-    CHECK( &second.get_map() == &second_base );
+    CHECK( &first.get() == &first_base );
+    CHECK( &second.get() == &second_base );
 }
 
 TEST_CASE( "cancelling_an_older_map_override_preserves_the_current_selection", "[current_map]" )
@@ -67,16 +68,16 @@ TEST_CASE( "cancelling_an_older_map_override_preserves_the_current_selection", "
     auto middle = std::make_unique<swap_map>( context, second );
     auto inner = std::make_unique<swap_map>( context, third );
     middle.reset();
-    CHECK( &context.get_map() == &third );
+    CHECK( &context.get() == &third );
     outer.reset();
-    CHECK( &context.get_map() == &third );
+    CHECK( &context.get() == &third );
     inner.reset();
-    CHECK( &context.get_map() == &base );
+    CHECK( &context.get() == &base );
     {
         swap_map again( context, second );
-        CHECK( &context.get_map() == &second );
+        CHECK( &context.get() == &second );
     }
-    CHECK( &context.get_map() == &base );
+    CHECK( &context.get() == &base );
 }
 
 TEST_CASE( "late_map_scope_cannot_restore_into_a_replacement_owner", "[current_map]" )
@@ -93,12 +94,13 @@ TEST_CASE( "late_map_scope_cannot_restore_into_a_replacement_owner", "[current_m
     owner.emplace( second );
     scope.reset();
     inner.reset();
-    CHECK( &owner->get_map() == &second );
+    CHECK( &owner->get() == &second );
 }
 
 TEST_CASE( "legacy_map_scope_restores_its_captured_owner_without_active_game", "[current_map]" )
 {
     map temporary;
+    temporary.bind_world( &g->runtime() );
     map *original = &get_map();
     auto scope = std::make_unique<swap_map>( temporary );
     REQUIRE( &get_map() == &temporary );
@@ -124,7 +126,7 @@ TEST_CASE( "explicit_map_scopes_do_not_require_an_active_game", "[current_map]" 
     CHECK_THROWS_AS( swap_map( temporary ), std::logic_error );
     {
         swap_map scope( context, temporary );
-        CHECK( &context.get_map() == &temporary );
+        CHECK( &context.get() == &temporary );
     }
-    CHECK( &context.get_map() == &base );
+    CHECK( &context.get() == &base );
 }

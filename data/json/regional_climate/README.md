@@ -15,10 +15,10 @@ The original 142 records retain their IDs and values. The additions are:
 
 | File | Added stations | Official source and period |
 | --- | ---: | --- |
-| `us_stations_additional.json` | 302 | NOAA NCEI monthly normals, 1991–2020 |
-| `canada_stations_additional.json` | 289 | ECCC Canadian composite-station normals, 1991–2020 |
-| `mexico_stations_additional.json` | 17 | CONAGUA/SMN station normals, 1991–2020 |
-| `wmo_stations_additional.json` | 3 | Mexican WMO station normals, 1991–2020 |
+| `us_stations_additional.data.lua` | 302 | NOAA NCEI monthly normals, 1991–2020 |
+| `canada_stations_additional.data.lua` | 289 | ECCC Canadian composite-station normals, 1991–2020 |
+| `mexico_stations_additional.data.lua` | 17 | CONAGUA/SMN station normals, 1991–2020 |
+| `wmo_stations_additional.data.lua` | 3 | Mexican WMO station normals, 1991–2020 |
 
 The U.S. selection prioritizes the Cascades' coast/interior contrast, including
 Yakima, Ellensburg, Wenatchee, Pasco, Walla Walla and the Oregon interior.

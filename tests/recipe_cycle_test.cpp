@@ -6,10 +6,10 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "recipe.h"
-#include "recipe_dictionary.h"
-#include "requirements.h"
-#include "type_id.h"
+#include "domains/crafting/recipe.h"
+#include "domains/crafting/recipe_dictionary.h"
+#include "domains/crafting/requirements.h"
+#include "domains/systems/type_id.h"
 
 // Detect net-positive craft/uncraft exploits.
 //

@@ -8,43 +8,53 @@
 #include <utility>
 #include <vector>
 
-#include "activity_actor_definitions.h"
+#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "construction.h"
-#include "coordinates.h"
-#include "enums.h"
-#include "flag.h"
-#include "handle_liquid.h"
-#include "inventory.h"
+#include "domains/character/character.h"
+#include "domains/crafting/construction.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
+#include "domains/items/flag.h"
+#include "game.h"
+#include "domains/items/handle_liquid.h"
+#include "domains/items/inventory.h"
 #include "item.h"
-#include "item_group.h"
-#include "item_location.h"
-#include "itype.h"
-#include "iuse.h"
-#include "iuse_actor.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/items/item_group.h"
+#include "domains/items/item_location.h"
+#include "domains/items/itype.h"
+#include "domains/iuse/iuse.h"
+#include "domains/iuse/iuse_actor.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "mapdata.h"
-#include "monster.h"
+#include "domains/map/mapdata.h"
+#include "domains/creatures/monster.h"
 #include "monster_helpers.h"
 #include "options_helpers.h"
-#include "pimpl.h"
-#include "player_activity.h"
+#include "domains/character/pimpl.h"
+#include "activities/player_activity.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "point.h"
-#include "proficiency.h"
-#include "ret_val.h"
-#include "safecracking.h"
-#include "type_id.h"
-#include "units.h"
-#include "value_ptr.h"
-#include "vehicle.h"
-#include "weather_type.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/character/proficiency.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/safecracking.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/systems/value_ptr.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/worldgen/weather_type.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const activity_id ACT_AIM( "ACT_AIM" );
 static const activity_id ACT_BOLTCUTTING( "ACT_BOLTCUTTING" );
@@ -79,6 +89,9 @@ static const furn_str_id furn_test_f_oxytorch1( "test_f_oxytorch1" );
 static const furn_str_id furn_test_f_oxytorch2( "test_f_oxytorch2" );
 static const furn_str_id furn_test_f_oxytorch3( "test_f_oxytorch3" );
 static const furn_str_id furn_test_f_prying1( "test_f_prying1" );
+
+static const ter_str_id ter_t_trunk( "t_trunk" );
+static const ter_str_id ter_t_underbrush( "t_underbrush" );
 
 static const item_group_id Item_spawn_data_test_edevices_compat( "test_edevices_compat" );
 static const item_group_id Item_spawn_data_test_edevices_incompat( "test_edevices_incompat" );
@@ -135,8 +148,6 @@ static const skill_id skill_computer( "computer" );
 static const skill_id skill_traps( "traps" );
 
 static const ter_str_id ter_t_dirt( "t_dirt" );
-static const ter_str_id ter_t_trunk( "t_trunk" );
-static const ter_str_id ter_t_underbrush( "t_underbrush" );
 static const ter_str_id ter_t_wall( "t_wall" );
 static const ter_str_id ter_test_t_boltcut1( "test_t_boltcut1" );
 static const ter_str_id ter_test_t_boltcut2( "test_t_boltcut2" );
@@ -154,35 +165,21 @@ static const vpart_id vpart_frame( "frame" );
 
 static const vproto_id vehicle_prototype_none( "none" );
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 struct bionic;
 
 TEST_CASE( "clear_character_discards_activity_execution_state", "[activity][character]" )
 {
     avatar &who = get_avatar();
-    who.activity = player_activity( ACT_WAIT, 100 );
-    who.activity.set_execution( GENERATE( activity_execution::authoritative,
-                                          activity_execution::presentation ) );
-    who.activity.values.push_back( 17 );
+    who.mind().activity = player_activity( ACT_WAIT, 100 );
+    who.mind().activity.set_execution( GENERATE( activity_execution::authoritative,
+                                                 activity_execution::presentation ) );
+    who.mind().activity.values.push_back( 17 );
 
     clear_character( who );
 
-    CHECK_FALSE( who.activity );
-    CHECK( who.activity.execution() == activity_execution::local );
-    CHECK( who.activity.values.empty() );
+    CHECK_FALSE( who.mind().activity );
+    CHECK( who.mind().activity.execution() == activity_execution::local );
+    CHECK( who.mind().activity.values.empty() );
 }
 
 TEST_CASE( "safecracking", "[activity][safecracking]" )
@@ -270,14 +267,14 @@ TEST_CASE( "safecracking", "[activity][safecracking]" )
 
         const safe_interaction target{ safe_action::crack, dummy.pos_abs(),
                                        here.get_abs( safe ), furn_f_safe_l };
-        dummy.activity = player_activity( safecracking_activity_actor( target, dummy.getID() ) );
-        dummy.activity.start_or_resume( dummy, false );
+        dummy.mind().activity = player_activity( safecracking_activity_actor( target, dummy.getID() ) );
+        dummy.mind().activity.start_or_resume( dummy, false );
 
         GIVEN( "player without the required tools" ) {
             here.furn_set( safe, furn_f_safe_l );
             REQUIRE( !dummy.cache_has_item_with( flag_SAFECRACK ) );
             REQUIRE( !dummy.has_flag( json_flag_SAFECRACK_NO_TOOL ) );
-            REQUIRE( dummy.activity.id() == ACT_CRACKING );
+            REQUIRE( dummy.mind().activity.id() == ACT_CRACKING );
             REQUIRE( here.furn( safe ) == furn_f_safe_l );
 
             WHEN( "player tries safecracking" ) {
@@ -293,7 +290,7 @@ TEST_CASE( "safecracking", "[activity][safecracking]" )
             here.furn_set( safe, furn_f_safe_l );
             REQUIRE( dummy.cache_has_item_with( flag_SAFECRACK ) );
             REQUIRE( !dummy.has_flag( json_flag_SAFECRACK_NO_TOOL ) );
-            REQUIRE( dummy.activity.id() == ACT_CRACKING );
+            REQUIRE( dummy.mind().activity.id() == ACT_CRACKING );
             REQUIRE( here.furn( safe ) == furn_f_safe_l );
 
             WHEN( "player completes the safecracking activity" ) {
@@ -305,7 +302,7 @@ TEST_CASE( "safecracking", "[activity][safecracking]" )
         }
 
         GIVEN( "player has a stethoscope" ) {
-            dummy.clear_worn();
+            ccb::domains::character::clear_worn( dummy );
             dummy.remove_weapon();
             dummy.add_bionic( bio_power_storage );
             dummy.set_power_level( dummy.get_max_power_level() );
@@ -315,7 +312,7 @@ TEST_CASE( "safecracking", "[activity][safecracking]" )
             here.furn_set( safe, furn_f_safe_l );
             REQUIRE( !dummy.cache_has_item_with( flag_SAFECRACK ) );
             REQUIRE( dummy.has_flag( json_flag_SAFECRACK_NO_TOOL ) );
-            REQUIRE( dummy.activity.id() == ACT_CRACKING );
+            REQUIRE( dummy.mind().activity.id() == ACT_CRACKING );
             REQUIRE( here.furn( safe ) == furn_f_safe_l );
 
             WHEN( "player completes the safecracking activity" ) {
@@ -327,22 +324,22 @@ TEST_CASE( "safecracking", "[activity][safecracking]" )
         }
 
         GIVEN( "player has a stethoscope" ) {
-            dummy.clear_bionics();
+            ccb::domains::character::clear_bionics( dummy );
             dummy.i_add( item( itype_stethoscope ) );
             here.furn_set( safe, furn_f_safe_l );
             REQUIRE( dummy.cache_has_item_with( flag_SAFECRACK ) );
             REQUIRE( !dummy.has_flag( json_flag_SAFECRACK_NO_TOOL ) );
-            REQUIRE( dummy.activity.id() == ACT_CRACKING );
+            REQUIRE( dummy.mind().activity.id() == ACT_CRACKING );
             REQUIRE( here.furn( safe ) == furn_f_safe_l );
 
             WHEN( "player is safecracking" ) {
                 dummy.mod_moves( dummy.get_speed() );
                 for( int i = 0; i < 100; ++i ) {
-                    dummy.activity.do_turn( dummy );
+                    dummy.mind().activity.do_turn( dummy );
                 }
 
                 THEN( "player loses their stethoscope" ) {
-                    dummy.clear_worn();
+                    ccb::domains::character::clear_worn( dummy );
                     dummy.remove_weapon();
                     REQUIRE( !dummy.cache_has_item_with( flag_SAFECRACK ) );
 
@@ -359,7 +356,7 @@ TEST_CASE( "safecracking", "[activity][safecracking]" )
         map &here = get_map();
 
         auto get_safecracking_time = [&dummy]() -> time_duration {
-            const std::vector<display_proficiency> profs = dummy.display_proficiencies();
+            const std::vector<display_proficiency> profs = ccb::domains::character::display_proficiencies( dummy );
             const auto iter = std::find_if( profs.begin(), profs.end(),
             []( const display_proficiency & p ) -> bool {
                 return p.id == proficiency_prof_safecracking;
@@ -379,19 +376,19 @@ TEST_CASE( "safecracking", "[activity][safecracking]" )
 
         const safe_interaction target{ safe_action::crack, dummy.pos_abs(),
                                        here.get_abs( safe ), furn_f_safe_l };
-        dummy.activity = player_activity( safecracking_activity_actor( target, dummy.getID() ) );
-        dummy.activity.start_or_resume( dummy, false );
+        dummy.mind().activity = player_activity( safecracking_activity_actor( target, dummy.getID() ) );
+        dummy.mind().activity.start_or_resume( dummy, false );
 
         GIVEN( "player cracks one safe" ) {
             dummy.i_add( item( itype_stethoscope ) );
             here.furn_set( safe, furn_f_safe_l );
             REQUIRE( dummy.cache_has_item_with( flag_SAFECRACK ) );
-            REQUIRE( dummy.activity.id() == ACT_CRACKING );
+            REQUIRE( dummy.mind().activity.id() == ACT_CRACKING );
             REQUIRE( here.furn( safe ) == furn_f_safe_l );
 
             REQUIRE( !dummy.has_proficiency( proficiency_prof_safecracking ) );
 
-            dummy.set_focus( 100 );
+            ccb::domains::character::set_focus( dummy,  100 );
             REQUIRE( dummy.get_focus() == 100 );
 
             const time_duration time_before = get_safecracking_time();
@@ -440,11 +437,11 @@ TEST_CASE( "shearing", "[activity][shearing][animals]" )
             monster &mon = test_monster( true );
 
             REQUIRE( dummy.max_quality( qual_SHEAR ) <= 0 );
-            dummy.activity = player_activity( shearing_activity_actor( mon.pos_bub(), false ) );
-            dummy.activity.start_or_resume( dummy, false );
+            dummy.mind().activity = player_activity( shearing_activity_actor( mon.pos_bub(), false ) );
+            dummy.mind().activity.start_or_resume( dummy, false );
 
             THEN( "shearing can't start" ) {
-                CHECK( dummy.activity.id() == ACT_NULL );
+                CHECK( dummy.mind().activity.id() == ACT_NULL );
             }
         }
 
@@ -456,12 +453,12 @@ TEST_CASE( "shearing", "[activity][shearing][animals]" )
             dummy.i_add( item( itype_test_shears ) );
             REQUIRE( dummy.max_quality( qual_SHEAR ) == 1 );
 
-            dummy.activity = player_activity( shearing_activity_actor( mon.pos_bub(), false ) );
-            dummy.activity.start_or_resume( dummy, false );
-            REQUIRE( dummy.activity.id() == ACT_SHEARING );
+            dummy.mind().activity = player_activity( shearing_activity_actor( mon.pos_bub(), false ) );
+            dummy.mind().activity.start_or_resume( dummy, false );
+            REQUIRE( dummy.mind().activity.id() == ACT_SHEARING );
 
             THEN( "shearing time is 30 minutes" ) {
-                CHECK( dummy.activity.moves_total == to_moves<int>( 30_minutes ) );
+                CHECK( dummy.mind().activity.moves_total == to_moves<int>( 30_minutes ) );
             }
         }
 
@@ -484,12 +481,12 @@ TEST_CASE( "shearing", "[activity][shearing][animals]" )
             dummy.i_add( elec_shears );
             REQUIRE( dummy.max_quality( qual_SHEAR ) == 3 );
 
-            dummy.activity = player_activity( shearing_activity_actor( mon.pos_bub(), false ) );
-            dummy.activity.start_or_resume( dummy, false );
-            REQUIRE( dummy.activity.id() == ACT_SHEARING );
+            dummy.mind().activity = player_activity( shearing_activity_actor( mon.pos_bub(), false ) );
+            dummy.mind().activity.start_or_resume( dummy, false );
+            REQUIRE( dummy.mind().activity.id() == ACT_SHEARING );
 
             THEN( "shearing time is 10 minutes" ) {
-                CHECK( dummy.activity.moves_total == to_moves<int>( 10_minutes ) );
+                CHECK( dummy.mind().activity.moves_total == to_moves<int>( 10_minutes ) );
             }
         }
 
@@ -501,11 +498,11 @@ TEST_CASE( "shearing", "[activity][shearing][animals]" )
             dummy.i_add( item( itype_test_shears ) );
             REQUIRE( dummy.max_quality( qual_SHEAR ) == 1 );
 
-            dummy.activity = player_activity( shearing_activity_actor( mon.pos_bub(), false ) );
-            dummy.activity.start_or_resume( dummy, false );
+            dummy.mind().activity = player_activity( shearing_activity_actor( mon.pos_bub(), false ) );
+            dummy.mind().activity.start_or_resume( dummy, false );
 
             THEN( "shearing can't start" ) {
-                CHECK( dummy.activity.id() == ACT_NULL );
+                CHECK( dummy.mind().activity.id() == ACT_NULL );
             }
         }
     }
@@ -532,18 +529,18 @@ TEST_CASE( "shearing", "[activity][shearing][animals]" )
             dummy.i_add( elec_shears );
             REQUIRE( dummy.max_quality( qual_SHEAR ) == 3 );
 
-            dummy.activity = player_activity( shearing_activity_actor( mon.pos_bub(), false ) );
-            dummy.activity.start_or_resume( dummy, false );
-            REQUIRE( dummy.activity.id() == ACT_SHEARING );
+            dummy.mind().activity = player_activity( shearing_activity_actor( mon.pos_bub(), false ) );
+            dummy.mind().activity.start_or_resume( dummy, false );
+            REQUIRE( dummy.mind().activity.id() == ACT_SHEARING );
 
             dummy.mod_moves( dummy.get_speed() );
             for( int i = 0; i < 100; ++i ) {
-                dummy.activity.do_turn( dummy );
+                dummy.mind().activity.do_turn( dummy );
             }
 
             WHEN( "tool runs out of charges mid activity" ) {
                 for( int i = 0; i < 10000; ++i ) {
-                    dummy.process_items( &here );
+                    ccb::domains::character::process_items( dummy,  &here );
                 }
 
                 CHECK( dummy.get_wielded_item()->ammo_remaining( ) == 0 );
@@ -552,10 +549,10 @@ TEST_CASE( "shearing", "[activity][shearing][animals]" )
                 CHECK( dummy.max_quality( qual_SHEAR ) <= 0 );
 
                 THEN( "activity stops without completing" ) {
-                    CHECK( dummy.activity.id() == ACT_SHEARING );
-                    CHECK( dummy.activity.moves_left > 0 );
-                    dummy.activity.do_turn( dummy );
-                    CHECK( dummy.activity.id() == ACT_NULL );
+                    CHECK( dummy.mind().activity.id() == ACT_SHEARING );
+                    CHECK( dummy.mind().activity.moves_left > 0 );
+                    dummy.mind().activity.do_turn( dummy );
+                    CHECK( dummy.mind().activity.id() == ACT_NULL );
                 }
             }
         }
@@ -572,9 +569,9 @@ TEST_CASE( "shearing", "[activity][shearing][animals]" )
             dummy.i_add( item( itype_test_shears ) );
             REQUIRE( dummy.max_quality( qual_SHEAR ) == 1 );
 
-            dummy.activity = player_activity( shearing_activity_actor( mon.pos_bub(), false ) );
-            dummy.activity.start_or_resume( dummy, false );
-            REQUIRE( dummy.activity.id() == ACT_SHEARING );
+            dummy.mind().activity = player_activity( shearing_activity_actor( mon.pos_bub(), false ) );
+            dummy.mind().activity.start_or_resume( dummy, false );
+            REQUIRE( dummy.mind().activity.id() == ACT_SHEARING );
 
             const itype_id test_amount = itype_test_rock;
             const itype_id test_random = itype_test_2x4;
@@ -583,7 +580,7 @@ TEST_CASE( "shearing", "[activity][shearing][animals]" )
 
             process_activity( dummy );
             WHEN( "shearing finishes" ) {
-                CHECK( dummy.activity.id() == ACT_NULL );
+                CHECK( dummy.mind().activity.id() == ACT_NULL );
                 THEN( "player receives the items" ) {
                     const map_stack items = get_map().i_at( dummy.pos_bub() );
                     int count_amount = 0;
@@ -624,13 +621,13 @@ TEST_CASE( "shearing", "[activity][shearing][animals]" )
             dummy.i_add( item( itype_test_shears ) );
             REQUIRE( dummy.max_quality( qual_SHEAR ) == 1 );
 
-            dummy.activity = player_activity( shearing_activity_actor( mon.pos_bub(), false ) );
-            dummy.activity.start_or_resume( dummy, false );
-            REQUIRE( dummy.activity.id() == ACT_SHEARING );
+            dummy.mind().activity = player_activity( shearing_activity_actor( mon.pos_bub(), false ) );
+            dummy.mind().activity.start_or_resume( dummy, false );
+            REQUIRE( dummy.mind().activity.id() == ACT_SHEARING );
 
             process_activity( dummy );
             WHEN( "player is done shearing" ) {
-                REQUIRE( dummy.activity.id() == ACT_NULL );
+                REQUIRE( dummy.mind().activity.id() == ACT_NULL );
                 THEN( "monster is tied" ) {
                     CHECK( mon.has_effect( effect_tied ) );
                 }
@@ -645,13 +642,13 @@ TEST_CASE( "shearing", "[activity][shearing][animals]" )
             dummy.i_add( item( itype_test_shears ) );
             REQUIRE( dummy.max_quality( qual_SHEAR ) == 1 );
 
-            dummy.activity = player_activity( shearing_activity_actor( mon.pos_bub(), true ) );
-            dummy.activity.start_or_resume( dummy, false );
-            REQUIRE( dummy.activity.id() == ACT_SHEARING );
+            dummy.mind().activity = player_activity( shearing_activity_actor( mon.pos_bub(), true ) );
+            dummy.mind().activity.start_or_resume( dummy, false );
+            REQUIRE( dummy.mind().activity.id() == ACT_SHEARING );
 
             process_activity( dummy );
             WHEN( "player is done shearing" ) {
-                REQUIRE( dummy.activity.id() == ACT_NULL );
+                REQUIRE( dummy.mind().activity.id() == ACT_NULL );
                 THEN( "monster is untied" ) {
                     CHECK_FALSE( mon.has_effect( effect_tied ) );
                 }
@@ -738,7 +735,7 @@ TEST_CASE( "boltcut", "[activity][boltcut]" )
             setup_activity( boltcutter );
 
             THEN( "boltcutting activity can't start" ) {
-                CHECK( dummy.activity.id() == ACT_NULL );
+                CHECK( dummy.mind().activity.id() == ACT_NULL );
             }
         }
 
@@ -753,7 +750,7 @@ TEST_CASE( "boltcut", "[activity][boltcut]" )
             setup_activity( boltcutter );
 
             THEN( "boltcutting activity can't start" ) {
-                CHECK( dummy.activity.id() == ACT_NULL );
+                CHECK( dummy.mind().activity.id() == ACT_NULL );
             }
         }
 
@@ -768,7 +765,7 @@ TEST_CASE( "boltcut", "[activity][boltcut]" )
             setup_activity( boltcutter );
 
             THEN( "boltcutting activity can start" ) {
-                CHECK( dummy.activity.id() == ACT_BOLTCUTTING );
+                CHECK( dummy.mind().activity.id() == ACT_BOLTCUTTING );
             }
         }
 
@@ -783,7 +780,7 @@ TEST_CASE( "boltcut", "[activity][boltcut]" )
             setup_activity( boltcutter );
 
             THEN( "boltcutting activity can start" ) {
-                CHECK( dummy.activity.id() == ACT_BOLTCUTTING );
+                CHECK( dummy.mind().activity.id() == ACT_BOLTCUTTING );
             }
         }
 
@@ -796,12 +793,12 @@ TEST_CASE( "boltcut", "[activity][boltcut]" )
 
             item_location boltcutter = setup_dummy();
             setup_activity( boltcutter );
-            REQUIRE( dummy.activity.id() == ACT_BOLTCUTTING );
+            REQUIRE( dummy.mind().activity.id() == ACT_BOLTCUTTING );
 
             WHEN( "terrain has a duration of 10 seconds" ) {
                 REQUIRE( ter_test_t_boltcut1->boltcut->duration() == 10_seconds );
                 THEN( "moves_left is equal to 10 seconds" ) {
-                    CHECK( dummy.activity.moves_left == to_moves<int>( 10_seconds ) );
+                    CHECK( dummy.mind().activity.moves_left == to_moves<int>( 10_seconds ) );
                 }
             }
         }
@@ -815,12 +812,12 @@ TEST_CASE( "boltcut", "[activity][boltcut]" )
 
             item_location boltcutter = setup_dummy();
             setup_activity( boltcutter );
-            REQUIRE( dummy.activity.id() == ACT_BOLTCUTTING );
+            REQUIRE( dummy.mind().activity.id() == ACT_BOLTCUTTING );
 
             WHEN( "furniture has a duration of 5 seconds" ) {
                 REQUIRE( furn_test_f_boltcut1->boltcut->duration() == 5_seconds );
                 THEN( "moves_left is equal to 5 seconds" ) {
-                    CHECK( dummy.activity.moves_left == to_moves<int>( 5_seconds ) );
+                    CHECK( dummy.mind().activity.moves_left == to_moves<int>( 5_seconds ) );
                 }
             }
         }
@@ -846,11 +843,11 @@ TEST_CASE( "boltcut", "[activity][boltcut]" )
             item_location boltcutter_elec = dummy.get_wielded_item();
 
             setup_activity( boltcutter_elec );
-            REQUIRE( dummy.activity.id() == ACT_BOLTCUTTING );
+            REQUIRE( dummy.mind().activity.id() == ACT_BOLTCUTTING );
             process_activity( dummy );
 
             WHEN( "player runs out of charges" ) {
-                REQUIRE( dummy.activity.id() == ACT_NULL );
+                REQUIRE( dummy.mind().activity.id() == ACT_NULL );
 
                 THEN( "player recharges with fuel" ) {
                     boltcutter_elec->ammo_set( battery.ammo_default() );
@@ -858,9 +855,9 @@ TEST_CASE( "boltcut", "[activity][boltcut]" )
                     AND_THEN( "player can resume the activity" ) {
                         setup_activity( boltcutter_elec );
                         dummy.mod_moves( dummy.get_speed() );
-                        dummy.activity.do_turn( dummy );
-                        CHECK( dummy.activity.id() == ACT_BOLTCUTTING );
-                        CHECK( dummy.activity.moves_left < to_moves<int>( furn_test_f_boltcut3->boltcut->duration() ) );
+                        dummy.mind().activity.do_turn( dummy );
+                        CHECK( dummy.mind().activity.id() == ACT_BOLTCUTTING );
+                        CHECK( dummy.mind().activity.moves_left < to_moves<int>( furn_test_f_boltcut3->boltcut->duration() ) );
                     }
                 }
             }
@@ -878,9 +875,9 @@ TEST_CASE( "boltcut", "[activity][boltcut]" )
             item_location boltcutter = setup_dummy();
             setup_activity( boltcutter );
 
-            REQUIRE( dummy.activity.id() == ACT_BOLTCUTTING );
+            REQUIRE( dummy.mind().activity.id() == ACT_BOLTCUTTING );
             process_activity( dummy );
-            REQUIRE( dummy.activity.id() == ACT_NULL );
+            REQUIRE( dummy.mind().activity.id() == ACT_NULL );
 
             THEN( "terrain gets converted to new terrain type" ) {
                 CHECK( mp.ter( tripoint_bub_ms::zero ) == ter_t_dirt );
@@ -897,9 +894,9 @@ TEST_CASE( "boltcut", "[activity][boltcut]" )
             item_location boltcutter = setup_dummy();
             setup_activity( boltcutter );
 
-            REQUIRE( dummy.activity.id() == ACT_BOLTCUTTING );
+            REQUIRE( dummy.mind().activity.id() == ACT_BOLTCUTTING );
             process_activity( dummy );
-            REQUIRE( dummy.activity.id() == ACT_NULL );
+            REQUIRE( dummy.mind().activity.id() == ACT_NULL );
 
             THEN( "furniture gets converted to new furniture type" ) {
                 CHECK( mp.furn( tripoint_bub_ms::zero ) == furn_str_id::NULL_ID() );
@@ -916,9 +913,9 @@ TEST_CASE( "boltcut", "[activity][boltcut]" )
             item_location boltcutter = setup_dummy();
             setup_activity( boltcutter );
 
-            REQUIRE( dummy.activity.id() == ACT_BOLTCUTTING );
+            REQUIRE( dummy.mind().activity.id() == ACT_BOLTCUTTING );
             process_activity( dummy );
-            REQUIRE( dummy.activity.id() == ACT_NULL );
+            REQUIRE( dummy.mind().activity.id() == ACT_NULL );
 
             THEN( "furniture gets converted to new furniture type" ) {
                 CHECK( mp.furn( tripoint_bub_ms::zero ) == furn_test_f_boltcut1 );
@@ -937,15 +934,15 @@ TEST_CASE( "boltcut", "[activity][boltcut]" )
 
             REQUIRE( ter_test_t_boltcut2->boltcut->byproducts().size() == 2 );
 
-            REQUIRE( dummy.activity.id() == ACT_BOLTCUTTING );
+            REQUIRE( dummy.mind().activity.id() == ACT_BOLTCUTTING );
             process_activity( dummy );
-            REQUIRE( dummy.activity.id() == ACT_NULL );
+            REQUIRE( dummy.mind().activity.id() == ACT_NULL );
 
             const itype_id test_amount = itype_test_rock;
             const itype_id test_random = itype_test_2x4;
 
             WHEN( "boltcut acitivy finishes" ) {
-                CHECK( dummy.activity.id() == ACT_NULL );
+                CHECK( dummy.mind().activity.id() == ACT_NULL );
 
                 THEN( "player receives the items" ) {
                     const map_stack items = get_map().i_at( tripoint_bub_ms::zero );
@@ -1002,7 +999,7 @@ TEST_CASE( "hacksaw", "[activity][hacksaw]" )
             setup_activity( hacksaw );
 
             THEN( "hacksaw activity can't start" ) {
-                CHECK( dummy.activity.id() == ACT_NULL );
+                CHECK( dummy.mind().activity.id() == ACT_NULL );
             }
         }
 
@@ -1017,7 +1014,7 @@ TEST_CASE( "hacksaw", "[activity][hacksaw]" )
             setup_activity( hacksaw );
 
             THEN( "hacksaw activity can't start" ) {
-                CHECK( dummy.activity.id() == ACT_NULL );
+                CHECK( dummy.mind().activity.id() == ACT_NULL );
             }
         }
 
@@ -1032,7 +1029,7 @@ TEST_CASE( "hacksaw", "[activity][hacksaw]" )
             setup_activity( hacksaw );
 
             THEN( "hacksaw activity can start" ) {
-                CHECK( dummy.activity.id() == ACT_HACKSAW );
+                CHECK( dummy.mind().activity.id() == ACT_HACKSAW );
             }
         }
 
@@ -1047,7 +1044,7 @@ TEST_CASE( "hacksaw", "[activity][hacksaw]" )
             setup_activity( hacksaw );
 
             THEN( "hacksaw activity can start" ) {
-                CHECK( dummy.activity.id() == ACT_HACKSAW );
+                CHECK( dummy.mind().activity.id() == ACT_HACKSAW );
             }
         }
 
@@ -1060,12 +1057,12 @@ TEST_CASE( "hacksaw", "[activity][hacksaw]" )
 
             item_location hacksaw = setup_dummy();
             setup_activity( hacksaw );
-            REQUIRE( dummy.activity.id() == ACT_HACKSAW );
+            REQUIRE( dummy.mind().activity.id() == ACT_HACKSAW );
 
             WHEN( "terrain has a duration of 10 minutes" ) {
                 REQUIRE( ter_test_t_hacksaw1->hacksaw->duration() == 10_minutes );
                 THEN( "moves_left is equal to 10 minutes" ) {
-                    CHECK( dummy.activity.moves_left == to_moves<int>( 10_minutes ) );
+                    CHECK( dummy.mind().activity.moves_left == to_moves<int>( 10_minutes ) );
                 }
             }
         }
@@ -1079,12 +1076,12 @@ TEST_CASE( "hacksaw", "[activity][hacksaw]" )
 
             item_location hacksaw = setup_dummy();
             setup_activity( hacksaw );
-            REQUIRE( dummy.activity.id() == ACT_HACKSAW );
+            REQUIRE( dummy.mind().activity.id() == ACT_HACKSAW );
 
             WHEN( "furniture has a duration of 5 minutes" ) {
                 REQUIRE( furn_test_f_hacksaw1->hacksaw->duration() == 5_minutes );
                 THEN( "moves_left is equal to 5 minutes" ) {
-                    CHECK( dummy.activity.moves_left == to_moves<int>( 5_minutes ) );
+                    CHECK( dummy.mind().activity.moves_left == to_moves<int>( 5_minutes ) );
                 }
             }
         }
@@ -1111,11 +1108,11 @@ TEST_CASE( "hacksaw", "[activity][hacksaw]" )
             item_location hacksaw_elec = dummy.get_wielded_item();
 
             setup_activity( hacksaw_elec );
-            REQUIRE( dummy.activity.id() == ACT_HACKSAW );
+            REQUIRE( dummy.mind().activity.id() == ACT_HACKSAW );
             process_activity( dummy );
 
             WHEN( "player runs out of charges" ) {
-                REQUIRE( dummy.activity.id() == ACT_NULL );
+                REQUIRE( dummy.mind().activity.id() == ACT_NULL );
 
                 THEN( "player recharges with fuel" ) {
                     hacksaw_elec->ammo_set( battery.ammo_default() );
@@ -1123,9 +1120,9 @@ TEST_CASE( "hacksaw", "[activity][hacksaw]" )
                     AND_THEN( "player can resume the activity" ) {
                         setup_activity( hacksaw_elec );
                         dummy.mod_moves( dummy.get_speed() );
-                        dummy.activity.do_turn( dummy );
-                        CHECK( dummy.activity.id() == ACT_HACKSAW );
-                        CHECK( dummy.activity.moves_left < to_moves<int>( furn_test_f_hacksaw3->hacksaw->duration() ) );
+                        dummy.mind().activity.do_turn( dummy );
+                        CHECK( dummy.mind().activity.id() == ACT_HACKSAW );
+                        CHECK( dummy.mind().activity.moves_left < to_moves<int>( furn_test_f_hacksaw3->hacksaw->duration() ) );
                     }
                 }
             }
@@ -1143,9 +1140,9 @@ TEST_CASE( "hacksaw", "[activity][hacksaw]" )
             item_location hacksaw = setup_dummy();
             setup_activity( hacksaw );
 
-            REQUIRE( dummy.activity.id() == ACT_HACKSAW );
+            REQUIRE( dummy.mind().activity.id() == ACT_HACKSAW );
             process_activity( dummy );
-            REQUIRE( dummy.activity.id() == ACT_NULL );
+            REQUIRE( dummy.mind().activity.id() == ACT_NULL );
 
             THEN( "terrain gets converted to new terrain type" ) {
                 CHECK( mp.ter( tripoint_bub_ms::zero ) == ter_t_dirt );
@@ -1162,9 +1159,9 @@ TEST_CASE( "hacksaw", "[activity][hacksaw]" )
             item_location hacksaw = setup_dummy();
             setup_activity( hacksaw );
 
-            REQUIRE( dummy.activity.id() == ACT_HACKSAW );
+            REQUIRE( dummy.mind().activity.id() == ACT_HACKSAW );
             process_activity( dummy );
-            REQUIRE( dummy.activity.id() == ACT_NULL );
+            REQUIRE( dummy.mind().activity.id() == ACT_NULL );
 
             THEN( "furniture gets converted to new furniture type" ) {
                 CHECK( mp.furn( tripoint_bub_ms::zero ) == furn_str_id::NULL_ID() );
@@ -1181,9 +1178,9 @@ TEST_CASE( "hacksaw", "[activity][hacksaw]" )
             item_location hacksaw = setup_dummy();
             setup_activity( hacksaw );
 
-            REQUIRE( dummy.activity.id() == ACT_HACKSAW );
+            REQUIRE( dummy.mind().activity.id() == ACT_HACKSAW );
             process_activity( dummy );
-            REQUIRE( dummy.activity.id() == ACT_NULL );
+            REQUIRE( dummy.mind().activity.id() == ACT_NULL );
 
             THEN( "furniture gets converted to new furniture type" ) {
                 CHECK( mp.furn( tripoint_bub_ms::zero ) == furn_test_f_hacksaw1 );
@@ -1202,15 +1199,15 @@ TEST_CASE( "hacksaw", "[activity][hacksaw]" )
 
             REQUIRE( ter_test_t_hacksaw2->hacksaw->byproducts().size() == 2 );
 
-            REQUIRE( dummy.activity.id() == ACT_HACKSAW );
+            REQUIRE( dummy.mind().activity.id() == ACT_HACKSAW );
             process_activity( dummy );
-            REQUIRE( dummy.activity.id() == ACT_NULL );
+            REQUIRE( dummy.mind().activity.id() == ACT_NULL );
 
             const itype_id test_amount = itype_test_rock;
             const itype_id test_random = itype_test_2x4;
 
             WHEN( "hacksaw acitivy finishes" ) {
-                CHECK( dummy.activity.id() == ACT_NULL );
+                CHECK( dummy.mind().activity.id() == ACT_NULL );
 
                 THEN( "player receives the items" ) {
                     const map_stack items = get_map().i_at( tripoint_bub_ms::zero );
@@ -1268,7 +1265,7 @@ TEST_CASE( "oxytorch", "[activity][oxytorch]" )
             setup_activity( welding_torch );
 
             THEN( "oxytorch activity can't start" ) {
-                CHECK( dummy.activity.id() == ACT_NULL );
+                CHECK( dummy.mind().activity.id() == ACT_NULL );
             }
         }
 
@@ -1283,7 +1280,7 @@ TEST_CASE( "oxytorch", "[activity][oxytorch]" )
             setup_activity( welding_torch );
 
             THEN( "oxytorch activity can't start" ) {
-                CHECK( dummy.activity.id() == ACT_NULL );
+                CHECK( dummy.mind().activity.id() == ACT_NULL );
             }
         }
 
@@ -1298,7 +1295,7 @@ TEST_CASE( "oxytorch", "[activity][oxytorch]" )
             setup_activity( welding_torch );
 
             THEN( "oxytorch activity can start" ) {
-                CHECK( dummy.activity.id() == ACT_OXYTORCH );
+                CHECK( dummy.mind().activity.id() == ACT_OXYTORCH );
             }
         }
 
@@ -1313,7 +1310,7 @@ TEST_CASE( "oxytorch", "[activity][oxytorch]" )
             setup_activity( welding_torch );
 
             THEN( "oxytorch activity can start" ) {
-                CHECK( dummy.activity.id() == ACT_OXYTORCH );
+                CHECK( dummy.mind().activity.id() == ACT_OXYTORCH );
             }
         }
 
@@ -1326,12 +1323,12 @@ TEST_CASE( "oxytorch", "[activity][oxytorch]" )
 
             item_location welding_torch = setup_dummy();
             setup_activity( welding_torch );
-            REQUIRE( dummy.activity.id() == ACT_OXYTORCH );
+            REQUIRE( dummy.mind().activity.id() == ACT_OXYTORCH );
 
             WHEN( "terrain has a duration of 10 seconds" ) {
                 REQUIRE( ter_test_t_oxytorch1->oxytorch->duration() == 10_seconds );
                 THEN( "moves_left is equal to 10 seconds" ) {
-                    CHECK( dummy.activity.moves_left == to_moves<int>( 10_seconds ) );
+                    CHECK( dummy.mind().activity.moves_left == to_moves<int>( 10_seconds ) );
                 }
             }
         }
@@ -1345,12 +1342,12 @@ TEST_CASE( "oxytorch", "[activity][oxytorch]" )
 
             item_location welding_torch = setup_dummy();
             setup_activity( welding_torch );
-            REQUIRE( dummy.activity.id() == ACT_OXYTORCH );
+            REQUIRE( dummy.mind().activity.id() == ACT_OXYTORCH );
 
             WHEN( "furniture has a duration of 5 seconds" ) {
                 REQUIRE( furn_test_f_oxytorch1->oxytorch->duration() == 5_seconds );
                 THEN( "moves_left is equal to 5 seconds" ) {
-                    CHECK( dummy.activity.moves_left == to_moves<int>( 5_seconds ) );
+                    CHECK( dummy.mind().activity.moves_left == to_moves<int>( 5_seconds ) );
                 }
             }
         }
@@ -1366,11 +1363,11 @@ TEST_CASE( "oxytorch", "[activity][oxytorch]" )
 
             item_location welding_torch = setup_dummy();
             setup_activity( welding_torch );
-            REQUIRE( dummy.activity.id() == ACT_OXYTORCH );
+            REQUIRE( dummy.mind().activity.id() == ACT_OXYTORCH );
             process_activity( dummy );
 
             WHEN( "player runs out of fuel" ) {
-                REQUIRE( dummy.activity.id() == ACT_NULL );
+                REQUIRE( dummy.mind().activity.id() == ACT_NULL );
 
                 THEN( "player recharges with fuel" ) {
                     welding_torch->ammo_set( itype_oxyacetylene );
@@ -1378,9 +1375,9 @@ TEST_CASE( "oxytorch", "[activity][oxytorch]" )
                     AND_THEN( "player can resume the activity" ) {
                         setup_activity( welding_torch );
                         dummy.mod_moves( dummy.get_speed() );
-                        dummy.activity.do_turn( dummy );
-                        CHECK( dummy.activity.id() == ACT_OXYTORCH );
-                        CHECK( dummy.activity.moves_left < to_moves<int>( furn_test_f_oxytorch3->oxytorch->duration() ) );
+                        dummy.mind().activity.do_turn( dummy );
+                        CHECK( dummy.mind().activity.id() == ACT_OXYTORCH );
+                        CHECK( dummy.mind().activity.moves_left < to_moves<int>( furn_test_f_oxytorch3->oxytorch->duration() ) );
                     }
                 }
             }
@@ -1398,9 +1395,9 @@ TEST_CASE( "oxytorch", "[activity][oxytorch]" )
             item_location welding_torch = setup_dummy();
             setup_activity( welding_torch );
 
-            REQUIRE( dummy.activity.id() == ACT_OXYTORCH );
+            REQUIRE( dummy.mind().activity.id() == ACT_OXYTORCH );
             process_activity( dummy );
-            REQUIRE( dummy.activity.id() == ACT_NULL );
+            REQUIRE( dummy.mind().activity.id() == ACT_NULL );
 
             THEN( "terrain gets converted to new terrain type" ) {
                 CHECK( mp.ter( tripoint_bub_ms::zero ) == ter_t_dirt );
@@ -1417,9 +1414,9 @@ TEST_CASE( "oxytorch", "[activity][oxytorch]" )
             item_location welding_torch = setup_dummy();
             setup_activity( welding_torch );
 
-            REQUIRE( dummy.activity.id() == ACT_OXYTORCH );
+            REQUIRE( dummy.mind().activity.id() == ACT_OXYTORCH );
             process_activity( dummy );
-            REQUIRE( dummy.activity.id() == ACT_NULL );
+            REQUIRE( dummy.mind().activity.id() == ACT_NULL );
 
             THEN( "furniture gets converted to new furniture type" ) {
                 CHECK( mp.furn( tripoint_bub_ms::zero ) == furn_str_id::NULL_ID() );
@@ -1436,9 +1433,9 @@ TEST_CASE( "oxytorch", "[activity][oxytorch]" )
             item_location welding_torch = setup_dummy();
             setup_activity( welding_torch );
 
-            REQUIRE( dummy.activity.id() == ACT_OXYTORCH );
+            REQUIRE( dummy.mind().activity.id() == ACT_OXYTORCH );
             process_activity( dummy );
-            REQUIRE( dummy.activity.id() == ACT_NULL );
+            REQUIRE( dummy.mind().activity.id() == ACT_NULL );
 
             THEN( "furniture gets converted to new furniture type" ) {
                 CHECK( mp.furn( tripoint_bub_ms::zero ) == furn_test_f_oxytorch1 );
@@ -1457,15 +1454,15 @@ TEST_CASE( "oxytorch", "[activity][oxytorch]" )
 
             REQUIRE( ter_test_t_oxytorch2->oxytorch->byproducts().size() == 2 );
 
-            REQUIRE( dummy.activity.id() == ACT_OXYTORCH );
+            REQUIRE( dummy.mind().activity.id() == ACT_OXYTORCH );
             process_activity( dummy );
-            REQUIRE( dummy.activity.id() == ACT_NULL );
+            REQUIRE( dummy.mind().activity.id() == ACT_NULL );
 
             const itype_id test_amount = itype_test_rock;
             const itype_id test_random = itype_test_2x4;
 
             WHEN( "oxytorch acitivy finishes" ) {
-                CHECK( dummy.activity.id() == ACT_NULL );
+                CHECK( dummy.mind().activity.id() == ACT_NULL );
 
                 THEN( "player receives the items" ) {
                     const map_stack items = get_map().i_at( tripoint_bub_ms::zero );
@@ -1565,7 +1562,7 @@ TEST_CASE( "prying", "[activity][prying]" )
             setup_activity( prying_tool );
 
             THEN( "prying activity can't start" ) {
-                CHECK( dummy.activity.id() == ACT_NULL );
+                CHECK( dummy.mind().activity.id() == ACT_NULL );
             }
         }
 
@@ -1580,7 +1577,7 @@ TEST_CASE( "prying", "[activity][prying]" )
             setup_activity( prying_tool );
 
             THEN( "prying activity can't start" ) {
-                CHECK( dummy.activity.id() == ACT_NULL );
+                CHECK( dummy.mind().activity.id() == ACT_NULL );
             }
         }
 
@@ -1595,7 +1592,7 @@ TEST_CASE( "prying", "[activity][prying]" )
             setup_activity( prying_tool );
 
             THEN( "prying activity can start" ) {
-                CHECK( dummy.activity.id() == ACT_PRYING );
+                CHECK( dummy.mind().activity.id() == ACT_PRYING );
             }
         }
 
@@ -1610,7 +1607,7 @@ TEST_CASE( "prying", "[activity][prying]" )
             setup_activity( prying_tool );
 
             THEN( "oxytorch activity can start" ) {
-                CHECK( dummy.activity.id() == ACT_PRYING );
+                CHECK( dummy.mind().activity.id() == ACT_PRYING );
             }
         }
 
@@ -1623,12 +1620,12 @@ TEST_CASE( "prying", "[activity][prying]" )
 
             item_location prying_tool = setup_dummy( true );
             setup_activity( prying_tool );
-            REQUIRE( dummy.activity.id() == ACT_PRYING );
+            REQUIRE( dummy.mind().activity.id() == ACT_PRYING );
 
             WHEN( "terrain has a duration of 30 seconds" ) {
                 REQUIRE( ter_test_t_prying1->prying->duration() == 30_seconds );
                 THEN( "moves_left is equal to 30 seconds" ) {
-                    CHECK( dummy.activity.moves_left == to_moves<int>( 30_seconds ) );
+                    CHECK( dummy.mind().activity.moves_left == to_moves<int>( 30_seconds ) );
                 }
             }
         }
@@ -1642,12 +1639,12 @@ TEST_CASE( "prying", "[activity][prying]" )
 
             item_location prying_tool = setup_dummy( true );
             setup_activity( prying_tool );
-            REQUIRE( dummy.activity.id() == ACT_PRYING );
+            REQUIRE( dummy.mind().activity.id() == ACT_PRYING );
 
             WHEN( "furniture has a duration of 17 seconds" ) {
                 REQUIRE( furn_test_f_prying1->prying->duration() == 17_seconds );
                 THEN( "moves_left is equal to 17 seconds" ) {
-                    CHECK( dummy.activity.moves_left == to_moves<int>( 17_seconds ) );
+                    CHECK( dummy.mind().activity.moves_left == to_moves<int>( 17_seconds ) );
                 }
             }
         }
@@ -1664,9 +1661,9 @@ TEST_CASE( "prying", "[activity][prying]" )
             item_location prying_tool = setup_dummy( true );
             setup_activity( prying_tool );
 
-            REQUIRE( dummy.activity.id() == ACT_PRYING );
+            REQUIRE( dummy.mind().activity.id() == ACT_PRYING );
             process_activity( dummy );
-            REQUIRE( dummy.activity.id() == ACT_NULL );
+            REQUIRE( dummy.mind().activity.id() == ACT_NULL );
 
             THEN( "terrain gets converted to new terrain type" ) {
                 CHECK( mp.ter( tripoint_bub_ms::zero ) == ter_t_dirt );
@@ -1683,9 +1680,9 @@ TEST_CASE( "prying", "[activity][prying]" )
             item_location prying_tool = setup_dummy( true );
             setup_activity( prying_tool );
 
-            REQUIRE( dummy.activity.id() == ACT_PRYING );
+            REQUIRE( dummy.mind().activity.id() == ACT_PRYING );
             process_activity( dummy );
-            REQUIRE( dummy.activity.id() == ACT_NULL );
+            REQUIRE( dummy.mind().activity.id() == ACT_NULL );
 
             THEN( "furniture gets converted to new furniture type" ) {
                 CHECK( mp.furn( tripoint_bub_ms::zero ) == furn_str_id::NULL_ID() );
@@ -1704,9 +1701,9 @@ TEST_CASE( "prying", "[activity][prying]" )
             item_location prying_tool = setup_dummy( true );
             setup_activity( prying_tool );
 
-            REQUIRE( dummy.activity.id() == ACT_PRYING );
+            REQUIRE( dummy.mind().activity.id() == ACT_PRYING );
             process_activity( dummy );
-            REQUIRE( dummy.activity.id() == ACT_NULL );
+            REQUIRE( dummy.mind().activity.id() == ACT_NULL );
 
             THEN( "activity fails" ) {
                 CHECK( mp.ter( tripoint_bub_ms::zero ) == ter_test_t_prying2 );
@@ -1723,9 +1720,9 @@ TEST_CASE( "prying", "[activity][prying]" )
             item_location prying_tool = setup_dummy( false );
             setup_activity( prying_tool );
 
-            REQUIRE( dummy.activity.id() == ACT_PRYING );
+            REQUIRE( dummy.mind().activity.id() == ACT_PRYING );
             process_activity( dummy );
-            REQUIRE( dummy.activity.id() == ACT_NULL );
+            REQUIRE( dummy.mind().activity.id() == ACT_NULL );
 
             THEN( "terrain gets converted to new type" ) {
                 CHECK( mp.ter( tripoint_bub_ms::zero ) == ter_t_dirt );
@@ -1744,14 +1741,14 @@ TEST_CASE( "prying", "[activity][prying]" )
             item_location prying_tool = setup_dummy( true );
             setup_activity( prying_tool, terrain_pos );
 
-            REQUIRE( dummy.activity.id() == ACT_PRYING );
+            REQUIRE( dummy.mind().activity.id() == ACT_PRYING );
             process_activity( dummy );
-            REQUIRE( dummy.activity.id() == ACT_NULL );
+            REQUIRE( dummy.mind().activity.id() == ACT_NULL );
 
             const itype_id test_shards = itype_glass_shard;
 
             WHEN( "activity fails" ) {
-                CHECK( dummy.activity.id() == ACT_NULL );
+                CHECK( dummy.mind().activity.id() == ACT_NULL );
                 CHECK( mp.ter( terrain_pos ) == ter_t_dirt );
                 const map_stack items = get_map().i_at( terrain_pos );
                 int count_shards = 0;
@@ -1780,15 +1777,15 @@ TEST_CASE( "prying", "[activity][prying]" )
 
             REQUIRE( ter_test_t_prying1->prying->byproducts().size() == 2 );
 
-            REQUIRE( dummy.activity.id() == ACT_PRYING );
+            REQUIRE( dummy.mind().activity.id() == ACT_PRYING );
             process_activity( dummy );
-            REQUIRE( dummy.activity.id() == ACT_NULL );
+            REQUIRE( dummy.mind().activity.id() == ACT_NULL );
 
             const itype_id test_amount = itype_test_rock;
             const itype_id test_random = itype_test_2x4;
 
             WHEN( "prying acitivy finishes" ) {
-                CHECK( dummy.activity.id() == ACT_NULL );
+                CHECK( dummy.mind().activity.id() == ACT_NULL );
 
                 THEN( "player receives the items" ) {
                     const map_stack items = get_map().i_at( tripoint_bub_ms::zero );
@@ -1820,12 +1817,12 @@ static void update_efiles( std::vector<item_location> &edevice_locs,
     efile_locs.clear();
     copiable_efile_locs.clear();
     for( item_location &edevice : edevice_locs ) {
-        for( item *efile : edevice->efiles() ) {
+        for( item *efile : ccb::domains::items::efiles( *(edevice) ) ) {
             efile_locs.emplace_back( edevice, efile );
         }
     }
     for( item_location &loc : efile_locs ) {
-        if( loc->is_ecopiable() ) {
+        if( ccb::domains::items::is_ecopiable( *(loc) ) ) {
             copiable_efile_locs.emplace_back( loc );
         }
     }
@@ -1834,6 +1831,10 @@ static void update_efiles( std::vector<item_location> &edevice_locs,
 TEST_CASE( "edevice", "[activity][edevice]" )
 {
     avatar dummy;
+    if( g != nullptr ) {
+        dummy.bind_world( &g->runtime() );
+    }
+    dummy.normalize();
     dummy.set_body();
     dummy.set_skill_level( skill_computer, 1 );
     clear_map_without_vision();
@@ -1859,12 +1860,12 @@ TEST_CASE( "edevice", "[activity][edevice]" )
     };
 
     auto add_edevices = [&]( const item_group_id & igroup, bool add_etd = true ) {
-        dummy.clear_worn();
+        ccb::domains::character::clear_worn( dummy );
         dummy.wear_item( item( itype_test_backpack ) );
         edevice_locs.clear();
         item_group::ItemList items = item_group::items_from( igroup );
         for( item &i : items ) {
-            REQUIRE( !i.is_browsed() );
+            REQUIRE( !ccb::domains::items::is_browsed( i ) );
             edevice_locs.emplace_back( dummy.i_add( i ) );
         }
         //every test item group is only two devices
@@ -1877,7 +1878,7 @@ TEST_CASE( "edevice", "[activity][edevice]" )
         vector_edevice_without_files.emplace_back( edevice_without_files );
         if( add_etd ) {
             item etd( itype_memory_card );
-            etd.set_browsed( true );
+            ccb::domains::items::set_browsed( etd,  true );
             dummy.i_add( etd );
         }
         REQUIRE( !!laptop_with_files );
@@ -1887,32 +1888,32 @@ TEST_CASE( "edevice", "[activity][edevice]" )
         //browse required before any further efile operations
         do_activity( laptop_with_files, edevice_locs, efile_locs, EF_BROWSE );
         for( item_location &i : edevice_locs ) {
-            REQUIRE( i->is_browsed() );
+            REQUIRE( ccb::domains::items::is_browsed( *(i) ) );
         }
     };
 
     SECTION( "move to / move from" ) {
         add_edevices( Item_spawn_data_test_edevices_standard );
-        REQUIRE( laptop_with_files->efiles().size() == 3 );
-        REQUIRE( edevice_without_files->efiles().empty() );
+        REQUIRE( ccb::domains::items::efiles( *(laptop_with_files) ).size() == 3 );
+        REQUIRE( ccb::domains::items::efiles( *(edevice_without_files) ).empty() );
         do_activity( edevice_without_files, vector_laptop_with_files, efile_locs, EF_MOVE_ONTO_THIS );
-        REQUIRE( edevice_without_files->efiles().size() == 3 );
-        REQUIRE( laptop_with_files->efiles().empty() );
+        REQUIRE( ccb::domains::items::efiles( *(edevice_without_files) ).size() == 3 );
+        REQUIRE( ccb::domains::items::efiles( *(laptop_with_files) ).empty() );
         update_efiles( edevice_locs, efile_locs, copiable_efile_locs );
         REQUIRE( efile_locs.size() == 3 );
         REQUIRE( efile_locs.front() );
         do_activity( edevice_without_files, vector_laptop_with_files, efile_locs, EF_MOVE_FROM_THIS );
-        REQUIRE( laptop_with_files->efiles().size() == 3 );
-        REQUIRE( edevice_without_files->efiles().empty() );
+        REQUIRE( ccb::domains::items::efiles( *(laptop_with_files) ).size() == 3 );
+        REQUIRE( ccb::domains::items::efiles( *(edevice_without_files) ).empty() );
     }
     SECTION( "copy onto" ) {
         add_edevices( Item_spawn_data_test_edevices_standard );
         do_activity( edevice_without_files, vector_laptop_with_files, copiable_efile_locs,
                      EF_COPY_ONTO_THIS );
-        REQUIRE( laptop_with_files->efiles().size() == 3 );
-        REQUIRE( edevice_without_files->efiles().size() == 1 );
-        REQUIRE( edevice_without_files->efiles().front()->typeId() == itype_test_efile_copiable );
-        item *copied_efile = laptop_with_files->get_item_with( copy_efile_filter );
+        REQUIRE( ccb::domains::items::efiles( *(laptop_with_files) ).size() == 3 );
+        REQUIRE( ccb::domains::items::efiles( *(edevice_without_files) ).size() == 1 );
+        REQUIRE( ccb::domains::items::efiles( *(edevice_without_files) ).front()->typeId() == itype_test_efile_copiable );
+        item *copied_efile = ccb::domains::items::get_item_with( *(laptop_with_files),  copy_efile_filter );
         REQUIRE( copied_efile != nullptr );
         REQUIRE( copied_efile->typeId() == itype_test_efile_copiable );
     }
@@ -1920,18 +1921,18 @@ TEST_CASE( "edevice", "[activity][edevice]" )
         add_edevices( Item_spawn_data_test_edevices_standard );
         do_activity( laptop_with_files, vector_edevice_without_files, copiable_efile_locs,
                      EF_COPY_FROM_THIS );
-        REQUIRE( laptop_with_files->efiles().size() == 3 );
-        REQUIRE( edevice_without_files->efiles().size() == 1 );
-        REQUIRE( edevice_without_files->efiles().front()->typeId() == itype_test_efile_copiable );
-        item *copied_efile = laptop_with_files->get_item_with( copy_efile_filter );
+        REQUIRE( ccb::domains::items::efiles( *(laptop_with_files) ).size() == 3 );
+        REQUIRE( ccb::domains::items::efiles( *(edevice_without_files) ).size() == 1 );
+        REQUIRE( ccb::domains::items::efiles( *(edevice_without_files) ).front()->typeId() == itype_test_efile_copiable );
+        item *copied_efile = ccb::domains::items::get_item_with( *(laptop_with_files),  copy_efile_filter );
         REQUIRE( copied_efile != nullptr );
         REQUIRE( copied_efile->typeId() == itype_test_efile_copiable );
     }
     SECTION( "wipe" ) {
         add_edevices( Item_spawn_data_test_edevices_standard );
         do_activity( edevice_without_files, vector_laptop_with_files, efile_locs, EF_WIPE );
-        REQUIRE( edevice_without_files->efiles().empty() );
-        REQUIRE( laptop_with_files->efiles().empty() );
+        REQUIRE( ccb::domains::items::efiles( *(edevice_without_files) ).empty() );
+        REQUIRE( ccb::domains::items::efiles( *(laptop_with_files) ).empty() );
     }
     SECTION( "empty parameters test" ) {
         efile_locs.clear();
@@ -1939,24 +1940,24 @@ TEST_CASE( "edevice", "[activity][edevice]" )
         std::vector<item_location> vector_empty_loc;
         efile_activity_actor act( empty_loc, vector_empty_loc, efile_locs, EF_MOVE_ONTO_THIS, COMBO_NONE );
         dummy.assign_activity( act );
-        dummy.activity.do_turn( dummy );
-        REQUIRE( !dummy.activity );
+        dummy.mind().activity.do_turn( dummy );
+        REQUIRE( !dummy.mind().activity );
     }
     //power tests
     SECTION( "move to used edevice runs out of power" ) {
         add_edevices( Item_spawn_data_test_edevices_power );
         do_activity( edevice_without_files, vector_laptop_with_files, efile_locs, EF_MOVE_ONTO_THIS );
         //the operation failed and the file has not been moved
-        REQUIRE( edevice_without_files->efiles().empty() );
-        REQUIRE( laptop_with_files->efiles().size() == 1 );
+        REQUIRE( ccb::domains::items::efiles( *(edevice_without_files) ).empty() );
+        REQUIRE( ccb::domains::items::efiles( *(laptop_with_files) ).size() == 1 );
     }
     SECTION( "move from target edevice runs out of power" ) {
         add_edevices( Item_spawn_data_test_edevices_power );
         REQUIRE( edevice_without_files );
         do_activity( laptop_with_files, vector_edevice_without_files, efile_locs, EF_MOVE_FROM_THIS );
         //the operation fails and the file has not been moved
-        REQUIRE( edevice_without_files->efiles().empty() );
-        REQUIRE( laptop_with_files->efiles().size() == 1 );
+        REQUIRE( ccb::domains::items::efiles( *(edevice_without_files) ).empty() );
+        REQUIRE( ccb::domains::items::efiles( *(laptop_with_files) ).size() == 1 );
     }
     SECTION( "move to used edevice disappears" ) {
         add_edevices( Item_spawn_data_test_edevices_power );
@@ -1966,14 +1967,14 @@ TEST_CASE( "edevice", "[activity][edevice]" )
         dummy.assign_activity( act );
         for( int i = 0; i < 20; i++ ) {
             calendar::turn += 1_seconds;
-            dummy.activity.do_turn( dummy );
+            dummy.mind().activity.do_turn( dummy );
         }
         dummy.remove_item( *edevice_without_files );
-        dummy.activity.do_turn( dummy );
+        dummy.mind().activity.do_turn( dummy );
         //the operation immediately fails
-        REQUIRE( !dummy.activity );
+        REQUIRE( !dummy.mind().activity );
         //the operation failed and the file has not been moved
-        REQUIRE( laptop_with_files->efiles().size() == 1 );
+        REQUIRE( ccb::domains::items::efiles( *(laptop_with_files) ).size() == 1 );
     }
     SECTION( "move from target edevice disappears" ) {
         add_edevices( Item_spawn_data_test_edevices_power );
@@ -1982,12 +1983,12 @@ TEST_CASE( "edevice", "[activity][edevice]" )
         dummy.assign_activity( act );
         for( int i = 0; i < 20; i++ ) {
             calendar::turn += 1_seconds;
-            dummy.activity.do_turn( dummy );
+            dummy.mind().activity.do_turn( dummy );
         }
         dummy.remove_item( *edevice_without_files );
         process_activity( dummy );
         //the operation fails and the file has not been moved
-        REQUIRE( laptop_with_files->efiles().size() == 1 );
+        REQUIRE( ccb::domains::items::efiles( *(laptop_with_files) ).size() == 1 );
     }
     SECTION( "fast move between compatible devices" ) {
         add_edevices( Item_spawn_data_test_edevices_compat );
@@ -2013,8 +2014,8 @@ TEST_CASE( "edevice", "[activity][edevice]" )
     }
     SECTION( "recipe combination" ) {
         add_edevices( Item_spawn_data_test_edevices_recipes );
-        std::set<recipe_id> recipes1 = laptop_with_files->get_saved_recipes();
-        std::set<recipe_id> recipes2 = edevice_without_files->get_saved_recipes();
+        std::set<recipe_id> recipes1 = ccb::domains::items::get_saved_recipes( *(laptop_with_files) );
+        std::set<recipe_id> recipes2 = ccb::domains::items::get_saved_recipes( *(edevice_without_files) );
         std::set<recipe_id> combined = recipes1;
         for( const recipe_id &recipe : recipes2 ) {
             combined.insert( recipe );
@@ -2022,12 +2023,12 @@ TEST_CASE( "edevice", "[activity][edevice]" )
         REQUIRE( !recipes1.empty() );
         REQUIRE( !recipes2.empty() );
         std::vector<item_location> lwf_locs;
-        for( item *efile : laptop_with_files->efiles() ) {
+        for( item *efile : ccb::domains::items::efiles( *(laptop_with_files) ) ) {
             lwf_locs.emplace_back( laptop_with_files, efile );
         }
         do_activity( laptop_with_files, vector_edevice_without_files, lwf_locs, EF_MOVE_FROM_THIS );
-        REQUIRE( laptop_with_files->get_saved_recipes().empty() );
-        REQUIRE( combined.size() == edevice_without_files->get_saved_recipes().size() );
+        REQUIRE( ccb::domains::items::get_saved_recipes( *(laptop_with_files) ).empty() );
+        REQUIRE( combined.size() == ccb::domains::items::get_saved_recipes( *(edevice_without_files) ).size() );
     }
 }
 
@@ -2094,9 +2095,9 @@ static const std::vector<std::function<player_activity()>> test_activities {
                                             units::from_degrees( 0 ), 0,
                                             veh_spawn_status::UNDAMAGED );
         REQUIRE( target );
-        REQUIRE( target->install_part( here, point_rel_ms::zero, vpart_frame ) >= 0 );
-        REQUIRE( target->install_part( here, point_rel_ms::zero, vpart_controls ) >= 0 );
-        here.add_vehicle_to_cache( target );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, vpart_frame ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, vpart_controls ) >= 0 );
+        ccb::domains::maps::add_vehicle_to_cache( here,  target );
         target->is_locked = true;
         who.i_add( item( itype_screwdriver ) );
         return player_activity( hotwire_car_activity_actor( 1, who.pos_abs() ) );
@@ -2150,12 +2151,12 @@ static const std::vector<std::function<player_activity()>> test_activities {
 
 static void cleanup( avatar &dummy )
 {
-    dummy.inv->clear();
+    dummy.inventory_state().inv->clear();
     clear_map_without_vision();
 
-    REQUIRE( dummy.activity.get_distractions().empty() );
-    REQUIRE( !dummy.activity.is_distraction_ignored( distraction_type::hostile_spotted_near ) );
-    REQUIRE( !dummy.activity.is_distraction_ignored( distraction_type::dangerous_field ) );
+    REQUIRE( dummy.mind().activity.get_distractions( dummy ).empty() );
+    REQUIRE( !dummy.mind().activity.is_distraction_ignored( distraction_type::hostile_spotted_near ) );
+    REQUIRE( !dummy.mind().activity.is_distraction_ignored( distraction_type::dangerous_field ) );
 }
 
 static void update_cache( map &m )
@@ -2164,11 +2165,11 @@ static void update_cache( map &m )
     m.invalidate_visibility_cache();
     m.update_visibility_cache( 0 );
     m.invalidate_map_cache( 0 );
-    m.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( m,  0 );
     m.invalidate_visibility_cache();
     m.update_visibility_cache( 0 );
     m.invalidate_map_cache( 0 );
-    m.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( m,  0 );
 }
 
 TEST_CASE( "activity_interruption_by_distractions", "[activity][interruption]" )
@@ -2183,15 +2184,15 @@ TEST_CASE( "activity_interruption_by_distractions", "[activity][interruption]" )
     for( const std::function<player_activity()> &setup_activity : test_activities ) {
         player_activity activity = setup_activity();
         CAPTURE( activity.id() );
-        dummy.activity = activity;
-        dummy.activity.start_or_resume( dummy, false );
+        dummy.mind().activity = activity;
+        dummy.mind().activity.start_or_resume( dummy, false );
 
         //this must be larger than 0 for interruption to happen
-        REQUIRE( dummy.activity.moves_left > 0 );
+        REQUIRE( dummy.mind().activity.moves_left > 0 );
         //some activities are set to null during start if they don't get valid data
-        REQUIRE( dummy.activity.id() != ACT_NULL );
+        REQUIRE( dummy.mind().activity.id() != ACT_NULL );
         //aiming is excluded from this kind of interruption
-        REQUIRE( dummy.activity.id() != ACT_AIM );
+        REQUIRE( dummy.mind().activity.id() != ACT_AIM );
 
         tripoint_bub_ms zombie_pos_near = dummy.pos_bub() + tripoint( 2, 0, 0 );
         tripoint_bub_ms zombie_pos_far = dummy.pos_bub() + tripoint( 10, 0, 0 );
@@ -2205,7 +2206,7 @@ TEST_CASE( "activity_interruption_by_distractions", "[activity][interruption]" )
             spawn_test_monster( mon_zombie.str(), zombie_pos_near );
             update_cache( m );
 
-            std::map<distraction_type, std::string> dists = dummy.activity.get_distractions();
+            std::map<distraction_type, std::string> dists = dummy.mind().activity.get_distractions( dummy );
 
             CHECK( dists.size() == 1 );
             CHECK( dists.find( distraction_type::hostile_spotted_near ) != dists.end() );
@@ -2219,7 +2220,7 @@ TEST_CASE( "activity_interruption_by_distractions", "[activity][interruption]" )
 
             REQUIRE( dummy.sees( m, zombie ) );
 
-            std::map<distraction_type, std::string> dists = dummy.activity.get_distractions();
+            std::map<distraction_type, std::string> dists = dummy.mind().activity.get_distractions( dummy );
 
             CHECK( dists.empty() );
 
@@ -2228,7 +2229,7 @@ TEST_CASE( "activity_interruption_by_distractions", "[activity][interruption]" )
                 int turns = 0;
                 do {
                     move_monster_turn( zombie );
-                    dists = dummy.activity.get_distractions();
+                    dists = dummy.mind().activity.get_distractions( dummy );
                     turns++;
                 } while( turns < 10 && dists.empty() );
 
@@ -2246,7 +2247,7 @@ TEST_CASE( "activity_interruption_by_distractions", "[activity][interruption]" )
 
             REQUIRE( !dummy.sees( m, zombie ) );
 
-            std::map<distraction_type, std::string> dists = dummy.activity.get_distractions();
+            std::map<distraction_type, std::string> dists = dummy.mind().activity.get_distractions( dummy );
 
             CHECK( dists.empty() );
 
@@ -2255,7 +2256,7 @@ TEST_CASE( "activity_interruption_by_distractions", "[activity][interruption]" )
                 int turns = 0;
                 do {
                     move_monster_turn( zombie );
-                    dists = dummy.activity.get_distractions();
+                    dists = dummy.mind().activity.get_distractions( dummy );
                     turns++;
                 } while( turns < 5 && dists.empty() );
 
@@ -2269,7 +2270,7 @@ TEST_CASE( "activity_interruption_by_distractions", "[activity][interruption]" )
 
             m.add_field( dummy.pos_bub(), field_fd_smoke );
 
-            std::map<distraction_type, std::string> dists = dummy.activity.get_distractions();
+            std::map<distraction_type, std::string> dists = dummy.mind().activity.get_distractions( dummy );
 
             CHECK( dists.size() == 1 );
             CHECK( dists.find( distraction_type::dangerous_field ) != dists.end() );
@@ -2280,7 +2281,7 @@ TEST_CASE( "activity_interruption_by_distractions", "[activity][interruption]" )
 
             spawn_test_monster( mon_zombie.str(), zombie_pos_near );
             m.add_field( dummy.pos_bub(), field_fd_smoke );
-            std::map<distraction_type, std::string> dists = dummy.activity.get_distractions();
+            std::map<distraction_type, std::string> dists = dummy.mind().activity.get_distractions( dummy );
 
             CHECK( dists.size() == 2 );
             CHECK( dists.find( distraction_type::hostile_spotted_near ) != dists.end() );
@@ -2301,10 +2302,10 @@ TEST_CASE( "trunk_construction_starts_owned_plank_activity", "[activity][constru
     for( const auto finish : recipe->post_specials ) {
         finish( who.pos_bub( get_map() ) + tripoint::east, who );
     }
-    REQUIRE( who.activity.id() == ACT_CHOP_PLANKS );
-    CHECK( who.activity.placement == origin );
-    CHECK( who.activity.moves_left == to_moves<int>( 20_minutes ) );
-    who.activity.do_turn( who );
-    CHECK( who.activity.id() == ACT_CHOP_PLANKS );
+    REQUIRE( who.mind().activity.id() == ACT_CHOP_PLANKS );
+    CHECK( who.mind().activity.placement == origin );
+    CHECK( who.mind().activity.moves_left == to_moves<int>( 20_minutes ) );
+    who.mind().activity.do_turn( who );
+    CHECK( who.mind().activity.id() == ACT_CHOP_PLANKS );
     who.cancel_activity();
 }

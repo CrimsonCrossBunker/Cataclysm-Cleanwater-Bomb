@@ -1,23 +1,25 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_path.h"
-#include "cata_scope_helpers.h"
-#include "character_id.h"
-#include "coordinates.h"
-#include "flexbuffer_json.h"
+#include "domains/systems/cata_path.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "game.h"
 #include "item.h"
-#include "json.h"
-#include "json_loader.h"
-#include "lua_platform_loader.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_sol.h"
-#include "map.h"
-#include "mod_manager.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "scripting/lua_platform/lua_platform_loader.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/map/map.h"
+#include "domains/systems/mod_manager.h"
 #include "player_helpers.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -28,10 +30,12 @@
 #include <string>
 #include <vector>
 #include "lua_platform_test_support.h"
-#include "itype.h"
-#include "lua_platform_runtime_internal.h"
-#include "path_info.h"
-#include "worldfactory.h"
+#include "domains/items/itype.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "domains/systems/path_info.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "sim/world/world_runtime.h"
+#include "domains/game/worldfactory.h"
 
 static const efftype_id effect_lua_first_nano_recovery( "lua_first_nano_recovery" );
 
@@ -51,31 +55,35 @@ TEST_CASE( "lua_platform_tonic_survives_character_and_runtime_reload",
     REQUIRE( platform::loaded_mod_ids().empty() );
     clear_avatar();
     avatar &player = get_avatar();
-    player.setID( character_id( 4401 ), true );
+    ccb::domains::character::setID( player,  character_id( 4401 ), true );
     const time_point old_turn = calendar::turn;
     const std::string old_savedir = PATH_INFO::savedir();
     REQUIRE( world_generator != nullptr );
-    WORLD *old_world = world_generator->active_world;
+    WORLD *old_world = world_generator->current_world;
     const platform_lua_test_directory temporary;
     const std::filesystem::path &directory = temporary.root;
     WORLD isolated_world( directory.filename().u8string() + "_tonic" );
     const on_out_of_scope cleanup( [&]() {
         platform::shutdown();
-        world_generator->active_world = old_world;
+        world_generator->current_world = old_world;
+        g->runtime().set_current_world( old_world );
         PATH_INFO::set_savedir( old_savedir );
         calendar::turn = old_turn;
         clear_avatar();
     } );
     PATH_INFO::set_savedir( directory.u8string() + "/" );
-    world_generator->active_world = &isolated_world;
+    world_generator->current_world = &isolated_world;
+    g->runtime().set_current_world( &isolated_world );
     REQUIRE( std::filesystem::create_directory( isolated_world.folder_path().get_unrelative_path() ) );
     // A committed static catalog lasts until the game data is unloaded. Keep
     // discovery, activation and reload acceptance in one case so this shared
     // test world never registers the bundled example twice.
     mod_manager &manager = world_generator->get_mod_manager();
     manager.refresh_mod_list();
-    REQUIRE( MOD_INFORMATION_Lua_First_Example.is_valid() );
-    const MOD_INFORMATION &info = MOD_INFORMATION_Lua_First_Example.obj();
+    REQUIRE( manager.has_mod( MOD_INFORMATION_Lua_First_Example ) );
+    const MOD_INFORMATION *info_ptr = manager.find_mod( MOD_INFORMATION_Lua_First_Example );
+    REQUIRE( info_ptr != nullptr );
+    const MOD_INFORMATION &info = *info_ptr;
     REQUIRE( info.lua_platform_version == platform::platform_version );
     REQUIRE( info.lua_platform_error.empty() );
     REQUIRE( info.version == "0.1.0" );
@@ -158,7 +166,7 @@ TEST_CASE( "lua_platform_tonic_survives_character_and_runtime_reload",
     std::ifstream stream( directory / std::filesystem::u8path( "avatar.json" ) );
     std::stringstream saved;
     saved << stream.rdbuf();
-    player.setID( character_id(), true );
+    ccb::domains::character::setID( player,  character_id(), true );
     player.deserialize( json_loader::from_string( saved.str() ).get_object() );
     REQUIRE( player.get_stamina() == 1100 );
     REQUIRE( player.amount_of( cell_id ) == 1 );

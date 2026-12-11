@@ -9,9 +9,9 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 
 /**
  * Framework that simplifies writing tests that involve setting up 2d (or limited 3d) maps.

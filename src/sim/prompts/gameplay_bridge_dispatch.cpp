@@ -1,0 +1,96 @@
+#include "sim/prompts/prompt_port_registry.h"
+
+namespace ccb::sim::prompts
+{
+
+void show_gameplay_progress_popup( const std::string &wait_message )
+{
+    if( active_scripted_prompt_driver() == nullptr ) {
+        if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
+            port->show_gameplay_progress_popup( wait_message );
+        }
+    }
+}
+
+void reset_gameplay_wait_popup()
+{
+    if( active_scripted_prompt_driver() == nullptr ) {
+        if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
+            port->reset_gameplay_wait_popup();
+        }
+    }
+}
+
+void show_gameplay_wait_overlay( const std::string &wait_message )
+{
+    if( active_scripted_prompt_driver() == nullptr ) {
+        if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
+            port->show_gameplay_wait_overlay( wait_message );
+        }
+    }
+}
+
+ScreenDims2D gameplay_terrain_window_dims()
+{
+    if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
+        return port->gameplay_terrain_window_dims();
+    }
+    return ScreenDims2D{ 80, 24 };
+}
+
+bool has_gameplay_pixel_minimap()
+{
+    if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
+        return port->has_gameplay_pixel_minimap();
+    }
+    return false;
+}
+
+void refresh_gameplay_pixel_minimap( const bool clear_before_refresh )
+{
+    if( active_scripted_prompt_driver() == nullptr ) {
+        if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
+            port->refresh_gameplay_pixel_minimap( clear_before_refresh );
+        }
+    }
+}
+
+bool show_debug_error_prompt_ui(
+    const std::string &formatted_report,
+    const std::string &error_message,
+    const std::string &instructions )
+{
+    if( detail::try_scripted_notify( "debug::error_prompt", error_message ) ) {
+        return false;
+    }
+    if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
+        return port->show_debug_error_prompt_ui(
+                   formatted_report, error_message, instructions );
+    }
+    return false;
+}
+
+void show_blood_test_results(
+    const std::vector<std::string> &effect_descriptions,
+    const std::vector<ColorAttrView> &colors )
+{
+    if( active_scripted_prompt_driver() == nullptr ) {
+        if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
+            port->show_blood_test_results( effect_descriptions, colors );
+        }
+    }
+}
+
+void show_auto_pickup_rule_matches_ui(
+    const std::string &rule_str,
+    const std::vector<std::string> &matching_items )
+{
+    if( detail::try_scripted_notify( "auto_pickup::test_pattern", rule_str ) ) {
+        return;
+    }
+    if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
+        port->show_auto_pickup_rule_matches_ui( rule_str, matching_items );
+    }
+}
+
+} // namespace ccb::sim::prompts

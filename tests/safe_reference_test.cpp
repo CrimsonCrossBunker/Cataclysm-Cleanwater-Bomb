@@ -2,7 +2,7 @@
 
 #include <memory>
 
-#include "safe_reference.h"
+#include "domains/systems/safe_reference.h"
 
 namespace
 {

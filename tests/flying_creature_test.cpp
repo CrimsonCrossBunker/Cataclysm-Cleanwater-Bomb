@@ -2,16 +2,18 @@
 #include <set>
 
 #include "cata_catch.h"
-#include "character.h"
-#include "coordinates.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
 #include "game.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "monster.h"
+#include "domains/creatures/monster.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/map/map_vision_ops.h"
 
 static const mtype_id mon_crow( "mon_crow" );
 
@@ -36,7 +38,7 @@ static void build_narrow_shaft( map &here, const point_bub_ms &origin )
     }
     for( int z = 0; z <= 2; ++z ) {
         here.invalidate_map_cache( z );
-        here.build_map_cache( z, true );
+        ccb::domains::maps::build_map_cache( here,  z, true );
     }
 }
 

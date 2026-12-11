@@ -49,7 +49,9 @@ NATIVE_INVENTORY = {
             "id": "shared.game_handle",
             "lua_name": "GameHandle",
             "cpp_type": "game_handle",
-            "registration": {"path": "src/lua_platform_handle.cpp"},
+            "registration": {
+                "path": "src/scripting/lua_platform/lua_platform_handle.cpp"
+            },
             "surfaces": ["platform_v1"],
         }
     ]
@@ -81,13 +83,15 @@ class PlatformContractGeneratorTest(unittest.TestCase):
     def test_entrypoint_requires_platform_binding_and_ordinary_require(
         self,
     ) -> None:
-        loader = '\n'.join((
-            'loaded["ccb"] = ccb;',
-            'lua["require"] = bound.get<sol::function>();',
-            'if name == "ccb" then',
-            'return platform',
-            'return original_require(name)',
-        ))
+        loader = "\n".join(
+            (
+                'loaded["ccb"] = ccb;',
+                'lua["require"] = bound.get<sol::function>();',
+                'if name == "ccb" then',
+                "return platform",
+                "return original_require(name)",
+            )
+        )
         with patch.object(Path, "read_text", return_value=loader):
             validate_platform_entrypoint()
         for required in loader.splitlines():

@@ -2,9 +2,9 @@
 #include "lua_platform_test_support.h"
 #include "avatar.h"
 #include <array>
-#include <cata_scope_helpers.h>
-#include <json_loader.h>
-#include <lua_platform_runtime.h>
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/json_loader.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -15,15 +15,18 @@
 #include <variant>
 #include <vector>
 #include "cata_catch.h"
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 #include <cmath>
 #include <limits>
 
-#include "cata_path.h"
-#include "lua_platform_state.h"
-#include "lua_platform_runtime_internal.h"
-#include "path_info.h"
-#include "worldfactory.h"
+#include "domains/systems/cata_path.h"
+#include "game.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_state.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "domains/systems/path_info.h"
+#include "sim/world/world_runtime.h"
+#include "domains/game/worldfactory.h"
 
 TEST_CASE( "lua_platform_state_codec_preserves_double_precision_and_signed_zero",
            "[lua][platform][state][persistence]" )
@@ -84,22 +87,24 @@ TEST_CASE( "lua_platform_runtime_scope_files_preserve_small_and_adjacent_doubles
 {
     namespace platform = cata::lua_platform;
     platform::clear_active_runtimes();
-    const restore_on_out_of_scope restore_character_state( get_avatar().lua_character_state );
-    get_avatar().lua_character_state = {};
+    const restore_on_out_of_scope restore_character_state( get_avatar().identity().lua_character_state );
+    get_avatar().identity().lua_character_state = {};
     REQUIRE( world_generator != nullptr );
     const platform_lua_test_directory temporary;
     const std::string old_savedir = PATH_INFO::savedir();
-    WORLD *old_world = world_generator->active_world;
+    WORLD *old_world = world_generator->current_world;
     WORLD isolated_world( "state_float_precision" );
     sol::state old_lua;
     sol::state new_lua;
     const on_out_of_scope cleanup( [&]() {
         platform::clear_active_runtimes();
-        world_generator->active_world = old_world;
+        world_generator->current_world = old_world;
+        g->runtime().set_current_world( old_world );
         PATH_INFO::set_savedir( old_savedir );
     } );
     PATH_INFO::set_savedir( temporary.root.string() + "/" );
-    world_generator->active_world = &isolated_world;
+    world_generator->current_world = &isolated_world;
+    g->runtime().set_current_world( &isolated_world );
     REQUIRE( std::filesystem::create_directory( isolated_world.folder_path().get_unrelative_path() ) );
     const std::shared_ptr<platform::runtime> before = platform::make_runtime( "float-owner", 2014,
             old_lua );
@@ -116,7 +121,7 @@ TEST_CASE( "lua_platform_runtime_scope_files_preserve_small_and_adjacent_doubles
     platform::runtime_world_ready( false );
     REQUIRE( after->world_state.size() == 1 );
     REQUIRE( after->character_state.empty() );
-    const auto &character_state = get_avatar().lua_character_state.for_mod( "float-owner" );
+    const auto &character_state = get_avatar().identity().lua_character_state.for_mod( "float-owner" );
     REQUIRE( character_state.size() == 1 );
     CHECK( std::get<double>( after->world_state.at( "tiny" ) ) == 1.0e-20 );
     CHECK( std::get<double>( character_state.at( "adjacent" ) ) == adjacent );

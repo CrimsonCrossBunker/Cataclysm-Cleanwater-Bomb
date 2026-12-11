@@ -1,5 +1,32 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_test_support.h"
+
+TEST_CASE( "lua_platform_camp_api_exposes_only_explicit_create_remove_and_expansion_routes",
+           "[lua][platform][camp][api]" )
+{
+    sol::state lua;
+    sol::table services = lua.create_table();
+    const auto runtime_owner = cata::lua_platform::make_game_handle_runtime_owner();
+    const cata::lua_platform::game_handle_runtime runtime( runtime_owner, 123 );
+    cata::lua_platform::install_game_handle_api(
+        lua, services, [runtime]() { return runtime; }, []() { return std::size_t( 33 ); },
+        []() {} );
+    cata::lua_platform::install_camp_api(
+        services, [runtime]() { return runtime; }, []() { return std::size_t( 33 ); },
+    []() {}, []() {} );
+    const sol::table camps = services["camps"];
+    CHECK( camps["create"].valid() );
+    CHECK( camps["remove"].valid() );
+    const sol::table expansions = camps["expansions"];
+    CHECK( expansions["create"].valid() );
+    CHECK( expansions["list"].valid() );
+    CHECK( expansions["get"].valid() );
+    CHECK( expansions["remove"].valid() );
+    CHECK_FALSE( camps["near"].valid() );
+    CHECK_FALSE( camps["current"].valid() );
+    CHECK_FALSE( expansions["nearest"].valid() );
+}
 
 TEST_CASE( "lua_platform_upgrade_commit_state_unknown_for_partial_or_unloaded_target",
            "[lua][platform][camp][upgrade][recovery]" )
@@ -8,7 +35,7 @@ TEST_CASE( "lua_platform_upgrade_commit_state_unknown_for_partial_or_unloaded_ta
     const tripoint_abs_omt position{ 170, 170, 0 };
     overmap_buffer.ter_set( position, oter_id( "field" ) );
 
-    basecamp camp( "Upgrade Commit State Camp", position );
+    basecamp camp( "Upgrade Commit State Camp", position, &g->runtime() );
     camp.set_owner( owner );
     camp.define_camp( position, "faction_base_bare_bones_basecamp_0", false );
 
@@ -60,7 +87,7 @@ TEST_CASE( "lua_platform_upgrade_legacy_record_is_quarantined_with_escrow",
     const character_id worker_id( 99804 );
     const basecamp_platform_recipe_holder holder = make_platform_recipe_holder(
                 worker_id, 1 );
-    const item escrow_value( itype_id( "stick" ), calendar::turn_zero );
+    const item escrow_value( itype_id( "stick" ), calendar::turn_zero, item::default_charges_tag{}, &g->runtime() );
     const std::string serialized_item = serialize_platform_recipe_test_item( escrow_value );
 
     std::ostringstream saved;
@@ -161,7 +188,7 @@ TEST_CASE( "lua_platform_upgrade_owner_transition_is_idempotent",
     const tripoint_abs_omt expansion_position{ 173, 172, 0 };
     overmap_buffer.ter_set( expansion_position, oter_id( "field" ) );
 
-    basecamp camp( "Idempotent Upgrade Owner Camp", camp_position );
+    basecamp camp( "Idempotent Upgrade Owner Camp", camp_position, &g->runtime() );
     camp.set_owner( old_owner );
     std::string error;
     basecamp_platform_expansion expansion;
@@ -224,13 +251,13 @@ TEST_CASE( "lua_platform_upgrade_rejects_unsafe_mapgen_operator",
     const auto check_rejection = [&]( const bool cancel_on_collision,
                                       const bool mirror_horizontal,
                                       const int rotation,
-    const char *expected_code ) {
+                                      const char *expected_code ) {
         platform_mapgen_transaction_report rejection_report;
         const ret_val<void> rejection = run_mapgen_update_func_transactional(
-                                            safe_operator, position, {}, nullptr,
-                                            cancel_on_collision, mirror_horizontal,
-                                            false, rotation, std::nullopt,
-                                            std::nullopt, &rejection_report );
+                                             safe_operator, position, {}, nullptr,
+                                             cancel_on_collision, mirror_horizontal,
+                                             false, rotation, std::nullopt,
+                                             std::nullopt, &rejection_report );
         CHECK_FALSE( rejection.success() );
         CHECK( rejection_report.state == platform_mapgen_transaction_state::rejected );
         CHECK( rejection_report.code == expected_code );
@@ -336,7 +363,7 @@ TEST_CASE( "lua_platform_upgrade_post_commit_is_not_replayed",
                               time_duration::from_moves( requirement->second.time ) );
     work.source_holders = { holder };
     work.destination_holder = holder;
-    const item escrow_value( itype_id( "stick" ), calendar::turn_zero );
+    const item escrow_value( itype_id( "stick" ), calendar::turn_zero, item::default_charges_tag{}, &g->runtime() );
     const basecamp_platform_recipe_escrow_item escrow_entry =
         make_platform_recipe_escrow_test_item( escrow_value, holder );
 

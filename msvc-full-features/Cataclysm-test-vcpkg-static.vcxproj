@@ -131,6 +131,7 @@
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)..\src\legacy_frontends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <!-- Headless has no audio backend: omit SDL_SOUND so cata_allocator.cpp
            and friends do not pull SDL headers (the fork is SDL3-only and a
            headless test binary links neither SDL nor curses). -->
@@ -192,7 +193,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="..\tests\*.h" />
-    <ClInclude Include="..\src\messages.h" />
+    <ClInclude Include="..\src\domains\systems\messages.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\tests\*.cpp" />

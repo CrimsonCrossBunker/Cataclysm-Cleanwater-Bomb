@@ -1,16 +1,24 @@
 #include <set>
 #include <string>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "color.h"
-#include "flag.h"
+#include "domains/character/character.h"
+#include "domains/systems/color.h"
+#include "domains/items/flag.h"
+#include "game.h"
 #include "item.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "ret_val.h"
-#include "type_id.h"
+#include "domains/items/pocket_type.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_bookplate( "bookplate" );
 static const itype_id itype_bootsheath( "bootsheath" );
@@ -27,30 +35,33 @@ TEST_CASE( "item_sizing_display", "[item][iteminfo][display_name][sizing]" )
 {
     Character &player_character = get_player_character();
     GIVEN( "player is a normal size" ) {
-        player_character.clear_mutations();
+        ccb::domains::character::clear_mutations( player_character );
 
         WHEN( "the item is a normal size" ) {
-            std::string name = item( itype_bookplate ).display_name();
+            std::string name = item( itype_bookplate, calendar::turn, item::default_charges_tag{},
+                                     &g->runtime() ).display_name();
             THEN( "the item name has no qualifier" ) {
                 CHECK( name == "<color_c_green>++</color>\u00A0bookplate" );
             }
         }
 
         WHEN( "the item is oversized" ) {
-            std::string name = item( itype_bootsheath ).display_name();
+            std::string name = item( itype_bootsheath, calendar::turn, item::default_charges_tag{},
+                                     &g->runtime() ).display_name();
             THEN( "the item name has no qualifier" ) {
                 CHECK( name == "<color_c_green>++</color>\u00A0ankle sheath" );
             }
         }
 
         WHEN( "the item is undersized" ) {
-            item i = item( itype_tunic );
+            item i = item( itype_tunic, calendar::turn, item::default_charges_tag{},
+                           &g->runtime() );
             i.set_flag( flag_UNDERSIZE );
             i.set_flag( flag_FIT );
             std::string name = i.display_name();
 
             THEN( "we have the correct sizing" ) {
-                const item::sizing sizing_level = i.get_sizing( player_character );
+                const item::sizing sizing_level = ccb::domains::items::get_sizing( i,  player_character );
                 CHECK( sizing_level == item::sizing::small_sized_human_char );
             }
 
@@ -62,31 +73,34 @@ TEST_CASE( "item_sizing_display", "[item][iteminfo][display_name][sizing]" )
     }
 
     GIVEN( "player is a huge size" ) {
-        player_character.clear_mutations();
+        ccb::domains::character::clear_mutations( player_character );
         player_character.toggle_trait( trait_HUGE_OK );
 
         WHEN( "the item is a normal size" ) {
-            std::string name = item( itype_bookplate ).display_name();
+            std::string name = item( itype_bookplate, calendar::turn, item::default_charges_tag{},
+                                     &g->runtime() ).display_name();
             THEN( "the item name says its too small" ) {
                 CHECK( name == "<color_c_green>++</color>\u00A0bookplate (too small)" );
             }
         }
 
         WHEN( "the item is oversized" ) {
-            std::string name = item( itype_bootsheath ).display_name();
+            std::string name = item( itype_bootsheath, calendar::turn, item::default_charges_tag{},
+                                     &g->runtime() ).display_name();
             THEN( "the item name has no qualifier" ) {
                 CHECK( name == "<color_c_green>++</color>\u00A0ankle sheath" );
             }
         }
 
         WHEN( "the item is undersized" ) {
-            item i = item( itype_tunic );
+            item i = item( itype_tunic, calendar::turn, item::default_charges_tag{},
+                           &g->runtime() );
             i.set_flag( flag_UNDERSIZE );
             i.set_flag( flag_FIT );
             std::string name = i.display_name();
 
             THEN( "we have the correct sizing" ) {
-                const item::sizing sizing_level = i.get_sizing( player_character );
+                const item::sizing sizing_level = ccb::domains::items::get_sizing( i,  player_character );
                 CHECK( sizing_level == item::sizing::small_sized_big_char );
             }
 
@@ -98,31 +112,34 @@ TEST_CASE( "item_sizing_display", "[item][iteminfo][display_name][sizing]" )
     }
 
     GIVEN( "player is a small size" ) {
-        player_character.clear_mutations();
+        ccb::domains::character::clear_mutations( player_character );
         player_character.toggle_trait( trait_SMALL_OK );
 
         WHEN( "the item is a normal size" ) {
-            std::string name = item( itype_bookplate ).display_name();
+            std::string name = item( itype_bookplate, calendar::turn, item::default_charges_tag{},
+                                     &g->runtime() ).display_name();
             THEN( "the item name says its too big" ) {
                 CHECK( name == "<color_c_green>++</color>\u00A0bookplate (too big)" );
             }
         }
 
         WHEN( "the item is oversized" ) {
-            std::string name = item( itype_bootsheath ).display_name();
+            std::string name = item( itype_bootsheath, calendar::turn, item::default_charges_tag{},
+                                     &g->runtime() ).display_name();
             THEN( "the item name has no qualifier" ) {
                 CHECK( name == "<color_c_green>++</color>\u00A0ankle sheath (huge!)" );
             }
         }
 
         WHEN( "the item is undersized" ) {
-            item i = item( itype_tunic );
+            item i = item( itype_tunic, calendar::turn, item::default_charges_tag{},
+                           &g->runtime() );
             i.set_flag( flag_UNDERSIZE );
             i.set_flag( flag_FIT );
             std::string name = i.display_name();
 
             THEN( "we have the correct sizing" ) {
-                const item::sizing sizing_level = i.get_sizing( player_character );
+                const item::sizing sizing_level = ccb::domains::items::get_sizing( i,  player_character );
                 CHECK( sizing_level == item::sizing::small_sized_small_char );
             }
 
@@ -145,10 +162,10 @@ TEST_CASE( "display_name_includes_item_contents", "[item][display_name][contents
     item quiver( itype_test_quiver );
     // Quivers are not magazines, nor do they have magazines
     REQUIRE_FALSE( quiver.is_magazine() );
-    REQUIRE_FALSE( quiver.magazine_current() );
+    REQUIRE_FALSE( ccb::domains::items::magazine_current( quiver ) );
     // But they do have ammo types and can contain ammo
     REQUIRE_FALSE( quiver.ammo_types().empty() );
-    REQUIRE( quiver.can_contain( arrow ).success() );
+    REQUIRE( ccb::domains::items::can_contain( quiver,  arrow ).success() );
 
     // Check empty quiver display
     CHECK( quiver.display_name() ==
@@ -159,7 +176,7 @@ TEST_CASE( "display_name_includes_item_contents", "[item][display_name][contents
     quiver.put_in( arrow, pocket_type::CONTAINER );
     // Expect 1 arrow remaining and displayed
     CHECK( quiver.ammo_remaining( ) == 10 );
-    std::string const arrow_color = get_tag_from_color( arrow.color_in_inventory() );
+    std::string const arrow_color = get_tag_from_color( ccb::domains::items::color_in_inventory( arrow ) );
     std::string const color_end_tag = "</color>";
     CHECK( quiver.display_name() ==
            "<color_c_green>++</color>\u00A0"
@@ -174,14 +191,14 @@ TEST_CASE( "display_name_rotten_food", "[item][display_name][contents]" )
     item butter_std( itype_butter_test );
     item butter_rot1( itype_butter_test );
     item butter_rot2( itype_butter_test );
-    butter_std.set_relative_rot( 0.5 );
-    butter_rot1.set_relative_rot( 1.01 );
-    butter_rot2.set_relative_rot( 1.02 );
+    ccb::domains::items::set_relative_rot( butter_std,  0.5, calendar::turn );
+    ccb::domains::items::set_relative_rot( butter_rot1,  1.01, calendar::turn );
+    ccb::domains::items::set_relative_rot( butter_rot2,  1.02, calendar::turn );
 
     const std::string butter_std_tname =
-        colorize( butter_std.tname(), butter_std.color_in_inventory() );
+        colorize( butter_std.tname(), ccb::domains::items::color_in_inventory( butter_std ) );
     const std::string butter_rot_tname =
-        colorize( butter_rot1.tname(), butter_rot1.color_in_inventory() );
+        colorize( butter_rot1.tname(), ccb::domains::items::color_in_inventory( butter_rot1 ) );
     REQUIRE( butter_std_tname == "<color_c_light_cyan>butter</color>" );
     REQUIRE( butter_rot_tname == "<color_c_brown>butter (rotten)</color>" );
     REQUIRE_FALSE( butter_std.stacks_with( butter_rot1 ) );

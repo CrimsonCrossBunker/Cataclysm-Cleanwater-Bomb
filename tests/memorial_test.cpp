@@ -6,26 +6,29 @@
 #include <string>
 #include <vector>
 
-#include "achievement.h"
+#include "domains/systems/achievement.h"
 #include "avatar.h"
-#include "bodypart.h"
+#include "domains/character/bodypart.h"
 #include "cata_catch.h"
-#include "cata_utility.h"
-#include "character.h"
-#include "character_id.h"
-#include "coordinates.h"
-#include "debug_menu.h"
-#include "event.h"
-#include "event_bus.h"
-#include "filesystem.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/character/character.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug_menu.h"
+#include "domains/systems/event.h"
+#include "domains/systems/event_bus.h"
+#include "domains/systems/filesystem.h"
+#include "game.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "memorial_logger.h"
-#include "monster.h"
-#include "mutation.h"
+#include "domains/systems/memorial_logger.h"
+#include "domains/creatures/monster.h"
+#include "domains/character/mutation.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "stats_tracker.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "domains/systems/stats_tracker.h"
+#include "domains/systems/type_id.h"
 
 static const addiction_id addiction_alcohol( "alcohol" );
 
@@ -97,6 +100,7 @@ TEST_CASE( "memorials", "[memorial]" )
 {
     memorial_logger &m = get_memorial();
     m.clear();
+    clear_map_without_vision();
     clear_avatar();
     get_stats().clear();
     get_achievements().clear();
@@ -104,7 +108,7 @@ TEST_CASE( "memorials", "[memorial]" )
     avatar &player_character = get_avatar();
     player_character.set_gender( false, false );
     character_id ch = player_character.getID();
-    std::string u_name = player_character.name;
+    std::string u_name = player_character.identity().name;
     character_id ch2 = character_id( ch.get_value() + 1 );
     mutagen_technique mutagen = mutagen_technique::injected_purifier;
     mtype_id mon( "mon_zombie_kevlar_2" );
@@ -251,7 +255,7 @@ TEST_CASE( "memorials", "[memorial]" )
 
     check_memorial<event_type::game_avatar_new>(
         m,  u_name + " began their journey into the Cataclysm.", true, false, ch, u_name,
-        player_character.custom_profession );
+        player_character.identity().custom_profession );
 
     check_memorial<event_type::installs_cbm>(
         m,  "Installed bionic: Alarm System.", ch, cbm );
@@ -363,6 +367,7 @@ TEST_CASE( "memorial_log_dumping", "[memorial]" )
         + eol;
 
     memorial_logger logger;
+    logger.bind_world( &g->runtime() );
     std::istringstream is( json_value );
     logger.load( is );
     CHECK( logger.dump() == expected_output );

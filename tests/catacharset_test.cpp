@@ -8,10 +8,10 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "catacharset.h"
-#include "localized_comparator.h"
-#include "output.h"
-#include "unicode.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/localized_comparator.h"
+#include "legacy_frontends/output.h"
+#include "domains/systems/unicode.h"
 
 TEST_CASE( "utf8_width", "[catacharset][nogame]" )
 {

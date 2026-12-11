@@ -1,10 +1,10 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include "lua_platform_test_support.h"
-#include "lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
 #include <variant>
-#include <cata_scope_helpers.h>
-#include <lua_platform_loader.h>
-#include <lua_platform_runtime.h>
+#include "domains/systems/cata_scope_helpers.h"
+#include "scripting/lua_platform/lua_platform_loader.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -13,7 +13,7 @@
 #include <unordered_map>
 #include <vector>
 #include "cata_catch.h"
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 
 TEST_CASE( "lua_platform_reload_rejects_an_active_lua_call_stack",
            "[lua][platform][runtime][reload]" )

@@ -3,8 +3,9 @@
 #include <memory>
 #include <random>
 
-#include "point.h"
-#include "rng.h"
+#include "domains/map/point.h"
+#include "domains/systems/rng.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 namespace
 {

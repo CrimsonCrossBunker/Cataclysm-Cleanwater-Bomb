@@ -1,36 +1,37 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-#include <avatar.h>
-#include <calendar.h>
-#include <cata_scope_helpers.h>
-#include <clzones.h>
-#include <coordinates.h>
-#include <faction.h>
-#include <game.h>
+#include "legacy_frontends/avatar.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/map/clzones.h"
+#include "domains/systems/coordinates.h"
+#include "domains/npc/faction.h"
+#include "legacy_frontends/game.h"
 #include <item.h>
 extern "C" {
 #include <lua.h>
 }
-#include <lua_platform_bindings_coords.h>
-#include <lua_platform_bindings_enums.h>
-#include <lua_platform_bindings_values.h>
-#include <lua_platform_handle.h>
-#include <lua_platform_mapgen.h>
-#include <lua_platform_overmap.h>
-#include <lua_platform_world.h>
-#include <map.h>
-#include <map_scale_constants.h>
-#include <mapbuffer.h>
-#include <mapgen_functions.h>
-#include <mapgendata.h>
-#include <memory_fast.h>
-#include <npc.h>
-#include <overmap.h>
-#include <overmapbuffer.h>
-#include <pocket_type.h>
-#include <point.h>
-#include <ret_val.h>
-#include <submap.h>
-#include <type_id.h>
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_enums.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_mapgen.h"
+#include "scripting/lua_platform/lua_platform_overmap.h"
+#include "scripting/lua_platform/lua_platform_world.h"
+#include "domains/map/map.h"
+#include "domains/map/map_scale_constants.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/mapbuffer.h"
+#include "domains/worldgen/mapgen_functions.h"
+#include "domains/systems/mapgendata.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/npc/npc.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/systems/ret_val.h"
+#include "domains/map/submap.h"
+#include "domains/systems/type_id.h"
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -42,14 +43,14 @@ extern "C" {
 #include <vector>
 
 #include "cata_catch.h"
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 #include "lua_platform_test_map_support.h"
 
 using cata::lua_platform::test::platform_overmap_travel_fixture;
 using cata::lua_platform::test::platform_mapgen_callback_transaction_test_fixture;
 #include "lua_platform_test_support.h"
-#include "mapgen.h"
-#include "timed_event.h"
+#include "domains/worldgen/mapgen.h"
+#include "domains/systems/timed_event.h"
 
 static const faction_id faction_tacoma_commune( "tacoma_commune" );
 static const faction_id faction_your_followers( "your_followers" );
@@ -175,7 +176,7 @@ TEST_CASE( "lua_platform_mapgen_deferred_npc_and_zones_publish_only_after_commit
            "[lua][platform][mapgen][transaction]" )
 {
     platform_mapgen_callback_transaction_test_fixture fixture;
-    zone_manager &zones = zone_manager::get_manager();
+    zone_manager &zones = get_zone_manager();
     const zone_manager zones_before = zones;
     const std::string unique_id = "platform_deferred_mapgen_test_npc";
     REQUIRE_FALSE( g->unique_npc_exists( unique_id ) );
@@ -193,7 +194,7 @@ TEST_CASE( "lua_platform_mapgen_deferred_npc_and_zones_publish_only_after_commit
         }
     } );
     REQUIRE( npc_template_test_talker.is_valid() );
-    REQUIRE( faction_your_followers.is_valid() );
+    REQUIRE( npc_factions::is_valid( faction_your_followers ) );
     const auto zone_count = [&]() {
         return zones.get_zones( faction_your_followers ).size();
     };
@@ -211,11 +212,11 @@ TEST_CASE( "lua_platform_mapgen_deferred_npc_and_zones_publish_only_after_commit
     fixture.context.queue_npc( 13, 12, "test_talker", unique_id );
     CHECK( zone_count() == count_before );
     CHECK_FALSE( g->unique_npc_exists( unique_id ) );
-    CHECK_THROWS( fixture.context.publish_deferred( report ) );
+    CHECK_THROWS( fixture.context.publish_deferred( report, &g->runtime() ) );
 
     SECTION( "aborted callback never publishes NPCs or zones" ) {
         CHECK( transaction.rollback( "callback_failed", "injected failure" ) );
-        CHECK_THROWS( fixture.context.publish_deferred( report ) );
+        CHECK_THROWS( fixture.context.publish_deferred( report, &g->runtime() ) );
         fixture.context.invalidate();
         CHECK( zone_count() == count_before );
         CHECK_FALSE( g->unique_npc_exists( unique_id ) );
@@ -223,7 +224,7 @@ TEST_CASE( "lua_platform_mapgen_deferred_npc_and_zones_publish_only_after_commit
     }
     SECTION( "commit publishes exact positions and honors NPC uniqueness" ) {
         transaction.commit();
-        REQUIRE( fixture.context.publish_deferred( report ) );
+        REQUIRE( fixture.context.publish_deferred( report, &g->runtime() ) );
         CHECK( zone_count() == count_before + 3 );
         REQUIRE( g->unique_npc_exists( unique_id ) );
         const shared_ptr_fast<npc> placed = overmap_buffer.find_npc_by_unique_id( unique_id );
@@ -240,7 +241,7 @@ TEST_CASE( "lua_platform_mapgen_deferred_npc_and_zones_publish_only_after_commit
             CHECK_FALSE( zone->get_is_vehicle() );
             CHECK( zone->get_start_point() == fixture.native_map().get_abs( entry.second ) );
         }
-        CHECK( fixture.context.publish_deferred( report ) );
+        CHECK( fixture.context.publish_deferred( report, &g->runtime() ) );
         CHECK( zone_count() == count_before + 3 );
         CHECK_THROWS( fixture.context.queue_zone( 0, 0, 0, 0, "LOOT_FOOD",
                       "your_followers", "too late", "" ) );
@@ -278,8 +279,8 @@ TEST_CASE( "lua_platform_mapgen_ground_item_ownership_is_bounded_and_transaction
 {
     platform_mapgen_callback_transaction_test_fixture fixture;
     map &here = fixture.native_map();
-    REQUIRE( faction_your_followers.is_valid() );
-    REQUIRE( faction_tacoma_commune.is_valid() );
+    REQUIRE( npc_factions::is_valid( faction_your_followers ) );
+    REQUIRE( npc_factions::is_valid( faction_tacoma_commune ) );
     const tripoint_bub_ms inside( 1, 1, 0 );
     const tripoint_bub_ms outside( 3, 3, 0 );
     item bottle( itype_bottle_plastic, calendar::turn );
@@ -485,7 +486,7 @@ TEST_CASE( "lua_platform_mapgen_run_update_matches_native_immediate_operator",
     const ret_val<void> native = run_mapgen_update_func(
                                      update_mapgen_fbmc_shelter_1_0, position, {}, nullptr );
     REQUIRE( native.success() );
-    set_queued_points();
+    set_queued_points( g->runtime() );
     submap *const native_southeast = MAPBUFFER.lookup_submap(
                                          tripoint_abs_sm( base.x() + 1,
                                                  base.y() + 1, base.z() ) );

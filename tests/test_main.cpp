@@ -3,9 +3,6 @@
     #define CATCH_CONFIG_IMPL_ONLY
 #endif
 #define CATCH_CONFIG_RUNNER
-#include "cata_catch.h" // IWYU pragma: associated
-
-#include <regional_climate.h>
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -27,43 +24,62 @@
     #include <unistd.h>
 #endif
 
+#include "domains/game/init.h"
+
+#include "cata_catch.h"
+#include "domains/systems/mod_id_compat.h"
+
 #include "avatar.h"
-#include "cached_options.h"
-#include "calendar.h"
-#include "cata_allocator.h"
-#include "cata_assert.h"
-#include "cata_scope_helpers.h"
-#include "cata_utility.h"
-#include "climate_seasons.h"
-#include "color.h"
-#include "compatibility.h"
-#include "coordinates.h"
-#include "debug.h"
-#include "enums.h"
-#include "filesystem.h"
-#include "flexbuffer_json.h"
+#include "domains/systems/cached_options.h"
+#include "domains/systems/calendar.h"
+#include "core/cata_allocator.h"
+#if defined(TILES) || defined(SDL_SOUND)
+    #include "sdl/sdl_allocator.h"
+#endif
+#include "domains/systems/cata_assert.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/worldgen/climate_seasons.h"
+#include "domains/systems/color.h"
+#include "domains/systems/compatibility.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/filesystem.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "game.h"
-#include "json.h"
-#include "lua_platform_loader.h"
-#include "map.h"
-#include "mapbuffer.h"
-#include "messages.h"
-#include "mission.h"
-#include "mod_id_compat.h"
-#include "options.h"
-#include "overmap.h"
-#include "overmapbuffer.h"
-#include "path_info.h"
-#include "point.h"
-#include "rng.h"
-#include "type_id.h"
-#include "units.h"
-#include "weather.h"
-#include "weather_type.h"
-#include "worldfactory.h"
+#include "domains/game/sim_world.h"
+#include "domains/character/player_session_state.h"
+#include "domains/systems/json.h"
+#include "domains/map/map.h"
+#include "domains/systems/messages.h"
+#include "domains/missions/mission.h"
+#include "domains/systems/options.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/systems/path_info.h"
+#include "domains/map/point.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/worldgen/weather.h"
+#include "domains/worldgen/weather_type.h"
+#include "domains/game/worldfactory.h"
+#include "session/input_replay.h"
+#include "legacy_frontends/input/input.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/menus/legacy_prompt_helpers.h"
+#include "domains/map/mapbuffer.h"
+#include "sim/prompts/movement_prompt_port.h"
+#include "sim/prompts/prompt_port_registry.h"
+#include "domains/character/char_progression_social_ops.h"
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    #include "scripting/lua_platform/lua_platform_loader.h"
+    #include "scripting/lua_platform/lua_platform_runtime.h"
+#endif
 
 #if defined(TILES)
-    #include "sdl_wrappers.h"
+    #include "legacy_frontends/sdl/sdl_wrappers.h"
 #endif
 
 static const mod_id MOD_INFORMATION_ccb( "ccb" );
@@ -81,6 +97,7 @@ static int rng_seed_fuzz_iterations = 0;
 static std::chrono::system_clock::time_point start_time;
 static std::chrono::system_clock::time_point end_time;
 static bool error_during_initialization{ false };
+static bool error_observed_during_any_test{ false };
 static bool fail_to_init_game_state{ false };
 
 static bool game_initialized{ false };
@@ -141,9 +158,15 @@ static void init_global_game_state( const std::vector<mod_id> &mods,
         }
     }
     init_colors();
+    inp_mngr.init();
 
-    g = std::make_unique<game>( );
-    g->new_game = true;
+    DynamicDataLoader::get_instance().bind_options( &get_options() );
+    world_generator = std::make_unique<worldfactory>();
+    world_generator->bind_options( &get_options() );
+    g = std::make_unique<game>( &MAPBUFFER, &overmap_buffer, world_generator.get(),
+                                &get_zone_manager(), &get_options() );
+    bind_legacy_world_clock( g->runtime() );
+    g->sim_world().new_game = true;
     g->load_static_data();
 
     world_generator->set_active_world( nullptr );
@@ -157,7 +180,7 @@ static void init_global_game_state( const std::vector<mod_id> &mods,
     WORLD *test_world = world_generator->make_new_world( test_world_name, mods );
     cata_assert( test_world != nullptr );
     world_generator->set_active_world( test_world );
-    cata_assert( world_generator->active_world != nullptr );
+    cata_assert( world_generator->current_world != nullptr );
 
     calendar::set_eternal_season( get_option<bool>( "ETERNAL_SEASON" ) );
     calendar::set_season_length( get_option<int>( "SEASON_LENGTH" ) );
@@ -168,12 +191,14 @@ static void init_global_game_state( const std::vector<mod_id> &mods,
     overmap_buffer.init_region_layout();
 
     get_avatar() = avatar();
-    get_avatar().create( character_type::NOW );
-    get_avatar().setID( g->assign_npc_id(), false );
-    get_avatar().ensure_player_id();
+    get_avatar().bind_world( &g->runtime() );
+    ccb::legacy_frontends::create_avatar( get_avatar(), character_type::NOW );
+    ccb::domains::character::setID( get_avatar(),  g->assign_npc_id(), false );
+    ccb::domains::character::ensure_player_id( get_avatar() );
     g->bind_local_player_control();
 
     get_map() = map();
+    get_map().bind_world( &g->runtime() );
 
     overmap_special_batch empty_specials( point_abs_om{} );
     overmap_buffer.create_custom_overmap( point_abs_om{}, empty_specials );
@@ -184,7 +209,10 @@ static void init_global_game_state( const std::vector<mod_id> &mods,
     get_avatar().move_to( tripoint_abs_ms::zero );
 
     get_weather().update_weather();
-    cata::lua_platform::on_world_ready( true );
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    cata::lua_platform::on_world_ready( true, &g->runtime() );
+    cata::lua_platform::protect_baseline_session_for_tests();
+#endif
 }
 
 // Split s on separator sep, returning parts as a pair. Returns empty string as
@@ -221,6 +249,60 @@ static option_overrides_t extract_option_overrides( const std::string_view optio
 namespace
 {
 
+class test_replay_movement_prompt_port final : public ccb::sim::prompts::IMovementPromptPort
+{
+    public:
+        bool confirm_movement_yn( const char *, const std::string & ) override {
+            return false;
+        }
+        bool confirm_water_affect_items( const ccb::sim::prompts::WaterAffectPromptData & ) override {
+            return false;
+        }
+        bool confirm_non_hostile_melee( const ccb::sim::prompts::NonHostileMeleePrompt &,
+                                        const std::function<bool()> & ) override {
+            return false;
+        }
+        std::optional<bool> query_reprogram_manhack_menu( const std::string &,
+                const std::string & ) override {
+            return std::nullopt;
+        }
+        std::optional<ccb::protocol::world_coord> select_movement_point(
+            const ccb::protocol::world_coord &,
+            const std::vector<ccb::protocol::world_coord> &, bool ) override {
+            return std::nullopt;
+        }
+        bool query_vertical_move_options(
+            const std::string &,
+            const std::vector<ccb::sim::prompts::VerticalPromptOptionView> &,
+            const std::function<bool()> &,
+            const std::function<bool( const std::string & )> &,
+            const std::function<bool()> &,
+            ccb::sim::prompts::VerticalPromptDecision & ) override {
+            return false;
+        }
+        std::optional<ccb::protocol::world_coord> prompt_push_direction(
+            const std::string &msg ) override {
+            if( !input_replay::is_replaying() ) {
+                return std::nullopt;
+            }
+            const std::optional<tripoint_rel_ms> dir =
+                ccb::legacy_frontends::menus::prompt_push_direction( msg );
+            if( !dir ) {
+                return std::nullopt;
+            }
+            return ccb::protocol::world_coord{ dir->x(), dir->y(), dir->z() };
+        }
+        bool run_autopeek_prompt( const std::function<bool()> & ) override {
+            return false;
+        }
+        std::optional<ccb::protocol::world_coord> choose_adjacent_point(
+            const std::string &, bool ) override {
+            return std::nullopt;
+        }
+};
+
+test_replay_movement_prompt_port replay_movement_prompt_port;
+
 struct CataListener : Catch::TestEventListenerBase {
     using TestEventListenerBase::TestEventListenerBase;
     bool platform_catalog_dirty = false;
@@ -242,31 +324,39 @@ struct CataListener : Catch::TestEventListenerBase {
                                               "platform" ) != testInfo.tags.end();
         const bool core_content_test = std::find( testInfo.tags.begin(), testInfo.tags.end(),
                                        "core_content" ) != testInfo.tags.end();
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
         if( game_initialized && platform_catalog_dirty && ( !platform_test || core_content_test ) ) {
-            cata::lua_platform::shutdown();
+            cata::lua_platform::clear_active_runtimes();
+            cata::lua_platform::release_baseline_session_for_tests();
             g->reset_game_state();
             get_map() = map();
+            get_map().bind_world( &g->runtime() );
             MAPBUFFER.clear();
             overmap_buffer.clear();
             g->load_core_data();
             g->load_world_modfiles();
             get_avatar() = avatar();
-            get_avatar().create( character_type::NOW );
-            get_avatar().setID( g->assign_npc_id(), false );
-            get_avatar().ensure_player_id();
+            get_avatar().bind_world( &g->runtime() );
+            ccb::legacy_frontends::create_avatar( get_avatar(), character_type::NOW );
+            ccb::domains::character::setID( get_avatar(), g->assign_npc_id(), false );
+            ccb::domains::character::ensure_player_id( get_avatar() );
             g->bind_local_player_control();
             overmap_buffer.init_region_layout();
             overmap_special_batch empty_specials( point_abs_om{} );
             overmap_buffer.create_custom_overmap( point_abs_om{}, empty_specials );
             get_map().load( tripoint_abs_sm::zero, false );
             get_avatar().setpos( get_map(), tripoint_bub_ms( 60, 60, 0 ) );
-            cata::lua_platform::on_world_ready( true );
+            cata::lua_platform::on_world_ready( true, &g->runtime() );
+            cata::lua_platform::protect_baseline_session_for_tests();
             platform_catalog_dirty = false;
         }
+#endif
         if( platform_test ) {
             platform_catalog_dirty = true;
         }
-        regional_climate::set_calendar_location( std::nullopt );
+        if( game_initialized && g != nullptr ) {
+            regional_climate::set_calendar_location( &g->runtime(), std::nullopt );
+        }
         if( !game_initialized && !fail_to_init_game_state ) {
             bool is_nogame = std::find( testInfo.tags.begin(), testInfo.tags.end(),
                                         "nogame" ) != testInfo.tags.end();
@@ -325,13 +415,25 @@ struct CataListener : Catch::TestEventListenerBase {
 
     void testCaseEnded( Catch::TestCaseStats const &testCaseStats ) override {
         TestEventListenerBase::testCaseEnded( testCaseStats );
+        if( debug_has_error_been_observed() ) {
+            // NOLINTNEXTLINE(cata-tests-must-restore-global-state)
+            error_observed_during_any_test = true;
+            debug_reset_error_observed();
+        }
         if( !game_initialized ) {
             return;
         }
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+        cata::lua_platform::restore_baseline_session_for_tests();
+        cata::lua_platform::resume_world_ready_for_tests( &g->runtime() );
+#endif
+        if( world_generator && world_generator->current_world ) {
+            get_options().set_world_options( &world_generator->current_world->WORLD_OPTIONS );
+        }
         // Reset lightweight global state that tests commonly modify without
         // restoring.  Expensive operations like clear_map() stay manual.
-        get_avatar().reset_all_missions();
-        mission::clear_all();
+        ccb::domains::character::reset_all_missions( get_avatar() );
+        get_missions().clear_all();
         calendar::turn = calendar::turn_zero;
         weather_manager &weather = get_weather();
         weather.weather_override = WEATHER_NULL; // NOLINT(cata-tests-must-restore-global-state)
@@ -339,7 +441,9 @@ struct CataListener : Catch::TestEventListenerBase {
         weather.forced_temperature.reset(); // NOLINT(cata-tests-must-restore-global-state)
         weather.set_nextweather( calendar::turn );
         weather.clear_temp_cache();
-        regional_climate::set_calendar_location( std::nullopt );
+        if( g != nullptr ) {
+            regional_climate::set_calendar_location( &g->runtime(), std::nullopt );
+        }
     }
 
     bool assertionEnded( Catch::AssertionStats const &assertionStats ) override {
@@ -381,6 +485,9 @@ int main( int argc, const char *argv[] )
     _set_abort_behavior( 0, _CALL_REPORTFAULT | _WRITE_ABORT_MSG );
 #endif
     cata::init_allocator();
+#if defined(TILES) || defined(SDL_SOUND)
+    cata::init_sdl_allocator();
+#endif
 #if defined(_MSC_VER)
     bool supports_color = _isatty( _fileno( stdout ) );
 #else
@@ -395,10 +502,16 @@ int main( int argc, const char *argv[] )
                                : json_error_output_colors_t::no_colors;
 
     reset_floating_point_mode();
+    ccb::sim::prompts::register_movement_prompt_port( &replay_movement_prompt_port );
     on_out_of_scope test_shutdown_guard{ [] {
+            ccb::sim::prompts::register_movement_prompt_port( nullptr );
             // Disable reporting unvisited members if stack unwinding leaves main early.
             Json::globally_report_unvisited_members( false );
             // Destroy the game before function-local Lua registries are torn down.
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+            cata::lua_platform::clear_active_runtimes();
+            cata::lua_platform::release_baseline_session_for_tests();
+#endif
             g.reset();
 #if defined(TILES)
             // Options query SDL even without a window; release its error/TLS state.
@@ -528,12 +641,13 @@ int main( int argc, const char *argv[] )
                 Catch::ConfigData cd = session.configData();
                 cd.rngSeed = fuzz_seed;
                 session.useConfigData( cd );
+                error_observed_during_any_test = false;
                 debug_reset_error_observed();
                 DebugLog( D_INFO, DC_ALL ) << "RNG seed fuzz " << ( i + 1 ) << "/"
                                            << rng_seed_fuzz_iterations << ", seed: " << fuzz_seed
                                            << std::endl;
                 result = session.run();
-                if( result != 0 || debug_has_error_been_observed() ) {
+                if( result != 0 || error_observed_during_any_test || debug_has_error_been_observed() ) {
                     DebugLog( D_ERROR, DC_ALL ) << "RNG seed fuzz failed on seed " << fuzz_seed
                                                 << " (iteration " << ( i + 1 ) << ")"
                                                 << std::endl;
@@ -551,7 +665,7 @@ int main( int argc, const char *argv[] )
     }
 
     if( game_initialized && world_generator ) {
-        std::string world_name = world_generator->active_world->world_name;
+        std::string world_name = world_generator->current_world->world_name;
         if( result == 0 || dont_save || fail_to_init_game_state ) {
             world_generator->delete_world( world_name, true );
         } else {
@@ -582,7 +696,7 @@ int main( int argc, const char *argv[] )
         return 1;
     }
 
-    if( debug_has_error_been_observed() ) {
+    if( error_observed_during_any_test || debug_has_error_been_observed() ) {
         DebugLog( D_INFO, DC_ALL ) << "Treating result as failure due to error logged during tests.";
         return 1;
     }

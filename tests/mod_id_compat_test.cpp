@@ -1,8 +1,8 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "mod_id_compat.h"
-#include "type_id.h"
+#include "domains/systems/mod_id_compat.h"
+#include "domains/systems/type_id.h"
 
 static const mod_id MOD_INFORMATION_aftershock( "aftershock" );
 static const mod_id MOD_INFORMATION_ccb( "ccb" );

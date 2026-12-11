@@ -1,4 +1,6 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_test_support.h"
 
 TEST_CASE( "lua_platform_camp_task_registry_dispatches_each_lifecycle_operation",
@@ -32,12 +34,14 @@ TEST_CASE( "lua_platform_camp_task_save_load_defers_actor_reconciliation",
            "[lua][platform][camp][tasks][serialization]" )
 {
     const faction_id owner_id( "your_followers" );
-    basecamp original( "Persisted Task Camp", tripoint_abs_omt{ 18, 18, 0 } );
+    g->runtime().factions()->create_if_needed();
+    basecamp original( "Persisted Task Camp", tripoint_abs_omt{ 18, 18, 0 }, &g->runtime() );
     original.set_owner( owner_id );
 
     const npc_ptr worker = make_shared_fast<npc>();
+    worker->bind_world( &g->runtime() );
     worker->normalize();
-    worker->setID( character_id( 9302 ), true );
+    ccb::domains::character::setID( *(worker),  character_id( 9302 ), true );
     worker->set_fac( owner_id );
 
     const auto runtime_owner = cata::lua_platform::make_game_handle_runtime_owner();
@@ -96,6 +100,7 @@ TEST_CASE( "lua_platform_camp_task_save_load_defers_actor_reconciliation",
     saved << saved_after_unload;
 
     basecamp restored;
+    restored.bind_world( &g->runtime() );
     const JsonValue saved_value = json_loader::from_string( saved.str() );
     restored.deserialize( saved_value.get_object() );
     const std::vector<basecamp_platform_task> loaded = restored.platform_task_snapshot();
@@ -115,8 +120,9 @@ TEST_CASE( "lua_platform_camp_task_save_load_defers_actor_reconciliation",
     CHECK( restored.platform_task_snapshot().front().awaiting_reconciliation );
 
     const npc_ptr reloaded_worker = make_shared_fast<npc>();
+    reloaded_worker->bind_world( &g->runtime() );
     reloaded_worker->normalize();
-    reloaded_worker->setID( worker->getID(), true );
+    ccb::domains::character::setID( *(reloaded_worker),  worker->getID(), true );
     reloaded_worker->set_fac( owner_id );
     cata::lua_platform::register_npc_handle_identity( *reloaded_worker );
     const std::uint64_t reloaded_generation =
@@ -189,7 +195,7 @@ TEST_CASE( "lua_platform_camp_task_reconcile_lookup_states_fail_closed",
     };
 
     const faction_id owner( "lookup_state_owner" );
-    basecamp ambiguous_camp( "Ambiguous Lookup Camp", tripoint_abs_omt{ 24, 24, 0 } );
+    basecamp ambiguous_camp( "Ambiguous Lookup Camp", tripoint_abs_omt{ 24, 24, 0 }, &g->runtime() );
     ambiguous_camp.set_owner( owner );
     basecamp_platform_task ambiguous_task = make_task( ambiguous_camp, owner, 9901, 9902 );
     std::string error;
@@ -205,7 +211,7 @@ TEST_CASE( "lua_platform_camp_task_reconcile_lookup_states_fail_closed",
     CHECK( ambiguous_camp.platform_task_snapshot().front().state ==
            basecamp_platform_task_state::cancelled );
 
-    basecamp orphan_camp( "Authoritative Absence Camp", tripoint_abs_omt{ 25, 25, 0 } );
+    basecamp orphan_camp( "Authoritative Absence Camp", tripoint_abs_omt{ 25, 25, 0 }, &g->runtime() );
     orphan_camp.set_owner( owner );
     basecamp_platform_task orphan_task = make_task( orphan_camp, owner, 9911, 9912 );
     REQUIRE( orphan_camp.platform_create_task( orphan_task, error ) );
@@ -228,20 +234,32 @@ TEST_CASE( "lua_platform_camp_task_token_binds_runtime_context_and_generation",
     const auto other_owner = cata::lua_platform::make_game_handle_runtime_owner();
     const cata::lua_platform::game_handle_runtime runtime( owner, 70 );
     const cata::lua_platform::game_handle_runtime other_runtime( other_owner, 70 );
-    basecamp camp( "Task Token Camp", tripoint_abs_omt{ 26, 26, 0 } );
-    basecamp other_camp( "Other Task Token Camp", tripoint_abs_omt{ 27, 27, 0 } );
+    basecamp camp( "Task Token Camp", tripoint_abs_omt{ 26, 26, 0 }, &g->runtime() );
+    basecamp other_camp( "Other Task Token Camp", tripoint_abs_omt{ 27, 27, 0 }, &g->runtime() );
     npc manager;
+    if( g != nullptr ) {
+        manager.bind_world( &g->runtime() );
+    }
     manager.normalize();
-    manager.setID( character_id( 9701 ), true );
+    ccb::domains::character::setID( manager,  character_id( 9701 ), true );
     npc worker;
+    if( g != nullptr ) {
+        worker.bind_world( &g->runtime() );
+    }
     worker.normalize();
-    worker.setID( character_id( 9702 ), true );
+    ccb::domains::character::setID( worker,  character_id( 9702 ), true );
     npc other_manager;
+    if( g != nullptr ) {
+        other_manager.bind_world( &g->runtime() );
+    }
     other_manager.normalize();
-    other_manager.setID( character_id( 9703 ), true );
+    ccb::domains::character::setID( other_manager,  character_id( 9703 ), true );
     npc other_worker;
+    if( g != nullptr ) {
+        other_worker.bind_world( &g->runtime() );
+    }
     other_worker.normalize();
-    other_worker.setID( character_id( 9704 ), true );
+    ccb::domains::character::setID( other_worker,  character_id( 9704 ), true );
     const cata::lua_platform::game_handle camp_handle =
         cata::lua_platform::game_handle::from_camp( camp, {}, runtime, 19 );
     const cata::lua_platform::game_handle other_camp_handle =
@@ -281,7 +299,7 @@ TEST_CASE( "lua_platform_camp_task_camp_retirement_is_terminal",
            "[lua][platform][camp][tasks]" )
 {
     const faction_id owner_id( "platform_task_camp_owner" );
-    basecamp camp( "Retirement Camp", tripoint_abs_omt{ 19, 19, 0 } );
+    basecamp camp( "Retirement Camp", tripoint_abs_omt{ 19, 19, 0 }, &g->runtime() );
     camp.set_owner( owner_id );
     cata::lua_platform::register_camp_handle_identity( camp );
 
@@ -314,11 +332,14 @@ TEST_CASE( "lua_platform_camp_task_unload_releases_reservation_without_cancellin
            "[lua][platform][camp][tasks][npc]" )
 {
     const faction_id owner_id( "no_faction" );
-    basecamp camp( "Unload Camp", tripoint_abs_omt{ 20, 20, 0 } );
+    basecamp camp( "Unload Camp", tripoint_abs_omt{ 20, 20, 0 }, &g->runtime() );
     camp.set_owner( owner_id );
     npc_ptr worker = make_shared_fast<npc>();
+    if( g != nullptr ) {
+        worker->bind_world( &g->runtime() );
+    }
     worker->normalize();
-    worker->setID( character_id( 9502 ), true );
+    ccb::domains::character::setID( *(worker),  character_id( 9502 ), true );
 
     basecamp_platform_task task;
     task.camp_id = camp.platform_id();
@@ -346,7 +367,7 @@ TEST_CASE( "lua_platform_camp_task_duplicate_start_keeps_staged_state_unchanged"
            "[lua][platform][camp][tasks]" )
 {
     const faction_id owner_id( "platform_task_rollback_owner" );
-    basecamp camp( "Rollback Camp", tripoint_abs_omt{ 21, 21, 0 } );
+    basecamp camp( "Rollback Camp", tripoint_abs_omt{ 21, 21, 0 }, &g->runtime() );
     camp.set_owner( owner_id );
     basecamp_platform_task task;
     task.camp_id = camp.platform_id();
@@ -378,7 +399,7 @@ TEST_CASE( "lua_platform_camp_task_owner_change_retires_old_records",
 {
     const faction_id old_owner( "platform_task_old_owner" );
     const faction_id new_owner( "platform_task_new_owner" );
-    basecamp camp( "Owner Boundary Camp", tripoint_abs_omt{ 22, 22, 0 } );
+    basecamp camp( "Owner Boundary Camp", tripoint_abs_omt{ 22, 22, 0 }, &g->runtime() );
     camp.set_owner( old_owner );
     basecamp_platform_task task;
     task.camp_id = camp.platform_id();
@@ -405,7 +426,7 @@ TEST_CASE( "lua_platform_camp_task_unsupported_kind_and_schema_fail_closed",
                      basecamp_platform_task_operation::preflight, error ) );
     CHECK( error.find( "unsupported" ) != std::string::npos );
 
-    basecamp camp( "Unsupported Task Camp", tripoint_abs_omt{ 23, 23, 0 } );
+    basecamp camp( "Unsupported Task Camp", tripoint_abs_omt{ 23, 23, 0 }, &g->runtime() );
     camp.set_owner( faction_id( "platform_task_schema_owner" ) );
     basecamp_platform_task task;
     task.camp_id = camp.platform_id();
@@ -489,7 +510,7 @@ TEST_CASE( "lua_platform_camp_task_cancel_retires_generation",
            "[lua][platform][camp][tasks][lifecycle]" )
 {
     const faction_id owner( "your_followers" );
-    basecamp camp( "Cancel Generation Camp", tripoint_abs_omt{ 102, 102, 0 } );
+    basecamp camp( "Cancel Generation Camp", tripoint_abs_omt{ 102, 102, 0 }, &g->runtime() );
     camp.set_owner( owner );
     const npc_ptr worker = make_platform_test_npc(
                                character_id( 9831 ), owner, camp.camp_omt_pos() );
@@ -512,7 +533,7 @@ TEST_CASE( "lua_platform_camp_task_complete_retires_generation",
            "[lua][platform][camp][tasks][lifecycle]" )
 {
     const faction_id owner( "your_followers" );
-    basecamp camp( "Complete Generation Camp", tripoint_abs_omt{ 103, 103, 0 } );
+    basecamp camp( "Complete Generation Camp", tripoint_abs_omt{ 103, 103, 0 }, &g->runtime() );
     camp.set_owner( owner );
     const npc_ptr worker = make_platform_test_npc(
                                character_id( 9841 ), owner, camp.camp_omt_pos() );

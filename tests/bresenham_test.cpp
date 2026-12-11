@@ -1,5 +1,5 @@
-#include <coordinates.h>
-#include <point.h>
+#include "domains/systems/coordinates.h"
+#include "domains/map/point.h"
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -8,9 +8,9 @@
 #include <string>
 #include <vector>
 
-#include "bresenham.h"
+#include "domains/map/bresenham.h"
 #include "cata_catch.h"
-#include "line.h"
+#include "domains/map/line.h"
 
 TEST_CASE( "typed_bresenham_matches_same_level_3d_traversal", "[line][bresenham]" )
 {

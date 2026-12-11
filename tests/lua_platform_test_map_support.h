@@ -1,26 +1,27 @@
 #pragma once
 
-#include "character_id.h"
-#include "coordinates.h"
-#include "enums.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_mapgen.h"
-#include "lua_platform_world.h"
-#include "map.h"
-#include "mapgendata.h"
-#include "memory_fast.h"
-#include "monster.h"
-#include "overmap.h"
-#include "point.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_mapgen.h"
+#include "scripting/lua_platform/lua_platform_world.h"
+#include "domains/map/map.h"
+#include "domains/systems/mapgendata.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/creatures/monster.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 
 #include "lua_platform_test_support.h"
 

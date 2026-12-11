@@ -2,11 +2,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <new>
-#include "coordinates.h"
-#include "lightmap.h"
-#include "view_snapshot.h"
-#include "draw_cache_rebuild_guard.h"
-#include "cata_scope_helpers.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/lightmap.h"
+#include "legacy_frontends/sdl/view_snapshot.h"
+#include "legacy_frontends/sdl/draw_cache_rebuild_guard.h"
+#include "domains/systems/cata_scope_helpers.h"
 
 static int fail_after = -1;
 static unsigned attempts = 0;

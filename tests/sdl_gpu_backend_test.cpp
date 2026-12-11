@@ -8,10 +8,10 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "cata_tiles.h"
-#include "options.h"
-#include "sdl_wrappers.h"
-#include "sdltiles.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
+#include "domains/systems/options.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
+#include "legacy_frontends/sdl/sdltiles.h"
 
 TEST_CASE( "gpu_backend_hint_follows_the_option_unless_the_environment_sets_one",
            "[tiles][renderer]" )

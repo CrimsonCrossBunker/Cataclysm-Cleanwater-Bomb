@@ -7,20 +7,22 @@
 #include <string>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "coordinates.h"
-#include "flexbuffer_json.h"
-#include "json.h"
-#include "json_loader.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "game.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
 #include "options_helpers.h"
-#include "pimpl.h"
-#include "type_id.h"
-#include "units.h"
-#include "weather.h"
-#include "weather_gen.h"
-#include "weather_type.h"
+#include "domains/character/pimpl.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/worldgen/weather.h"
+#include "domains/worldgen/weather_gen.h"
+#include "domains/worldgen/weather_type.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 static double mean_abs_running_diff( std::vector<double> const &v )
 {
@@ -87,7 +89,8 @@ static year_of_weather_data collect_weather_data( unsigned seed )
 
     // Collect generated weather data for a single year.
     for( time_point i = begin ; i < end ; i += 1_minutes ) {
-        w_point w = wgen.get_weather( tripoint_abs_ms::zero, i, seed );
+        w_point w = wgen.sample_weather( tripoint_abs_ms::zero, i, seed, true, nullptr,
+                                         &g->runtime() );
         int day = to_days<int>( i - begin );
         int minute = to_minutes<int>( time_past_midnight( i ) );
         result.temperature[day][minute] = units::to_fahrenheit( w.temperature );
@@ -95,7 +98,7 @@ static year_of_weather_data collect_weather_data( unsigned seed )
         *get_weather().weather_precise = w;
         result.hourly_precip[hour] +=
             precip_mm_per_hour(
-                wgen.get_weather_conditions( w )->precip )
+                wgen.get_weather_conditions( &g->runtime(), w )->precip )
             / 60;
     }
 
@@ -494,14 +497,18 @@ static std::string saved_weather_state()
 {
     std::ostringstream output;
     JsonOut json( output );
-    weather_manager::serialize_all( json );
+    json.start_object();
+    serialize_room_heat( get_weather(), json );
+    json.end_object();
     return output.str();
 }
 
 TEST_CASE( "room_heat_survives_weather_save_load", "[weather][save]" )
 {
     weather_manager &weather = get_weather();
-    restore_on_out_of_scope<weather_manager> restore_weather( weather );
+    const on_out_of_scope reset_heat( [&weather]() {
+        weather.reset_room_heat();
+    } );
     const std::string input = R"json({
         "lightning": false, "weather_id": "sunny", "next_weather": 0,
         "temperature": 50, "winddirection": 0, "windspeed": 0,
@@ -511,9 +518,9 @@ TEST_CASE( "room_heat_survives_weather_save_load", "[weather][save]" )
             "rooms": [{ "excess": 12.5, "equilibrium": 0, "time_constant": 600 }]
         }] }
     })json";
-    weather_manager::unserialize_all( json_loader::from_string( input ) );
+    unserialize_room_heat( weather, json_loader::from_string( input ).get_object() );
     const std::string saved = saved_weather_state();
-    const JsonObject snapshot = json_loader::from_string( saved );
+    const JsonObject snapshot = json_loader::from_string( saved ).get_object();
     snapshot.allow_omitted_members();
     REQUIRE( snapshot.has_object( "room_heat" ) );
     const JsonObject heat = snapshot.get_object( "room_heat" );
@@ -526,7 +533,7 @@ TEST_CASE( "room_heat_survives_weather_save_load", "[weather][save]" )
 
     SECTION( "saved heat is restored after clearing runtime state" ) {
         weather.reset_room_heat();
-        weather_manager::unserialize_all( snapshot );
+        unserialize_room_heat( weather, snapshot );
         CHECK( saved_weather_state() == saved );
     }
     SECTION( "out of range room heat assignments are rejected" ) {
@@ -536,25 +543,25 @@ TEST_CASE( "room_heat_survives_weather_save_load", "[weather][save]" )
         const std::string::size_type offset = invalid.find( assignment );
         REQUIRE( offset != std::string::npos );
         invalid.replace( offset, assignment.size(), "\"(10,20,0)\": " + index );
-        const JsonObject invalid_state = json_loader::from_string( invalid );
+        const JsonObject invalid_state = json_loader::from_string( invalid ).get_object();
         const JsonObject invalid_heat = invalid_state.get_object( "room_heat" );
         invalid_heat.allow_omitted_members();
         const JsonObject invalid_layer = invalid_heat.get_array( "layers" ).get_object( 0 );
         invalid_layer.allow_omitted_members();
         const JsonObject parsed_assignments = invalid_layer.get_object( "assignments" );
         REQUIRE( parsed_assignments.get_member( "(10,20,0)" ).get_uint64() == std::stoull( index ) );
-        CHECK_THROWS_AS( weather_manager::unserialize_all( invalid_state ), JsonError );
+        CHECK_THROWS_AS( unserialize_room_heat( weather, invalid_state ), JsonError );
     }
     SECTION( "old saves do not retain heat from the previous game" ) {
-        weather_manager::unserialize_all( json_loader::from_string(
-                                              R"({"temperature":50,"winddirection":0,"windspeed":0})" ) );
-        const JsonObject legacy = json_loader::from_string( saved_weather_state() );
+        unserialize_room_heat( weather, json_loader::from_string(
+                                   R"({"temperature":50,"winddirection":0,"windspeed":0})" ).get_object() );
+        const JsonObject legacy = json_loader::from_string( saved_weather_state() ).get_object();
         legacy.allow_omitted_members();
         CHECK_FALSE( legacy.has_object( "room_heat" ) );
     }
     SECTION( "new games clear the room heat state" ) {
         weather.reset_room_heat();
-        const JsonObject fresh = json_loader::from_string( saved_weather_state() );
+        const JsonObject fresh = json_loader::from_string( saved_weather_state() ).get_object();
         fresh.allow_omitted_members();
         CHECK_FALSE( fresh.has_object( "room_heat" ) );
     }

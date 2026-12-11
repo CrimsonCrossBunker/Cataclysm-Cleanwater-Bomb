@@ -7,24 +7,30 @@
 #include <utility>
 
 #include "avatar.h"
-#include "bodypart.h"
-#include "body_part_set.h"
+#include "domains/character/bodypart.h"
+#include "domains/character/body_part_set.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character_attire.h"
-#include "coordinates.h"
-#include "debug.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_attire.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
 #include "item.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_iterator.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_iterator.h"
 #include "options_helpers.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
-#include "units.h"
-#include "weather.h"
-#include "weather_type.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/worldgen/weather.h"
+#include "domains/worldgen/weather_type.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const damage_type_id damage_heat( "heat" );
 static const itype_id itype_test_extra_bodypart_clothing( "test_extra_bodypart_clothing" );
@@ -41,7 +47,7 @@ TEST_CASE( "clothing_warmth_ignores_absent_body_parts", "[character][clothing][w
 
     std::map<bodypart_id, int> warmth;
     const std::string debug_message = capture_debugmsg_during( [&] {
-        warmth = dummy.worn.warmth( dummy );
+        warmth = dummy.inventory_state().worn.warmth( dummy );
     } );
 
     CHECK( debug_message.empty() );
@@ -54,12 +60,12 @@ TEST_CASE( "worn_clothing_provides_wind_resistance", "[character][clothing][wind
     avatar &dummy = get_avatar();
     clear_character( dummy );
 
-    const std::map<bodypart_id, int> unprotected = dummy.get_wind_resistance();
+    const std::map<bodypart_id, int> unprotected = ccb::domains::character::get_wind_resistance( dummy );
     CHECK( unprotected.at( body_part_torso ) == 0 );
 
     dummy.wear_item( item( itype_test_protective_clothing ), false );
 
-    const std::map<bodypart_id, int> protected_parts = dummy.get_wind_resistance();
+    const std::map<bodypart_id, int> protected_parts = ccb::domains::character::get_wind_resistance( dummy );
     CHECK( protected_parts.at( body_part_torso ) == 100 );
     CHECK( protected_parts.at( body_part_head ) == 0 );
 }
@@ -74,8 +80,8 @@ TEST_CASE( "wind_resistance_is_applied_independently_per_body_part", "[character
         here.ter_set( p, ter_id( "t_grass" ) );
     }
     here.ter_set( dummy.pos_bub() + tripoint::above, ter_id( "t_open_air" ) );
-    here.build_map_cache( dummy.posz() );
-    here.build_map_cache( dummy.posz() + 1 );
+    ccb::domains::maps::build_map_cache( here,  dummy.posz() );
+    ccb::domains::maps::build_map_cache( here,  dummy.posz() + 1 );
 
     scoped_weather_override weather_clear( WEATHER_CLEAR );
     weather_clear.with_windspeed( 30 );
@@ -91,7 +97,7 @@ TEST_CASE( "wind_resistance_is_applied_independently_per_body_part", "[character
             dummy.wear_item( item( itype_test_protective_clothing ), false );
         }
 
-        dummy.update_bodytemp();
+        ccb::domains::character::update_bodytemp( dummy );
         return dummy.get_part_frostbite_timer( body_part_hand_l );
     };
 
@@ -112,10 +118,10 @@ TEST_CASE( "worn_clothing_protects_from_wetting", "[character][clothing][wetting
     dummy.set_part_wetness( body_part_torso, 0 );
     dummy.set_part_wetness( body_part_head, 0 );
 
-    dummy.drench( 100, { body_part_torso }, false );
+    ccb::domains::character::drench( dummy,  100, { body_part_torso }, false );
     CHECK( dummy.get_part_wetness( body_part_torso ) == 0 );
 
-    dummy.drench( 100, { body_part_head }, false );
+    ccb::domains::character::drench( dummy,  100, { body_part_head }, false );
     CHECK( dummy.get_part_wetness( body_part_head ) > 0 );
 }
 
@@ -124,9 +130,9 @@ TEST_CASE( "worn_clothing_protects_from_heat", "[character][clothing][heat]" )
     avatar &dummy = get_avatar();
     clear_character( dummy );
 
-    const std::map<bodypart_id, int> unprotected = dummy.get_all_armor_type( damage_heat );
+    const std::map<bodypart_id, int> unprotected = ccb::domains::character::get_all_armor_type( dummy,  damage_heat );
     dummy.wear_item( item( itype_test_protective_clothing ), false );
-    const std::map<bodypart_id, int> protected_parts = dummy.get_all_armor_type( damage_heat );
+    const std::map<bodypart_id, int> protected_parts = ccb::domains::character::get_all_armor_type( dummy,  damage_heat );
 
     CHECK( protected_parts.at( body_part_torso ) > unprotected.at( body_part_torso ) );
     CHECK( protected_parts.at( body_part_head ) == unprotected.at( body_part_head ) );
@@ -143,15 +149,15 @@ TEST_CASE( "burnt_out_smoking_items_do_not_provide_wind_resistance", "[character
         avatar &dummy = get_avatar();
         clear_character( dummy );
         dummy.wear_item( item( itype_test_protective_clothing ), false );
-        const auto expected = dummy.worn.wind_resistance( dummy );
+        const auto expected = dummy.inventory_state().worn.wind_resistance( dummy );
         const auto worn = dummy.wear_item( item( itype_id( smoking_item.first ) ), false );
         REQUIRE( worn.has_value() );
         // Smoking converts the worn item in place when it burns out.
         ( **worn ).convert( itype_id( smoking_item.second ) );
-        REQUIRE( ( **worn ).get_covered_body_parts().none() );
+        REQUIRE( ccb::domains::items::get_covered_body_parts( ( **worn ) ).none() );
         std::map<bodypart_id, int> actual;
         const std::string debug_message = capture_debugmsg_during( [&] {
-            actual = dummy.worn.wind_resistance( dummy );
+            actual = dummy.inventory_state().worn.wind_resistance( dummy );
         } );
         CHECK( debug_message.empty() );
         CHECK( actual == expected );

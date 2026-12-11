@@ -1,0 +1,716 @@
+-- Domain EOC handlers: MindOverMatter / eoc_electrokinesis
+local ccb = require("ccb")
+local services = ccb.services
+return function(E, H)
+    local EOC = E.run
+    local COND = E.cond
+    local eoc_electrokin_hacking_interface_switcher
+    local eoc_electrokin_lightning_aura_effects
+    local eoc_electrokin_personal_battery_effect_ammend_item_count
+    local eoc_electrokin_personal_battery_effect_get_item_count
+    local eoc_electrokin_remove_hacking_interface_remove_item
+    local eoc_electrokin_remove_lightning_aura
+    local eoc_electrokin_remove_melee_attacks
+    local eoc_electrokin_remove_personal_battery
+    local eoc_electrokin_remove_reduce_pain
+    local eoc_electrokin_remove_see_electricity
+    local eoc_electrokin_remove_speed_boost
+    local eoc_electrokin_remove_zap_enemies
+    local eoc_electrokin_use_robot_interface
+    local eoc_electro_overload_zap
+    local eoc_nether_effect_electrokinetic_power_drain
+    local eoc_powers_in_nether_check_electrokinesis_2
+    local eoc_electrokin_remove_hacking_interface
+    local eoc_electrokin_speed_boost_initiate
+    local eoc_electrokin_personal_battery_effect
+    local eoc_electrokin_personal_battery_effect_begin
+    local eoc_electrokin_personal_battery_effect_power_items
+    local eoc_electrokin_personal_battery_initiate_real
+
+    COND["EOC_ELECTROKIN_HACKING_INTERFACE_DRAIN"] = function(ctx)
+        return H.has_effect(H.u(ctx), "effect_electrokin_hacking_interface")
+    end
+
+    EOC["EOC_ELECTROKIN_HACKING_INTERFACE_DRAIN"] = function(ctx)
+        return E.maintain_channeled_power(ctx, { effect = "effect_electrokin_hacking_interface", spell = "electrokinetic_hacking_interface", knack_spell = "electrokinetic_hacking_interface_knack", low_mult = 45, low_base = 600, high_mult = 90, high_base = 1800, drain_eoc = "eoc:EOC_ELECTROKIN_HACKING_INTERFACE_DRAIN" })
+    end
+
+    eoc_electrokin_hacking_interface_switcher = function(ctx)
+    do
+        local switch_val = ((H.char_spell_level(H.u(ctx), "electrokinetic_hacking_interface") + H.char_spell_level(H.u(ctx), "electrokinetic_hacking_interface_knack")) * H._jm_psionic_power_modifiers(ctx))
+        if switch_val == 0 then
+            H.eoc_spawn_item(H.u(ctx), "electrokinetic_electrohack_1", 1, false, true, nil)
+        elseif switch_val == 4 then
+            H.eoc_spawn_item(H.u(ctx), "electrokinetic_electrohack_2", 1, false, true, nil)
+        elseif switch_val == 8 then
+            H.eoc_spawn_item(H.u(ctx), "electrokinetic_electrohack_3", 1, false, true, nil)
+        elseif switch_val == 12 then
+            H.eoc_spawn_item(H.u(ctx), "electrokinetic_electrohack_4", 1, false, true, nil)
+        elseif switch_val == 16 then
+            H.eoc_spawn_item(H.u(ctx), "electrokinetic_electrohack_5", 1, false, true, nil)
+        elseif switch_val == 20 then
+            H.eoc_spawn_item(H.u(ctx), "electrokinetic_electrohack_6", 1, false, true, nil)
+        elseif switch_val == 24 then
+            H.eoc_spawn_item(H.u(ctx), "electrokinetic_electrohack_7", 1, false, true, nil)
+        elseif switch_val == 28 then
+            H.eoc_spawn_item(H.u(ctx), "electrokinetic_electrohack_8", 1, false, true, nil)
+        elseif switch_val == 32 then
+            H.eoc_spawn_item(H.u(ctx), "electrokinetic_electrohack_9", 1, false, true, nil)
+        elseif switch_val == 36 then
+            H.eoc_spawn_item(H.u(ctx), "electrokinetic_electrohack_10", 1, false, true, nil)
+        elseif switch_val == 40 then
+            H.eoc_spawn_item(H.u(ctx), "electrokinetic_electrohack_11", 1, false, true, nil)
+        elseif switch_val == 44 then
+            H.eoc_spawn_item(H.u(ctx), "electrokinetic_electrohack_12", 1, false, true, nil)
+        end
+    end
+    return true
+    end
+    EOC["EOC_ELECTROKIN_HACKING_INTERFACE_SWITCHER"] = eoc_electrokin_hacking_interface_switcher
+
+    COND["EOC_ELECTROKIN_LIGHTNING_AURA_DRAIN"] = function(ctx)
+        return H.has_effect(H.u(ctx), "effect_electrokinetic_lightning_aura")
+    end
+
+    EOC["EOC_ELECTROKIN_LIGHTNING_AURA_DRAIN"] = function(ctx)
+        return E.maintain_channeled_power(ctx, { effect = "effect_electrokinetic_lightning_aura", spell = "electrokinetic_lightning_aura", difficulty = 8, low_mult = 15, low_base = 60, high_mult = 25, high_base = 250, drain_eoc = "eoc:EOC_ELECTROKIN_LIGHTNING_AURA_DRAIN" })
+    end
+
+    COND["EOC_ELECTROKIN_LIGHTNING_AURA_EFFECTS"] = function(ctx)
+        return H.has_effect(H.u(ctx), "effect_electrokinetic_lightning_aura")
+    end
+
+    eoc_electrokin_lightning_aura_effects = function(ctx)
+    if H.has_effect(H.u(ctx), "effect_electrokinetic_lightning_aura") then
+        H.eoc_loc_var(H.u(ctx), ctx, "global", "lightning_aura_nearby_target", nil, nil, { kind = "monster", id = H.safe_id("monster", "") }, { target_min_radius = 0, target_max_radius = math.floor(math.min((((H.char_spell_level(H.u(ctx), "electrokinetic_lightning_aura") * 0.33) + 2) * H._jm_psionic_power_modifiers(ctx)), 10)) }, nil, false, true, {  }, {  })
+        H.eoc_cast_spell(H.u(ctx), "electrokinetic_lightning_aura_attack_placeholder", false, { target = H.get_tripoint_var("global", nil, ctx, "lightning_aura_nearby_target") })
+        H.eoc_cast_spell(H.u(ctx), "electrokinetic_lightning_aura_spark", false, nil)
+        H.schedule_eoc(5, "eoc:EOC_ELECTROKIN_LIGHTNING_AURA_EFFECTS")
+        return true
+    end
+    return false
+    end
+    EOC["EOC_ELECTROKIN_LIGHTNING_AURA_EFFECTS"] = eoc_electrokin_lightning_aura_effects
+
+    COND["EOC_ELECTROKIN_MELEE_ATTACKS_DRAIN"] = function(ctx)
+        return H.has_effect(H.u(ctx), "effect_electrokin_melee_attacks")
+    end
+
+    EOC["EOC_ELECTROKIN_MELEE_ATTACKS_DRAIN"] = function(ctx)
+        return E.maintain_channeled_power(ctx, { effect = "effect_electrokin_melee_attacks", spell = "electrokinetic_melee_attacks", difficulty = 3, low_mult = 55, low_base = 240, high_mult = 90, high_base = 600, drain_eoc = "eoc:EOC_ELECTROKIN_MELEE_ATTACKS_DRAIN" })
+    end
+
+    EOC["EOC_ELECTROKIN_MONSTER_PARALYSIS"] = function(ctx)
+    H.set_var("context", nil, ctx, "duration", services.random.native_float(1.5, 4))
+    if not (H.creature_has_effect(H.u(ctx), "effect_electrokinetic_speed_boost") or H.creature_has_effect(H.u(ctx), "effect_monster_neuro_acceleration") or H.creature_has_effect(H.u(ctx), "effect_monster_neuro_acceleration")) then
+        H.eoc_add_effect(H.u(ctx), "downed", (ctx:get_number("duration") or 0), nil, nil, nil)
+        H.eoc_add_effect(H.u(ctx), "psi_dazed", (ctx:get_number("duration") or 0), nil, nil, nil)
+        H.eoc_add_effect(H.u(ctx), "effect_electrokin_paralysis", (ctx:get_number("duration") or 0), nil, nil, nil)
+    else
+        services.messages.add(ctx:expand_text(services.translate("Your control over your own nerve impulses prevent the attack from taking hold.")), "good")
+    end
+    return true
+    end
+
+    COND["EOC_ELECTROKIN_PAIN_IMMUNE_OFF"] = function(ctx)
+        return H.has_effect(H.u(ctx), "effect_electrokinetic_pain_immune")
+    end
+
+    EOC["EOC_ELECTROKIN_PAIN_IMMUNE_OFF"] = function(ctx)
+    if H.has_effect(H.u(ctx), "effect_electrokinetic_pain_immune") then
+        H.remove_effect(H.u(ctx), "effect_electrokinetic_pain_immune")
+        local _a35 = H.u(ctx)
+        if _a35 then services.characters.adjust(_a35, { pain = math.floor((H.var_num(H.u(ctx), "electrokin_pain_value") * 1.1)) }) end
+        return true
+    end
+    return false
+    end
+
+    COND["EOC_ELECTROKIN_PARALYSIS"] = function(ctx)
+        return (ctx:has_speaker()) == true
+    end
+
+    EOC["EOC_ELECTROKIN_PARALYSIS"] = function(ctx)
+    if ctx:has_speaker() then
+        if not (H.creature_has_effect(H.u(ctx), "effect_electrokinetic_speed_boost") or H.creature_has_effect(H.u(ctx), "effect_monster_neuro_acceleration") or H.creature_has_effect(H.u(ctx), "effect_monster_neuro_acceleration")) then
+            H.set_var("actor", H.u(ctx), ctx, "paralysis_electrokin_intelligence", (((((H.char_snap(H.npc(ctx)) or {}).stats or {}).intelligence or 0) + 10) / 20))
+            H.set_var("actor", H.u(ctx), ctx, "paralysis_electrokin_power_level", H.char_spell_level(H.npc(ctx), "electrokinetic_paralysis"))
+            H.set_var("actor", H.u(ctx), ctx, "nether_attunement_paralysis_scaling", H.var_num(H.npc(ctx), "nether_attunement_power_scaling"))
+            H.set_var("context", nil, ctx, "minimum_duration", math.min(((((H.var_num(H.u(ctx), "paralysis_electrokin_power_level") * 0.2) + 1) * H.var_num(H.u(ctx), "paralysis_electrokin_intelligence")) * H.var_num(H.u(ctx), "nether_attunement_paralysis_scaling")), 5))
+            H.set_var("context", nil, ctx, "maximum_duration", math.min(((((H.var_num(H.u(ctx), "paralysis_electrokin_power_level") * 0.35) + 3) * H.var_num(H.u(ctx), "paralysis_electrokin_intelligence")) * H.var_num(H.u(ctx), "nether_attunement_paralysis_scaling")), 5))
+            H.set_var("context", nil, ctx, "duration", services.random.native_float((ctx:get_number("minimum_duration") or 0), (ctx:get_number("maximum_duration") or 0)))
+            H.eoc_add_effect(H.u(ctx), "downed", (ctx:get_number("duration") or 0), nil, nil, nil)
+            H.eoc_add_effect(H.u(ctx), "psi_dazed", (ctx:get_number("duration") or 0), nil, nil, nil)
+            H.eoc_add_effect(H.u(ctx), "effect_electrokin_paralysis", (ctx:get_number("duration") or 0), nil, nil, nil)
+            services.messages.add(ctx:expand_text(services.translate("You overload the target's neurons!")), "good")
+        else
+            services.messages.add(ctx:expand_text(services.translate("You attempt to overload the target's neurons but nothing happens!")), "bad")
+        end
+        return true
+    end
+    return false
+    end
+
+    COND["EOC_ELECTROKIN_PERSONAL_BATTERY_DRAIN"] = function(ctx)
+        return H.has_effect(H.u(ctx), "effect_electrokin_personal_battery")
+    end
+
+    EOC["EOC_ELECTROKIN_PERSONAL_BATTERY_DRAIN"] = function(ctx)
+        return E.maintain_channeled_power(ctx, { effect = "effect_electrokin_personal_battery", spell = "electrokinetic_personal_battery", difficulty = 3, low_mult = 45, low_base = 600, high_mult = 90, high_base = 1800, max_delay = 14400, drain_eoc = "eoc:EOC_ELECTROKIN_PERSONAL_BATTERY_DRAIN" })
+    end
+
+    COND["EOC_ELECTROKIN_PERSONAL_BATTERY_EFFECT_AMMEND_ITEM_COUNT"] = function(ctx)
+        return (H.var_num(H.u(ctx), "electrokin_personal_battery_power_count") >= 1) and (H.var_num(H.u(ctx), "electrokin_personal_battery_item_count") >= 1) and ((H.var_num(H.u(ctx), "electrokin_personal_battery_power_count") / H.var_num(H.u(ctx), "electrokin_personal_battery_item_count")) < 1)
+    end
+
+    eoc_electrokin_personal_battery_effect_ammend_item_count = function(ctx)
+    if (H.var_num(H.u(ctx), "electrokin_personal_battery_power_count") >= 1) and (H.var_num(H.u(ctx), "electrokin_personal_battery_item_count") >= 1) and ((H.var_num(H.u(ctx), "electrokin_personal_battery_power_count") / H.var_num(H.u(ctx), "electrokin_personal_battery_item_count")) < 1) then
+        H.set_var("actor", H.u(ctx), ctx, "electrokin_personal_battery_item_count", (H.var_num(H.u(ctx), "electrokin_personal_battery_item_count")) - (1))
+        eoc_electrokin_personal_battery_effect_ammend_item_count(H.sub_ctx(ctx))
+        return true
+    end
+    return false
+    end
+    EOC["EOC_ELECTROKIN_PERSONAL_BATTERY_EFFECT_AMMEND_ITEM_COUNT"] = eoc_electrokin_personal_battery_effect_ammend_item_count
+
+    eoc_electrokin_personal_battery_effect_get_item_count = function(ctx)
+    H.eoc_run_inv_eocs(H.u(ctx), ctx, "all", nil, { {  } }, { "EOC_ELECTROKIN_PERSONAL_BATTERY_GET_ITEM_COUNT_2" }, {  })
+    return true
+    end
+    EOC["EOC_ELECTROKIN_PERSONAL_BATTERY_EFFECT_GET_ITEM_COUNT"] = eoc_electrokin_personal_battery_effect_get_item_count
+
+    COND["EOC_ELECTROKIN_PERSONAL_BATTERY_EFFECT_POWER_ITEMS_DISTRIBUTION"] = function(ctx)
+        return H.var_num(H.u(ctx), "electrokin_personal_battery_power_count") >= 1
+    end
+
+    EOC["EOC_ELECTROKIN_PERSONAL_BATTERY_EFFECT_POWER_ITEMS_DISTRIBUTION"] = function(ctx)
+    if H.var_num(H.u(ctx), "electrokin_personal_battery_power_count") >= 1 then
+        if H.var_num(H.u(ctx), "electrokin_personal_battery_max_indv_power") >= 1 then
+            H.set_var("actor", H.u(ctx), ctx, "electrokin_personal_battery_power_count_used", math.min((H.char_bionic_power(H.npc(ctx), "power_max") - H.char_bionic_power(H.npc(ctx), "power")), H.var_num(H.u(ctx), "electrokin_personal_battery_max_indv_power")))
+        else
+            H.set_var("actor", H.u(ctx), ctx, "electrokin_personal_battery_power_count_used", math.min((H.char_bionic_power(H.npc(ctx), "power_max") - H.char_bionic_power(H.npc(ctx), "power")), H.var_num(H.u(ctx), "electrokin_personal_battery_power_count")))
+        end
+        H.set_var("actor", H.u(ctx), ctx, "electrokin_personal_battery_power_count_used", math.min((H.char_bionic_power(H.npc(ctx), "power_max") - H.char_bionic_power(H.npc(ctx), "power")), H.var_num(H.u(ctx), "electrokin_personal_battery_max_indv_power")))
+        H.set_bionic_power(H.npc(ctx), H.var_num(H.u(ctx), "electrokin_personal_battery_power_count_used"), "+=")
+        H.set_var("actor", H.u(ctx), ctx, "electrokin_personal_battery_power_count", (H.var_num(H.u(ctx), "electrokin_personal_battery_power_count")) - (H.var_num(H.u(ctx), "electrokin_personal_battery_power_count_used")))
+        return true
+    end
+    return false
+    end
+
+    EOC["EOC_ELECTROKIN_PERSONAL_BATTERY_GET_ITEM_COUNT_2"] = function(ctx)
+    H.set_var("actor", H.u(ctx), ctx, "electrokin_personal_battery_item_count", (H.var_num(H.u(ctx), "electrokin_personal_battery_item_count")) + (1))
+    return true
+    end
+
+    COND["EOC_ELECTROKIN_REDUCE_PAIN_DRAIN"] = function(ctx)
+        return H.has_effect(H.u(ctx), "effect_electrokin_reduce_pain")
+    end
+
+    EOC["EOC_ELECTROKIN_REDUCE_PAIN_DRAIN"] = function(ctx)
+        return E.maintain_channeled_power(ctx, { effect = "effect_electrokin_reduce_pain", spell = "electrokinetic_reduce_pain", difficulty = 4, low_mult = 120, low_base = 600, high_mult = 280, high_base = 1500, drain_eoc = "eoc:EOC_ELECTROKIN_REDUCE_PAIN_DRAIN" })
+    end
+
+    COND["EOC_ELECTROKIN_REMOVE_HACKING_INTERFACE_REMOVE_ITEM"] = function(ctx)
+        return H.has_effect(H.u(ctx), "effect_electrokin_hacking_interface")
+    end
+
+    eoc_electrokin_remove_hacking_interface_remove_item = function(ctx)
+    if H.has_effect(H.u(ctx), "effect_electrokin_hacking_interface") then
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_1")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_2")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_3")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_4")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_5")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_6")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_7")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_8")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_9")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_10")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_11")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_12")
+        return true
+    end
+    return false
+    end
+    EOC["EOC_ELECTROKIN_REMOVE_HACKING_INTERFACE_REMOVE_ITEM"] = eoc_electrokin_remove_hacking_interface_remove_item
+
+    COND["EOC_ELECTROKIN_REMOVE_LIGHTNING_AURA"] = function(ctx)
+        return H.has_effect(H.u(ctx), "effect_electrokinetic_lightning_aura")
+    end
+
+    eoc_electrokin_remove_lightning_aura = function(ctx)
+    if H.has_effect(H.u(ctx), "effect_electrokinetic_lightning_aura") then
+        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
+        H.remove_effect(H.u(ctx), "effect_electrokinetic_lightning_aura")
+        H.eoc_add_effect(H.u(ctx), "effect_electrokinetic_lightning_aura_aftershock", 5, nil, nil, nil)
+        return true
+    end
+    return false
+    end
+    EOC["EOC_ELECTROKIN_REMOVE_LIGHTNING_AURA"] = eoc_electrokin_remove_lightning_aura
+
+    COND["EOC_ELECTROKIN_REMOVE_MELEE_ATTACKS"] = function(ctx)
+        return H.has_effect(H.u(ctx), "effect_electrokin_melee_attacks")
+    end
+
+    eoc_electrokin_remove_melee_attacks = function(ctx)
+        return E.end_channeled_power(ctx, { effect = "effect_electrokin_melee_attacks" })
+    end
+    EOC["EOC_ELECTROKIN_REMOVE_MELEE_ATTACKS"] = eoc_electrokin_remove_melee_attacks
+
+    COND["EOC_ELECTROKIN_REMOVE_PERSONAL_BATTERY"] = function(ctx)
+        return H.has_effect(H.u(ctx), "effect_electrokin_personal_battery")
+    end
+
+    eoc_electrokin_remove_personal_battery = function(ctx)
+        return E.end_channeled_power(ctx, { effect = "effect_electrokin_personal_battery", remove_before_maintenance = true })
+    end
+    EOC["EOC_ELECTROKIN_REMOVE_PERSONAL_BATTERY"] = eoc_electrokin_remove_personal_battery
+
+    COND["EOC_ELECTROKIN_REMOVE_REDUCE_PAIN"] = function(ctx)
+        return H.has_effect(H.u(ctx), "effect_electrokin_reduce_pain")
+    end
+
+    eoc_electrokin_remove_reduce_pain = function(ctx)
+        return E.end_channeled_power(ctx, { effect = "effect_electrokin_reduce_pain" })
+    end
+    EOC["EOC_ELECTROKIN_REMOVE_REDUCE_PAIN"] = eoc_electrokin_remove_reduce_pain
+
+    COND["EOC_ELECTROKIN_REMOVE_SEE_ELECTRICITY"] = function(ctx)
+        return H.has_effect(H.u(ctx), "effect_electrokin_see_electricity")
+    end
+
+    eoc_electrokin_remove_see_electricity = function(ctx)
+        return E.end_channeled_power(ctx, { effect = "effect_electrokin_see_electricity" })
+    end
+    EOC["EOC_ELECTROKIN_REMOVE_SEE_ELECTRICITY"] = eoc_electrokin_remove_see_electricity
+
+    COND["EOC_ELECTROKIN_REMOVE_SPEED_BOOST"] = function(ctx)
+        return H.has_effect(H.u(ctx), "effect_electrokinetic_speed_boost")
+    end
+
+    eoc_electrokin_remove_speed_boost = function(ctx)
+        return E.end_channeled_power(ctx, { effect = "effect_electrokinetic_speed_boost" })
+    end
+    EOC["EOC_ELECTROKIN_REMOVE_SPEED_BOOST"] = eoc_electrokin_remove_speed_boost
+
+    COND["EOC_ELECTROKIN_REMOVE_ZAP_ENEMIES"] = function(ctx)
+        return H.has_effect(H.u(ctx), "effect_electrokin_zap_enemies")
+    end
+
+    eoc_electrokin_remove_zap_enemies = function(ctx)
+        return E.end_channeled_power(ctx, { effect = "effect_electrokin_zap_enemies" })
+    end
+    EOC["EOC_ELECTROKIN_REMOVE_ZAP_ENEMIES"] = eoc_electrokin_remove_zap_enemies
+
+    COND["EOC_ELECTROKIN_SEE_ELECTRICITY_DRAIN"] = function(ctx)
+        return H.has_effect(H.u(ctx), "effect_electrokin_see_electricity")
+    end
+
+    EOC["EOC_ELECTROKIN_SEE_ELECTRICITY_DRAIN"] = function(ctx)
+        return E.maintain_channeled_power(ctx, { effect = "effect_electrokin_see_electricity", spell = "electrokinetic_see_electric", knack_spell = "electrokinetic_see_electric_knack", low_mult = 150, low_base = 900, high_mult = 300, high_base = 1800, drain_eoc = "eoc:EOC_ELECTROKIN_SEE_ELECTRICITY_DRAIN" })
+    end
+
+    COND["EOC_ELECTROKIN_SPEED_BOOST_DRAIN"] = function(ctx)
+        return H.has_effect(H.u(ctx), "effect_electrokinetic_speed_boost")
+    end
+
+    EOC["EOC_ELECTROKIN_SPEED_BOOST_DRAIN"] = function(ctx)
+        return E.maintain_channeled_power(ctx, { effect = "effect_electrokinetic_speed_boost", spell = "electrokinetic_speed_boost", difficulty = 6, low_mult = 18, low_base = 81, high_mult = 57, high_base = 286, drain_eoc = "eoc:EOC_ELECTROKIN_SPEED_BOOST_DRAIN" })
+    end
+
+    eoc_electrokin_use_robot_interface = function(ctx)
+    H.eoc_run_inv_eocs(H.u(ctx), ctx, "random", nil, { { id = "electro_robot_interface" } }, { "EOC_ELECTROKIN_USE_ROBOT_INTERFACE_ACTIVATE" }, {  })
+    return true
+    end
+    EOC["EOC_ELECTROKIN_USE_ROBOT_INTERFACE"] = eoc_electrokin_use_robot_interface
+
+    EOC["EOC_ELECTROKIN_USE_ROBOT_INTERFACE_ACTIVATE"] = function(ctx)
+    H.activate_item_action(H.npc(ctx), H.u(ctx), "ROBOTCONTROL")
+    return true
+    end
+
+    COND["EOC_ELECTROKIN_ZAP_ENEMIES_DRAIN"] = function(ctx)
+        return H.has_effect(H.u(ctx), "effect_electrokin_zap_enemies")
+    end
+
+    EOC["EOC_ELECTROKIN_ZAP_ENEMIES_DRAIN"] = function(ctx)
+        return E.maintain_channeled_power(ctx, { effect = "effect_electrokin_zap_enemies", spell = "electrokinetic_zap_enemies", difficulty = 2, low_mult = 80, low_base = 300, high_mult = 225, high_base = 800, drain_eoc = "eoc:EOC_ELECTROKIN_ZAP_ENEMIES_DRAIN" })
+    end
+
+    COND["EOC_ELECTRONKINETIC_MONSTER_POWER_DRAINING_ELECTROKINETIC_CHECK"] = function(ctx)
+        return not (H.has_effect(H.u(ctx), "effect_electrokin_personal_battery"))
+    end
+
+    EOC["EOC_ELECTRONKINETIC_MONSTER_POWER_DRAINING_ELECTROKINETIC_CHECK"] = function(ctx)
+    if not (H.has_effect(H.u(ctx), "effect_electrokin_personal_battery")) then
+        H.eoc_run_inv_eocs(H.u(ctx), ctx, "random", nil, { {  } }, { "EOC_ELECTRONKINETIC_MONSTER_POWER_DRAINING_INV_RESULT" }, {  })
+        return true
+    else
+        H.set_char_val_extra(H.u(ctx), "stamina", (services.random.native_int(0, H.round_half_away(350)) + 300), "-=")
+        return false
+    end
+    end
+
+    COND["EOC_ELECTRO_MATRIX_BOOST"] = function(ctx)
+        return (((H.char_has_trait(H.u(ctx), "ELECTROKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_ELECTROKINESIS"))) == true
+    end
+
+    EOC["EOC_ELECTRO_MATRIX_BOOST"] = function(ctx)
+    if ((H.char_has_trait(H.u(ctx), "ELECTROKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_ELECTROKINESIS")) then
+        H.set_spell_adj(H.u(ctx), "caster_level", "ELECTROKINETIC", "", "", 6, "=")
+        H.set_spell_adj(H.u(ctx), "caster_level", "", "electrokinetic_see_electric_knack", "", 6, "=")
+        H.set_spell_adj(H.u(ctx), "caster_level", "", "electrokinetic_pain_immune_knack", "", 6, "=")
+        H.set_spell_adj(H.u(ctx), "caster_level", "", "electrokinetic_hacking_interface_knack", "", 6, "=")
+        return true
+    end
+    return false
+    end
+
+    COND["EOC_ELECTRO_OVERLOAD_ZAP"] = function(ctx)
+        return H.has_effect(H.u(ctx), "effect_electrokin_overload")
+    end
+
+    eoc_electro_overload_zap = function(ctx)
+    if H.has_effect(H.u(ctx), "effect_electrokin_overload") then
+        services.messages.add(ctx:expand_text(services.translate("Your muscles suddenly seize up!")), "bad")
+        H.eoc_add_effect(H.u(ctx), "downed", H.rand_int(2, 8), nil, nil, nil)
+        H.eoc_add_effect(H.u(ctx), "stunned", H.rand_int(1, 4), nil, nil, nil)
+        H.schedule_eoc(H.rand_int(60, 2700), "eoc:EOC_ELECTRO_OVERLOAD_ZAP")
+        return true
+    end
+    return false
+    end
+    EOC["EOC_ELECTRO_OVERLOAD_ZAP"] = eoc_electro_overload_zap
+
+    COND["EOC_NETHER_EFFECT_ELECTROKINETIC_POWER_DRAIN"] = function(ctx)
+        return H.has_effect(H.u(ctx), "effect_nether_attunement_electrokinetic_power_drain")
+    end
+
+    eoc_nether_effect_electrokinetic_power_drain = function(ctx)
+    if H.has_effect(H.u(ctx), "effect_nether_attunement_electrokinetic_power_drain") then
+        H.schedule_eoc(H.rand_int(services.random.native_float(30, 120), services.random.native_float(90, 360)), "eoc:EOC_NETHER_EFFECT_ELECTROKINETIC_POWER_DRAIN")
+        H.eoc_run_inv_eocs(H.u(ctx), ctx, "all", nil, { {  } }, { "EOC_NETHER_EFFECT_ELECTROKINETIC_POWER_DRAIN_ACTIVE" }, {  })
+        return true
+    end
+    return false
+    end
+    EOC["EOC_NETHER_EFFECT_ELECTROKINETIC_POWER_DRAIN"] = eoc_nether_effect_electrokinetic_power_drain
+
+    EOC["EOC_NETHER_EFFECT_ELECTROKINETIC_POWER_DRAIN_ACTIVE"] = function(ctx)
+    H.set_bionic_power(H.npc(ctx), (services.random.native_int(0, H.round_half_away(2)) + 1), "-=")
+    return true
+    end
+
+    COND["EOC_POWERS_IN_NETHER_CHECK_ELECTROKINESIS_2"] = function(ctx)
+        return (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_ELECTROKINESIS")) == true
+    end
+
+    eoc_powers_in_nether_check_electrokinesis_2 = function(ctx)
+        return E.check_nether_matrix_crystal(ctx, "MATRIX_CRYSTAL_ELECTROKINESIS")
+    end
+    EOC["EOC_POWERS_IN_NETHER_CHECK_ELECTROKINESIS_2"] = eoc_powers_in_nether_check_electrokinesis_2
+
+    COND["EOC_ELECTROKIN_PAIN_IMMUNE_ON"] = function(ctx)
+        return not (H.has_effect(H.u(ctx), "effect_electrokinetic_pain_immune"))
+    end
+
+    EOC["EOC_ELECTROKIN_PAIN_IMMUNE_ON"] = function(ctx)
+    if not (H.has_effect(H.u(ctx), "effect_electrokinetic_pain_immune")) then
+        H.set_var("actor", H.u(ctx), ctx, "electrokin_pain_value", (((H.char_snap(H.u(ctx)) or {}).creature or {}).pain or 0))
+        local _a34 = H.u(ctx)
+        if _a34 then services.characters.adjust(_a34, { pain = math.floor((0) - (H.char_pain(_a34))) }) end
+        H.eoc_add_effect(H.u(ctx), "effect_electrokinetic_pain_immune", 3600, nil, nil, nil)
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "electrokinetic_pain_immune") + H.char_spell_level(H.u(ctx), "electrokinetic_pain_immune_knack")) * 8) + 60) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "electrokinetic_pain_immune") + H.char_spell_level(H.u(ctx), "electrokinetic_pain_immune_knack")) * 13) + 150) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_ELECTROKIN_PAIN_IMMUNE_OFF")
+        return true
+    else
+        services.messages.add(ctx:expand_text(services.translate("You are already under the effects of Analgesic Block!")), "mixed")
+        return false
+    end
+    end
+
+    COND["EOC_ELECTROKIN_HACKING_INTERFACE_UPDATER"] = function(ctx)
+        return H.has_effect(H.u(ctx), "effect_electrokin_hacking_interface")
+    end
+
+    EOC["EOC_ELECTROKIN_HACKING_INTERFACE_UPDATER"] = function(ctx)
+    if H.has_effect(H.u(ctx), "effect_electrokin_hacking_interface") then
+        eoc_electrokin_remove_hacking_interface_remove_item(H.sub_ctx(ctx))
+        eoc_electrokin_hacking_interface_switcher(H.sub_ctx(ctx))
+        return true
+    end
+    return false
+    end
+
+    COND["EOC_ELECTROKIN_REMOVE_HACKING_INTERFACE"] = function(ctx)
+        return H.has_effect(H.u(ctx), "effect_electrokin_hacking_interface")
+    end
+
+    eoc_electrokin_remove_hacking_interface = function(ctx)
+    if H.has_effect(H.u(ctx), "effect_electrokin_hacking_interface") then
+        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
+        eoc_electrokin_remove_hacking_interface_remove_item(H.sub_ctx(ctx))
+        H.remove_effect(H.u(ctx), "effect_electrokin_hacking_interface")
+        return true
+    end
+    return false
+    end
+    EOC["EOC_ELECTROKIN_REMOVE_HACKING_INTERFACE"] = eoc_electrokin_remove_hacking_interface
+
+    COND["EOC_ELECTROKIN_LIGHTNING_AURA_INITIATE"] = function(ctx)
+        return not (H.has_effect(H.u(ctx), "effect_electrokinetic_lightning_aura"))
+    end
+
+    EOC["EOC_ELECTROKIN_LIGHTNING_AURA_INITIATE"] = function(ctx)
+    if not (H.has_effect(H.u(ctx), "effect_electrokinetic_lightning_aura")) then
+        services.messages.add(ctx:expand_text(services.translate("The air around you begins crackling with electricity!")), "good")
+        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
+        H.eoc_add_effect(H.u(ctx), "effect_electrokinetic_lightning_aura", -1, nil, nil, nil)
+        eoc_electrokin_lightning_aura_effects(H.sub_ctx(ctx))
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "electrokinetic_lightning_aura") * 15) + 60) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "electrokinetic_lightning_aura") * 25) + 250) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_ELECTROKIN_LIGHTNING_AURA_DRAIN")
+        return true
+    else
+        eoc_electrokin_remove_lightning_aura(H.sub_ctx(ctx))
+        return false
+    end
+    end
+
+    COND["EOC_ELECTROKIN_MELEE_ATTACKS_INITIATE"] = function(ctx)
+        return not (H.has_effect(H.u(ctx), "effect_electrokin_melee_attacks"))
+    end
+
+    EOC["EOC_ELECTROKIN_MELEE_ATTACKS_INITIATE"] = function(ctx)
+    if not (H.has_effect(H.u(ctx), "effect_electrokin_melee_attacks")) then
+        return E.start_channeled_power(ctx, { effect = "effect_electrokin_melee_attacks", message = "Lightning crackles between your fingers!", spell = "electrokinetic_melee_attacks", low_mult = 55, low_base = 240, high_mult = 90, high_base = 600, drain_eoc = "eoc:EOC_ELECTROKIN_MELEE_ATTACKS_DRAIN" })
+    else
+        eoc_electrokin_remove_melee_attacks(H.sub_ctx(ctx))
+        return false
+    end
+    end
+
+    COND["EOC_ELECTROKIN_REDUCE_PAIN_INITIATE"] = function(ctx)
+        return not (H.has_effect(H.u(ctx), "effect_electrokin_reduce_pain"))
+    end
+
+    EOC["EOC_ELECTROKIN_REDUCE_PAIN_INITIATE"] = function(ctx)
+    if not (H.has_effect(H.u(ctx), "effect_electrokin_reduce_pain")) then
+        return E.start_channeled_power(ctx, { effect = "effect_electrokin_reduce_pain", message = "The aches and pains of post-Cataclysmic life fade, just a little.", spell = "electrokinetic_reduce_pain", low_mult = 120, low_base = 600, high_mult = 280, high_base = 1500, drain_eoc = "eoc:EOC_ELECTROKIN_REDUCE_PAIN_DRAIN" })
+    else
+        eoc_electrokin_remove_reduce_pain(H.sub_ctx(ctx))
+        return false
+    end
+    end
+
+    COND["EOC_ELECTROKIN_SEE_ELECTRICITY_INITIATE"] = function(ctx)
+        return not (H.has_effect(H.u(ctx), "effect_electrokin_see_electricity"))
+    end
+
+    EOC["EOC_ELECTROKIN_SEE_ELECTRICITY_INITIATE"] = function(ctx)
+    if not (H.has_effect(H.u(ctx), "effect_electrokin_see_electricity")) then
+        return E.start_channeled_power(ctx, { effect = "effect_electrokin_see_electricity", message = "You open your senses to the flow of current.", spell = "electrokinetic_see_electric", knack_spell = "electrokinetic_see_electric_knack", low_mult = 150, low_base = 900, high_mult = 300, high_base = 1800, drain_eoc = "eoc:EOC_ELECTROKIN_SEE_ELECTRICITY_DRAIN" })
+    else
+        eoc_electrokin_remove_see_electricity(H.sub_ctx(ctx))
+        return false
+    end
+    end
+
+    COND["EOC_ELECTROKIN_SPEED_BOOST_INITIATE"] = function(ctx)
+        return not (H.has_effect(H.u(ctx), "effect_electrokinetic_speed_boost"))
+    end
+
+    eoc_electrokin_speed_boost_initiate = function(ctx)
+    if not (H.has_effect(H.u(ctx), "effect_electrokinetic_speed_boost")) then
+        return E.start_channeled_power(ctx, { effect = "effect_electrokinetic_speed_boost", message = "You enhance the functioning of your neurons.", spell = "electrokinetic_speed_boost", low_mult = 18, low_base = 81, high_mult = 57, high_base = 286, drain_eoc = "eoc:EOC_ELECTROKIN_SPEED_BOOST_DRAIN" })
+    else
+        eoc_electrokin_remove_speed_boost(H.sub_ctx(ctx))
+        return false
+    end
+    end
+    EOC["EOC_ELECTROKIN_SPEED_BOOST_INITIATE"] = eoc_electrokin_speed_boost_initiate
+
+    EOC["EOC_ELECTROKIN_ROBOT_INTERFACE"] = function(ctx)
+    H.eoc_cast_spell(H.u(ctx), "electro_spawn_robot_interface", false, nil)
+    eoc_electrokin_use_robot_interface(H.sub_ctx(ctx))
+    return true
+    end
+
+    COND["EOC_ELECTROKIN_ZAP_ENEMIES_INITIATE"] = function(ctx)
+        return not (H.has_effect(H.u(ctx), "effect_electrokin_zap_enemies"))
+    end
+
+    EOC["EOC_ELECTROKIN_ZAP_ENEMIES_INITIATE"] = function(ctx)
+    if not (H.has_effect(H.u(ctx), "effect_electrokin_zap_enemies")) then
+        return E.start_channeled_power(ctx, { effect = "effect_electrokin_zap_enemies", message = "Your skin tingles.", spell = "electrokinetic_zap_enemies", low_mult = 80, low_base = 300, high_mult = 225, high_base = 800, drain_eoc = "eoc:EOC_ELECTROKIN_ZAP_ENEMIES_DRAIN" })
+    else
+        eoc_electrokin_remove_zap_enemies(H.sub_ctx(ctx))
+        return false
+    end
+    end
+
+    COND["EOC_PSIONICS_ELECTROKINETIC_CHANNELING_FAILURE"] = function(ctx)
+        return ((H.char_has_trait(H.u(ctx), "ELECTROKINETIC") == 1) and ("ELECTROKINETIC" == (H.var_str("context", nil, ctx, "school", ""))) and (((H.char_vitamin(H.u(ctx), "vitamin_psionic_drain") >= 200) and (not (services.proficiencies.has_id_text(H.u(ctx), "prof_contemplation_electrokinesis").value == true))) or ((ctx:get_number("success") or 0) == H.global_var_num("false")) or H.test_eoc("EOC_CONDITION_CAUGHT_IN_NETHER_WEATHER", ctx)) and services.random.native_probability(((10 * math.max(1, ((((ctx:get_number("difficulty") or 0) - 1) - (H.char_skill(H.u(ctx), "metaphysics") / 2)) * 15))) + H.char_vitamin(H.u(ctx), "vitamin_psionic_drain")), (1000))) == true
+    end
+
+    EOC["EOC_PSIONICS_ELECTROKINETIC_CHANNELING_FAILURE"] = function(ctx)
+    if (H.char_has_trait(H.u(ctx), "ELECTROKINETIC") == 1) and ("ELECTROKINETIC" == (H.var_str("context", nil, ctx, "school", ""))) and (((H.char_vitamin(H.u(ctx), "vitamin_psionic_drain") >= 200) and (not (services.proficiencies.has_id_text(H.u(ctx), "prof_contemplation_electrokinesis").value == true))) or ((ctx:get_number("success") or 0) == H.global_var_num("false")) or H.test_eoc("EOC_CONDITION_CAUGHT_IN_NETHER_WEATHER", ctx)) and services.random.native_probability(((10 * math.max(1, ((((ctx:get_number("difficulty") or 0) - 1) - (H.char_skill(H.u(ctx), "metaphysics") / 2)) * 15))) + H.char_vitamin(H.u(ctx), "vitamin_psionic_drain")), (1000)) then
+        services.messages.add(ctx:expand_text(services.translate("Your powers rage out of control!")), "bad")
+        H.run_eoc("EOC_END_PSI_POWERS", ctx, nil, nil, nil)
+        H.eoc_add_effect(H.u(ctx), "psionic_overload", ((30 * (1 + (H.char_vitamin(H.u(ctx), "vitamin_psionic_drain") / 2))) * services.random.native_float(1, (ctx:get_number("difficulty") or 0))), nil, nil, nil)
+        H.eoc_add_effect(H.u(ctx), "effect_electrokin_overload", ((5 * (1 + (H.char_vitamin(H.u(ctx), "vitamin_psionic_drain") / 2))) * services.random.native_float(1, (ctx:get_number("difficulty") or 0))), nil, nil, nil)
+        eoc_electro_overload_zap(H.sub_ctx(ctx))
+        return true
+    end
+    return false
+    end
+
+    COND["EOC_NETHER_EFFECT_CHECK_ELECTROKINETIC_POWER_DRAIN"] = function(ctx)
+        return ("ELECTROKINETIC" == (H.var_str("context", nil, ctx, "school", ""))) and (H.char_vitamin(H.u(ctx), "vitamin_psionic_drain") >= 85)
+    end
+
+    EOC["EOC_NETHER_EFFECT_CHECK_ELECTROKINETIC_POWER_DRAIN"] = function(ctx)
+    if ("ELECTROKINETIC" == (H.var_str("context", nil, ctx, "school", ""))) and (H.char_vitamin(H.u(ctx), "vitamin_psionic_drain") >= 85) then
+        if services.random.native_probability(((((H.clamp_num((H.char_vitamin(H.u(ctx), "vitamin_psionic_drain") - 120), 0, 70) + H.clamp_num(((H.char_vitamin(H.u(ctx), "vitamin_psionic_drain") - 190) * 3.5), 0, 375)) + H._jm_nether_attune_difficulty_scaler(ctx, H.var_num(H.u(ctx), "latest_channeled_power_difficulty"))) + 10) + H._jm_nether_attune_torrential_channeling_influence(ctx)), (1000)) then
+            services.messages.add(ctx:expand_text(services.translate("Your skin breaks out in goosebumps.")), "bad")
+            H.eoc_add_effect(H.u(ctx), "effect_nether_attunement_electrokinetic_power_drain", (900 * services.random.native_float((H.char_vitamin(H.u(ctx), "vitamin_psionic_drain") / 2), (H.char_vitamin(H.u(ctx), "vitamin_psionic_drain") * 2))), nil, nil, nil)
+            eoc_nether_effect_electrokinetic_power_drain(H.sub_ctx(ctx))
+        end
+        return true
+    else
+        H.run_eoc("EOC_PSIONICS_NETHER_ATTUNEMENT_CONSEQUENCES", ctx, nil, nil, nil)
+        return false
+    end
+    end
+
+    COND["EOC_POWERS_IN_NETHER_CHECK_ELECTROKINESIS"] = function(ctx)
+        return (H.char_has_trait(H.u(ctx), "ELECTROKINETIC") == 1) and ("ELECTROKINETIC" == (H.var_str("context", nil, ctx, "school", ""))) and (H.test_eoc("EOC_CONDITION_NEAR_NETHER_RELATED_LOCATION", ctx) or H.test_eoc("EOC_CONDITION_YOU_ARE_IN_NETHER_LOCATION", ctx))
+    end
+
+    EOC["EOC_POWERS_IN_NETHER_CHECK_ELECTROKINESIS"] = function(ctx)
+    if (H.char_has_trait(H.u(ctx), "ELECTROKINETIC") == 1) and ("ELECTROKINETIC" == (H.var_str("context", nil, ctx, "school", ""))) and (H.test_eoc("EOC_CONDITION_NEAR_NETHER_RELATED_LOCATION", ctx) or H.test_eoc("EOC_CONDITION_YOU_ARE_IN_NETHER_LOCATION", ctx)) then
+        eoc_powers_in_nether_check_electrokinesis_2(H.sub_ctx(ctx))
+        return true
+    end
+    return false
+    end
+
+    COND["EOC_ELECTROKIN_HACKING_INTERFACE_INITIATE"] = function(ctx)
+        return not (H.has_effect(H.u(ctx), "effect_electrokin_hacking_interface"))
+    end
+
+    EOC["EOC_ELECTROKIN_HACKING_INTERFACE_INITIATE"] = function(ctx)
+    if not (H.has_effect(H.u(ctx), "effect_electrokin_hacking_interface")) then
+        services.messages.add(ctx:expand_text(services.translate("You now have the ability to hack into nearby electronics.")), "good")
+        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
+        eoc_electrokin_hacking_interface_switcher(H.sub_ctx(ctx))
+        H.eoc_add_effect(H.u(ctx), "effect_electrokin_hacking_interface", -1, nil, nil, nil)
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "electrokinetic_hacking_interface") + H.char_spell_level(H.u(ctx), "electrokinetic_hacking_interface_knack")) * 45) + 600) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "electrokinetic_hacking_interface") + H.char_spell_level(H.u(ctx), "electrokinetic_hacking_interface_knack")) * 90) + 1800) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_ELECTROKIN_HACKING_INTERFACE_DRAIN")
+        return true
+    else
+        eoc_electrokin_remove_hacking_interface(H.sub_ctx(ctx))
+        return false
+    end
+    end
+
+    COND["EOC_ELECTROKIN_SPEED_BOOST_TARGET_CHECKER"] = function(ctx)
+        return (H.char_snap(H.u(ctx)) or {}).avatar == true
+    end
+
+    EOC["EOC_ELECTROKIN_SPEED_BOOST_TARGET_CHECKER"] = function(ctx)
+    if (H.char_snap(H.u(ctx)) or {}).avatar == true then
+        eoc_electrokin_speed_boost_initiate(H.sub_ctx(ctx))
+        return true
+    else
+        H.set_var("actor", H.u(ctx), ctx, "speed_boost_electrokin_intelligence", (((((H.char_snap(H.npc(ctx)) or {}).stats or {}).intelligence or 0) + 10) / 20))
+        H.set_var("actor", H.u(ctx), ctx, "speed_boost_electrokin_power_level", H.char_spell_level(H.npc(ctx), "electrokinetic_speed_boost"))
+        H.set_var("actor", H.u(ctx), ctx, "nether_attunement_speed_boost_scaling", H.var_num(H.npc(ctx), "nether_attunement_power_scaling"))
+        H.eoc_add_effect(H.u(ctx), "effect_electrokinetic_speed_boost_npc", services.random.native_float(((((H.var_num(H.u(ctx), "speed_boost_electrokin_power_level") * 9) + 40) * H.var_num(H.u(ctx), "speed_boost_electrokin_intelligence")) * H.var_num(H.u(ctx), "nether_attunement_speed_boost_scaling")), ((((H.var_num(H.u(ctx), "speed_boost_electrokin_power_level") * 28) + 143) * H.var_num(H.u(ctx), "speed_boost_electrokin_intelligence")) * H.var_num(H.u(ctx), "nether_attunement_speed_boost_scaling"))), nil, nil, nil)
+        return false
+    end
+    end
+
+    COND["EOC_ELECTROKIN_PERSONAL_BATTERY_EFFECT"] = function(ctx)
+        return H.var_num(H.u(ctx), "electrokin_personal_battery_power_count") >= 1
+    end
+
+    eoc_electrokin_personal_battery_effect = function(ctx)
+    if H.var_num(H.u(ctx), "electrokin_personal_battery_power_count") >= 1 then
+        H.set_var("actor", H.u(ctx), ctx, "electrokin_personal_battery_item_count", 0)
+        eoc_electrokin_personal_battery_effect_get_item_count(H.sub_ctx(ctx))
+        eoc_electrokin_personal_battery_effect_ammend_item_count(H.sub_ctx(ctx))
+        if H.var_num(H.u(ctx), "electrokin_personal_battery_item_count") > 0 then
+            H.set_var("actor", H.u(ctx), ctx, "electrokin_personal_battery_max_indv_power", math.floor((H.var_num(H.u(ctx), "electrokin_personal_battery_power_count") / H.var_num(H.u(ctx), "electrokin_personal_battery_item_count"))))
+        else
+            H.set_var("actor", H.u(ctx), ctx, "electrokin_personal_battery_max_indv_power", 0)
+        end
+        eoc_electrokin_personal_battery_effect_power_items(H.sub_ctx(ctx))
+        return true
+    end
+    return false
+    end
+    EOC["EOC_ELECTROKIN_PERSONAL_BATTERY_EFFECT"] = eoc_electrokin_personal_battery_effect
+
+    COND["EOC_ELECTROKIN_PERSONAL_BATTERY_EFFECT_BEGIN"] = function(ctx)
+        return H.has_effect(H.u(ctx), "effect_electrokin_personal_battery")
+    end
+
+    eoc_electrokin_personal_battery_effect_begin = function(ctx)
+    if H.has_effect(H.u(ctx), "effect_electrokin_personal_battery") then
+        H.schedule_eoc(H.rand_int(math.max((60 - ((H.char_spell_level(H.u(ctx), "electrokinetic_personal_battery") * 2.5) * H._jm_psionic_power_modifiers(ctx))), 5), math.max((240 - ((H.char_spell_level(H.u(ctx), "electrokinetic_personal_battery") * 5) * H._jm_psionic_power_modifiers(ctx))), 10)), "eoc:EOC_ELECTROKIN_PERSONAL_BATTERY_EFFECT_BEGIN")
+        H.set_var("actor", H.u(ctx), ctx, "electrokin_personal_battery_power_count", (((H.char_spell_level(H.u(ctx), "electrokinetic_personal_battery") / 5) + 1) * H._jm_psionic_power_modifiers(ctx)))
+        eoc_electrokin_personal_battery_effect(H.sub_ctx(ctx))
+        return true
+    end
+    return false
+    end
+    EOC["EOC_ELECTROKIN_PERSONAL_BATTERY_EFFECT_BEGIN"] = eoc_electrokin_personal_battery_effect_begin
+
+    COND["EOC_ELECTROKIN_PERSONAL_BATTERY_EFFECT_POWER_ITEMS"] = function(ctx)
+        return (H.var_num(H.u(ctx), "electrokin_personal_battery_power_count") >= 1) and (H.var_num(H.u(ctx), "electrokin_personal_battery_item_count") >= 1)
+    end
+
+    eoc_electrokin_personal_battery_effect_power_items = function(ctx)
+    if (H.var_num(H.u(ctx), "electrokin_personal_battery_power_count") >= 1) and (H.var_num(H.u(ctx), "electrokin_personal_battery_item_count") >= 1) then
+        H.eoc_run_inv_eocs(H.u(ctx), ctx, "all", nil, { {  } }, { "EOC_ELECTROKIN_PERSONAL_BATTERY_EFFECT_POWER_ITEMS_DISTRIBUTION" }, {  })
+        eoc_electrokin_personal_battery_effect(H.sub_ctx(ctx))
+        return true
+    end
+    return false
+    end
+    EOC["EOC_ELECTROKIN_PERSONAL_BATTERY_EFFECT_POWER_ITEMS"] = eoc_electrokin_personal_battery_effect_power_items
+
+    COND["EOC_ELECTROKIN_PERSONAL_BATTERY_INITIATE"] = function(ctx)
+        return not (H.has_effect(H.u(ctx), "effect_nether_attunement_electrokinetic_power_drain"))
+    end
+
+    EOC["EOC_ELECTROKIN_PERSONAL_BATTERY_INITIATE"] = function(ctx)
+    if not (H.has_effect(H.u(ctx), "effect_nether_attunement_electrokinetic_power_drain")) then
+        eoc_electrokin_personal_battery_initiate_real(H.sub_ctx(ctx))
+        return true
+    else
+        H.eoc_add_effect(H.u(ctx), "effect_no_nether_attunement_from_channel", 0, nil, nil, nil)
+        services.messages.add(ctx:expand_text(services.translate("The power you channel vanishes into nothingness.")), "bad")
+        return false
+    end
+    end
+
+    COND["EOC_ELECTROKIN_PERSONAL_BATTERY_INITIATE_REAL"] = function(ctx)
+        return not (H.has_effect(H.u(ctx), "effect_electrokin_personal_battery"))
+    end
+
+    eoc_electrokin_personal_battery_initiate_real = function(ctx)
+    if not (H.has_effect(H.u(ctx), "effect_electrokin_personal_battery")) then
+        services.messages.add(ctx:expand_text(services.translate("The hair on your body stands up on end.")), "good")
+        H.eoc_add_effect(H.u(ctx), "effect_electrokin_personal_battery", -1, nil, nil, nil)
+        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
+        eoc_electrokin_personal_battery_effect_begin(H.sub_ctx(ctx))
+        H.schedule_eoc(H.rand_int(math.min((((H.char_spell_level(H.u(ctx), "electrokinetic_personal_battery") * 45) + 600) * H._jm_psionic_power_modifiers(ctx)), 14400), math.min((((H.char_spell_level(H.u(ctx), "electrokinetic_personal_battery") * 90) + 1800) * H._jm_psionic_power_modifiers(ctx)), 14400)), "eoc:EOC_ELECTROKIN_PERSONAL_BATTERY_DRAIN")
+        return true
+    else
+        eoc_electrokin_remove_personal_battery(H.sub_ctx(ctx))
+        return false
+    end
+    end
+    EOC["EOC_ELECTROKIN_PERSONAL_BATTERY_INITIATE_REAL"] = eoc_electrokin_personal_battery_initiate_real
+
+end

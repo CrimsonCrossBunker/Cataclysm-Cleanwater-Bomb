@@ -7,12 +7,12 @@
 #include <map>
 #include <vector>
 
-#include "character_id.h"
-#include "coordinates.h"
-#include "mongroup.h"
-#include "north_america.h"
-#include "north_america_transport.h"
-#include "overmap.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/mongroup.h"
+#include "domains/worldgen/north_america.h"
+#include "domains/worldgen/north_america_transport.h"
+#include "domains/worldgen/overmap.h"
 
 class overmap_test_helper
 {

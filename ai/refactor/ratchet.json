@@ -1,0 +1,309 @@
+{
+  "schema_version": 2,
+  "l1_sim_prompts_calls_max": 294,
+  "baseline": {
+    "function_metrics_mode": "libclang",
+    "metrics": {
+      "G1": 5592,
+      "G2": 1057,
+      "G3": 887,
+      "G4": 5059,
+      "U1": 983,
+      "U2": 733,
+      "U3": 1523,
+      "T1": 658,
+      "T2": 1123,
+      "T3_item_methods": 851,
+      "T3_item_forbidden_methods": 91,
+      "T3_dispatch_chains": 4,
+      "F1": 156,
+      "F2": 515,
+      "S1": 1395,
+      "S2": 128,
+      "S3": 27,
+      "H1_total": 2561,
+      "D1": 125,
+      "D2": 102,
+      "D3": 86,
+      "D4": 5,
+      "D5": 65,
+      "B1": 2,
+      "B2": 0,
+      "Q4_lua_classes": 1387,
+      "Q4_lua_functions": 1804,
+      "U4": 0,
+      "U5": 0,
+      "V1": 0,
+      "B0": 596,
+      "K1": 9,
+      "R1": 0
+    },
+    "details": {
+      "H1_per_header": {
+        "character.h": 595,
+        "map.h": 593,
+        "item.h": 574,
+        "vehicle.h": 367,
+        "npc.h": 432
+      },
+      "root_forbidden_ui_and_lua": 109,
+      "domains_lua_platform_includes": 294
+    }
+  },
+  "v2_1_wp4h_baseline": {
+    "commit": "aa2034e0086",
+    "function_metrics_mode": "libclang",
+    "metrics": {
+      "G1": 4657,
+      "G2": 957,
+      "G3": 450,
+      "G4": 4831,
+      "U1": 2396,
+      "U2": 384,
+      "U3": 579,
+      "U4": 0,
+      "U5": 0,
+      "V1": 0,
+      "T1": 673,
+      "T2": 504,
+      "T3_item_methods": 135,
+      "T3_item_forbidden_methods": 0,
+      "T3_dispatch_chains": 0,
+      "F1": 136,
+      "F2": 462,
+      "S1": 1196,
+      "S2": 79,
+      "S3": 20,
+      "H1_total": 1204,
+      "D1": 0,
+      "D2": 0,
+      "D3": 0,
+      "D4": 0,
+      "D5": 0,
+      "B0": 596,
+      "B1": 2,
+      "B2": 0,
+      "K1": 9,
+      "R1": 0,
+      "Q4_lua_classes": 1387,
+      "Q4_lua_functions": 1804
+    },
+    "details": {
+      "U1_legacy_regex": 0,
+      "U1_libclang_calls": 2396,
+      "U2_legacy_regex": 0,
+      "T1_legacy": 0,
+      "T2_legacy": 391,
+      "U4_mp_reachable": 0,
+      "B0_lf_only_count": 596,
+      "B0_external_ui_count": 0,
+      "K1_by_symbol": {
+        "CommandDispatcher": 0,
+        "ChoiceSpec": 0,
+        "MessageSink": 1,
+        "WorldRuntime": 8
+      },
+      "mp_host_uses_command_dispatcher": false,
+      "mcp_uses_command_dispatcher": false,
+      "H1_per_header": {
+        "character.h": 297,
+        "map.h": 306,
+        "item.h": 254,
+        "vehicle.h": 172,
+        "npc.h": 175
+      },
+      "domains_lua_platform_includes": 289,
+      "u4_post_inversion_baseline": 1136
+    }
+  },
+  "phase_thresholds": {
+    "0": {
+      "description": "P0: compile_commands + baseline + existing boundary/ui/lua gates",
+      "Q4_lua_classes_min": 1387,
+      "Q4_lua_functions_min": 1804
+    },
+    "1": {
+      "description": "P1: D1=0, D2=0, D5=0, root_forbidden_ui_and_lua=0, H1<=70% baseline",
+      "D1": 0,
+      "D2": 0,
+      "D5": 0,
+      "root_forbidden_ui_and_lua": 0,
+      "H1_max_per_header": {
+        "character.h": 416,
+        "map.h": 415,
+        "item.h": 401,
+        "vehicle.h": 256,
+        "npc.h": 302
+      }
+    },
+    "2": {
+      "description": "P2: l1-promoted-domains.txt established; zero regressions",
+      "require_l1_domains": [
+        "core",
+        "protocol",
+        "sim"
+      ]
+    },
+    "3": {
+      "description": "P3: D3=0, D4=0, U1=0, U2=0, U3=0, G1<=85% baseline",
+      "D3": 0,
+      "D4": 0,
+      "U1": 0,
+      "U2": 0,
+      "U3": 0,
+      "G1": 4753
+    },
+    "4": {
+      "description": "P4 (v2.2): U1=U2=U3=U5=0, R1=0, T1<=WP4.H baseline+xfer_debt & T1_legacy=0, T2<=40% baseline, T3=done, core headers <=800/600, B0<=WP4.H baseline",
+      "U1": 0,
+      "U2": 0,
+      "U3": 0,
+      "U5": 0,
+      "R1": 0,
+      "T1_legacy": 0,
+      "T1": 673,
+      "T2": 449,
+      "T3_item_methods": 150,
+      "T3_item_forbidden_methods": 0,
+      "T3_dispatch_chains": 0,
+      "B0": 596,
+      "phase4_header_limits": {
+        "src/character.h": 800,
+        "src/item.h": 800,
+        "src/map.h": 800,
+        "src/vehicle.h": 800,
+        "src/game.h": 600
+      }
+    },
+    "5": {
+      "description": "P5: F1=0, F2<=40, T2<=15% baseline, U5=0, R1=0, domains lua_platform*=0, K1 wiring + U4_mp_reachable=0",
+      "F1": 0,
+      "F2": 40,
+      "T2": 168,
+      "U5": 0,
+      "R1": 0,
+      "domains_lua_platform_includes": 0,
+      "U4_mp_reachable": 0,
+      "K1_min": 9,
+      "mp_host_uses_command_dispatcher": true,
+      "mcp_uses_command_dispatcher": true,
+      "B0": 596
+    },
+    "6": {
+      "description": "P6: G1=G2=G3=G4=0, T1=0, U5=0, R1=0, 100% domains & activities promoted to L1",
+      "G1": 0,
+      "G2": 0,
+      "G3": 0,
+      "G4": 0,
+      "T1": 0,
+      "U5": 0,
+      "R1": 0,
+      "require_all_l1_promoted": true,
+      "U4_mp_reachable": 0,
+      "B0": 596
+    },
+    "7": {
+      "description": "P7 / Final: All R-Plan v2.2 \u00a72.2 & \u00a74.9 hard targets (including B0=0, U5=0, R1=0, U4<=30% post-inversion)",
+      "final": true
+    }
+  },
+  "transferred_debt": {
+    "totals": {
+      "G1": 34,
+      "G2": 7,
+      "G3": 5,
+      "G4": 55,
+      "T1": 7,
+      "T2": 7,
+      "F2": 3
+    },
+    "entries": [
+      {
+        "base_rev": "HEAD",
+        "head_rev": "2def3a32512",
+        "sim_net_added": 3735,
+        "lf_net_deleted": 3823,
+        "deltas": {
+          "G1": 14,
+          "G2": 7,
+          "G3": 5,
+          "G4": 51,
+          "T1": 7,
+          "T2": 7,
+          "F2": 3
+        }
+      },
+      {
+        "base_rev": "HEAD",
+        "head_rev": "e9b4f6d1f52",
+        "sim_net_added": 460,
+        "lf_net_deleted": 822,
+        "deltas": {
+          "G1": 20,
+          "G4": 4
+        }
+      }
+    ]
+  },
+  "last": {
+    "function_metrics_mode": "libclang",
+    "metrics": {
+      "G1": 0,
+      "G2": 0,
+      "G3": 0,
+      "G4": 0,
+      "U1": 0,
+      "U2": 0,
+      "U3": 0,
+      "U4": 247,
+      "U5": 0,
+      "V1": 174,
+      "T1": 0,
+      "T2": 165,
+      "T3_item_methods": 135,
+      "T3_item_forbidden_methods": 0,
+      "T3_dispatch_chains": 0,
+      "F1": 0,
+      "F2": 12,
+      "S1": 5,
+      "S2": 0,
+      "S3": 0,
+      "H1_total": 1126,
+      "D1": 0,
+      "D2": 0,
+      "D3": 0,
+      "D4": 0,
+      "D5": 0,
+      "B0": 0,
+      "B1": 0,
+      "B2": 0,
+      "K1": 6045,
+      "R1": 0,
+      "Q4_lua_classes": 1387,
+      "Q4_lua_functions": 1804
+    },
+    "details": {
+      "H1_per_header": {
+        "character.h": 292,
+        "map.h": 276,
+        "item.h": 245,
+        "vehicle.h": 158,
+        "npc.h": 155
+      },
+      "root_forbidden_ui_and_lua": 0,
+      "domains_lua_platform_includes": 0,
+      "T1_legacy": 0,
+      "T2_legacy": 165,
+      "U4_mp_reachable": 0,
+      "U5_calls": 0,
+      "V1_calls": 174,
+      "R1_wp_base": "3f9787e8f742d65abf6a85a51a6e99ac7bec5f31",
+      "K1_by_symbol": {
+        "CommandDispatcher": 13,
+        "ChoiceSpec": 411,
+        "MessageSink": 1,
+        "WorldRuntime": 5620
+      }
+    }
+  }
+}

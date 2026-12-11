@@ -1,6 +1,6 @@
 #include "monster_helpers.h"
 
-#include "monster.h"
+#include "domains/creatures/monster.h"
 
 void move_monster_turn( monster &mon )
 {

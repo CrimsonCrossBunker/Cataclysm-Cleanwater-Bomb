@@ -1,6 +1,6 @@
-#include <coordinates.h>
-#include <mapdata.h>
-#include <units.h>
+#include "domains/systems/coordinates.h"
+#include "domains/map/mapdata.h"
+#include "domains/systems/units.h"
 #include <functional>
 #include <map>
 #include <optional>
@@ -9,27 +9,30 @@
 #include <tuple>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "construction.h"
-#include "finite_water.h"
-#include "flexbuffer_json.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/crafting/construction.h"
+#include "domains/map/finite_water.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "item.h"
-#include "json.h"
-#include "json_loader.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "map_scale_constants.h"
-#include "mapbuffer.h"
-#include "npc.h"
-#include "overmapbuffer.h"
+#include "domains/map/map_scale_constants.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/mapbuffer.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/overmapbuffer.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "submap.h"
-#include "temp_crafting_inventory.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "domains/map/submap.h"
+#include "domains/crafting/temp_crafting_inventory.h"
+#include "domains/systems/type_id.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const construction_str_id construction_constr_water_channel( "constr_water_channel" );
 static const construction_str_id
@@ -142,7 +145,7 @@ void set_finite_charges( const tripoint_bub_ms &p, int charges )
                 current - charges ) == current - charges );
     } else if( current < charges ) {
         item added = water_item( charges - current );
-        REQUIRE( finite_water::pour_into_finite_water( get_map().get_abs( p ), added ) ==
+        REQUIRE( finite_water::pour_into_finite_water( get_map(), get_map().get_abs( p ), added ) ==
                  charges - current );
     }
 }
@@ -228,7 +231,7 @@ TEST_CASE( "finite_water_other_closed_liquids_are_finite", "[finite_water]" )
         const tripoint_bub_ms p = center + tripoint::east * ( index++ * 2 );
         here.ter_set( p, wet );
 
-        CHECK( here.liquid_from( p ).is_null() );
+        CHECK( ccb::domains::maps::liquid_from( here,  p ).is_null() );
         CHECK( finite_charges( p, liquid_type ) == capacity );
         CHECK( ground_charges( p, liquid_type ) == 0 );
 
@@ -242,7 +245,7 @@ TEST_CASE( "finite_water_other_closed_liquids_are_finite", "[finite_water]" )
 
         item refill( liquid_type, calendar::turn_zero );
         refill.charges = 7;
-        CHECK( finite_water::pour_into_finite_water( here.get_abs( p ), refill ) == 7 );
+        CHECK( finite_water::pour_into_finite_water( here, here.get_abs( p ), refill ) == 7 );
         CHECK( refill.charges == 0 );
         CHECK( here.ter( p ) == low_water );
         CHECK( finite_charges( p, liquid_type ) == 7 );
@@ -277,7 +280,7 @@ TEST_CASE( "finite_sewage_uses_one_connected_water_level", "[finite_water]" )
     CHECK( here.ter( second ) == ter_sewage_bottom_dry );
 
     item wrong_liquid = water_item( 5 );
-    CHECK( finite_water::pour_into_finite_water( here.get_abs( first ), wrong_liquid ) == 0 );
+    CHECK( finite_water::pour_into_finite_water( here, here.get_abs( first ), wrong_liquid ) == 0 );
     CHECK( wrong_liquid.charges == 5 );
     CHECK( here.ter( first ) == ter_sewage_bottom_dry );
 }
@@ -328,7 +331,7 @@ TEST_CASE( "finite_water_depletion_and_restoration", "[finite_water]" )
     CHECK( finite_charges( shallow ) == 0 );
 
     item refill = water_item( 50 );
-    CHECK( finite_water::pour_into_finite_water( here.get_abs( shallow ), refill ) == 50 );
+    CHECK( finite_water::pour_into_finite_water( here, here.get_abs( shallow ), refill ) == 50 );
     CHECK( here.ter( shallow ) == ter_pond_water_sh );
     CHECK( finite_charges( shallow ) == 50 );
 
@@ -337,14 +340,14 @@ TEST_CASE( "finite_water_depletion_and_restoration", "[finite_water]" )
     REQUIRE( finite_water::withdraw_finite_liquid( here.get_abs( deep ), 1600 ) == 1600 );
     REQUIRE( here.ter( deep ) == ter_pond_bottom_dry_dp );
     item deep_refill = water_item( 100 );
-    CHECK( finite_water::pour_into_finite_water( here.get_abs( deep ), deep_refill ) == 100 );
+    CHECK( finite_water::pour_into_finite_water( here, here.get_abs( deep ), deep_refill ) == 100 );
     CHECK( here.ter( deep ) == ter_pond_water_dp_low );
     CHECK( here.has_flag( ter_furn_flag::TFLAG_SHALLOW_WATER, deep ) );
     CHECK_FALSE( here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, deep ) );
     CHECK( finite_charges( deep ) == 100 );
 
     item deep_top_up = water_item( 2000 );
-    CHECK( finite_water::pour_into_finite_water( here.get_abs( deep ), deep_top_up ) == 1500 );
+    CHECK( finite_water::pour_into_finite_water( here, here.get_abs( deep ), deep_top_up ) == 1500 );
     CHECK( deep_top_up.charges == 500 );
     CHECK( finite_charges( deep ) == 1600 );
 }
@@ -390,15 +393,15 @@ TEST_CASE( "finite_water_freezing_does_not_duplicate_water", "[finite_water]" )
     // This is the exact state produced by the phase-change code: generic ice
     // terrain plus a record of the finite terrain it must thaw back into.
     here.ter_set( pond_kept, ter_ice_sh_thick );
-    here.set_original_terrain_at( pond_kept, ter_pond_water_sh.id() );
-    REQUIRE( here.has_original_terrain_at( pond_kept ) );
+    ccb::domains::maps::set_original_terrain_at( here,  pond_kept, ter_pond_water_sh.id() );
+    REQUIRE( ccb::domains::maps::has_original_terrain_at( here,  pond_kept ) );
     REQUIRE( ground_charges( pond_kept, itype_water ) == 0 );
 
     // Ground item operations cannot remove the hidden water while frozen.
     here.i_clear( pond_kept );
 
     // Thawing by restoring the recorded terrain keeps the real stored amount.
-    here.ter_set( pond_kept, here.get_original_terrain_at( pond_kept ) );
+    here.ter_set( pond_kept, ccb::domains::maps::get_original_terrain_at( here,  pond_kept ) );
     CHECK( here.ter( pond_kept ) == ter_pond_water_sh );
     CHECK( finite_charges( pond_kept ) == 37 );
 }
@@ -516,7 +519,7 @@ TEST_CASE( "finite_water_salt_source_refills_dry_channels", "[finite_water]" )
     for( const tripoint_bub_ms &channel : channels ) {
         CHECK( here.ter( channel ) == ter_channel_flowing_salt );
         CHECK( ground_charges( channel, itype_salt_water ) == 0 );
-        const item from_sea = here.liquid_from( channel );
+        const item from_sea = ccb::domains::maps::liquid_from( here,  channel );
         CHECK( from_sea.typeId() == itype_salt_water );
         CHECK( from_sea.charges == item::INFINITE_CHARGES );
     }
@@ -535,7 +538,7 @@ TEST_CASE( "finite_water_connected_channel_is_really_infinite", "[finite_water]"
     CHECK( here.has_flag( ter_furn_flag::TFLAG_CURRENT, channel ) );
 
     for( int draw = 0; draw < 3; ++draw ) {
-        item source = here.liquid_from( channel );
+        item source = ccb::domains::maps::liquid_from( here,  channel );
         CHECK( source.typeId() == itype_water );
         CHECK( source.charges == item::INFINITE_CHARGES );
     }
@@ -545,8 +548,8 @@ TEST_CASE( "finite_water_connected_channel_is_really_infinite", "[finite_water]"
     CHECK( finite_charges( channel ) == 400 );
 
     here.ter_set( river, ter_grass );
-    CHECK( here.liquid_from( channel ).is_null() );
-    finite_water::refresh_connected_water( here.get_abs( channel ) );
+    CHECK( ccb::domains::maps::liquid_from( here,  channel ).is_null() );
+    finite_water::refresh_connected_water( here, here.get_abs( channel ) );
     CHECK( here.ter( channel ) == ter_channel_water_fresh );
     CHECK_FALSE( here.has_flag( ter_furn_flag::TFLAG_CURRENT, channel ) );
     int finite_draw = 400;
@@ -587,7 +590,7 @@ TEST_CASE( "finite_water_dry_channels_refill_when_a_source_is_reconnected", "[fi
     for( const tripoint_bub_ms &channel : dry_channels ) {
         CHECK( here.ter( channel ) == ter_channel_flowing_fresh );
         CHECK( ground_charges( channel, itype_water ) == 0 );
-        CHECK( here.liquid_from( channel ).charges == item::INFINITE_CHARGES );
+        CHECK( ccb::domains::maps::liquid_from( here,  channel ).charges == item::INFINITE_CHARGES );
     }
 }
 
@@ -601,7 +604,7 @@ TEST_CASE( "finite_water_dry_channels_share_only_existing_pond_water", "[finite_
     here.ter_set( channel1, ter_channel_dry );
     here.ter_set( channel2, ter_channel_dry );
 
-    finite_water::refresh_connected_water( here.get_abs( pond ) );
+    finite_water::refresh_connected_water( here, here.get_abs( pond ) );
 
     CHECK( here.ter( channel1 ) == ter_channel_water_fresh );
     CHECK( here.ter( channel2 ) == ter_channel_water_fresh );
@@ -657,14 +660,14 @@ TEST_CASE( "finite_water_pond_connected_to_river", "[finite_water]" )
     here.ter_set( pond, ter_pond_water_sh );
     set_finite_charges( pond, 25 );
 
-    finite_water::refresh_connected_water( here.get_abs( channel ) );
+    finite_water::refresh_connected_water( here, here.get_abs( channel ) );
     CHECK( finite_charges( pond ) == 800 );
-    CHECK( here.liquid_from( pond ).charges == item::INFINITE_CHARGES );
+    CHECK( ccb::domains::maps::liquid_from( here,  pond ).charges == item::INFINITE_CHARGES );
 
     // An empty excavated channel remains an open route.  Only removing or
     // filling the channel actually disconnects the pond from the river.
     here.ter_set( channel, ter_grass );
-    CHECK( here.liquid_from( pond ).is_null() );
+    CHECK( ccb::domains::maps::liquid_from( here,  pond ).is_null() );
     int wanted = 100;
     here.use_charges( { pond }, itype_water, wanted, any_item );
     CHECK( wanted == 0 );
@@ -702,50 +705,50 @@ TEST_CASE( "finite_water_pouring_is_one_to_one", "[finite_water]" )
     set_finite_charges( pond, 350 );
 
     item overflow = water_item( 100 );
-    CHECK( finite_water::pour_into_finite_water( here.get_abs( pond ), overflow ) == 50 );
+    CHECK( finite_water::pour_into_finite_water( here, here.get_abs( pond ), overflow ) == 50 );
     CHECK( overflow.charges == 50 );
     CHECK( finite_charges( pond ) == 400 );
 
     item clean( itype_water_clean, calendar::turn_zero );
     clean.charges = 10;
     set_finite_charges( pond, 390 );
-    CHECK( finite_water::pour_into_finite_water( here.get_abs( pond ), clean ) == 10 );
+    CHECK( finite_water::pour_into_finite_water( here, here.get_abs( pond ), clean ) == 10 );
     CHECK( finite_charges( pond ) == 400 );
 
     item salt( itype_salt_water, calendar::turn_zero );
     salt.charges = 10;
-    CHECK( finite_water::pour_into_finite_water( here.get_abs( pond ), salt ) == 0 );
+    CHECK( finite_water::pour_into_finite_water( here, here.get_abs( pond ), salt ) == 0 );
     CHECK( salt.charges == 10 );
     item sewage( itype_water_sewage, calendar::turn_zero );
     sewage.charges = 10;
-    CHECK( finite_water::pour_into_finite_water( here.get_abs( pond ), sewage ) == 0 );
+    CHECK( finite_water::pour_into_finite_water( here, here.get_abs( pond ), sewage ) == 0 );
 
     const tripoint_bub_ms channel = pond + tripoint::south;
     here.ter_set( channel, ter_channel_dry );
     set_finite_charges( pond, 390 );
     item accepted = water_item( 10 );
-    CHECK( finite_water::pour_into_finite_water( here.get_abs( channel ), accepted ) == 10 );
+    CHECK( finite_water::pour_into_finite_water( here, here.get_abs( channel ), accepted ) == 10 );
     CHECK( accepted.charges == 0 );
     CHECK( finite_charges( channel ) == 400 );
 
     const tripoint_bub_ms isolated_fresh = pond + tripoint::south * 3;
     here.ter_set( isolated_fresh, ter_channel_dry );
     item fresh_fill = water_item( 5 );
-    CHECK( finite_water::pour_into_finite_water( here.get_abs( isolated_fresh ), fresh_fill ) == 5 );
+    CHECK( finite_water::pour_into_finite_water( here, here.get_abs( isolated_fresh ), fresh_fill ) == 5 );
     CHECK( here.ter( isolated_fresh ) == ter_channel_water_fresh );
     item wrong_salt( itype_salt_water, calendar::turn_zero );
     wrong_salt.charges = 5;
-    CHECK( finite_water::pour_into_finite_water( here.get_abs( isolated_fresh ), wrong_salt ) == 0 );
+    CHECK( finite_water::pour_into_finite_water( here, here.get_abs( isolated_fresh ), wrong_salt ) == 0 );
     CHECK( wrong_salt.charges == 5 );
 
     const tripoint_bub_ms isolated_salt = pond + tripoint::north * 3;
     here.ter_set( isolated_salt, ter_channel_dry );
     item salt_fill( itype_salt_water, calendar::turn_zero );
     salt_fill.charges = 5;
-    CHECK( finite_water::pour_into_finite_water( here.get_abs( isolated_salt ), salt_fill ) == 5 );
+    CHECK( finite_water::pour_into_finite_water( here, here.get_abs( isolated_salt ), salt_fill ) == 5 );
     CHECK( here.ter( isolated_salt ) == ter_channel_water_salt );
     item wrong_fresh = water_item( 5 );
-    CHECK( finite_water::pour_into_finite_water( here.get_abs( isolated_salt ), wrong_fresh ) == 0 );
+    CHECK( finite_water::pour_into_finite_water( here, here.get_abs( isolated_salt ), wrong_fresh ) == 0 );
     CHECK( wrong_fresh.charges == 5 );
 }
 
@@ -781,7 +784,7 @@ TEST_CASE( "finite_water_connection_survives_map_shift", "[finite_water]" )
     REQUIRE( here.inbounds( here.get_bub( far_abs ) ) );
     CHECK( finite_water::check_connection( far_abs, false ) ==
            water_source_kind::fresh_infinite );
-    CHECK( here.liquid_from( here.get_bub( far_abs ) ).charges == item::INFINITE_CHARGES );
+    CHECK( ccb::domains::maps::liquid_from( here,  here.get_bub( far_abs ) ).charges == item::INFINITE_CHARGES );
 
 }
 
@@ -861,7 +864,7 @@ TEST_CASE( "finite_water_legacy_closed_water_migrates_on_first_use", "[finite_wa
 
     // Ordinary water in a field was an infinite source in old saves.  Its
     // first use now turns it into a finite pond without a visible ground item.
-    CHECK( here.liquid_from( pond ).is_null() );
+    CHECK( ccb::domains::maps::liquid_from( here,  pond ).is_null() );
     CHECK( here.ter( pond ) == ter_pond_water_sh );
     CHECK( finite_charges( pond ) == 400 );
     CHECK( ground_charges( pond, itype_water ) == 0 );
@@ -873,25 +876,25 @@ TEST_CASE( "finite_water_legacy_closed_water_migrates_on_first_use", "[finite_wa
 
     const tripoint_bub_ms pool = pond + tripoint::east * 2;
     here.ter_set( pool, ter_water_pool );
-    CHECK( here.liquid_from( pool ).is_null() );
+    CHECK( ccb::domains::maps::liquid_from( here,  pool ).is_null() );
     CHECK( here.ter( pool ) == ter_pool_water );
     CHECK( finite_charges( pool ) == 1600 );
 
     const tripoint_bub_ms old_channel = pond + tripoint::west * 2;
     here.ter_set( old_channel, ter_water_moving_sh );
-    CHECK( here.liquid_from( old_channel ).is_null() );
+    CHECK( ccb::domains::maps::liquid_from( here,  old_channel ).is_null() );
     CHECK( here.ter( old_channel ) == ter_channel_water_fresh );
     CHECK( finite_charges( old_channel ) == 400 );
 
     const tripoint_bub_ms closed_deep_current = pond + tripoint::west * 4;
     here.ter_set( closed_deep_current, ter_water_moving_dp );
-    CHECK( here.liquid_from( closed_deep_current ).is_null() );
+    CHECK( ccb::domains::maps::liquid_from( here,  closed_deep_current ).is_null() );
     CHECK( here.ter( closed_deep_current ) == ter_pond_water_dp );
     CHECK( finite_charges( closed_deep_current ) == 1600 );
 
     const tripoint_bub_ms salt_basin = pond + tripoint::south * 3;
     here.ter_set( salt_basin, ter_swater_sh );
-    CHECK( here.liquid_from( salt_basin ).is_null() );
+    CHECK( ccb::domains::maps::liquid_from( here,  salt_basin ).is_null() );
     CHECK( here.ter( salt_basin ) == ter_salt_pond_water_sh );
     CHECK( finite_charges( salt_basin, itype_salt_water ) == 400 );
 }
@@ -908,7 +911,7 @@ TEST_CASE( "finite_water_deep_tile_becomes_shallow_before_drying", "[finite_wate
     CHECK_FALSE( here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, deep ) );
 
     item refill = water_item( 1 );
-    CHECK( finite_water::pour_into_finite_water( here.get_abs( deep ), refill ) == 1 );
+    CHECK( finite_water::pour_into_finite_water( here, here.get_abs( deep ), refill ) == 1 );
     CHECK( here.ter( deep ) == ter_pond_water_dp );
     CHECK( here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, deep ) );
 }
@@ -923,13 +926,13 @@ TEST_CASE( "finite_water_tiny_remainder_does_not_jump_to_new_channel", "[finite_
 
     const tripoint_bub_ms east = original + tripoint::east;
     here.ter_set( east, ter_channel_dry );
-    finite_water::refresh_connected_water( here.get_abs( east ) );
+    finite_water::refresh_connected_water( here, here.get_abs( east ) );
     CHECK( here.ter( original ) == ter_channel_water_fresh );
     CHECK( here.ter( east ) == ter_channel_dry );
 
     const tripoint_bub_ms west = original + tripoint::west;
     here.ter_set( west, ter_channel_dry );
-    finite_water::refresh_connected_water( here.get_abs( west ) );
+    finite_water::refresh_connected_water( here, here.get_abs( west ) );
     CHECK( here.ter( original ) == ter_channel_water_fresh );
     CHECK( here.ter( east ) == ter_channel_dry );
     CHECK( here.ter( west ) == ter_channel_dry );

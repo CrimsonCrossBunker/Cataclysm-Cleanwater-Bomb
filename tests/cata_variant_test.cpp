@@ -3,15 +3,15 @@
 #include <utility>
 
 #include "cata_catch.h"
-#include "cata_variant.h"
-#include "character_id.h"
-#include "debug_menu.h"
-#include "enum_conversions.h"
-#include "flexbuffer_json.h"
-#include "json.h"
-#include "json_loader.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/systems/cata_variant.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/debug_menu.h"
+#include "domains/systems/enum_conversions.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 
 static const itype_id itype_anvil( "anvil" );
 

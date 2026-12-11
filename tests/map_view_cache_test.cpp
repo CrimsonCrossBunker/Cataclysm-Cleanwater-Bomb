@@ -2,12 +2,13 @@
 #include <stdexcept>
 
 #include "cata_catch.h"
-#include "character_id.h"
-#include "draw_cache_rebuild_guard.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_view_cache_state.h"
-#include "rng.h"
+#include "domains/character/character_id.h"
+#include "legacy_frontends/sdl/draw_cache_rebuild_guard.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "legacy_frontends/sdl/map_view_cache_state.h"
+#include "domains/systems/rng.h"
 
 namespace
 {

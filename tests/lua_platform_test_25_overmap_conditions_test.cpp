@@ -1,20 +1,21 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-#include <avatar.h>
-#include <coordinates.h>
-#include <dialogue.h>
-#include <dialogue_helpers.h>
-#include "debug.h"
-#include <enums.h>
-#include "flexbuffer_json.h"
+#include "legacy_frontends/avatar.h"
+#include "domains/systems/coordinates.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/flexbuffer_json.h"
 extern "C" {
 #include <lua.h>
 }
-#include <lua_platform_bindings_coords.h>
-#include <lua_platform_bindings_enums.h>
-#include <overmap.h>
-#include <point.h>
-#include <type_id.h>
-#include "translation.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_enums.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/translation.h"
 #include <cstddef>
 #include <functional>
 #include <limits>
@@ -24,21 +25,23 @@ extern "C" {
 #include <vector>
 
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character_id.h"
-#include "condition.h"
-#include "global_vars.h"
-#include "json_loader.h"
-#include "lua_platform_sol.h"
+#include "game.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_id.h"
+#include "domains/dialogue/condition.h"
+#include "domains/systems/global_vars.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 #include "lua_platform_test_map_support.h"
 
 using cata::lua_platform::test::platform_overmap_travel_fixture;
-#include "map_scale_constants.h"
-#include "mission.h"
-#include "npc.h"
-#include "overmap_connection.h"
-#include "overmapbuffer.h"
-#include "recipe_groups.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/missions/mission.h"
+#include "domains/npc/npc.h"
+#include "domains/worldgen/overmap_connection.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/crafting/recipe_groups.h"
 
 static const oter_str_id oter_road_nesw( "road_nesw" );
 
@@ -122,6 +125,9 @@ TEST_CASE( "lua_platform_overmap_location_queries_match_native_conditions",
 
     avatar &player = get_avatar();
     dialogue conversation( get_talker_for( player ), get_talker_for( player ) );
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     fixture.source_overmap->ter_set(
         fixture.source_local, oter_id( "field" ) );
 
@@ -192,8 +198,11 @@ TEST_CASE( "lua_platform_npc_overmap_conditions_match_native_beta_positions",
 
     avatar &player = get_avatar();
     npc partner;
+    if( g != nullptr ) {
+        partner.bind_world( &g->runtime() );
+    }
     partner.normalize();
-    partner.setID( character_id( 8231 ), true );
+    ccb::domains::character::setID( partner,  character_id( 8231 ), true );
 
     const tripoint_abs_omt beta_position_omt{
         fixture.source_omt.x(), fixture.source_omt.y(),
@@ -216,6 +225,9 @@ TEST_CASE( "lua_platform_npc_overmap_conditions_match_native_beta_positions",
     CHECK( partner.pos_abs_omt() == beta_position_omt );
 
     dialogue conversation( get_talker_for( player ), get_talker_for( partner ) );
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     fixture.lua.open_libraries( sol::lib::base );
     fixture.lua["services"] = fixture.services;
     const cata::lua_platform::script_tripoint_coord beta_center =
@@ -506,6 +518,9 @@ TEST_CASE( "lua_platform_overmap_target_search_matches_native_mission_target",
 
     avatar &player = get_avatar();
     dialogue conversation( get_talker_for( player ), get_talker_for( player ) );
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     mission_target_params native_params;
     native_params.overmap_terrain = "faction_base";
     native_params.overmap_terrain_match_type = ot_match_type::prefix;
@@ -581,11 +596,17 @@ TEST_CASE( "lua_platform_overmap_target_search_retries_with_generation_and_retur
     CHECK( overmap_buffer.has( remote_overmap ) );
 
     npc native_origin;
+    if( g != nullptr ) {
+        native_origin.bind_world( &g->runtime() );
+    }
     native_origin.normalize();
-    native_origin.setID( character_id( 8271 ), true );
+    ccb::domains::character::setID( native_origin,  character_id( 8271 ), true );
     native_origin.spawn_at_precise( project_to<coords::ms>( remote_origin ) );
     avatar &player = get_avatar();
     dialogue conversation( get_talker_for( player ), get_talker_for( player ) );
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     mission_target_params native_params;
     native_params.overmap_terrain = "__missing_platform_test_terrain__";
     native_params.overmap_terrain_match_type = ot_match_type::exact;

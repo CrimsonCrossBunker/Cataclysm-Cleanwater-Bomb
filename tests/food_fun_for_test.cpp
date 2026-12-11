@@ -5,15 +5,20 @@
 #include <utility>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "flag.h"
+#include "domains/items/flag.h"
 #include "item.h"
-#include "itype.h"
+#include "domains/items/itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
-#include "type_id.h"
-#include "units.h"
-#include "value_ptr.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/systems/value_ptr.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const bionic_id bio_taste_blocker( "bio_taste_blocker" );
 
@@ -49,7 +54,7 @@ TEST_CASE( "fun_for_non-food", "[fun_for][nonfood]" )
         item sheet_cotton( itype_sheet_cotton );
         REQUIRE_FALSE( sheet_cotton.is_comestible() );
 
-        actual_fun = dummy.fun_for( sheet_cotton );
+        actual_fun = ccb::domains::character::fun_for( dummy,  sheet_cotton );
         CHECK( actual_fun.first == 0 );
         CHECK( actual_fun.second == 0 );
     }
@@ -62,14 +67,14 @@ TEST_CASE( "fun_for_food_eaten_while_sick", "[fun_for][food][sick]" )
     item toastem( itype_toastem );
     REQUIRE( toastem.is_comestible() );
     // Base fun value for toast-em
-    int toastem_fun = toastem.get_comestible_fun();
+    int toastem_fun = ccb::domains::items::get_comestible_fun( toastem );
 
     WHEN( "character has a cold" ) {
         dummy.add_effect( effect_common_cold, 1_days );
         REQUIRE( dummy.has_effect( effect_common_cold ) );
 
         THEN( "it is much less fun to eat" ) {
-            actual_fun = dummy.fun_for( toastem );
+            actual_fun = ccb::domains::character::fun_for( dummy,  toastem );
             CHECK( actual_fun.first < toastem_fun / 2 );
         }
     }
@@ -79,7 +84,7 @@ TEST_CASE( "fun_for_food_eaten_while_sick", "[fun_for][food][sick]" )
         REQUIRE( dummy.has_effect( effect_flu ) );
 
         THEN( "it is much less fun to eat" ) {
-            actual_fun = dummy.fun_for( toastem );
+            actual_fun = ccb::domains::character::fun_for( dummy,  toastem );
             CHECK( actual_fun.first < toastem_fun / 2 );
         }
     }
@@ -95,15 +100,15 @@ TEST_CASE( "fun_for_rotten_food", "[fun_for][food][rotten]" )
         item nuts( itype_pine_nuts );
         REQUIRE( nuts.is_comestible() );
         // food rot > 1.0 is rotten
-        nuts.set_relative_rot( 1.5 );
-        REQUIRE( nuts.rotten() );
+        ccb::domains::items::set_relative_rot( nuts,  1.5, calendar::turn );
+        REQUIRE( ccb::domains::items::rotten( nuts ) );
 
         WHEN( "character has normal tastes" ) {
             REQUIRE_FALSE( dummy.has_trait( trait_SAPROPHAGE ) );
             REQUIRE_FALSE( dummy.has_trait( trait_SAPROVORE ) );
 
             THEN( "they don't like rotten food" ) {
-                actual_fun = dummy.fun_for( nuts );
+                actual_fun = ccb::domains::character::fun_for( dummy,  nuts );
                 CHECK( actual_fun.first < 0 );
             }
         }
@@ -113,7 +118,7 @@ TEST_CASE( "fun_for_rotten_food", "[fun_for][food][rotten]" )
             REQUIRE( dummy.has_trait( trait_SAPROPHAGE ) );
 
             THEN( "they like rotten food" ) {
-                actual_fun = dummy.fun_for( nuts );
+                actual_fun = ccb::domains::character::fun_for( dummy,  nuts );
                 CHECK( actual_fun.first > 0 );
             }
         }
@@ -122,7 +127,7 @@ TEST_CASE( "fun_for_rotten_food", "[fun_for][food][rotten]" )
             REQUIRE( dummy.has_trait( trait_SAPROVORE ) );
 
             THEN( "they like rotten food" ) {
-                actual_fun = dummy.fun_for( nuts );
+                actual_fun = ccb::domains::character::fun_for( dummy,  nuts );
                 CHECK( actual_fun.first > 0 );
             }
         }
@@ -139,14 +144,14 @@ TEST_CASE( "fun_for_cold_food", "[fun_for][food][cold]" )
         item cola( itype_cola );
         REQUIRE( cola.is_comestible() );
         REQUIRE( cola.has_flag( flag_EATEN_COLD ) );
-        int cola_fun = cola.get_comestible_fun();
+        int cola_fun = ccb::domains::items::get_comestible_fun( cola );
 
         WHEN( "it is cold" ) {
             cola.set_flag( flag_COLD );
             REQUIRE( cola.has_flag( flag_COLD ) );
 
             THEN( "it is more fun than normal" ) {
-                actual_fun = dummy.fun_for( cola );
+                actual_fun = ccb::domains::character::fun_for( dummy,  cola );
                 CHECK( actual_fun.first == cola_fun * 2 );
             }
         }
@@ -154,7 +159,7 @@ TEST_CASE( "fun_for_cold_food", "[fun_for][food][cold]" )
         WHEN( "it is not cold" ) {
             REQUIRE_FALSE( cola.has_flag( flag_COLD ) );
             THEN( "it has normal fun" ) {
-                actual_fun = dummy.fun_for( cola );
+                actual_fun = ccb::domains::character::fun_for( dummy,  cola );
                 CHECK( actual_fun.first == cola_fun );
             }
         }
@@ -163,7 +168,7 @@ TEST_CASE( "fun_for_cold_food", "[fun_for][food][cold]" )
     GIVEN( "food that tastes bad, but better when cold" ) {
         item rehydration( itype_rehydration_drink );
         REQUIRE( rehydration.is_comestible() );
-        int rehydration_fun = rehydration.get_comestible_fun();
+        int rehydration_fun = ccb::domains::items::get_comestible_fun( rehydration );
 
         REQUIRE( rehydration_fun < 0 );
         REQUIRE( rehydration.has_flag( flag_EATEN_COLD ) );
@@ -173,7 +178,7 @@ TEST_CASE( "fun_for_cold_food", "[fun_for][food][cold]" )
             REQUIRE( rehydration.has_flag( flag_COLD ) );
 
             THEN( "it doesn't taste bad" ) {
-                actual_fun = dummy.fun_for( rehydration );
+                actual_fun = ccb::domains::character::fun_for( dummy,  rehydration );
                 CHECK( actual_fun.first > 0 );
             }
         }
@@ -182,7 +187,7 @@ TEST_CASE( "fun_for_cold_food", "[fun_for][food][cold]" )
             REQUIRE_FALSE( rehydration.has_flag( flag_COLD ) );
 
             THEN( "it tastes as bad as usual" ) {
-                actual_fun = dummy.fun_for( rehydration );
+                actual_fun = ccb::domains::character::fun_for( dummy,  rehydration );
                 CHECK( actual_fun.first == rehydration_fun );
             }
         }
@@ -191,7 +196,7 @@ TEST_CASE( "fun_for_cold_food", "[fun_for][food][cold]" )
     GIVEN( "food that tastes good, but no better when cold" ) {
         item coffee( itype_coffee );
         REQUIRE( coffee.is_comestible() );
-        int coffee_fun = coffee.get_comestible_fun();
+        int coffee_fun = ccb::domains::items::get_comestible_fun( coffee );
 
         REQUIRE( coffee_fun > 0 );
         REQUIRE_FALSE( coffee.has_flag( flag_EATEN_COLD ) );
@@ -201,7 +206,7 @@ TEST_CASE( "fun_for_cold_food", "[fun_for][food][cold]" )
             REQUIRE( coffee.has_flag( flag_COLD ) );
 
             THEN( "it tastes just as good as usual" ) {
-                actual_fun = dummy.fun_for( coffee );
+                actual_fun = ccb::domains::character::fun_for( dummy,  coffee );
                 CHECK( actual_fun.first == coffee_fun );
             }
         }
@@ -210,7 +215,7 @@ TEST_CASE( "fun_for_cold_food", "[fun_for][food][cold]" )
             REQUIRE_FALSE( coffee.has_flag( flag_COLD ) );
 
             THEN( "it tastes just as good as usual" ) {
-                actual_fun = dummy.fun_for( coffee );
+                actual_fun = ccb::domains::character::fun_for( dummy,  coffee );
                 CHECK( actual_fun.first == coffee_fun );
             }
         }
@@ -230,13 +235,13 @@ TEST_CASE( "fun_for_melted_food", "[fun_for][food][melted]" )
         item icecream( itype_icecream );
         REQUIRE( icecream.is_comestible() );
         REQUIRE( icecream.has_flag( flag_MELTS ) );
-        int icecream_fun = icecream.get_comestible_fun();
+        int icecream_fun = ccb::domains::items::get_comestible_fun( icecream );
 
         WHEN( "it is not frozen" ) {
             REQUIRE_FALSE( icecream.has_flag( flag_FROZEN ) );
 
             THEN( "it is half as fun" ) {
-                actual_fun = dummy.fun_for( icecream );
+                actual_fun = ccb::domains::character::fun_for( dummy,  icecream );
                 CHECK( actual_fun.first == icecream_fun / 2 );
             }
         }
@@ -266,7 +271,7 @@ TEST_CASE( "fun_for_cat_food", "[fun_for][food][cat][feline]" )
         WHEN( "character is not feline" ) {
             REQUIRE_FALSE( dummy.has_trait( trait_THRESH_FELINE ) );
             THEN( "they dislike cat food" ) {
-                actual_fun = dummy.fun_for( catfood );
+                actual_fun = ccb::domains::character::fun_for( dummy,  catfood );
                 CHECK( actual_fun.first < 0 );
             }
         }
@@ -276,7 +281,7 @@ TEST_CASE( "fun_for_cat_food", "[fun_for][food][cat][feline]" )
             REQUIRE( dummy.has_trait( trait_THRESH_FELINE ) );
 
             THEN( "they like cat food" ) {
-                actual_fun = dummy.fun_for( catfood );
+                actual_fun = ccb::domains::character::fun_for( dummy,  catfood );
                 CHECK( actual_fun.first > 0 );
             }
         }
@@ -298,7 +303,7 @@ TEST_CASE( "fun_for_dog_food", "[fun_for][food][dog][lupine]" )
             REQUIRE_FALSE( dummy.has_trait( trait_THRESH_LUPINE ) );
 
             THEN( "they dislike dog food" ) {
-                actual_fun = dummy.fun_for( dogfood );
+                actual_fun = ccb::domains::character::fun_for( dummy,  dogfood );
                 CHECK( actual_fun.first < 0 );
             }
         }
@@ -308,7 +313,7 @@ TEST_CASE( "fun_for_dog_food", "[fun_for][food][dog][lupine]" )
             REQUIRE( dummy.has_trait( trait_THRESH_LUPINE ) );
 
             THEN( "they like dog food" ) {
-                actual_fun = dummy.fun_for( dogfood );
+                actual_fun = ccb::domains::character::fun_for( dummy,  dogfood );
                 CHECK( actual_fun.first > 0 );
             }
         }
@@ -324,14 +329,14 @@ TEST_CASE( "fun_for_gourmand", "[fun_for][food][gourmand]" )
     GIVEN( "food that tastes good" ) {
         item toastem( itype_toastem );
         REQUIRE( toastem.is_comestible() );
-        int toastem_fun = toastem.get_comestible_fun();
+        int toastem_fun = ccb::domains::items::get_comestible_fun( toastem );
         REQUIRE( toastem_fun > 0 );
 
         WHEN( "character is not a gourmand" ) {
             REQUIRE_FALSE( dummy.has_trait( trait_GOURMAND ) );
 
             THEN( "it tastes just as good as normal" ) {
-                actual_fun = dummy.fun_for( toastem );
+                actual_fun = ccb::domains::character::fun_for( dummy,  toastem );
                 CHECK( actual_fun.first == toastem_fun );
             }
         }
@@ -340,7 +345,7 @@ TEST_CASE( "fun_for_gourmand", "[fun_for][food][gourmand]" )
             REQUIRE( dummy.has_trait( trait_GOURMAND ) );
 
             THEN( "it tastes better than normal" ) {
-                actual_fun = dummy.fun_for( toastem );
+                actual_fun = ccb::domains::character::fun_for( dummy,  toastem );
                 CHECK( actual_fun.first > toastem_fun );
             }
         }
@@ -349,7 +354,7 @@ TEST_CASE( "fun_for_gourmand", "[fun_for][food][gourmand]" )
     GIVEN( "food that tastes bad" ) {
         item garlic( itype_garlic );
         REQUIRE( garlic.is_comestible() );
-        int garlic_fun = garlic.get_comestible_fun();
+        int garlic_fun = ccb::domains::items::get_comestible_fun( garlic );
         // At fun == -1, Gourmand trait has no effect
         REQUIRE( garlic_fun < -1 );
 
@@ -357,7 +362,7 @@ TEST_CASE( "fun_for_gourmand", "[fun_for][food][gourmand]" )
             REQUIRE_FALSE( dummy.has_trait( trait_GOURMAND ) );
 
             THEN( "it tastes just as bad as normal" ) {
-                actual_fun = dummy.fun_for( garlic );
+                actual_fun = ccb::domains::character::fun_for( dummy,  garlic );
                 CHECK( actual_fun.first == garlic_fun );
             }
         }
@@ -367,7 +372,7 @@ TEST_CASE( "fun_for_gourmand", "[fun_for][food][gourmand]" )
             REQUIRE( dummy.has_trait( trait_GOURMAND ) );
 
             THEN( "it still tastes bad, but not as bad as normal" ) {
-                actual_fun = dummy.fun_for( garlic );
+                actual_fun = ccb::domains::character::fun_for( dummy,  garlic );
                 CHECK( actual_fun.first > garlic_fun );
             }
         }
@@ -377,7 +382,6 @@ TEST_CASE( "fun_for_gourmand", "[fun_for][food][gourmand]" )
 TEST_CASE( "fun_for_food_eaten_too_often", "[fun_for][food][monotony]" )
 {
     avatar dummy;
-    dummy.set_body();
     std::pair<int, int> actual_fun;
 
     // A big box of tasty toast-ems
@@ -386,7 +390,7 @@ TEST_CASE( "fun_for_food_eaten_too_often", "[fun_for][food][monotony]" )
     REQUIRE( toastem.count() == 2 );
 
     // Base fun value and monotony penalty for toast-em
-    int toastem_fun = toastem.get_comestible_fun();
+    int toastem_fun = ccb::domains::items::get_comestible_fun( toastem );
     int toastem_penalty = toastem.get_comestible()->monotony_penalty;
 
     REQUIRE( toastem_fun > 0 );
@@ -399,24 +403,24 @@ TEST_CASE( "fun_for_food_eaten_too_often", "[fun_for][food][monotony]" )
         WHEN( "character has not had any recently" ) {
 
             THEN( "it tastes as good as it should" ) {
-                actual_fun = dummy.fun_for( toastem );
+                actual_fun = ccb::domains::character::fun_for( dummy,  toastem );
                 CHECK( actual_fun.first == toastem_fun );
             }
         }
 
         WHEN( "character has just eaten one" ) {
-            dummy.consume( toastem );
+            ccb::domains::character::consume( dummy,  toastem );
 
             THEN( "the next one is less enjoyable" ) {
-                actual_fun = dummy.fun_for( toastem );
+                actual_fun = ccb::domains::character::fun_for( dummy,  toastem );
                 CHECK( actual_fun.first == toastem_fun - toastem_penalty );
             }
 
             AND_WHEN( "character has eaten another one" ) {
-                dummy.consume( toastem );
+                ccb::domains::character::consume( dummy,  toastem );
 
                 THEN( "the one after that is even less enjoyable" ) {
-                    actual_fun = dummy.fun_for( toastem );
+                    actual_fun = ccb::domains::character::fun_for( dummy,  toastem );
                     CHECK( actual_fun.first == toastem_fun - 2 * toastem_penalty );
                 }
             }
@@ -433,13 +437,13 @@ TEST_CASE( "fun_for_bionic_bio_taste_blocker", "[fun_for][food][bionic]" )
     GIVEN( "food that tastes bad" ) {
         item garlic( itype_garlic );
         REQUIRE( garlic.is_comestible() );
-        int garlic_fun = garlic.get_comestible_fun();
+        int garlic_fun = ccb::domains::items::get_comestible_fun( garlic );
         REQUIRE( garlic_fun < 0 );
 
         AND_GIVEN( "character has a taste modifier CBM" ) {
-            dummy.set_max_power_level( 1000_kJ );
+            ccb::domains::character::set_max_power_level( dummy,  1000_kJ );
             give_and_activate_bionic( dummy, bio_taste_blocker );
-            REQUIRE( dummy.has_active_bionic( bio_taste_blocker ) );
+            REQUIRE( ccb::domains::character::has_active_bionic( dummy,  bio_taste_blocker ) );
 
             WHEN( "it does not have enough power" ) {
                 // Needs 1 kJ per negative fun unit to nullify bad taste
@@ -449,7 +453,7 @@ TEST_CASE( "fun_for_bionic_bio_taste_blocker", "[fun_for][food][bionic]" )
                                    garlic_fun ) ) ) );
 
                 THEN( "the bad taste remains" ) {
-                    actual_fun = dummy.fun_for( garlic );
+                    actual_fun = ccb::domains::character::fun_for( dummy,  garlic );
                     CHECK( actual_fun.first == garlic_fun );
                 }
             }
@@ -461,7 +465,7 @@ TEST_CASE( "fun_for_bionic_bio_taste_blocker", "[fun_for][food][bionic]" )
                              garlic_fun ) ) ) );
 
                 THEN( "the bad taste is nullified" ) {
-                    actual_fun = dummy.fun_for( garlic );
+                    actual_fun = ccb::domains::character::fun_for( dummy,  garlic );
                     CHECK( actual_fun.first == 0 );
                 }
             }

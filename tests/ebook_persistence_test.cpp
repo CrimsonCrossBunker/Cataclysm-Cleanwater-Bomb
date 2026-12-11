@@ -3,28 +3,34 @@
 #include <utility>
 #include <vector>
 
-#include "activity_actor_definitions.h"
+#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
-#include "bionics.h"
-#include "calendar.h"
+#include "domains/character/bionics.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_utility.h"
-#include "character_id.h"
-#include "coordinates.h"
-#include "flexbuffer_json.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "item.h"
-#include "item_action.h"
-#include "item_contents.h"
-#include "item_location.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "player_activity.h"
+#include "domains/items/item_action.h"
+#include "domains/items/item_contents.h"
+#include "domains/items/item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "activities/player_activity.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "recipe_dictionary.h"
-#include "ret_val.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/items/pocket_type.h"
+#include "domains/crafting/recipe_dictionary.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 class recipe;
 
@@ -43,7 +49,7 @@ TEST_CASE( "ebook_storage_survives_item_save_reload", "[reading][ereader][save]"
     CAPTURE( device_type.str() );
     item device( device_type );
     REQUIRE( device.put_in( item( itype_manual_electronics ), pocket_type::E_FILE_STORAGE ).success() );
-    device.set_browsed( true );
+    ccb::domains::items::set_browsed( device,  true );
 
     for( int cycle = 0; cycle < 3; ++cycle ) {
         CAPTURE( cycle );
@@ -52,7 +58,7 @@ TEST_CASE( "ebook_storage_survives_item_save_reload", "[reading][ereader][save]"
         deserialize_from_string( loaded, saved );
         REQUIRE( loaded.get_contents().ebooks().size() == 1 );
         CHECK( loaded.get_contents().ebooks().front()->typeId() == itype_manual_electronics );
-        CHECK( loaded.is_browsed() );
+        CHECK( ccb::domains::items::is_browsed( loaded ) );
         device = std::move( loaded );
     }
 }
@@ -70,7 +76,7 @@ TEST_CASE( "integrated_ar_books_remain_readable_and_supply_recipes_after_reload"
     you.i_add( item( itype_test_lamp ) );
 
     const auto find_ar = [&you]() {
-        for( const item_location &loc : you.top_items_loc() ) {
+        for( const item_location &loc : ccb::domains::character::top_items_loc( you ) ) {
             if( loc->typeId() == itype_integrated_ar ) {
                 return loc;
             }
@@ -82,7 +88,7 @@ TEST_CASE( "integrated_ar_books_remain_readable_and_supply_recipes_after_reload"
     REQUIRE( device->put_in( item( itype_manual_electronics ),
                              pocket_type::E_FILE_STORAGE ).success() );
     you.identify( *device->get_contents().ebooks().front() );
-    const auto recipes = device->get_contents().ebooks().front()->get_available_recipes( you );
+    const auto recipes = ccb::domains::items::get_available_recipes( *(device->get_contents().ebooks().front()),  you );
     REQUIRE_FALSE( recipes.empty() );
     const recipe *expected_recipe = recipes.front().first;
 
@@ -91,21 +97,21 @@ TEST_CASE( "integrated_ar_books_remain_readable_and_supply_recipes_after_reload"
         device = find_ar();
         REQUIRE( device );
         REQUIRE( device->get_contents().ebooks().size() == 1 );
-        REQUIRE( device->is_estorage_usable( you ) );
+        REQUIRE( ccb::domains::items::is_estorage_usable( *(device),  you ) );
         item_location book( device, device->get_contents().ebooks().front() );
         CHECK( you.has_identified( book->typeId() ) );
         you.invalidate_crafting_inventory();
-        CHECK( you.get_recipes_from_ebooks( you.crafting_inventory() ).contains( expected_recipe ) );
+        CHECK( ccb::domains::character::get_recipes_from_ebooks( you,  you.crafting_inventory() ).contains( expected_recipe ) );
         REQUIRE( you.fine_detail_vision_mod() == 1 );
-        you.activity = player_activity( read_activity_actor( 1_minutes, book, device, false ) );
-        you.activity.start_or_resume( you, false );
-        you.activity.do_turn( you );
-        CHECK( you.activity.id() == ACT_READ );
+        you.mind().activity = player_activity( read_activity_actor( 1_minutes, book, device, false ) );
+        you.mind().activity.start_or_resume( you, false );
+        you.mind().activity.do_turn( you );
+        CHECK( you.mind().activity.id() == ACT_READ );
         you.cancel_activity();
 
         const std::string saved = serialize( you );
         clear_avatar();
-        you.setID( character_id(), true );
+        ccb::domains::character::setID( you,  character_id(), true );
         deserialize_from_string( you, saved );
     }
 }
@@ -123,7 +129,7 @@ TEST_CASE( "scanning_via_integrated_ar_item_action_persists_the_actual_books",
     you.i_add( item( itype_test_lamp ) );
 
     std::vector<item *> pseudos;
-    for( const item *pseudo : you.get_pseudo_items() ) {
+    for( const item *pseudo : ccb::domains::character::get_pseudo_items( you ) ) {
         pseudos.push_back( const_cast<item *>( pseudo ) );
     }
     const item_action_map actions = item_action_generator::generator().map_actions_to_items(
@@ -134,23 +140,23 @@ TEST_CASE( "scanning_via_integrated_ar_item_action_persists_the_actual_books",
     REQUIRE( reader );
     item_location paper = get_map().add_item_or_charges_ret_loc( you.pos_bub(),
                           item( itype_manual_electronics ) );
-    you.activity = player_activity( ebooksave_activity_actor( { paper }, reader ) );
-    you.activity.start_or_resume( you, false );
+    you.mind().activity = player_activity( ebooksave_activity_actor( { paper }, reader ) );
+    you.mind().activity.start_or_resume( you, false );
     process_activity( you, true );
     REQUIRE( reader->get_contents().ebooks().size() == 1 );
-    const auto recipes = reader->get_contents().ebooks().front()->get_available_recipes( you );
+    const auto recipes = ccb::domains::items::get_available_recipes( *(reader->get_contents().ebooks().front()),  you );
     REQUIRE_FALSE( recipes.empty() );
     const recipe *expected_recipe = recipes.front().first;
     you.invalidate_crafting_inventory();
-    CHECK( you.get_recipes_from_ebooks( you.crafting_inventory() ).contains( expected_recipe ) );
+    CHECK( ccb::domains::character::get_recipes_from_ebooks( you,  you.crafting_inventory() ).contains( expected_recipe ) );
 
     const std::string saved = serialize( you );
     clear_avatar();
-    you.setID( character_id(), true );
+    ccb::domains::character::setID( you,  character_id(), true );
     deserialize_from_string( you, saved );
 
     int readers = 0;
-    for( const item_location &loc : you.top_items_loc() ) {
+    for( const item_location &loc : ccb::domains::character::top_items_loc( you ) ) {
         if( loc->typeId() == itype_integrated_ar ) {
             ++readers;
             reader = loc;
@@ -162,10 +168,10 @@ TEST_CASE( "scanning_via_integrated_ar_item_action_persists_the_actual_books",
     CHECK( book->typeId() == itype_manual_electronics );
     CHECK( you.has_identified( book->typeId() ) );
     you.invalidate_crafting_inventory();
-    CHECK( you.get_recipes_from_ebooks( you.crafting_inventory() ).contains( expected_recipe ) );
-    you.activity = player_activity( read_activity_actor( 1_minutes, book, reader, false ) );
-    you.activity.start_or_resume( you, false );
-    you.activity.do_turn( you );
-    CHECK( you.activity.id() == ACT_READ );
+    CHECK( ccb::domains::character::get_recipes_from_ebooks( you,  you.crafting_inventory() ).contains( expected_recipe ) );
+    you.mind().activity = player_activity( read_activity_actor( 1_minutes, book, reader, false ) );
+    you.mind().activity.start_or_resume( you, false );
+    you.mind().activity.do_turn( you );
+    CHECK( you.mind().activity.id() == ACT_READ );
     you.cancel_activity();
 }

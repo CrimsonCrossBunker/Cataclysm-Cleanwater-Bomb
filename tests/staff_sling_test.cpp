@@ -4,27 +4,30 @@
 #include <string>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "explosion.h"
+#include "domains/combat/explosion.h"
 #include "item.h"
-#include "item_location.h"
-#include "itype.h"
-#include "iuse.h"
-#include "iuse_actor.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/items/item_location.h"
+#include "domains/items/itype.h"
+#include "domains/iuse/iuse.h"
+#include "domains/iuse/iuse_actor.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "monster.h"
+#include "domains/creatures/monster.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "projectile.h"
-#include "sling.h"
-#include "coordinates.h"
-#include "item_transformation.h"
-#include "point.h"
-#include "ret_val.h"
-#include "type_id.h"
+#include "domains/items/pocket_type.h"
+#include "domains/combat/projectile.h"
+#include "domains/combat/sling.h"
+#include "domains/systems/coordinates.h"
+#include "domains/items/item_transformation.h"
+#include "domains/map/point.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const ammo_effect_str_id ammo_effect_STOP_ON_CONTACT( "STOP_ON_CONTACT" );
 static const itype_id itype_test_backpack( "test_backpack" );
@@ -118,9 +121,9 @@ TEST_CASE( "sling_launch_uses_one_round_and_retains_fuse", "[ranged][sling]" )
     REQUIRE( stack.size() == 1 );
     item &landed = *stack.begin();
     CHECK( landed.typeId() == itype_test_sling_payload_active );
-    CHECK_FALSE( landed.process( get_map(), nullptr, attack->end_point ) );
+    CHECK_FALSE( ccb::domains::items::process( landed,  get_map(), nullptr, attack->end_point ) );
     calendar::turn += 5_seconds;
-    CHECK( landed.process( get_map(), nullptr, attack->end_point ) );
+    CHECK( ccb::domains::items::process( landed,  get_map(), nullptr, attack->end_point ) );
     explosion_handler::process_explosions();
 }
 
@@ -170,7 +173,7 @@ TEST_CASE( "sling_ignition_requirements_and_hand_activation", "[ranged][sling]" 
     INFO( can_launch_sling( you, ammo ).str() );
     REQUIRE( can_launch_sling( you, ammo ).success() );
     SECTION( "underwater_ignition" ) {
-        you.set_underwater( true );
+        ccb::domains::character::set_underwater( you,  true );
         CHECK( can_launch_sling( you, ammo ).success() == ( activation->need_fire == 0 ) );
     }
     SECTION( "cancel_does_not_use_fire" ) {

@@ -6,25 +6,30 @@
 #include <vector>
 
 #include "avatar.h"
-#include "bodypart.h"
-#include "calendar.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "coordinates.h"
-#include "creature.h"
-#include "damage.h"
-#include "flag.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature.h"
+#include "domains/combat/damage.h"
+#include "domains/items/flag.h"
 #include "game.h"
 #include "item.h"
-#include "item_location.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/items/item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
 #include "options_helpers.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
-#include "weather_type.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/worldgen/weather_type.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 
@@ -56,7 +61,7 @@ static void test_suffer( Character &dummy, const time_duration &dur, bool update
 {
     const int num_turns = to_turns<int>( dur );
     for( int turn = 0; turn < num_turns; ++turn ) {
-        dummy.suffer();
+        ccb::domains::character::suffer( dummy );
         if( update_body ) {
             dummy.update_body( calendar::turn, calendar::turn + 1_turns );
         }
@@ -69,8 +74,8 @@ static int test_suffer_focus_lost( Character &dummy, const time_duration &dur )
     int focus_lost = 0;
     const int num_turns = to_turns<int>( dur );
     for( int turn = 0; turn < num_turns; ++turn ) {
-        dummy.set_focus( 100 );
-        dummy.suffer();
+        ccb::domains::character::set_focus( dummy,  100 );
+        ccb::domains::character::suffer( dummy );
         focus_lost += 100 - dummy.get_focus();
     }
     return focus_lost;
@@ -91,7 +96,7 @@ static std::map<bodypart_id, int> test_suffer_bodypart_hp_lost( Character &dummy
     const int num_turns = to_turns<int>( dur );
     for( int turn = 0; turn < num_turns; ++turn ) {
         dummy.healall( 100 );
-        dummy.suffer();
+        ccb::domains::character::suffer( dummy );
         for( const bodypart_id &bp : body_parts_with_hp ) {
             bp_hp_lost[bp] += dummy.get_part_hp_max( bp.id() ) - dummy.get_part_hp_cur( bp.id() );
         }
@@ -106,7 +111,7 @@ static int test_suffer_pain_felt( Character &dummy, const time_duration &dur )
     const int num_turns = to_turns<int>( dur );
     for( int turn = 0; turn < num_turns; ++turn ) {
         dummy.set_pain( 0 );
-        dummy.suffer();
+        ccb::domains::character::suffer( dummy );
         pain_felt += dummy.get_pain();
     }
     return pain_felt;
@@ -152,7 +157,7 @@ TEST_CASE( "suffering_from_albinism", "[char][suffer][albino]" )
         REQUIRE( dummy.has_trait( trait_ALBINO ) );
 
         WHEN( "totally naked and exposed" ) {
-            dummy.clear_worn();
+            ccb::domains::character::clear_worn( dummy );
 
             // 60 times * 12 bodyparts * 0.25 chance for medium effect
             THEN( "they lose 80 to 280 focus per hour" ) {
@@ -185,7 +190,7 @@ TEST_CASE( "suffering_from_albinism", "[char][suffer][albino]" )
         }
 
         WHEN( "entire body is covered with clothing" ) {
-            dummy.clear_worn();
+            ccb::domains::character::clear_worn( dummy );
             dummy.wear_item( zentai, false );
 
             // WHEN( "not wearing sunglasses" ) {
@@ -251,7 +256,7 @@ TEST_CASE( "suffering_from_sunburn", "[char][suffer][sunburn]" )
 
         std::map<bodypart_id, int> bp_hp_lost;
         WHEN( "totally naked and exposed, with sunglasses" ) {
-            dummy.clear_worn();
+            ccb::domains::character::clear_worn( dummy );
             dummy.wear_item( shades, false );
             REQUIRE( dummy.worn_with_flag( flag_SUN_GLASSES ) );
 
@@ -274,7 +279,7 @@ TEST_CASE( "suffering_from_sunburn", "[char][suffer][sunburn]" )
         }
 
         WHEN( "naked and wielding an umbrella, with sunglasses" ) {
-            dummy.clear_worn();
+            ccb::domains::character::clear_worn( dummy );
             dummy.wield( umbrella );
             REQUIRE( dummy.get_wielded_item()->has_flag( flag_RAIN_PROTECT ) );
             dummy.wear_item( shades, false );
@@ -295,7 +300,7 @@ TEST_CASE( "suffering_from_sunburn", "[char][suffer][sunburn]" )
         }
 
         WHEN( "wielding an umbrella, without sunglasses" ) {
-            dummy.clear_worn();
+            ccb::domains::character::clear_worn( dummy );
             dummy.wield( umbrella );
             REQUIRE( dummy.get_wielded_item()->has_flag( flag_RAIN_PROTECT ) );
             REQUIRE_FALSE( dummy.worn_with_flag( flag_SUN_GLASSES ) );
@@ -320,7 +325,7 @@ TEST_CASE( "suffering_from_sunburn", "[char][suffer][sunburn]" )
         }
 
         WHEN( "torso and arms are 90% covered" ) {
-            dummy.clear_worn();
+            ccb::domains::character::clear_worn( dummy );
             dummy.wear_item( longshirt, false );
 
             THEN( "damage to torso is 0 and halved for arms" ) {
@@ -346,7 +351,7 @@ TEST_CASE( "suffering_from_sunburn", "[char][suffer][sunburn]" )
         }
 
         WHEN( "entire body is covered" ) {
-            dummy.clear_worn();
+            ccb::domains::character::clear_worn( dummy );
             dummy.wear_item( zentai, false );
 
             WHEN( "not wearing sunglasses" ) {
@@ -395,21 +400,21 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
     clear_map_without_vision();
     clear_avatar();
     Character &dummy = get_player_character();
-    dummy.set_underwater( false );
-    dummy.oxygen = dummy.get_oxygen_max();
-    REQUIRE( dummy.oxygen == 46 );
+    ccb::domains::character::set_underwater( dummy,  false );
+    dummy.metabolism().oxygen = dummy.get_oxygen_max();
+    REQUIRE( dummy.metabolism().oxygen == 46 );
 
     GIVEN( "character is not grabbed or underwater" ) {
         REQUIRE( !dummy.is_underwater() );
         REQUIRE( !dummy.has_effect( effect_grabbed, body_part_torso ) );
-        dummy.oxygen = 0;
+        dummy.metabolism().oxygen = 0;
 
         WHEN( "at full stamina" ) {
             REQUIRE( dummy.get_stamina() == dummy.get_stamina_max() );
 
             THEN( "recover 5 stamina per turn" ) {
                 test_suffer( dummy, 3_turns, true );
-                CHECK( dummy.oxygen == 15 );
+                CHECK( dummy.metabolism().oxygen == 15 );
             }
         }
 
@@ -419,7 +424,7 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
 
             THEN( "recover 3 stamina per turn" ) {
                 test_suffer( dummy, 3_turns, true );
-                CHECK( dummy.oxygen == 9 );
+                CHECK( dummy.metabolism().oxygen == 9 );
             }
         }
 
@@ -429,7 +434,7 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
 
             THEN( "recover 2 stamina per turn" ) {
                 test_suffer( dummy, 3_turns, true );
-                CHECK( dummy.oxygen == 6 );
+                CHECK( dummy.metabolism().oxygen == 6 );
             }
         }
 
@@ -439,7 +444,7 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
 
             THEN( "recover 1 stamina per turn" ) {
                 test_suffer( dummy, 3_turns, true );
-                CHECK( dummy.oxygen == 3 );
+                CHECK( dummy.metabolism().oxygen == 3 );
             }
         }
 
@@ -449,7 +454,7 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
 
             THEN( "recover 1 stamina per turn" ) {
                 test_suffer( dummy, 3_turns, true );
-                CHECK( dummy.oxygen == 3 );
+                CHECK( dummy.metabolism().oxygen == 3 );
             }
         }
 
@@ -459,25 +464,25 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
 
             THEN( "recover 1 stamina per turn" ) {
                 test_suffer( dummy, 3_turns, true );
-                CHECK( dummy.oxygen == 3 );
+                CHECK( dummy.metabolism().oxygen == 3 );
             }
         }
     }
 
     GIVEN( "character is underwater" ) {
-        dummy.set_underwater( true );
+        ccb::domains::character::set_underwater( dummy,  true );
         REQUIRE( dummy.is_underwater() );
-        REQUIRE( dummy.oxygen == 46 );
+        REQUIRE( dummy.metabolism().oxygen == 46 );
         REQUIRE( dummy.get_stamina() == dummy.get_stamina_max() );
 
         THEN( "they lose 1 oxygen per turn" ) {
             test_suffer( dummy, 10_turns, true );
-            CHECK( dummy.oxygen == 36 );
+            CHECK( dummy.metabolism().oxygen == 36 );
         }
     }
 
     GIVEN( "character is grabbed" ) {
-        REQUIRE( dummy.oxygen == 46 );
+        REQUIRE( dummy.metabolism().oxygen == 46 );
         REQUIRE( !dummy.is_underwater() );
         REQUIRE( dummy.get_stamina() == dummy.get_stamina_max() );
         // Always spawn the first two grabbers, no need for intensity checks
@@ -489,19 +494,19 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
 
             THEN( "they lose 0 or 1 oxygen per turn" ) {
                 test_suffer( dummy, 10_turns, true );
-                CHECK( dummy.oxygen == Approx( 41 ).margin( 5 ) );
+                CHECK( dummy.metabolism().oxygen == Approx( 41 ).margin( 5 ) );
             }
         }
 
         WHEN( "their breathing parts are protected by armor" ) {
             REQUIRE( dummy.wear_item( item( itype_test_hazmat_suit ), false ).has_value() );
-            dummy.oxygen = 0;
+            dummy.metabolism().oxygen = 0;
 
             THEN( "they recover oxygen instead of suffocating" ) {
                 const float breathing = dummy.get_limb_score( limb_score_breathing );
                 REQUIRE( breathing > 0.0f );
                 test_suffer( dummy, 3_turns, true );
-                CHECK( dummy.oxygen == 3 * std::max( 1, static_cast<int>( 5 * breathing ) ) );
+                CHECK( dummy.metabolism().oxygen == 3 * std::max( 1, static_cast<int>( 5 * breathing ) ) );
                 CHECK_FALSE( dummy.has_effect( effect_crowd_crushed ) );
             }
         }
@@ -532,7 +537,7 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
             spawn_test_monster( "mon_debug_memory", dummy.pos_bub() + tripoint::south );
             THEN( "they lose 1 oxygen per turn" ) {
                 test_suffer( dummy, 10_turns, true );
-                CHECK( dummy.oxygen == 36 );
+                CHECK( dummy.metabolism().oxygen == 36 );
             }
         }
 
@@ -543,7 +548,7 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
             spawn_test_monster( "mon_debug_memory", dummy.pos_bub() + tripoint::south_west );
             THEN( "they lose 1 or 2 oxygen per turn" ) {
                 test_suffer( dummy, 10_turns, true );
-                CHECK( dummy.oxygen == Approx( 31 ).margin( 5 ) );
+                CHECK( dummy.metabolism().oxygen == Approx( 31 ).margin( 5 ) );
             }
         }
 
@@ -556,7 +561,7 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
             spawn_test_monster( "mon_debug_memory", dummy.pos_bub() + tripoint::south_east );
             THEN( "they lose 2 oxygen per turn" ) {
                 test_suffer( dummy, 10_turns, true );
-                CHECK( dummy.oxygen == 26 );
+                CHECK( dummy.metabolism().oxygen == 26 );
             }
         }
 
@@ -569,7 +574,7 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
 
             THEN( "they lose 1 oxygen per turn, just like four grabbers" ) {
                 test_suffer( dummy, 10_turns, true );
-                CHECK( dummy.oxygen == 36 );
+                CHECK( dummy.metabolism().oxygen == 36 );
             }
         }
     }
@@ -578,11 +583,11 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
         spawn_test_monster( "mon_debug_group_bash_no_damage", dummy.pos_bub() + tripoint::east );
         spawn_test_monster( "mon_debug_group_bash_no_damage", dummy.pos_bub() + tripoint::west );
         dummy.add_effect( effect_grabbed, 20_turns, body_part_torso, false, 2, true );
-        dummy.oxygen = 0;
+        dummy.metabolism().oxygen = 0;
 
         THEN( "they recover oxygen" ) {
             test_suffer( dummy, 3_turns, true );
-            CHECK( dummy.oxygen == 15 );
+            CHECK( dummy.metabolism().oxygen == 15 );
             CHECK_FALSE( dummy.has_effect( effect_crowd_crushed ) );
         }
     }

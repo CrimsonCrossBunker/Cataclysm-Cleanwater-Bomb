@@ -1,4 +1,4 @@
-#include <enums.h>
+#include "domains/systems/enums.h"
 #include <algorithm>
 #include <climits>
 #include <cstddef>
@@ -11,32 +11,41 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "activity_actor_definitions.h"
-#include "advanced_inv.h"
-#include "advanced_inv_area.h"
-#include "advanced_inv_listitem.h"
-#include "advanced_inv_pane.h"
+#include "activities/activity_actor_definitions.h"
+#include "legacy_frontends/menus/advanced_inv.h"
+#include "domains/items/advanced_inv_area.h"
+#include "domains/items/advanced_inv_listitem.h"
+#include "legacy_frontends/menus/advanced_inv_pane.h"
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character_attire.h"
-#include "coordinates.h"
-#include "inventory_ui.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_attire.h"
+#include "domains/systems/coordinates.h"
+#include "legacy_frontends/menus/inventory_ui.h"
 #include "item.h"
-#include "item_location.h"
-#include "itype.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_selector.h"
+#include "domains/items/item_location.h"
+#include "domains/items/itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_selector.h"
 #include "options_helpers.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "ret_val.h"
-#include "rng.h"
-#include "type_id.h"
-#include "uistate.h"
-#include "units.h"
+#include "domains/items/pocket_type.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/type_id.h"
+#include "legacy_frontends/uistate.h"
+#include "domains/systems/units.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_reload.h"
+#include "domains/map/map_items_ops.h"
 
 
 static const itype_id itype_9mm( "9mm" );
@@ -66,7 +75,7 @@ TEST_CASE( "AIM_quantity_counts_items_not_internal_charges", "[items][advanced_i
         specimen.charges = 5000;
     }
     item &stored = here.add_item( pos, specimen );
-    const item_location loc( map_cursor( pos ), &stored );
+    const item_location loc( map_cursor( here, pos ), &stored );
     const int expected = specimen.count_by_charges() ? 5000 : 1;
     advanced_inv_listitem single( loc, 0, 1, AIM_CENTER, false );
     advanced_inv_listitem grouped( std::vector<item_location> {loc}, 0, AIM_CENTER, false );
@@ -79,14 +88,14 @@ TEST_CASE( "AIM_quantity_counts_items_not_internal_charges", "[items][advanced_i
         CHECK( stored.display_name( 1, true, false ).find( "5000" ) == std::string::npos );
         inventory_selector_preset preset;
         inventory_entry entry( std::vector<item_location> {loc} );
-        CHECK( preset.get_cell_text( entry, 0 ) == stored.display_name_with_count( expected, true ) );
+        CHECK( preset.get_cell_text( entry, 0 ) == ccb::domains::items::display_name_with_count( stored,  expected, true ) );
         CHECK( stored.display_name() == stored.display_name( 1, false, false ) +
                " (" + type->item_measure_prefix( expected ) + ")" );
-        CHECK( stored.display_name_with_count( 300000 ).find( "300000" ) != std::string::npos );
+        CHECK( ccb::domains::items::display_name_with_count( stored,  300000 ).find( "300000" ) != std::string::npos );
         item &extra = here.add_item( pos, item( type, calendar::turn, 7 ) );
-        const item_location extra_loc( map_cursor( pos ), &extra );
+        const item_location extra_loc( map_cursor( here, pos ), &extra );
         inventory_entry multiple( std::vector<item_location> {loc, extra_loc} );
-        CHECK( preset.get_cell_text( multiple, 0 ) == stored.display_name_with_count( 5007, true ) );
+        CHECK( preset.get_cell_text( multiple, 0 ) == ccb::domains::items::display_name_with_count( stored,  5007, true ) );
     }
 }
 
@@ -113,11 +122,11 @@ TEST_CASE( "quantity_name_respects_measure_prefix_options", "[items][advanced_in
                  1U, 123U
              } ) {
             CAPTURE( prefix_mode, id, quantity );
-            CHECK( resource.display_name_with_count( quantity ) ==
+            CHECK( ccb::domains::items::display_name_with_count( resource,  quantity ) ==
                    resource.display_name( quantity, false, false ) + " (" +
                    resource.type->item_measure_prefix( quantity ) + ")" );
             if( prefix_mode == "count" ) {
-                CHECK( resource.display_name_with_count( quantity ) ==
+                CHECK( ccb::domains::items::display_name_with_count( resource,  quantity ) ==
                        resource.display_name( quantity, false, false ) + " (" +
                        std::to_string( quantity ) + ")" );
             }
@@ -134,22 +143,22 @@ TEST_CASE( "quantity_name_distinguishes_merged_and_separate_items",
          } ) {
         item resource( id, calendar::turn, 123 );
         REQUIRE( resource.count_by_charges() );
-        CHECK( resource.display_name_with_count( 123 ) ==
+        CHECK( ccb::domains::items::display_name_with_count( resource,  123 ) ==
                resource.display_name( 123, false, false ) + " (" +
                resource.type->item_measure_prefix( 123 ) + ")" );
-        CHECK( resource.display_name_with_count( 1 ) ==
+        CHECK( ccb::domains::items::display_name_with_count( resource,  1 ) ==
                resource.display_name( 1, false, false ) + " (" +
                resource.type->item_measure_prefix( 1 ) + ")" );
     }
     item knife( itype_knife_combat );
     REQUIRE_FALSE( knife.count_by_charges() );
-    CHECK( knife.display_name_with_count( 123 ) ==
+    CHECK( ccb::domains::items::display_name_with_count( knife,  123 ) ==
            "123 " + knife.display_name( 123 ) );
-    CHECK( knife.display_name_with_count( 1 ) == knife.display_name() );
+    CHECK( ccb::domains::items::display_name_with_count( knife,  1 ) == knife.display_name() );
 
     item magazine( itype_glockmag );
     magazine.ammo_set( itype_9mm, 10 );
-    CHECK( magazine.display_name_with_count( 2 ) == "2 " + magazine.display_name( 2 ) );
+    CHECK( ccb::domains::items::display_name_with_count( magazine,  2 ) == "2 " + magazine.display_name( 2 ) );
 }
 
 /*
@@ -208,7 +217,7 @@ static void do_activity( advanced_inventory &advinv, const std::string &activity
     avatar &u = get_avatar();
     advinv.process_action( activity );
     process_activity( u );
-    REQUIRE_FALSE( u.activity );
+    REQUIRE_FALSE( u.mind().activity );
     recalc_panes( advinv );
 }
 
@@ -265,7 +274,7 @@ TEST_CASE( "advanced_inventory_keeps_transfer_ui_but_hides_during_consumption",
 
     SECTION( "Moving items retains the UI and batch transfer progress" ) {
         advinv.process_action( "MOVE_SINGLE_ITEM" );
-        REQUIRE( you.activity );
+        REQUIRE( you.mind().activity );
         uistate.transfer_save.re_enter_move_all = aim_entry::MAP;
         advinv.hide_for_activity();
         CHECK( advinv.is_visible() );
@@ -276,7 +285,7 @@ TEST_CASE( "advanced_inventory_keeps_transfer_ui_but_hides_during_consumption",
 
     SECTION( "Consuming hides the UI before the consume menu can take over" ) {
         you.assign_activity( consume_activity_actor( item( itype_water_clean ) ) );
-        REQUIRE( you.activity );
+        REQUIRE( you.mind().activity );
         advinv.hide_for_activity();
         CHECK_FALSE( advinv.is_visible() );
         CHECK( advinv.get_src() == source );
@@ -290,12 +299,12 @@ static int u_carry_amount( item &it )
     int remaining = INT_MAX;
     avatar &player_character = get_avatar();
 
-    player_character.can_stash_partial( it, remaining );
+    ccb::domains::character::can_stash_partial( player_character,  it, remaining );
     int amount = INT_MAX - remaining;
 
     const units::mass unitweight = it.weight() / ( it.count_by_charges() ? it.charges : 1 );
     if( unitweight > 0_gram ) {
-        const units::mass overburden_capacity = player_character.max_pickup_capacity() -
+        const units::mass overburden_capacity = ccb::domains::character::max_pickup_capacity( player_character ) -
                                                 player_character.weight_carried();
 
         // TODO: have it consider pocket weight_multiplier
@@ -315,7 +324,7 @@ TEST_CASE( "AIM_unload_nested_container_from_container_view", "[items][advanced_
     clear_map_without_vision();
 
     // Give unloaded contents somewhere to go instead of dropping at the avatar's feet.
-    u.worn.wear_item( u, item( itype_debug_backpack ), false, false );
+    u.inventory_state().worn.wear_item( u, item( itype_debug_backpack ), false, false );
 
     item inner_container( itype_bag_plastic );
     REQUIRE( inner_container.put_in( item( itype_test_9mm_ammo ),
@@ -341,15 +350,15 @@ TEST_CASE( "AIM_unload_nested_container_from_container_view", "[items][advanced_
     REQUIRE( spane.get_area() == aim_location::AIM_CONTAINER );
     REQUIRE( spane.get_cur_item_ptr() );
     REQUIRE( spane.get_cur_item_ptr()->items.front()->typeId() == itype_bag_plastic );
-    REQUIRE_FALSE( spane.get_cur_item_ptr()->items.front()->empty_container() );
+    REQUIRE_FALSE( ccb::domains::items::empty_container( *(spane.get_cur_item_ptr()->items.front()) ) );
 
     advinv.process_action( "UNLOAD_CONTAINER" );
-    REQUIRE( u.activity );
+    REQUIRE( u.mind().activity );
     process_activity( u );
 
-    REQUIRE_FALSE( u.activity );
+    REQUIRE_FALSE( u.mind().activity );
     REQUIRE( u.has_amount( itype_test_9mm_ammo, 1 ) );
-    REQUIRE( outer_on_map.all_items_top().front()->empty_container() );
+    REQUIRE( ccb::domains::items::empty_container( *(outer_on_map.all_items_top().front()) ) );
 }
 
 
@@ -389,7 +398,7 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
             knife_combat_map.set_var( "uid", knife_combat_uid );
 
             GIVEN( "there is not enough space in the inventory" ) {
-                REQUIRE_FALSE( u.can_stash( knife_combat_map ) );
+                REQUIRE_FALSE( ccb::domains::character::can_stash( u,  knife_combat_map ) );
 
                 WHEN( "trying to move the item" ) {
                     THEN( "item does not get transferred" ) {
@@ -404,8 +413,8 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
 
             AND_GIVEN( "there is enough space in the inventory for some" ) {
                 AND_GIVEN( "there is enough space in the inventory for some" ) {
-                    u.worn.wear_item( u, backpack, false, false );
-                    REQUIRE( u.can_stash( knife_combat_map ) );
+                    u.inventory_state().worn.wear_item( u, backpack, false, false );
+                    REQUIRE( ccb::domains::character::can_stash( u,  knife_combat_map ) );
 
                     WHEN( "trying to move the item" ) {
                         do_activity( advinv, "MOVE_SINGLE_ITEM" );
@@ -452,13 +461,13 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
 
                 // TODO: allow different limiting factors, without exploding in code size
                 AND_GIVEN( "there is enough space for some, but not all items" ) {
-                    u.worn.wear_item( u, backpack, false, false );
+                    u.inventory_state().worn.wear_item( u, backpack, false, false );
 
                     const int expected_transfered = u_carry_amount( knife_combat_map );
                     CAPTURE( expected_transfered );
 
                     // Returns false if it cannot contain ALL items
-                    REQUIRE_FALSE( u.can_stash_partial( knife_combat_map, remaining_stash ) );
+                    REQUIRE_FALSE( ccb::domains::character::can_stash_partial( u,  knife_combat_map, remaining_stash ) );
                     CAPTURE( remaining_stash );
                     REQUIRE( remaining_stash > 0 );
                     REQUIRE( expected_transfered < num_items );
@@ -482,12 +491,12 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
                             CHECK( u.amount_of( itype_knife_combat ) == expected_transfered );
                         }
                         AND_THEN( "adding an item would not overburden you" ) {
-                            CHECK( u.max_pickup_capacity() > u.weight_carried() + knife_combat.weight() );
+                            CHECK( ccb::domains::character::max_pickup_capacity( u ) > u.weight_carried() + knife_combat.weight() );
                         }
 
                         // you are volume restricted, not overburden restricted
                         AND_THEN( "you cannot fit more" ) {
-                            CHECK_FALSE( u.can_stash( knife_combat ) );
+                            CHECK_FALSE( ccb::domains::character::can_stash( u,  knife_combat ) );
                         }
                     }
 
@@ -502,10 +511,10 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
                             CHECK( spane.get_cur_item_ptr()->stacks == expected_remaining );
                         }
                         AND_THEN( "you are not overburdened" ) {
-                            CHECK( u.max_pickup_capacity() > u.weight_carried() );
+                            CHECK( ccb::domains::character::max_pickup_capacity( u ) > u.weight_carried() );
                         }
                         AND_THEN( "no more items can be transfered" ) {
-                            CHECK_FALSE( u.can_stash( knife_combat, 1 ) );
+                            CHECK_FALSE( ccb::domains::character::can_stash( u,  knife_combat, 1 ) );
                             CHECK_FALSE( u.try_add( knife_combat, /**avoid=*/ nullptr,
                                                     /**original_inventory_item=*/ nullptr, /*allow_wield=*/ false ) );
                         }
@@ -513,8 +522,8 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
                 }
 
                 GIVEN( "there is enough space for all items" ) {
-                    u.worn.wear_item( u, debug_backpack, false, false );
-                    REQUIRE( u.can_stash_partial( knife_combat_map, remaining_stash ) );
+                    u.inventory_state().worn.wear_item( u, debug_backpack, false, false );
+                    REQUIRE( ccb::domains::character::can_stash_partial( u,  knife_combat_map, remaining_stash ) );
                     REQUIRE( remaining_stash == 0 );
 
                     int can_carry = u_carry_amount( knife_combat );
@@ -534,15 +543,15 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
                             CHECK( spane.items.size() < static_cast<size_t>( num_items ) );
                         }
                         AND_THEN( "you are not overburdened" ) {
-                            CHECK( u.max_pickup_capacity() > u.weight_carried() );
+                            CHECK( ccb::domains::character::max_pickup_capacity( u ) > u.weight_carried() );
                         }
                     }
                 }
             }
 
             GIVEN( "items are charges" ) {
-                const int num_charges = std::min( i_9mm_ammo.charges_per_volume( here.free_volume( pos ) ),
-                                                  i_9mm_ammo.charges_per_weight( units::mass::max() ) );
+                const int num_charges = std::min( ccb::domains::items::charges_per_volume( i_9mm_ammo,  ccb::domains::maps::free_volume( here,  pos ) ),
+                                                  ccb::domains::items::charges_per_weight( i_9mm_ammo,  units::mass::max() ) );
                 i_9mm_ammo.charges = num_charges;
                 item &map_i_9mm_ammo = here.add_item_or_charges( pos, i_9mm_ammo );
                 recalc_panes( advinv );
@@ -557,11 +566,11 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
                 GIVEN( "there is enough space for some, but not all items" ) {
 
                     GIVEN( "pocket weight capacity is the limiting factor" ) {
-                        u.worn.wear_item( u, backpack, false, false );
+                        u.inventory_state().worn.wear_item( u, backpack, false, false );
                         const int expected_transfered = u_carry_amount( map_i_9mm_ammo );
                         REQUIRE( expected_transfered < num_charges );
                         const int expected_remaining = num_charges - expected_transfered;
-                        u.can_stash_partial( i_9mm_ammo, left_over );
+                        ccb::domains::character::can_stash_partial( u,  i_9mm_ammo, left_over );
                         REQUIRE( left_over > 0 );
 
                         // they should behave exactly the same for charges (atleast until you can enter an amount in query_charges)
@@ -585,16 +594,16 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
                     GIVEN( "overburden is the constraining factor" ) {
                         // has to be an item that fits all items and has a higher pocket weight capacity then the character,
                         // but still transfers weight to character. No current item fits that, so make a custom one.
-                        u.worn.wear_item( u, debug_heavy_backpack, false, false );
+                        u.inventory_state().worn.wear_item( u, debug_heavy_backpack, false, false );
                         const int expected_transfered = u_carry_amount( map_i_9mm_ammo );
-                        REQUIRE( u.can_stash_partial( i_9mm_ammo, left_over ) );
+                        REQUIRE( ccb::domains::character::can_stash_partial( u,  i_9mm_ammo, left_over ) );
                         // can stash all items ignoring overburden
                         REQUIRE( left_over == 0 );
 
-                        const units::mass overburden_capacity = u.max_pickup_capacity() -
+                        const units::mass overburden_capacity = ccb::domains::character::max_pickup_capacity( u ) -
                                                                 u.weight_carried();
                         REQUIRE( map_i_9mm_ammo.weight() > overburden_capacity );
-                        const int num_until_overburden = map_i_9mm_ammo.charges_per_weight( overburden_capacity );
+                        const int num_until_overburden = ccb::domains::items::charges_per_weight( map_i_9mm_ammo,  overburden_capacity );
 
                         // sanity check that u_carry_amount considers overburdening
                         REQUIRE( num_until_overburden == expected_transfered );
@@ -615,7 +624,7 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
 
                 GIVEN( "you can fit all items" ) {
                     // debug backpack has weight_multiplier of 0.01, so overburden is not the constraining factor
-                    u.worn.wear_item( u, debug_backpack, false, false );
+                    u.inventory_state().worn.wear_item( u, debug_backpack, false, false );
 
                     // still need to reduce the number of charges.
                     const int num_can_fit = u_carry_amount( map_i_9mm_ammo );
@@ -623,7 +632,7 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
                     left_over = num_can_fit;
 
                     recalc_panes( advinv );
-                    u.can_stash_partial( i_9mm_ammo, left_over );
+                    ccb::domains::character::can_stash_partial( u,  i_9mm_ammo, left_over );
                     REQUIRE( left_over == 0 );
 
                     WHEN( "transfering all" ) {
@@ -674,24 +683,25 @@ TEST_CASE( "advanced_inventory_precomputed_sort_keys_follow_live_items", "[items
         const item &it = *entry.items.front();
         switch( mode ) {
             case SORTBY_DAMAGE:
-                CHECK( entry.sort_value == Approx( it.average_dps( you ) ) );
+                CHECK( entry.sort_value == Approx( ccb::domains::items::average_dps( it, you ) ) );
                 break;
             case SORTBY_AMMO:
-                CHECK( entry.sort_ammo_name == it.ammo_sort_name() );
+                CHECK( entry.sort_ammo_name == ccb::domains::items::ammo_sort_name( it ) );
                 break;
             case SORTBY_PRICE:
-                CHECK( entry.sort_value == it.price( true ) );
+                CHECK( entry.sort_value == ccb::domains::items::price( it, true ) );
                 break;
             case SORTBY_PRICEPERVOLUME:
-                CHECK( entry.sort_value == Approx( static_cast<double>( it.price( true ) ) /
+                CHECK( entry.sort_value == Approx( static_cast<double>( ccb::domains::items::price( it, true ) ) /
                                                   std::max( 1, it.volume().value() ) ) );
                 break;
             case SORTBY_PRICEPERWEIGHT:
-                CHECK( entry.sort_value == Approx( static_cast<double>( it.price( true ) ) /
+                CHECK( entry.sort_value == Approx( static_cast<double>( ccb::domains::items::price( it, true ) ) /
                                                   std::max<std::int64_t>( 1, it.weight().value() ) ) );
                 break;
             case SORTBY_SPOILAGE:
-                CHECK( entry.sort_value == it.spoilage_sort_order( entry.items.front().spoil_multiplier() ) );
+                CHECK( entry.sort_value == ccb::domains::items::spoilage_sort_order(
+                           it, entry.items.front().spoil_multiplier() ) );
                 break;
             default:
                 break;

@@ -2,8 +2,23 @@
 // NOLINTBEGIN(cata-test-filename)
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include "lua_platform_test_support.h"
+#include "domains/items/ammo.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include <cstdlib>
-#include <lua_platform_loader.h>
+#include "domains/systems/flexbuffer_json.h"
+#include "legacy_frontends/game.h"
+#include "domains/game/init.h"
+#include "domains/systems/json_loader.h"
+#include "scripting/lua_platform/lua_platform_loader.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "domains/systems/options.h"
+#include "domains/systems/path_info.h"
+#include "domains/crafting/requirements.h"
+#include "domains/dialogue/speech.h"
+#include "domains/systems/text_snippets.h"
+#include <legacy_frontends/legacy_world_globals.h>
+#include <sim/world/world_runtime.h>
+#include "domains/game/worldfactory.h"
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -11,6 +26,117 @@
 
 namespace
 {
+
+TEST_CASE( "lua_platform_mod_world_options_keep_native_override_order",
+           "[lua][platform][loader][regression]" )
+{
+    const platform_lua_test_directory files;
+    files.write( std::filesystem::u8path( "mod.lua" ), R"lua(
+local ccb = require("ccb")
+local mod = ccb.ModDefinition { world_options = {
+    LUA_TEST_PACK_OPTION = 7,
+    LUA_TEST_PRIVATE_OPTION = true,
+    LUA_TEST_PACK_FLOAT = 1.25,
+    LUA_TEST_PACK_STRING = "custom",
+} }
+assert(mod.world_options.LUA_TEST_PACK_OPTION == 7)
+assert(mod.world_options.LUA_TEST_PRIVATE_OPTION == true)
+return mod
+)lua" );
+    const std::string option = "LUA_TEST_PACK_OPTION";
+    options_manager &options = get_options();
+    REQUIRE_FALSE( options.has_option( option ) );
+    // Register the first value via Lua so the isolated test can remove all
+    // temporary options when it exits.
+    on_out_of_scope cleanup( [&]() {
+        options.restore_mod_world_options();
+    } );
+    options.apply_mod_world_options( "fixture_defaults", { { option, 2 } } );
+    const auto load_json_override = []( const char *json ) {
+        const JsonValue data = json_loader::from_string( json );
+        load_external_option( data.get_object() );
+    };
+    load_json_override( R"({"name":"LUA_TEST_PACK_OPTION","stype":"int","value":5})" );
+    REQUIRE( get_option<int>( option ) == 5 );
+
+    cata::lua_platform::mod_definition metadata;
+    std::string error;
+    const bool metadata_loaded = cata::lua_platform::read_mod_definition( files.root, metadata, error );
+    INFO( error );
+    REQUIRE( metadata_loaded );
+    options.apply_mod_world_options( "lua_pack", metadata.world_options );
+    CHECK( get_option<int>( option ) == 7 );
+    CHECK( get_option<bool>( "LUA_TEST_PRIVATE_OPTION" ) );
+    CHECK( get_option<float>( "LUA_TEST_PACK_FLOAT" ) == 1.25f );
+    CHECK( get_option<std::string>( "LUA_TEST_PACK_STRING" ) == "custom" );
+    load_json_override( R"({"name":"LUA_TEST_PACK_OPTION","stype":"int","value":9})" );
+    CHECK( get_option<int>( option ) == 9 );
+
+    options.restore_mod_world_options();
+    CHECK_FALSE( options.has_option( option ) );
+    CHECK_FALSE( options.has_option( "LUA_TEST_PRIVATE_OPTION" ) );
+}
+
+TEST_CASE( "lua_platform_interaction_options_use_active_companions_in_native_order",
+           "[lua][platform][loader][regression]" )
+{
+    const cata_path user_root = PATH_INFO::user_dir_path();
+    const platform_lua_test_directory files( user_root.get_unrelative_path() );
+    const mod_id lua_companion( "option_test_first" );
+    const mod_id json_companion( "option_test_last" );
+    files.write( std::filesystem::u8path( "mod.lua" ), R"lua(
+local ccb = require("ccb")
+local mod = ccb.ModDefinition { interaction_world_options = {
+    option_test_first = { LUA_TEST_INTERACTION = 3 },
+} }
+assert(mod.interaction_world_options.option_test_first.LUA_TEST_INTERACTION == 3)
+return mod
+)lua" );
+    files.write( std::filesystem::u8path( "mod_interactions/option_test_last/options.json" ),
+                 R"([{"type":"EXTERNAL_OPTION","name":"LUA_TEST_INTERACTION","stype":"int","value":5}])" );
+
+    cata::lua_platform::mod_definition metadata;
+    std::string error;
+    const bool metadata_loaded = cata::lua_platform::read_mod_definition( files.root, metadata, error );
+    INFO( error );
+    REQUIRE( metadata_loaded );
+    // Only this fixture's data loader should be unfinalized.
+    struct interaction_loader : DynamicDataLoader {} loader;
+    loader.bind_runtime( &g->runtime() );
+    WORLD world;
+    restore_on_out_of_scope restore_world( world_generator->current_world );
+    WORLD *const old_runtime_world = g->runtime().current_world();
+    on_out_of_scope restore_runtime_world( [old_runtime_world]() {
+        g->runtime().set_current_world( old_runtime_world );
+    } );
+    world_generator->current_world = &world;
+    g->runtime().set_current_world( &world );
+    options_manager &options = get_options();
+    const std::string key = "LUA_TEST_INTERACTION";
+    REQUIRE_FALSE( options.has_option( key ) );
+    on_out_of_scope cleanup( [&]() {
+        options.restore_mod_world_options();
+    } );
+    const cata_path path = user_root / files.root.filename() / "mod_interactions";
+    const auto load_interactions = [&]() {
+        options.apply_mod_world_options( "fixture_defaults", { { key, 1 } } );
+        loader.load_mod_interaction_files_from_path( path, "interaction_fixture",
+                metadata.interaction_world_options );
+    };
+    load_interactions();
+    CHECK( get_option<int>( key ) == 1 );
+    world.active_mod_order = { json_companion };
+    load_interactions();
+    CHECK( get_option<int>( key ) == 5 );
+    world.active_mod_order = { lua_companion };
+    load_interactions();
+    CHECK( get_option<int>( key ) == 3 );
+    // The legacy interaction loader traverses interned mod IDs in ascending order.
+    REQUIRE( lua_companion < json_companion );
+    world.active_mod_order = { json_companion, lua_companion };
+    load_interactions();
+    CHECK( get_option<int>( key ) == 5 );
+}
 
 TEST_CASE( "lua_platform_loader_uses_trusted_environment_for_metadata_and_runtime",
            "[lua][platform][loader]" )
@@ -51,6 +177,288 @@ empty_export_loads = (empty_export_loads or 0) + 1
     CHECK( error.empty() );
 }
 
+TEST_CASE( "lua_platform_content_can_use_selected_data_only_mods_during_load_and_reload",
+           "[lua][platform][loader]" )
+{
+    namespace platform = cata::lua_platform;
+    platform::shutdown();
+    const on_out_of_scope cleanup( []() {
+        platform::shutdown();
+    } );
+    const platform_lua_test_directory files;
+    files.write( std::filesystem::u8path( "main.lua" ), R"lua(
+local content = require("ccb").content
+assert(content.is_mod_active("selection_test"))
+assert(content.is_mod_active("json_companion"))
+assert(not content.is_mod_active("inactive"))
+)lua" );
+    const platform::mod_source source { "selection_test", files.root, files.root / "main.lua" };
+    std::string error;
+    CHECK_FALSE( platform::prepare_mods( { source }, error ) );
+    REQUIRE( platform::prepare_mods( { source }, error, { "json_companion" } ) );
+    REQUIRE( platform::apply_prepared_content( error ) );
+    REQUIRE( platform::validate_finalized_prepared_content( error ) );
+    platform::commit_prepared_mods();
+    platform::runtime_world_ready( true );
+    REQUIRE( platform::reload_active_mods( error ) );
+}
+
+TEST_CASE( "lua_platform_static_interactions_keep_order_rollback_and_reload_identity",
+           "[lua][platform][loader][regression]" )
+{
+    namespace platform = cata::lua_platform;
+    platform::shutdown();
+    const restore_on_out_of_scope restore_snippets( SNIPPET );
+    const on_out_of_scope cleanup( []() {
+        platform::shutdown();
+    } );
+    const platform_lua_test_directory files;
+    files.write( "main.lua", R"lua(
+local content = require("ccb").content
+content.add(content.SnippetCategory { id = "lua_interaction_notes" }
+    :entry { id = "lua_interaction_base_note", text = "base" })
+)lua" );
+    files.write( "interaction.lua", R"lua(
+local content = require("ccb").content
+content.replace(content.SnippetCategory { id = "lua_missing_interaction_category" }:text("broken"))
+)lua" );
+
+    const std::vector<platform::mod_source> sources = {
+        { "interaction_owner", files.root, files.root / "main.lua" },
+        { "interaction_owner#data_companion", files.root, files.root / "interaction.lua",
+          platform::mod_source_type::interaction_content },
+    };
+    std::string error;
+    REQUIRE( platform::prepare_mods( sources, error, { "data_companion" } ) );
+    REQUIRE_FALSE( platform::apply_prepared_content( error ) );
+    CHECK( error.find( "lua_missing_interaction_category" ) != std::string::npos );
+    CHECK_FALSE( SNIPPET.has_category( "lua_interaction_notes" ) );
+
+    files.write( "interaction.lua", R"lua(
+local ccb = require("ccb")
+assert(ccb.runtime == nil)
+assert(ccb.content.is_mod_active("interaction_owner"))
+assert(ccb.content.is_mod_active("data_companion"))
+assert(not ccb.content.is_mod_active("interaction_owner#data_companion"))
+ccb.content.add(ccb.content.SnippetCategory { id = "lua_interaction_notes" }
+    :entry { id = "lua_interaction_late_note", text = "late" })
+)lua" );
+    REQUIRE( platform::prepare_mods( sources, error, { "data_companion" } ) );
+    REQUIRE( platform::apply_prepared_content( error ) );
+    REQUIRE( platform::validate_finalized_prepared_content( error ) );
+    platform::commit_prepared_mods();
+    const auto notes = SNIPPET.get_snippets_by_category( "lua_interaction_notes" );
+    REQUIRE( notes.size() == 2 );
+    CHECK( notes[0].first == snippet_id( "lua_interaction_base_note" ) );
+    CHECK( notes[1].first == snippet_id( "lua_interaction_late_note" ) );
+    CHECK( platform::loaded_mod_ids() == std::vector<std::string>{ "interaction_owner" } );
+    std::string output;
+    CHECK_FALSE( platform::execute_console( "interaction_owner#data_companion", "return 1",
+                                           output, error ) );
+    REQUIRE( platform::reload_active_mods( error ) );
+
+    files.write( "interaction.lua", R"lua(
+local content = require("ccb").content
+content.add(content.SnippetCategory { id = "lua_interaction_notes" }
+    :entry { id = "lua_interaction_late_note", text = "changed" })
+)lua" );
+    CHECK_FALSE( platform::reload_active_mods( error ) );
+    CHECK( error.find( "requires_full_data_reload" ) != std::string::npos );
+    const auto retained = SNIPPET.get_snippet_by_id( snippet_id( "lua_interaction_late_note" ) );
+    REQUIRE( retained );
+    CHECK( retained->translated() == "late" );
+}
+
+TEST_CASE( "lua_platform_appends_speech_in_mod_load_order",
+           "[lua][platform][loader]" )
+{
+    namespace platform = cata::lua_platform;
+    const platform_lua_test_directory first;
+    const platform_lua_test_directory second;
+    const on_out_of_scope cleanup( []() {
+        platform::discard_prepared_mods();
+    } );
+    first.write( std::filesystem::u8path( "main.lua" ), R"lua(
+local content = require("ccb").content
+content.append_speech_pool(content.SpeechPool { id = "lua_test_speech_append" }
+    :line("first", 4):line("first", 4))
+)lua" );
+    bool replaces = false;
+    SECTION( "a later Mod appends its line" ) {
+        second.write( std::filesystem::u8path( "main.lua" ), R"lua(
+local content = require("ccb").content
+content.append_speech_pool(content.SpeechPool { id = "lua_test_speech_append" }:line("second", 9))
+)lua" );
+    }
+    SECTION( "a later Mod replaces the pool" ) {
+        replaces = true;
+        second.write( std::filesystem::u8path( "main.lua" ), R"lua(
+local content = require("ccb").content
+content.replace(content.SpeechPool { id = "lua_test_speech_append" }:line("second", 9))
+)lua" );
+    }
+    const std::string id = "lua_test_speech_append";
+    REQUIRE( platform::detail::speech_registry_find( id ) == nullptr );
+    std::string error;
+    REQUIRE( platform::prepare_mods( {
+        { "speech_first", first.root, first.root / "main.lua" },
+        { "speech_second", second.root, second.root / "main.lua" },
+    }, error ) );
+    REQUIRE( platform::apply_prepared_content( error ) );
+    REQUIRE( platform::validate_finalized_prepared_content( error ) );
+    const std::vector<SpeechBubble> *const lines = platform::detail::speech_registry_find( id );
+    REQUIRE( lines != nullptr );
+    if( replaces ) {
+        REQUIRE( lines->size() == 1 );
+    } else {
+        REQUIRE( lines->size() == 3 );
+        CHECK( ( *lines )[0].text.translated() == "first" );
+        CHECK( ( *lines )[1].text.translated() == "first" );
+    }
+    CHECK( lines->back().text.translated() == "second" );
+    CHECK( lines->back().volume == 9 );
+    platform::discard_prepared_mods();
+    CHECK( platform::detail::speech_registry_find( id ) == nullptr );
+}
+
+TEST_CASE( "lua_platform_ammunition_types_preserve_mixed_mod_load_order",
+           "[lua][platform][loader][regression]" )
+{
+    namespace platform = cata::lua_platform;
+    const platform_lua_test_directory first;
+    const platform_lua_test_directory second;
+    const on_out_of_scope cleanup( []() {
+        platform::discard_prepared_mods();
+    } );
+    first.write( std::filesystem::u8path( "main.lua" ), R"lua(
+local content = require("ccb").content
+content.upsert_ammunition_type(content.AmmunitionType {
+    id = "lua_test_ammunition_overlay", name = "First ammunition", default_item = "rock",
+})
+)lua" );
+    second.write( std::filesystem::u8path( "main.lua" ), R"lua(
+local content = require("ccb").content
+content.upsert_ammunition_type(content.AmmunitionType {
+    id = "lua_test_ammunition_overlay", name = "Second ammunition", default_item = "rock",
+})
+)lua" );
+
+    // TEST_DATA supplies only the default item and loads after ccb.
+    const ammotype id( "lua_test_ammunition_overlay" );
+    REQUIRE( id.is_valid() );
+    REQUIRE( id.obj().default_ammotype() == itype_id( "nail" ) );
+    auto sources = std::vector<platform::mod_source>{
+        { "ccb", first.root, first.root / "main.lua" }
+    };
+    const bool same_pack_lua_override = GENERATE( false, true );
+    if( same_pack_lua_override ) {
+        sources.push_back( { "test_data", second.root, second.root / "main.lua" } );
+    }
+
+    std::string error;
+    REQUIRE( platform::prepare_mods( sources, error ) );
+    REQUIRE( platform::apply_prepared_content( error ) );
+    REQUIRE( platform::validate_finalized_prepared_content( error ) );
+    CHECK( id.obj().name() == ( same_pack_lua_override ? "Second ammunition" : "First ammunition" ) );
+    CHECK( id.obj().default_ammotype() == itype_id( same_pack_lua_override ? "rock" : "nail" ) );
+    platform::discard_prepared_mods();
+    CHECK( id.obj().name() == "null" );
+    CHECK( id.obj().default_ammotype() == itype_id( "nail" ) );
+}
+
+TEST_CASE( "lua_platform_requirements_merge_mixed_mods_in_pack_order",
+           "[lua][platform][loader][regression]" )
+{
+    namespace platform = cata::lua_platform;
+    const platform_lua_test_directory files;
+    const on_out_of_scope cleanup( []() {
+        platform::discard_prepared_mods();
+    } );
+    const requirement_id id( "lua_test_merged_requirement" );
+    REQUIRE( id.is_valid() );
+    REQUIRE( id.obj().get_components().empty() );
+    REQUIRE( id.obj().get_tools().size() == 1 );
+    REQUIRE( id.obj().get_tools().front().front().count == 2 );
+
+    files.write( "main.lua", R"lua(
+local content = require("ccb").content
+local key = "lua_test_merged_requirement"
+local choices = {}
+for count = 1, 151 do
+    choices[count] = { id = "rock", count = count }
+end
+content.add(content.Requirement { id = "lua_test_large_requirement_group" }:component_any(choices))
+content.add(content.Requirement { id = "lua_test_migrated_item_requirement" }:component("8mm_hvp", 1))
+content.merge_requirement(content.Requirement { id = key, name = "Mixed crafting" }
+    :component("rock", 1):component("test_rag", 1):tool("hammer", 1),
+    content.Requirement {}:component("nail", 2))
+content.merge_requirement(content.Requirement { id = key },
+    content.Requirement {}:component("scrap", 3))
+)lua" );
+
+    std::string error;
+    REQUIRE( platform::prepare_mods( { { "ccb", files.root, files.root / "main.lua" } }, error ) );
+    const bool applied = platform::apply_prepared_content( error );
+    INFO( error );
+    REQUIRE( applied );
+    REQUIRE( platform::validate_finalized_prepared_content( error ) );
+
+    const auto &components = id.obj().get_components();
+    REQUIRE( components.size() == 2 );
+    REQUIRE( components[0].size() == 4 );
+    CHECK( components[0][0].type == itype_id( "rock" ) );
+    CHECK( components[0][1].type == itype_id( "nail" ) );
+    CHECK( components[0][2].type == itype_id( "scrap" ) );
+    CHECK( components[0][3].type == itype_id( "test_rag" ) );
+    CHECK( components[0][3].count == 2 );
+    REQUIRE( components[1].size() == 2 );
+    CHECK( components[1][1].type == itype_id( "nail" ) );
+    CHECK( components[1][1].count == 3 );
+    CHECK( id.obj().get_tools().front().front().count == 2 );
+    CHECK( id.obj().display_name() == "Mixed crafting" );
+
+    const requirement_id large_group_id( "lua_test_large_requirement_group" );
+    REQUIRE( large_group_id.is_valid() );
+    const auto &large_groups = large_group_id.obj().get_components();
+    REQUIRE( large_groups.size() == 1 );
+    REQUIRE( large_groups.front().size() == 151 );
+    CHECK( large_groups.front().back().count == 151 );
+
+    const requirement_id migrated_item_id( "lua_test_migrated_item_requirement" );
+    REQUIRE( migrated_item_id.is_valid() );
+    // A late registration still carries its authored ID. Normal world startup
+    // rewrites it in Item_factory::finalize_item_blacklist().
+    CHECK( migrated_item_id->get_components().front().front().type == itype_id( "8mm_hvp" ) );
+
+    platform::discard_prepared_mods();
+    CHECK( id.obj().get_components().empty() );
+    CHECK( id.obj().get_tools().front().front().count == 2 );
+    CHECK_FALSE( id.obj().has_display_name() );
+    CHECK_FALSE( large_group_id.is_valid() );
+    CHECK_FALSE( migrated_item_id.is_valid() );
+}
+
+TEST_CASE( "lua_platform_requirements_resolve_references_at_content_application",
+           "[lua][platform][loader][regression]" )
+{
+    namespace platform = cata::lua_platform;
+    const platform_lua_test_directory files;
+    const on_out_of_scope cleanup( []() {
+        platform::discard_prepared_mods();
+    } );
+    files.write( "main.lua", R"lua(
+local content = require("ccb").content
+content.add(content.Requirement { id = "lua_test_requirement_reference" }
+    :tool("lua_test_nonexistent_tool", 1))
+)lua" );
+
+    std::string error;
+    REQUIRE( platform::prepare_mods( { { "ccb", files.root, files.root / "main.lua" } }, error ) );
+    CHECK_FALSE( platform::apply_prepared_content( error ) );
+    CHECK( error.find( "references unknown tool 'lua_test_nonexistent_tool'" ) != std::string::npos );
+    CHECK_FALSE( requirement_id( "lua_test_requirement_reference" ).is_valid() );
+}
+
 TEST_CASE( "lua_platform_loader_preserves_file_preambles_and_error_lines",
            "[lua][platform][loader][regression]" )
 {
@@ -66,7 +474,9 @@ TEST_CASE( "lua_platform_loader_preserves_file_preambles_and_error_lines",
                  "#!/usr/bin/env lua\nassert(require('module') == 42)\n" );
     cata::lua_platform::mod_definition metadata;
     std::string error;
-    REQUIRE( cata::lua_platform::read_mod_definition( files.root, metadata, error ) );
+    const bool metadata_loaded = cata::lua_platform::read_mod_definition( files.root, metadata, error );
+    INFO( error );
+    REQUIRE( metadata_loaded );
     REQUIRE( metadata.id == "file-preamble-test" );
     const cata::lua_platform::mod_source source = {
         metadata.id, files.root, files.root / std::filesystem::u8path( "main.lua" )
@@ -102,7 +512,9 @@ assert(path == expected)
     files.write( std::filesystem::u8path( "main.lua" ), probe );
     cata::lua_platform::mod_definition metadata;
     std::string error;
-    REQUIRE( cata::lua_platform::read_mod_definition( files.root, metadata, error ) );
+    const bool metadata_loaded = cata::lua_platform::read_mod_definition( files.root, metadata, error );
+    INFO( error );
+    REQUIRE( metadata_loaded );
     const cata::lua_platform::mod_source source = {
         metadata.id, files.root, files.root / std::filesystem::u8path( "main.lua" )
     };
@@ -151,7 +563,9 @@ assert(native == nil and type(message) == "string")
     files.write( std::filesystem::u8path( "main.lua" ), probe );
     cata::lua_platform::mod_definition metadata;
     std::string error;
-    REQUIRE( cata::lua_platform::read_mod_definition( files.root, metadata, error ) );
+    const bool metadata_loaded = cata::lua_platform::read_mod_definition( files.root, metadata, error );
+    INFO( error );
+    REQUIRE( metadata_loaded );
     CHECK( error.empty() );
     const cata::lua_platform::mod_source source = {
         metadata.id, files.root, files.root / std::filesystem::u8path( "main.lua" )

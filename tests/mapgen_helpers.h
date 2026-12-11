@@ -3,8 +3,8 @@
 
 #include <functional>
 
-#include "coords_fwd.h"
-#include "type_id.h"
+#include "domains/map/coords_fwd.h"
+#include "domains/systems/type_id.h"
 
 class map;
 

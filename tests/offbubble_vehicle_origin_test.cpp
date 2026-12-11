@@ -6,18 +6,19 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "coordinates.h"
-#include "flexbuffer_json.h"
-#include "json.h"
-#include "json_loader.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "mapbuffer.h"
-#include "point.h"
-#include "submap.h"
-#include "type_id.h"
-#include "vehicle.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/mapbuffer.h"
+#include "domains/map/point.h"
+#include "domains/map/submap.h"
+#include "domains/systems/type_id.h"
+#include "domains/vehicles/vehicle.h"
 
 TEST_CASE( "offbubble_vehicle_origin_restored_before_grid_lookup", "[vehicle][grid][save]" )
 {

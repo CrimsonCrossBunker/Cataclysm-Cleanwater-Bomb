@@ -1,32 +1,35 @@
+#include "domains/character/char_inventory_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-#include <activity_actor_definitions.h>
-#include <avatar.h>
-#include <calendar.h>
-#include <character_id.h>
-#include <coordinates.h>
-#include <creature_tracker.h>
-#include <enums.h>
-#include <game.h>
+#include "activities/activity_actor_definitions.h"
+#include "legacy_frontends/avatar.h"
+#include "domains/systems/calendar.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/systems/enums.h"
+#include "legacy_frontends/game.h"
 #include <item.h>
-#include <item_location.h>
-#include <item_uid.h>
-#include <lua_platform_bindings_coords.h>
-#include <lua_platform_handle.h>
-#include <lua_platform_world.h>
-#include <map.h>
-#include <map_scale_constants.h>
-#include <memory_fast.h>
-#include <monster.h>
-#include <monster_uid.h>
-#include <npc.h>
-#include <overmapbuffer.h>
-#include <player_activity.h>
-#include <point.h>
-#include <type_id.h>
-#include <units.h>
-#include <veh_type.h>
-#include <vehicle.h>
-#include <vpart_position.h>
+#include "domains/items/item_location.h"
+#include "domains/items/item_uid.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_world.h"
+#include "domains/map/map.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/monster_uid.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/overmapbuffer.h"
+#include "activities/player_activity.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vpart_position.h"
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -36,7 +39,8 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "lua_platform_sol.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 #include "lua_platform_test_map_support.h"
 
 using cata::lua_platform::test::platform_overmap_travel_fixture;
@@ -46,7 +50,7 @@ using cata::lua_platform::test::platform_npc_relocation_fixture;
 using cata::lua_platform::test::platform_vehicle_relocation_fixture;
 #include "lua_platform_test_support.h"
 #include "player_helpers.h"
-#include "teleport.h"
+#include "domains/combat/teleport.h"
 
 static const efftype_id effect_riding( "riding" );
 static const itype_id itype_remotevehcontrol( "remotevehcontrol" );
@@ -524,7 +528,7 @@ TEST_CASE( "lua_platform_relocation_rejects_coupled_npc_states_and_preserves_reg
     SECTION( "in_vehicle" ) {
         platform_npc_relocation_fixture fixture( 720, 19 );
         REQUIRE( fixture.test_npc );
-        fixture.test_npc->in_vehicle = true;
+        fixture.test_npc->body_state().in_vehicle = true;
 
         const sol::protected_function tile = fixture.map_api()["tile"];
         const sol::protected_function_result token_result = tile(
@@ -559,8 +563,8 @@ TEST_CASE( "lua_platform_relocation_rejects_coupled_npc_states_and_preserves_reg
     SECTION( "active activity" ) {
         platform_npc_relocation_fixture fixture( 721, 20 );
         REQUIRE( fixture.test_npc );
-        fixture.test_npc->activity = player_activity( meditate_activity_actor() );
-        REQUIRE( fixture.test_npc->activity );
+        fixture.test_npc->mind().activity = player_activity( meditate_activity_actor() );
+        REQUIRE( fixture.test_npc->mind().activity );
 
         const sol::protected_function tile = fixture.map_api()["tile"];
         const sol::protected_function_result token_result = tile(
@@ -1274,7 +1278,7 @@ TEST_CASE( "lua_platform_relocation_rejects_coupled_avatar_states",
 
     SECTION( "in_vehicle" ) {
         platform_avatar_relocation_fixture fixture( 714, 13 );
-        get_avatar().in_vehicle = true;
+        get_avatar().body_state().in_vehicle = true;
         check_rejected( fixture );
     }
 
@@ -1286,7 +1290,7 @@ TEST_CASE( "lua_platform_relocation_rejects_coupled_avatar_states",
 
     SECTION( "hauling" ) {
         platform_avatar_relocation_fixture fixture( 716, 15 );
-        get_avatar().hauling = true;
+        get_avatar().inventory_state().hauling = true;
         check_rejected( fixture );
     }
 }
@@ -1339,20 +1343,20 @@ TEST_CASE( "lua_platform_relocation_rejects_vehicle_coupled_states_without_mutat
         REQUIRE( fixture.test_vehicle );
         map &here = fixture.get_map();
         get_avatar().setpos( here, fixture.source_local + tripoint_rel_ms::west, false );
-        REQUIRE( fixture.test_vehicle->install_part( here, point_rel_ms::zero,
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(fixture.test_vehicle),  here, point_rel_ms::zero,
                  vpart_id( "drive_by_wire_controls" ) ) >= 0 );
-        const int battery = fixture.test_vehicle->install_part( here, point_rel_ms::zero,
+        const int battery = ccb::domains::vehicles::topology::install_part( *(fixture.test_vehicle),  here, point_rel_ms::zero,
                             vpart_id( "battery_car" ) );
         REQUIRE( battery >= 0 );
         fixture.test_vehicle->part( battery ).ammo_set( itype_id( "battery" ), 100 );
         fixture.test_vehicle->refresh();
-        here.add_vehicle_to_cache( fixture.test_vehicle );
+        ccb::domains::maps::add_vehicle_to_cache( here,  fixture.test_vehicle );
         item_location remote_control = get_avatar().i_add(
                                            item( itype_remotevehcontrol,
                                                    calendar::turn_zero ) );
         REQUIRE( remote_control != item_location::nowhere );
         remote_control->active = true;
-        REQUIRE( get_avatar().has_active_item(
+        REQUIRE( ccb::domains::character::has_active_item( get_avatar(), 
                      itype_remotevehcontrol ) );
         g->setremoteveh( fixture.test_vehicle );
         REQUIRE( g->remoteveh() == fixture.test_vehicle );
@@ -1370,9 +1374,9 @@ TEST_CASE( "lua_platform_relocation_rejects_vehicle_coupled_states_without_mutat
         const tripoint_rel_ms grab_point = fixture.source_local - avatar_local;
         player.grab( object_type::VEHICLE, grab_point );
         REQUIRE( player.get_grab_type() == object_type::VEHICLE );
-        REQUIRE( player.grab_point == grab_point );
+        REQUIRE( player.body_state().grab_point == grab_point );
         const optional_vpart_position grabbed_vehicle = fixture.get_map().veh_at(
-                    player.pos_bub() + player.grab_point );
+                    player.pos_bub() + player.body_state().grab_point );
         REQUIRE( grabbed_vehicle );
         REQUIRE( &grabbed_vehicle->vehicle() == fixture.test_vehicle );
         check_rejected( fixture );
@@ -1389,15 +1393,15 @@ TEST_CASE( "lua_platform_relocation_rejects_vehicle_coupled_states_without_mutat
                                    point_rel_ms::zero,
                                    vpart_bitflags::VPFLAG_CARGO, true );
         REQUIRE( cargo_part >= 0 );
-        fixture.test_vehicle->remove_part(
+        ccb::domains::vehicles::topology::remove_part( *(fixture.test_vehicle), 
             fixture.test_vehicle->part( cargo_part ) );
         REQUIRE( fixture.test_vehicle->part( cargo_part ).removed );
-        fixture.test_vehicle->part_removal_cleanup( here );
-        REQUIRE( fixture.test_vehicle->install_part(
+        ccb::domains::vehicles::topology::part_removal_cleanup( *(fixture.test_vehicle),  here );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(fixture.test_vehicle), 
                      here, point_rel_ms::zero, vpart_seat ) >= 0 );
-        here.add_vehicle_to_cache( fixture.test_vehicle );
-        here.board_vehicle( fixture.source_local, &player );
-        REQUIRE( player.in_vehicle );
+        ccb::domains::maps::add_vehicle_to_cache( here,  fixture.test_vehicle );
+        ccb::domains::maps::board_vehicle( here,  fixture.source_local, &player );
+        REQUIRE( player.body_state().in_vehicle );
         const std::vector<int> boarded_parts =
             fixture.test_vehicle->boarded_parts();
         REQUIRE( boarded_parts.size() == 1 );
@@ -1434,7 +1438,7 @@ TEST_CASE( "lua_platform_relocation_rejects_vehicle_coupled_states_without_mutat
         CHECK( fixture.vehicle_handle.identity_generation() ==
                vehicle_identity_generation );
 
-        here.unboard_vehicle(
+        ccb::domains::maps::unboard_vehicle( here, 
             vpart_reference( *fixture.test_vehicle, boarded_part ), &player );
     }
 }

@@ -1,0 +1,144 @@
+schema_version: 1
+kind: golden_matrix
+source_plan_section: ccb_true_refactor_plan.md §7.2
+verified_against: ./tests/cata_test --list-tests --warn NoTests
+domains:
+  movement:
+    label: 移动
+    catch2_filter: '[move_cost],[pathfinding],[movement_plan],[destination_plan],[step_selection],[ramp],[monster][z-level],find_clear_path_*,reachable_item_points_include_the_origin_at_zero_radius,vehicle_grab_releases_missing_vehicle_after_stairs,ranged_pull_from_above_lands_on_ground_at_map_boundary'
+    matched_count: 71
+    test_files:
+    - tests/move_cost_test.cpp
+    - tests/map_path_test.cpp
+    - tests/vehicle_ramp_test.cpp
+    - tests/monster_stair_test.cpp
+    - tests/monster_movement_plan_test.cpp
+    - tests/monster_step_selection_test.cpp
+    - tests/monster_destination_plan_test.cpp
+    - tests/ranged_pull_fall_test.cpp
+  multiplayer:
+    label: 联机
+    catch2_filter: '[multiplayer],[mp_inventory_activity],[mp_item_activation],[mp_bionic],[mp_bionic_remote],[mp_bionic_switch],[mp_bionic_water],[mp_world_bionic],[mp_martial],[mp_radio_car],[mp_feedback],[mp_adjacent_tool],[zone_work_owned],[zone_sort_owned],[vehicle_heating_owned],[reload_owned]'
+    matched_count: 551
+    test_files:
+    - tests/mp_actor_binding_test.cpp
+    - tests/mp_client_replication_test.cpp
+    - tests/mp_dialogue_client_test.cpp
+    - tests/mp_entity_registry_test.cpp
+    - tests/mp_equipment_test.cpp
+    - tests/mp_firearm_test.cpp
+    - tests/mp_inventory_activity_test.cpp
+    - tests/mp_player_store_test.cpp
+    - tests/mp_throw_test.cpp
+    - tests/mp_world_session_test.cpp
+  combat:
+    label: 战斗
+    catch2_filter: '[melee],[melee_sound_queue],[ranged],[gun],[targeting_graph],[dps],[mattack],[npc_attack],Charcter_can_dodge,Incapacited_character_can_not_dodge,Damage_type_EOCs,monster_attack,monster_throwing_sanity_test,armed_grenade_*,npc_discards_armed_grenade_*,npc_drops_armed_grenade_*,npc_leaves_armed_grenade_*,NPC*'
+    matched_count: 325
+    test_files:
+    - tests/melee_test.cpp
+    - tests/melee_dodge_hit_test.cpp
+    - tests/melee_sound_queue_test.cpp
+    - tests/ranged_balance_test.cpp
+    - tests/effective_dps_test.cpp
+    - tests/monster_attack_test.cpp
+    - tests/npc_attack_test.cpp
+  items/iuse:
+    label: 物品与使用
+    catch2_filter: '[iuse],[iuse_actor],[wield],[pickup],cut_up_yields'
+    matched_count: 46
+    test_files:
+    - tests/iuse_test.cpp
+    - tests/iuse_actor_test.cpp
+    - tests/wield_test.cpp
+    - tests/pickup_actor_test.cpp
+  iexamine:
+    label: 设施查看
+    catch2_filter: '[iexamine],mapdata_examine,examine_bush'
+    matched_count: 7
+    test_files:
+    - tests/iexamine_test.cpp
+  crafting:
+    label: 制造
+    catch2_filter: '[crafting],[recipes],recipe_subset'
+    matched_count: 160
+    test_files:
+    - tests/crafting_test.cpp
+    - tests/crafting_inventory_index_test.cpp
+    - tests/crafting_placement_test.cpp
+    - tests/crafting_finite_water_test.cpp
+  field/effect:
+    label: 场与效果
+    catch2_filter: '[field],[effect],[eoc],[weary],mycus_consumption_activity_finishes_before_sleep'
+    matched_count: 116
+    test_files:
+    - tests/field_test.cpp
+    - tests/effect_test.cpp
+    - tests/eoc_test.cpp
+    - tests/weary_test.cpp
+  activities:
+    label: 活动
+    catch2_filter: '[activity_callback_lifetime],[activity_tracker]'
+    matched_count: 10
+    test_files:
+    - tests/activity_callback_lifetime_test.cpp
+    - tests/activity_tracker_test.cpp
+  map:
+    label: 地图
+    catch2_filter: '[map],[map_storage],[map_memory],[map_view_cache],[tripoint_range],active_item_cache_does_not_duplicate_items_after_index_invalidation,map_coordinate_conversion_functions,destroy_grabbed_furniture,cut_down_*,map_bounds_checking,tinymap_bounds_checking,place_player_can_safely_move_multiple_submaps,shift_map_memory_bitset_cache'
+    matched_count: 114
+    test_files:
+    - tests/map_test.cpp
+    - tests/map_bash_test.cpp
+    - tests/map_storage_test.cpp
+    - tests/map_memory_test.cpp
+    - tests/map_view_cache_test.cpp
+    - tests/map_iterator_test.cpp
+  vehicle:
+    label: 载具
+    catch2_filter: '[vehicle],[vehicle_preview],power_cable_stretch_disconnect,export_vehicle_test'
+    matched_count: 227
+    test_files:
+    - tests/vehicle_test.cpp
+    - tests/vehicle_airship_save_test.cpp
+    - tests/vehicle_collision_source_test.cpp
+    - tests/vehicle_decks_test.cpp
+    - tests/vehicle_drag_test.cpp
+    - tests/vehicle_drop_test.cpp
+    - tests/vehicle_efficiency_test.cpp
+    - tests/vehicle_fake_part_test.cpp
+    - tests/vehicle_hover_test.cpp
+    - tests/vehicle_interact_test.cpp
+    - tests/vehicle_part_test.cpp
+    - tests/vehicle_part_install_service_test.cpp
+    - tests/vehicle_power_test.cpp
+    - tests/vehicle_preview_test.cpp
+    - tests/vehicle_ramp_test.cpp
+    - tests/vehicle_split_test.cpp
+    - tests/vehicle_turrets_test.cpp
+  npc/monster:
+    label: NPC与怪物
+    catch2_filter: '[npc],[npc_talk],[npc_attack],[npc_rules],[npc_ai],[npc_lifetime],[monster],[mattack],check_mon_id,snippet-tag-test,npc-board-player-vehicle,npc-movement,npc_can_target_player,monster_attack,monster_throwing_sanity_test,monster_speed_*,monster_special_move,monsters_should_not_see_through_floors,obstacles_placed_on_map_are_present_in_overmap,map_context_receipts_expire_on_destruction_and_context_replacement,map_move_assignment_retires_both_owner_contexts,NPC*,armed_grenade_*,npc_discards_armed_grenade_*,npc_drops_armed_grenade_*,npc_leaves_armed_grenade_*'
+    matched_count: 523
+    test_files:
+    - tests/monster_test.cpp
+    - tests/monster_attack_test.cpp
+    - tests/monster_destination_plan_test.cpp
+    - tests/monster_goal_policy_test.cpp
+    - tests/monster_movement_lua_test.cpp
+    - tests/monster_movement_plan_test.cpp
+    - tests/monster_planning_reaction_test.cpp
+    - tests/monster_restore_placement_test.cpp
+    - tests/monster_sensing_plan_test.cpp
+    - tests/monster_stair_test.cpp
+    - tests/monster_step_selection_test.cpp
+    - tests/monster_target_candidates_test.cpp
+    - tests/monster_target_candidates_owner_test.cpp
+    - tests/monster_target_selection_test.cpp
+    - tests/npc_test.cpp
+    - tests/npc_attack_test.cpp
+    - tests/npc_autonomy_test.cpp
+    - tests/npc_autonomy_policy_test.cpp
+    - tests/npc_behavior_rules_test.cpp
+    - tests/npc_shopkeeper_item_groups_test.cpp
+    - tests/npc_talk_test.cpp

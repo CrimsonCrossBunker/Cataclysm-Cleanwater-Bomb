@@ -1,7 +1,7 @@
 #include <string>
 
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "imgui/imgui.h"
 #include "imgui/imgui_stdlib.h"
 

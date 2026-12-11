@@ -1,33 +1,36 @@
+#include "domains/character/char_movement_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include "avatar.h"
-#include "character_id.h"
-#include "coordinates.h"
-#include "enums.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_mapgen.h"
-#include "lua_platform_world.h"
-#include "map.h"
-#include "mapgendata.h"
-#include "memory_fast.h"
-#include "monster.h"
-#include "overmap.h"
-#include "point.h"
-#include "type_id.h"
-#include "units.h"
-#include "creature_tracker.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_mapgen.h"
+#include "scripting/lua_platform/lua_platform_world.h"
+#include "domains/map/map.h"
+#include "domains/systems/mapgendata.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/creatures/monster.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/creatures/creature_tracker.h"
 #include "game.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_items.h"
-#include "lua_platform_overmap.h"
-#include "lua_platform_world_services.h"
-#include "map_helpers.h"
-#include "monster_uid.h"
-#include "npc.h"
-#include "overmapbuffer.h"
-#include "player_activity.h"
-#include "vehicle.h"
-#include "vpart_position.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_items.h"
+#include "scripting/lua_platform/lua_platform_overmap.h"
+#include "scripting/lua_platform/lua_platform_world_services.h"
+#include "domains/map/map_helpers.h"
+#include "domains/creatures/monster_uid.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/overmapbuffer.h"
+#include "activities/player_activity.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vpart_position.h"
 #include <functional>
 #include "player_helpers.h"
 
@@ -198,6 +201,9 @@ platform_map_api_test_fixture::platform_map_api_test_fixture( const std::size_t 
     []() {},
     [this]() {
         write_called = true;
+    },
+    []() {
+        return calendar::turn;
     } );
     local = tripoint_bub_ms::zero;
     absolute = get_map().get_abs( local );
@@ -230,7 +236,7 @@ platform_monster_relocation_fixture::platform_monster_relocation_fixture(
     }
 
     test_monster = make_shared_fast<monster>(
-                       mon_zombie, local );
+                       get_map(), mon_zombie, local );
     if( test_monster ) {
         test_monster->set_hp( 1 );
         if( !get_creature_tracker().add( test_monster ) ) {
@@ -307,7 +313,7 @@ shared_ptr_fast<monster> platform_monster_relocation_fixture::add_monster(
     const tripoint_bub_ms &value )
 {
     shared_ptr_fast<monster> result = make_shared_fast<monster>(
-                                          mon_zombie, value );
+                                          get_map(), mon_zombie, value );
     result->set_hp( 1 );
     if( !get_creature_tracker().add( result ) ) {
         return {};
@@ -339,11 +345,11 @@ platform_avatar_relocation_fixture::platform_avatar_relocation_fixture(
 
     avatar &player = get_avatar();
     player.setpos( get_map(), local );
-    player.in_vehicle = false;
-    player.grab_point = tripoint_rel_ms::zero;
-    player.hauling = false;
-    player.activity = player_activity();
-    player.clear_destination();
+    player.body_state().in_vehicle = false;
+    player.body_state().grab_point = tripoint_rel_ms::zero;
+    player.inventory_state().hauling = false;
+    player.mind().activity = player_activity();
+    ccb::domains::character::clear_destination( player );
 
     services = lua.create_table();
     cata::lua_platform::install_value_type_api(
@@ -409,7 +415,7 @@ shared_ptr_fast<monster> platform_avatar_relocation_fixture::add_monster(
     const tripoint_bub_ms &value )
 {
     shared_ptr_fast<monster> result = make_shared_fast<monster>(
-                                          mon_zombie, value );
+                                          get_map(), mon_zombie, value );
     result->set_hp( 1 );
     if( !get_creature_tracker().add( result ) ) {
         return {};
@@ -444,11 +450,11 @@ platform_npc_relocation_fixture::platform_npc_relocation_fixture(
     g->load_npcs();
     test_npc = g->find_npc( npc_id );
     if( test_npc != nullptr ) {
-        test_npc->in_vehicle = false;
-        test_npc->grab_point = tripoint_rel_ms::zero;
-        test_npc->hauling = false;
-        test_npc->activity = player_activity();
-        test_npc->clear_destination();
+        test_npc->body_state().in_vehicle = false;
+        test_npc->body_state().grab_point = tripoint_rel_ms::zero;
+        test_npc->inventory_state().hauling = false;
+        test_npc->mind().activity = player_activity();
+        ccb::domains::character::clear_destination( *(test_npc) );
     }
 
     services = lua.create_table();
@@ -505,7 +511,7 @@ platform_npc_relocation_fixture::platform_npc_relocation_fixture(
 platform_npc_relocation_fixture::~platform_npc_relocation_fixture()
 {
     if( test_npc != nullptr ) {
-        test_npc->in_vehicle = false;
+        test_npc->body_state().in_vehicle = false;
     }
     clear_npcs();
     cata::lua_platform::reset_map_tile_tokens();
@@ -519,7 +525,7 @@ platform_vehicle_relocation_fixture::platform_vehicle_relocation_fixture(
     active_world_generation( world_number )
 {
     clear_avatar();
-    get_avatar().in_vehicle = false;
+    get_avatar().body_state().in_vehicle = false;
     clear_vehicles();
     get_creature_tracker().clear();
     clear_map_without_vision();
@@ -626,10 +632,10 @@ platform_vehicle_relocation_fixture::~platform_vehicle_relocation_fixture()
     avatar &player = get_avatar();
     player.grab( object_type::NONE );
     bool unboarded = false;
-    if( player.in_vehicle && test_vehicle != nullptr ) {
+    if( player.body_state().in_vehicle && test_vehicle != nullptr ) {
         for( const int part_index : test_vehicle->boarded_parts() ) {
             if( test_vehicle->get_passenger( part_index ) == &player ) {
-                get_map().unboard_vehicle(
+                ccb::domains::maps::unboard_vehicle( get_map(), 
                     vpart_reference( *test_vehicle, part_index ), &player );
                 unboarded = true;
                 break;
@@ -637,7 +643,7 @@ platform_vehicle_relocation_fixture::~platform_vehicle_relocation_fixture()
         }
     }
     if( !unboarded ) {
-        player.in_vehicle = false;
+        player.body_state().in_vehicle = false;
     }
     clear_avatar();
     clear_vehicles();
@@ -653,7 +659,7 @@ shared_ptr_fast<monster> platform_vehicle_relocation_fixture::add_monster(
     const tripoint_bub_ms &value )
 {
     shared_ptr_fast<monster> result = make_shared_fast<monster>(
-                                          mon_zombie, value );
+                                          get_map(), mon_zombie, value );
     if( !result ) {
         return {};
     }

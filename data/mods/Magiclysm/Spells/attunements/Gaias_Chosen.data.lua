@@ -1,0 +1,61 @@
+local ccb = require("ccb")
+
+ccb.content.define_spell {
+    id = "gaiaschosen_samsara",
+    spell_class = "GAIAS_CHOSEN",
+    name = ccb.content.text("Samsara"),
+    description = ccb.content.text("You tie your ley lines to the world's, renewing your flesh as if reborn."),
+    valid_targets = { "self" },
+    extra_spells = { { spell = "eoc_restoration_setup", self = true } },
+    effect = "attack",
+    effect_data = "cureall",
+    shape = "blast",
+    base_casting_time = 60000,
+    base_energy_cost = 800,
+    magic_type = "magiclysm_restoration_magic",
+    difficulty = 8,
+    min_damage = { handler = "scaled_gaiaschosen_samsara_min_damage", fallback = -5.0 },
+    max_damage = { handler = "scaled_gaiaschosen_samsara_max_damage", fallback = -12.0 },
+    max_level = 40,
+    flags = { "RESTORATION_SPELL", "RANDOM_DAMAGE", "SOMATIC", "VERBAL", "CONCENTRATE", "LOUD" },
+}
+
+ccb.content.define_spell {
+    id = "terra_armor",
+    name = ccb.content.text("Terra Armor"),
+    description = ccb.content.text("Cover yourself in dense, invisible energy of Earth.  Higher level increase your defense abilities."),
+    valid_targets = { "self" },
+    effect = "attack",
+    effect_data = "effect_terra_armor",
+    extra_spells = { { spell = "eoc_enhancement_setup", self = true } },
+    shape = "blast",
+    base_casting_time = 550,
+    base_energy_cost = 750,
+    min_duration = 50000,
+    max_duration = 1800000,
+    duration_increment = 50000,
+    difficulty = 7,
+    max_level = 35,
+    flags = { "ENHANCEMENT_SPELL", "SOMATIC" },
+    spell_class = "GAIAS_CHOSEN",
+    magic_type = "magiclysm_enhancement_magic",
+}
+
+ccb.content.define_spell {
+    id = "dust_reborn",
+    shape = "blast",
+    spell_class = "GAIAS_CHOSEN",
+    magic_type = "magiclysm_channeling_magic",
+    name = "Dust Reborn",
+    description = "Create a cast of your own body and soul, hidden inside the earth's lines.  When the times come and your body is close to destruction, you can abandon it, transferring your consciousness into the cast.  But it brings with it a great price, and for your immortality, you pay with temporary bodily weakness.",
+    flags = { "CHANNELING_SPELL", "SOMATIC", "VERBAL", "CONCENTRATE", "MUST_HAVE_CLASS_TO_LEARN" },
+    valid_targets = { "self" },
+    base_energy_cost = 1000,
+    difficulty = 0,
+    max_level = 0,
+    base_casting_time = 2160000,
+    impact_handler = "spell_impact_dust_reborn_dust_reborn_initial",
+    extra_spells = {
+        { spell = "eoc_channeling_setup", self = true },
+    },
+}

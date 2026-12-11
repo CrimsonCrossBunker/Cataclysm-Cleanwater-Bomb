@@ -2,9 +2,9 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "point.h"
-#include "vfx_emit.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/point.h"
+#include "domains/combat/vfx_emit.h"
 
 static bool has_tile( const std::vector<tripoint_bub_ms> &v, const tripoint_bub_ms &p )
 {

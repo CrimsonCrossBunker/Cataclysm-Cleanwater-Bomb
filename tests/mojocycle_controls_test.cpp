@@ -2,19 +2,21 @@
 #include <vector>
 
 #include "avatar.h"
-#include "bodypart.h"
+#include "domains/character/bodypart.h"
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "creature.h"
-#include "enums.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature.h"
+#include "domains/systems/enums.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
-#include "units.h"
-#include "vehicle.h"
-#include "veh_type.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
 
 static const trait_id trait_SMALL( "SMALL" );
 static const vpart_id vpart_controls( "controls" );
@@ -50,7 +52,7 @@ TEST_CASE( "mojocycle_controls_allow_small_and_leg_disabled_casters", "[.][magic
     CHECK_FALSE( veh->has_part( you.pos_abs(), "INOPERABLE_SMALL" ) );
     vehicle_part &engine = veh->part( veh->engines.front() );
     engine.enabled = true;
-    REQUIRE( veh->auto_select_fuel( here, engine ) );
+    REQUIRE( ccb::domains::vehicles::fuel::auto_select_fuel( *(veh),  here, engine ) );
     CHECK( veh->start_engine( here, engine ) );
 
     // The change must not remove restrictions from ordinary vehicle controls.
@@ -65,7 +67,7 @@ TEST_CASE( "mojocycle_controls_allow_small_and_leg_disabled_casters", "[.][magic
     REQUIRE( ordinary->has_part( you.pos_abs(), "CONTROLS" ) );
     vehicle_part &ordinary_engine = ordinary->part( ordinary->engines.front() );
     ordinary_engine.enabled = true;
-    REQUIRE( ordinary->auto_select_fuel( here, ordinary_engine ) );
+    REQUIRE( ccb::domains::vehicles::fuel::auto_select_fuel( *(ordinary),  here, ordinary_engine ) );
     CHECK_FALSE( ordinary->start_engine( here, ordinary_engine ) );
     here.destroy_vehicle( ordinary );
 }

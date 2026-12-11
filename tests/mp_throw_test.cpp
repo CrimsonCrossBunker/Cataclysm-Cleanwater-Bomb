@@ -9,55 +9,61 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character.h"
-#include "character_id.h"
-#include "coordinates.h"
-#include "creature.h"
-#include "creature_tracker.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature.h"
+#include "domains/creatures/creature_tracker.h"
 #include "game.h"
-#include "game_constants.h"
+#include "domains/systems/game_constants.h"
 #include "item.h"
-#include "item_disposition.h"
-#include "item_location.h"
-#include "item_source.h"
-#include "item_uid.h"
-#include "json.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_iterator.h"
-#include "memory_fast.h"
-#include "monster.h"
-#include "mp_actor_binding.h"
-#include "mp_admission.h"
-#include "mp_client_conn.h"
-#include "mp_firearm.h"
-#include "mp_gamestate.h"
-#include "mp_inventory_activity.h"
-#include "mp_peek.h"
-#include "mp_pickup.h"
-#include "mp_player_identity.h"
-#include "mp_queue.h"
+#include "domains/items/item_disposition.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_source.h"
+#include "domains/items/item_uid.h"
+#include "domains/systems/json.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_iterator.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/creatures/monster.h"
+#include "session/multiplayer/mp_actor_binding.h"
+#include "session/multiplayer/mp_admission.h"
+#include "session/multiplayer/mp_client_conn.h"
+#include "session/multiplayer/mp_firearm.h"
+#include "session/multiplayer/mp_gamestate.h"
+#include "session/multiplayer/mp_inventory_activity.h"
+#include "session/multiplayer/mp_peek.h"
+#include "session/multiplayer/mp_pickup.h"
+#include "session/multiplayer/mp_player_identity.h"
+#include "session/multiplayer/mp_queue.h"
 #include "mp_test_helpers.h"
-#include "mp_throw.h"
-#include "mp_world_session.h"
-#include "mp_world_state.h"
-#include "npc.h"
-#include "player_control.h"
+#include "session/multiplayer/mp_throw.h"
+#include "session/multiplayer/mp_world_session.h"
+#include "session/multiplayer/mp_world_state.h"
+#include "domains/npc/npc.h"
+#include "domains/character/player_control.h"
 #include "player_helpers.h"
-#include "player_identity.h"
-#include "pocket_type.h"
-#include "point.h"
-#include "projectile.h"
-#include "ranged.h"
-#include "ranged_actions.h"
-#include "ret_val.h"
-#include "rng.h"
-#include "skill.h"
-#include "sling.h"
-#include "type_id.h"
+#include "domains/character/player_identity.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/combat/projectile.h"
+#include "domains/combat/ranged.h"
+#include "domains/combat/ranged_actions.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/rng.h"
+#include "domains/character/skill.h"
+#include "domains/combat/sling.h"
+#include "domains/systems/type_id.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const itype_id itype_test_backpack( "test_backpack" );
 static const itype_id itype_test_sling_payload( "test_sling_payload" );
@@ -141,16 +147,16 @@ TEST_CASE( "authoritative_throw_matches_native_damage_cost_and_rng", "[multiplay
     npc &who = fixture.remote();
     avatar &reference = get_avatar();
     prepare_thrower( reference, tripoint_bub_ms( 60, 80, 0 ) );
-    REQUIRE( who.get_cardiofit() == reference.get_cardiofit() );
+    REQUIRE( ccb::domains::character::get_cardiofit( who ) == ccb::domains::character::get_cardiofit( reference ) );
     REQUIRE( who.get_stamina_max() == reference.get_stamina_max() );
-    auto victim = make_shared_fast<monster>( mon_test_zombie,
+    auto victim = make_shared_fast<monster>( get_map(), mon_test_zombie,
                   tripoint_bub_ms( 65, 60, 0 ) );
     victim->set_hp( 1000 );
     auto expected_victim = make_shared_fast<monster>( *victim );
     expected_victim->spawn( tripoint_bub_ms( 65, 80, 0 ) );
     REQUIRE( get_creature_tracker().add( victim ) );
     REQUIRE( get_creature_tracker().add( expected_victim ) );
-    get_map().build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( get_map(),  0 );
     cata_mp::throw_intent intent = cata_mp::make_throw_intent( who, who.get_wielded_item() );
     intent.target = victim->pos_abs();
     std::optional<tripoint_bub_ms> blind;
@@ -164,11 +170,11 @@ TEST_CASE( "authoritative_throw_matches_native_damage_cost_and_rng", "[multiplay
     if( blind ) {
         reference.mod_moves( -reference.get_speed() * 2 );
     }
-    reference.last_target = expected_victim;
-    reference.last_target_pos = expected_victim->pos_abs();
+    reference.mind().last_target = expected_victim;
+    reference.mind().last_target_pos = expected_victim->pos_abs();
     mark_ranged_target( reference, true );
     item thrown = *reference.get_wielded_item();
-    reference.get_wielded_item()->mod_charges( -1 );
+    ccb::domains::items::mod_charges( *(reference.get_wielded_item()),  -1 );
     thrown.charges = 1;
     reference.throw_item( expected_victim->pos_bub(), thrown, blind );
     const cata_default_random_engine expected_rng =
@@ -194,7 +200,7 @@ TEST_CASE( "throw_preparation_uses_selected_disposal_and_keeps_cancel_cost",
     cata_mp::throw_intent intent = cata_mp::make_throw_intent( who, source );
     intent.disposition = item_disposition{ "drop", 0, 0 };
     const int before_moves = who.get_moves();
-    const int retrieve_cost = who.item_handling_cost( *source, true, INVENTORY_HANDLING_PENALTY );
+    const int retrieve_cost = ccb::domains::character::item_handling_cost( who,  *source, true, INVENTORY_HANDLING_PENALTY );
     // No target represents canceling the targeting UI after choosing preparation.
     CHECK_FALSE( cata_mp::execute_throw_intent( who, get_map(), intent ) );
     REQUIRE( who.get_wielded_item() );
@@ -397,22 +403,22 @@ TEST_CASE( "authoritative_sling_matches_native_ignition_damage_cost_and_rng",
     REQUIRE( can_launch_sling( reference, reference_ammo ).success() );
     who.set_moves( 1000 );
     reference.set_moves( 1000 );
-    auto victim = make_shared_fast<monster>( mon_test_zombie,
+    auto victim = make_shared_fast<monster>( get_map(), mon_test_zombie,
                   tripoint_bub_ms( 65, 60, 0 ) );
     victim->set_hp( 1000 );
     auto expected_victim = make_shared_fast<monster>( *victim );
     expected_victim->spawn( tripoint_bub_ms( 65, 80, 0 ) );
     REQUIRE( get_creature_tracker().add( victim ) );
     REQUIRE( get_creature_tracker().add( expected_victim ) );
-    get_map().build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( get_map(),  0 );
     cata_mp::throw_intent intent = cata_mp::make_throw_intent( who, ammo );
     intent.method = cata_mp::throw_method::sling;
     intent.target = victim->pos_abs();
     const int64_t weapon_uid = who.get_wielded_item()->uid().get_value();
     const cata_default_random_engine before =
         rng_get_engine(); // NOLINT(cata-determinism) Snapshot only; no independent draws.
-    reference.last_target = expected_victim;
-    reference.last_target_pos = expected_victim->pos_abs();
+    reference.mind().last_target = expected_victim;
+    reference.mind().last_target_pos = expected_victim->pos_abs();
     mark_ranged_target( reference, true );
     const auto expected = launch_sling( reference, reference_ammo, expected_victim->pos_bub() );
     REQUIRE( expected );
@@ -427,7 +433,7 @@ TEST_CASE( "authoritative_sling_matches_native_ignition_damage_cost_and_rng",
     CHECK( lighter->ammo_remaining() == reference_lighter->ammo_remaining() );
     CHECK( who.get_moves() == reference.get_moves() );
     CHECK( who.get_stamina() == reference.get_stamina() );
-    CHECK( who.recoil == reference.recoil );
+    CHECK( who.body_state().recoil == reference.body_state().recoil );
     CHECK( who.get_skill_level_object( skill_throw ).exercise( true ) ==
            reference.get_skill_level_object( skill_throw ).exercise( true ) );
     CHECK( victim->get_hp() == expected_victim->get_hp() );
@@ -474,7 +480,7 @@ TEST_CASE( "authoritative_sling_rejections_do_not_light_or_consume_ammo",
         CHECK_FALSE( can_launch_sling( who, ammo ).success() );
     }
     SECTION( "underwater" ) {
-        who.set_underwater( true );
+        ccb::domains::character::set_underwater( who,  true );
     }
     SECTION( "ground_ammunition" ) {
         item_location ground = get_map().add_item_or_charges_ret_loc( who.pos_bub(), *ammo );

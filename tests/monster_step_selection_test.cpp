@@ -2,8 +2,9 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "monster_step_selection.h"
-#include "rng.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/creatures/monster_step_selection.h"
+#include "domains/systems/rng.h"
 
 namespace
 {

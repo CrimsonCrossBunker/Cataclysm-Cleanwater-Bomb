@@ -4,15 +4,17 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "item.h"
-#include "itype.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_iterator.h"
-#include "mapdata.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/items/itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_iterator.h"
+#include "domains/map/mapdata.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/map/map_destruction_ops.h"
 
 // Destroying pavement with a pickaxe should not leave t_flat_roof.
 // See issue #24707:
@@ -28,7 +30,7 @@ TEST_CASE( "pavement_destroy", "[.]" )
     here.ter_set( tripoint_bub_ms::zero, ter_id( "t_pavement" ) );
 
     // Destroy it
-    here.destroy( tripoint_bub_ms::zero, true );
+    ccb::domains::maps::destroy( here,  tripoint_bub_ms::zero, true );
     ter_id after_destroy = here.ter( tripoint_bub_ms::zero );
     if( after_destroy == flat_roof_id ) {
         FAIL( flat_roof_id.obj().name() << " found after destroying pavement" );
@@ -183,7 +185,7 @@ TEST_CASE( "collapse_checks", "[.]" )
     // destroy the floor on the first floor; floor above should not collapse
     for( const tripoint_bub_ms &pt : here.points_in_radius( tripoint_bub_ms::zero, wall_size ) ) {
         if( corners.find( pt ) == corners.end() ) {
-            here.destroy( pt, true );
+            ccb::domains::maps::destroy( here,  pt, true );
         }
     }
     for( const tripoint_bub_ms &pt : here.points_in_radius( midair, wall_size ) ) {
@@ -198,7 +200,7 @@ TEST_CASE( "collapse_checks", "[.]" )
     for( int delta_x = 0; delta_x <= 1; delta_x++ ) {
         for( int delta_y = 0; delta_y <= 1; delta_y++ ) {
             const tripoint_bub_ms pt( delta_x * wall_size, delta_y * wall_size, 0 );
-            here.destroy( pt, true );
+            ccb::domains::maps::destroy( here,  pt, true );
         }
     }
     int open_air_count = 0;

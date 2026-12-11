@@ -3,17 +3,21 @@
 #include <string>
 #include <vector>
 
-#include "activity_tracker.h"
+#include "activities/activity_tracker.h"
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
+#include "domains/character/character.h"
 #include "item.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
-#include "stomach.h"
-#include "string_formatter.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/character/stomach.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_tapeworm( "tapeworm" );
 
@@ -58,8 +62,8 @@ static void pass_time( Character &p, time_duration amt )
 
 static void clear_stomach( Character &p )
 {
-    p.stomach.empty();
-    p.guts.empty();
+    p.metabolism().stomach.empty();
+    p.metabolism().guts.empty();
 }
 
 static void set_all_vitamins( int target, Character &p )
@@ -95,14 +99,14 @@ static void print_stomach_contents( Character &p, const bool print )
     if( !print ) {
         return;
     }
-    printf( "stomach: %d guts: %d player: %d/%d hunger: %d\n", p.stomach.get_calories(),
-            p.guts.get_calories(), p.get_stored_kcal(), p.get_healthy_kcal(), p.get_hunger() );
+    printf( "stomach: %d guts: %d player: %d/%d hunger: %d\n", p.metabolism().stomach.get_calories(),
+            p.metabolism().guts.get_calories(), p.get_stored_kcal(), p.get_healthy_kcal(), p.get_hunger() );
     printf( "stomach: %d mL/ %d mL guts %d mL/ %d mL\n",
-            units::to_milliliter<int>( p.stomach.contains() ),
-            units::to_milliliter<int>( p.stomach.capacity( p ) ),
-            units::to_milliliter<int>( p.guts.contains() ),
-            units::to_milliliter<int>( p.guts.capacity( p ) ) );
-    printf( "metabolic rate: %.2f\n", p.metabolic_rate() );
+            units::to_milliliter<int>( p.metabolism().stomach.contains() ),
+            units::to_milliliter<int>( p.metabolism().stomach.capacity( p ) ),
+            units::to_milliliter<int>( p.metabolism().guts.contains() ),
+            units::to_milliliter<int>( p.metabolism().guts.capacity( p ) ) );
+    printf( "metabolic rate: %.2f\n", ccb::domains::character::metabolic_rate( p ) );
 }
 
 // this represents an amount of food you can eat to keep you fed for an entire day
@@ -112,7 +116,7 @@ static void eat_all_nutrients( Character &you )
     // Vitamin target: 100% DV -- or 96 vitamin "units" since all vitamins currently decay every 15m.
     // Energy target: 2100 kcal -- debug target will be completely sedentary.
     item f( itype_debug_nutrition );
-    you.consume( f );
+    ccb::domains::character::consume( you,  f );
 }
 
 // how long does it take to starve to death
@@ -122,26 +126,26 @@ TEST_CASE( "starve_test", "[starve][slow]" )
     Character &dummy = get_player_character();
     reset_time();
     clear_stomach( dummy );
-    dummy.reset_activity_level();
+    ccb::domains::character::reset_activity_level( dummy );
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
     dummy.update_body( calendar::turn, calendar::turn + 1_seconds );
-    dummy.set_activity_level( 1.0 );
+    ccb::domains::character::set_activity_level( dummy,  1.0 );
 
-    CAPTURE( dummy.metabolic_rate_base() );
-    CAPTURE( dummy.activity_level_str() );
+    CAPTURE( ccb::domains::character::metabolic_rate_base( dummy ) );
+    CAPTURE( ccb::domains::character::activity_level_str( dummy ) );
     CAPTURE( dummy.base_height() );
     CAPTURE( dummy.get_size() );
     CAPTURE( dummy.height() );
     CAPTURE( dummy.get_bmi() );
-    CAPTURE( dummy.bodyweight() );
+    CAPTURE( ccb::domains::character::bodyweight( dummy ) );
     CAPTURE( dummy.age() );
-    CAPTURE( dummy.base_bmr() );
-    CAPTURE( dummy.activity_history.average_activity() );
-    CAPTURE( dummy.get_bmr() );
+    CAPTURE( ccb::domains::character::base_bmr( dummy ) );
+    CAPTURE( dummy.metabolism().activity_history.average_activity( calendar::turn ) );
+    CAPTURE( ccb::domains::character::get_bmr( dummy ) );
 
     // A specific BMR isn't the real target of this test, the number of days
     // is, but it helps to debug the test faster if this value is wrong.
-    REQUIRE( dummy.get_bmr() == 1616 );
+    REQUIRE( ccb::domains::character::get_bmr( dummy ) == 1616 );
 
     constexpr int expected_day = 81;
     int day = 0;
@@ -209,8 +213,8 @@ TEST_CASE( "vitamin_equilibrium", "[vitamins]" )
     item f( itype_debug_orange );
 
     // check that 100% of daily vit C is by default 96 units
-    CHECK( subject.compute_effective_nutrients( f ).get_vitamin( vitamin_vitC ) == 96 );
-    subject.consume( f );
+    CHECK( ccb::domains::character::compute_effective_nutrients( subject,  f ).get_vitamin( vitamin_vitC ) == 96 );
+    ccb::domains::character::consume( subject,  f );
 
     pass_time( subject, 1_days );
 
@@ -238,7 +242,7 @@ TEST_CASE( "vitamin_multivitamin", "[vitamins]" )
     REQUIRE( subject.vitamin_get( vitamin_iron ) == -100 );
     item f( itype_debug_vitamins );
 
-    subject.consume( f );
+    ccb::domains::character::consume( subject,  f );
 
     pass_time( subject, 1_days );
 
@@ -274,7 +278,7 @@ TEST_CASE( "vitamin_daily", "[vitamins]" )
 
     item f( itype_debug_vitamins );
 
-    subject.consume( f );
+    ccb::domains::character::consume( subject,  f );
 
     int hours = 0;
     while( hours < 72 ) {
@@ -310,14 +314,14 @@ TEST_CASE( "starve_test_hunger3", "[starve][slow]" )
     }
     clear_stomach( dummy );
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
-    CAPTURE( dummy.metabolic_rate_base() );
-    CAPTURE( dummy.activity_level_str() );
+    CAPTURE( ccb::domains::character::metabolic_rate_base( dummy ) );
+    CAPTURE( ccb::domains::character::activity_level_str( dummy ) );
     CAPTURE( dummy.base_height() );
     CAPTURE( dummy.height() );
     CAPTURE( dummy.get_bmi() );
-    CAPTURE( dummy.bodyweight() );
+    CAPTURE( ccb::domains::character::bodyweight( dummy ) );
     CAPTURE( dummy.age() );
-    CAPTURE( dummy.get_bmr() );
+    CAPTURE( ccb::domains::character::get_bmr( dummy ) );
 
     std::vector<std::string> results;
     unsigned int day = 0;
@@ -390,12 +394,12 @@ TEST_CASE( "tape_worm_halves_nutrients" )
     clear_stomach( dummy );
     eat_all_nutrients( dummy );
     print_stomach_contents( dummy, print_tests );
-    int regular_kcal = dummy.stomach.get_calories();
+    int regular_kcal = dummy.metabolism().stomach.get_calories();
     clear_stomach( dummy );
     dummy.add_effect( effect_tapeworm, 1_days );
     eat_all_nutrients( dummy );
     print_stomach_contents( dummy, print_tests );
-    int tapeworm_kcal = dummy.stomach.get_calories();
+    int tapeworm_kcal = dummy.metabolism().stomach.get_calories();
 
     CHECK( tapeworm_kcal == regular_kcal / 2 );
 }
@@ -408,7 +412,7 @@ TEST_CASE( "hunger" )
     avatar &dummy = get_avatar();
     reset_time();
     clear_stomach( dummy );
-    dummy.initialize_stomach_contents();
+    ccb::domains::character::initialize_stomach_contents( dummy );
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
     dummy.clear_effects();
 
@@ -425,9 +429,9 @@ TEST_CASE( "hunger" )
     CHECK( hunger_time <= 270 );
     CHECK( hunger_time >= 240 );
     item f( itype_meat_cooked );
-    dummy.consume( f );
+    ccb::domains::character::consume( dummy,  f );
     f = item( itype_meat_cooked );
-    dummy.consume( f );
+    ccb::domains::character::consume( dummy,  f );
     dummy.set_thirst( 0 );
     dummy.update_body();
     print_stomach_contents( dummy, print_tests );
@@ -440,9 +444,9 @@ TEST_CASE( "hunger" )
     CHECK( hunger_time <= 240 );
     CHECK( hunger_time >= 210 );
     f = item( itype_beansnrice );
-    dummy.consume( f );
+    ccb::domains::character::consume( dummy,  f );
     f = item( itype_beansnrice );
-    dummy.consume( f );
+    ccb::domains::character::consume( dummy,  f );
     dummy.update_body();
     print_stomach_contents( dummy, print_tests );
     hunger_time = to_minutes<int>( time_until_hungry( dummy ) );
@@ -457,7 +461,7 @@ TEST_CASE( "hunger" )
     }
     for( int i = 0; i < 16; i++ ) {
         f = item( itype_veggy );
-        dummy.consume( f );
+        ccb::domains::character::consume( dummy,  f );
     }
     dummy.update_body();
     print_stomach_contents( dummy, print_tests );
@@ -476,7 +480,7 @@ TEST_CASE( "hunger" )
     }
     for( int i = 0; i < 16; i++ ) {
         f = item( itype_veggy );
-        dummy.consume( f );
+        ccb::domains::character::consume( dummy,  f );
     }
     dummy.update_body();
     print_stomach_contents( dummy, print_tests );

@@ -22,7 +22,7 @@ stack required by the current tiles backend.
 
 To use llama for tiles, build a custom compiler image with SDL3 >= 3.4.0,
 SDL3_image, SDL3_ttf and SDL3_mixer development libraries matching the local
-build environment. Follow the [native build requirements](../../doc/c++/COMPILING-CMAKE.md)
+build environment. Follow the [native build requirements](https://crimsoncrossbunker.github.io/CCB-Docs/validation/quickstart/)
 and the pinned Linux SDK recipe in
 [setup-sdl3-stack](../../.github/actions/setup-sdl3-stack/action.yml).
 The distributed compiler and local linker must use compatible headers,

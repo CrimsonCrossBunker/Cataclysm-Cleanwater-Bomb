@@ -4,16 +4,17 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "enums.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
 #include "game.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "npc.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/npc/npc.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
-#include "vertical_movement.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/movement/vertical_movement.h"
 
 TEST_CASE( "vertical_movement_preserves_drag_choice_cancellation", "[movement][vertical][drag]" )
 {
@@ -46,6 +47,6 @@ TEST_CASE( "vertical_movement_preserves_drag_choice_cancellation", "[movement][v
     CHECK( who.get_moves() == 900 );
     const bool cancelled = !supplied_choices || direction == "cancel";
     CHECK( who.get_grab_type() == ( cancelled ? object_type::NONE : object_type::FURNITURE ) );
-    CHECK( who.grab_point == ( cancelled ? tripoint_rel_ms::zero :
+    CHECK( who.body_state().grab_point == ( cancelled ? tripoint_rel_ms::zero :
                                tripoint_rel_ms( 1, 0, 1 ) ) );
 }

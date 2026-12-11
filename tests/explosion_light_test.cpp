@@ -3,7 +3,7 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "explosion_light.h"
+#include "domains/combat/explosion_light.h"
 
 // These tests exercise the pure colour/alpha math of the modern explosion light
 // overlay (phase one). explosion_light::sample() takes no SDL types and reads no

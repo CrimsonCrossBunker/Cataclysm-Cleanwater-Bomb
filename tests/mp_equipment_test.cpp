@@ -7,50 +7,52 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character.h"
-#include "coordinates.h"
-#include "creature_tracker.h"
-#include "event.h"
-#include "event_bus.h"
-#include "event_subscriber.h"
-#include "flag.h"
-#include "flexbuffer_json.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/systems/event.h"
+#include "domains/systems/event_bus.h"
+#include "domains/systems/event_subscriber.h"
+#include "domains/items/flag.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "game.h"
 #include "item.h"
-#include "item_disposition.h"
-#include "item_location.h"
-#include "item_source.h"
-#include "json.h"
-#include "json_loader.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_selector.h"
-#include "mp_actor_binding.h"
-#include "mp_admission.h"
-#include "mp_client_conn.h"
-#include "mp_combat_result.h"
-#include "mp_equipment.h"
-#include "mp_gamestate.h"
-#include "mp_item_source.h"
-#include "mp_pickup.h"
-#include "mp_player_identity.h"
-#include "mp_queue.h"
+#include "domains/items/item_disposition.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_source.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_selector.h"
+#include "session/multiplayer/mp_actor_binding.h"
+#include "session/multiplayer/mp_admission.h"
+#include "session/multiplayer/mp_client_conn.h"
+#include "session/multiplayer/mp_combat_result.h"
+#include "session/multiplayer/mp_equipment.h"
+#include "session/multiplayer/mp_gamestate.h"
+#include "session/multiplayer/mp_item_source.h"
+#include "session/multiplayer/mp_pickup.h"
+#include "session/multiplayer/mp_player_identity.h"
+#include "session/multiplayer/mp_queue.h"
 #include "mp_test_helpers.h"
-#include "mp_world_session.h"
-#include "mp_world_state.h"
-#include "npc.h"
-#include "player_control.h"
+#include "session/multiplayer/mp_world_session.h"
+#include "session/multiplayer/mp_world_state.h"
+#include "domains/npc/npc.h"
+#include "domains/character/player_control.h"
 #include "player_helpers.h"
-#include "player_identity.h"
-#include "pocket_type.h"
-#include "point.h"
-#include "ret_val.h"
-#include "rng.h"
+#include "domains/character/player_identity.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/rng.h"
 #include "rng_helpers.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const faction_id faction_hells_raiders( "hells_raiders" );
 static const faction_id faction_your_followers( "your_followers" );
@@ -127,7 +129,7 @@ class equipment_events : public event_subscriber
 item_location ground_item( Character &who, const itype_id &type )
 {
     item &placed = get_map().add_item_or_charges( who.pos_bub(), item( type ) );
-    return item_location( map_cursor( who.pos_bub() ), &placed );
+    return item_location( map_cursor( get_map(), who.pos_bub() ), &placed );
 }
 
 item_location bag_item( Character &who, const itype_id &type )
@@ -330,7 +332,7 @@ TEST_CASE( "owned_equipment_does_not_implicitly_spill_or_remove_integrated_armor
         intent.disposition = item_disposition{ "inventory", 0, 0 };
         CHECK_FALSE( cata_mp::execute_equipment_intent( who, get_map(), intent ) );
         REQUIRE( bucket );
-        CHECK_FALSE( bucket->is_container_empty() );
+        CHECK_FALSE( ccb::domains::items::is_container_empty( *(bucket) ) );
         CHECK( source );
         CHECK( who.get_moves() == 1000 );
     }

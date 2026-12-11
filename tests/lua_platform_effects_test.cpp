@@ -1,17 +1,21 @@
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_vision_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include <clone_ptr.h>
-#include <coordinates.h>
-#include <dialogue_chatbin.h>
-#include <item_uid.h>
-#include <json.h>
-#include <map_selector.h>
-#include <memory_fast.h>
-#include <npc_opinion.h>
-#include <pimpl.h>
-#include <player_activity.h>
-#include <point.h>
-#include <talker.h>
+#include "domains/systems/clone_ptr.h"
+#include "domains/systems/coordinates.h"
+#include "domains/dialogue/dialogue_chatbin.h"
+#include "domains/items/item_uid.h"
+#include "domains/systems/json.h"
+#include "domains/map/map_selector.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/npc/npc_opinion.h"
+#include "domains/character/pimpl.h"
+#include "activities/player_activity.h"
+#include "domains/map/point.h"
+#include "domains/dialogue/talker.h"
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -28,59 +32,60 @@
 #include <utility>
 #include <vector>
 
-#include "activity_actor.h"
-#include "activity_actor_definitions.h"
+#include "activities/activity_actor.h"
+#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
-#include "bodypart.h"
-#include "calendar.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character.h"
-#include "character_id.h"
-#include "condition.h"
-#include "creature.h"
-#include "debug.h"
-#include "dialogue.h"
-#include "dialogue_helpers.h"
-#include "effect.h"
-#include "event.h"
-#include "event_bus.h"
-#include "event_subscriber.h"
-#include "faction.h"
-#include "flexbuffer_json.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
+#include "domains/character/character_id.h"
+#include "domains/dialogue/condition.h"
+#include "domains/creatures/creature.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/character/effect.h"
+#include "domains/systems/event.h"
+#include "domains/systems/event_bus.h"
+#include "domains/systems/event_subscriber.h"
+#include "domains/npc/faction.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "game.h"
-#include "inventory.h"
+#include "domains/items/inventory.h"
 #include "item.h"
-#include "item_location.h"
-#include "json_loader.h"
-#include "lua_platform_activities.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_creatures.h"
-#include "lua_platform_effects.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_items.h"
-#include "lua_platform_npc_services.h"
-#include "lua_platform_npcs.h"
-#include "lua_platform_sol.h"
-#include "lua_platform_trade.h"
-#include "lua_platform_world_services.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "messages.h"
-#include "monster.h"
-#include "mtype.h"
-#include "npc.h"
-#include "npctalk.h"
-#include "npctrade.h"
+#include "domains/items/item_location.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_activities.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_creatures.h"
+#include "scripting/lua_platform/lua_platform_effects.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_items.h"
+#include "scripting/lua_platform/lua_platform_npc_services.h"
+#include "scripting/lua_platform/lua_platform_npcs.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_trade.h"
+#include "scripting/lua_platform/lua_platform_world_services.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/systems/messages.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/mtype.h"
+#include "domains/npc/npc.h"
+#include "domains/npc/npctalk.h"
+#include "domains/npc/npctrade.h"
 #include "options_helpers.h"
-#include "overmapbuffer.h"
-#include "pickup.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/items/pickup.h"
 #include "player_helpers.h"
-#include "rng.h"
-#include "type_id.h"
-#include "units.h"
-#include "viewer.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/game/viewer.h"
 
 static const activity_id ACT_WAIT( "ACT_WAIT" );
 static const bodypart_str_id body_part_test_tail( "test_tail" );
@@ -107,8 +112,11 @@ struct active_activity_npc {
     shared_ptr_fast<npc> target = make_shared_fast<npc>();
 
     explicit active_activity_npc( const int id ) {
+        if( g != nullptr ) {
+            target->bind_world( &g->runtime() );
+        }
         target->normalize();
-        target->setID( character_id( id ), true );
+        ccb::domains::character::setID( *(target),  character_id( id ), true );
         cata::lua_platform::register_npc_handle_identity( *target );
         target->spawn_at_precise( get_avatar().pos_abs() + tripoint_rel_ms( 1, 0, 0 ) );
         overmap_buffer.insert_npc( target );
@@ -124,10 +132,14 @@ struct active_activity_npc {
 
 struct effect_fixture {
     explicit effect_fixture( const int first_id = 3100 ) {
+        if( g != nullptr ) {
+            player.bind_world( &g->runtime() );
+            other.bind_world( &g->runtime() );
+        }
         player.normalize();
-        player.setID( character_id( first_id + 1 ), true );
+        ccb::domains::character::setID( player,  character_id( first_id + 1 ), true );
         other.normalize();
-        other.setID( character_id( first_id + 2 ), true );
+        ccb::domains::character::setID( other,  character_id( first_id + 2 ), true );
         cata::lua_platform::register_npc_handle_identity( other );
         cata::lua_platform::install_value_type_api( lua, services, []() {} );
         cata::lua_platform::install_game_handle_api(
@@ -167,12 +179,18 @@ struct effect_fixture {
 
     bool legacy_condition( const std::string &source ) {
         dialogue context( get_talker_for( player ), get_talker_for( other ) );
+        if( g != nullptr ) {
+            context.bind_world( &g->runtime() );
+        }
         const conditional_t condition( json_loader::from_string( source ).get_object() );
         return condition( context );
     }
 
     void legacy_effect( const std::string &source ) {
         dialogue context( get_talker_for( player ), get_talker_for( other ) );
+        if( g != nullptr ) {
+            context.bind_world( &g->runtime() );
+        }
         talk_effect_t effect;
         effect.parse_sub_effect( json_loader::from_string( source ).get_object(), "effect_acceptance" );
         finalize_conditions();
@@ -210,8 +228,11 @@ TEST_CASE( "lua_platform_first_topic_matches_native_beta_alpha_fallback",
 {
     effect_fixture fixture;
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     native.normalize();
-    native.setID( character_id( 3199 ), true );
+    ccb::domains::character::setID( native,  character_id( 3199 ), true );
     native.chatbin.first_topic = "TALK_BEFORE";
     fixture.other.chatbin.first_topic = "TALK_BEFORE";
 
@@ -223,6 +244,9 @@ TEST_CASE( "lua_platform_first_topic_matches_native_beta_alpha_fallback",
     // This is the event bridge shape used by npc_becomes_hostile: one NPC alpha,
     // no beta, so native actor(true) falls back to the same NPC.
     dialogue native_context( get_talker_for( native ), nullptr );
+    if( g != nullptr ) {
+        native_context.bind_world( &g->runtime() );
+    }
     CHECK( native_context.has_alpha );
     CHECK_FALSE( native_context.has_beta );
     const std::string diagnostic = capture_debugmsg_during( [&]() {
@@ -256,8 +280,11 @@ TEST_CASE( "lua_platform_faction_numeric_writes_match_native_fallback",
 {
     effect_fixture fixture;
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     native.normalize();
-    native.setID( character_id( 3199 ), true );
+    ccb::domains::character::setID( native,  character_id( 3199 ), true );
     faction *const shared_faction = native.get_faction();
     REQUIRE( shared_faction != nullptr );
     REQUIRE( fixture.other.get_faction() == shared_faction );
@@ -279,6 +306,9 @@ TEST_CASE( "lua_platform_faction_numeric_writes_match_native_fallback",
     shared_faction->lone_wolf_faction = false;
 
     dialogue native_context( get_talker_for( native ), nullptr );
+    if( g != nullptr ) {
+        native_context.bind_world( &g->runtime() );
+    }
     CHECK( native_context.has_alpha );
     CHECK_FALSE( native_context.has_beta );
     const auto run_native = [&]( const std::string & source ) {
@@ -377,14 +407,20 @@ TEST_CASE( "native_open_dialogue_skips_ui_for_non_avatar_alpha",
            "[lua][platform][npc][dialogue][semantic]" )
 {
     npc interlocutor;
+    if( g != nullptr ) {
+        interlocutor.bind_world( &g->runtime() );
+    }
     interlocutor.normalize();
-    interlocutor.setID( character_id( 3200 ), true );
+    ccb::domains::character::setID( interlocutor,  character_id( 3200 ), true );
     interlocutor.chatbin.first_topic = "TALK_BEFORE";
     const JsonValue native_json = json_loader::from_string(
                                       R"({"open_dialogue":{"topic":"TALK_TEST"}})" );
     talk_effect_t native_effect;
     native_effect.parse_sub_effect( native_json.get_object(), "open_dialogue_semantics" );
     dialogue native_context( get_talker_for( interlocutor ), nullptr );
+    if( g != nullptr ) {
+        native_context.bind_world( &g->runtime() );
+    }
     CHECK( native_context.has_alpha );
     CHECK_FALSE( native_context.has_beta );
     for( const talk_effect_fun_t &operation : native_effect.effects ) {
@@ -408,7 +444,7 @@ TEST_CASE( "lua_platform_drop_weapon_matches_native_player_effect",
     } cleanup;
 
     avatar &player = get_avatar();
-    get_map().build_map_cache( player.pos_bub().z() );
+    ccb::domains::maps::build_map_cache( get_map(),  player.pos_bub().z() );
     effect_fixture fixture;
     bool write_called = false;
     cata::lua_platform::install_creature_api(
@@ -531,9 +567,9 @@ TEST_CASE( "lua_platform_add_wet_matches_native_dialogue_actor_selection",
     Character &modern_target = mode == 0 ?
                                static_cast<Character &>( modern.player ) :
                                static_cast<Character &>( modern.other );
-    legacy_target.clear_worn();
+    ccb::domains::character::clear_worn( legacy_target );
     legacy_target.set_wielded_item( item() );
-    modern_target.clear_worn();
+    ccb::domains::character::clear_worn( modern_target );
     modern_target.set_wielded_item( item() );
 
     Character &legacy_alpha = alpha_npc_fallback ?
@@ -544,6 +580,9 @@ TEST_CASE( "lua_platform_add_wet_matches_native_dialogue_actor_selection",
         legacy_beta = get_talker_for( legacy.other );
     }
     dialogue native_dialogue( get_talker_for( legacy_alpha ), std::move( legacy_beta ) );
+    if( g != nullptr ) {
+        native_dialogue.bind_world( &g->runtime() );
+    }
     const std::string selector = npc_selector ? "npc_add_wet" : "u_add_wet";
     talk_effect_t native_effect;
     native_effect.parse_sub_effect(
@@ -1086,11 +1125,14 @@ TEST_CASE( "lua_platform_cancel_idle_npc_runs_native_backlog_cleanup",
             target, { "npc", target.getID().get_value(), 0, 0, 0, {} },
             fixture.runtime, fixture.world );
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     native.normalize();
-    native.backlog.emplace_back( ACT_WAIT, 100 );
-    target.backlog.emplace_back( ACT_WAIT, 100 );
-    REQUIRE_FALSE( native.activity );
-    REQUIRE_FALSE( target.activity );
+    native.mind().backlog.emplace_back( ACT_WAIT, 100 );
+    target.mind().backlog.emplace_back( ACT_WAIT, 100 );
+    REQUIRE_FALSE( native.mind().activity );
+    REQUIRE_FALSE( target.mind().activity );
     REQUIRE_FALSE( native.has_player_activity() );
     REQUIRE_FALSE( target.has_player_activity() );
 
@@ -1111,9 +1153,9 @@ TEST_CASE( "lua_platform_cancel_idle_npc_runs_native_backlog_cleanup",
     REQUIRE( result["ok"].get<bool>() );
     sol::table value = result["value"];
     CHECK( value["changed"].get<bool>() );
-    CHECK( target.backlog.size() == native.backlog.size() );
-    CHECK( target.backlog.empty() );
-    CHECK_FALSE( target.activity );
+    CHECK( target.mind().backlog.size() == native.mind().backlog.size() );
+    CHECK( target.mind().backlog.empty() );
+    CHECK_FALSE( target.mind().activity );
 }
 
 
@@ -1145,7 +1187,7 @@ TEST_CASE( "lua_platform_pickup_at_requires_an_active_callback",
     sol::protected_function_result call = pickup( fixture.handle( false ), target );
     CHECK_FALSE( call.valid() );
     CHECK_FALSE( picker_called );
-    CHECK_FALSE( fixture.player.activity );
+    CHECK_FALSE( fixture.player.mind().activity );
 }
 
 
@@ -1202,7 +1244,7 @@ TEST_CASE( "lua_platform_pickup_at_rejects_invalid_options_before_selection",
                 fixture.handle( false ), relative_target );
     CHECK_FALSE( bad_frame_call.valid() );
     CHECK_FALSE( picker_called );
-    CHECK_FALSE( fixture.player.activity );
+    CHECK_FALSE( fixture.player.mind().activity );
 }
 
 
@@ -1220,8 +1262,8 @@ TEST_CASE( "lua_platform_pickup_at_empty_native_selection_keeps_activity",
         cata::lua_platform::game_handle::from_creature(
             player, { "avatar", player.getID().get_value(), 0, 0, 0, {} },
             fixture.runtime, fixture.world );
-    const std::string previous_activity = player.activity.id().str();
-    const int previous_moves = player.activity.moves_total;
+    const std::string previous_activity = player.mind().activity.id().str();
+    const int previous_moves = player.mind().activity.moves_total;
     const tripoint_bub_ms local( 60, 60, 0 );
     const tripoint_abs_ms absolute = get_map().get_abs( local );
     bool received_target = false;
@@ -1261,8 +1303,8 @@ TEST_CASE( "lua_platform_pickup_at_empty_native_selection_keeps_activity",
     CHECK( received_options );
     CHECK_FALSE( value["scheduled"].get<bool>() );
     CHECK( value["selected_count"].get<std::int64_t>() == 0 );
-    CHECK( player.activity.id().str() == previous_activity );
-    CHECK( player.activity.moves_total == previous_moves );
+    CHECK( player.mind().activity.id().str() == previous_activity );
+    CHECK( player.mind().activity.moves_total == previous_moves );
 }
 
 
@@ -1296,8 +1338,8 @@ TEST_CASE( "lua_platform_pickup_at_schedules_native_batch_for_exact_character",
         item &first = *entry++;
         item &second = *entry;
         drop_locations selected;
-        selected.emplace_back( item_location( map_cursor( absolute ), &first ), 1 );
-        selected.emplace_back( item_location( map_cursor( absolute ), &second ), 1 );
+        selected.emplace_back( item_location( map_cursor( here, absolute ), &first ), 1 );
+        selected.emplace_back( item_location( map_cursor( here, absolute ), &second ), 1 );
         bool got_native_target = false;
         bool got_native_limits = false;
         cata::lua_platform::activity_pickup_selector picker =
@@ -1339,13 +1381,13 @@ TEST_CASE( "lua_platform_pickup_at_schedules_native_batch_for_exact_character",
         CHECK( got_native_limits );
         CHECK( value["scheduled"].get<bool>() );
         CHECK( value["selected_count"].get<std::int64_t>() == 2 );
-        REQUIRE( selected_actor.activity );
-        CHECK( selected_actor.activity.id().str() == "ACT_PICKUP" );
-        CHECK_FALSE( other.activity );
+        REQUIRE( selected_actor.mind().activity );
+        CHECK( selected_actor.mind().activity.id().str() == "ACT_PICKUP" );
+        CHECK_FALSE( other.mind().activity );
 
         std::ostringstream serialized;
         JsonOut output( serialized );
-        selected_actor.activity.serialize( output );
+        selected_actor.mind().activity.serialize( output );
         JsonValue activity_value = json_loader::from_string( serialized.str() );
         const JsonObject activity = activity_value.get_object();
         // Inspect selected actor fields; this is not a full activity deserialization.
@@ -1378,13 +1420,16 @@ TEST_CASE( "lua_platform_cancel_idle_npc_clears_native_auto_resume_guard",
             target, { "npc", target.getID().get_value(), 0, 0, 0, {} },
             fixture.runtime, fixture.world );
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     native.normalize();
-    native.backlog.emplace_back( ACT_WAIT, 100 );
-    target.backlog.emplace_back( ACT_WAIT, 100 );
-    native.backlog.front().auto_resume = true;
-    target.backlog.front().auto_resume = true;
-    REQUIRE_FALSE( native.activity );
-    REQUIRE_FALSE( target.activity );
+    native.mind().backlog.emplace_back( ACT_WAIT, 100 );
+    target.mind().backlog.emplace_back( ACT_WAIT, 100 );
+    native.mind().backlog.front().auto_resume = true;
+    target.mind().backlog.front().auto_resume = true;
+    REQUIRE_FALSE( native.mind().activity );
+    REQUIRE_FALSE( target.mind().activity );
 
     native.cancel_activity();
     cata::lua_platform::install_activity_api(
@@ -1403,11 +1448,11 @@ TEST_CASE( "lua_platform_cancel_idle_npc_clears_native_auto_resume_guard",
     REQUIRE( result["ok"].get<bool>() );
     sol::table value = result["value"];
     CHECK( value["changed"].get<bool>() );
-    REQUIRE( target.backlog.size() == 1 );
-    REQUIRE( native.backlog.size() == 1 );
-    CHECK_FALSE( target.backlog.front().auto_resume );
-    CHECK( target.backlog.front().auto_resume ==
-           native.backlog.front().auto_resume );
+    REQUIRE( target.mind().backlog.size() == 1 );
+    REQUIRE( native.mind().backlog.size() == 1 );
+    CHECK_FALSE( target.mind().backlog.front().auto_resume );
+    CHECK( target.mind().backlog.front().auto_resume ==
+           native.mind().backlog.front().auto_resume );
 }
 
 
@@ -1416,17 +1461,20 @@ TEST_CASE( "lua_platform_revert_idle_npc_restores_native_state",
 {
     effect_fixture fixture;
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     const auto prepare = []( npc & worker ) {
         worker.normalize();
         worker.set_mission( NPC_MISSION_GUARD );
         worker.set_attitude( NPCATT_FOLLOW );
-        worker.backlog.emplace_back( ACT_WAIT, 100 );
+        worker.mind().backlog.emplace_back( ACT_WAIT, 100 );
     };
     prepare( native );
     prepare( fixture.other );
-    REQUIRE_FALSE( fixture.other.activity );
+    REQUIRE_FALSE( fixture.other.mind().activity );
     REQUIRE_FALSE( fixture.other.has_player_activity() );
-    REQUIRE_FALSE( fixture.other.backlog.empty() );
+    REQUIRE_FALSE( fixture.other.mind().backlog.empty() );
     const npc_mission expected_mission = native.get_previous_mission();
     const npc_attitude expected_attitude = native.get_previous_attitude();
     native.revert_after_activity();
@@ -1451,8 +1499,8 @@ TEST_CASE( "lua_platform_revert_idle_npc_restores_native_state",
     CHECK( fixture.other.mission == expected_mission );
     CHECK( fixture.other.get_attitude() == native.get_attitude() );
     CHECK( fixture.other.get_attitude() == expected_attitude );
-    CHECK( fixture.other.backlog.empty() );
-    CHECK_FALSE( fixture.other.activity );
+    CHECK( fixture.other.mind().backlog.empty() );
+    CHECK_FALSE( fixture.other.mind().activity );
     CHECK( fixture.other.current_activity_id == native.current_activity_id );
     CHECK_FALSE( fixture.other.has_destination() );
 }
@@ -1483,6 +1531,9 @@ TEST_CASE( "lua_platform_npc_jobs_match_native_assignment",
         active_activity_npc owned_target( 941733 );
         npc &target = *owned_target.target;
         npc native;
+        if( g != nullptr ) {
+            native.bind_world( &g->runtime() );
+        }
         native.normalize();
         job.second( native );
         cata::lua_platform::install_activity_api(
@@ -1501,12 +1552,12 @@ TEST_CASE( "lua_platform_npc_jobs_match_native_assignment",
         REQUIRE( call.valid() );
         sol::table result = call;
         REQUIRE( result["ok"].get<bool>() );
-        CHECK( target.activity.id() == native.activity.id() );
-        CHECK( target.activity.moves_total == native.activity.moves_total );
-        CHECK( target.activity.moves_left == native.activity.moves_left );
-        REQUIRE( target.activity.actor );
-        REQUIRE( native.activity.actor );
-        CHECK( target.activity.actor->get_type() == native.activity.actor->get_type() );
+        CHECK( target.mind().activity.id() == native.mind().activity.id() );
+        CHECK( target.mind().activity.moves_total == native.mind().activity.moves_total );
+        CHECK( target.mind().activity.moves_left == native.mind().activity.moves_left );
+        REQUIRE( target.mind().activity.actor );
+        REQUIRE( native.mind().activity.actor );
+        CHECK( target.mind().activity.actor->get_type() == native.mind().activity.actor->get_type() );
         CHECK( target.mission == native.mission );
         CHECK( target.get_attitude() == native.get_attitude() );
         CHECK( target.current_activity_id == native.current_activity_id );
@@ -1526,6 +1577,9 @@ TEST_CASE( "lua_platform_find_mount_no_match_restores_active_npc",
         active_activity_npc owned_target( 941731 );
         npc &target = *owned_target.target;
         npc native;
+        if( g != nullptr ) {
+            native.bind_world( &g->runtime() );
+        }
         const auto prepare = [active]( npc & worker ) {
             worker.normalize();
             worker.set_mission( NPC_MISSION_GUARD );
@@ -1558,7 +1612,7 @@ TEST_CASE( "lua_platform_find_mount_no_match_restores_active_npc",
         CHECK_FALSE( result["ok"].get<bool>() );
         sol::table error = result["error"];
         CHECK( error["code"].get<std::string>() == "no_match" );
-        CHECK( target.activity.id() == native.activity.id() );
+        CHECK( target.mind().activity.id() == native.mind().activity.id() );
         CHECK( target.mission == native.mission );
         CHECK( target.get_attitude() == native.get_attitude() );
         CHECK( target.current_activity_id == native.current_activity_id );
@@ -1591,7 +1645,7 @@ TEST_CASE( "lua_platform_seminar_checks_avatar_before_opening_selection",
         REQUIRE_FALSE( result["ok"].get<bool>() );
         sol::table error = result["error"];
         CHECK( error["code"].get<std::string>() != "unsupported_target" );
-        CHECK_FALSE( fixture.other.activity );
+        CHECK_FALSE( fixture.other.mind().activity );
     }
     const cata::lua_platform::game_handle trainer_handle = fixture.handle( true );
     const cata::lua_platform::game_handle student_handle = fixture.handle( false );
@@ -1638,6 +1692,9 @@ TEST_CASE( "lua_platform_wake_and_rule_reset_match_native_orders",
 {
     effect_fixture fixture;
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     const auto prepare = []( npc & worker ) {
         worker.normalize();
         worker.rules.enable_override( ally_rule::allow_sleep );
@@ -1689,7 +1746,7 @@ TEST_CASE( "lua_platform_npc_drop_weapon_matches_native_talk_effect",
            "[lua][platform][npc][item][semantic]" )
 {
     clear_map();
-    get_map().build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( get_map(),  0 );
     struct cleanup_scene {
         ~cleanup_scene() {
             clear_map();
@@ -1700,8 +1757,11 @@ TEST_CASE( "lua_platform_npc_drop_weapon_matches_native_talk_effect",
     const tripoint_bub_ms npc_position( 60, 60, 0 );
     fixture.other.spawn_at_precise( get_map().get_abs( npc_position ) );
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     native.normalize();
-    native.setID( character_id( 9100 ), true );
+    ccb::domains::character::setID( native,  character_id( 9100 ), true );
     native.spawn_at_precise( get_map().get_abs( tripoint_bub_ms( 62, 60, 0 ) ) );
 
     const auto count_rocks_at = []( const tripoint_bub_ms & position ) {
@@ -1724,6 +1784,9 @@ TEST_CASE( "lua_platform_npc_drop_weapon_matches_native_talk_effect",
     finalize_conditions();
     dialogue native_dialogue(
         get_talker_for( fixture.player ), get_talker_for( native ) );
+    if( g != nullptr ) {
+        native_dialogue.bind_world( &g->runtime() );
+    }
     const std::size_t native_empty_before = count_items_at( native.pos_bub() );
     const int native_before = count_rocks_at( native.pos_bub() );
     native_effect.apply( native_dialogue );
@@ -1829,6 +1892,9 @@ TEST_CASE( "lua_platform_finish_dialogue_matches_native_topic_change",
 {
     effect_fixture fixture;
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     native.normalize();
     native.chatbin.first_topic = "TALK_TEST";
     fixture.other.chatbin.first_topic = "TALK_TEST";
@@ -1866,6 +1932,9 @@ TEST_CASE( "lua_platform_combat_insult_matches_native_topic_and_attitude",
 {
     effect_fixture fixture;
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     native.normalize();
     native.chatbin.first_topic = "TALK_TEST";
     fixture.other.chatbin.first_topic = "TALK_TEST";
@@ -1896,6 +1965,9 @@ TEST_CASE( "lua_platform_stop_following_and_neutral_match_native_state",
     const bool allied = GENERATE( false, true );
     effect_fixture fixture;
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     const auto prepare = [allied]( npc & worker ) {
         worker.normalize();
         if( allied ) {
@@ -1918,8 +1990,8 @@ TEST_CASE( "lua_platform_stop_following_and_neutral_match_native_state",
     for( const std::string operation : {
              "stop_temporary_following", "make_neutral"
          } ) {
-        native.name = "Test follower";
-        fixture.other.name = "Test follower";
+        native.identity().name = "Test follower";
+        fixture.other.identity().name = "Test follower";
         Messages::clear_messages();
         if( operation == "stop_temporary_following" ) {
             talk_function::stop_following( native );
@@ -1948,8 +2020,11 @@ TEST_CASE( "lua_platform_confrontation_preserves_native_messages_and_patience",
 {
     effect_fixture fixture;
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     native.normalize();
-    native.name = fixture.other.name = "Test confrontation";
+    native.identity().name = fixture.other.identity().name = "Test confrontation";
     native.personality.aggression = fixture.other.personality.aggression = 7;
     native.patience = fixture.other.patience = 99;
     cata::lua_platform::install_npc_api(
@@ -1988,9 +2063,12 @@ TEST_CASE( "lua_platform_stop_guard_matches_allied_and_independent_state",
     const bool allied = GENERATE( false, true );
     effect_fixture fixture;
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     const auto prepare = [allied]( npc & worker ) {
         worker.normalize();
-        worker.name = "Test guard";
+        worker.identity().name = "Test guard";
         if( allied ) {
             worker.set_fac( faction_your_followers );
         }
@@ -2045,6 +2123,9 @@ TEST_CASE( "lua_platform_gratitude_matches_native_attitude_topic_and_bounds",
     const bool friend_topic = GENERATE( false, true );
     effect_fixture fixture;
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     const auto prepare = [&]( npc & worker ) {
         worker.normalize();
         worker.set_attitude( attitude );
@@ -2148,6 +2229,9 @@ TEST_CASE( "lua_platform_purchased_pet_matches_native_spawn_and_disposition",
     const bool expected_permanent = native_pets.front()->get_effect( effect_pet ).is_permanent();
     dialogue native_dialogue( get_talker_for( fixture.other ),
                               get_talker_for( *native_pets.front() ) );
+    if( g != nullptr ) {
+        native_dialogue.bind_world( &g->runtime() );
+    }
     talk_effect_t native_remove_effect;
     native_remove_effect.parse_sub_effect(
         json_loader::from_string( R"({"npc_lose_effect":"pet"})" ).get_object(),
@@ -2294,6 +2378,9 @@ TEST_CASE( "lua_platform_refusal_cooldowns_match_native_repeated_requests",
     };
     effect_fixture fixture;
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     native.normalize();
     cata::lua_platform::install_npc_api(
     fixture.services, [&]() {
@@ -2323,7 +2410,7 @@ TEST_CASE( "lua_platform_radio_registration_retains_other_representatives",
     effect_fixture fixture;
     fixture.other.faction_representative = false;
     const character_id existing( 9991 );
-    fixture.player.faction_representatives.insert( existing );
+    fixture.player.identity().faction_representatives.insert( existing );
     cata::lua_platform::install_npc_api(
     fixture.services, [&]() {
         return fixture.runtime;
@@ -2342,9 +2429,9 @@ TEST_CASE( "lua_platform_radio_registration_retains_other_representatives",
         sol::table value = result["value"];
         CHECK( value["changed"].get<bool>() == ( repetition == 0 ) );
         CHECK( fixture.other.faction_representative );
-        CHECK( fixture.player.faction_representatives.count( existing ) == 1 );
-        CHECK( fixture.player.faction_representatives.count( fixture.other.getID() ) == 1 );
-        CHECK( fixture.player.faction_representatives.size() == 2 );
+        CHECK( fixture.player.identity().faction_representatives.count( existing ) == 1 );
+        CHECK( fixture.player.identity().faction_representatives.count( fixture.other.getID() ) == 1 );
+        CHECK( fixture.player.identity().faction_representatives.size() == 2 );
     }
 }
 
@@ -2360,12 +2447,12 @@ TEST_CASE( "lua_platform_visible_allies_matches_scene_visibility_and_order",
             get_avatar().remove_effect( effect_blind );
             clear_npcs();
             calendar::turn = turn;
-            get_avatar().recalc_sight_limits();
+            ccb::domains::character::recalc_sight_limits( get_avatar() );
         }
     } cleanup{ previous_turn };
     calendar::turn = calendar::turn_zero + 12_hours;
     avatar &player = get_avatar();
-    player.recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( player );
     npc &first = spawn_npc( player.pos_bub().xy() + point( 2, 0 ), "test_talker" );
     npc &second = spawn_npc( player.pos_bub().xy() + point( 0, 2 ), "test_talker" );
     npc &stranger = spawn_npc( player.pos_bub().xy() + point( -2, 0 ), "test_talker" );
@@ -2373,7 +2460,7 @@ TEST_CASE( "lua_platform_visible_allies_matches_scene_visibility_and_order",
     second.set_fac( faction_your_followers );
     stranger.set_fac( faction_no_faction );
     REQUIRE_FALSE( stranger.is_player_ally() );
-    get_map().build_map_cache( player.pos_bub().z() );
+    ccb::domains::maps::build_map_cache( get_map(),  player.pos_bub().z() );
     REQUIRE( get_player_view().sees( get_map(), first ) );
     REQUIRE( get_player_view().sees( get_map(), second ) );
     std::vector<int> expected;
@@ -2411,7 +2498,7 @@ TEST_CASE( "lua_platform_visible_allies_matches_scene_visibility_and_order",
     }
     player.add_effect( effect_blind, 1_hours );
     // Direct fixture mutations must refresh the cache normally updated by a turn.
-    player.recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( player );
     REQUIRE_FALSE( get_player_view().sees( get_map(), first ) );
     REQUIRE_FALSE( get_player_view().sees( get_map(), second ) );
     sol::protected_function_result blind_call = query();
@@ -2581,7 +2668,7 @@ TEST_CASE( "lua_platform_copy_rules_does_not_re_equip_or_spend_moves",
     effect_fixture target;
     effect_fixture source( 3200 );
     target.other.remove_weapon();
-    target.other.inv->add_item( item( itype_katana, calendar::turn ), false, false, false );
+    target.other.inventory_state().inv->add_item( item( itype_katana, calendar::turn ), false, false, false );
     REQUIRE_FALSE( target.other.get_wielded_item() );
     // The old wrapper called wield_better_weapon after copying, even on self-copy.
     REQUIRE( target.other.evaluate_best_weapon() != &null_item_reference() );
@@ -2706,6 +2793,9 @@ TEST_CASE( "lua_platform_npc_rule_setters_match_native_effects",
         fixture.other.rules = npc_follower_rules();
         dialogue native_context( get_talker_for( fixture.other ),
                                  std::unique_ptr<talker>() );
+        if( g != nullptr ) {
+            native_context.bind_world( &g->runtime() );
+        }
         talk_effect_t native_effect;
         native_effect.parse_sub_effect(
             json_loader::from_string( entry.native_effect ).get_object(),
@@ -2846,14 +2936,17 @@ TEST_CASE( "lua_platform_temporary_follow_clears_native_guard_state",
 {
     effect_fixture fixture;
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     const auto prepare = []( npc & worker ) {
         worker.normalize();
         worker.set_mission( NPC_MISSION_GUARD );
         worker.goal = tripoint_abs_omt( 12, 13, 0 );
         worker.set_guard_pos( tripoint_abs_ms( 14, 15, 0 ) );
         worker.set_committed_goal( "guard_test" );
-        worker.cash = 123;
-        worker.custom_profession = "Retained profession";
+        worker.identity().cash = 123;
+        worker.identity().custom_profession = "Retained profession";
     };
     prepare( native );
     prepare( fixture.other );
@@ -2880,8 +2973,8 @@ TEST_CASE( "lua_platform_temporary_follow_clears_native_guard_state",
     CHECK( fixture.other.get_committed_goal() == native.get_committed_goal() );
     CHECK( fixture.other.get_committed_goal().empty() );
     CHECK( fixture.other.get_fac_id() == original_faction );
-    CHECK( fixture.other.cash == 123 );
-    CHECK( fixture.other.custom_profession == "Retained profession" );
+    CHECK( fixture.other.identity().cash == 123 );
+    CHECK( fixture.other.identity().custom_profession == "Retained profession" );
 }
 
 #endif

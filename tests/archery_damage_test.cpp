@@ -18,18 +18,21 @@
 #include <utility>
 
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "damage.h"
-#include "game_constants.h"
+#include "domains/systems/coordinates.h"
+#include "domains/combat/damage.h"
+#include "domains/systems/game_constants.h"
 #include "item.h"
-#include "itype.h"
-#include "map.h"
-#include "mapdata.h"
-#include "monster.h"
-#include "point.h"
-#include "projectile.h"
-#include "type_id.h"
-#include "value_ptr.h"
+#include "domains/items/itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/mapdata.h"
+#include "domains/creatures/monster.h"
+#include "domains/map/point.h"
+#include "domains/combat/projectile.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/value_ptr.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_destruction_ops.h"
 
 class Creature;
 
@@ -57,7 +60,7 @@ static void test_projectile_hitting_wall( const std::string &target_type, bool s
         projectile projectile_copy = attack.proj;
         here.set( target_point, ter_id( target_type ), furn_id( "f_null" ) );
         CAPTURE( projectile_copy.impact.total_damage() );
-        here.shoot( target_point, projectile_copy, false );
+        ccb::domains::maps::shoot( here,  target_point, projectile_copy, false );
         CAPTURE( target_type );
         CAPTURE( weapon_type.c_str() );
         CAPTURE( ter_id( target_type ).obj().name() );
@@ -75,7 +78,7 @@ static void test_projectile_attack( const std::string &target_type, bool killabl
                                     const bool headshot )
 {
     for( int i = 0; i < 10; ++i ) {
-        monster target{ mtype_id( target_type ), tripoint_bub_ms::zero };
+        monster target{ get_map(), mtype_id( target_type ), tripoint_bub_ms::zero };
         //the missed_by field is modified by deal_projectile_attack() and must be reset
         attack.missed_by = headshot ? accuracy_headshot * 0.75 : accuracy_critical;
         target.deal_projectile_attack( &get_map(), nullptr, attack, attack.missed_by, false );
@@ -97,9 +100,9 @@ static void test_archery_balance( const itype_id &weapon_type, const itype_id &a
 
     projectile test_projectile;
     test_projectile.speed = 1000;
-    test_projectile.impact = weapon.gun_damage();
-    test_projectile.proj_effects = weapon.ammo_effects();
-    test_projectile.critical_multiplier = weapon.ammo_data()->ammo->critical_multiplier;
+    test_projectile.impact = ccb::domains::items::gun_damage( weapon );
+    test_projectile.proj_effects = ccb::domains::items::ammo_effects( weapon );
+    test_projectile.critical_multiplier = ccb::domains::items::ammo_data( weapon )->ammo->critical_multiplier;
     std::map<Creature *, std::pair<int, int>> targets_hit;
 
     dealt_projectile_attack attack {

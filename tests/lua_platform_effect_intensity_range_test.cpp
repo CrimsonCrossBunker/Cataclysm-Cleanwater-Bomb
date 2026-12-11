@@ -1,6 +1,7 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "flexbuffer_json.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/character/char_progression_social_ops.h"
 #include <cstdint>
 #include <functional>
 #include <limits>
@@ -9,22 +10,23 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character_id.h"
-#include "condition.h"
-#include "dialogue.h"
-#include "dialogue_helpers.h"
-#include "effect.h"
-#include "json_loader.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_runtime_internal.h"
-#include "lua_platform_sol.h"
-#include "map_helpers.h"
-#include "npc.h"
-#include "type_id.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_id.h"
+#include "domains/dialogue/condition.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/character/effect.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/map/map_helpers.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/type_id.h"
 
 static const efftype_id effect_catch_up( "catch_up" );
 
@@ -36,12 +38,12 @@ namespace
 struct effect_intensity_fixture {
     explicit effect_intensity_fixture( const int first_id ) {
         native_speaker.normalize();
-        native_speaker.setID( character_id( first_id + 1 ), true );
+        ccb::domains::character::setID( native_speaker,  character_id( first_id + 1 ), true );
         native_interlocutor.normalize();
-        native_interlocutor.setID( character_id( first_id + 2 ), true );
+        ccb::domains::character::setID( native_interlocutor,  character_id( first_id + 2 ), true );
 
         platform_interlocutor.normalize();
-        platform_interlocutor.setID( character_id( first_id + 3 ), true );
+        ccb::domains::character::setID( platform_interlocutor,  character_id( first_id + 3 ), true );
         cata::lua_platform::register_npc_handle_identity( platform_interlocutor );
 
         lua.open_libraries( sol::lib::base );

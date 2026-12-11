@@ -1,9 +1,12 @@
 #include <string>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
 #include "item.h"
-#include "type_id.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/systems/type_id.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 // Test cases focused on item::type_name
 static const itype_id itype_blood( "blood" );
@@ -98,7 +101,7 @@ TEST_CASE( "blood_item", "[item][type_name][blood]" )
     SECTION( "blood from a zombie corpse" ) {
         item corpse = item::make_corpse( mon_zombie );
         item blood( itype_blood );
-        blood.set_mtype( corpse.get_mtype() );
+        ccb::domains::items::set_mtype( blood,  ccb::domains::items::get_mtype( corpse ) );
         REQUIRE( blood.typeId() == itype_blood );
         REQUIRE_FALSE( blood.is_corpse() );
 
@@ -108,7 +111,7 @@ TEST_CASE( "blood_item", "[item][type_name][blood]" )
     SECTION( "blood from a chicken corpse" ) {
         item corpse = item::make_corpse( mon_chicken );
         item blood( itype_blood );
-        blood.set_mtype( corpse.get_mtype() );
+        ccb::domains::items::set_mtype( blood,  ccb::domains::items::get_mtype( corpse ) );
         REQUIRE( blood.typeId() == itype_blood );
         REQUIRE_FALSE( blood.is_corpse() );
 
@@ -131,7 +134,7 @@ TEST_CASE( "corpse_item", "[item][type_name][corpse]" )
     SECTION( "human corpse" ) {
         item corpse = item::make_corpse( mtype_id::NULL_ID(), calendar::turn, "" );
         REQUIRE( corpse.is_corpse() );
-        REQUIRE( corpse.get_corpse_name().empty() );
+        REQUIRE( ccb::domains::items::get_corpse_name( corpse ).empty() );
 
         CHECK( corpse.type_name() == "corpse of a human" );
     }
@@ -139,7 +142,7 @@ TEST_CASE( "corpse_item", "[item][type_name][corpse]" )
     SECTION( "zombie corpse" ) {
         item corpse = item::make_corpse( mon_zombie, calendar::turn, "" );
         REQUIRE( corpse.is_corpse() );
-        REQUIRE( corpse.get_corpse_name().empty() );
+        REQUIRE( ccb::domains::items::get_corpse_name( corpse ).empty() );
 
         CHECK( corpse.type_name() == "corpse of a zombie" );
     }
@@ -147,7 +150,7 @@ TEST_CASE( "corpse_item", "[item][type_name][corpse]" )
     SECTION( "chicken corpse" ) {
         item corpse = item::make_corpse( mon_chicken, calendar::turn, "" );
         REQUIRE( corpse.is_corpse() );
-        REQUIRE( corpse.get_corpse_name().empty() );
+        REQUIRE( ccb::domains::items::get_corpse_name( corpse ).empty() );
 
         CHECK( corpse.type_name() == "corpse of a chicken" );
     }
@@ -157,7 +160,7 @@ TEST_CASE( "corpse_item", "[item][type_name][corpse]" )
     SECTION( "human corpse with a name" ) {
         item corpse = item::make_corpse( mtype_id::NULL_ID(), calendar::turn, "Dead Dude" );
         REQUIRE( corpse.is_corpse() );
-        REQUIRE_FALSE( corpse.get_corpse_name().empty() );
+        REQUIRE_FALSE( ccb::domains::items::get_corpse_name( corpse ).empty() );
 
         CHECK( corpse.type_name() == "corpse of Dead Dude, human" );
     }
@@ -165,7 +168,7 @@ TEST_CASE( "corpse_item", "[item][type_name][corpse]" )
     SECTION( "zombie corpse with a name" ) {
         item corpse = item::make_corpse( mon_zombie, calendar::turn, "Deadite Jones" );
         REQUIRE( corpse.is_corpse() );
-        REQUIRE_FALSE( corpse.get_corpse_name().empty() );
+        REQUIRE_FALSE( ccb::domains::items::get_corpse_name( corpse ).empty() );
 
         CHECK( corpse.type_name() == "corpse of Deadite Jones, zombie" );
     }
@@ -173,7 +176,7 @@ TEST_CASE( "corpse_item", "[item][type_name][corpse]" )
     SECTION( "chicken corpse with a name" ) {
         item corpse = item::make_corpse( mon_chicken, calendar::turn, "Herb" );
         REQUIRE( corpse.is_corpse() );
-        REQUIRE_FALSE( corpse.get_corpse_name().empty() );
+        REQUIRE_FALSE( ccb::domains::items::get_corpse_name( corpse ).empty() );
 
         CHECK( corpse.type_name() == "corpse of Herb, chicken" );
     }

@@ -3,21 +3,23 @@
 #include <memory>
 
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "cached_options.h"
-#include "character.h"
-#include "coordinates.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/cached_options.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
 #include "game.h"
-#include "map.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_vision_ops.h"
 #include "map_helpers_tests.h"
-#include "pixel_minimap.h"
+#include "legacy_frontends/sdl/pixel_minimap.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "sdl_geometry.h"
-#include "sdl_renderer_recovery.h"
-#include "sdl_wrappers.h"
-#include "sdltiles.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "legacy_frontends/sdl/sdl_geometry.h"
+#include "legacy_frontends/sdl/sdl_renderer_recovery.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
+#include "legacy_frontends/sdl/sdltiles.h"
+#include "domains/systems/type_id.h"
 
 static const ter_str_id ter_t_grass( "t_grass" );
 
@@ -54,7 +56,7 @@ struct minimap_probe_fixture {
         set_time_to_day();
         map &here = get_map();
         here.invalidate_map_cache( 0 );
-        here.build_map_cache( 0, true );
+        ccb::domains::maps::build_map_cache( here, 0, true );
         // set_time_to_day refreshes the visibility cache before the map
         // cache is built, so on a fresh map it is BLANK everywhere but the
         // player tile and the minimap skips those tiles.

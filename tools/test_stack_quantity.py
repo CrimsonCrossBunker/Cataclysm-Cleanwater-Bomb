@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Run production stack code with small deterministic stand-ins, not a game."""
+
 import os
 from pathlib import Path
 import subprocess
@@ -11,25 +12,40 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class RegressionTest(unittest.TestCase):
     def test_production_behavior(self):
-        source = Path(os.environ.get(
-            "CCB_AIM_LISTITEM_SOURCE",
-            ROOT / "src/advanced_inv_listitem.cpp")).read_text()
-        body = "\n".join(line for line in source.splitlines()
-                         if not line.startswith("#include"))
+        source = Path(
+            os.environ.get(
+                "CCB_AIM_LISTITEM_SOURCE",
+                ROOT / "src/domains/items/advanced_inv_listitem.cpp",
+            )
+        ).read_text()
+        body = "\n".join(
+            line
+            for line in source.splitlines()
+            if not line.startswith("#include")
+        )
         with tempfile.TemporaryDirectory() as temp:
             cpp = Path(temp) / "probe.cpp"
             binary = Path(temp) / "probe"
             cpp.write_text(FIXTURE.replace("// PRODUCTION", body))
             build = subprocess.run(
-                [os.environ.get("CXX", "c++"), "-std=c++17", str(cpp),
-                 "-o", str(binary)], capture_output=True, text=True)
+                [
+                    os.environ.get("CXX", "c++"),
+                    "-std=c++17",
+                    str(cpp),
+                    "-o",
+                    str(binary),
+                ],
+                capture_output=True,
+                text=True,
+            )
             self.assertEqual(build.returncode, 0, build.stderr)
             result = subprocess.run(
-                [str(binary)], capture_output=True, text=True, timeout=3)
+                [str(binary)], capture_output=True, text=True, timeout=3
+            )
             self.assertEqual(result.returncode, 0, result.stderr)
 
 
-FIXTURE = r'''
+FIXTURE = r"""
 #include <cassert>
 #include <string>
 #include <vector>
@@ -58,6 +74,14 @@ struct item_location {
 };
 struct Auto { bool has_rule(item *) const { return false; } } ap;
 Auto &get_auto_pickup() { return ap; }
+namespace ccb::domains::items {
+inline item::aggregate aggregated_contents( const item &it ) {
+    return it.aggregated_contents();
+}
+inline const item_category &get_category_of_contents( const item &it ) {
+    return it.get_category_of_contents();
+}
+}
 struct advanced_inv_listitem {
     int idx; aim_location area; itype_id id;
     std::vector<item_location> items;
@@ -85,7 +109,7 @@ int main() {
                                AIM_CENTER,false);
     assert(guns.amount==2 && guns.stacks==2);
 }
-'''
+"""
 
 if __name__ == "__main__":
     unittest.main()

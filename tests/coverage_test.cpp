@@ -6,30 +6,36 @@
 #include <utility>
 #include <vector>
 
-#include "ballistics.h"
-#include "bodypart.h"
-#include "calendar.h"
+#include "domains/combat/ballistics.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "character_attire.h"
-#include "coordinates.h"
-#include "damage.h"
-#include "dispersion.h"
+#include "domains/character/character.h"
+#include "domains/character/character_attire.h"
+#include "domains/systems/coordinates.h"
+#include "domains/combat/damage.h"
+#include "domains/combat/dispersion.h"
+#include "game.h"
 #include "item.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_scale_constants.h"
-#include "monster.h"
-#include "npc.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/creatures/monster.h"
+#include "domains/npc/npc.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "point.h"
-#include "projectile.h"
-#include "ret_val.h"
-#include "string_formatter.h"
-#include "subbodypart.h"
-#include "type_id.h"
-#include "weakpoint.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/combat/projectile.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/character/subbodypart.h"
+#include "domains/systems/type_id.h"
+#include "domains/combat/weakpoint.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const damage_type_id damage_bullet( "bullet" );
 
@@ -87,8 +93,8 @@ static float get_avg_melee_dmg( item cloth, bool infect_risk = false )
 {
     map &here = get_map();
 
-    monster zed( mon_manhack, mon_pos );
-    standard_npc dude( "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
+    monster zed( here, mon_manhack, mon_pos );
+    standard_npc dude( &g->runtime(), "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
     if( infect_risk ) {
         cloth.set_flag( json_flag_FILTHY );
     }
@@ -104,7 +110,7 @@ static float get_avg_melee_dmg( item cloth, bool infect_risk = false )
         dude.set_all_parts_hp_to_max();
         dude.clear_effects();
         dude.add_effect( effect_sleep, 1_hours );
-        dude.clear_worn();
+        ccb::domains::character::clear_worn( dude );
         dude.wear_item( cloth, false );
         if( zed.melee_attack( dude, 10000.0f ) ) {
             num_hits++;
@@ -136,10 +142,10 @@ static float get_avg_bullet_dmg( const itype_id &clothing_id )
 {
     map &here = get_map();
     clear_map_without_vision();
-    std::unique_ptr<standard_npc> badguy = std::make_unique<standard_npc>( "TestBaddie",
-        badguy_pos, std::vector<itype_id>(), 0, 8, 8, 8, 8 );
-    std::unique_ptr<standard_npc> dude = std::make_unique<standard_npc>( "TestCharacter",
-        dude_pos, std::vector<itype_id>(), 0, 8, 8, 8, 8 );
+    std::unique_ptr<standard_npc> badguy = std::make_unique<standard_npc>( &g->runtime(),
+        "TestBaddie", badguy_pos, std::vector<itype_id>(), 0, 8, 8, 8, 8 );
+    std::unique_ptr<standard_npc> dude = std::make_unique<standard_npc>( &g->runtime(),
+        "TestCharacter", dude_pos, std::vector<itype_id>(), 0, 8, 8, 8, 8 );
     item cloth( clothing_id );
     projectile proj;
     proj.speed = 1000;
@@ -244,13 +250,13 @@ TEST_CASE( "Ghost_ablative_vest", "[coverage]" )
 {
     SECTION( "Ablative not covered same limb" ) {
         item full = item( itype_test_ghost_vest );
-        full.force_insert_item( item( itype_test_plate ), pocket_type::CONTAINER );
-        full.force_insert_item( item( itype_test_plate ), pocket_type::CONTAINER );
+        ccb::domains::items::force_insert_item( full,  item( itype_test_plate ), pocket_type::CONTAINER );
+        ccb::domains::items::force_insert_item( full,  item( itype_test_plate ), pocket_type::CONTAINER );
         item empty = item( itype_test_ghost_vest );
 
         // make sure vest only covers torso_upper when it has armor in it
-        REQUIRE( full.covers( sub_bodypart_id( "torso_upper" ) ) );
-        REQUIRE( !empty.covers( sub_bodypart_id( "torso_upper" ) ) );
+        REQUIRE( ccb::domains::items::covers( full,  sub_bodypart_id( "torso_upper" ) ) );
+        REQUIRE( !ccb::domains::items::covers( empty,  sub_bodypart_id( "torso_upper" ) ) );
         const float dmg_full = get_avg_melee_dmg( full );
         const float dmg_empty = get_avg_melee_dmg( empty );
         // make sure the armor is counting even if the base vest doesn't do anything
@@ -264,16 +270,16 @@ TEST_CASE( "helmet_with_face_shield_coverage", "[coverage]" )
     clear_avatar();
 
     item hat_hard( itype_hat_hard );
-    CHECK( hat_hard.get_coverage( body_part_eyes ) == 0 );
+    CHECK( ccb::domains::items::get_coverage( hat_hard,  body_part_eyes ) == 0 );
 
     WHEN( "wearing helmet with face shield should cover eyes and mouth" ) {
         item face_shield( itype_face_shield );
         REQUIRE( hat_hard.put_in( face_shield, pocket_type::CONTAINER ).success() );
         dummy.wear_item( hat_hard );
 
-        CHECK( hat_hard.get_coverage( body_part_eyes ) == 100 );
-        CHECK( hat_hard.get_coverage( body_part_mouth ) == 100 );
-        CHECK( hat_hard.get_coverage( sub_body_part_eyes_right ) == 100 );
+        CHECK( ccb::domains::items::get_coverage( hat_hard,  body_part_eyes ) == 100 );
+        CHECK( ccb::domains::items::get_coverage( hat_hard,  body_part_mouth ) == 100 );
+        CHECK( ccb::domains::items::get_coverage( hat_hard,  sub_body_part_eyes_right ) == 100 );
     }
 
 }
@@ -283,7 +289,7 @@ TEST_CASE( "vest_with_plate_coverage", "[coverage]" )
     //Vest covers torso_upper and torso_lower
     item vest = item( itype_ballistic_vest_esapi );
     //100 (torso_upper coverage) * 0.6 (torso_upper max_coverage) + 80 (torso_lower coverage) * 0.4
-    CHECK( vest.get_coverage( body_part_torso ) == 92 );
+    CHECK( ccb::domains::items::get_coverage( vest,  body_part_torso ) == 92 );
 
     WHEN( "inserting 2 plates" ) {
         //Each plate covers torso_upper with coverage 45
@@ -291,7 +297,7 @@ TEST_CASE( "vest_with_plate_coverage", "[coverage]" )
         CHECK( vest.put_in( item( itype_test_plate ), pocket_type::CONTAINER ).success() );
 
         THEN( "vest with plates should retain the same coverage" ) {
-            CHECK( vest.get_coverage( body_part_torso ) == 92 );
+            CHECK( ccb::domains::items::get_coverage( vest,  body_part_torso ) == 92 );
         }
     }
 
@@ -301,9 +307,9 @@ TEST_CASE( "Off_Limb_Ghost_ablative_vest", "[coverage]" )
 {
     SECTION( "Ablative not covered separate limb" ) {
         item full = item( itype_test_ghost_vest );
-        full.force_insert_item( item( itype_test_plate_skirt_super ), pocket_type::CONTAINER );
+        ccb::domains::items::force_insert_item( full,  item( itype_test_plate_skirt_super ), pocket_type::CONTAINER );
 
-        standard_npc dude( "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
+        standard_npc dude( &g->runtime(), "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
         dude.wear_item( full, false );
         damage_instance du_full = damage_instance( damage_bullet, 100.0f );
         dude.absorb_hit( weakpoint_attack(), bodypart_id( "leg_l" ), du_full );
@@ -313,25 +319,25 @@ TEST_CASE( "Off_Limb_Ghost_ablative_vest", "[coverage]" )
 
 TEST_CASE( "body_temperature_clothing_coverage_performance", "[.][performance][bodytemp]" )
 {
-    standard_npc dude( "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
+    standard_npc dude( &g->runtime(), "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
     clear_character( dude, true );
 
     bool all_worn = true;
     for( int i = 0; i < 20; ++i ) {
-        all_worn &= static_cast<bool>( dude.worn.wear_item( dude, item( itype_test_consolidate ), false,
+        all_worn &= static_cast<bool>( dude.inventory_state().worn.wear_item( dude, item( itype_test_consolidate ), false,
             false, false, true ) );
     }
     REQUIRE( all_worn );
 
     const std::vector<bodypart_id> body_parts = dude.get_all_body_parts();
     std::vector<const item *> worn_items;
-    dude.worn.inv_dump( worn_items );
+    dude.inventory_state().worn.inv_dump( worn_items );
 
     BENCHMARK( "clothing->covers(bp)" ) {
         long long covers_checksum = 0;
         for( const bodypart_id &bp : body_parts ) {
             for( const item *clothing : worn_items ) {
-                covers_checksum += clothing->covers( bp );
+                covers_checksum += ccb::domains::items::covers( *(clothing),  bp );
             }
         }
         return covers_checksum;
@@ -341,7 +347,7 @@ TEST_CASE( "body_temperature_clothing_coverage_performance", "[.][performance][b
         long long warmth_checksum = 0;
         for( const bodypart_id &bp : body_parts ) {
             for( const item *clothing : worn_items ) {
-                warmth_checksum += clothing->get_warmth( bp );
+                warmth_checksum += ccb::domains::items::get_warmth( *(clothing),  bp );
             }
         }
         return warmth_checksum;
@@ -349,7 +355,7 @@ TEST_CASE( "body_temperature_clothing_coverage_performance", "[.][performance][b
 
     BENCHMARK( "outfit::warmth(dude)" ) {
         long long outfit_warmth_checksum = 0;
-        for( const auto &entry : dude.worn.warmth( dude ) ) {
+        for( const auto &entry : dude.inventory_state().worn.warmth( dude ) ) {
             outfit_warmth_checksum += entry.second;
         }
         return outfit_warmth_checksum;
@@ -357,14 +363,14 @@ TEST_CASE( "body_temperature_clothing_coverage_performance", "[.][performance][b
 
     BENCHMARK( "outfit::wind_resistance(dude)" ) {
         long long wind_checksum = 0;
-        for( const auto &entry : dude.worn.wind_resistance( dude ) ) {
+        for( const auto &entry : dude.inventory_state().worn.wind_resistance( dude ) ) {
             wind_checksum += entry.second;
         }
         return wind_checksum;
     };
 
     BENCHMARK( "Character::update_bodytemp()" ) {
-        dude.update_bodytemp();
+        ccb::domains::character::update_bodytemp( dude );
     };
 
     SUCCEED();

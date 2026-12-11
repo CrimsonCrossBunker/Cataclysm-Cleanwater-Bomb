@@ -1,6 +1,6 @@
 // RUN: %check_clang_tidy -allow-stdinc %s cata-static-string_id-constants %t -- --load=%cata_plugin -- -isystem %cata_include
 
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 
 static const bionic_id bio_cloak( "bio_cloak" );
 

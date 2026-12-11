@@ -1,6 +1,6 @@
 // RUN: %check_clang_tidy -allow-stdinc %s cata-use-named-point-constants %t -- --load=%cata_plugin -- -isystem %cata_include
 
-#include "point.h"
+#include "domains/map/point.h"
 
 point p0( 0, 0 );
 // CHECK-MESSAGES: warning: Prefer constructing 'point' from named constant 'point::zero' rather than explicit integer arguments. [cata-use-named-point-constants]

@@ -1,11 +1,15 @@
 cmake_minimum_required(VERSION 3.20)
 
 set(CHKJSON_SOURCES
-        ${CMAKE_SOURCE_DIR}/src/json.cpp
+        ${CMAKE_SOURCE_DIR}/src/domains/systems/json.cpp
+        ${CMAKE_SOURCE_DIR}/src/domains/systems/json_split_object.cpp
+        ${CMAKE_SOURCE_DIR}/src/domains/systems/json_split_array.cpp
+        ${CMAKE_SOURCE_DIR}/src/domains/systems/json_split_text_in.cpp
+        ${CMAKE_SOURCE_DIR}/src/domains/systems/json_split_errors_read.cpp
         ${CMAKE_SOURCE_DIR}/src/chkjson/chkjson.cpp)
 
 set(CHKJSON_HEADERS
-        ${CMAKE_SOURCE_DIR}/src/json.h)
+        ${CMAKE_SOURCE_DIR}/src/domains/systems/json.h)
 
 # test chain
 add_custom_target(

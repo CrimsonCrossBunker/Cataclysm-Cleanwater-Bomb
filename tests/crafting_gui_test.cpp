@@ -11,30 +11,34 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "character_attire.h"
-#include "color.h"
-#include "crafting_gui_helpers.h"
-#include "flat_set.h"
-#include "flexbuffer_json.h"
+#include "domains/character/character.h"
+#include "domains/character/character_attire.h"
+#include "domains/systems/color.h"
+#include "legacy_frontends/menus/crafting_gui_helpers.h"
+#include "domains/systems/flat_set.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "game.h"
 #include "item.h"
-#include "json_loader.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "npc.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/npc/npc.h"
 #include "options_helpers.h"
 #include "player_helpers.h"
-#include "proficiency.h"
-#include "recipe.h"
-#include "recipe_dictionary.h"
-#include "requirements.h"
-#include "temp_crafting_inventory.h"
-#include "type_id.h"
-#include "uistate.h"
-#include "weather_type.h"
+#include "domains/character/proficiency.h"
+#include "domains/crafting/recipe.h"
+#include "domains/crafting/recipe_dictionary.h"
+#include "domains/crafting/requirements.h"
+#include "domains/crafting/temp_crafting_inventory.h"
+#include "domains/systems/type_id.h"
+#include "legacy_frontends/uistate.h"
+#include "domains/worldgen/weather_type.h"
+#include "domains/character/world_ui_session.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const itype_id itype_2x4( "2x4" );
 static const itype_id itype_billet_wood( "billet_wood" );
@@ -84,7 +88,7 @@ static Character &setup_character()
     clear_avatar();
     clear_map_without_vision();
     Character &guy = get_avatar();
-    guy.worn.wear_item( guy, item( itype_debug_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_debug_backpack ), false, false );
     guy.invalidate_crafting_inventory();
     return guy;
 }
@@ -146,10 +150,10 @@ TEST_CASE( "recipe_availability_would_use_rotten", "[crafting][gui]" )
     Character &guy = setup_character();
     guy.set_skill_level( skill_cooking, 3 );
     item rotten_fat1( itype_fat );
-    rotten_fat1.set_rot( 1000_hours ); // force rotten
+    ccb::domains::items::set_rot( rotten_fat1,  1000_hours ); // force rotten
     guy.i_add( rotten_fat1 );
     item rotten_fat2( itype_fat );
-    rotten_fat2.set_rot( 1000_hours );
+    ccb::domains::items::set_rot( rotten_fat2,  1000_hours );
     guy.i_add( rotten_fat2 );
     guy.i_add( item( itype_knife_hunting ) );
     guy.invalidate_crafting_inventory();
@@ -168,7 +172,7 @@ TEST_CASE( "recipe_availability_would_use_favorite", "[crafting][gui]" )
     guy.set_skill_level( skill_fabrication, 2 );
     guy.set_skill_level( skill_melee, 1 );
     item fav_2x4( itype_2x4 );
-    fav_2x4.set_favorite( true );
+    ccb::domains::items::set_favorite( fav_2x4,  true );
     guy.i_add( fav_2x4 );
     guy.invalidate_crafting_inventory();
 
@@ -263,7 +267,7 @@ TEST_CASE( "can_start_craft_ok", "[crafting][gui]" )
     scoped_weather_override weather_clear( WEATHER_CLEAR );
     calendar::turn = calendar::turn_zero + 9_hours + 30_minutes;
     g->reset_light_level();
-    get_map().build_map_cache( 0, false );
+    ccb::domains::maps::build_map_cache( get_map(),  0, false );
 
     const recipe &rec = recipe_cudgel_test_no_tools.obj();
     availability avail( guy, &rec );
@@ -281,7 +285,7 @@ TEST_CASE( "can_start_craft_cannot_craft_no_components", "[crafting][gui]" )
     scoped_weather_override weather_clear( WEATHER_CLEAR );
     calendar::turn = calendar::turn_zero + 9_hours + 30_minutes;
     g->reset_light_level();
-    get_map().build_map_cache( 0, false );
+    ccb::domains::maps::build_map_cache( get_map(),  0, false );
 
     const recipe &rec = recipe_cudgel_test_no_tools.obj();
     availability avail( guy, &rec );
@@ -300,7 +304,7 @@ TEST_CASE( "can_start_craft_cannot_craft_no_primary_skill", "[crafting][gui]" )
     scoped_weather_override weather_clear( WEATHER_CLEAR );
     calendar::turn = calendar::turn_zero + 9_hours + 30_minutes;
     g->reset_light_level();
-    get_map().build_map_cache( 0, false );
+    ccb::domains::maps::build_map_cache( get_map(),  0, false );
 
     const recipe &rec = recipe_cudgel_test_no_tools.obj();
     availability avail( guy, &rec );
@@ -323,7 +327,7 @@ TEST_CASE( "can_start_craft_too_dark", "[crafting][gui]" )
     scoped_weather_override weather_clear( WEATHER_CLEAR );
     calendar::turn = calendar::turn_zero;
     g->reset_light_level();
-    get_map().build_map_cache( 0, false );
+    ccb::domains::maps::build_map_cache( get_map(),  0, false );
 
     const recipe &rec = recipe_cudgel_test_no_tools.obj();
     availability avail( guy, &rec );
@@ -344,7 +348,7 @@ TEST_CASE( "can_start_craft_ok_at_midday", "[crafting][gui]" )
     scoped_weather_override weather_clear( WEATHER_CLEAR );
     calendar::turn = calendar::turn_zero + 9_hours + 30_minutes;
     g->reset_light_level();
-    get_map().build_map_cache( 0, false );
+    ccb::domains::maps::build_map_cache( get_map(),  0, false );
 
     const recipe &rec = recipe_cudgel_test_no_tools.obj();
     availability avail( guy, &rec );
@@ -596,10 +600,10 @@ TEST_CASE( "recipe_info_would_use_rotten", "[crafting][gui]" )
     Character &guy = setup_character();
     guy.set_skill_level( skill_cooking, 3 );
     item rotten_fat1( itype_fat );
-    rotten_fat1.set_rot( 1000_hours );
+    ccb::domains::items::set_rot( rotten_fat1,  1000_hours );
     guy.i_add( rotten_fat1 );
     item rotten_fat2( itype_fat );
-    rotten_fat2.set_rot( 1000_hours );
+    ccb::domains::items::set_rot( rotten_fat2,  1000_hours );
     guy.i_add( rotten_fat2 );
     guy.i_add( item( itype_knife_hunting ) );
     guy.invalidate_crafting_inventory();
@@ -622,7 +626,7 @@ TEST_CASE( "recipe_info_would_use_favorite", "[crafting][gui]" )
     guy.set_skill_level( skill_fabrication, 2 );
     guy.set_skill_level( skill_melee, 1 );
     item fav_2x4( itype_2x4 );
-    fav_2x4.set_favorite( true );
+    ccb::domains::items::set_favorite( fav_2x4,  true );
     guy.i_add( fav_2x4 );
     guy.invalidate_crafting_inventory();
 
@@ -739,7 +743,7 @@ TEST_CASE( "recipe_info_known_by_helper", "[crafting][gui]" )
     REQUIRE_FALSE( guy.knows_recipe( &rec ) );
 
     // Create an NPC helper who knows the recipe
-    standard_npc helper( "TestHelper" );
+    standard_npc helper( &g->runtime(), "TestHelper" );
     helper.learn_recipe( &rec );
     REQUIRE( helper.knows_recipe( &rec ) );
 
@@ -1092,24 +1096,31 @@ TEST_CASE( "result_info_varsize_poor_fit_warning", "[crafting][gui][result_info]
 
 // --- Recipe list pipeline tests ---
 
-static void clear_recipe_ui_state()
+static void clear_recipe_ui_state( Character *const guy = nullptr )
 {
     uistate.hidden_recipes.clear();
     uistate.expanded_recipes.clear();
     uistate.read_recipes.clear();
+    if( guy != nullptr && guy->world() != nullptr ) {
+        auto &ui = ccb::domains::character::world_ui_session( *guy->world() );
+        ui.hidden_recipes.clear();
+        ui.expanded_recipes.clear();
+        ui.read_recipes.clear();
+    }
 }
 
 TEST_CASE( "build_recipe_list_hides_hidden", "[crafting][gui][recipe_list]" )
 {
-    clear_recipe_ui_state();
     Character &guy = setup_character();
+    clear_recipe_ui_state( &guy );
 
     const recipe *cudgel = &recipe_cudgel_test_no_tools.obj();
     const recipe *tallow = &recipe_test_tallow.obj();
     std::vector<const recipe *> picking = { cudgel, tallow };
     recipe_subset available = make_subset( picking );
 
-    uistate.hidden_recipes.insert( recipe_cudgel_test_no_tools );
+    ccb::domains::character::world_ui_session( *guy.world() ).hidden_recipes.insert(
+        recipe_cudgel_test_no_tools );
 
     std::map<const recipe *, availability> cache;
     recipe_list_data result = build_recipe_list( picking, false, false,
@@ -1123,14 +1134,15 @@ TEST_CASE( "build_recipe_list_hides_hidden", "[crafting][gui][recipe_list]" )
 
 TEST_CASE( "build_recipe_list_skip_hidden_filter", "[crafting][gui][recipe_list]" )
 {
-    clear_recipe_ui_state();
     Character &guy = setup_character();
+    clear_recipe_ui_state( &guy );
 
     const recipe *cudgel = &recipe_cudgel_test_no_tools.obj();
     std::vector<const recipe *> picking = { cudgel };
     recipe_subset available = make_subset( picking );
 
-    uistate.hidden_recipes.insert( recipe_cudgel_test_no_tools );
+    ccb::domains::character::world_ui_session( *guy.world() ).hidden_recipes.insert(
+        recipe_cudgel_test_no_tools );
 
     std::map<const recipe *, availability> cache;
     recipe_list_data result = build_recipe_list( picking, true, false,
@@ -1143,8 +1155,8 @@ TEST_CASE( "build_recipe_list_skip_hidden_filter", "[crafting][gui][recipe_list]
 
 TEST_CASE( "build_recipe_list_sort_craftable_first", "[crafting][gui][recipe_list]" )
 {
-    clear_recipe_ui_state();
     Character &guy = setup_character();
+    clear_recipe_ui_state( &guy );
     guy.set_skill_level( skill_fabrication, 2 );
     guy.set_skill_level( skill_melee, 1 );
     guy.i_add( item( itype_2x4 ) );
@@ -1175,8 +1187,8 @@ TEST_CASE( "build_recipe_list_sort_craftable_first", "[crafting][gui][recipe_lis
 
 TEST_CASE( "build_recipe_list_expands_nested", "[crafting][gui][recipe_list]" )
 {
-    clear_recipe_ui_state();
     Character &guy = setup_character();
+    clear_recipe_ui_state( &guy );
     guy.set_skill_level( skill_fabrication, 2 );
     guy.set_skill_level( skill_melee, 1 );
 
@@ -1186,7 +1198,8 @@ TEST_CASE( "build_recipe_list_expands_nested", "[crafting][gui][recipe_list]" )
     // available_recipes must contain the child recipe for expansion to include it
     recipe_subset available = make_subset( { nested, cudgel } );
 
-    uistate.expanded_recipes.insert( recipe_test_nested_weapons );
+    ccb::domains::character::world_ui_session( *guy.world() ).expanded_recipes.insert(
+        recipe_test_nested_weapons );
 
     std::map<const recipe *, availability> cache;
     recipe_list_data result = build_recipe_list( picking, false, false,
@@ -1218,13 +1231,14 @@ TEST_CASE( "recipe_subset_rejects_missing_saved_recipes", "[crafting][recipe_lis
 
 TEST_CASE( "nested_recipe_expansion_excludes_null_children", "[crafting][gui][recipe_list]" )
 {
-    clear_recipe_ui_state();
     Character &guy = setup_character();
+    clear_recipe_ui_state( &guy );
     recipe nested = recipe_test_nested_weapons.obj();
     nested.nested_category_data = { recipe_cudgel_test_no_tools, recipe_id::NULL_ID() };
     const recipe *cudgel = &recipe_cudgel_test_no_tools.obj();
     recipe_subset available = make_subset( { &nested, cudgel, &recipe_id::NULL_ID().obj() } );
-    uistate.expanded_recipes.insert( nested.ident() );
+    ccb::domains::character::world_ui_session( *guy.world() ).expanded_recipes.insert(
+        nested.ident() );
     std::map<const recipe *, availability> cache;
     const recipe_list_data result = build_recipe_list( { &nested }, false, false,
         guy, false, nullptr, false, false, cache, available );
@@ -1236,8 +1250,8 @@ TEST_CASE( "nested_recipe_expansion_excludes_null_children", "[crafting][gui][re
 
 TEST_CASE( "list_nested_generates_tree", "[crafting][gui][recipe_list]" )
 {
-    clear_recipe_ui_state();
     Character &guy = setup_character();
+    clear_recipe_ui_state( &guy );
     guy.set_skill_level( skill_fabrication, 2 );
     guy.set_skill_level( skill_melee, 1 );
 
@@ -1257,7 +1271,7 @@ TEST_CASE( "crafting_component_snapshot_preserves_counts_and_colors", "[crafting
     item wood( itype_2x4 );
     SECTION( "ordinary component" ) {}
     SECTION( "favorite component" ) {
-        wood.set_favorite( true );
+        ccb::domains::items::set_favorite( wood,  true );
     }
     guy.i_add( wood );
     guy.invalidate_crafting_inventory();

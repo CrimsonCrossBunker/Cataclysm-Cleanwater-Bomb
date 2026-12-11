@@ -3,7 +3,7 @@
 #define CATA_TESTS_OPTIONS_HELPERS_H
 
 #include <string> // IWYU pragma: keep
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 
 // RAII class to temporarily override a particular option value
 // The previous value will be restored in the destructor

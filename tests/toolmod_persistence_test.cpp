@@ -5,21 +5,23 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "flexbuffer_json.h"
-#include "inventory_ui.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "legacy_frontends/menus/inventory_ui.h"
 #include "item.h"
-#include "item_location.h"
-#include "item_pocket.h"
-#include "json.h"
-#include "json_loader.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_selector.h"
-#include "pocket_type.h"
-#include "point.h"
-#include "ret_val.h"
-#include "type_id.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_pocket.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_selector.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_magazine_battery_mod( "magazine_battery_mod" );
 static const itype_id itype_small_storage_battery( "small_storage_battery" );
@@ -39,9 +41,9 @@ TEST_CASE( "toolmod_pocket_visibility_survives_save_load", "[item][pocket][toolm
     const bool collapsed = GENERATE( false, true );
     inventory_selector_preset preset;
     inventory_column column( preset );
-    inventory_entry entry( std::vector<item_location> {item_location( map_cursor( pos ), &lamp )} );
+    inventory_entry entry( std::vector<item_location> {item_location( map_cursor( here, pos ), &lamp )} );
     column.set_collapsed( entry, collapsed );
-    REQUIRE( lamp.is_collapsed() == collapsed );
+    REQUIRE( ccb::domains::items::is_collapsed( lamp ) == collapsed );
 
     std::ostringstream stream;
     JsonOut json( stream );
@@ -52,8 +54,8 @@ TEST_CASE( "toolmod_pocket_visibility_survives_save_load", "[item][pocket][toolm
     REQUIRE( restored.all_items_top( pocket_type::MOD ).size() == 1 );
     CHECK( restored.all_items_top( pocket_type::MOD ).front()->typeId() ==
            itype_magazine_battery_mod );
-    CHECK( restored.is_collapsed() == collapsed );
-    for( const item_pocket *pocket : restored.get_pockets( []( const item_pocket & pocket ) {
+    CHECK( ccb::domains::items::is_collapsed( restored ) == collapsed );
+    for( const item_pocket *pocket : ccb::domains::items::get_pockets( restored,  []( const item_pocket & pocket ) {
     return pocket.is_standard_type() || pocket.is_type( pocket_type::MOD );
     } ) ) {
         CHECK( pocket->settings.is_collapsed() == collapsed );

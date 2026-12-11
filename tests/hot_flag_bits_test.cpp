@@ -3,14 +3,15 @@
 #include <string>
 
 #include "cata_catch.h"
-#include "flag.h"
-#include "flexbuffer_json.h"
+#include "domains/items/flag.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "item.h"
-#include "json.h"
-#include "json_loader.h"
-#include "pocket_type.h"
-#include "ret_val.h"
-#include "type_id.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/items/pocket_type.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
+#include "domains/items/item_combat_ops.h"
 
 static const itype_id itype_attachable_ear_muffs( "attachable_ear_muffs" );
 static const itype_id itype_helmet_army( "helmet_army" );
@@ -41,7 +42,7 @@ TEST_CASE( "hot_flag_bits_unset_flags_clears_all_own_bits", "[item][flag]" )
     it.set_flag( flag_DIRTY );
     REQUIRE( ( it.own_hot_flags() & ( bit_fit | bit_dirty ) ) == ( bit_fit | bit_dirty ) );
 
-    it.unset_flags();
+    ccb::domains::items::unset_flags( it );
     CHECK( it.own_hot_flags() == 0 );
 }
 

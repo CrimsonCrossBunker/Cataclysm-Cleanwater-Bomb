@@ -8,23 +8,26 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "computer.h"
-#include "coordinates.h"
-#include "dialogue.h"
-#include "flexbuffer_json.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/computer/computer.h"
+#include "domains/systems/coordinates.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/character/player_session_state.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "game.h"
-#include "item_location.h"
-#include "json_loader.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "math_parser_diag_value.h"
+#include "domains/game/sim_world.h"
+#include "domains/items/item_location.h"
+#include "domains/systems/json_loader.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/systems/math_parser_diag_value.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "talker.h"
-#include "talker_topic.h"
-#include "type_id.h"
-#include "worldfactory.h"
+#include "domains/map/point.h"
+#include "domains/dialogue/talker.h"
+#include "domains/dialogue/talker_topic.h"
+#include "domains/systems/type_id.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/game/worldfactory.h"
 
 static const dimension_id
 dimension_world_netherum_labyrinth_safehouse( "netherum_labyrinth_safehouse" );
@@ -33,10 +36,11 @@ TEST_CASE( "dialogue_without_initial_topics_does_not_start", "[dialogue][compute
 {
     clear_avatar();
     avatar &player = get_avatar();
-    restore_on_out_of_scope restore_radio( player.dialogue_by_radio );
-    restore_on_out_of_scope restore_remote_name( player.dialogue_remote_name );
-    player.dialogue_by_radio = false;
-    player.dialogue_remote_name = "existing conversation";
+    restore_on_out_of_scope restore_radio( ccb::domains::character::dialogue_by_radio( player ) );
+    restore_on_out_of_scope restore_remote_name(
+        ccb::domains::character::dialogue_remote_name( player ) );
+    ccb::domains::character::dialogue_by_radio( player ) = false;
+    ccb::domains::character::dialogue_remote_name( player ) = "existing conversation";
     auto terminal = std::make_unique<computer>( "Empty terminal", 0,
                     tripoint_abs_ms( 120, 240, -2 ) );
     std::unique_ptr<talker> speaker;
@@ -55,10 +59,11 @@ TEST_CASE( "dialogue_without_initial_topics_does_not_start", "[dialogue][compute
 
     REQUIRE( speaker );
     REQUIRE( speaker->get_topics( false ).empty() );
-    CHECK( player.talk_to( std::move( speaker ), true, true, true, {}, "Empty terminal" ) ==
+    CHECK( ccb::domains::character::talk_to(
+               player, std::move( speaker ), true, true, true, {}, "Empty terminal" ) ==
            avatar_talk_to_result::not_started );
-    CHECK_FALSE( player.dialogue_by_radio );
-    CHECK( player.dialogue_remote_name == "existing conversation" );
+    CHECK_FALSE( ccb::domains::character::dialogue_by_radio( player ) );
+    CHECK( ccb::domains::character::dialogue_remote_name( player ) == "existing conversation" );
 }
 
 TEST_CASE( "terminal_open_dialogue_effect_without_topics_is_safe",
@@ -112,16 +117,16 @@ TEST_CASE( "dimension_travel_invalidates_the_departed_terminal_safely",
 {
     clear_avatar();
     clear_map_without_vision();
-    REQUIRE( world_generator->active_world );
-    restore_on_out_of_scope restore_saves( world_generator->active_world->world_saves );
-    world_generator->active_world->world_saves.clear();
+    REQUIRE( world_generator->current_world );
+    restore_on_out_of_scope restore_saves( world_generator->current_world->world_saves );
+    world_generator->current_world->world_saves.clear();
     const dimension_id origin = g->get_dimension_prefix();
-    const bool previous_checkpoint = g->dimension_checkpoint_pending;
+    const bool previous_checkpoint = g->sim_world().dimension_checkpoint_pending;
     on_out_of_scope return_home( [&]() {
         if( g->get_dimension_prefix() != origin ) {
             g->travel_to_dimension( origin, {}, {}, std::nullopt, nullptr );
         }
-        g->dimension_checkpoint_pending = previous_checkpoint;
+        g->sim_world().dimension_checkpoint_pending = previous_checkpoint;
     } );
     map &here = get_map();
     const tripoint_bub_ms position( 60, 60, 0 );
@@ -133,7 +138,7 @@ TEST_CASE( "dimension_travel_invalidates_the_departed_terminal_safely",
     REQUIRE( g->travel_to_dimension( dimension_world_netherum_labyrinth_safehouse, {}, {},
                                      std::nullopt, nullptr ) );
 
-    CHECK( g->dimension_checkpoint_pending );
+    CHECK( g->sim_world().dimension_checkpoint_pending );
     CHECK( speaker->get_computer() == nullptr );
     CHECK( speaker->disp_name() == "Labyrinth terminal" );
     CHECK( speaker->pos_abs() == original_position );

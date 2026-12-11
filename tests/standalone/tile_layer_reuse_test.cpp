@@ -4,9 +4,9 @@
 #include <new>
 #include <string>
 
-#include "coordinates.h"
-#include "lightmap.h"
-#include "tile_layer_view.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/lightmap.h"
+#include "legacy_frontends/sdl/tile_layer_view.h"
 
 static bool count_allocations = false;
 static unsigned allocations = 0;

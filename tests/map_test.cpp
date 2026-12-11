@@ -1,4 +1,4 @@
-#include <field.h>
+#include "domains/map/field.h"
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -8,35 +8,43 @@
 #include <string>
 #include <vector>
 
-#include "active_item_cache.h"
+#include "domains/items/active_item_cache.h"
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "coordinates.h"
-#include "cuboid_rectangle.h"
-#include "enums.h"
-#include "field_type.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/cuboid_rectangle.h"
+#include "domains/systems/enums.h"
+#include "domains/map/field_type.h"
 #include "game.h"
 #include "item.h"
-#include "item_contents.h"
-#include "item_location.h"
-#include "itype.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/items/item_contents.h"
+#include "domains/items/item_location.h"
+#include "domains/items/itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "map_iterator.h"
-#include "map_scale_constants.h"
-#include "map_selector.h"
-#include "monster.h"
-#include "pocket_type.h"
-#include "point.h"
-#include "ret_val.h"
-#include "submap.h"
-#include "type_id.h"
-#include "units.h"
-#include "value_ptr.h"
-#include "weather.h"
+#include "domains/map/map_iterator.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/map_selector.h"
+#include "domains/creatures/monster.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/systems/ret_val.h"
+#include "domains/map/submap.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/systems/value_ptr.h"
+#include "domains/worldgen/weather.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const itype_id itype_almond_milk( "almond_milk" );
 static const itype_id itype_bag_plastic( "bag_plastic" );
@@ -49,7 +57,7 @@ TEST_CASE( "map_coordinate_conversion_functions" )
     map &here = get_map();
 
     const on_out_of_scope restore_vertical_shift( [&here]() {
-        here.vertical_shift( 0 );
+        ccb::domains::maps::vertical_shift( here,  0 );
     } );
 
     tripoint_bub_ms test_point = tripoint_bub_ms::zero +
@@ -65,7 +73,7 @@ TEST_CASE( "map_coordinate_conversion_functions" )
     if( here.get_abs_sub().y() == 0 ) {
         here.shift( point_rel_sm::south );
     }
-    here.vertical_shift( z );
+    ccb::domains::maps::vertical_shift( here,  z );
 
     CAPTURE( here.get_abs_sub() );
 
@@ -102,10 +110,10 @@ TEST_CASE( "destroy_grabbed_furniture" )
         player_character.grab( object_type::FURNITURE, tripoint_rel_ms::east );
         REQUIRE( player_character.get_grab_type() == object_type::FURNITURE );
         WHEN( "The furniture grabbed by the player is destroyed" ) {
-            here.destroy( grab_point );
+            ccb::domains::maps::destroy( here,  grab_point );
             THEN( "The player's grab is released" ) {
                 CHECK( player_character.get_grab_type() == object_type::NONE );
-                CHECK( player_character.grab_point == tripoint_rel_ms::zero );
+                CHECK( player_character.body_state().grab_point == tripoint_rel_ms::zero );
             }
         }
     }
@@ -118,7 +126,7 @@ TEST_CASE( "cut_down_standard_tree_creates_stump" )
     const tripoint_bub_ms tree_pos( 60, 60, 0 );
     here.ter_set( tree_pos, ter_id( "t_tree" ) );
 
-    here.cut_down_tree( tree_pos, point_rel_ms::east );
+    ccb::domains::maps::cut_down_tree( here,  tree_pos, point_rel_ms::east );
 
     CHECK( here.ter( tree_pos ) == ter_id( "t_stump" ) );
 }
@@ -130,7 +138,7 @@ TEST_CASE( "cut_down_no_stump_tree_uses_bash_result" )
     const tripoint_bub_ms tree_pos( 60, 60, 0 );
     here.ter_set( tree_pos, ter_id( "t_bamboo_tall" ) );
 
-    here.cut_down_tree( tree_pos, point_rel_ms::east );
+    ccb::domains::maps::cut_down_tree( here,  tree_pos, point_rel_ms::east );
 
     CHECK( here.ter( tree_pos ) == ter_id( "t_dirt" ) );
 }
@@ -143,7 +151,7 @@ TEST_CASE( "cut_down_no_stump_tree_bashes_through_fields" )
     here.ter_set( tree_pos, ter_id( "t_bamboo_tall" ) );
     REQUIRE( here.add_field( tree_pos, fd_web, 1 ) );
 
-    here.cut_down_tree( tree_pos, point_rel_ms::east );
+    ccb::domains::maps::cut_down_tree( here,  tree_pos, point_rel_ms::east );
 
     CHECK( here.ter( tree_pos ) == ter_id( "t_dirt" ) );
     CHECK( here.field_at( tree_pos ).find_field( fd_web ) == nullptr );
@@ -157,6 +165,7 @@ TEST_CASE( "map_bounds_checking" )
     // inelegant solution.
     clear_map_without_vision();
     map m;
+    m.bind_world( &g->runtime() );
     tripoint_abs_sm point_away_from_real_map( get_map().get_abs_sub() + point( MAPSIZE_X, 0 ) );
     m.load( point_away_from_real_map, false );
     for( int x = -1; x <= MAPSIZE_X; ++x ) {
@@ -228,7 +237,7 @@ TEST_CASE( "tinymap_bounds_checking" )
     // work around the problem we clear the map of vehicles, but this is an
     // inelegant solution.
     clear_map_without_vision();
-    tinymap m;
+    tinymap m( &g->runtime() );
     tripoint_abs_sm point_away_from_real_map( get_map().get_abs_sub() + point( MAPSIZE_X, 0 ) );
     m.load( project_to<coords::omt>( point_away_from_real_map + point::east ),
             false ); // Add submap to ensure to OMT lies beyond the reality bubble
@@ -250,7 +259,7 @@ TEST_CASE( "tinymap_bounds_checking" )
 
 void map::check_submap_active_item_consistency()
 {
-    process_items();
+    ccb::domains::maps::process_items( *this );
     for( int z = -OVERMAP_DEPTH; z < OVERMAP_HEIGHT; ++z ) {
         for( int x = 0; x < MAPSIZE; ++x ) {
             for( int y = 0; y < MAPSIZE; ++y ) {
@@ -258,13 +267,13 @@ void map::check_submap_active_item_consistency()
                 submap *s = get_submap_at_grid( p );
                 REQUIRE( s != nullptr );
                 bool submap_has_active_items = !s->active_items.empty();
-                bool cache_has_active_items = submaps_with_active_items.count( p + abs_sub.xy() ) != 0;
+                bool cache_has_active_items = indices_.submaps_with_active_items.count( p + abs_sub.xy() ) != 0;
                 CAPTURE( abs_sub.xy(), p, p + abs_sub.xy() );
                 CHECK( submap_has_active_items == cache_has_active_items );
             }
         }
     }
-    for( const tripoint_abs_sm &p : submaps_with_active_items ) {
+    for( const tripoint_abs_sm &p : indices_.submaps_with_active_items ) {
         tripoint_rel_sm rel = p - abs_sub.xy();
         half_open_rectangle<point_rel_sm> map( point_rel_sm(), point_rel_sm( MAPSIZE, MAPSIZE ) );
         CAPTURE( rel );
@@ -286,13 +295,13 @@ TEST_CASE( "active_item_cache_does_not_duplicate_items_after_index_invalidation"
 {
     active_item_cache cache;
     item survivor( itype_disinfectant );
-    REQUIRE( survivor.needs_processing() );
+    REQUIRE( ccb::domains::items::needs_processing( survivor ) );
     REQUIRE( cache.add( survivor, point_rel_ms::zero ) );
 
     // Removing an expired item invalidates the lookup index.
     // The surviving item is still in the cache, so adding it again must rebuild the index instead of creating a duplicate.
     // Repeat for more than one processing interval so duplicates would also be visible in get_for_processing().
-    const int invalidations = survivor.processing_speed() + 1;
+    const int invalidations = ccb::domains::items::processing_speed( survivor ) + 1;
     for( int i = 0; i < invalidations; ++i ) {
         auto temporary = std::make_unique<item>( itype_disinfectant );
         cache.add( *temporary, point_rel_ms::zero );
@@ -319,17 +328,17 @@ TEST_CASE( "inactive_container_with_active_contents", "[active_item][map]" )
     tripoint_abs_sm const test_loc_sm = project_to<coords::sm>( here.get_abs( test_loc ) );
 
     item bottle_plastic( itype_bottle_plastic );
-    REQUIRE( !bottle_plastic.needs_processing() );
+    REQUIRE( !ccb::domains::items::needs_processing( bottle_plastic ) );
     item disinfectant( itype_disinfectant );
-    REQUIRE( disinfectant.needs_processing() );
+    REQUIRE( ccb::domains::items::needs_processing( disinfectant ) );
 
     ret_val<void> const ret =
         bottle_plastic.put_in( disinfectant, pocket_type::CONTAINER );
     REQUIRE( ret.success() );
 
     item &bp = here.add_item( test_loc, bottle_plastic );
-    here.update_submaps_with_active_items();
-    item_location bp_loc( map_cursor( test_loc ), &bp );
+    ccb::domains::maps::update_submaps_with_active_items( here );
+    item_location bp_loc( map_cursor( here, test_loc ), &bp );
     item_location dis_loc( bp_loc, &bp.only_item() );
 
     REQUIRE( here.get_submaps_with_active_items().count( test_loc_sm ) != 0 );
@@ -343,7 +352,7 @@ TEST_CASE( "inactive_container_with_active_contents", "[active_item][map]" )
     } else {
         bp_loc.remove_item();
     }
-    here.process_items();
+    ccb::domains::maps::process_items( here );
     CHECK( here.get_submaps_with_active_items().count( test_loc_sm ) == 0 );
     here.check_submap_active_item_consistency();
 }
@@ -377,11 +386,11 @@ TEST_CASE( "milk_rotting", "[active_item][map]" )
         REQUIRE( ret.success() );
 
         bp = &here.add_item( test_loc, bottle_plastic );
-        REQUIRE( bp->num_item_stacks() == 1 );
+        REQUIRE( ccb::domains::items::num_item_stacks( *(bp) ) == 1 );
         if( sealed ) {
             bp->get_contents().seal_all_pockets();
         }
-        REQUIRE( bp->any_pockets_sealed() == sealed );
+        REQUIRE( ccb::domains::items::any_pockets_sealed( *(bp) ) == sealed );
     } else {
         here.add_item( test_loc, almond_milk );
     }
@@ -391,11 +400,11 @@ TEST_CASE( "milk_rotting", "[active_item][map]" )
 
     time_point const dest = calendar::turn + almond_milk.get_comestible()->spoils * 2;
     while( calendar::turn < dest ) {
-        calendar::turn += time_duration::from_seconds( almond_milk.processing_speed() ) + 1_seconds;
-        here.process_items();
+        calendar::turn += time_duration::from_seconds( ccb::domains::items::processing_speed( almond_milk ) ) + 1_seconds;
+        ccb::domains::maps::process_items( here );
     }
     if( in_container ) {
-        CHECK( bp->num_item_stacks() == static_cast<size_t>( sealed ) );
+        CHECK( ccb::domains::items::num_item_stacks( *(bp) ) == static_cast<size_t>( sealed ) );
     } else {
         CHECK( here.i_at( test_loc ).empty() == !sealed );
     }
@@ -418,28 +427,28 @@ TEST_CASE( "active_monster_drops", "[active_item][map]" )
 
     item bag_plastic( itype_bag_plastic );
     item cookie( itype_cookies );
-    REQUIRE( cookie.needs_processing() );
+    REQUIRE( ccb::domains::items::needs_processing( cookie ) );
     if( cookie_rotten_before_death ) {
-        cookie.set_relative_rot( 10 );
-        REQUIRE( cookie.has_rotten_away() );
+        ccb::domains::items::set_relative_rot( cookie,  10, calendar::turn );
+        REQUIRE( ccb::domains::items::has_rotten_away( cookie ) );
     }
     REQUIRE( bag_plastic.put_in( cookie, pocket_type::CONTAINER ).success() );
 
     monster &zombo = spawn_test_monster( "mon_zombie", start_loc, true );
     zombo.no_extra_death_drops = true;
     zombo.inv.emplace_back( bag_plastic );
-    calendar::turn += time_duration::from_seconds( cookie.processing_speed() + 1 );
+    calendar::turn += time_duration::from_seconds( ccb::domains::items::processing_speed( cookie ) + 1 );
     zombo.die( &here, nullptr );
     REQUIRE( here.i_at( start_loc ).size() == 1 );
     item &dropped_bag = here.i_at( start_loc ).begin()->only_item();
 
     if( !cookie_rotten_before_death ) {
         item &dropped_cookie = dropped_bag.only_item();
-        dropped_cookie.set_relative_rot( 10 );
-        REQUIRE( dropped_cookie.has_rotten_away() );
-        calendar::turn += time_duration::from_seconds( cookie.processing_speed() + 1 );
-        here.process_items(); // only corpse is scheduled here
-        here.process_items(); // only cookie is scheduled here
+        ccb::domains::items::set_relative_rot( dropped_cookie,  10, calendar::turn );
+        REQUIRE( ccb::domains::items::has_rotten_away( dropped_cookie ) );
+        calendar::turn += time_duration::from_seconds( ccb::domains::items::processing_speed( cookie ) + 1 );
+        ccb::domains::maps::process_items( here ); // only corpse is scheduled here
+        ccb::domains::maps::process_items( here ); // only cookie is scheduled here
     }
     CHECK( dropped_bag.empty() );
 }

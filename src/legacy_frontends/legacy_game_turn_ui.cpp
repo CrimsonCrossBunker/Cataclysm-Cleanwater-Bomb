@@ -1,0 +1,425 @@
+#include "legacy_frontends/game.h"
+
+#if defined(EMSCRIPTEN)
+    #include <emscripten.h>
+#endif
+
+#include <algorithm>
+#include <chrono>
+#include <optional>
+#include <string>
+#include <thread>
+#include <utility>
+
+#include "domains/game/action.h"
+#include "activities/activity_type.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/debug_capture.h"
+#include "domains/systems/distraction_manager.h"
+#include "domains/character/character_actions.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/game/sim_world.h"
+#include "domains/game/world_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/character/effect.h"
+#include "domains/combat/explosion.h"
+#include "session/input_replay.h"
+#include "legacy_frontends/input/input.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
+#include "domains/map/map.h"
+#include "domains/map/map_scale_constants.h"
+#include "session/multiplayer/mp_client_conn.h"
+#include "session/multiplayer/mp_gamestate.h"
+#include "session/multiplayer/mp_inventory_activity.h"
+#include "session/multiplayer/mp_world_session.h"
+#include "domains/systems/options.h"
+#include "domains/systems/perf.h"
+#include "activities/player_activity.h"
+#include "domains/systems/profiling.h"
+#include "sim/prompts/gameplay_bridge_port.h"
+#include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/prompts/session_prompt_port.h"
+#include "sim/session/viewport_presentation_port.h"
+#include "sim/world/choice_session.h"
+#include "sim/world/world_runtime.h"
+#include "domains/systems/sounds.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/translations.h"
+#include "legacy_frontends/uistate.h"
+#include "domains/worldgen/weather.h"
+
+static const activity_id ACT_AUTODRIVE( "ACT_AUTODRIVE" );
+static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
+static const efftype_id effect_sleep( "sleep" );
+
+namespace
+{
+
+void end_client_activity_turn( ccb::sim::WorldRuntime &rt, const std::string &ended_id,
+                               const bool zero_moves )
+{
+    cata_mp::world_session &session = *rt.multiplayer_session();
+    cata_mp::set_client_turn_activity( session, std::string() );
+    cata_mp::client_send_activity_end( session, ended_id );
+    if( !cata_mp::is_client_waiting_for_ack( session ) ) {
+        if( zero_moves ) {
+            rt.u().set_moves( 0 );
+        }
+        cata_mp::client_dispatch_wait_for_activity( rt, activity_id(), /*force_idle=*/true );
+    }
+}
+
+} // namespace
+
+void game::handle_progress_ui()
+{
+    const bool player_is_sleeping = sim_world().u.has_effect( effect_sleep );
+    bool wait_redraw = false;
+    std::string wait_message;
+    time_duration wait_refresh_rate;
+    if( player_is_sleeping ) {
+        wait_redraw = true;
+        wait_message = _( "Wait till you wake up…" );
+        wait_refresh_rate = 30_minutes;
+    } else if( const std::optional<std::string> progress =
+                   sim_world().u.mind().activity.get_progress_message( sim_world().u ) ) {
+        wait_redraw = true;
+        wait_message = *progress;
+        if( ( cata_mp::is_client_mode( multiplayer_session() ) ||
+              cata_mp::is_hosting( multiplayer_session() ) ) &&
+            sim_world().u.mind().activity.id().str() == "ACT_HELP_PARTNER" ) {
+            wait_message = string_format( _( "%s: %d%%" ),
+                                          sim_world().u.mind().activity.get_verb().translated(),
+                                          cata_mp::partner_activity_pct( runtime() ) );
+        }
+        if( sim_world().u.mind().activity.is_interruptible() &&
+            sim_world().u.mind().activity.interruptable_with_kb ) {
+            wait_message += string_format( _( "\n%s to interrupt" ), press_x( ACTION_PAUSE ) );
+        }
+        if( sim_world().u.mind().activity.id() == ACT_AUTODRIVE ) {
+            wait_refresh_rate = 1_turns;
+        } else if( sim_world().u.mind().activity.id() == ACT_FIRSTAID ) {
+            wait_refresh_rate = 5_turns;
+        } else {
+            wait_refresh_rate = 5_minutes;
+        }
+        if( cata_mp::is_client_mode( multiplayer_session() ) ||
+            cata_mp::is_hosting( multiplayer_session() ) ) {
+            if( !cata_mp::should_fast_forward( runtime() ) ) {
+                wait_refresh_rate = 1_turns;
+            }
+        }
+    }
+    if( wait_redraw ) {
+        static std::chrono::steady_clock::time_point s_last_ff_redraw =
+            std::chrono::steady_clock::time_point{};
+        const bool ff_active = cata_mp::should_fast_forward( runtime() );
+        const bool ff_redraw_due = [&] {
+            if( !ff_active ) {
+                return false;
+            }
+            const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+            if( first_redraw_since_waiting_started ||
+                std::chrono::duration_cast<std::chrono::milliseconds>( now - s_last_ff_redraw ).count() >= 100 ) {
+                s_last_ff_redraw = now;
+                return true;
+            }
+            return false;
+        }();
+        if( ff_redraw_due ||
+            ( !ff_active && ( first_redraw_since_waiting_started ||
+                              calendar::once_every( runtime(), std::min( 1_minutes, wait_refresh_rate ) ) ) ) ) {
+            if( ff_redraw_due || first_redraw_since_waiting_started ||
+                calendar::once_every( runtime(), wait_refresh_rate ) ) {
+                ccb::sim::prompts::redraw_gameplay_ui();
+            }
+
+            ccb::sim::prompts::show_gameplay_wait_overlay( wait_message );
+            first_redraw_since_waiting_started = false;
+        }
+    } else {
+        wait_popup_reset();
+        first_redraw_since_waiting_started = true;
+    }
+}
+
+bool game::do_turn()
+{
+    CATA_PROFILE_SCOPE();
+    if( input_replay::replay_just_finished() ) {
+        if( input_replay::had_input_failure() || !save() ) {
+            throw input_replay::replay_error( "Replay did not reach a successful save boundary" );
+        }
+        sim_world().uquit = QUIT_SAVED;
+    }
+
+    if( is_game_over() ) {
+        return turn_handler::cleanup_at_end_for_runtime( runtime() );
+    }
+
+    ccb::sim::session::drain_renderer_recovery();
+
+    if( cata_mp::is_client_mode( multiplayer_session() ) ) {
+        ccb::legacy_frontends::menus::run_with_interactive_choices( runtime(), [&]() {
+            cata_mp::process_session_turn( runtime() );
+        } );
+        if( is_game_over() ) {
+            return turn_handler::cleanup_at_end_for_runtime( runtime() );
+        }
+        cata_mp::client_finish_ready_firearm_activity( runtime() );
+        ccb::legacy_frontends::menus::run_with_interactive_choices( runtime(), [&]() {
+            cata_mp::client_update_inventory_activity_view( runtime() );
+        } );
+        flush_pending_world_ui_requests_to_uistate( runtime() );
+        const bool advance_view = cata_mp::client_begin_simulation_turn( multiplayer_session() );
+        map &here = runtime().current_map();
+        if( advance_view ) {
+            if( sim_world().new_game ) {
+                sim_world().new_game = false;
+                runtime().weather()->on_game_start();
+            }
+            runtime().weather()->temperature_cache.clear();
+            runtime().weather()->update_weather();
+            reset_light_level();
+            for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+                ccb::domains::maps::set_lightmap_cache_dirty( here, z );
+            }
+            const bool sleeping = sim_world().u.has_effect( effect_sleep );
+            const int moves = sim_world().u.get_moves();
+            const activity_id activity = sim_world().u.mind().activity.id();
+            cata_mp::set_client_turn_activity( multiplayer_session(),
+                                               sim_world().u.mind().activity ? activity.str() : "" );
+            ccb::domains::game::process_avatar_activity( sim_world().u, runtime() );
+            if( moves > 0 && ( sleeping || sim_world().u.has_effect( effect_sleep ) ) ) {
+                sim_world().u.set_moves( 0 );
+            }
+            if( moves > 0 && sim_world().u.get_moves() <= 0 ) {
+                cata_mp::client_dispatch_wait_for_activity( runtime(), activity, true );
+            }
+        }
+        if( do_avatar_action_loop() ) {
+            return turn_handler::cleanup_at_end_for_runtime( runtime() );
+        }
+        if( sim_world().u.get_moves() <= 0 ) {
+            ccb::sim::session::pump_input_events();
+            ccb::domains::game::handle_key_blocking_activity( 0 );
+            std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
+        }
+        if( advance_view ) {
+            ccb::domains::game::update_avatar_memory( sim_world().u, runtime() );
+            here.invalidate_visibility_cache();
+            sim_world().u.body_state().volume = 0;
+            ccb::domains::game::update_avatar_power_display( sim_world().u );
+            sounds::process_sound_markers( &sim_world().u );
+        }
+        present_turn();
+        return false;
+    }
+
+    simulate_turn_prefix();
+
+    if( cata_mp::is_session_active( multiplayer_session() ) ) {
+        ccb::legacy_frontends::menus::run_with_interactive_choices( runtime(), [&]() {
+            cata_mp::process_session_turn( runtime() );
+        } );
+    }
+
+    if( do_avatar_action_loop() ) {
+        return turn_handler::cleanup_at_end_for_runtime( runtime() );
+    }
+    simulate_turn_suffix();
+    save_pending_dimension_checkpoint();
+    present_turn();
+
+    return false;
+}
+
+bool game::do_avatar_action_loop()
+{
+    CATA_PROFILE_SCOPE();
+    map &m = runtime().current_map();
+
+    const int pre_act_moves = sim_world().u.get_moves();
+    const bool pre_act_had_activity = static_cast<bool>( sim_world().u.mind().activity );
+
+    if( !sim_world().u.has_effect( effect_sleep ) || sim_world().uquit == QUIT_WATCH ||
+        runtime().activity_choices().has_pending_choice() ) {
+        if( sim_world().u.get_moves() > 0 || sim_world().uquit == QUIT_WATCH ||
+            runtime().activity_choices().has_pending_choice() ) {
+            tripoint_bub_ms last_memorized_pos = sim_world().u.pos_bub( m );
+            while( sim_world().u.get_moves() > 0 || sim_world().uquit == QUIT_WATCH ||
+                   runtime().activity_choices().has_pending_choice() ) {
+                ccb::domains::maps::process_falling( m );
+                cleanup_dead();
+
+                mon_info_update();
+                ccb::domains::game::process_npc_sounds( runtime(), sim_world().u );
+                explosion_handler::process_explosions( runtime() );
+                sounds::process_sound_markers( &sim_world().u );
+                if( !sim_world().u.mind().activity && sim_world().uquit != QUIT_WATCH
+                    && ( !ccb::domains::character::has_distant_destination( sim_world().u ) ||
+                         calendar::once_every( runtime(), 10_seconds ) ) ) {
+                    render_mid_step( sim_world().u, m, last_memorized_pos );
+                }
+
+                if( queue_screenshot ) {
+                    ccb::sim::session::take_screenshot();
+                    queue_screenshot = false;
+                }
+
+                {
+                    save_pending_dimension_checkpoint();
+                    const bool had_pending_choice = runtime().activity_choices().has_pending_choice();
+                    if( ccb::sim::prompts::handle_player_turn_action() ) {
+                        ++sim_world().moves_since_last_save;
+                        ccb::domains::character::action_taken( sim_world().u );
+                        if( cata_mp::is_hosting( multiplayer_session() ) ) {
+                            cata_mp::host_broadcast_post_action( runtime() );
+                        }
+                    } else if( had_pending_choice && runtime().activity_choices().has_pending_choice() ) {
+                        break;
+                    }
+                }
+
+                if( cata_mp::is_hosting( multiplayer_session() ) ) {
+                    cata_mp::process_mp_events( runtime() );
+                    ccb::sim::session::ensure_mp_hud();
+                }
+
+                if( is_game_over() ) {
+                    return true;
+                }
+
+                if( sim_world().uquit == QUIT_WATCH ) {
+                    break;
+                }
+
+                const activity_id iter_pre_act = sim_world().u.mind().activity ?
+                                                 sim_world().u.mind().activity.id() : activity_id::NULL_ID();
+                ccb::domains::game::process_avatar_activity( sim_world().u, runtime() );
+                flush_pending_world_ui_requests_to_uistate( runtime() );
+                cata_mp::world_session &session = multiplayer_session();
+                const std::string &mid_iter_act = cata_mp::get_client_turn_activity( session );
+                const bool mid_iter_orphan =
+                    !mid_iter_act.empty() && !sim_world().u.mind().activity;
+                if( cata_mp::is_client_mode( session ) && ( iter_pre_act || mid_iter_orphan ) &&
+                    !sim_world().u.mind().activity ) {
+                    const std::string ended_id = iter_pre_act ? iter_pre_act.str() : mid_iter_act;
+                    end_client_activity_turn( runtime(), ended_id, true );
+                }
+            }
+            cata_mp::world_session &session = multiplayer_session();
+            const std::string &post_loop_act = cata_mp::get_client_turn_activity( session );
+            const bool post_orphan = !post_loop_act.empty() && !sim_world().u.mind().activity;
+            const bool activity_just_ended =
+                ( pre_act_had_activity || post_orphan ) && !sim_world().u.mind().activity;
+            const bool moves_consumed = pre_act_moves > 0 && sim_world().u.get_moves() <= 0;
+            if( cata_mp::is_client_mode( session ) && activity_just_ended ) {
+                const std::string ended_id = pre_act_had_activity ?
+                                             sim_world().u.mind().activity ?
+                                             activity_id::NULL_ID().str() : "" : post_loop_act;
+                cata_mp::set_client_turn_activity( session, std::string() );
+                if( !ended_id.empty() ) {
+                    cata_mp::client_send_activity_end( session, ended_id );
+                }
+            }
+            if( cata_mp::is_client_mode( session ) &&
+                ( moves_consumed || activity_just_ended ) &&
+                !cata_mp::is_client_waiting_for_ack( session ) ) {
+                cata_mp::client_dispatch_wait_for_activity(
+                    runtime(), sim_world().u.mind().activity ? sim_world().u.mind().activity.id() :
+                    activity_id::NULL_ID(), /*force_idle=*/true );
+            }
+            sounds::reset_markers( runtime() );
+        } else {
+            static auto start = std::chrono::time_point_cast<std::chrono::milliseconds>(
+                                    std::chrono::steady_clock::now() );
+            const auto now = std::chrono::time_point_cast<std::chrono::milliseconds>(
+                                 std::chrono::steady_clock::now() );
+            if( ( now - start ).count() > 100 ) {
+                cata_mp::world_session &session = multiplayer_session();
+                const bool had_act_pre = cata_mp::is_client_mode( session ) &&
+                                         sim_world().u.mind().activity;
+                ccb::domains::game::handle_key_blocking_activity( 0 );
+                if( cata_mp::is_client_mode( session ) && had_act_pre &&
+                    !sim_world().u.mind().activity ) {
+                    end_client_activity_turn( runtime(), "", false );
+                }
+                start = now;
+            }
+
+            mon_info_update();
+
+            if( sim_world().u.mind().activity ) {
+                for( std::pair<const distraction_type, std::string> &dist :
+                     sim_world().u.mind().activity.get_distractions( sim_world().u ) ) {
+                    if( ccb::legacy_frontends::menus::run_with_interactive_choices(
+                        runtime(), [&]() {
+                            return cancel_activity_or_ignore_query( dist.first, dist.second );
+                        } ) ) {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    return false;
+}
+
+void game::present_turn()
+{
+    CATA_PROFILE_SCOPE();
+
+    if( sim_world().u.get_moves() < 0 &&
+        options_manager::get_option<bool>( runtime().options(), "FORCE_REDRAW" ) ) {
+        ccb::sim::prompts::redraw_gameplay_ui();
+        ccb::sim::session::refresh_display();
+    }
+
+    handle_progress_ui();
+
+    if( !sim_world().u.is_deaf() ) {
+        sfx::remove_hearing_loss( &runtime() );
+    }
+    sfx::do_danger_music( &runtime() );
+    sfx::do_vehicle_engine_sfx( &runtime() );
+    sfx::do_vehicle_exterior_engine_sfx( &runtime() );
+    sfx::do_low_stamina_sfx( &runtime() );
+
+#if defined(EMSCRIPTEN)
+    EM_ASM( window.game_unsaved = true; );
+#endif
+
+    debug_menu::debug_capture::tick_if_active();
+    CATA_PROFILE_FRAME();
+}
+
+void game::render_mid_step( Character &u, map &m, tripoint_bub_ms &last_memorized_pos )
+{
+    CATA_PROFILE_SCOPE_NAMED( "game.mid_step" );
+    flush_pending_world_ui_requests_to_uistate( runtime() );
+    ccb::domains::maps::build_map_cache( m, u.posz() );
+    m.update_visibility_cache( u.posz() );
+
+    if( !skip_mid_step_render ) {
+        wait_popup_reset();
+        const bool input_owns_redraw = options_manager::get_option<bool>( runtime().options(),
+            "ANIMATIONS" ) &&
+                                       !u.has_destination() && !u.has_destination_activity() &&
+                                       !uistate.open_menu &&
+                                       !cata_mp::is_hosting( *runtime().multiplayer_session() ) &&
+                                       !cata_mp::is_client_mode( *runtime().multiplayer_session() );
+        if( input_owns_redraw && !queue_screenshot ) {
+            ccb::sim::session::invalidate_main_ui();
+        } else {
+            ccb::sim::prompts::redraw_gameplay_ui();
+        }
+    }
+
+    const tripoint_bub_ms mem_pos = u.pos_bub( m );
+    if( mem_pos != last_memorized_pos ) {
+        ccb::domains::maps::update_map_memory( m, u );
+        last_memorized_pos = mem_pos;
+    }
+}

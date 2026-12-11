@@ -2,16 +2,19 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "coordinates.h"
-#include "debug.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
 #include "game.h"
-#include "magic.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/systems/magic.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_world_ops.h"
 
 TEST_CASE( "spell_dash_respects_movement_and_floor_boundaries", "[magic][movement][regression]" )
 {
@@ -29,7 +32,7 @@ TEST_CASE( "spell_dash_respects_movement_and_floor_boundaries", "[magic][movemen
     }
     you.setpos( here, source );
     on_out_of_scope restore_level( [&]() {
-        here.vertical_shift( 0 );
+        ccb::domains::maps::vertical_shift( here,  0 );
         you.setpos( here, source, false );
         clear_map( -1, 1 );
     } );
@@ -41,12 +44,12 @@ TEST_CASE( "spell_dash_respects_movement_and_floor_boundaries", "[magic][movemen
     }
     SECTION( "cannot_cross_a_solid_floor_into_a_basement" ) {
         target = source + tripoint( 1, 0, -1 );
-        REQUIRE_FALSE( here.valid_move( source, target, false, true ) );
+        REQUIRE_FALSE( ccb::domains::maps::valid_move( here,  source, target, false, true ) );
         expected = source;
     }
     SECTION( "cannot_cross_a_solid_ceiling" ) {
         target = source + tripoint( 1, 0, 1 );
-        REQUIRE_FALSE( here.valid_move( source, target, false, true ) );
+        REQUIRE_FALSE( ccb::domains::maps::valid_move( here,  source, target, false, true ) );
         expected = source;
     }
     SECTION( "leap_over_open_air_onto_a_roof" ) {
@@ -65,7 +68,7 @@ TEST_CASE( "spell_dash_respects_movement_and_floor_boundaries", "[magic][movemen
         for( int x = 61; x <= 66; ++x ) {
             here.ter_set( tripoint_bub_ms( x, 60, 1 ), ter_id( "t_open_air" ) );
         }
-        here.vertical_shift( 1 );
+        ccb::domains::maps::vertical_shift( here,  1 );
         you.setpos( here, source + tripoint::above );
     }
     SECTION( "leap_across_a_gap_without_falling_mid_flight" ) {
@@ -75,7 +78,7 @@ TEST_CASE( "spell_dash_respects_movement_and_floor_boundaries", "[magic][movemen
         for( int x = 61; x <= 66; ++x ) {
             here.ter_set( tripoint_bub_ms( x, 60, 1 ), ter_id( "t_open_air" ) );
         }
-        here.vertical_shift( 1 );
+        ccb::domains::maps::vertical_shift( here,  1 );
         you.setpos( here, source + tripoint::above );
         target += tripoint::above;
     }
@@ -83,7 +86,7 @@ TEST_CASE( "spell_dash_respects_movement_and_floor_boundaries", "[magic][movemen
         target = source + tripoint::below;
         here.ter_set( source, ter_id( "t_stairs_down" ) );
         here.ter_set( target, ter_id( "t_stairs_up" ) );
-        REQUIRE( here.valid_move( source, target, false, true ) );
+        REQUIRE( ccb::domains::maps::valid_move( here,  source, target, false, true ) );
         expected = target;
     }
     SECTION( "targeting_the_current_tile_is_a_no_op" ) {

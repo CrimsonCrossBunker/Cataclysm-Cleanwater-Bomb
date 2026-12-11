@@ -1,16 +1,20 @@
 #include <string>
 
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "enums.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
-#include "units.h"
-#include "veh_type.h"
-#include "vehicle.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const itype_id itype_battery( "battery" );
 static const itype_id itype_gasoline( "gasoline" );
@@ -38,19 +42,19 @@ generator_rig make_generator_rig( const std::string &id )
                                      0_degrees, 0, veh_spawn_status::UNDAMAGED );
     REQUIRE( veh != nullptr );
     if( !vpart_id( id )->has_flag( "APPLIANCE" ) ) {
-        REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_frame ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_frame ) >= 0 );
     }
-    const int generator = veh->install_part( here, point_rel_ms::zero, vpart_id( id ) );
+    const int generator = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( id ) );
     REQUIRE( generator >= 0 );
-    REQUIRE( veh->install_part( here, point_rel_ms( 0, 1 ), vpart_frame ) >= 0 );
-    const int battery = veh->install_part( here, point_rel_ms( 0, 1 ),
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms( 0, 1 ), vpart_frame ) >= 0 );
+    const int battery = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms( 0, 1 ),
                                            vpart_small_storage_battery );
     REQUIRE( battery >= 0 );
-    REQUIRE( veh->install_part( here, point_rel_ms( 1, 0 ), vpart_frame ) >= 0 );
-    const int tank = veh->install_part( here, point_rel_ms( 1, 0 ), vpart_tank );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms( 1, 0 ), vpart_frame ) >= 0 );
+    const int tank = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms( 1, 0 ), vpart_tank );
     REQUIRE( tank >= 0 );
     veh->refresh();
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     veh->part( battery ).ammo_set( itype_battery, 0 );
     veh->part( generator ).enabled = true;
     return { veh, generator, tank, battery };
@@ -59,7 +63,7 @@ generator_rig make_generator_rig( const std::string &id )
 void run_generator( vehicle &veh )
 {
     for( int turn = 0; turn < 100; ++turn ) {
-        veh.power_parts( get_map() );
+        ccb::domains::vehicles::power_grid::power_parts( veh,  get_map() );
     }
 }
 } // namespace
@@ -77,7 +81,7 @@ TEST_CASE( "mounted_generators_use_only_compatible_vehicle_fuel", "[vehicle][mou
     REQUIRE( rig.veh->part( rig.generator ).ammo_remaining() == 0 );
     const bool diesel = model == "diesel_generator" || model == "military_generator";
     const bool compatible = diesel ? fuel != "gasoline" && fuel != "water_clean" : fuel == "gasoline";
-    CHECK( ( rig.veh->active_reactor_epower( get_map() ) > 0_W ) == compatible );
+    CHECK( ( ccb::domains::vehicles::power_grid::active_reactor_epower( *(rig.veh),  get_map() ) > 0_W ) == compatible );
     run_generator( *rig.veh );
     CHECK( ( rig.veh->part( rig.battery ).ammo_remaining() > 0 ) == compatible );
     CHECK( ( rig.veh->part( rig.tank ).ammo_remaining() < initial_fuel ) == compatible );
@@ -101,21 +105,21 @@ TEST_CASE( "mounted_generator_retains_internal_fuel_and_respects_unavailable_tan
     }
     SECTION( "broken_tank_cannot_supply_fuel" ) {
         rig.veh->set_hp( rig.veh->part( rig.tank ), 0, false );
-        CHECK( rig.veh->active_reactor_epower( get_map() ) == 0_W );
+        CHECK( ccb::domains::vehicles::power_grid::active_reactor_epower( *(rig.veh),  get_map() ) == 0_W );
         run_generator( *rig.veh );
         CHECK( rig.veh->part( rig.battery ).ammo_remaining() == 0 );
         CHECK( rig.veh->part( rig.tank ).ammo_remaining() == 1000 );
     }
     SECTION( "carried_vehicle_tank_cannot_supply_fuel" ) {
         rig.veh->part( rig.tank ).set_flag( vp_flag::carried_flag );
-        CHECK( rig.veh->active_reactor_epower( get_map() ) == 0_W );
+        CHECK( ccb::domains::vehicles::power_grid::active_reactor_epower( *(rig.veh),  get_map() ) == 0_W );
         run_generator( *rig.veh );
         CHECK( rig.veh->part( rig.battery ).ammo_remaining() == 0 );
         CHECK( rig.veh->part( rig.tank ).ammo_remaining() == 1000 );
     }
     SECTION( "empty_tank_stops_generator" ) {
         rig.veh->part( rig.tank ).ammo_unset();
-        CHECK( rig.veh->active_reactor_epower( get_map() ) == 0_W );
+        CHECK( ccb::domains::vehicles::power_grid::active_reactor_epower( *(rig.veh),  get_map() ) == 0_W );
         run_generator( *rig.veh );
         CHECK( rig.veh->part( rig.battery ).ammo_remaining() == 0 );
         CHECK_FALSE( rig.veh->part( rig.generator ).enabled );
@@ -126,7 +130,7 @@ TEST_CASE( "appliance_generator_still_uses_its_own_fuel", "[vehicle][mounted_gen
 {
     const generator_rig rig = make_generator_rig( "ap_portable_generator" );
     REQUIRE( rig.veh->part( rig.tank ).ammo_set( itype_gasoline, 1000 ) == 1000 );
-    CHECK( rig.veh->active_reactor_epower( get_map() ) == 0_W );
+    CHECK( ccb::domains::vehicles::power_grid::active_reactor_epower( *(rig.veh),  get_map() ) == 0_W );
     run_generator( *rig.veh );
     CHECK( rig.veh->part( rig.battery ).ammo_remaining() == 0 );
     CHECK( rig.veh->part( rig.tank ).ammo_remaining() == 1000 );

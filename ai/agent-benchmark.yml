@@ -11,30 +11,23 @@ cases:
     expected_validation_ids: [agent-context]
   - id: cpp-bug
     task: Diagnose a C++ assertion bug.
-    files: [src/game.cpp, tests/force_load_game_test.cpp]
+    files: [src/legacy_frontends/legacy_game_app.cpp, tests/force_load_game_test.cpp]
     expected_routes: [cpp-bug]
     expected_paths: [src/, tests/]
     expected_documentation_ids: [validation.debugging]
     expected_validation_ids: [cpp-format, cpp-tests]
   - id: json-content
     task: Add JSON item content without breaking stable IDs.
-    files: [data/json/items/melee/misc.json]
+    files: [data/json/items/melee/bludgeons.data.lua]
     expected_routes: [json-content]
     expected_paths: [data/json/]
     expected_documentation_ids: [json.overview]
     expected_validation_ids: [json-load]
-  - id: eoc
-    task: Add an EOC condition and effect with the correct talker context.
-    files: [src/condition.cpp]
-    expected_routes: [eoc]
-    expected_paths: [src/condition.cpp]
-    expected_documentation_ids: [reference.eoc-conditions, reference.eoc-effects]
-    expected_validation_ids: [json-load]
   - id: lua-api
     task: Extend the Lua-first Platform contract and keep headless Mod validation working.
-    files: [data/lua/types/ccb_platform_v1.d.lua, src/lua_platform_loader.cpp]
+    files: [data/lua/types/ccb_platform_v1.d.lua, src/scripting/lua_platform/lua_platform_loader.cpp]
     expected_routes: [lua-api]
-    expected_paths: [data/lua/, src/lua_platform_loader.cpp, src/lua_platform_runtime.cpp]
+    expected_paths: [data/lua/, src/scripting/lua_platform/lua_platform_loader.cpp, src/scripting/lua_platform/lua_platform_runtime.cpp]
     expected_documentation_ids: [architecture.lua-first-platform]
     expected_validation_ids: [lua-contract]
   - id: upstream-port
@@ -46,9 +39,9 @@ cases:
     expected_validation_ids: [cpp-tests, json-load]
   - id: save-compatibility
     task: Change save serialization and migrate old worlds.
-    files: [src/savegame_json.cpp]
+    files: [src/domains/savegame/savegame_json.cpp]
     expected_routes: [save-compatibility]
-    expected_paths: [src/savegame_json.cpp]
+    expected_paths: [src/domains/savegame/savegame_json.cpp]
     expected_documentation_ids: [compatibility.save]
     expected_validation_ids: [cpp-tests]
   - id: generated-file-detection

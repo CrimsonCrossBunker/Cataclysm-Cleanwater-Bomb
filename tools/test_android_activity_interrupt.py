@@ -3,6 +3,7 @@
 
 This does not emulate SDL, the full game, or an Android device.
 """
+
 import os
 from pathlib import Path
 import subprocess
@@ -16,31 +17,52 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class ActivityInterruptTest(unittest.TestCase):
     def test_taps_and_route_cancellation(self):
-        source = Path(os.environ.get("CCB_SDLTILES_SOURCE",
-                      ROOT / "src/sdltiles.cpp")).read_text()
-        tap = braced_block(source, source.index(
-            "void handle_finger_input( uint32_t ticks )"))
-        source = Path(os.environ.get("CCB_HANDLE_ACTION_SOURCE",
-                      ROOT / "src/handle_action.cpp")).read_text()
-        route = braced_block(source, source.index(
-            "if( player_character.has_destination() )",
-            source.index("bool game::handle_action(")))
+        source = Path(
+            os.environ.get(
+                "CCB_SDLTILES_SOURCE",
+                ROOT / "src/legacy_frontends/sdltiles.cpp",
+            )
+        ).read_text()
+        tap = braced_block(
+            source, source.index("void handle_finger_input( uint32_t ticks )")
+        )
+        source = Path(
+            os.environ.get(
+                "CCB_HANDLE_ACTION_SOURCE",
+                ROOT / "src/legacy_frontends/input/handle_action.cpp",
+            )
+        ).read_text()
+        route = braced_block(
+            source,
+            source.index(
+                "if( player_character.has_destination() )",
+                source.index("bool game::handle_action("),
+            ),
+        )
         code = FIXTURE.replace("// TAP", tap).replace("// ROUTE", route)
         with tempfile.TemporaryDirectory() as temp:
             cpp = Path(temp) / "probe.cpp"
             binary = Path(temp) / "probe"
             cpp.write_text(code)
-            result = subprocess.run([os.environ.get(
-                "CXX", "c++"), "-std=c++17", str(cpp), "-o", str(binary)],
-                capture_output=True, text=True)
+            result = subprocess.run(
+                [
+                    os.environ.get("CXX", "c++"),
+                    "-std=c++17",
+                    str(cpp),
+                    "-o",
+                    str(binary),
+                ],
+                capture_output=True,
+                text=True,
+            )
             self.assertEqual(result.returncode, 0, result.stderr)
             result = subprocess.run(
-                [str(binary)],
-                capture_output=True, text=True)
+                [str(binary)], capture_output=True, text=True
+            )
             self.assertEqual(result.returncode, 0, result.stderr)
 
 
-FIXTURE = r'''
+FIXTURE = r"""
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -91,6 +113,12 @@ void handle_key_blocking_activity() {
     ++polls; if(cancel) avatar.abort_automove();
 }
 const int ACTION_NULL=0, m_info=0;
+namespace ccb::domains::character {
+int get_next_auto_move_direction(Avatar &a) {
+    return a.get_next_auto_move_direction();
+}
+void abort_automove(Avatar &a) { a.abort_automove(); }
+}
 const char *_(const char *s) { return s; }
 void add_msg(int, const char *) {}
 bool route_step() {
@@ -127,7 +155,7 @@ int main() {
         assert(avatar.steps == remaining-1 && polls == 1);
     }
 }
-'''
+"""
 
 if __name__ == "__main__":
     unittest.main()

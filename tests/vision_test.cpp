@@ -1,14 +1,12 @@
-#include <bodypart.h>
-#include <level_cache.h>
-#include <lightmap.h>
-#include <mdarray.h>
-#include <shadowcasting.h>
-#include <bitset>
 #include <functional>
+#include "domains/character/bodypart.h"
+#include "domains/map/level_cache.h"
+#include "domains/map/lightmap.h"
+#include "domains/systems/mdarray.h"
+#include <bitset>
 #include <initializer_list>
 #include <memory>
 #include <optional>
-#include <random>
 #include <set>
 #include <sstream>
 #include <string>
@@ -16,47 +14,49 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character.h"
-#include "coordinates.h"
-#include "creature.h"
-#include "enums.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature.h"
+#include "domains/systems/enums.h"
 #include "game.h"
-#include "game_constants.h"
-#include "line.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/systems/game_constants.h"
+#include "domains/map/line.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "map_scale_constants.h"
+#include "domains/map/map_scale_constants.h"
 #include "map_test_case.h"
-#include "map_visibility.h"
-#include "monster.h"
-#include "mtype.h"
-#include "npc.h"
+#include "domains/map/map_visibility.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/mtype.h"
+#include "domains/npc/npc.h"
 #include "options_helpers.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "rng.h"
-#include "string_formatter.h"
-#include "type_id.h"
-#include "units.h"
-#include "vehicle.h"
-#include "vpart_position.h"
-#include "vpart_range.h"
-#include "weather_type.h"
+#include "domains/map/point.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vpart_position.h"
+#include "domains/vehicles/vpart_range.h"
+#include "domains/worldgen/weather_type.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/player_session_state.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
-class submap;
-
-static const efftype_id effect_blind( "blind" );
-static const efftype_id effect_boomered( "boomered" );
-static const efftype_id effect_glowing( "glowing" );
-static const efftype_id effect_haslight( "haslight" );
 static const efftype_id effect_narcosis( "narcosis" );
-static const efftype_id effect_onfire( "onfire" );
 
-static const field_type_str_id field_fd_clairvoyant( "fd_clairvoyant" );
 static const field_type_str_id field_fd_smoke( "fd_smoke" );
 
 static const move_mode_id move_mode_crouch( "crouch" );
@@ -68,8 +68,6 @@ static const mtype_id mon_zombie( "mon_zombie" );
 static const mtype_id mon_zombie_electric( "mon_zombie_electric" );
 
 static const ter_str_id ter_t_brick_wall( "t_brick_wall" );
-static const ter_str_id ter_t_door_c( "t_door_c" );
-static const ter_str_id ter_t_door_o( "t_door_o" );
 static const ter_str_id ter_t_flat_roof( "t_flat_roof" );
 static const ter_str_id ter_t_floor( "t_floor" );
 static const ter_str_id ter_t_utility_light( "t_utility_light" );
@@ -79,15 +77,8 @@ static const ter_str_id ter_t_window_stained_green( "t_window_stained_green" );
 static const trait_id trait_MYOPIC( "MYOPIC" );
 
 static const vpart_id vpart_inboard_mirror( "inboard_mirror" );
-
 static const vproto_id vehicle_prototype_meth_lab( "meth_lab" );
 static const vproto_id vehicle_prototype_vehicle_camera_test( "vehicle_camera_test" );
-
-
-
-
-
-
 
 TEST_CASE( "monster_infrared_requires_unobstructed_path", "[vision]" )
 {
@@ -103,23 +94,23 @@ TEST_CASE( "monster_infrared_requires_unobstructed_path", "[vision]" )
     you.setpos( here, tripoint_bub_ms{ 62, 60, 0 } );
     monster *observer = g->place_critter_at( mon_kreck, origin );
     REQUIRE( observer );
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
     REQUIRE( observer->sees( here, you ) );
     here.ter_set( tripoint_bub_ms{ 61, 60, 0 }, ter_t_brick_wall );
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
     CHECK_FALSE( observer->sees( here, you ) );
     const tripoint_bub_ms upstairs{ 60, 60, 1 };
     here.ter_set( upstairs, ter_t_floor );
     you.setpos( here, upstairs );
     here.invalidate_map_cache( 1 );
-    here.build_map_cache( 1 );
+    ccb::domains::maps::build_map_cache( here,  1 );
     CHECK_FALSE( observer->sees( here, you ) );
 
     you.setpos( here, tripoint_bub_ms{ 62, 60, 0 } );
     here.ter_set( tripoint_bub_ms{ 61, 60, 0 }, ter_t_floor );
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
     CHECK( observer->sees( here, you ) );
 }
 
@@ -137,6 +128,8 @@ TEST_CASE( "seen_cache_observer_is_owned_by_each_map", "[vision][map][cache]" )
     fake_map second_storage( ter_t_floor.id() );
     map &first = *first_storage.cast_to_map();
     map &second = *second_storage.cast_to_map();
+    first.bind_world( &g->runtime() );
+    second.bind_world( &g->runtime() );
     const int z = fake_map::fake_map_z;
     const tripoint_bub_ms left( 4, 12, z );
     const tripoint_bub_ms right( 18, 12, z );
@@ -150,24 +143,24 @@ TEST_CASE( "seen_cache_observer_is_owned_by_each_map", "[vision][map][cache]" )
 
     you.setpos( first, left );
     first.set_seen_cache_dirty( z );
-    first.build_map_cache( z, true );
+    ccb::domains::maps::build_map_cache( first,  z, true );
     REQUIRE( first.get_cache_ref( z ).seen_cache[left.x()][left.y()] > 0.0f );
     REQUIRE( first.get_cache_ref( z ).seen_cache[right.x()][right.y()] == 0.0f );
 
     you.setpos( second, right );
     second.set_seen_cache_dirty( z );
-    second.build_map_cache( z, true );
+    ccb::domains::maps::build_map_cache( second,  z, true );
     REQUIRE( second.get_cache_ref( z ).seen_cache[right.x()][right.y()] > 0.0f );
 
     // The second map must not consume the first map's observer change.
-    first.build_map_cache( z, true );
+    ccb::domains::maps::build_map_cache( first,  z, true );
     CHECK( first.get_cache_ref( z ).seen_cache[right.x()][right.y()] > 0.0f );
     CHECK( first.get_cache_ref( z ).seen_cache[left.x()][left.y()] == 0.0f );
 
     // Switching back must independently invalidate the second map, too.
     you.setpos( first, left );
-    first.build_map_cache( z, true );
-    second.build_map_cache( z, true );
+    ccb::domains::maps::build_map_cache( first,  z, true );
+    ccb::domains::maps::build_map_cache( second,  z, true );
     CHECK( second.get_cache_ref( z ).seen_cache[left.x()][left.y()] > 0.0f );
     CHECK( second.get_cache_ref( z ).seen_cache[right.x()][right.y()] == 0.0f );
 }
@@ -179,7 +172,7 @@ TEST_CASE( "character_light_changes_invalidate_each_map", "[vision][map][cache]"
     avatar &you = get_avatar();
     map &here = get_map();
     const tripoint_bub_ms original_position = you.pos_bub( here );
-    const efftype_id &light_effect = effect_haslight;
+    const efftype_id light_effect( "haslight" );
     on_out_of_scope restore_player( [&]() {
         you.remove_effect( light_effect );
         you.setpos( here, original_position );
@@ -189,30 +182,32 @@ TEST_CASE( "character_light_changes_invalidate_each_map", "[vision][map][cache]"
     fake_map second_storage( ter_t_floor.id() );
     map &first = *first_storage.cast_to_map();
     map &second = *second_storage.cast_to_map();
+    first.bind_world( &g->runtime() );
+    second.bind_world( &g->runtime() );
     const int z = fake_map::fake_map_z;
     you.setpos( first, tripoint_bub_ms( 12, 12, z ) );
-    first.build_map_cache( z, true );
-    second.build_map_cache( z, true );
+    ccb::domains::maps::build_map_cache( first,  z, true );
+    ccb::domains::maps::build_map_cache( second,  z, true );
     first.access_cache( z ).lightmap_dirty = false;
     second.access_cache( z ).lightmap_dirty = false;
 
-    first.build_map_cache( z, true );
-    second.build_map_cache( z, true );
+    ccb::domains::maps::build_map_cache( first,  z, true );
+    ccb::domains::maps::build_map_cache( second,  z, true );
     CHECK_FALSE( first.get_cache_ref( z ).lightmap_dirty );
     CHECK_FALSE( second.get_cache_ref( z ).lightmap_dirty );
 
     you.add_effect( light_effect, 1_minutes );
-    second.build_map_cache( z, true );
+    ccb::domains::maps::build_map_cache( second,  z, true );
     CHECK( second.get_cache_ref( z ).lightmap_dirty );
-    first.build_map_cache( z, true );
+    ccb::domains::maps::build_map_cache( first,  z, true );
     CHECK( first.get_cache_ref( z ).lightmap_dirty );
     first.access_cache( z ).lightmap_dirty = false;
     second.access_cache( z ).lightmap_dirty = false;
 
     you.remove_effect( light_effect );
-    first.build_map_cache( z, true );
+    ccb::domains::maps::build_map_cache( first,  z, true );
     CHECK( first.get_cache_ref( z ).lightmap_dirty );
-    second.build_map_cache( z, true );
+    ccb::domains::maps::build_map_cache( second,  z, true );
     CHECK( second.get_cache_ref( z ).lightmap_dirty );
 }
 
@@ -228,19 +223,20 @@ BENCHMARK_TEST_CASE( "unchanged_character_light_map_cache", "[vision][map_cache]
     } );
     fake_map storage( ter_t_floor.id() );
     map &candidate = *storage.cast_to_map();
+    candidate.bind_world( &g->runtime() );
     const int z = fake_map::fake_map_z;
     you.setpos( candidate, tripoint_bub_ms( 12, 12, z ) );
-    candidate.build_map_cache( z, true );
+    ccb::domains::maps::build_map_cache( candidate,  z, true );
     BENCHMARK( "unchanged cached map without lightmap generation" ) {
-        candidate.build_map_cache( z, true );
+        ccb::domains::maps::build_map_cache( candidate,  z, true );
     };
 }
 
 TEST_CASE( "only_emitting_character_movement_invalidates_lightmap", "[vision][map][cache]" )
 {
     const bool npc_actor = GENERATE( false, true );
-    const efftype_id light_effect = GENERATE( effect_haslight, effect_onfire,
-                                    effect_glowing );
+    const efftype_id light_effect = GENERATE( efftype_id( "haslight" ), efftype_id( "onfire" ),
+                                    efftype_id( "glowing" ) );
     CAPTURE( npc_actor, light_effect );
     clear_avatar();
     clear_map();
@@ -257,32 +253,32 @@ TEST_CASE( "only_emitting_character_movement_invalidates_lightmap", "[vision][ma
     Character &actor = npc_actor ? static_cast<Character &>( spawn_npc( left.xy(), "test_talker" ) ) :
                        static_cast<Character &>( you );
     actor.setpos( here, left );
-    REQUIRE( actor.active_light() == 0.0f );
-    here.build_map_cache( 0, true );
+    REQUIRE( ccb::domains::character::active_light( actor ) == 0.0f );
+    ccb::domains::maps::build_map_cache( here,  0, true );
     here.access_cache( 0 ).lightmap_dirty = false;
 
     actor.setpos( here, right );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
     CHECK_FALSE( here.get_cache_ref( 0 ).lightmap_dirty );
     here.access_cache( 0 ).lightmap_dirty = false;
 
     actor.add_effect( light_effect, 1_minutes, bodypart_id( "torso" ) );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
     CHECK( here.get_cache_ref( 0 ).lightmap_dirty );
     here.access_cache( 0 ).lightmap_dirty = false;
 
     actor.setpos( here, left );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
     CHECK( here.get_cache_ref( 0 ).lightmap_dirty );
     here.access_cache( 0 ).lightmap_dirty = false;
 
     actor.remove_effect( light_effect );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
     CHECK( here.get_cache_ref( 0 ).lightmap_dirty );
     here.access_cache( 0 ).lightmap_dirty = false;
 
     actor.setpos( here, right );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
     CHECK_FALSE( here.get_cache_ref( 0 ).lightmap_dirty );
 }
 
@@ -307,14 +303,14 @@ BENCHMARK_TEST_CASE( "moving_unlit_character_map_cache", "[vision][map_cache]" )
     Character &actor = npc_actor ? static_cast<Character &>( spawn_npc( left.xy(), "test_talker" ) ) :
                        static_cast<Character &>( you );
     actor.setpos( here, left );
-    REQUIRE( actor.active_light() == 0.0f );
-    here.build_map_cache( 0 );
+    REQUIRE( ccb::domains::character::active_light( actor ) == 0.0f );
+    ccb::domains::maps::build_map_cache( here,  0 );
     bool move_right = true;
     BENCHMARK( npc_actor ? "moving unlit NPC with lightmap generation" :
                "moving unlit avatar with lightmap generation" ) {
         actor.setpos( here, move_right ? right : left );
         move_right = !move_right;
-        here.build_map_cache( 0 );
+        ccb::domains::maps::build_map_cache( here,  0 );
     };
 }
 
@@ -330,6 +326,7 @@ TEST_CASE( "local_door_changes_preserve_other_submap_vision", "[vision][map][cac
     } );
     fake_map storage( ter_t_floor.id() );
     map &candidate = *storage.cast_to_map();
+    candidate.bind_world( &g->runtime() );
     const int z = fake_map::fake_map_z;
     const tripoint_bub_ms door( 3, 5, z );
     const tripoint_bub_ms window( 18, 12, z );
@@ -337,21 +334,21 @@ TEST_CASE( "local_door_changes_preserve_other_submap_vision", "[vision][map][cac
     for( int y = 0; y < SEEY * 2; ++y ) {
         candidate.ter_set( tripoint_bub_ms( window.x(), y, z ), ter_t_brick_wall );
     }
-    candidate.ter_set( window, ter_t_window_stained_green );
-    candidate.ter_set( door, ter_t_door_c );
+    candidate.ter_set( window, ter_str_id( "t_window_stained_green" ) );
+    candidate.ter_set( door, ter_str_id( "t_door_c" ) );
     you.setpos( candidate, tripoint_bub_ms( 14, 12, z ) );
     candidate.set_seen_cache_dirty( z );
-    candidate.build_map_cache( z, true );
+    ccb::domains::maps::build_map_cache( candidate,  z, true );
     REQUIRE( candidate.get_cache_ref( z ).transparency_cache[window.x()][window.y()] > 0.0f );
     REQUIRE( candidate.get_cache_ref( z ).vision_transparency_cache[window.x()][window.y()] == 0.0f );
     REQUIRE( candidate.get_cache_ref( z ).seen_cache[behind.x()][behind.y()] == 0.0f );
 
     for( const ter_str_id state : {
-             ter_t_door_o, ter_t_door_c
+             ter_str_id( "t_door_o" ), ter_str_id( "t_door_c" )
          } ) {
         candidate.ter_set( door, state );
         REQUIRE( candidate.get_cache_ref( z ).transparency_cache_dirty.count() == 1 );
-        candidate.build_map_cache( z, true );
+        ccb::domains::maps::build_map_cache( candidate,  z, true );
         CHECK( candidate.get_cache_ref( z ).vision_transparency_cache[window.x()][window.y()] == 0.0f );
         CHECK( candidate.get_cache_ref( z ).seen_cache[behind.x()][behind.y()] == 0.0f );
         CHECK( candidate.get_cache_ref( z ).transparency_cache_dirty.none() );
@@ -372,23 +369,23 @@ TEST_CASE( "vision_posture_overrides_restore_across_submap_boundary", "[vision][
     const tripoint_bub_ms observer( 59, 59, 0 );
     const tripoint_bub_ms frame( 60, 59, 0 );
     const tripoint_bub_ms stained( 61, 59, 0 );
-    here.ter_set( frame, ter_t_window_frame );
-    here.ter_set( stained, ter_t_window_stained_green );
+    here.ter_set( frame, ter_str_id( "t_window_frame" ) );
+    here.ter_set( stained, ter_str_id( "t_window_stained_green" ) );
     you.setpos( here, observer );
     you.set_movement_mode( move_mode_crouch );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
     REQUIRE( here.get_cache_ref( 0 ).vision_transparency_cache[frame.x()][frame.y()] == 0.0f );
     REQUIRE( here.get_cache_ref( 0 ).vision_transparency_cache[stained.x()][stained.y()] == 0.0f );
 
     // Moving without a terrain change must also undo the old posture region.
     you.setpos( here, tripoint_bub_ms( 58, 59, 0 ) );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
     CHECK( here.get_cache_ref( 0 ).vision_transparency_cache[frame.x()][frame.y()] > 0.0f );
     CHECK( here.get_cache_ref( 0 ).vision_transparency_cache[stained.x()][stained.y()] == 0.0f );
 
     you.set_movement_mode( move_mode_walk );
     REQUIRE( here.get_cache_ref( 0 ).transparency_cache_dirty.count() == 1 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
     CHECK( here.get_cache_ref( 0 ).vision_transparency_cache[frame.x()][frame.y()] > 0.0f );
     CHECK( here.get_cache_ref( 0 ).vision_transparency_cache[stained.x()][stained.y()] == 0.0f );
 }
@@ -407,16 +404,16 @@ BENCHMARK_TEST_CASE( "local_door_transparency_refresh", "[vision][map_cache]" )
     } );
     set_time( calendar::turn_zero + 12_hours );
     const tripoint_bub_ms door( 60, 60, 0 );
-    const ter_id closed = ter_t_door_c.id();
-    const ter_id open = ter_t_door_o.id();
+    const ter_id closed = ter_str_id( "t_door_c" ).id();
+    const ter_id open = ter_str_id( "t_door_o" ).id();
     here.ter_set( door, closed );
     you.setpos( here, tripoint_bub_ms( 58, 60, 0 ) );
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
     bool opening = true;
     BENCHMARK( "door change and full map cache refresh" ) {
         here.ter_set( door, opening ? open : closed );
         opening = !opening;
-        here.build_map_cache( 0 );
+        ccb::domains::maps::build_map_cache( here,  0 );
     };
 
 }
@@ -437,14 +434,14 @@ TEST_CASE( "visibility_refreshes_after_map_cache_rebuild", "[vision][map][cache]
     const tripoint_bub_ms target( 64, 60, 0 );
     you.setpos( here, observer );
     const auto refresh = [&]() {
-        here.build_map_cache( 0 );
+        ccb::domains::maps::build_map_cache( here,  0 );
         here.update_visibility_cache( 0 );
     };
     const auto target_visibility = [&]() {
         return here.get_cache_ref( 0 ).visibility_cache[target.x()][target.y()];
     };
     const auto require_current_visibility = [&]() {
-        CHECK( target_visibility() == here.apparent_light_at( target,
+        CHECK( target_visibility() == ccb::domains::maps::apparent_light_at( here,  target,
                 here.get_visibility_variables_cache() ) );
         CHECK_FALSE( here.get_visibility_variables_cache().visibility_cache_dirty );
     };
@@ -455,17 +452,17 @@ TEST_CASE( "visibility_refreshes_after_map_cache_rebuild", "[vision][map][cache]
         for( int y = 0; y < MAPSIZE_Y; ++y ) {
             here.ter_set( tripoint_bub_ms( door.x(), y, 0 ), ter_t_brick_wall );
         }
-        here.ter_set( door, ter_t_door_c );
+        here.ter_set( door, ter_str_id( "t_door_c" ) );
         here.invalidate_visibility_cache();
         refresh();
         const lit_level closed_visibility = target_visibility();
         for( const ter_str_id state : {
-                 ter_t_door_o, ter_t_door_c
+                 ter_str_id( "t_door_o" ), ter_str_id( "t_door_c" )
              } ) {
             here.ter_set( door, state );
             refresh();
             require_current_visibility();
-            if( state == ter_t_door_o ) {
+            if( state == ter_str_id( "t_door_o" ) ) {
                 CHECK( target_visibility() != closed_visibility );
             } else {
                 CHECK( target_visibility() == closed_visibility );
@@ -491,7 +488,7 @@ TEST_CASE( "visibility_refreshes_after_map_cache_rebuild", "[vision][map][cache]
     }
 
     // An unchanged map must retain the clean visibility cache fast path.
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
     CHECK_FALSE( here.get_visibility_variables_cache().visibility_cache_dirty );
     require_current_visibility();
 }
@@ -519,30 +516,30 @@ TEST_CASE( "visibility_cache_refreshes_each_requested_level", "[vision][map][cac
             here.ter_set( tripoint_bub_ms( x, y, 1 ), ter_t_floor );
         }
     }
-    here.build_map_cache( 1 );
+    ccb::domains::maps::build_map_cache( here,  1 );
     you.setpos( here, observer );
     REQUIRE( you.pos_bub( here ) == observer );
     for( int y = 0; y < MAPSIZE_Y; ++y ) {
         here.ter_set( tripoint_bub_ms( door.x(), y, 1 ), ter_t_brick_wall );
     }
-    here.ter_set( door, ter_t_door_c );
-    here.build_map_cache( 1 );
+    here.ter_set( door, ter_str_id( "t_door_c" ) );
+    ccb::domains::maps::build_map_cache( here,  1 );
     here.invalidate_visibility_cache();
     here.update_visibility_cache( 1 );
     const lit_level closed_visibility = here.get_cache_ref(
                                             1 ).visibility_cache[target.x()][target.y()];
 
     for( const ter_str_id state : {
-             ter_t_door_o, ter_t_door_c
+             ter_str_id( "t_door_o" ), ter_str_id( "t_door_c" )
          } ) {
         here.ter_set( door, state );
-        here.build_map_cache( 1 );
+        ccb::domains::maps::build_map_cache( here,  1 );
         // Computing a lower level must not make an unrefreshed upper level valid.
         here.update_visibility_cache( 0 );
         here.update_visibility_cache( 1 );
         const lit_level visible = here.get_cache_ref( 1 ).visibility_cache[target.x()][target.y()];
-        CHECK( visible == here.apparent_light_at( target, here.get_visibility_variables_cache() ) );
-        if( state == ter_t_door_o ) {
+        CHECK( visible == ccb::domains::maps::apparent_light_at( here,  target, here.get_visibility_variables_cache() ) );
+        if( state == ter_str_id( "t_door_o" ) ) {
             CHECK( visible != closed_visibility );
         } else {
             CHECK( visible == closed_visibility );
@@ -569,10 +566,10 @@ TEST_CASE( "visibility_grid_refresh_uses_current_observer", "[vision][map][cache
     const tripoint_bub_ms old_pos = you.pos_bub( here );
     const time_point old_time = calendar::turn;
     on_out_of_scope restore_player( [&]() {
-        you.remove_effect( effect_blind );
-        you.last_target_pos.reset();
-        you.recoil = MAX_RECOIL;
-        you.aim_cache_dirty = true;
+        you.remove_effect( efftype_id( "blind" ) );
+        you.mind().last_target_pos.reset();
+        you.body_state().recoil = MAX_RECOIL;
+        ccb::domains::character::aim_cache_dirty( you ) = true;
         you.setpos( here, old_pos );
         set_time( old_time );
     } );
@@ -585,23 +582,23 @@ TEST_CASE( "visibility_grid_refresh_uses_current_observer", "[vision][map][cache
     const bool blind = GENERATE( false, true );
     CAPTURE( aiming, blind );
     if( blind ) {
-        you.add_effect( effect_blind, 1_turns );
-        you.recalc_sight_limits();
+        you.add_effect( efftype_id( "blind" ), 1_turns );
+        ccb::domains::character::recalc_sight_limits( you );
     }
     if( aiming ) {
-        you.last_target_pos = here.get_abs( target );
-        you.recoil = 0;
+        you.mind().last_target_pos = here.get_abs( target );
+        you.body_state().recoil = 0;
     }
     // A clairvoyant field must override the wall, blindness and aiming alike.
-    REQUIRE( here.add_field( target, field_fd_clairvoyant ) );
+    REQUIRE( here.add_field( target, field_type_str_id( "fd_clairvoyant" ) ) );
     for( const tripoint_bub_ms pos : {
              tripoint_bub_ms( 60, 60, 0 ),
              tripoint_bub_ms( 66, 60, 0 ),
              tripoint_bub_ms( 60, 64, 0 )
          } ) {
         you.setpos( here, pos );
-        you.aim_cache_dirty = true;
-        here.build_map_cache( 0 );
+        ccb::domains::character::aim_cache_dirty( you ) = true;
+        ccb::domains::maps::build_map_cache( here,  0 );
         here.invalidate_visibility_cache();
         here.update_visibility_cache( 0 );
         const auto &grid = here.get_cache_ref( 0 ).visibility_cache;
@@ -610,7 +607,7 @@ TEST_CASE( "visibility_grid_refresh_uses_current_observer", "[vision][map][cache
             for( int y = 59; y <= 65; ++y ) {
                 const tripoint_bub_ms p( x, y, 0 );
                 CAPTURE( pos, p );
-                CHECK( grid[x][y] == here.apparent_light_at( p,
+                CHECK( grid[x][y] == ccb::domains::maps::apparent_light_at( here,  p,
                         here.get_visibility_variables_cache() ) );
             }
         }
@@ -626,7 +623,7 @@ TEST_CASE( "unseen_light_sources_preserve_camera_clairvoyance_and_lazy_aiming",
     map &here = get_map();
     const tripoint_bub_ms target( 64, 60, 0 );
     you.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
     here.update_visibility_cache( 0 );
     const bool seen = GENERATE( false, true );
     const bool camera = GENERATE( false, true );
@@ -634,17 +631,17 @@ TEST_CASE( "unseen_light_sources_preserve_camera_clairvoyance_and_lazy_aiming",
     const bool clairvoyant = GENERATE( false, true );
     CAPTURE( seen, camera, aiming, clairvoyant );
     on_out_of_scope restore_aim( [&]() {
-        you.last_target_pos.reset();
-        you.recoil = MAX_RECOIL;
-        you.aim_cache_dirty = true;
+        you.mind().last_target_pos.reset();
+        you.body_state().recoil = MAX_RECOIL;
+        ccb::domains::character::aim_cache_dirty( you ) = true;
     } );
-    const field_type_id clairvoyant_field = field_fd_clairvoyant;
+    const field_type_id clairvoyant_field = field_type_str_id( "fd_clairvoyant" );
     if( clairvoyant ) {
         REQUIRE( here.add_field( target, clairvoyant_field ) );
     }
-    you.last_target_pos = here.get_abs( target );
-    you.recoil = aiming ? 0 : MAX_RECOIL;
-    you.aim_cache_dirty = true;
+    you.mind().last_target_pos = here.get_abs( target );
+    you.body_state().recoil = aiming ? 0 : MAX_RECOIL;
+    ccb::domains::character::aim_cache_dirty( you ) = true;
     level_cache &cache = here.access_cache( 0 );
     // Even a bright emitter is invisible without a direct, camera or
     // clairvoyant path. The classification must not depend on ambient light.
@@ -657,19 +654,19 @@ TEST_CASE( "unseen_light_sources_preserve_camera_clairvoyance_and_lazy_aiming",
     variables.clairvoyance_field = clairvoyant_field;
     const lit_level expected = seen || camera || clairvoyant ?
                                lit_level::BRIGHT : lit_level::BLANK;
-    const cata_default_random_engine rng_before = rng_get_engine(); // NOLINT(cata-determinism)
+    const auto rng_before = rng_get_engine(); // NOLINT(cata-determinism)
     // The unchanged point helper is the reference for lazy aiming and its
     // RNG consumption. A clairvoyant query never calls that helper.
     if( !clairvoyant ) {
-        static_cast<void>( map::apparent_light_helper( cache, target ) );
+        static_cast<void>( ccb::domains::maps::apparent_light_helper( cache, target ) );
     }
-    const cata_default_random_engine expected_rng = rng_get_engine(); // NOLINT(cata-determinism)
+    const auto expected_rng = rng_get_engine(); // NOLINT(cata-determinism)
     rng_get_engine() = rng_before;
-    you.aim_cache_dirty = true;
-    CHECK( here.apparent_light_at( target, variables ) == expected );
+    ccb::domains::character::aim_cache_dirty( you ) = true;
+    CHECK( ccb::domains::maps::apparent_light_at( here,  target, variables ) == expected );
     // Preserve the original lazy aim-cache rebuild, even for an unseen tile.
     // Clairvoyance returns before consulting that cache.
-    CHECK( you.aim_cache_dirty == ( !aiming || clairvoyant ) );
+    CHECK( ccb::domains::character::aim_cache_dirty( you ) == ( !aiming || clairvoyant ) );
     CHECK( rng_get_engine() == expected_rng );
     here.invalidate_visibility_cache();
     here.update_visibility_cache( 0 );
@@ -684,7 +681,7 @@ TEST_CASE( "visibility_grid_preserves_ordered_point_queries_for_unseen_cells",
     avatar &you = get_avatar();
     map &here = get_map();
     you.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
     here.update_visibility_cache( 0 );
     const bool circular = GENERATE( false, true );
     const bool aiming = GENERATE( false, true );
@@ -693,13 +690,13 @@ TEST_CASE( "visibility_grid_preserves_ordered_point_queries_for_unseen_cells",
     restore_on_out_of_scope restore_distance( trigdist );
     trigdist = circular;
     on_out_of_scope restore_aim( [&]() {
-        you.last_target_pos.reset();
-        you.recoil = MAX_RECOIL;
-        you.aim_cache_dirty = true;
+        you.mind().last_target_pos.reset();
+        you.body_state().recoil = MAX_RECOIL;
+        ccb::domains::character::aim_cache_dirty( you ) = true;
     } );
-    you.last_target_pos = here.get_abs( tripoint_bub_ms( 64, 60, 0 ) );
-    you.recoil = aiming ? 0 : MAX_RECOIL;
-    const field_type_id clairvoyant = field_fd_clairvoyant;
+    you.mind().last_target_pos = here.get_abs( tripoint_bub_ms( 64, 60, 0 ) );
+    you.body_state().recoil = aiming ? 0 : MAX_RECOIL;
+    const field_type_id clairvoyant = field_type_str_id( "fd_clairvoyant" );
     REQUIRE( here.add_field( tripoint_bub_ms( 71, 59, 0 ), clairvoyant ) );
     REQUIRE( here.add_field( tripoint_bub_ms( 72, 60, 0 ), clairvoyant ) );
     visibility_variables variables = here.get_visibility_variables_cache();
@@ -720,23 +717,23 @@ TEST_CASE( "visibility_grid_preserves_ordered_point_queries_for_unseen_cells",
     // exploration counts, retaining its x/y traversal and lazy aim/RNG effects.
     cata::mdarray<lit_level, point_bub_ms> expected;
     cata::mdarray<int, point_bub_sm> expected_seen = {};
-    you.aim_cache_dirty = true;
-    const cata_default_random_engine rng_before = rng_get_engine(); // NOLINT(cata-determinism)
+    ccb::domains::character::aim_cache_dirty( you ) = true;
+    const auto rng_before = rng_get_engine(); // NOLINT(cata-determinism)
     for( int x = 0; x < MAPSIZE_X; ++x ) {
         for( int y = 0; y < MAPSIZE_Y; ++y ) {
-            const lit_level light = here.apparent_light_at( tripoint_bub_ms( x, y, 0 ), variables );
+            const lit_level light = ccb::domains::maps::apparent_light_at( here,  tripoint_bub_ms( x, y, 0 ), variables );
             expected[x][y] = light;
             expected_seen[x / SEEX][y / SEEY] += light == lit_level::BRIGHT || light == lit_level::LIT;
         }
     }
-    const cata_default_random_engine expected_rng = rng_get_engine(); // NOLINT(cata-determinism)
-    const bool expected_aim_dirty = you.aim_cache_dirty;
+    const auto expected_rng = rng_get_engine(); // NOLINT(cata-determinism)
+    const bool expected_aim_dirty = ccb::domains::character::aim_cache_dirty( you );
     rng_get_engine() = rng_before;
-    you.aim_cache_dirty = true;
+    ccb::domains::character::aim_cache_dirty( you ) = true;
     cata::mdarray<int, point_bub_sm> actual_seen = {};
     rebuild_visibility_cache_grid( here, cache, 0, variables, submaps, actual_seen );
     CHECK( rng_get_engine() == expected_rng );
-    CHECK( you.aim_cache_dirty == expected_aim_dirty );
+    CHECK( ccb::domains::character::aim_cache_dirty( you ) == expected_aim_dirty );
     for( int x = 0; x < MAPSIZE_X; ++x ) {
         for( int y = 0; y < MAPSIZE_Y; ++y ) {
             CAPTURE( x, y );
@@ -760,10 +757,10 @@ TEST_CASE( "visibility_grid_tracks_fields_across_submap_boundaries", "[vision][m
     const tripoint_bub_ms old_pos = you.pos_bub( here );
     const time_point old_time = calendar::turn;
     on_out_of_scope restore_player( [&]() {
-        you.remove_effect( effect_blind );
-        you.last_target_pos.reset();
-        you.recoil = MAX_RECOIL;
-        you.aim_cache_dirty = true;
+        you.remove_effect( efftype_id( "blind" ) );
+        you.mind().last_target_pos.reset();
+        you.body_state().recoil = MAX_RECOIL;
+        ccb::domains::character::aim_cache_dirty( you ) = true;
         you.setpos( here, old_pos );
         set_time( old_time );
     } );
@@ -776,17 +773,17 @@ TEST_CASE( "visibility_grid_tracks_fields_across_submap_boundaries", "[vision][m
     const bool aiming = GENERATE( false, true );
     CAPTURE( blind, aiming );
     if( blind ) {
-        you.add_effect( effect_blind, 1_turns );
-        you.recalc_sight_limits();
+        you.add_effect( efftype_id( "blind" ), 1_turns );
+        ccb::domains::character::recalc_sight_limits( you );
     }
     if( aiming ) {
-        you.last_target_pos = here.get_abs( tripoint_bub_ms( 72, 60, 0 ) );
-        you.recoil = 0;
+        you.mind().last_target_pos = here.get_abs( tripoint_bub_ms( 72, 60, 0 ) );
+        you.body_state().recoil = 0;
     }
-    const field_type_id clairvoyant = field_fd_clairvoyant;
+    const field_type_id clairvoyant = field_type_str_id( "fd_clairvoyant" );
     const auto refresh = [&]() {
-        you.aim_cache_dirty = true;
-        here.build_map_cache( 0 );
+        ccb::domains::character::aim_cache_dirty( you ) = true;
+        ccb::domains::maps::build_map_cache( here,  0 );
         here.invalidate_visibility_cache();
         here.update_visibility_cache( 0 );
         const auto &grid = here.get_cache_ref( 0 ).visibility_cache;
@@ -794,7 +791,7 @@ TEST_CASE( "visibility_grid_tracks_fields_across_submap_boundaries", "[vision][m
             for( int y = 58; y <= 61; ++y ) {
                 const tripoint_bub_ms p( x, y, 0 );
                 CAPTURE( p );
-                CHECK( grid[x][y] == here.apparent_light_at( p,
+                CHECK( grid[x][y] == ccb::domains::maps::apparent_light_at( here,  p,
                         here.get_visibility_variables_cache() ) );
             }
         }
@@ -832,7 +829,7 @@ BENCHMARK_TEST_CASE( "invalidated_map_visibility_refresh", "[vision][map_cache]"
     } );
     set_time( calendar::turn_zero + 12_hours );
     you.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
     here.update_visibility_cache( 0 );
     BENCHMARK( "invalidated visibility grid with fixed map and observer" ) {
         here.invalidate_visibility_cache();
@@ -854,11 +851,11 @@ BENCHMARK_TEST_CASE( "unchanged_map_visibility_refresh", "[vision][map_cache]" )
     } );
     set_time( calendar::turn_zero + 12_hours );
     you.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
     here.invalidate_visibility_cache();
     here.update_visibility_cache( 0 );
     BENCHMARK( "unchanged map and visibility cache query" ) {
-        here.build_map_cache( 0 );
+        ccb::domains::maps::build_map_cache( here,  0 );
         here.update_visibility_cache( 0 );
     };
 }
@@ -873,14 +870,14 @@ TEST_CASE( "visibility_cache_reuse_preserves_invalidation", "[vision][map][cache
     const tripoint_bub_ms original_position = you.pos_bub( here );
     const time_point original_time = calendar::turn;
     on_out_of_scope restore_player( [&]() {
-        you.remove_effect( effect_blind );
+        you.remove_effect( efftype_id( "blind" ) );
         you.setpos( here, original_position );
         set_time( original_time );
     } );
     set_time( calendar::turn_zero + 12_hours );
     const tripoint_bub_ms target( 64, 60, 0 );
     you.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
     here.invalidate_visibility_cache();
     here.update_visibility_cache( 1 );
     here.update_visibility_cache( 0 );
@@ -888,13 +885,13 @@ TEST_CASE( "visibility_cache_reuse_preserves_invalidation", "[vision][map][cache
     REQUIRE( initial != lit_level::BLANK );
 
     SECTION( "explicit invalidation refreshes previously queried levels" ) {
-        you.add_effect( effect_blind, 1_turns );
-        you.recalc_sight_limits();
+        you.add_effect( efftype_id( "blind" ), 1_turns );
+        ccb::domains::character::recalc_sight_limits( you );
         here.invalidate_visibility_cache();
     }
     SECTION( "perception changes without an explicit map invalidation" ) {
-        you.add_effect( effect_blind, 1_turns );
-        you.recalc_sight_limits();
+        you.add_effect( efftype_id( "blind" ), 1_turns );
+        ccb::domains::character::recalc_sight_limits( you );
     }
     SECTION( "observer movement invalidates previously queried levels" ) {
         you.setpos( here, tripoint_bub_ms( 1, 1, 0 ) );
@@ -903,7 +900,7 @@ TEST_CASE( "visibility_cache_reuse_preserves_invalidation", "[vision][map][cache
     here.update_visibility_cache( 1 );
     here.update_visibility_cache( 0 );
     const lit_level updated = here.get_cache_ref( 0 ).visibility_cache[target.x()][target.y()];
-    CHECK( updated == here.apparent_light_at( target, here.get_visibility_variables_cache() ) );
+    CHECK( updated == ccb::domains::maps::apparent_light_at( here,  target, here.get_visibility_variables_cache() ) );
     CHECK( updated == lit_level::BLANK );
     CHECK( updated != initial );
 }
@@ -917,18 +914,18 @@ TEST_CASE( "same_level_visibility_refreshes_after_perception_changes", "[vision]
     map &here = get_map();
     const tripoint_bub_ms original_position = you.pos_bub( here );
     const time_point original_time = calendar::turn;
-    const efftype_id perception_effect = GENERATE( effect_blind, effect_boomered,
-                                         effect_narcosis );
+    const efftype_id perception_effect = GENERATE( efftype_id( "blind" ), efftype_id( "boomered" ),
+                                         efftype_id( "narcosis" ) );
     on_out_of_scope restore_player( [&]() {
         you.remove_effect( perception_effect );
-        you.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( you );
         you.setpos( here, original_position );
         set_time( original_time );
     } );
     set_time( calendar::turn_zero + 12_hours );
     const tripoint_bub_ms target( 64, 60, 0 );
     you.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
     here.update_visibility_cache( 0 );
     const auto target_visibility = [&]() {
         return here.get_cache_ref( 0 ).visibility_cache[target.x()][target.y()];
@@ -937,17 +934,17 @@ TEST_CASE( "same_level_visibility_refreshes_after_perception_changes", "[vision]
 
     // Effects may change between frames without a map-cache rebuild or a level switch.
     you.add_effect( perception_effect, 1_turns );
-    you.recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( you );
     here.update_visibility_cache( 0 );
     CHECK( target_visibility() == lit_level::BLANK );
     CHECK( here.get_visibility_variables_cache().u_is_boomered ==
-           you.has_effect( effect_boomered ) );
+           you.has_effect( efftype_id( "boomered" ) ) );
 
     // Recovery before a map-cache rebuild must also refresh the same level.
     you.remove_effect( perception_effect );
-    you.recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( you );
     here.update_visibility_cache( 0 );
-    CHECK( target_visibility() == here.apparent_light_at( target,
+    CHECK( target_visibility() == ccb::domains::maps::apparent_light_at( here,  target,
             here.get_visibility_variables_cache() ) );
     CHECK( target_visibility() != lit_level::BLANK );
     CHECK_FALSE( here.get_visibility_variables_cache().u_is_boomered );
@@ -968,8 +965,8 @@ BENCHMARK_TEST_CASE( "alternating_level_visibility_refresh", "[vision][map_cache
     } );
     set_time( calendar::turn_zero + 12_hours );
     you.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );
-    here.build_map_cache( 0 );
-    here.build_map_cache( 1 );
+    ccb::domains::maps::build_map_cache( here,  0 );
+    ccb::domains::maps::build_map_cache( here,  1 );
     here.invalidate_visibility_cache();
     here.update_visibility_cache( 1 );
     here.update_visibility_cache( 0 );
@@ -983,7 +980,7 @@ static int get_actual_light_level( const map_test_case::tile &t )
 {
     const map &here = get_map();
     const visibility_variables &vvcache = here.get_visibility_variables_cache();
-    return static_cast<int>( here.apparent_light_at( t.p, vvcache ) );
+    return static_cast<int>( ccb::domains::maps::apparent_light_at( here,  t.p, vvcache ) );
 }
 
 static std::string vision_test_info( map_test_case &t )
@@ -1036,6 +1033,7 @@ static const tile_predicate ter_set_flat_roof_above = ter_set( ter_t_flat_roof, 
 static bool spawn_moncam( map_test_case::tile tile )
 {
     monster *const slime = g->place_critter_at( mon_test_camera, tile.p );
+    REQUIRE( slime != nullptr );
     REQUIRE( slime->type->vision_day == 6 );
     slime->friendly = -1;
     return true;
@@ -1086,11 +1084,11 @@ struct vision_test_case {
     void test_all() const {
         Character &player_character = get_player_character();
         g->place_player( { 60, 60, 0 } );
-        player_character.clear_worn(); // Remove any light-emitting clothing
+        ccb::domains::character::clear_worn( player_character ); // Remove any light-emitting clothing
         player_character.clear_effects();
-        player_character.clear_bionics();
-        player_character.clear_mutations(); // remove mutations that potentially affect vision
-        player_character.clear_moncams();
+        ccb::domains::character::clear_bionics( player_character );
+        ccb::domains::character::clear_mutations( player_character ); // remove mutations that potentially affect vision
+        ccb::domains::character::clear_moncams( player_character );
         clear_map_without_vision( -2,
                                   OVERMAP_HEIGHT ); // without_vision just skips updating map memory which we don't test here.
         g->reset_light_level();
@@ -1100,7 +1098,7 @@ struct vision_test_case {
         REQUIRE( !player_character.in_sleep_state() );
         REQUIRE( !player_character.has_effect( effect_narcosis ) );
 
-        player_character.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( player_character );
 
         calendar::turn = time;
 
@@ -1127,7 +1125,7 @@ struct vision_test_case {
             player_wear_blindfold();
         }
         if( flags.moncam ) {
-            player_character.add_moncam( { mon_test_camera, 60 } );
+            ccb::domains::character::add_moncam( player_character,  { mon_test_camera, 60 } );
         }
         if( flags.myopic ) {
             player_character.set_mutation( trait_MYOPIC );
@@ -1155,11 +1153,11 @@ struct vision_test_case {
             for( int z = -2; z <= OVERMAP_HEIGHT; z++ ) {
                 here.invalidate_map_cache( z );
             }
-            here.build_map_cache( zlev );
+            ccb::domains::maps::build_map_cache( here,  zlev );
             here.invalidate_visibility_cache();
             here.update_visibility_cache( zlev );
             here.invalidate_map_cache( zlev );
-            here.build_map_cache( zlev );
+            ccb::domains::maps::build_map_cache( here,  zlev );
             if( intermission ) {
                 intermission();
             }
@@ -1574,7 +1572,7 @@ TEST_CASE( "vision_blindfold_reciprocity", "[vision][reciprocity]" )
         t.set_up_tiles;
     t.test_all();
 
-    REQUIRE( !get_avatar().sees( here, *zombie ) );
+    REQUIRE( !get_avatar().sees( here,  *zombie ) );
     // don't "optimize" lightcasting with player sight range
     REQUIRE( zombie->sees( here, get_avatar() ) );
 }
@@ -1764,7 +1762,7 @@ TEST_CASE( "vision_vehicle_mirrors", "[shadowcasting][vision][vehicle]" )
             vehicle *v = here.add_vehicle( vehicle_prototype_meth_lab, tile.p, *dir, 0,
                                            veh_spawn_status::UNDAMAGED );
             for( const vpart_reference &vp : v->get_avail_parts( "OPENABLE" ) ) {
-                v->close( here, vp.part_index() );
+                ccb::domains::vehicles::interaction::close( *(v),  here, vp.part_index() );
             }
         }
         return true;
@@ -1874,15 +1872,15 @@ TEST_CASE( "vision_vehicle_camera_skew", "[shadowcasting][vision][vehicle][vehic
     auto const fiddle_parts = [&]() {
         if( fiddle > 0 ) {
             std::vector<vehicle_part *> const horns = v->get_parts_at( v->pos_abs(), "HORN", {} );
-            v->remove_part( *horns.front() );
+            ccb::domains::vehicles::topology::remove_part( *(v),  *horns.front() );
         }
         if( fiddle > 1 ) {
-            REQUIRE( v->install_part( here, point_rel_ms::zero, vpart_inboard_mirror ) != -1 );
+            REQUIRE( ccb::domains::vehicles::topology::install_part( *(v),  here, point_rel_ms::zero, vpart_inboard_mirror ) != -1 );
         }
         if( fiddle > 0 ) {
-            here.add_vehicle_to_cache( v );
+            ccb::domains::maps::add_vehicle_to_cache( here,  v );
             here.invalidate_map_cache( get_avatar().posz() );
-            here.build_map_cache( get_avatar().posz() );
+            ccb::domains::maps::build_map_cache( here,  get_avatar().posz() );
         }
     };
 
@@ -1942,9 +1940,9 @@ TEST_CASE( "vision_moncam_invalidation", "[shadowcasting][vision][moncam]" )
     auto wiggle_slime = [&]() {
         // vehicle camera should still work even if only the moncam moved
         slime->Creature::move_to( slime->pos_abs() + tripoint::east );
-        get_map().build_map_cache( slime->posz() );
+        ccb::domains::maps::build_map_cache( get_map(),  slime->posz() );
         slime->Creature::move_to( slime->pos_abs() - tripoint::east );
-        get_map().build_map_cache( slime->posz() );
+        ccb::domains::maps::build_map_cache( get_map(),  slime->posz() );
     };
 
     t.anchor_char = 'M';
@@ -2066,7 +2064,7 @@ TEST_CASE( "vision_inside_meth_lab", "[shadowcasting][vision][moncam]" )
         }
         // open door at `door` location
         for( const vehicle_part *vp : v->get_parts_at( &here, *door, "OPENABLE", part_status_flag::any ) ) {
-            v -> open( here, v->index_of_part( vp ) );
+            ccb::domains::vehicles::interaction::open( *(v ),  here, v->index_of_part( vp ) );
         }
     };
 
@@ -2090,7 +2088,7 @@ TEST_CASE( "vision_inside_meth_lab", "[shadowcasting][vision][moncam]" )
         if( dir ) {
             v = here.add_vehicle( vehicle_prototype_meth_lab, tile.p, *dir, 0, veh_spawn_status::UNDAMAGED );
             for( const vpart_reference &vp : v->get_avail_parts( "OPENABLE" ) ) {
-                v -> close( here, vp.part_index() );
+                ccb::domains::vehicles::interaction::close( *(v ),  here, vp.part_index() );
             }
             open_door();
         }

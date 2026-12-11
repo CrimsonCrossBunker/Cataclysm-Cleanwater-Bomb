@@ -103,7 +103,7 @@ then
         ${COMPILER:+-DCMAKE_CXX_COMPILER=$COMPILER} \
         -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
         -DCMAKE_BUILD_TYPE="$build_type" \
-        -DTILES=${TILES:-0} \
+        -DTILES=${TILES:-1} \
         -DSOUND=${SOUND:-0} \
         -DLIBBACKTRACE=${LIBBACKTRACE:-0} \
         "${cmake_extra_opts[@]}" \
@@ -163,7 +163,7 @@ then
             make \
                 -j $num_jobs \
                 ${COMPILER:+COMPILER=$COMPILER} \
-                TILES=${TILES:-0} \
+                TILES=${TILES:-1} \
                 SOUND=${SOUND:-0} \
                 includes
 

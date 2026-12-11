@@ -1,36 +1,42 @@
+#include "domains/character/player_session_state.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-#include <avatar.h>
-#include <cata_scope_helpers.h>
-#include <coordinates.h>
-#include <debug.h>
-#include <dialogue.h>
-#include <enums.h>
-#include <game.h>
+#include "legacy_frontends/avatar.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "legacy_frontends/game.h"
 #include <item.h>
-#include <item_uid.h>
-#include <json.h>
-#include <json_loader.h>
-#include <lua_platform_bindings_coords.h>
-#include <lua_platform_bindings_values.h>
-#include <lua_platform_handle.h>
-#include <lua_platform_runtime.h>
-#include <lua_platform_world.h>
-#include <lua_platform_world_content.h>
-#include <map.h>
-#include <map_helpers.h>
-#include <mapbuffer.h>
-#include <math_parser_diag_value.h>
-#include <overmap_ui.h>
-#include <pimpl.h>
-#include <point.h>
-#include <submap.h>
-#include <type_id.h>
-#include <units.h>
-#include <weather.h>
-#include <weather_gen.h>
+#include "domains/items/item_uid.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_world.h"
+#include "scripting/lua_platform/lua_platform_world_content.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/mapbuffer.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/creatures/mongroup.h"
+#include "domains/worldgen/overmap_ui.h"
+#include "domains/character/pimpl.h"
+#include "domains/map/point.h"
+#include "domains/map/submap.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/worldgen/weather.h"
+#include "domains/worldgen/weather_gen.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <initializer_list>
 #include <limits>
@@ -44,21 +50,20 @@
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "flag.h"
-#include "flexbuffer_json.h"
-#include "global_vars.h"
-#include "lua_platform_sol.h"
+#include "game.h"
+#include "domains/items/flag.h"
+#include "domains/systems/global_vars.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 #include "lua_platform_test_map_support.h"
-#include "map_scale_constants.h"
-#include "player_helpers.h"
+#include "domains/map/map_scale_constants.h"
 
 using cata::lua_platform::test::platform_overmap_travel_fixture;
 #include "lua_platform_test_support.h"
-#include "magic_teleporter_list.h"
-#include "timed_event.h"
-#include "translation.h"
+#include "domains/systems/magic_teleporter_list.h"
+#include "domains/systems/timed_event.h"
+#include "domains/systems/translation.h"
 
 static const itype_id itype_apple( "apple" );
 static const itype_id itype_flyer_evac( "flyer_evac" );
@@ -145,7 +150,7 @@ std::string serialized_translocator_name( const tripoint_abs_omt &position )
     std::ostringstream stream;
     {
         JsonOut json( stream );
-        get_avatar().translocators.serialize( json );
+        ccb::domains::character::translocators( get_avatar() ).serialize( json );
     }
     const JsonObject root = json_loader::from_string( stream.str() ).get_object();
     for( JsonObject entry : root.get_array( "known_teleporters" ) ) {
@@ -202,42 +207,42 @@ TEST_CASE( "timed_event_due_time_matches_native_range_and_offset",
     platform_calendar_turn_scope calendar_scope;
     calendar::turn = time_point::from_turn( 1000 );
 
-    CHECK( timed_event_due_time( 1_minutes, 1_seconds ) ==
+    CHECK( timed_event_due_time( calendar::turn, 1_minutes, 1_seconds ) ==
            calendar::turn + 1_minutes + 1_seconds );
-    CHECK( timed_event_due_time( 0_turns, 1_seconds ) ==
+    CHECK( timed_event_due_time( calendar::turn, 0_turns, 1_seconds ) ==
            calendar::turn + 1_seconds );
-    CHECK( timed_event_due_time( -3_turns, 1_seconds ) ==
+    CHECK( timed_event_due_time( calendar::turn, -3_turns, 1_seconds ) ==
            calendar::turn + ( -3_turns ) + 1_seconds );
-    CHECK( timed_event_due_time( 0_turns, 0_seconds ) == calendar::turn );
-    CHECK( timed_event_due_time( -3_turns, 0_seconds ) ==
+    CHECK( timed_event_due_time( calendar::turn, 0_turns, 0_seconds ) == calendar::turn );
+    CHECK( timed_event_due_time( calendar::turn, -3_turns, 0_seconds ) ==
            calendar::turn - 3_turns );
 
     const int phase_offset = to_turns<int>( 1_seconds );
     calendar::turn = time_point::from_turn( 0 );
     const int exact_upper_delay = std::numeric_limits<int>::max() - phase_offset;
-    CHECK( timed_event_due_time( time_duration::from_turns( exact_upper_delay ),
+    CHECK( timed_event_due_time( calendar::turn, time_duration::from_turns( exact_upper_delay ),
                                  1_seconds ) ==
            time_point::from_turn( std::numeric_limits<int>::max() ) );
-    CHECK( timed_event_due_time( calendar::INDEFINITELY_LONG_DURATION,
+    CHECK( timed_event_due_time( calendar::turn, calendar::INDEFINITELY_LONG_DURATION,
                                  1_seconds ) ==
            time_point::from_turn( std::numeric_limits<int>::max() ) );
-    CHECK( timed_event_due_time( time_duration::from_turns(
+    CHECK( timed_event_due_time( calendar::turn, time_duration::from_turns(
                                      std::numeric_limits<int>::max() ), 0_seconds ) ==
            time_point::from_turn( std::numeric_limits<int>::max() ) );
 
     calendar::turn = time_point::from_turn( 0 );
-    CHECK( timed_event_due_time( time_duration::from_turns(
+    CHECK( timed_event_due_time( calendar::turn, time_duration::from_turns(
                                      std::numeric_limits<int>::min() ), 1_seconds ) ==
            time_point::from_turn( std::numeric_limits<int>::min() + phase_offset ) );
-    CHECK( timed_event_due_time( time_duration::from_turns(
+    CHECK( timed_event_due_time( calendar::turn, time_duration::from_turns(
                                      std::numeric_limits<int>::min() ), 0_seconds ) ==
            time_point::from_turn( std::numeric_limits<int>::min() ) );
     calendar::turn = time_point::from_turn( std::numeric_limits<int>::min() );
-    CHECK( timed_event_due_time( time_duration::from_turns(
+    CHECK( timed_event_due_time( calendar::turn, time_duration::from_turns(
                                      std::numeric_limits<int>::min() ), 1_seconds ) ==
            time_point::from_turn( std::numeric_limits<int>::min() ) );
     calendar::turn = time_point::from_turn( std::numeric_limits<int>::max() );
-    CHECK( timed_event_due_time( 1_turns, 0_seconds ) ==
+    CHECK( timed_event_due_time( calendar::turn, 1_turns, 0_seconds ) ==
            time_point::from_turn( std::numeric_limits<int>::max() ) );
 }
 
@@ -299,6 +304,9 @@ TEST_CASE( "lua_platform_place_override_matches_native_event_queue_and_range",
                                                  "lua_place_override_native" );
                     } );
                     dialogue conversation;
+                    if( g != nullptr ) {
+                        conversation.bind_world( &g->runtime() );
+                    }
                     native.apply( conversation );
                     REQUIRE( events.get_all().size() == 1 );
                     const time_point expected_when = events.get_all().back().when;
@@ -375,6 +383,9 @@ TEST_CASE( "lua_platform_location_revert_matches_native_queue_and_range",
     get_globals().set_global_value( "lua_platform_revert_source",
                                     project_to<coords::ms>( source ) );
     dialogue conversation( get_talker_for( get_avatar() ), get_talker_for( get_avatar() ) );
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     const sol::protected_function revert = fixture.services["world"]["schedule_location_revert"];
     REQUIRE( revert.valid() );
     const point_sm_ms sample( 0, 0 );
@@ -495,7 +506,7 @@ TEST_CASE( "lua_platform_location_revert_provider_owns_snapshots_and_runs_synchr
     } );
     const sol::protected_function revert = fixture.services["world"]["schedule_location_revert"];
     calendar::turn = time_point::from_turn( 1000 );
-    const time_point expected_when = timed_event_due_time( 0_turns, 1_seconds );
+    const time_point expected_when = timed_event_due_time( calendar::turn, 0_turns, 1_seconds );
     int calls = 0;
     std::array<ter_id, 4> before;
     const point_sm_ms sample( 0, 0 );
@@ -587,7 +598,7 @@ TEST_CASE( "lua_platform_location_revert_survives_native_save_and_actualizes",
     on_out_of_scope clear_revert_maps( []() {
         MAPBUFFER.clear_outside_reality_bubble();
     } );
-    tinymap loaded;
+    tinymap loaded( &g->runtime() );
     loaded.load( source, true );
     const point_sm_ms sample( 2, 3 );
     const std::string text = std::string( "saved graffiti" ) + '\0' + "尾部";
@@ -596,6 +607,9 @@ TEST_CASE( "lua_platform_location_revert_survives_native_save_and_actualizes",
                                     project_to<coords::ms>( source ) );
     const sol::protected_function revert = fixture.services["world"]["schedule_location_revert"];
     dialogue conversation( get_talker_for( get_avatar() ), get_talker_for( get_avatar() ) );
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     for( const bool native_authoring : {
              true, false
          } ) {
@@ -645,9 +659,9 @@ TEST_CASE( "lua_platform_location_revert_survives_native_save_and_actualizes",
         const time_point due = events.get_all().front().when;
         std::ostringstream saved;
         JsonOut output( saved );
-        timed_event_manager::serialize_all( output );
+        events.serialize_all( output );
         events = timed_event_manager();
-        timed_event_manager::unserialize_all( json_loader::from_string( saved.str() ).get_array() );
+        events.unserialize_all( json_loader::from_string( saved.str() ).get_array() );
         REQUIRE( events.get_all().size() == 4 );
         std::size_t index = 0;
         for( const timed_event &event : events.get_all() ) {
@@ -740,7 +754,7 @@ TEST_CASE( "lua_platform_location_revert_loads_legacy_snapshots_without_metadata
         }
         writer.end_object();
         writer.end_array();
-        timed_event_manager::unserialize_all( json_loader::from_string( legacy.str() ).get_array() );
+        events.unserialize_all( json_loader::from_string( legacy.str() ).get_array() );
         REQUIRE( events.get_all().size() == 1 );
         const timed_event &event = events.get_all().front();
         CHECK( event.map_square == absolute );
@@ -788,15 +802,15 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
     const tripoint_abs_ms source_position = project_to<coords::ms>( source );
     const tripoint_abs_ms destination_position = project_to<coords::ms>( destination );
 
-    REQUIRE_FALSE( get_avatar().translocators.knows_translocator( source ) );
-    REQUIRE_FALSE( get_avatar().translocators.knows_translocator( destination ) );
-    REQUIRE_FALSE( get_avatar().translocators.knows_translocator( missing_source ) );
-    REQUIRE_FALSE( get_avatar().translocators.knows_translocator( missing_destination ) );
+    REQUIRE_FALSE( ccb::domains::character::translocators( get_avatar() ).knows_translocator( source ) );
+    REQUIRE_FALSE( ccb::domains::character::translocators( get_avatar() ).knows_translocator( destination ) );
+    REQUIRE_FALSE( ccb::domains::character::translocators( get_avatar() ).knows_translocator( missing_source ) );
+    REQUIRE_FALSE( ccb::domains::character::translocators( get_avatar() ).knows_translocator( missing_destination ) );
     on_out_of_scope clear_copy_test_state( [&]() {
-        get_avatar().translocators.remove_translocator( source );
-        get_avatar().translocators.remove_translocator( destination );
-        get_avatar().translocators.remove_translocator( missing_source );
-        get_avatar().translocators.remove_translocator( missing_destination );
+        ccb::domains::character::translocators( get_avatar() ).remove_translocator( source );
+        ccb::domains::character::translocators( get_avatar() ).remove_translocator( destination );
+        ccb::domains::character::translocators( get_avatar() ).remove_translocator( missing_source );
+        ccb::domains::character::translocators( get_avatar() ).remove_translocator( missing_destination );
         MAPBUFFER.clear_outside_reality_bubble();
     } );
 
@@ -804,7 +818,7 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
     restore_on_out_of_scope<timed_event_manager> restore_events( std::move( events ) );
     events = timed_event_manager();
 
-    tinymap source_map;
+    tinymap source_map( &g->runtime() );
     source_map.load( source, true );
     submap *source_submap = MAPBUFFER.lookup_submap( source_base );
     REQUIRE( source_submap != nullptr );
@@ -818,9 +832,9 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
     item cable( itype_power_cord, calendar::turn );
     REQUIRE( cable.can_link_up() );
     const tripoint_abs_ms linked_target = source_position + tripoint( 71, 29, 0 );
-    cable.link().target = link_state::vehicle_port;
-    cable.link().t_abs_pos = linked_target;
-    cable.link().s_bub_pos = tripoint_bub_ms( 3, 5, 0 );
+    ccb::domains::items::link( cable ).target = link_state::vehicle_port;
+    ccb::domains::items::link( cable ).t_abs_pos = linked_target;
+    ccb::domains::items::link( cable ).s_bub_pos = tripoint_bub_ms( 3, 5, 0 );
     source_submap->get_items( cable_position ).insert( std::move( cable ) );
 
     std::ostringstream teleporter_json;
@@ -836,13 +850,16 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
         json.end_array();
         json.end_object();
     }
-    get_avatar().translocators.deserialize(
+    ccb::domains::character::translocators( get_avatar() ).deserialize(
         json_loader::from_string( teleporter_json.str() ).get_object() );
-    REQUIRE( get_avatar().translocators.knows_translocator( source ) );
+    REQUIRE( ccb::domains::character::translocators( get_avatar() ).knows_translocator( source ) );
 
     get_globals().set_global_value( "lua_platform_copy_source", source_position );
     get_globals().set_global_value( "lua_platform_copy_destination", destination_position );
     dialogue conversation( get_talker_for( get_avatar() ), get_talker_for( get_avatar() ) );
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     struct parity_case {
         std::string key;
         std::string copy_delay_text;
@@ -890,7 +907,7 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
     for( const parity_case &test_case : cases ) {
         const std::string &key = test_case.key;
         events = timed_event_manager();
-        REQUIRE_FALSE( get_avatar().translocators.knows_translocator( destination ) );
+        REQUIRE_FALSE( ccb::domains::character::translocators( get_avatar() ).knows_translocator( destination ) );
         const JsonValue native_json = json_loader::from_string(
                                           native_location_copy_effect_json(
                                               test_case.copy_delay_text, key ) );
@@ -899,13 +916,13 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
                                         "lua_platform_location_copy_native_parity" );
         native_effect.apply( conversation );
         REQUIRE( events.get_all().size() == 4 );
-        REQUIRE( get_avatar().translocators.knows_translocator( destination ) );
+        REQUIRE( ccb::domains::character::translocators( get_avatar() ).knows_translocator( destination ) );
         CHECK( serialized_translocator_name( destination ) == "location-copy-source" );
 
         const std::list<timed_event> &native_queue = events.get_all();
         auto native = native_queue.begin();
-        const time_point native_copy_when = timed_event_due_time(
-                                                test_case.copy_delay, 1_seconds );
+        const time_point native_copy_when = timed_event_due_time( calendar::turn, test_case.copy_delay,
+                                            1_seconds );
         CHECK( native->when == native_copy_when );
         CHECK( native->when == ( test_case.copy_delay == calendar::INDEFINITELY_LONG_DURATION ||
                                  test_case.copy_delay == time_duration::from_turns(
@@ -922,8 +939,8 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
         const item *native_cable = find_world_copy_cable(
                                        native->revert, cable_position );
         REQUIRE( native_cable != nullptr );
-        const tripoint_abs_ms native_link_target = native_cable->link().t_abs_pos;
-        const tripoint_bub_ms native_link_source = native_cable->link().s_bub_pos;
+        const tripoint_abs_ms native_link_target = ccb::domains::items::link( *(native_cable) ).t_abs_pos;
+        const tripoint_bub_ms native_link_source = ccb::domains::items::link( *(native_cable) ).s_bub_pos;
         const double native_relocation_turn =
             native_cable->get_var( "eoc_cable_relocation_turn", 0.0 );
         CHECK( native_link_target == linked_target + ( destination_position - source_position ) );
@@ -939,8 +956,8 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
         native_alter.parse_sub_effect( alter_json.get_object(),
                                        "lua_platform_location_copy_native_retime" );
         native_alter.apply( conversation );
-        const time_point native_retime_when = timed_event_due_time(
-                test_case.retime_delay, 0_seconds );
+        const time_point native_retime_when = timed_event_due_time( calendar::turn, test_case.retime_delay,
+                                              0_seconds );
         REQUIRE( events.get_all().size() == 5 );
         native = events.get_all().begin();
         for( int x = 0; x < 2; ++x ) {
@@ -985,7 +1002,7 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
                 };
             }
         }
-        REQUIRE( get_avatar().translocators.remove_translocator( destination ) );
+        REQUIRE( ccb::domains::character::translocators( get_avatar() ).remove_translocator( destination ) );
         events = timed_event_manager();
 
         const sol::protected_function_result platform_result = copy(
@@ -1001,7 +1018,7 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
                native_copy_when );
         CHECK( value["key"].get<std::string>() == key );
         CHECK( value["events"].get<int>() == 4 );
-        REQUIRE( get_avatar().translocators.knows_translocator( destination ) );
+        REQUIRE( ccb::domains::character::translocators( get_avatar() ).knows_translocator( destination ) );
         CHECK( serialized_translocator_name( destination ) == "location-copy-source" );
 
         events.add( timed_event_type::CUSTOM_LIGHT_LEVEL, sentinel_when, -1,
@@ -1047,8 +1064,8 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
                     const item *platform_cable = find_world_copy_cable(
                                                      native->revert, cable_position );
                     REQUIRE( platform_cable != nullptr );
-                    CHECK( platform_cable->link().t_abs_pos == native_link_target );
-                    CHECK( platform_cable->link().s_bub_pos == native_link_source );
+                    CHECK( ccb::domains::items::link( *(platform_cable) ).t_abs_pos == native_link_target );
+                    CHECK( ccb::domains::items::link( *(platform_cable) ).s_bub_pos == native_link_source );
                     CHECK( platform_cable->get_var( "eoc_cable_relocation_turn", 0.0 ) ==
                            native_relocation_turn );
                 }
@@ -1064,7 +1081,7 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
         CHECK( native->string_id == "sentinel-id" );
         ++native;
         CHECK( native == queued.end() );
-        REQUIRE( get_avatar().translocators.remove_translocator( destination ) );
+        REQUIRE( ccb::domains::character::translocators( get_avatar() ).remove_translocator( destination ) );
     }
 
     const std::size_t before_missing_source = events.get_all().size();
@@ -1084,7 +1101,7 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
                 cata::lua_platform::script_time_duration::from_native( 1_turns ), missing_key );
     CHECK_FALSE( missing_result.valid() );
     CHECK( events.get_all().size() == before_missing_source );
-    CHECK_FALSE( get_avatar().translocators.knows_translocator( missing_destination ) );
+    CHECK_FALSE( ccb::domains::character::translocators( get_avatar() ).knows_translocator( missing_destination ) );
     for( int x = 0; x < 2; ++x ) {
         for( int y = 0; y < 2; ++y ) {
             CHECK_FALSE( MAPBUFFER.submap_exists( missing_source_base + point( x, y ) ) );
@@ -1109,7 +1126,7 @@ TEST_CASE( "lua_platform_location_copy_provider_owns_each_snapshot_and_fixes_due
     timed_event_manager &events = get_timed_events();
     restore_on_out_of_scope<timed_event_manager> restore_events( std::move( events ) );
     events = timed_event_manager();
-    tinymap source_map;
+    tinymap source_map( &g->runtime() );
     source_map.load( source, true );
     const sol::protected_function copy = fixture.services["world"]["schedule_location_copy"];
     const cata::lua_platform::script_time_duration delay =
@@ -1157,7 +1174,7 @@ TEST_CASE( "lua_platform_location_copy_provider_owns_each_snapshot_and_fixes_due
             sm->set_ter( sample, original );
         }
     }
-    const time_point expected_when = timed_event_due_time( -3_turns, 1_seconds );
+    const time_point expected_when = timed_event_due_time( calendar::turn, -3_turns, 1_seconds );
     const sol::protected_function_result call = copy(
                 fixture.abs_omt_position( source ), fixture.abs_omt_position( destination ), delay,
                 fixture.lua["copy_key_provider"].get<sol::protected_function>() );
@@ -1393,8 +1410,7 @@ TEST_CASE( "lua_platform_weather_write_controls_apply_valid_overrides",
         weather_manager_ref.windspeed_override = saved_windspeed_override;
         weather_manager_ref.nextweather = saved_nextweather;
         weather_manager_ref.temperature_cache = saved_temperature_cache;
-        if constexpr( std::is_copy_constructible_v<weather_precise_type> &&
-                      std::is_copy_assignable_v<weather_precise_type> ) {
+        if constexpr( weather_precise_copyable ) {
             *weather_manager_ref.weather_precise = *saved_weather_precise;
         }
     } );
@@ -1445,6 +1461,102 @@ TEST_CASE( "lua_platform_weather_write_controls_apply_valid_overrides",
     REQUIRE( temperature_override.is<cata::lua_platform::script_unit_value>() );
     CHECK( temperature_override.as<cata::lua_platform::script_unit_value>()
            .value_as( "kelvin" ) == Approx( 273.15 ).margin( 0.01 ) );
+}
+
+TEST_CASE( "lua_platform_monster_filters_apply_and_restore_legacy_rules",
+           "[lua][platform][content]" )
+{
+    namespace platform = cata::lua_platform;
+    const mtype_id rabbit( "mon_wild_rabbit" );
+    const mtype_id zombie( "mon_zombie" );
+    REQUIRE( rabbit.is_valid() );
+    REQUIRE( zombie.is_valid() );
+
+    auto previous_filter = platform::detail::capture_platform_monster_filter();
+    platform::detail::restore_platform_monster_filter( {} );
+    const on_out_of_scope restore_filter( [&previous_filter]() {
+        platform::detail::restore_platform_monster_filter( std::move( previous_filter ) );
+    } );
+    MonsterGroupManager::LoadMonsterBlacklist( json_loader::from_string(
+                R"json({"monsters":["mon_wild_rabbit"]})json" ).get_object() );
+    REQUIRE( MonsterGroupManager::monster_is_blacklisted( rabbit ) );
+    REQUIRE_FALSE( MonsterGroupManager::monster_is_blacklisted( zombie ) );
+
+    const platform_lua_test_directory files;
+    files.write( std::filesystem::u8path( "main.lua" ), R"lua(
+local ccb = require("ccb")
+local blocked = ccb.content.Blacklist { kind = "monster" }
+blocked:entry("mon_wild_rabbit"):species("ZOMBIE")
+ccb.content.add(blocked)
+local allowed = ccb.content.Blacklist { kind = "monster", whitelist = true, exclusive = true }
+allowed:category("WILDLIFE")
+ccb.content.add(allowed)
+)lua" );
+    const on_out_of_scope discard( []() {
+        platform::discard_prepared_mods();
+    } );
+    const platform::mod_source source { "lua_monster_filters", files.root,
+                                        files.root / "main.lua" };
+    std::string error;
+    REQUIRE( platform::prepare_mods( { source }, error ) );
+    REQUIRE( platform::apply_prepared_content( error ) );
+    CHECK_FALSE( MonsterGroupManager::monster_is_blacklisted( rabbit ) );
+    CHECK( MonsterGroupManager::monster_is_blacklisted( zombie ) );
+    CHECK( platform::detail::capture_platform_monster_filter().exclusive );
+    CHECK( platform::detail::capture_platform_monster_filter().blocked_species.count( "ZOMBIE" ) );
+
+    platform::discard_prepared_mods();
+    CHECK( MonsterGroupManager::monster_is_blacklisted( rabbit ) );
+    CHECK_FALSE( MonsterGroupManager::monster_is_blacklisted( zombie ) );
+    CHECK_FALSE( platform::detail::capture_platform_monster_filter().exclusive );
+}
+
+TEST_CASE( "lua_platform_monster_groups_wait_for_later_lua_whitelists",
+           "[lua][platform][content]" )
+{
+    namespace platform = cata::lua_platform;
+    const mtype_id zombie( "mon_zombie" );
+    REQUIRE( zombie.is_valid() );
+    auto &groups = MonsterGroupManager::Get_all_Groups();
+    auto previous_groups = std::exchange( groups, {} );
+    auto previous_filter = platform::detail::capture_platform_monster_filter();
+    platform::detail::restore_platform_monster_filter( {} );
+    const on_out_of_scope restore( [&]() {
+        platform::discard_prepared_mods();
+        groups = std::move( previous_groups );
+        platform::detail::restore_platform_monster_filter( std::move( previous_filter ) );
+    } );
+    MonsterGroupManager::LoadMonsterBlacklist( json_loader::from_string(
+                R"json({"monsters":["mon_zombie"]})json" ).get_object() );
+    REQUIRE( MonsterGroupManager::monster_is_blacklisted( zombie ) );
+
+    const platform_lua_test_directory group_mod;
+    group_mod.write( std::filesystem::u8path( "main.lua" ), R"lua(
+local ccb = require("ccb")
+local group = ccb.content.MonsterGroup {
+    id = "GROUP_LUA_WHITELIST_ORDER", default_monster = "mon_zombie",
+}
+group:monster("mon_zombie", 100, 1, 1, 1)
+ccb.content.add(group)
+)lua" );
+    const platform_lua_test_directory list_mod;
+    list_mod.write( std::filesystem::u8path( "main.lua" ), R"lua(
+local ccb = require("ccb")
+local allowed = ccb.content.Blacklist { kind = "monster", whitelist = true }
+allowed:entry("mon_zombie")
+ccb.content.add(allowed)
+)lua" );
+    std::string error;
+    REQUIRE( platform::prepare_mods( {
+        { "lua_group_first", group_mod.root, group_mod.root / "main.lua" },
+        { "lua_whitelist_later", list_mod.root, list_mod.root / "main.lua" },
+    }, error ) );
+    REQUIRE( platform::apply_prepared_content( error ) );
+    MonsterGroupManager::FinalizeMonsterGroups();
+    const MonsterGroup &group = groups.at( mongroup_id( "GROUP_LUA_WHITELIST_ORDER" ) );
+    CHECK( group.defaultMonster == zombie );
+    REQUIRE( group.monsters.size() == 1 );
+    CHECK( group.monsters.front().mtype == zombie );
 }
 
 TEST_CASE( "lua_platform_content_finalization_is_single_use_and_rollback_is_terminal",
@@ -1536,7 +1648,7 @@ TEST_CASE( "lua_platform_world_spawn_item_matches_native_direct_item_initializat
 
     item native_flyer( itype_flyer_evac, calendar::turn );
     REQUIRE( native_flyer.has_flag( flag_PRESERVE_SPAWN_LOC ) );
-    native_flyer.preserve_location( position );
+    ccb::domains::items::preserve_location( native_flyer,  position );
     item &native_flyer_added = here.add_item_or_charges(
                                    local, std::move( native_flyer ) );
     REQUIRE_FALSE( native_flyer_added.is_null() );

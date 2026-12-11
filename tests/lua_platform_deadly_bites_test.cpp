@@ -1,28 +1,31 @@
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include <algorithm>
-#include <enums.h>
-#include <pimpl.h>
+#include "domains/systems/enums.h"
+#include "domains/character/pimpl.h"
 #include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character_id.h"
-#include "effect.h"
-#include "flexbuffer_json.h"
-#include "inventory.h"
+#include "domains/character/character_id.h"
+#include "domains/character/effect.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/items/inventory.h"
 #include "item.h"
-#include "item_location.h"
-#include "json.h"
-#include "json_loader.h"
-#include "lua_platform_runtime.h"
-#include "mission.h"
+#include "domains/items/item_location.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "domains/missions/mission.h"
 #include "player_helpers.h"
-#include "scenario.h"
-#include "type_id.h"
+#include "domains/systems/scenario.h"
+#include "domains/systems/type_id.h"
 
 static const itype_id itype_antivirals( "antivirals" );
 static const efftype_id effect_antivirals( "antivirals" );
@@ -48,16 +51,16 @@ TEST_CASE( "deadly_bites_lua_medication_treats_once_and_consumes_one_dose",
         patient.add_effect( effect_antivirals, 16_hours );
     }
     // Solid medication is stored as individual items in CCB, not charge stacks.
-    item &first_dose = patient.inv->add_item( item( itype_antivirals, calendar::turn ),
+    item &first_dose = patient.inventory_state().inv->add_item( item( itype_antivirals, calendar::turn ),
                        false, false, false );
-    item &second_dose = patient.inv->add_item( item( itype_antivirals, calendar::turn ),
+    item &second_dose = patient.inventory_state().inv->add_item( item( itype_antivirals, calendar::turn ),
                         false, false, false );
-    item &third_dose = patient.inv->add_item( item( itype_antivirals, calendar::turn ),
+    item &third_dose = patient.inventory_state().inv->add_item( item( itype_antivirals, calendar::turn ),
                        false, false, false );
     const item_location first( patient, &first_dose );
     const item_location second( patient, &second_dose );
     const item_location third( patient, &third_dose );
-    REQUIRE( patient.consume( first, true ) != trinary::NONE );
+    REQUIRE( ccb::domains::character::consume( patient,  first, true ) != trinary::NONE );
     CHECK_FALSE( first );
     CHECK( second );
     CHECK( third );
@@ -68,7 +71,7 @@ TEST_CASE( "deadly_bites_lua_medication_treats_once_and_consumes_one_dose",
     if( intensity > 0 ) {
         CHECK( patient.get_effect( effect_zombie_virus ).is_permanent() );
     }
-    REQUIRE( patient.consume( second, true ) != trinary::NONE );
+    REQUIRE( ccb::domains::character::consume( patient,  second, true ) != trinary::NONE );
     CHECK_FALSE( second );
     CHECK( third );
     CHECK( patient.get_effect_int( effect_zombie_virus ) ==
@@ -104,24 +107,24 @@ TEST_CASE( "deadly_bites_lua_infection_and_medicine_survive_character_save_load"
     avatar &patient = get_avatar();
     cata::lua_platform::runtime_world_ready( true );
     patient.add_effect( effect_zombie_virus, 1_turns, true, 3 );
-    patient.inv->add_item( item( itype_antivirals, calendar::turn ), false, false, false );
+    patient.inventory_state().inv->add_item( item( itype_antivirals, calendar::turn ), false, false, false );
     std::ostringstream stream;
     JsonOut json( stream );
     patient.serialize( json );
 
     clear_avatar();
     // Loading restores the saved ID into a character without a prior identity.
-    patient.setID( character_id(), true );
+    ccb::domains::character::setID( patient,  character_id(), true );
     patient.deserialize( json_loader::from_string( stream.str() ).get_object() );
     cata::lua_platform::runtime_world_ready( false );
     REQUIRE( patient.get_effect_int( effect_zombie_virus ) == 3 );
     REQUIRE( patient.get_effect( effect_zombie_virus ).is_permanent() );
     REQUIRE( patient.amount_of( itype_antivirals ) == 1 );
     // Legacy inventory entries are not included in all_items_loc().
-    item &stored = patient.inv->find_item( 0 );
+    item &stored = patient.inventory_state().inv->find_item( 0 );
     const item_location medication( patient, &stored );
     REQUIRE( medication->typeId() == itype_antivirals );
-    REQUIRE( patient.consume( medication, true ) != trinary::NONE );
+    REQUIRE( ccb::domains::character::consume( patient,  medication, true ) != trinary::NONE );
     CHECK( patient.amount_of( itype_antivirals ) == 0 );
     CHECK( patient.get_effect_int( effect_zombie_virus ) == 2 );
     CHECK( patient.get_effect_dur( effect_antivirals ) == 16_hours );

@@ -4,26 +4,30 @@
 #include <string>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "coordinates.h"
-#include "field_type.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/field_type.h"
 #include "game.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "map_iterator.h"
-#include "monster.h"
-#include "pathfinding.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/map/map_iterator.h"
+#include "domains/creatures/monster.h"
+#include "domains/map/pathfinding.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static void clear_map_caches( map &m )
 {
     m.set_transparency_cache_dirty( 0 );
     m.set_pathfinding_cache_dirty( 0 );
-    m.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( m,  0 );
 }
 
 static Character &place_player_at( const tripoint_bub_ms &p )
@@ -42,7 +46,7 @@ static void place_obstacle( map &m, const std::vector<tripoint_bub_ms> &places )
     }
     clear_map_caches( m );
     for( const tripoint_bub_ms &p : places ) {
-        REQUIRE( !m.is_transparent( p ) );
+        REQUIRE( !ccb::domains::maps::is_transparent( m,  p ) );
     }
 }
 
@@ -109,8 +113,8 @@ TEST_CASE( "reachable_item_points_include_the_origin_at_zero_radius", "[map][cra
     SECTION( "open air origin" ) {
         here.ter_set( origin, ter_id( "t_open_air" ) );
     }
-    CHECK( here.reachable_flood_steps( origin, 0, 1, 100 ) == expected );
-    CHECK( here.reachable_item_points( origin, 0, 1, 100 ) == expected );
+    CHECK( ccb::domains::maps::reachable_flood_steps( here,  origin, 0, 1, 100 ) == expected );
+    CHECK( ccb::domains::maps::reachable_item_points( here,  origin, 0, 1, 100 ) == expected );
 }
 
 TEST_CASE( "find_clear_path_with_adjacent_obstacles", "[map]" )
@@ -143,67 +147,67 @@ TEST_CASE( "find_clear_path_with_adjacent_obstacles", "[map]" )
     GIVEN( "Map has adjacent obstacle directly nw, ne, se, sw" ) {
         place_obstacle( here, { nw, ne, se, sw } );
         WHEN( "map::find_clear_path to n_nw" ) {
-            expect_path( { n, n_nw }, here.find_clear_path( p_center, n_nw ) );
+            expect_path( { n, n_nw }, ccb::domains::maps::find_clear_path( here,  p_center, n_nw ) );
         }
         WHEN( "map::find_clear_path to n_n" ) {
-            expect_path( { n, n_n }, here.find_clear_path( p_center, n_n ) );
+            expect_path( { n, n_n }, ccb::domains::maps::find_clear_path( here,  p_center, n_n ) );
         }
         WHEN( "map::find_clear_path to n_ne" ) {
-            expect_path( { n, n_ne }, here.find_clear_path( p_center, n_ne ) );
+            expect_path( { n, n_ne }, ccb::domains::maps::find_clear_path( here,  p_center, n_ne ) );
         }
         WHEN( "map::find_clear_path to e_ne" ) {
-            expect_path( { e, e_ne }, here.find_clear_path( p_center, e_ne ) );
+            expect_path( { e, e_ne }, ccb::domains::maps::find_clear_path( here,  p_center, e_ne ) );
         }
         WHEN( "map::find_clear_path to e_e" ) {
-            expect_path( { e, e_e }, here.find_clear_path( p_center, e_e ) );
+            expect_path( { e, e_e }, ccb::domains::maps::find_clear_path( here,  p_center, e_e ) );
         }
         WHEN( "map::find_clear_path to e_se" ) {
-            expect_path( { e, e_se }, here.find_clear_path( p_center, e_se ) );
+            expect_path( { e, e_se }, ccb::domains::maps::find_clear_path( here,  p_center, e_se ) );
         }
         WHEN( "map::find_clear_path to s_se" ) {
-            expect_path( { s, s_se }, here.find_clear_path( p_center, s_se ) );
+            expect_path( { s, s_se }, ccb::domains::maps::find_clear_path( here,  p_center, s_se ) );
         }
         WHEN( "map::find_clear_path to s_s" ) {
-            expect_path( { s, s_s }, here.find_clear_path( p_center, s_s ) );
+            expect_path( { s, s_s }, ccb::domains::maps::find_clear_path( here,  p_center, s_s ) );
         }
         WHEN( "map::find_clear_path to s_sw" ) {
-            expect_path( { s, s_sw }, here.find_clear_path( p_center, s_sw ) );
+            expect_path( { s, s_sw }, ccb::domains::maps::find_clear_path( here,  p_center, s_sw ) );
         }
         WHEN( "map::find_clear_path to w_sw" ) {
-            expect_path( { w, w_sw }, here.find_clear_path( p_center, w_sw ) );
+            expect_path( { w, w_sw }, ccb::domains::maps::find_clear_path( here,  p_center, w_sw ) );
         }
         WHEN( "map::find_clear_path to w_w" ) {
-            expect_path( { w, w_w }, here.find_clear_path( p_center, w_w ) );
+            expect_path( { w, w_w }, ccb::domains::maps::find_clear_path( here,  p_center, w_w ) );
         }
         WHEN( "map::find_clear_path to w_nw" ) {
-            expect_path( { w, w_nw }, here.find_clear_path( p_center, w_nw ) );
+            expect_path( { w, w_nw }, ccb::domains::maps::find_clear_path( here,  p_center, w_nw ) );
         }
     }
     GIVEN( "Map has adjacent obstacle directly n, e, s, w" ) {
         place_obstacle( here, { n, e, s, w } );
         WHEN( "map::find_clear_path to n_nw" ) {
-            expect_path( { nw, n_nw }, here.find_clear_path( p_center, n_nw ) );
+            expect_path( { nw, n_nw }, ccb::domains::maps::find_clear_path( here,  p_center, n_nw ) );
         }
         WHEN( "map::find_clear_path to n_ne" ) {
-            expect_path( { ne, n_ne }, here.find_clear_path( p_center, n_ne ) );
+            expect_path( { ne, n_ne }, ccb::domains::maps::find_clear_path( here,  p_center, n_ne ) );
         }
         WHEN( "map::find_clear_path to e_ne" ) {
-            expect_path( { ne, e_ne }, here.find_clear_path( p_center, e_ne ) );
+            expect_path( { ne, e_ne }, ccb::domains::maps::find_clear_path( here,  p_center, e_ne ) );
         }
         WHEN( "map::find_clear_path to e_se" ) {
-            expect_path( { se, e_se }, here.find_clear_path( p_center, e_se ) );
+            expect_path( { se, e_se }, ccb::domains::maps::find_clear_path( here,  p_center, e_se ) );
         }
         WHEN( "map::find_clear_path to s_se" ) {
-            expect_path( { se, s_se }, here.find_clear_path( p_center, s_se ) );
+            expect_path( { se, s_se }, ccb::domains::maps::find_clear_path( here,  p_center, s_se ) );
         }
         WHEN( "map::find_clear_path to s_sw" ) {
-            expect_path( { sw, s_sw }, here.find_clear_path( p_center, s_sw ) );
+            expect_path( { sw, s_sw }, ccb::domains::maps::find_clear_path( here,  p_center, s_sw ) );
         }
         WHEN( "map::find_clear_path to w_sw" ) {
-            expect_path( { sw, w_sw }, here.find_clear_path( p_center, w_sw ) );
+            expect_path( { sw, w_sw }, ccb::domains::maps::find_clear_path( here,  p_center, w_sw ) );
         }
         WHEN( "map::find_clear_path to w_nw" ) {
-            expect_path( { nw, w_nw }, here.find_clear_path( p_center, w_nw ) );
+            expect_path( { nw, w_nw }, ccb::domains::maps::find_clear_path( here,  p_center, w_nw ) );
         }
     }
     clear_map_without_vision();
@@ -225,7 +229,7 @@ TEST_CASE( "find_clear_path_5tiles_with_obstacles", "[map]" )
         const tripoint_bub_ms obstacle{ 6, 9, 0 };
         place_obstacle( here, { obstacle } );
         WHEN( "map::find_clear_path to target" ) {
-            const std::vector<tripoint_bub_ms> path = here.find_clear_path( source, target );
+            const std::vector<tripoint_bub_ms> path = ccb::domains::maps::find_clear_path( here,  source, target );
             THEN( "path avoids obstacle" ) {
                 CHECK( path[0] == tripoint_bub_ms{ 9, 9, 0 } );
                 CHECK( path[1] == tripoint_bub_ms{ 8, 9, 0 } );
@@ -249,7 +253,7 @@ TEST_CASE( "find_clear_path_5tiles_with_obstacles", "[map]" )
         const tripoint_bub_ms obstacle{ 6, 8, 0 };
         place_obstacle( here, { obstacle } );
         WHEN( "map::find_clear_path to target" ) {
-            const std::vector<tripoint_bub_ms> path = here.find_clear_path( source, target );
+            const std::vector<tripoint_bub_ms> path = ccb::domains::maps::find_clear_path( here,  source, target );
             THEN( "path avoids obstacle" ) {
                 CHECK( path[0] == tripoint_bub_ms{ 9, 10, 0 } );
                 CHECK( path[1] == tripoint_bub_ms{ 8, 9, 0 } );
@@ -273,7 +277,7 @@ TEST_CASE( "find_clear_path_5tiles_with_obstacles", "[map]" )
         const tripoint_bub_ms obstacle{ 9, 9, 0 };
         place_obstacle( here, { obstacle } );
         WHEN( "map::find_clear_path to target" ) {
-            const std::vector<tripoint_bub_ms> path = here.find_clear_path( source, target );
+            const std::vector<tripoint_bub_ms> path = ccb::domains::maps::find_clear_path( here,  source, target );
             THEN( "path avoids obstacle" ) {
                 CHECK( path[0] == tripoint_bub_ms{ 9, 10, 0 } );
                 CHECK( path[1] == tripoint_bub_ms{ 8, 9, 0 } );
@@ -297,7 +301,7 @@ TEST_CASE( "find_clear_path_5tiles_with_obstacles", "[map]" )
         const tripoint_bub_ms obstacle{ 9, 10, 0 };
         place_obstacle( here, { obstacle } );
         WHEN( "map::find_clear_path to target" ) {
-            const std::vector<tripoint_bub_ms> path = here.find_clear_path( source, target );
+            const std::vector<tripoint_bub_ms> path = ccb::domains::maps::find_clear_path( here,  source, target );
             THEN( "path avoids obstacle" ) {
                 CHECK( path[0] == tripoint_bub_ms{ 9, 9, 0 } );
                 CHECK( path[1] == tripoint_bub_ms{ 8, 9, 0 } );
@@ -330,7 +334,7 @@ TEST_CASE( "map_route_player_without_obstacles", "[map][pathfinding]" )
         const tripoint_bub_ms t1 = { 68, 65, 0 };
         const tripoint_bub_ms t2 = { 66, 65, 0 };
         WHEN( "map::route does pathfinding to a tile 3 steps away" ) {
-            const std::vector<tripoint_bub_ms> path = m.route( pc, pathfinding_target::point( t1 ) );
+            const std::vector<tripoint_bub_ms> path = ccb::domains::maps::route( m,  pc, pathfinding_target::point( t1 ) );
             THEN( "pathfinder finds a straight path" ) {
                 const std::vector<tripoint_bub_ms> expected_path = {
                     { 66, 65, 0 }, { 67, 65, 0 }, { 68, 65, 0 }
@@ -339,7 +343,7 @@ TEST_CASE( "map_route_player_without_obstacles", "[map][pathfinding]" )
             }
         }
         WHEN( "map::route does pathfinding to an adjacent tile" ) {
-            const std::vector<tripoint_bub_ms> path = m.route( pc, pathfinding_target::point( t2 ) );
+            const std::vector<tripoint_bub_ms> path = ccb::domains::maps::route( m,  pc, pathfinding_target::point( t2 ) );
             THEN( "pathfinder finds a path with only one step" ) {
                 const std::vector<tripoint_bub_ms> expected_path = {
                     { 66, 65, 0 }
@@ -348,7 +352,7 @@ TEST_CASE( "map_route_player_without_obstacles", "[map][pathfinding]" )
             }
         }
         WHEN( "map::route does pathfinding to the same tile that player is already on" ) {
-            const std::vector<tripoint_bub_ms> path = m.route( pc, pathfinding_target::point( source ) );
+            const std::vector<tripoint_bub_ms> path = ccb::domains::maps::route( m,  pc, pathfinding_target::point( source ) );
             THEN( "pathfinder returns an empty path" ) {
                 CHECK( path.empty() );
             }
@@ -380,17 +384,17 @@ TEST_CASE( "map_route_player_around_obstacles", "[map][pathfinding]" )
         GIVEN( "Obstacles are traps" ) {
             place_traps( m, obstacles );
             WHEN( "map::route does pathfinding" ) {
-                const std::vector<tripoint_bub_ms> path = m.route( pc, t );
+                const std::vector<tripoint_bub_ms> path = ccb::domains::maps::route( m,  pc, t );
                 THEN( "route avoids the traps" ) {
                     CHECK( path == expected_path );
                 }
             }
-            m.clear_traps();
+            ccb::domains::maps::clear_traps( m );
         }
         GIVEN( "Obstacles are sharp wreckage" ) {
             place_wreckage( m, obstacles );
             WHEN( "map::route does pathfinding" ) {
-                const std::vector<tripoint_bub_ms> path = m.route( pc, t );
+                const std::vector<tripoint_bub_ms> path = ccb::domains::maps::route( m,  pc, t );
                 THEN( "route avoids the sharp wreckage" ) {
                     CHECK( path == expected_path );
                 }
@@ -420,7 +424,7 @@ TEST_CASE( "map_route_player_around_obstacles", "[map][pathfinding]" )
         const tripoint_bub_ms target1{ 71, 65, 0 };
         WHEN( "map::route does pathfinding of player to target" ) {
             const std::vector<tripoint_bub_ms> path =
-                m.route( pc, pathfinding_target::point( target1 ) );
+                ccb::domains::maps::route( m,  pc, pathfinding_target::point( target1 ) );
             THEN( "path avoids the obstacles and ends at target" ) {
                 CHECK( path[0] == tripoint_bub_ms{ 65, 64, 0 } );
                 CHECK( path[1] == tripoint_bub_ms{ 66, 63, 0 } );
@@ -437,10 +441,10 @@ TEST_CASE( "map_route_player_around_obstacles", "[map][pathfinding]" )
         }
 
         const tripoint_bub_ms target2{ 68, 64, 0 };
-        REQUIRE( !m.is_transparent( target2 ) );
+        REQUIRE( !ccb::domains::maps::is_transparent( m,  target2 ) );
         WHEN( "map::route does pathfinding of player to a target tile that is not walkable, with target radius 2" ) {
             const std::vector<tripoint_bub_ms> path =
-                m.route( pc, pathfinding_target::radius( target2, 2 ) );
+                ccb::domains::maps::route( m,  pc, pathfinding_target::radius( target2, 2 ) );
             THEN( "path avoids the obstacles and ends 2 tiles from target" ) {
                 const std::vector<tripoint_bub_ms> expected_path = {
                     { 65, 64, 0 }, { 66, 63, 0 }
@@ -478,17 +482,17 @@ TEST_CASE( "map_route_player_into_danger", "[map][pathfinding]" )
         GIVEN( "Obstacles are traps" ) {
             place_traps( m, obstacles );
             WHEN( "map::route does pathfinding" ) {
-                const std::vector<tripoint_bub_ms> path = m.route( pc, t );
+                const std::vector<tripoint_bub_ms> path = ccb::domains::maps::route( m,  pc, t );
                 THEN( "route goes through the traps" ) {
                     CHECK( path == expected_path );
                 }
             }
-            m.clear_traps();
+            ccb::domains::maps::clear_traps( m );
         }
         GIVEN( "Obstacles are sharp wreckage" ) {
             place_wreckage( m, obstacles );
             WHEN( "map::route does pathfinding" ) {
-                const std::vector<tripoint_bub_ms> path = m.route( pc, t );
+                const std::vector<tripoint_bub_ms> path = ccb::domains::maps::route( m,  pc, t );
                 THEN( "route goes through the sharp wreckage" ) {
                     CHECK( path == expected_path );
                 }
@@ -520,7 +524,7 @@ TEST_CASE( "map_route_player_up_down_stairs", "[map][pathfinding]" )
         WHEN( "map::route does pathfinding" ) {
             const pathfinding_target t = pathfinding_target::point(
                                              tripoint_bub_ms { 69, 65, 1 } );
-            const std::vector<tripoint_bub_ms> path = m.route( pc, t );
+            const std::vector<tripoint_bub_ms> path = ccb::domains::maps::route( m,  pc, t );
             THEN( "route goes up the stairs" ) {
                 const std::vector<tripoint_bub_ms> expected_path = {
                     { 66, 65, 0 }, { 67, 65, 0 }, { 67, 65, 1 },
@@ -545,7 +549,7 @@ TEST_CASE( "map_route_player_up_down_stairs", "[map][pathfinding]" )
         WHEN( "map::route does pathfinding" ) {
             const pathfinding_target t = pathfinding_target::point(
                                              tripoint_bub_ms { 69, 65, -1 } );
-            const std::vector<tripoint_bub_ms> path = m.route( pc, t );
+            const std::vector<tripoint_bub_ms> path = ccb::domains::maps::route( m,  pc, t );
             THEN( "route goes down the stairs" ) {
                 const std::vector<tripoint_bub_ms> expected_path = {
                     { 66, 65, 0 }, { 67, 65, 0 }, { 67, 65, -1 },
@@ -572,13 +576,13 @@ TEST_CASE( "map_route_player_into_unreachable_tiles", "[map][pathfinding]" )
          */
         place_obstacle( m, { not_passable } );
         WHEN( "map::route does pathfinding to a target tile that is not passable" ) {
-            const std::vector<tripoint_bub_ms> path = m.route( pc, pathfinding_target::point( not_passable ) );
+            const std::vector<tripoint_bub_ms> path = ccb::domains::maps::route( m,  pc, pathfinding_target::point( not_passable ) );
             THEN( "it does not find any route" ) {
                 CHECK( path.empty() );
             }
         }
         WHEN( "map::route does pathfinding to any adjacent tile of an unpassable tile" ) {
-            const std::vector<tripoint_bub_ms> path = m.route( pc,
+            const std::vector<tripoint_bub_ms> path = ccb::domains::maps::route( m,  pc,
                     pathfinding_target::adjacent( not_passable ) );
             THEN( "route ends on one of the adjacent tiles" ) {
                 const std::vector<tripoint_bub_ms> expected_path = {
@@ -602,7 +606,7 @@ TEST_CASE( "map_route_player_into_unreachable_tiles", "[map][pathfinding]" )
         };
         place_obstacle( m, obstacles );
         WHEN( "map::route does pathfinding" ) {
-            const std::vector<tripoint_bub_ms> path = m.route( pc,
+            const std::vector<tripoint_bub_ms> path = ccb::domains::maps::route( m,  pc,
                     pathfinding_target::adjacent( not_passable ) );
             THEN( "it does not find any route" ) {
                 CHECK( path.empty() );
@@ -637,17 +641,17 @@ TEST_CASE( "map_route_mon_around_danger", "[map][pathfinding]" )
         GIVEN( "Obstacles are traps" ) {
             place_traps( m, obstacles );
             WHEN( "map::route does pathfinding for mi-go" ) {
-                const std::vector<tripoint_bub_ms> path = m.route( mon, t );
+                const std::vector<tripoint_bub_ms> path = ccb::domains::maps::route( m,  mon, t );
                 THEN( "route avoids the traps" ) {
                     CHECK( path == expected_path );
                 }
             }
-            m.clear_traps();
+            ccb::domains::maps::clear_traps( m );
         }
         GIVEN( "Obstacles are sharp wreckage" ) {
             place_wreckage( m, obstacles );
             WHEN( "map::route does pathfinding for mi-go" ) {
-                const std::vector<tripoint_bub_ms> path = m.route( mon, t );
+                const std::vector<tripoint_bub_ms> path = ccb::domains::maps::route( m,  mon, t );
                 THEN( "route avoids the sharp wreckage" ) {
                     CHECK( path == expected_path );
                 }
@@ -659,7 +663,7 @@ TEST_CASE( "map_route_mon_around_danger", "[map][pathfinding]" )
         GIVEN( "Obstacles are fire" ) {
             place_fires( m, obstacles );
             WHEN( "map::route does pathfinding for mi-go" ) {
-                const std::vector<tripoint_bub_ms> path = m.route( mon, t );
+                const std::vector<tripoint_bub_ms> path = ccb::domains::maps::route( m,  mon, t );
                 THEN( "route avoids the fire" ) {
                     CHECK( path == expected_path );
                 }
@@ -691,24 +695,24 @@ TEST_CASE( "map_route_preserves_outer_search_during_nested_route", "[map][pathfi
     settings.max_dist = 40;
     settings.max_length = 200;
     settings.allow_climb_stairs = false;
-    const auto outer_reference = here.route( start, pathfinding_target::point( target ), settings );
-    const auto inner_reference = here.route( inner_start, pathfinding_target::point( inner_target ),
+    const auto outer_reference = ccb::domains::maps::route( here,  start, pathfinding_target::point( target ), settings );
+    const auto inner_reference = ccb::domains::maps::route( here,  inner_start, pathfinding_target::point( inner_target ),
                                  settings );
     REQUIRE_FALSE( outer_reference.empty() );
     REQUIRE_FALSE( inner_reference.empty() );
     bool nested = false;
-    const auto result = here.route( start, pathfinding_target::point( target ), settings,
+    const auto result = ccb::domains::maps::route( here,  start, pathfinding_target::point( target ), settings,
     [&]( const tripoint_bub_ms & ) {
         if( !nested ) {
             nested = true;
-            CHECK( here.route( inner_start, pathfinding_target::point( inner_target ),
+            CHECK( ccb::domains::maps::route( here,  inner_start, pathfinding_target::point( inner_target ),
                                settings ) == inner_reference );
         }
         return false;
     } );
     REQUIRE( nested );
     CHECK( result == outer_reference );
-    CHECK( here.route( start, pathfinding_target::point( target ), settings ) == outer_reference );
+    CHECK( ccb::domains::maps::route( here,  start, pathfinding_target::point( target ), settings ) == outer_reference );
 }
 
 TEST_CASE( "map_route_nested_other_map_isolated_and_exception_recovers",
@@ -734,27 +738,27 @@ TEST_CASE( "map_route_nested_other_map_isolated_and_exception_recovers",
     settings.max_dist = 40;
     settings.max_length = 200;
     settings.allow_climb_stairs = false;
-    const auto reference = first.route( start, pathfinding_target::point( target ), settings );
-    const auto other_reference = second.route( start, pathfinding_target::point( target ), settings );
+    const auto reference = ccb::domains::maps::route( first,  start, pathfinding_target::point( target ), settings );
+    const auto other_reference = ccb::domains::maps::route( second,  start, pathfinding_target::point( target ), settings );
     REQUIRE_FALSE( reference.empty() );
     REQUIRE_FALSE( other_reference.empty() );
     REQUIRE( reference != other_reference );
     bool nested = false;
-    const auto result = first.route( start, pathfinding_target::point( target ), settings,
+    const auto result = ccb::domains::maps::route( first,  start, pathfinding_target::point( target ), settings,
     [&]( const tripoint_bub_ms & ) {
         if( !nested ) {
             nested = true;
-            CHECK( second.route( start, pathfinding_target::point( target ), settings ) == other_reference );
+            CHECK( ccb::domains::maps::route( second,  start, pathfinding_target::point( target ), settings ) == other_reference );
         }
         return false;
     } );
     REQUIRE( nested );
     CHECK( result == reference );
-    CHECK( second.route( start, pathfinding_target::point( target ), settings ) == other_reference );
+    CHECK( ccb::domains::maps::route( second,  start, pathfinding_target::point( target ), settings ) == other_reference );
 
-    REQUIRE_THROWS_AS( first.route( start, pathfinding_target::point( target ), settings,
+    REQUIRE_THROWS_AS( ccb::domains::maps::route( first,  start, pathfinding_target::point( target ), settings,
     []( const tripoint_bub_ms & ) -> bool {
         throw std::runtime_error( "cancelled owner-side search" );
     } ), std::runtime_error );
-    CHECK( first.route( start, pathfinding_target::point( target ), settings ) == reference );
+    CHECK( ccb::domains::maps::route( first,  start, pathfinding_target::point( target ), settings ) == reference );
 }

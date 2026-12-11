@@ -1,4 +1,4 @@
-#include <compute_budget.h>
+#include "core/compute_budget.h"
 #include <algorithm>
 #include <cstdlib>
 #include <future>
@@ -9,9 +9,9 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "monster_target_candidates.h"
-#include "point.h"
-#include "thread_pool.h"
+#include "domains/creatures/monster_target_candidates.h"
+#include "domains/map/point.h"
+#include "session/thread_pool.h"
 
 TEST_CASE( "monster_candidates_preserve_order_and_cover_visible_range",
            "[monster][target_candidates]" )

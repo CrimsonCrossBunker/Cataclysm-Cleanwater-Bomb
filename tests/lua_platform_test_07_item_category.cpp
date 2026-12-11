@@ -15,7 +15,9 @@ TEST_CASE( "lua_platform_item_category_spawn_rate_service_surface_and_basic_muta
     []() {
         return std::size_t( 1 );
     },
-    []() {}, []() {} );
+    []() {}, []() {}, []() {
+        return calendar::turn;
+    } );
 
     const sol::table item_categories = services["item_categories"];
     REQUIRE( item_categories.valid() );
@@ -98,7 +100,9 @@ TEST_CASE( "lua_platform_item_category_spawn_rates_fail_closed_without_mutation"
     []() {
         return std::size_t( 1 );
     },
-    []() {}, []() {} );
+    []() {}, []() {}, []() {
+        return calendar::turn;
+    } );
 
     const cata::lua_platform::script_game_id food(
         "item_category", "food" );

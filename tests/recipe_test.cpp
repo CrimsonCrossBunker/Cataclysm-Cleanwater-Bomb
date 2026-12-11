@@ -6,16 +6,17 @@
 #include <utility>
 #include <vector>
 
-#include "build_reqs.h"
-#include "calendar.h"
+#include "domains/crafting/build_reqs.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
 #include "item.h"
-#include "json.h"
-#include "mapgendata.h"
-#include "recipe.h"
-#include "requirements.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/systems/json.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/systems/mapgendata.h"
+#include "domains/crafting/recipe.h"
+#include "domains/crafting/requirements.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 static const itype_id itype_splinter( "splinter" );
 

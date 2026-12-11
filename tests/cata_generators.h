@@ -5,7 +5,7 @@
 // Some Catch2 Generators for generating our data types
 
 #include "cata_catch.h"
-#include "map_scale_constants.h"
+#include "domains/map/map_scale_constants.h"
 
 struct point;
 struct tripoint;

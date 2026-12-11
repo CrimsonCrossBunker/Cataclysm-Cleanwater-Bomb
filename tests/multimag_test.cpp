@@ -9,42 +9,50 @@
 #include <utility>
 #include <vector>
 
-#include "activity_actor_definitions.h"
+#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
-#include "avatar_action.h"
-#include "calendar.h"
+#include "domains/character/avatar_action.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_utility.h"
-#include "character.h"
-#include "character_attire.h"
-#include "coordinates.h"
-#include "debug.h"
-#include "flag.h"
-#include "flat_set.h"
-#include "flexbuffer_json.h"
-#include "gun_mode.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/character/character.h"
+#include "domains/character/character_attire.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/items/flag.h"
+#include "domains/systems/flat_set.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "game.h"
+#include "domains/items/gun_mode.h"
 #include "item.h"
-#include "item_group.h"
-#include "item_location.h"
-#include "item_pocket.h"
-#include "inventory_ui.h"
-#include "iteminfo_query.h"
-#include "itype.h"
-#include "json.h"
-#include "json_loader.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "messages.h"
+#include "domains/items/item_group.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_pocket.h"
+#include "legacy_frontends/menus/inventory_ui.h"
+#include "domains/items/iteminfo_query.h"
+#include "domains/items/itype.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/systems/messages.h"
 #include "options_helpers.h"
-#include "output.h"
+#include "legacy_frontends/output.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "point.h"
-#include "ret_val.h"
-#include "temp_crafting_inventory.h"
-#include "type_id.h"
-#include "units.h"
-#include "visitable.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/systems/ret_val.h"
+#include "domains/crafting/temp_crafting_inventory.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/items/visitable.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const ammotype ammo_9mm( "9mm" );
 static const ammotype ammo_battery( "battery" );
@@ -138,8 +146,8 @@ TEST_CASE( "single_well_magazine_operations", "[multimag]" )
         item gun = make_loaded_glock();
 
         CHECK( gun.ammo_remaining() == 15 );
-        REQUIRE( gun.magazine_current() != nullptr );
-        CHECK( gun.magazine_current()->typeId() == itype_glockmag );
+        REQUIRE( ccb::domains::items::magazine_current( gun ) != nullptr );
+        CHECK( ccb::domains::items::magazine_current( gun )->typeId() == itype_glockmag );
     }
 
     SECTION( "ammo_consume drains loaded magazine" ) {
@@ -148,30 +156,30 @@ TEST_CASE( "single_well_magazine_operations", "[multimag]" )
         tripoint_bub_ms pos( tripoint_bub_ms::zero );
         item gun = make_loaded_glock();
 
-        CHECK( gun.ammo_consume( 3, here, pos, nullptr ) == 3 );
+        CHECK( ccb::domains::items::ammo_consume( gun,  3, here, pos, nullptr ) == 3 );
         CHECK( gun.ammo_remaining() == 12 );
-        CHECK( gun.ammo_consume( 12, here, pos, nullptr ) == 12 );
+        CHECK( ccb::domains::items::ammo_consume( gun,  12, here, pos, nullptr ) == 12 );
         CHECK( gun.ammo_remaining() == 0 );
     }
 
     SECTION( "first_ammo returns loaded ammo type" ) {
         item gun = make_loaded_glock();
-        CHECK( gun.first_ammo().typeId() == itype_9mm );
+        CHECK( ccb::domains::items::first_ammo( gun ).typeId() == itype_9mm );
     }
 
     SECTION( "first_ammo on empty gun" ) {
         item gun( itype_glock_19 );
-        CHECK( gun.first_ammo().is_null() );
+        CHECK( ccb::domains::items::first_ammo( gun ).is_null() );
     }
 
     SECTION( "magazines_current" ) {
         item gun = make_loaded_glock();
-        std::vector<item *> mags = gun.magazines_current();
+        std::vector<item *> mags = ccb::domains::items::magazines_current( gun );
         REQUIRE( mags.size() == 1 );
-        CHECK( mags[0] == gun.magazine_current() );
+        CHECK( mags[0] == ccb::domains::items::magazine_current( gun ) );
 
         item empty_gun( itype_glock_19 );
-        CHECK( empty_gun.magazines_current().empty() );
+        CHECK( ccb::domains::items::magazines_current( empty_gun ).empty() );
     }
 }
 
@@ -185,26 +193,26 @@ TEST_CASE( "integral_magazine_ammo_consume", "[multimag]" )
     gun.put_in( item( itype_38_special, calendar::turn, 7 ), pocket_type::MAGAZINE );
 
     CHECK( gun.ammo_remaining() == 7 );
-    CHECK( gun.ammo_consume( 3, here, pos, nullptr ) == 3 );
+    CHECK( ccb::domains::items::ammo_consume( gun,  3, here, pos, nullptr ) == 3 );
     CHECK( gun.ammo_remaining() == 4 );
-    CHECK( gun.first_ammo().typeId() == itype_38_special );
+    CHECK( ccb::domains::items::first_ammo( gun ).typeId() == itype_38_special );
 }
 
 TEST_CASE( "dual_well_magazine_operations", "[multimag]" )
 {
     SECTION( "magazines_current with both loaded" ) {
         item gun = make_dual_well_gun();
-        CHECK( gun.magazines_current().size() == 2 );
+        CHECK( ccb::domains::items::magazines_current( gun ).size() == 2 );
     }
 
     SECTION( "magazines_current with only second loaded" ) {
         item gun( itype_test_multimag_gun );
         gun.put_in( make_loaded_stanag(), pocket_type::MAGAZINE_WELL );
 
-        std::vector<item *> mags = gun.magazines_current();
+        std::vector<item *> mags = ccb::domains::items::magazines_current( gun );
         REQUIRE( mags.size() == 1 );
-        REQUIRE( gun.magazine_current() != nullptr );
-        CHECK( mags[0] == gun.magazine_current() );
+        REQUIRE( ccb::domains::items::magazine_current( gun ) != nullptr );
+        CHECK( mags[0] == ccb::domains::items::magazine_current( gun ) );
     }
 
     SECTION( "ammo_consume with first well empty" ) {
@@ -216,7 +224,7 @@ TEST_CASE( "dual_well_magazine_operations", "[multimag]" )
         gun.put_in( make_loaded_stanag(), pocket_type::MAGAZINE_WELL );
 
         CHECK( gun.ammo_remaining() == 30 );
-        CHECK( gun.ammo_consume( 10, here, pos, nullptr ) == 10 );
+        CHECK( ccb::domains::items::ammo_consume( gun,  10, here, pos, nullptr ) == 10 );
         CHECK( gun.ammo_remaining() == 20 );
     }
 
@@ -227,8 +235,8 @@ TEST_CASE( "dual_well_magazine_operations", "[multimag]" )
 
         item gun = make_dual_well_gun();
 
-        CHECK( gun.ammo_consume( 20, here, pos, nullptr ) == 20 );
-        std::vector<item *> remaining = gun.magazines_current();
+        CHECK( ccb::domains::items::ammo_consume( gun,  20, here, pos, nullptr ) == 20 );
+        std::vector<item *> remaining = ccb::domains::items::magazines_current( gun );
         REQUIRE( remaining.size() == 2 );
         CHECK( remaining[0]->ammo_remaining() == 0 );
         CHECK( remaining[1]->ammo_remaining() == 25 );
@@ -237,12 +245,12 @@ TEST_CASE( "dual_well_magazine_operations", "[multimag]" )
     SECTION( "first_ammo with first well empty" ) {
         item gun( itype_test_multimag_gun );
         gun.put_in( make_loaded_stanag(), pocket_type::MAGAZINE_WELL );
-        CHECK( gun.first_ammo().typeId() == itype_556 );
+        CHECK( ccb::domains::items::first_ammo( gun ).typeId() == itype_556 );
     }
 
     SECTION( "first_ammo with both wells empty" ) {
         item gun( itype_test_multimag_gun );
-        CHECK( gun.first_ammo().is_null() );
+        CHECK( ccb::domains::items::first_ammo( gun ).is_null() );
     }
 }
 
@@ -255,18 +263,18 @@ TEST_CASE( "rate_action_unload_across_wells", "[multimag][hint]" )
         item gun( itype_test_multimag_gun );
         // Insert into the stanag (second) well only.
         gun.put_in( make_loaded_stanag(), pocket_type::MAGAZINE_WELL );
-        REQUIRE( gun.magazines_current().size() == 1 );
-        CHECK( you.rate_action_unload( gun ) == hint_rating::good );
+        REQUIRE( ccb::domains::items::magazines_current( gun ).size() == 1 );
+        CHECK( ccb::domains::character::rate_action_unload( you,  gun ) == hint_rating::good );
     }
 
     SECTION( "good when both wells loaded" ) {
         item gun = make_dual_well_gun();
-        CHECK( you.rate_action_unload( gun ) == hint_rating::good );
+        CHECK( ccb::domains::character::rate_action_unload( you,  gun ) == hint_rating::good );
     }
 
     SECTION( "iffy when no wells loaded but item has ammo capacity" ) {
         item gun( itype_test_multimag_gun );
-        CHECK( you.rate_action_unload( gun ) == hint_rating::iffy );
+        CHECK( ccb::domains::character::rate_action_unload( you,  gun ) == hint_rating::iffy );
     }
 }
 
@@ -345,7 +353,7 @@ TEST_CASE( "display_name_multi_well_per_well_counts", "[multimag][display]" )
         item gun( itype_robofac_gun );
         REQUIRE( gun.is_gun() );
         REQUIRE( !gun.ammo_types().empty() );
-        REQUIRE( gun.ammo_data() == nullptr );
+        REQUIRE( ccb::domains::items::ammo_data( gun ) == nullptr );
         std::string name;
         name = remove_color_tags( gun.display_name() );
         CAPTURE( name );
@@ -362,7 +370,7 @@ TEST_CASE( "iteminfo_magazine_label_pluralization", "[multimag][display]" )
             iteminfo_parts::TOOL_MAGAZINE_CURRENT
         };
         const iteminfo_query query_v( parts );
-        it.info( info_v, &query_v, 1 );
+        ccb::domains::items::info( it,  info_v, &query_v, 1, &g->runtime() );
         return format_item_info( info_v, {} );
     };
 
@@ -410,14 +418,14 @@ TEST_CASE( "per_well_ammo_remaining_capacity_overloads",
            "[multimag][capacity]" )
 {
     item gun = make_dual_well_gun();
-    REQUIRE( gun.magazines_current().size() == 2 );
+    REQUIRE( ccb::domains::items::magazines_current( gun ).size() == 2 );
     // Drain a few rounds out of the first well so the per-well numbers diverge
     // from the second well's full count.
     {
         clear_map();
         map &here = get_map();
         const tripoint_bub_ms pos( tripoint_bub_ms::zero );
-        REQUIRE( gun.ammo_consume( 5, here, pos, nullptr ) == 5 );
+        REQUIRE( ccb::domains::items::ammo_consume( gun,  5, here, pos, nullptr ) == 5 );
     }
 
     // Compute well indices from the fixture; do not hardcode.
@@ -425,7 +433,7 @@ TEST_CASE( "per_well_ammo_remaining_capacity_overloads",
     int stanag_idx = -1;
     {
         int idx = 0;
-        for( const item_pocket *p : gun.get_pockets( []( const item_pocket & ) {
+        for( const item_pocket *p : ccb::domains::items::get_pockets( gun,  []( const item_pocket & ) {
         return true;
     } ) ) {
             if( p->is_type( pocket_type::MAGAZINE_WELL ) ) {
@@ -451,20 +459,20 @@ TEST_CASE( "per_well_ammo_remaining_capacity_overloads",
     }
 
     SECTION( "per-well ammo_capacity returns each loaded magazine's capacity" ) {
-        CHECK( gun.ammo_capacity( glock_idx ) == 15 );
-        CHECK( gun.ammo_capacity( stanag_idx ) == 30 );
+        CHECK( ccb::domains::items::ammo_capacity( gun,  glock_idx ) == 15 );
+        CHECK( ccb::domains::items::ammo_capacity( gun,  stanag_idx ) == 30 );
     }
 
     SECTION( "per-well remaining_ammo_capacity is per-mag, not item-aggregate" ) {
-        CHECK( gun.remaining_ammo_capacity( glock_idx ) == 5 );
-        CHECK( gun.remaining_ammo_capacity( stanag_idx ) == 0 );
+        CHECK( ccb::domains::items::remaining_ammo_capacity( gun,  glock_idx ) == 5 );
+        CHECK( ccb::domains::items::remaining_ammo_capacity( gun,  stanag_idx ) == 0 );
     }
 
     SECTION( "out-of-range or non-well indices return 0" ) {
         CHECK( gun.ammo_remaining( -1 ) == 0 );
         CHECK( gun.ammo_remaining( 999 ) == 0 );
-        CHECK( gun.ammo_capacity( -1 ) == 0 );
-        CHECK( gun.remaining_ammo_capacity( -1 ) == 0 );
+        CHECK( ccb::domains::items::ammo_capacity( gun,  -1 ) == 0 );
+        CHECK( ccb::domains::items::remaining_ammo_capacity( gun,  -1 ) == 0 );
     }
 }
 
@@ -511,7 +519,7 @@ TEST_CASE( "character_list_ammo_per_well_targets_flag", "[multimag][reload]" )
         std::vector<int> well_indices;
         {
             int idx = 0;
-            for( const item_pocket *p : gun_loc->get_pockets(
+            for( const item_pocket *p : ccb::domains::items::get_pockets( *(gun_loc), 
             []( const item_pocket & ) {
             return true;
         } ) ) {
@@ -540,7 +548,7 @@ TEST_CASE( "character_list_ammo_per_well_targets_flag", "[multimag][reload]" )
         const item_pocket *second_well = nullptr;
         {
             int idx = 0;
-            for( const item_pocket *p : gun_loc->get_pockets(
+            for( const item_pocket *p : ccb::domains::items::get_pockets( *(gun_loc), 
             []( const item_pocket & ) {
             return true;
         } ) ) {
@@ -594,7 +602,7 @@ TEST_CASE( "character_list_ammo_per_well_targets_flag", "[multimag][reload]" )
         int loaded_well_idx = -1;
         {
             int idx = 0;
-            for( const item_pocket *p : gun_loc->get_pockets(
+            for( const item_pocket *p : ccb::domains::items::get_pockets( *(gun_loc), 
             []( const item_pocket & ) {
             return true;
         } ) ) {
@@ -648,7 +656,7 @@ TEST_CASE( "item_reload_with_pocket_index_targets_specific_well", "[multimag][re
     int empty_well_idx = -1;
     {
         int idx = 0;
-        for( const item_pocket *p : gun_loc->get_pockets(
+        for( const item_pocket *p : ccb::domains::items::get_pockets( *(gun_loc), 
         []( const item_pocket & ) {
         return true;
     } ) ) {
@@ -672,7 +680,7 @@ TEST_CASE( "item_reload_with_pocket_index_targets_specific_well", "[multimag][re
         REQUIRE( replacement_loc );
 
         const int glock_count_before = gun_loc->ammo_remaining( loaded_well_idx );
-        REQUIRE( gun_loc->reload( you, replacement_loc, 1, empty_well_idx ) );
+        REQUIRE( ccb::domains::items::reload( *(gun_loc),  you, replacement_loc, 1, empty_well_idx ) );
         CHECK( gun_loc->ammo_remaining( empty_well_idx ) == 10 );
         CHECK( gun_loc->ammo_remaining( loaded_well_idx ) == glock_count_before );
     }
@@ -688,7 +696,7 @@ TEST_CASE( "item_reload_with_pocket_index_targets_specific_well", "[multimag][re
         const std::string dmsg = capture_debugmsg_during( [&]() {
             // Out-of-range index. Aborts with a debugmsg, which we capture
             // so it does not flag the test as failed.
-            reload_result = gun_loc->reload( you, replacement_loc, 1, 99 );
+            reload_result = ccb::domains::items::reload( *(gun_loc),  you, replacement_loc, 1, 99 );
         } );
         CHECK( !reload_result );
         CHECK( dmsg.find( "pocket_index" ) != std::string::npos );
@@ -719,7 +727,7 @@ TEST_CASE( "reload_option_qty_forces_1_for_pocket_targeted_reloads",
     int glock_idx = -1;
     {
         int idx = 0;
-        for( const item_pocket *p : gun_loc->get_pockets( []( const item_pocket & ) {
+        for( const item_pocket *p : ccb::domains::items::get_pockets( *(gun_loc),  []( const item_pocket & ) {
         return true;
     } ) ) {
             if( p->is_type( pocket_type::MAGAZINE_WELL ) ) {
@@ -804,7 +812,7 @@ TEST_CASE( "find_matching_reload_target_routes_ammo_to_correct_well",
     int stanag_well_idx = -1;
     {
         int idx = 0;
-        for( const item_pocket *p : gun_loc->get_pockets( []( const item_pocket & ) {
+        for( const item_pocket *p : ccb::domains::items::get_pockets( *(gun_loc),  []( const item_pocket & ) {
         return true;
     } ) ) {
             if( p->is_type( pocket_type::MAGAZINE_WELL ) ) {
@@ -878,7 +886,7 @@ TEST_CASE( "find_matching_reload_target_routes_ammo_to_correct_well",
         item glock_b( itype_glockmag );
         glock_b.put_in( item( itype_9mm, calendar::turn, 1 ), pocket_type::MAGAZINE );
         std::vector<item_pocket *> wells;
-        for( item_pocket *p : gun_two.get_pockets( []( const item_pocket & pp ) {
+        for( item_pocket *p : ccb::domains::items::get_pockets( gun_two,  []( const item_pocket & pp ) {
         return pp.is_type( pocket_type::MAGAZINE_WELL );
         } ) ) {
             wells.push_back( p );
@@ -886,11 +894,11 @@ TEST_CASE( "find_matching_reload_target_routes_ammo_to_correct_well",
         REQUIRE( wells.size() == 2 );
         REQUIRE( wells[0]->insert_item( glock_a ).success() );
         REQUIRE( wells[1]->insert_item( glock_b ).success() );
-        REQUIRE( gun_two.magazines_current().size() == 2 );
+        REQUIRE( ccb::domains::items::magazines_current( gun_two ).size() == 2 );
 
         item_location two_loc = you.i_add( gun_two );
         REQUIRE( two_loc );
-        REQUIRE( two_loc->magazines_current().size() == 2 );
+        REQUIRE( ccb::domains::items::magazines_current( *(two_loc) ).size() == 2 );
 
         const std::vector<reload_target> two_targets = get_possible_reload_targets( two_loc );
 
@@ -957,15 +965,15 @@ TEST_CASE( "character_unload_ejects_every_loaded_magazine", "[multimag][unload]"
     you.wear_item( item( itype_backpack ) );
 
     item gun = make_dual_well_gun();
-    REQUIRE( gun.magazines_current().size() == 2 );
+    REQUIRE( ccb::domains::items::magazines_current( gun ).size() == 2 );
 
     item_location gun_loc = you.i_add( gun );
     REQUIRE( gun_loc );
 
-    const bool unloaded = you.unload( gun_loc, /*bypass_activity=*/true );
+    const bool unloaded = ccb::domains::character::unload( you,  gun_loc, /*bypass_activity=*/true );
     CHECK( unloaded );
 
-    const std::vector<item *> remaining = gun_loc->magazines_current();
+    const std::vector<item *> remaining = ccb::domains::items::magazines_current( *(gun_loc) );
     CHECK( remaining.empty() );
 
     bool found_glockmag = false;
@@ -999,7 +1007,7 @@ TEST_CASE( "same_type_dual_well_targeted_reload_replaces_specific_well",
     std::vector<int> well_indices;
     {
         int idx = 0;
-        for( const item_pocket *p : gun.get_pockets( []( const item_pocket & ) {
+        for( const item_pocket *p : ccb::domains::items::get_pockets( gun,  []( const item_pocket & ) {
         return true;
     } ) ) {
             if( p->is_type( pocket_type::MAGAZINE_WELL ) ) {
@@ -1010,7 +1018,7 @@ TEST_CASE( "same_type_dual_well_targeted_reload_replaces_specific_well",
     }
     REQUIRE( well_indices.size() == 2 );
 
-    std::vector<item_pocket *> wells = gun.get_pockets( []( const item_pocket & p ) {
+    std::vector<item_pocket *> wells = ccb::domains::items::get_pockets( gun,  []( const item_pocket & p ) {
         return p.is_type( pocket_type::MAGAZINE_WELL );
     } );
     REQUIRE( wells.size() == 2 );
@@ -1026,10 +1034,10 @@ TEST_CASE( "same_type_dual_well_targeted_reload_replaces_specific_well",
     REQUIRE( replacement_loc );
 
     const int target_well = well_indices[1];
-    const bool ok = gun_loc->reload( you, replacement_loc, 1, target_well );
+    const bool ok = ccb::domains::items::reload( *(gun_loc),  you, replacement_loc, 1, target_well );
     REQUIRE( ok );
 
-    std::vector<const item_pocket *> wells_after = std::as_const( *gun_loc ).get_pockets(
+    std::vector<const item_pocket *> wells_after = ccb::domains::items::get_pockets( std::as_const( *gun_loc ), 
     []( const item_pocket & p ) {
         return p.is_type( pocket_type::MAGAZINE_WELL );
     } );
@@ -1077,8 +1085,8 @@ TEST_CASE( "multimag_reload_chains_to_sibling_well",
 
     item_location gun_loc = you.i_add( item( itype_test_multimag_turret_gun ) );
     REQUIRE( gun_loc );
-    REQUIRE( gun_loc->uses_firing_requirements() );
-    REQUIRE( gun_loc->magazines_current().empty() );
+    REQUIRE( ccb::domains::items::uses_firing_requirements( *(gun_loc) ) );
+    REQUIRE( ccb::domains::items::magazines_current( *(gun_loc) ).empty() );
 
     item glock_mag( itype_glockmag );
     glock_mag.put_in( item( itype_9mm, calendar::turn, 15 ), pocket_type::MAGAZINE );
@@ -1090,7 +1098,7 @@ TEST_CASE( "multimag_reload_chains_to_sibling_well",
 
     int glock_idx = -1;
     int idx = 0;
-    for( const item_pocket *p : gun_loc->get_pockets( []( const item_pocket & ) {
+    for( const item_pocket *p : ccb::domains::items::get_pockets( *(gun_loc),  []( const item_pocket & ) {
     return true;
 } ) ) {
         if( p->is_type( pocket_type::MAGAZINE_WELL ) ) {
@@ -1110,11 +1118,11 @@ TEST_CASE( "multimag_reload_chains_to_sibling_well",
 
     item::reload_option opt( &you, gun_loc, glock_loc, glock_idx );
     you.assign_activity( reload_activity_actor( std::move( opt ) ) );
-    REQUIRE( you.activity );
+    REQUIRE( you.mind().activity );
 
     process_activity( you );
 
-    const std::vector<item *> mags = gun_loc->magazines_current();
+    const std::vector<item *> mags = ccb::domains::items::magazines_current( *(gun_loc) );
     CHECK( mags.size() == 2 );
 }
 
@@ -1128,7 +1136,7 @@ TEST_CASE( "multimag_unload_drains_integral_and_well",
     you.wear_item( item( itype_backpack ) );
 
     item gun( itype_test_multimag_gun_integral_ammo );
-    REQUIRE( gun.uses_firing_requirements() );
+    REQUIRE( ccb::domains::items::uses_firing_requirements( gun ) );
 
     item battery( itype_heavy_battery_cell );
     battery.ammo_set( itype_battery, 100 );
@@ -1138,14 +1146,14 @@ TEST_CASE( "multimag_unload_drains_integral_and_well",
 
     item_location gun_loc = you.i_add( gun );
     REQUIRE( gun_loc );
-    REQUIRE_FALSE( gun_loc->magazines_current().empty() );
+    REQUIRE_FALSE( ccb::domains::items::magazines_current( *(gun_loc) ).empty() );
 
-    const bool unloaded = you.unload( gun_loc, /*bypass_activity=*/true );
+    const bool unloaded = ccb::domains::character::unload( you,  gun_loc, /*bypass_activity=*/true );
     REQUIRE( unloaded );
 
-    CHECK( gun_loc->magazines_current().empty() );
+    CHECK( ccb::domains::items::magazines_current( *(gun_loc) ).empty() );
     const item &const_gun = *gun_loc;
-    const std::vector<const item_pocket *> integral_pockets = const_gun.get_pockets(
+    const std::vector<const item_pocket *> integral_pockets = ccb::domains::items::get_pockets( const_gun, 
     []( const item_pocket & p ) {
         return p.is_type( pocket_type::MAGAZINE );
     } );
@@ -1160,7 +1168,7 @@ TEST_CASE( "wield_collision_sees_mags_from_every_well",
            "[multimag][wield]" )
 {
     item gun = make_dual_well_gun();
-    const std::vector<item *> mags = gun.magazines_current();
+    const std::vector<item *> mags = ccb::domains::items::magazines_current( gun );
     REQUIRE( mags.size() == 2 );
     std::set<itype_id> mag_types;
     for( const item *m : mags ) {
@@ -1179,7 +1187,7 @@ TEST_CASE( "item_group_spawn_fills_every_well",
     const item &gun = items[0];
     REQUIRE( gun.typeId() == itype_test_multimag_gun );
 
-    const std::vector<const item *> mags = gun.magazines_current();
+    const std::vector<const item *> mags = ccb::domains::items::magazines_current( gun );
     CHECK( mags.size() == 2 );
 
     std::set<itype_id> mag_types;
@@ -1207,7 +1215,7 @@ TEST_CASE( "item_wide_charges_on_multi_well_rejected",
 
     CHECK( dmsg.find( "ambiguous" ) != std::string::npos );
     CHECK( gun.typeId() == itype_test_multimag_gun );
-    CHECK( gun.magazines_current().empty() );
+    CHECK( ccb::domains::items::magazines_current( gun ).empty() );
     CHECK( gun.ammo_remaining() == 0 );
 }
 
@@ -1215,7 +1223,7 @@ TEST_CASE( "item_magazines_default_one_entry_per_well",
            "[multimag][spawn]" )
 {
     item gun( itype_test_multimag_gun );
-    const std::vector<itype_id> defaults = gun.magazines_default();
+    const std::vector<itype_id> defaults = ccb::domains::items::magazines_default( gun );
     REQUIRE( defaults.size() == 2 );
 
     std::set<itype_id> uniq( defaults.begin(), defaults.end() );
@@ -1231,11 +1239,11 @@ TEST_CASE( "dress_magazine_wells_fills_empty_siblings",
     item glock_mag( itype_glockmag );
     glock_mag.ammo_set( itype_9mm, 15 );
     REQUIRE( gun.put_in( glock_mag, pocket_type::MAGAZINE_WELL ).success() );
-    REQUIRE( gun.magazines_current().size() == 1 );
+    REQUIRE( ccb::domains::items::magazines_current( gun ).size() == 1 );
 
-    gun.dress_magazine_wells( /*insert_default_mag=*/true, /*fill_with_default_ammo=*/true );
+    ccb::domains::items::dress_magazine_wells( gun,  /*insert_default_mag=*/true, /*fill_with_default_ammo=*/true );
 
-    const std::vector<item *> mags = gun.magazines_current();
+    const std::vector<item *> mags = ccb::domains::items::magazines_current( gun );
     REQUIRE( mags.size() == 2 );
     std::set<itype_id> mag_types;
     for( const item *m : mags ) {
@@ -1256,9 +1264,9 @@ TEST_CASE( "dress_magazine_wells_tops_up_empty_mag",
     REQUIRE( empty_mag.ammo_remaining() == 0 );
     REQUIRE( gun.put_in( empty_mag, pocket_type::MAGAZINE_WELL ).success() );
 
-    gun.dress_magazine_wells( /*insert_default_mag=*/false, /*fill_with_default_ammo=*/true );
+    ccb::domains::items::dress_magazine_wells( gun,  /*insert_default_mag=*/false, /*fill_with_default_ammo=*/true );
 
-    const std::vector<item *> mags = gun.magazines_current();
+    const std::vector<item *> mags = ccb::domains::items::magazines_current( gun );
     REQUIRE( mags.size() == 1 );
     CHECK( mags[0]->typeId() == itype_glockmag );
     CHECK( mags[0]->ammo_remaining() > 0 );
@@ -1324,29 +1332,29 @@ TEST_CASE( "multimag_predicates",
 {
     SECTION( "uses_firing_requirements" ) {
         item legacy( itype_glock_19 );
-        CHECK_FALSE( legacy.uses_firing_requirements() );
+        CHECK_FALSE( ccb::domains::items::uses_firing_requirements( legacy ) );
 
         item gun = make_multimag_consume_gun();
-        CHECK( gun.uses_firing_requirements() );
+        CHECK( ccb::domains::items::uses_firing_requirements( gun ) );
     }
 
     SECTION( "needs_charges_to_use covers multimag" ) {
         item gun = make_multimag_consume_gun();
-        CHECK( gun.needs_charges_to_use() );
+        CHECK( ccb::domains::items::needs_charges_to_use( gun ) );
     }
 
     SECTION( "pocket_by_id" ) {
         item gun = make_multimag_consume_gun();
-        CHECK( gun.pocket_by_id( "ammo" ) != nullptr );
-        CHECK( gun.pocket_by_id( "power" ) != nullptr );
-        CHECK( gun.pocket_by_id( "missing" ) == nullptr );
+        CHECK( ccb::domains::items::pocket_by_id( gun,  "ammo" ) != nullptr );
+        CHECK( ccb::domains::items::pocket_by_id( gun,  "power" ) != nullptr );
+        CHECK( ccb::domains::items::pocket_by_id( gun,  "missing" ) == nullptr );
     }
 
     SECTION( "ammo_remaining_in_pocket" ) {
         item gun = make_multimag_consume_gun( 12, 80 );
-        CHECK( gun.ammo_remaining_in_pocket( "ammo" ) == 12 );
-        CHECK( gun.ammo_remaining_in_pocket( "power" ) == 80 );
-        CHECK( gun.ammo_remaining_in_pocket( "missing" ) == 0 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "ammo" ) == 12 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "power" ) == 80 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "missing" ) == 0 );
     }
 }
 
@@ -1356,12 +1364,12 @@ TEST_CASE( "multimag_energy_consumption_reaches_the_battery_well", "[multimag][b
     item gun = make_multimag_consume_gun( 15, 10 );
     const int requested = GENERATE( 3, 10, 15 );
     const int consumed = std::min( requested, 10 );
-    REQUIRE( gun.energy_remaining( nullptr ) == 10_kJ );
-    CHECK( gun.energy_consume( requested * 1_kJ, tripoint_bub_ms::zero,
-                               nullptr ) == consumed * 1_kJ );
-    CHECK( gun.energy_remaining( nullptr ) == ( 10 - consumed ) * 1_kJ );
-    CHECK( gun.ammo_remaining_in_pocket( "ammo" ) == 15 );
-    CHECK( gun.ammo_remaining_in_pocket( "power" ) == 10 - consumed );
+    REQUIRE( ccb::domains::items::energy_remaining( gun,  nullptr ) == 10_kJ );
+    CHECK( ccb::domains::items::energy_consume( gun,  requested * 1_kJ, &get_map(),
+                               tripoint_bub_ms::zero, nullptr ) == consumed * 1_kJ );
+    CHECK( ccb::domains::items::energy_remaining( gun,  nullptr ) == ( 10 - consumed ) * 1_kJ );
+    CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "ammo" ) == 15 );
+    CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "power" ) == 10 - consumed );
 }
 
 
@@ -1372,7 +1380,7 @@ TEST_CASE( "primary_ammo_pocket_selection_order",
         // Power well listed first in the JSON; ammo well listed second.
         // gun.ammo includes 9mm (the ammo well's ammotype) but not battery.
         item gun = make_multimag_consume_gun();
-        const item_pocket *primary = gun.primary_ammo_pocket();
+        const item_pocket *primary = ccb::domains::items::primary_ammo_pocket( gun );
         REQUIRE( primary != nullptr );
         const item *mag = primary->magazine_current();
         REQUIRE( mag != nullptr );
@@ -1381,7 +1389,7 @@ TEST_CASE( "primary_ammo_pocket_selection_order",
 
     SECTION( "ammo_data routes through primary_ammo_pocket" ) {
         item gun = make_multimag_consume_gun();
-        const itype *adata = gun.ammo_data();
+        const itype *adata = ccb::domains::items::ammo_data( gun );
         REQUIRE( adata != nullptr );
         CHECK( adata->get_id() == itype_9mm );
     }
@@ -1393,14 +1401,14 @@ TEST_CASE( "tool_uses_remaining_feasibility",
     SECTION( "non-fungible local stock; pocket B empty caps capacity" ) {
         // tool_a qty=2, tool_b qty=1. well_a 12 charges, well_b 0 charges.
         item tool = make_multimag_consume_tool( 12, 0 );
-        CHECK( tool.tool_uses_remaining_local() == 0 );
+        CHECK( ccb::domains::items::tool_uses_remaining_local( tool ) == 0 );
     }
 
     SECTION( "abundant local in both wells supports min-uses computation" ) {
         // qty 2 from well_a, qty 1 from well_b.
         // well_a 12 / 2 = 6, well_b 30 / 1 = 30 -> min 6 uses.
         item tool = make_multimag_consume_tool( 12, 30 );
-        CHECK( tool.tool_uses_remaining_local() == 6 );
+        CHECK( ccb::domains::items::tool_uses_remaining_local( tool ) == 6 );
     }
 }
 
@@ -1413,48 +1421,48 @@ TEST_CASE( "consume_shots_and_consume_tool_uses_drain_per_pocket",
 
     SECTION( "gun DEFAULT mode drains 1 ammo + 5 power per shot" ) {
         item gun = make_multimag_consume_gun( 15, 100 );
-        const int got = gun.consume_shots( gun_mode_DEFAULT, 3, here, pos, nullptr );
+        const int got = ccb::domains::items::consume_shots( gun,  gun_mode_DEFAULT, 3, here, pos, nullptr );
         CHECK( got == 3 );
-        CHECK( gun.ammo_remaining_in_pocket( "ammo" ) == 12 );
-        CHECK( gun.ammo_remaining_in_pocket( "power" ) == 85 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "ammo" ) == 12 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "power" ) == 85 );
     }
 
     SECTION( "gun BURST mode drains 3 ammo + 15 power per shot" ) {
         item gun = make_multimag_consume_gun( 15, 100 );
-        const int got = gun.consume_shots( gun_mode_BURST, 2, here, pos, nullptr );
+        const int got = ccb::domains::items::consume_shots( gun,  gun_mode_BURST, 2, here, pos, nullptr );
         CHECK( got == 2 );
-        CHECK( gun.ammo_remaining_in_pocket( "ammo" ) == 9 );
-        CHECK( gun.ammo_remaining_in_pocket( "power" ) == 70 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "ammo" ) == 9 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "power" ) == 70 );
     }
 
     SECTION( "tool consume drains both wells linearly" ) {
         item tool = make_multimag_consume_tool( 12, 30 );
-        const int got = tool.consume_tool_uses( 3, here, pos, nullptr );
+        const int got = ccb::domains::items::consume_tool_uses( tool,  3, here, pos, nullptr );
         CHECK( got == 3 );
-        CHECK( tool.ammo_remaining_in_pocket( "well_a" ) == 6 );
-        CHECK( tool.ammo_remaining_in_pocket( "well_b" ) == 27 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( tool,  "well_a" ) == 6 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( tool,  "well_b" ) == 27 );
     }
 
     SECTION( "shortfall in one well caps consumption" ) {
         // well_b has 1 charge. qty=1 means only 1 use possible.
         item tool = make_multimag_consume_tool( 12, 1 );
-        const int got = tool.consume_tool_uses( 5, here, pos, nullptr );
+        const int got = ccb::domains::items::consume_tool_uses( tool,  5, here, pos, nullptr );
         CHECK( got == 1 );
-        CHECK( tool.ammo_remaining_in_pocket( "well_a" ) == 10 );
-        CHECK( tool.ammo_remaining_in_pocket( "well_b" ) == 0 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( tool,  "well_a" ) == 10 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( tool,  "well_b" ) == 0 );
     }
 
     SECTION( "direct MAGAZINE oxygen pocket drains alongside MAGAZINE_WELL battery" ) {
         // Welder per_use: power=5, oxygen=2, rod=1. Single use drains all three.
         item welder = make_multimag_welder( 100, 20, 5 );
-        REQUIRE( welder.ammo_remaining_in_pocket( "power" ) == 100 );
-        REQUIRE( welder.ammo_remaining_in_pocket( "oxygen" ) == 20 );
-        REQUIRE( welder.ammo_remaining_in_pocket( "rod" ) == 5 );
-        const int got = welder.consume_tool_uses( 1, here, pos, nullptr );
+        REQUIRE( ccb::domains::items::ammo_remaining_in_pocket( welder,  "power" ) == 100 );
+        REQUIRE( ccb::domains::items::ammo_remaining_in_pocket( welder,  "oxygen" ) == 20 );
+        REQUIRE( ccb::domains::items::ammo_remaining_in_pocket( welder,  "rod" ) == 5 );
+        const int got = ccb::domains::items::consume_tool_uses( welder,  1, here, pos, nullptr );
         CHECK( got == 1 );
-        CHECK( welder.ammo_remaining_in_pocket( "power" ) == 95 );
-        CHECK( welder.ammo_remaining_in_pocket( "oxygen" ) == 18 );
-        CHECK( welder.ammo_remaining_in_pocket( "rod" ) == 4 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( welder,  "power" ) == 95 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( welder,  "oxygen" ) == 18 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( welder,  "rod" ) == 4 );
     }
 }
 
@@ -1464,13 +1472,13 @@ TEST_CASE( "multimag_gun_external_energy_drain_uses_declared_sources",
     clear_avatar();
     clear_map();
     Character &chr = get_avatar();
-    chr.worn.wear_item( chr, item( itype_backpack ), false, false );
+    chr.inventory_state().worn.wear_item( chr, item( itype_backpack ), false, false );
     map &here = get_map();
     const tripoint_bub_ms pos = tripoint_bub_ms::zero;
 
     auto add_ups = [&chr]( int charges ) {
         item ups( itype_UPS_ON );
-        item ups_mag( ups.magazine_default() );
+        item ups_mag( ccb::domains::items::magazine_default( ups ) );
         ups_mag.ammo_set( ups_mag.ammo_default(), charges );
         REQUIRE( ups.put_in( ups_mag, pocket_type::MAGAZINE_WELL ).success() );
         chr.i_add( ups );
@@ -1479,23 +1487,23 @@ TEST_CASE( "multimag_gun_external_energy_drain_uses_declared_sources",
     SECTION( "USE_UPS drains UPS without a battery firing_requirements pocket" ) {
         item gun = make_multimag_external_power_gun( itype_test_multimag_external_ups_gun );
         add_ups( 12 );
-        REQUIRE( units::to_kilojoule( chr.available_ups() ) == 12 );
+        REQUIRE( units::to_kilojoule( ccb::domains::character::available_ups( chr ) ) == 12 );
 
-        CHECK( gun.shots_remaining( here, &chr ) == 2 );
-        CHECK( gun.consume_shots( gun_mode_DEFAULT, 2, here, pos, &chr ) == 2 );
-        CHECK( gun.ammo_remaining_in_pocket( "ammo" ) == 13 );
-        CHECK( units::to_kilojoule( chr.available_ups() ) == 2 );
-        CHECK( gun.consume_shots( gun_mode_DEFAULT, 1, here, pos, &chr ) == 0 );
+        CHECK( ccb::domains::items::shots_remaining( gun,  here, &chr ) == 2 );
+        CHECK( ccb::domains::items::consume_shots( gun,  gun_mode_DEFAULT, 2, here, pos, &chr ) == 2 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "ammo" ) == 13 );
+        CHECK( units::to_kilojoule( ccb::domains::character::available_ups( chr ) ) == 2 );
+        CHECK( ccb::domains::items::consume_shots( gun,  gun_mode_DEFAULT, 1, here, pos, &chr ) == 0 );
     }
 
     SECTION( "USES_BIONIC_POWER drains bionic power without a battery firing_requirements pocket" ) {
         item gun = make_multimag_external_power_gun( itype_test_multimag_external_bionic_gun );
-        chr.set_max_power_level( 100_kJ );
+        ccb::domains::character::set_max_power_level( chr,  100_kJ );
         chr.set_power_level( 12_kJ );
 
-        CHECK( gun.shots_remaining( here, &chr ) == 2 );
-        CHECK( gun.consume_shots( gun_mode_DEFAULT, 2, here, pos, &chr ) == 2 );
-        CHECK( gun.ammo_remaining_in_pocket( "ammo" ) == 13 );
+        CHECK( ccb::domains::items::shots_remaining( gun,  here, &chr ) == 2 );
+        CHECK( ccb::domains::items::consume_shots( gun,  gun_mode_DEFAULT, 2, here, pos, &chr ) == 2 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "ammo" ) == 13 );
         CHECK( chr.get_power_level() == 2_kJ );
     }
 
@@ -1513,26 +1521,26 @@ TEST_CASE( "gunmod_supplies_per_mode_firing_requirements", "[multimag][consume][
 
     GIVEN( "a gun mod that adds a REGULATED mode with its own per-pocket cost" ) {
         THEN( "the added mode appears and DEFAULT is hidden" ) {
-            const std::map<gun_mode_id, gun_mode> modes = gun.gun_all_modes();
+            const std::map<gun_mode_id, gun_mode> modes = ccb::domains::items::gun_all_modes( gun );
             CHECK( modes.count( gun_mode_REGULATED ) == 1 );
             CHECK( modes.count( gun_mode_DEFAULT ) == 0 );
         }
         WHEN( "fired in REGULATED mode" ) {
-            const int got = gun.consume_shots( gun_mode_REGULATED, 3, here, pos, nullptr );
+            const int got = ccb::domains::items::consume_shots( gun,  gun_mode_REGULATED, 3, here, pos, nullptr );
             THEN( "the mod's firing_requirements drive consumption, not DEFAULT" ) {
                 CHECK( got == 3 );
                 // 15 - 3*1
-                CHECK( gun.ammo_remaining_in_pocket( "ammo" ) == 12 );
+                CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "ammo" ) == 12 );
                 // 100 - 3*1 (host DEFAULT would have drawn 5/shot)
-                CHECK( gun.ammo_remaining_in_pocket( "power" ) == 97 );
+                CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "power" ) == 97 );
             }
         }
         WHEN( "the hidden DEFAULT mode id is fired directly" ) {
-            const int got = gun.consume_shots( gun_mode_DEFAULT, 3, here, pos, nullptr );
+            const int got = ccb::domains::items::consume_shots( gun,  gun_mode_DEFAULT, 3, here, pos, nullptr );
             THEN( "it is blocked and bills nothing, not the host DEFAULT cost" ) {
                 CHECK( got == 0 );
-                CHECK( gun.ammo_remaining_in_pocket( "ammo" ) == 15 );
-                CHECK( gun.ammo_remaining_in_pocket( "power" ) == 100 );
+                CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "ammo" ) == 15 );
+                CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "power" ) == 100 );
             }
         }
     }
@@ -1548,22 +1556,22 @@ TEST_CASE( "gunmod_hide_modes_global_kill_switch", "[multimag][consume][mod]" )
         item gun = make_multimag_consume_gun( 15, 100 );
         REQUIRE( gun.put_in( item( itype_test_multimag_hide_all_mod ),
                              pocket_type::MOD ).success() );
-        CHECK( gun.gun_all_modes().empty() );
+        CHECK( ccb::domains::items::gun_all_modes( gun ).empty() );
         // No live mode: shot resolution refuses, consuming nothing.
-        CHECK( gun.shots_remaining( here, nullptr ) == 0 );
-        CHECK( gun.consume_shots( gun_mode_DEFAULT, 1, here, pos, nullptr ) == 0 );
-        CHECK( gun.ammo_remaining_in_pocket( "ammo" ) == 15 );
-        CHECK( gun.ammo_remaining_in_pocket( "power" ) == 100 );
+        CHECK( ccb::domains::items::shots_remaining( gun,  here, nullptr ) == 0 );
+        CHECK( ccb::domains::items::consume_shots( gun,  gun_mode_DEFAULT, 1, here, pos, nullptr ) == 0 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "ammo" ) == 15 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "power" ) == 100 );
     }
 
     SECTION( "one mod can hide a mode another mod added" ) {
         item gun = make_multimag_consume_gun( 15, 100 );
         REQUIRE( gun.put_in( item( itype_test_multimag_add_extra_mode_mod ),
                              pocket_type::MOD ).success() );
-        REQUIRE( gun.gun_all_modes().count( gun_mode_EXTRA ) == 1 );
+        REQUIRE( ccb::domains::items::gun_all_modes( gun ).count( gun_mode_EXTRA ) == 1 );
         REQUIRE( gun.put_in( item( itype_test_multimag_hide_extra_mode_mod ),
                              pocket_type::MOD ).success() );
-        CHECK( gun.gun_all_modes().count( gun_mode_EXTRA ) == 0 );
+        CHECK( ccb::domains::items::gun_all_modes( gun ).count( gun_mode_EXTRA ) == 0 );
     }
 }
 
@@ -1571,7 +1579,7 @@ TEST_CASE( "gunmod_scales_integral_pocket_capacity", "[multimag][mod]" )
 {
     clear_map();
     item gun( itype_test_multimag_gun_integral_ammo );
-    const item_pocket *ammo_p = gun.pocket_by_id( "ammo" );
+    const item_pocket *ammo_p = ccb::domains::items::pocket_by_id( gun,  "ammo" );
     REQUIRE( ammo_p != nullptr );
     REQUIRE_FALSE( ammo_p->ammo_types().empty() );
     const ammotype at = *ammo_p->ammo_types().begin();
@@ -1581,12 +1589,12 @@ TEST_CASE( "gunmod_scales_integral_pocket_capacity", "[multimag][mod]" )
                          pocket_type::MOD ).success() );
 
     THEN( "the integral pocket capacity scales, including the reload-facing remaining" ) {
-        const item_pocket *scaled = gun.pocket_by_id( "ammo" );
+        const item_pocket *scaled = ccb::domains::items::pocket_by_id( gun,  "ammo" );
         REQUIRE( scaled != nullptr );
         CHECK( scaled->ammo_capacity( at ) == 2 );
         CHECK( scaled->remaining_ammo_capacity( at ) == 2 );
         // the item-level API (used by reload/UI) reflects the scaling too
-        CHECK( gun.ammo_capacity( at ) == 2 );
+        CHECK( ccb::domains::items::ammo_capacity( gun,  at ) == 2 );
     }
 }
 
@@ -1608,7 +1616,7 @@ TEST_CASE( "capacity_mods_survive_save_load_roundtrip", "[multimag][mod]" )
     item gun( itype_test_multimag_gun_integral_ammo );
     REQUIRE( gun.put_in( item( itype_test_multimag_capacity_gunmod ),
                          pocket_type::MOD ).success() );
-    const item_pocket *ammo_p = gun.pocket_by_id( "ammo" );
+    const item_pocket *ammo_p = ccb::domains::items::pocket_by_id( gun,  "ammo" );
     REQUIRE( ammo_p != nullptr );
     const ammotype at = *ammo_p->ammo_types().begin();
     REQUIRE( ammo_p->ammo_capacity( at ) == 2 );
@@ -1621,7 +1629,7 @@ TEST_CASE( "capacity_mods_survive_save_load_roundtrip", "[multimag][mod]" )
     loaded.deserialize( jv.get_object() );
 
     // capacity_mult is not serialized; it must re-derive from the saved mod on load
-    const item_pocket *ammo2 = loaded.pocket_by_id( "ammo" );
+    const item_pocket *ammo2 = ccb::domains::items::pocket_by_id( loaded,  "ammo" );
     REQUIRE( ammo2 != nullptr );
     CHECK( ammo2->ammo_capacity( at ) == 2 );
 }
@@ -1632,7 +1640,7 @@ TEST_CASE( "capacity_mod_overflow_grandfathered_on_removal", "[multimag][mod]" )
     item gun( itype_test_multimag_gun_integral_ammo );
     REQUIRE( gun.put_in( item( itype_test_multimag_capacity_gunmod ),
                          pocket_type::MOD ).success() );
-    item_pocket *ammo = gun.pocket_by_id( "ammo" );
+    item_pocket *ammo = ccb::domains::items::pocket_by_id( gun,  "ammo" );
     REQUIRE( ammo != nullptr );
     const ammotype at = *ammo->ammo_types().begin();
     REQUIRE( ammo->ammo_capacity( at ) == 2 );
@@ -1645,13 +1653,13 @@ TEST_CASE( "capacity_mod_overflow_grandfathered_on_removal", "[multimag][mod]" )
             return it.typeId() == itype_test_multimag_capacity_gunmod;
         } );
         THEN( "capacity drops but contents are grandfathered and remaining clamps to 0" ) {
-            const item_pocket *ammo2 = gun.pocket_by_id( "ammo" );
+            const item_pocket *ammo2 = ccb::domains::items::pocket_by_id( gun,  "ammo" );
             REQUIRE( ammo2 != nullptr );
             CHECK( ammo2->ammo_capacity( at ) == 1 );
             CHECK( ammo2->remaining_ammo_capacity( at ) == 0 );
             // item-level API: capacity drops and remaining clamps (no -1)
-            CHECK( gun.ammo_capacity( at ) == 1 );
-            CHECK( gun.remaining_ammo_capacity() == 0 );
+            CHECK( ccb::domains::items::ammo_capacity( gun,  at ) == 1 );
+            CHECK( ccb::domains::items::remaining_ammo_capacity( gun ) == 0 );
             int loaded = 0;
             for( const item *it : ammo2->all_items_top() ) {
                 loaded += it->count();
@@ -1681,21 +1689,21 @@ TEST_CASE( "mod_consumption_mods_override_per_pocket", "[multimag][consume][mod]
         item gun = make_multimag_consume_gun( 15, 100 );  // DEFAULT: ammo 1, power 5
         REQUIRE( gun.put_in( item( itype_test_multimag_consume_gunmod ),
                              pocket_type::MOD ).success() );
-        const int got = gun.consume_shots( gun_mode_DEFAULT, 2, here, pos, nullptr );
+        const int got = ccb::domains::items::consume_shots( gun,  gun_mode_DEFAULT, 2, here, pos, nullptr );
         CHECK( got == 2 );
-        CHECK( gun.ammo_remaining_in_pocket( "ammo" ) == 13 );   // 1/shot untouched
-        CHECK( gun.ammo_remaining_in_pocket( "power" ) == 96 );  // set 2/shot -> 100 - 2*2
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "ammo" ) == 13 );   // 1/shot untouched
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "power" ) == 96 );  // set 2/shot -> 100 - 2*2
     }
 
     SECTION( "toolmod multiply scales a pocket's per-use cost" ) {
         item tool = make_multimag_consume_tool( 12, 30 );  // well_a 2/use, well_b 1/use
         REQUIRE( tool.put_in( item( itype_test_multimag_consume_toolmod ),
                               pocket_type::MOD ).success() );
-        const int got = tool.consume_tool_uses( 3, here, pos, nullptr );
+        const int got = ccb::domains::items::consume_tool_uses( tool,  3, here, pos, nullptr );
         CHECK( got == 3 );
         // well_a: max(1, round(2*0.5)) = 1 per use -> 12 - 3
-        CHECK( tool.ammo_remaining_in_pocket( "well_a" ) == 9 );
-        CHECK( tool.ammo_remaining_in_pocket( "well_b" ) == 27 );  // untouched
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( tool,  "well_a" ) == 9 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( tool,  "well_b" ) == 27 );  // untouched
     }
 }
 
@@ -1731,8 +1739,8 @@ TEST_CASE( "consumption_mods_combine_order_independent", "[multimag][consume][mo
                                  pocket_type::MOD ).success() );
             REQUIRE( gun.put_in( item( itype_test_multimag_consume_gunmod ), pocket_type::MOD ).success() );
         }
-        REQUIRE( gun.consume_shots( gun_mode_DEFAULT, 1, here, pos, nullptr ) == 1 );
-        return 100 - gun.ammo_remaining_in_pocket( "power" );
+        REQUIRE( ccb::domains::items::consume_shots( gun,  gun_mode_DEFAULT, 1, here, pos, nullptr ) == 1 );
+        return 100 - ccb::domains::items::ammo_remaining_in_pocket( gun,  "power" );
     };
 
     const int set_first = power_drained( true );
@@ -1753,17 +1761,17 @@ TEST_CASE( "tool_gunmod_firing_requirements_is_not_own_consumption", "[multimag]
     item tg( itype_test_multimag_tool_gunmod );
     REQUIRE( tg.is_tool() );
     REQUIRE( tg.is_gunmod() );
-    CHECK_FALSE( tg.uses_firing_requirements() );
+    CHECK_FALSE( ccb::domains::items::uses_firing_requirements( tg ) );
 
     SECTION( "installed on a gun, its mode draws the mod's per-pocket cost" ) {
         item gun = make_multimag_consume_gun( 15, 100 );
         REQUIRE( gun.put_in( item( itype_test_multimag_tool_gunmod ),
                              pocket_type::MOD ).success() );
-        REQUIRE( gun.gun_all_modes().count( gun_mode_TGMODE ) == 1 );
-        const int got = gun.consume_shots( gun_mode_TGMODE, 2, here, pos, nullptr );
+        REQUIRE( ccb::domains::items::gun_all_modes( gun ).count( gun_mode_TGMODE ) == 1 );
+        const int got = ccb::domains::items::consume_shots( gun,  gun_mode_TGMODE, 2, here, pos, nullptr );
         CHECK( got == 2 );
-        CHECK( gun.ammo_remaining_in_pocket( "ammo" ) == 13 );   // 15 - 2*1
-        CHECK( gun.ammo_remaining_in_pocket( "power" ) == 98 );  // 100 - 2*1 (DEFAULT would be 5)
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "ammo" ) == 13 );   // 15 - 2*1
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "power" ) == 98 );  // 100 - 2*1 (DEFAULT would be 5)
     }
 }
 
@@ -1778,7 +1786,7 @@ TEST_CASE( "aux_gunmod_mode_blocked_on_multimag_host", "[multimag][consume][mod]
 
     // The aux gun-gunmod contributes a mode whose gun_mode target is the aux item.
     gun_mode_id aux_mode;
-    for( const std::pair<const gun_mode_id, gun_mode> &m : gun.gun_all_modes() ) {
+    for( const std::pair<const gun_mode_id, gun_mode> &m : ccb::domains::items::gun_all_modes( gun ) ) {
         if( m.second.target != &gun ) {
             aux_mode = m.first;
         }
@@ -1787,16 +1795,16 @@ TEST_CASE( "aux_gunmod_mode_blocked_on_multimag_host", "[multimag][consume][mod]
 
     WHEN( "the aux mode is selected on the multimag host" ) {
         THEN( "it is blocked: not fireable, host pockets untouched" ) {
-            CHECK( gun.firing_mode_blocked( aux_mode ) );
+            CHECK( ccb::domains::items::firing_mode_blocked( gun,  aux_mode ) );
             int consumed = -1;
             // consume_shots intentionally debugmsgs once when refusing an aux mode.
             const std::string dmsg = capture_debugmsg_during( [&]() {
-                consumed = gun.consume_shots( aux_mode, 1, here, pos, nullptr );
+                consumed = ccb::domains::items::consume_shots( gun,  aux_mode, 1, here, pos, nullptr );
             } );
             CHECK( consumed == 0 );
             CHECK( dmsg.find( "aux-gunmod" ) != std::string::npos );
-            CHECK( gun.ammo_remaining_in_pocket( "ammo" ) == 15 );
-            CHECK( gun.ammo_remaining_in_pocket( "power" ) == 100 );
+            CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "ammo" ) == 15 );
+            CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "power" ) == 100 );
         }
     }
 }
@@ -1807,7 +1815,7 @@ TEST_CASE( "shots_remaining_mode_aware",
     item gun = make_multimag_consume_gun( 15, 100 );
     const map &here = get_map();
     // DEFAULT mode is the gun's selected default.
-    CHECK( gun.shots_remaining( here, nullptr ) == std::min( 15, 100 / 5 ) );
+    CHECK( ccb::domains::items::shots_remaining( gun,  here, nullptr ) == std::min( 15, 100 / 5 ) );
 }
 
 TEST_CASE( "ammo_consume_qty_hard_guard_for_multimag",
@@ -1820,13 +1828,13 @@ TEST_CASE( "ammo_consume_qty_hard_guard_for_multimag",
     item gun = make_multimag_consume_gun();
     int consumed = 0;
     const std::string captured = capture_debugmsg_during( [&]() {
-        consumed = gun.ammo_consume( 5, here, pos, nullptr );
+        consumed = ccb::domains::items::ammo_consume( gun,  5, here, pos, nullptr );
     } );
     CHECK( consumed == 0 );
     CHECK( captured.find( "multimag" ) != std::string::npos );
     // Stocks unchanged.
-    CHECK( gun.ammo_remaining_in_pocket( "ammo" ) == 15 );
-    CHECK( gun.ammo_remaining_in_pocket( "power" ) == 100 );
+    CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "ammo" ) == 15 );
+    CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "power" ) == 100 );
 }
 
 TEST_CASE( "legacy_charges_per_use_factor_non_divisible_request",
@@ -1843,9 +1851,9 @@ TEST_CASE( "legacy_charges_per_use_factor_non_divisible_request",
     REQUIRE( tool.put_in( mag_a, pocket_type::MAGAZINE_WELL ).success() );
 
     SECTION( "divisible qty: 10 charges -> 2 uses -> 2 from well" ) {
-        const int got = tool.consume_tool_uses( 2, here, pos, nullptr );
+        const int got = ccb::domains::items::consume_tool_uses( tool,  2, here, pos, nullptr );
         CHECK( got == 2 );
-        CHECK( tool.ammo_remaining_in_pocket( "well_a" ) == 13 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( tool,  "well_a" ) == 13 );
     }
 }
 
@@ -1854,7 +1862,7 @@ TEST_CASE( "format_consumption_requirements_scaling",
 {
     SECTION( "multimag tool produces per-pocket totals scaled by uses" ) {
         item tool = make_multimag_consume_tool();
-        const std::string s = tool.format_consumption_requirements(
+        const std::string s = ccb::domains::items::format_consumption_requirements( tool, 
                                   /*method=*/"", gun_mode_DEFAULT, /*uses=*/3 );
         // qty 2 * 3 = 6 from well_a, qty 1 * 3 = 3 from well_b.
         CHECK( s.find( '6' ) != std::string::npos );
@@ -1868,23 +1876,23 @@ TEST_CASE( "expected_cost_per_use_sums_effective_qty",
 {
     item gun = make_multimag_consume_gun();
     // DEFAULT: 1 + 5 = 6, no method scale.
-    CHECK( gun.expected_cost_per_use() == 6 );
+    CHECK( ccb::domains::items::expected_cost_per_use( gun ) == 6 );
 
     item legacy( itype_glock_19 );
     // glock_19 ammo_to_fire = 1; charges_to_use = ammo_required for guns.
-    CHECK( legacy.expected_cost_per_use() == 1 );
+    CHECK( ccb::domains::items::expected_cost_per_use( legacy ) == 1 );
 }
 
 TEST_CASE( "vehicle_turret_filter_multimag_per_gun_opt_out", "[multimag][consume]" )
 {
     SECTION( "NO_TURRET multimag gun keeps the per-gun opt-out" ) {
         item gun( itype_test_multimag_gun_consume );
-        REQUIRE( gun.uses_firing_requirements() );
+        REQUIRE( ccb::domains::items::uses_firing_requirements( gun ) );
         REQUIRE( gun.has_flag( flag_NO_TURRET ) );
     }
     SECTION( "multimag gun without NO_TURRET passes the filter" ) {
         item gun( itype_test_multimag_turret_gun );
-        REQUIRE( gun.uses_firing_requirements() );
+        REQUIRE( ccb::domains::items::uses_firing_requirements( gun ) );
         REQUIRE_FALSE( gun.has_flag( flag_NO_TURRET ) );
     }
 }
@@ -1899,16 +1907,16 @@ TEST_CASE( "Character_consume_charges_hard_guards_multimag_tools",
     REQUIRE( loc );
     item *carried = loc.get_item();
     REQUIRE( carried != nullptr );
-    REQUIRE( carried->uses_firing_requirements() );
+    REQUIRE( ccb::domains::items::uses_firing_requirements( *(carried) ) );
 
     bool destroyed = false;
     const std::string captured = capture_debugmsg_during( [&]() {
-        destroyed = chr.consume_charges( *carried, 1 );
+        destroyed = ccb::domains::character::consume_charges( chr,  *carried, 1 );
     } );
     CHECK_FALSE( destroyed );
     CHECK( captured.find( "multimag" ) != std::string::npos );
-    CHECK( carried->ammo_remaining_in_pocket( "well_a" ) == 12 );
-    CHECK( carried->ammo_remaining_in_pocket( "well_b" ) == 30 );
+    CHECK( ccb::domains::items::ammo_remaining_in_pocket( *(carried),  "well_a" ) == 12 );
+    CHECK( ccb::domains::items::ammo_remaining_in_pocket( *(carried),  "well_b" ) == 30 );
 }
 
 TEST_CASE( "legacy_charges_per_use_factor_non_divisible_hard_fails",
@@ -1933,7 +1941,7 @@ TEST_CASE( "legacy_charges_per_use_factor_non_divisible_hard_fails",
                               return_true<item>, &chr, /*in_tools=*/false );
     } );
     CHECK( captured.find( "factor" ) != std::string::npos );
-    CHECK( carried->ammo_remaining_in_pocket( "well_a" ) == 15 );
+    CHECK( ccb::domains::items::ammo_remaining_in_pocket( *(carried),  "well_a" ) == 15 );
 }
 
 TEST_CASE( "uses_energy_and_is_chargeable_across_multiple_wells",
@@ -1943,7 +1951,7 @@ TEST_CASE( "uses_energy_and_is_chargeable_across_multiple_wells",
         // test_multimag_gun_consume has glockmag (9mm) + heavy_battery_cell
         // wells; verify uses_energy detects the battery-flavored well.
         item gun = make_multimag_consume_gun();
-        CHECK( gun.uses_energy() );
+        CHECK( ccb::domains::items::uses_energy( gun ) );
     }
 
     SECTION( "is_chargeable considers only the battery-flavored capacity" ) {
@@ -1955,7 +1963,7 @@ TEST_CASE( "uses_energy_and_is_chargeable_across_multiple_wells",
         item batt_mag( itype_heavy_battery_cell );
         REQUIRE( gun.put_in( bb_mag, pocket_type::MAGAZINE_WELL ).success() );
         REQUIRE( gun.put_in( batt_mag, pocket_type::MAGAZINE_WELL ).success() );
-        CHECK( gun.is_chargeable() );
+        CHECK( ccb::domains::items::is_chargeable( gun ) );
     }
 }
 
@@ -1966,7 +1974,7 @@ TEST_CASE( "tool_uses_remaining_vs_local",
     map &here = get_map();
     item tool = make_multimag_consume_tool( 12, 30 );
     // No carrier, no UPS, no cable: external pool is zero.
-    CHECK( tool.tool_uses_remaining_local() == tool.tool_uses_remaining( here, nullptr ) );
+    CHECK( ccb::domains::items::tool_uses_remaining_local( tool ) == ccb::domains::items::tool_uses_remaining( tool,  here, nullptr ) );
 }
 
 TEST_CASE( "gunmod_added_modes_inherit_DEFAULT_firing_requirements",
@@ -1980,16 +1988,16 @@ TEST_CASE( "gunmod_added_modes_inherit_DEFAULT_firing_requirements",
         item gun = make_multimag_consume_gun();
         // "AUTO" is not in test_multimag_gun_consume's modes [DEFAULT, BURST].
         // It's also not in firing_requirements; treated as gunmod-added.
-        const int got = gun.consume_shots( gun_mode_AUTO, 2, here, pos, nullptr );
+        const int got = ccb::domains::items::consume_shots( gun,  gun_mode_AUTO, 2, here, pos, nullptr );
         // DEFAULT entries: ammo qty=1, power qty=5; 2 shots -> 2 ammo, 10 power.
         CHECK( got == 2 );
-        CHECK( gun.ammo_remaining_in_pocket( "ammo" ) == 13 );
-        CHECK( gun.ammo_remaining_in_pocket( "power" ) == 90 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "ammo" ) == 13 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "power" ) == 90 );
     }
 
     SECTION( "format_consumption_requirements falls back to DEFAULT for unlisted mode" ) {
         item gun = make_multimag_consume_gun();
-        const std::string s = gun.format_consumption_requirements(
+        const std::string s = ccb::domains::items::format_consumption_requirements( gun, 
                                   /*method=*/"", gun_mode_AUTO, /*uses=*/1 );
         CHECK_FALSE( s.empty() );
         // DEFAULT qty=1 + 5 -> string contains both "1" and "5".
@@ -1999,11 +2007,11 @@ TEST_CASE( "gunmod_added_modes_inherit_DEFAULT_firing_requirements",
 
     SECTION( "BURST mode uses its own firing_requirements, not DEFAULT" ) {
         item gun = make_multimag_consume_gun();
-        const int got = gun.consume_shots( gun_mode_BURST, 1, here, pos, nullptr );
+        const int got = ccb::domains::items::consume_shots( gun,  gun_mode_BURST, 1, here, pos, nullptr );
         // BURST entries: ammo qty=3, power qty=15.
         CHECK( got == 1 );
-        CHECK( gun.ammo_remaining_in_pocket( "ammo" ) == 12 );
-        CHECK( gun.ammo_remaining_in_pocket( "power" ) == 85 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "ammo" ) == 12 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "power" ) == 85 );
     }
 }
 
@@ -2011,13 +2019,13 @@ TEST_CASE( "format_consumption_requirements_legacy_item",
            "[multimag][consume]" )
 {
     item gun = make_loaded_glock();
-    REQUIRE_FALSE( gun.uses_firing_requirements() );
-    const std::string s_one = gun.format_consumption_requirements(
+    REQUIRE_FALSE( ccb::domains::items::uses_firing_requirements( gun ) );
+    const std::string s_one = ccb::domains::items::format_consumption_requirements( gun, 
                                   /*method=*/"", gun_mode_DEFAULT, /*uses=*/1 );
     // glock_19 ammo_required = 1, no energy_drain.
     CHECK( s_one.find( '1' ) != std::string::npos );
 
-    const std::string s_three = gun.format_consumption_requirements(
+    const std::string s_three = ccb::domains::items::format_consumption_requirements( gun, 
                                     /*method=*/"", gun_mode_DEFAULT, /*uses=*/3 );
     CHECK( s_three.find( '3' ) != std::string::npos );
 }
@@ -2030,7 +2038,7 @@ TEST_CASE( "Character_use_charges_drains_multimag_tool_via_consume_tool_uses",
     item tool = make_multimag_consume_tool( 12, 30 );
     item_location loc = chr.i_add( tool );
     REQUIRE( loc );
-    REQUIRE( loc->uses_firing_requirements() );
+    REQUIRE( ccb::domains::items::uses_firing_requirements( *(loc) ) );
 
     int qty = 1; // factor=1, well_a qty=2, well_b qty=1, 1 use -> 2 + 1 drain
     std::list<item> used;
@@ -2038,8 +2046,8 @@ TEST_CASE( "Character_use_charges_drains_multimag_tool_via_consume_tool_uses",
                       tripoint_bub_ms::zero,
                       return_true<item>, &chr, /*in_tools=*/false );
     CHECK( qty == 0 );
-    CHECK( loc->ammo_remaining_in_pocket( "well_a" ) == 10 );
-    CHECK( loc->ammo_remaining_in_pocket( "well_b" ) == 29 );
+    CHECK( ccb::domains::items::ammo_remaining_in_pocket( *(loc),  "well_a" ) == 10 );
+    CHECK( ccb::domains::items::ammo_remaining_in_pocket( *(loc),  "well_b" ) == 29 );
 }
 
 TEST_CASE( "charges_of_for_multimag_tool_reports_local_uses",
@@ -2060,16 +2068,16 @@ TEST_CASE( "charges_of_for_multimag_tool_reports_local_uses",
 
     SECTION( "routes external UPS pool when item has USE_UPS + battery pocket" ) {
         // UPS=100 covers 5 uses at per_use=5; oxygen/rod cap at 5.
-        chr.worn.wear_item( chr, item( itype_backpack ), false, false );
+        chr.inventory_state().worn.wear_item( chr, item( itype_backpack ), false, false );
         item_location welder = chr.i_add( make_multimag_welder( 0, 10, 5 ) );
         REQUIRE( welder );
 
         item ups( itype_UPS_ON );
-        item ups_mag( ups.magazine_default() );
+        item ups_mag( ccb::domains::items::magazine_default( ups ) );
         ups_mag.ammo_set( ups_mag.ammo_default(), 100 );
         REQUIRE( ups.put_in( ups_mag, pocket_type::MAGAZINE_WELL ).success() );
         chr.i_add( ups );
-        REQUIRE( units::to_kilojoule( chr.available_ups() ) == 100 );
+        REQUIRE( units::to_kilojoule( ccb::domains::character::available_ups( chr ) ) == 100 );
 
         const int reported = chr.charges_of( itype_test_multimag_vehicle_welder );
         CHECK( reported == 5 );
@@ -2080,13 +2088,13 @@ TEST_CASE( "charges_of_for_multimag_tool_reports_local_uses",
         // (crafting_inventory) sees it. apply_external_pools_multimag must
         // query main, not the character, so a multimag tool reaches it.
         clear_map();
-        chr.worn.wear_item( chr, item( itype_backpack ), false, false );
+        chr.inventory_state().worn.wear_item( chr, item( itype_backpack ), false, false );
         item_location welder = chr.i_add( make_multimag_welder( 0, 10, 5 ) );
         REQUIRE( welder );
-        REQUIRE( units::to_kilojoule( chr.available_ups() ) == 0 );
+        REQUIRE( units::to_kilojoule( ccb::domains::character::available_ups( chr ) ) == 0 );
 
         item ups( itype_UPS_ON );
-        item ups_mag( ups.magazine_default() );
+        item ups_mag( ccb::domains::items::magazine_default( ups ) );
         ups_mag.ammo_set( ups_mag.ammo_default(), 100 );
         REQUIRE( ups.put_in( ups_mag, pocket_type::MAGAZINE_WELL ).success() );
         get_map().add_item_or_charges( chr.pos_bub(), ups );
@@ -2098,16 +2106,16 @@ TEST_CASE( "charges_of_for_multimag_tool_reports_local_uses",
 
     SECTION( "inventory dedup: two multimag USE_UPS welders share one UPS" ) {
         // Without dedup both tools claim UPS=10 (3+3=6); shared gives 3+1=4.
-        chr.worn.wear_item( chr, item( itype_backpack ), false, false );
+        chr.inventory_state().worn.wear_item( chr, item( itype_backpack ), false, false );
         REQUIRE( chr.i_add( make_multimag_welder( 5, 6, 3 ) ) );
         REQUIRE( chr.i_add( make_multimag_welder( 5, 6, 3 ) ) );
 
         item ups( itype_UPS_ON );
-        item ups_mag( ups.magazine_default() );
+        item ups_mag( ccb::domains::items::magazine_default( ups ) );
         ups_mag.ammo_set( ups_mag.ammo_default(), 10 );
         REQUIRE( ups.put_in( ups_mag, pocket_type::MAGAZINE_WELL ).success() );
         chr.i_add( ups );
-        REQUIRE( units::to_kilojoule( chr.available_ups() ) == 10 );
+        REQUIRE( units::to_kilojoule( ccb::domains::character::available_ups( chr ) ) == 10 );
 
         const int reported = chr.charges_of( itype_test_multimag_vehicle_welder );
         CHECK( reported == 4 );
@@ -2121,11 +2129,11 @@ TEST_CASE( "item_action_comparator_ranks_legacy_below_multimag_by_cost",
     item multimag = make_multimag_consume_gun();
     // glock_19: ammo_to_fire=1 -> expected_cost_per_use=1.
     // multimag DEFAULT: ammo qty=1 + power qty=5 -> sum=6.
-    CHECK( legacy.expected_cost_per_use() < multimag.expected_cost_per_use() );
+    CHECK( ccb::domains::items::expected_cost_per_use( legacy ) < ccb::domains::items::expected_cost_per_use( multimag ) );
 
     // Multimag tool reports needs_charges_to_use, so the action-menu
     // free-to-use shortcut never auto-marks it.
-    CHECK( multimag.needs_charges_to_use() );
+    CHECK( ccb::domains::items::needs_charges_to_use( multimag ) );
 }
 
 TEST_CASE( "raw_ammo_tool_drains_paper_count_via_ammo_consume",
@@ -2142,7 +2150,7 @@ TEST_CASE( "raw_ammo_tool_drains_paper_count_via_ammo_consume",
     REQUIRE( binder.put_in( paper_pile, pocket_type::MAGAZINE ).success() );
     REQUIRE( binder.ammo_remaining() == 50 );
 
-    const int consumed = binder.ammo_consume( 7, pos, nullptr );
+    const int consumed = ccb::domains::items::ammo_consume( binder,  7, get_map(), pos, nullptr );
     CHECK( consumed == 7 );
     CHECK( binder.ammo_remaining() == 43 );
 }
@@ -2161,7 +2169,7 @@ TEST_CASE( "ammo_consume_on_item_without_charges_per_use_drains_raw_count",
     item legacy( itype_glock_19 );
     REQUIRE( legacy.put_in( bb_mag, pocket_type::MAGAZINE_WELL ).success() );
 
-    const int consumed = legacy.ammo_consume( 4, pos, nullptr );
+    const int consumed = ccb::domains::items::ammo_consume( legacy,  4, get_map(), pos, nullptr );
     CHECK( consumed == 4 );
     CHECK( legacy.ammo_remaining() == 11 );
 }
@@ -2176,11 +2184,11 @@ TEST_CASE( "multimag_fire_skips_incompatible_ammo_gate", "[multimag][fire]" )
     clear_map();
     avatar &dummy = get_avatar();
     dummy.set_body();
-    dummy.clear_worn();
+    ccb::domains::character::clear_worn( dummy );
     dummy.remove_weapon();
 
     item gun( itype_test_multimag_gun_integral_ammo );
-    REQUIRE( gun.uses_firing_requirements() );
+    REQUIRE( ccb::domains::items::uses_firing_requirements( gun ) );
     REQUIRE( gun.put_in( item( itype_9mm, calendar::turn, 1 ),
                          pocket_type::MAGAZINE ).success() );
     item battery( itype_heavy_battery_cell );
@@ -2204,7 +2212,7 @@ TEST_CASE( "multimag_fire_skips_incompatible_ammo_gate", "[multimag][fire]" )
 TEST_CASE( "display_name_integral_magazine_per_pocket_segments", "[multimag][display]" )
 {
     item gun( itype_test_multimag_gun_integral_ammo );
-    REQUIRE( gun.uses_firing_requirements() );
+    REQUIRE( ccb::domains::items::uses_firing_requirements( gun ) );
 
     SECTION( "slug only" ) {
         REQUIRE( gun.put_in( item( itype_9mm, calendar::turn, 1 ),
@@ -2251,27 +2259,27 @@ TEST_CASE( "multimag_loaded_ammo_does_not_borrow_sibling_pocket",
            "[multimag][ammo_data]" )
 {
     item gun( itype_test_multimag_gun_integral_ammo );
-    REQUIRE( gun.uses_firing_requirements() );
+    REQUIRE( ccb::domains::items::uses_firing_requirements( gun ) );
 
     item battery( itype_heavy_battery_cell );
     battery.ammo_set( itype_battery, 100 );
     REQUIRE( gun.put_in( battery, pocket_type::MAGAZINE_WELL ).success() );
 
-    CHECK_FALSE( gun.has_ammo() );
-    CHECK_FALSE( gun.has_ammo_data() );
-    CHECK( gun.ammo_data() == nullptr );
-    CHECK( gun.loaded_ammo().is_null() );
+    CHECK_FALSE( ccb::domains::items::has_ammo( gun ) );
+    CHECK_FALSE( ccb::domains::items::has_ammo_data( gun ) );
+    CHECK( ccb::domains::items::ammo_data( gun ) == nullptr );
+    CHECK( ccb::domains::items::loaded_ammo( gun ).is_null() );
     CHECK( gun.ammo_current() == itype_id::NULL_ID() );
 
     // After loading the slug pocket, identity is anchored to the projectile
     // and loaded_ammo() must resolve to the slug, not null.
     REQUIRE( gun.put_in( item( itype_9mm, calendar::turn, 1 ),
                          pocket_type::MAGAZINE ).success() );
-    CHECK( gun.has_ammo() );
-    CHECK( gun.has_ammo_data() );
-    REQUIRE( gun.ammo_data() != nullptr );
+    CHECK( ccb::domains::items::has_ammo( gun ) );
+    CHECK( ccb::domains::items::has_ammo_data( gun ) );
+    REQUIRE( ccb::domains::items::ammo_data( gun ) != nullptr );
     CHECK( gun.ammo_current() == itype_9mm );
-    const item &loaded = gun.loaded_ammo();
+    const item &loaded = ccb::domains::items::loaded_ammo( gun );
     CHECK_FALSE( loaded.is_null() );
     CHECK( loaded.typeId() == itype_9mm );
 }
@@ -2281,26 +2289,26 @@ TEST_CASE( "multimag_loaded_ammo_does_not_borrow_sibling_pocket",
 TEST_CASE( "multimag_integral_pocket_skips_casings", "[multimag][ammo_data]" )
 {
     item gun( itype_test_multimag_gun_integral_ammo );
-    REQUIRE( gun.uses_firing_requirements() );
+    REQUIRE( ccb::domains::items::uses_firing_requirements( gun ) );
 
     item battery( itype_heavy_battery_cell );
     battery.ammo_set( itype_battery, 100 );
     REQUIRE( gun.put_in( battery, pocket_type::MAGAZINE_WELL ).success() );
 
     // Casing alone in the projectile pocket: not loaded ammo.
-    gun.force_insert_item( item( itype_9mm_casing, calendar::turn,
+    ccb::domains::items::force_insert_item( gun,  item( itype_9mm_casing, calendar::turn,
                                  1 ).set_flag( json_flag_CASING ),
                            pocket_type::MAGAZINE );
-    CHECK_FALSE( gun.has_ammo() );
-    CHECK_FALSE( gun.has_ammo_data() );
-    CHECK( gun.ammo_data() == nullptr );
+    CHECK_FALSE( ccb::domains::items::has_ammo( gun ) );
+    CHECK_FALSE( ccb::domains::items::has_ammo_data( gun ) );
+    CHECK( ccb::domains::items::ammo_data( gun ) == nullptr );
     CHECK( gun.ammo_remaining() == 100 );
 
     // Live slug alongside the casing: identity resolves to slug, count is 1.
     REQUIRE( gun.put_in( item( itype_9mm, calendar::turn, 1 ),
                          pocket_type::MAGAZINE ).success() );
-    CHECK( gun.has_ammo() );
-    CHECK( gun.has_ammo_data() );
+    CHECK( ccb::domains::items::has_ammo( gun ) );
+    CHECK( ccb::domains::items::has_ammo_data( gun ) );
     CHECK( gun.ammo_remaining() == 101 );
 }
 
@@ -2309,19 +2317,19 @@ TEST_CASE( "multimag_integral_pocket_skips_casings", "[multimag][ammo_data]" )
 TEST_CASE( "multimag_ammo_capacity_resolves_per_pocket", "[multimag][capacity]" )
 {
     item gun( itype_test_multimag_gun_integral_ammo );
-    REQUIRE( gun.uses_firing_requirements() );
+    REQUIRE( ccb::domains::items::uses_firing_requirements( gun ) );
 
     // Empty: still reports projectile pocket capacity for 9mm.
-    CHECK( gun.ammo_capacity( ammo_9mm ) == 1 );
+    CHECK( ccb::domains::items::ammo_capacity( gun,  ammo_9mm ) == 1 );
 
     item battery( itype_heavy_battery_cell );
     battery.ammo_set( itype_battery, 100 );
     REQUIRE( gun.put_in( battery, pocket_type::MAGAZINE_WELL ).success() );
 
     // Battery loaded, slug pocket empty: slug capacity still from integral pocket.
-    CHECK( gun.ammo_capacity( ammo_9mm ) == 1 );
-    CHECK( gun.ammo_capacity( ammo_battery ) ==
-           battery.ammo_capacity( ammo_battery ) );
+    CHECK( ccb::domains::items::ammo_capacity( gun,  ammo_9mm ) == 1 );
+    CHECK( ccb::domains::items::ammo_capacity( gun,  ammo_battery ) ==
+           ccb::domains::items::ammo_capacity( battery,  ammo_battery ) );
 }
 
 // Firing a multimag gun with only the power source loaded must abort cleanly
@@ -2332,7 +2340,7 @@ TEST_CASE( "multimag_fire_without_projectile_does_not_crash", "[multimag][fire]"
     clear_map();
     avatar &dummy = get_avatar();
     dummy.set_body();
-    dummy.clear_worn();
+    ccb::domains::character::clear_worn( dummy );
     dummy.remove_weapon();
     dummy.setpos( get_map(), tripoint_bub_ms( point_bub_ms::zero, 0 ) );
 
@@ -2405,7 +2413,7 @@ TEST_CASE( "multimag_item_reload_into_integral_magazine_pocket", "[multimag][rel
 
     int slug_pocket_index = -1;
     int idx = 0;
-    for( const item_pocket *p : held_gun.get_pockets( []( const item_pocket & ) {
+    for( const item_pocket *p : ccb::domains::items::get_pockets( held_gun,  []( const item_pocket & ) {
     return true;
 } ) ) {
         if( p->is_type( pocket_type::MAGAZINE ) ) {
@@ -2416,13 +2424,13 @@ TEST_CASE( "multimag_item_reload_into_integral_magazine_pocket", "[multimag][rel
     }
     REQUIRE( slug_pocket_index >= 0 );
 
-    const bool reloaded = held_gun.reload( dummy, slug_loc, 1, slug_pocket_index );
+    const bool reloaded = ccb::domains::items::reload( held_gun,  dummy, slug_loc, 1, slug_pocket_index );
     CHECK( reloaded );
 
     // Slug pocket loaded.
     int slug_count = 0;
     int battery_count = 0;
-    for( const item_pocket *p : held_gun.get_pockets( []( const item_pocket & ) {
+    for( const item_pocket *p : ccb::domains::items::get_pockets( held_gun,  []( const item_pocket & ) {
     return true;
 } ) ) {
         if( p->is_type( pocket_type::MAGAZINE ) ) {

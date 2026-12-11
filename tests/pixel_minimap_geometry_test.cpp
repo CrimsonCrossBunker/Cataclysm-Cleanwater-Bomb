@@ -3,12 +3,12 @@
 #include <algorithm>
 
 #include "cata_catch.h"
-#include "pixel_minimap_geometry.h"
-#include "sdl_quad_batch.h"
-#include "point.h"
-#include "sdl_renderer_recovery.h"
-#include "sdl_wrappers.h"
-#include "sdltiles.h"
+#include "legacy_frontends/sdl/pixel_minimap_geometry.h"
+#include "legacy_frontends/sdl/sdl_quad_batch.h"
+#include "domains/map/point.h"
+#include "legacy_frontends/sdl/sdl_renderer_recovery.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
+#include "legacy_frontends/sdl/sdltiles.h"
 
 TEST_CASE( "render_read_pixels_honors_requested_format", "[tiles][pixel_minimap]" )
 {

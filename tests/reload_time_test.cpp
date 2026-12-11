@@ -1,20 +1,24 @@
-#include <game.h>
+#include "legacy_frontends/game.h"
 #include <memory>
 #include <string>
 
-#include "activity_actor_definitions.h"
+#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character_attire.h"
-#include "coordinates.h"
+#include "domains/character/character_attire.h"
+#include "domains/systems/coordinates.h"
 #include "item.h"
-#include "item_location.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/items/item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const itype_id itype_ammo_pouch( "ammo_pouch" );
 static const itype_id itype_arrow_wood( "arrow_wood" );
@@ -44,7 +48,7 @@ static void check_reload_time( const itype_id &weapon, const itype_id &ammo,
     if( container.is_null() ) {
         get_map().add_item( test_origin, item( ammo ) );
     } else {
-        shooter.worn.wear_item( shooter, item( container ), false, false );
+        shooter.inventory_state().worn.wear_item( shooter, item( container ), false, false );
         shooter.i_add( item( ammo, calendar::turn_zero, 1 ) );
     }
 
@@ -52,17 +56,17 @@ static void check_reload_time( const itype_id &weapon, const itype_id &ammo,
     // Spooky action at a distance to tell load_RAS_weapon where to find the ammo.
     item::reload_option opt = shooter.select_ammo( shooter.used_weapon(), false );
     REQUIRE( opt.ammo );
-    shooter.ammo_location = opt.ammo;
+    shooter.inventory_state().ammo_location = opt.ammo;
 
     CAPTURE( opt.moves() );
     CAPTURE( opt.ammo.obtain_cost( shooter, 1 ) );
-    CAPTURE( shooter.item_reload_cost( *shooter.used_weapon(), *opt.ammo, 1 ) );
-    CAPTURE( shooter.used_weapon()->get_reload_time() );
-    CAPTURE( shooter.item_handling_cost( *shooter.used_weapon(), true, 0 ) );
-    CAPTURE( shooter.used_weapon()->get_reload_time() );
+    CAPTURE( ccb::domains::character::item_reload_cost( shooter,  *shooter.used_weapon(), *opt.ammo, 1 ) );
+    CAPTURE( ccb::domains::items::get_reload_time( *(shooter.used_weapon()) ) );
+    CAPTURE( ccb::domains::character::item_handling_cost( shooter,  *shooter.used_weapon(), true, 0 ) );
+    CAPTURE( ccb::domains::items::get_reload_time( *(shooter.used_weapon()) ) );
     aim_activity_actor act = aim_activity_actor::use_wielded();
     int moves_before = shooter.get_moves();
-    REQUIRE( shooter.fire_gun( here, spot, 1, *shooter.used_weapon(), shooter.ammo_location ) );
+    REQUIRE( shooter.fire_gun( here, spot, 1, *shooter.used_weapon(), shooter.inventory_state().ammo_location ) );
     int moves_after = shooter.get_moves();
     int spent_moves = moves_before - moves_after;
     int expected_upper = expected_moves * 1.05;

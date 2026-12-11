@@ -1,12 +1,15 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include "lua_platform_test_support.h"
-#include "cata_path.h"
-#include "lua_platform_runtime_internal.h"
-#include "messages.h"
-#include "path_info.h"
-#include "worldfactory.h"
-#include <cata_scope_helpers.h>
-#include <lua_platform_runtime.h>
+#include "domains/systems/cata_path.h"
+#include "game.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/path_info.h"
+#include "sim/world/world_runtime.h"
+#include "domains/game/worldfactory.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -17,7 +20,7 @@
 #include <utility>
 #include <vector>
 #include "cata_catch.h"
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 
 TEST_CASE( "lua_platform_bad_saved_task_error_identifies_its_record",
            "[lua][platform][runtime][persistence]" )
@@ -28,7 +31,7 @@ TEST_CASE( "lua_platform_bad_saved_task_error_identifies_its_record",
     REQUIRE( world_generator != nullptr );
     const platform_lua_test_directory temporary;
     const std::string old_savedir = PATH_INFO::savedir();
-    WORLD *old_world = world_generator->active_world;
+    WORLD *old_world = world_generator->current_world;
     WORLD isolated_world( "saved_task_diagnostic" );
     sol::state lua;
     sol::table ccb = lua.create_table();
@@ -36,12 +39,14 @@ TEST_CASE( "lua_platform_bad_saved_task_error_identifies_its_record",
         platform::make_runtime( "broken-owner", 1904, lua );
     const on_out_of_scope cleanup( [&]() {
         platform::clear_active_runtimes();
-        world_generator->active_world = old_world;
+        world_generator->current_world = old_world;
+        g->runtime().set_current_world( old_world );
         PATH_INFO::set_savedir( old_savedir );
         Messages::clear_messages();
     } );
     PATH_INFO::set_savedir( temporary.root.string() + "/" );
-    world_generator->active_world = &isolated_world;
+    world_generator->current_world = &isolated_world;
+    g->runtime().set_current_world( &isolated_world );
     const std::filesystem::path directory = isolated_world.folder_path().get_unrelative_path();
     REQUIRE( std::filesystem::create_directory( directory ) );
     const std::filesystem::path state_path = directory /

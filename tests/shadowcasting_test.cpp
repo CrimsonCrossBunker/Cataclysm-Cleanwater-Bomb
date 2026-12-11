@@ -10,17 +10,19 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "cuboid_rectangle.h"
-#include "level_cache.h"
-#include "lightmap.h"
-#include "line.h" // For rl_dist.
-#include "map.h"
-#include "map_scale_constants.h"
-#include "mdarray.h"
-#include "point.h"
-#include "rng.h"
-#include "shadowcasting.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/cuboid_rectangle.h"
+#include "domains/map/level_cache.h"
+#include "domains/map/lightmap.h"
+#include "domains/map/line.h" // For rl_dist.
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/systems/mdarray.h"
+#include "domains/map/point.h"
+#include "domains/systems/rng.h"
+#include "domains/map/shadowcasting.h"
+#include "domains/map/map_vision_ops.h"
 
 // Constants setting the ratio of set to unset tiles.
 static constexpr unsigned int NUMERATOR = 1;
@@ -582,7 +584,7 @@ static void run_spot_check( const grid_overlay &test_case, const grid_overlay &e
     if( fov_3d ) {
         cast_zlight<float, sight_calc, sight_check, accumulate_transparency>( seen_squares,
                 transparency_cache, floor_cache, ORIGIN - tripoint_rel_ms( 0, 0, OVERMAP_DEPTH ), 0, 1.0 );
-        get_map().seen_cache_process_ledges( seen_squares, floor_cache, ORIGIN - tripoint_rel_ms( 0, 0,
+        ccb::domains::maps::seen_cache_process_ledges( get_map(),  seen_squares, floor_cache, ORIGIN - tripoint_rel_ms( 0, 0,
                                              OVERMAP_DEPTH ) );
     } else {
         castLightAll<float, float, sight_calc, sight_check, update_light, accumulate_transparency>(

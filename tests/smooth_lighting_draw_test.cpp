@@ -10,33 +10,37 @@
 #include <utility>
 #include <vector>
 
-#include "atlas_bake_plan.h"
+#include "legacy_frontends/sdl/atlas_bake_plan.h"
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "cata_shader.h"
-#include "cata_tiles.h"
-#include "coordinates.h"
-#include "creature.h"
-#include "cursesdef.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "legacy_frontends/sdl/cata_shader.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature.h"
+#include "legacy_frontends/curses/cursesdef.h"
+#include "domains/character/player_session_state.h"
 #include "game.h"
-#include "level_cache.h"
-#include "lightmap.h"
-#include "map.h"
+#include "domains/map/level_cache.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/lightmap.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_vision_ops.h"
 #include "map_helpers_tests.h"
 #include "options_helpers.h"
-#include "output.h"
-#include "path_info.h"
+#include "legacy_frontends/output.h"
+#include "domains/systems/path_info.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "rng.h"
-#include "sdl_renderer_recovery.h"
-#include "sdl_wrappers.h"
-#include "sdltiles.h"
-#include "smooth_lighting.h"
-#include "type_id.h"
-#include "weighted_list.h"
+#include "domains/map/point.h"
+#include "domains/systems/rng.h"
+#include "legacy_frontends/sdl/sdl_renderer_recovery.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
+#include "legacy_frontends/sdl/sdltiles.h"
+#include "legacy_frontends/sdl/smooth_lighting.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/weighted_list.h"
 
 static const efftype_id effect_boomered( "boomered" );
 
@@ -96,6 +100,7 @@ struct policy_fixture {
         if( !available_ ) {
             return;
         }
+        clear_map_without_vision();
         clear_avatar();
         g->place_player( player_pos );
         build_test_map( ter_t_grass.id() );
@@ -118,7 +123,7 @@ struct policy_fixture {
     static void refresh_caches() {
         map &here = get_map();
         here.invalidate_map_cache( 0 );
-        here.build_map_cache( 0 );
+        ccb::domains::maps::build_map_cache( here, 0 );
         here.invalidate_visibility_cache();
         here.update_visibility_cache( 0 );
     }
@@ -222,7 +227,7 @@ TEST_CASE( "map_sprites_take_scene_light_and_overlays_fixed_light", "[smooth_lig
     }
     WHEN( "night on unexplored ground hides the tiles round the avatar" ) {
         // no memory and out of sight, so the tile draws the hidden vision effect
-        get_avatar().clear_map_memory();
+        ccb::domains::character::clear_map_memory( get_avatar() );
         calendar::turn = calendar::turn_zero;
         g->reset_light_level();
         policy_fixture::refresh_caches();

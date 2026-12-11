@@ -1,29 +1,33 @@
 #include <cstddef>
 #include <sstream>
 #include <string>
-#include <vector>
 
-#include "cata_imgui.h" // Select TUI before the UI-test guards.
+#include "legacy_frontends/imgui/cata_imgui.h" // Select TUI before the UI-test guards.
 
 #if defined(TILES)
-    #include "cursesdef.h"
-    #include "cursesport.h"
+    #include "legacy_frontends/curses/cursesdef.h"
+    #include "legacy_frontends/curses/cursesport.h"
+    #include "legacy_frontends/menus/vehicle_ui.h"
 #endif
 
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "enums.h"
-#include "flexbuffer_json.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "item.h"
-#include "json.h"
-#include "json_loader.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
-#include "units.h"
-#include "vehicle.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const itype_id itype_battery( "battery" );
 static const itype_id itype_charcoal( "charcoal" );
@@ -46,10 +50,10 @@ TEST_CASE( "solid_fuel_bunker_uses_actual_fuel_volume", "[vehicle][fuel]" )
     vehicle_part bunker( vpart_fuel_bunker, item( itype_fuel_bunker ) );
     const int charges = bunker.ammo_set( fuel );
     REQUIRE( charges > 0 );
-    CHECK( bunker.get_base().legacy_front().volume() == 50_liter );
+    CHECK( ccb::domains::items::legacy_front( bunker.get_base() ).volume() == 50_liter );
     if( fuel == itype_charcoal ) {
         CHECK( charges == 10000 );
-        CHECK( bunker.get_base().legacy_front().weight() == 10400_gram );
+        CHECK( ccb::domains::items::legacy_front( bunker.get_base() ).weight() == 10400_gram );
     }
 }
 
@@ -66,8 +70,10 @@ TEST_CASE( "solid_fuel_bunker_part_details_show_actual_volume", "[vehicle][fuel]
     vehicle *veh = here.add_vehicle( vehicle_prototype_none, tripoint_bub_ms( 60, 60, 0 ),
                                      0_degrees, 0, veh_spawn_status::UNDAMAGED );
     REQUIRE( veh != nullptr );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_frame ) >= 0 );
-    const int bunker = veh->install_part( here, point_rel_ms::zero, vpart_fuel_bunker );
+    REQUIRE( ccb::domains::vehicles::topology::install_part(
+                 *veh, here, point_rel_ms::zero, vpart_frame ) >= 0 );
+    const int bunker = ccb::domains::vehicles::topology::install_part(
+                           *veh, here, point_rel_ms::zero, vpart_fuel_bunker );
     REQUIRE( bunker >= 0 );
     const int full = veh->part( bunker ).ammo_set( fuel );
     REQUIRE( full > 0 );
@@ -77,7 +83,7 @@ TEST_CASE( "solid_fuel_bunker_part_details_show_actual_volume", "[vehicle][fuel]
 
     const catacurses::window win = catacurses::newwin( 4, 80, point::zero );
     REQUIRE( static_cast<bool>( win ) );
-    veh->print_part_list( win, 0, 4, 80, bunker, -1, true );
+    vehicle_ui::print_part_list( *veh, win, 0, 4, 80, bunker, -1, true );
     const cata_cursesport::WINDOW *buffer = win.get<cata_cursesport::WINDOW>();
     std::string rendered;
     for( const cata_cursesport::curseline &line : buffer->line ) {
@@ -102,14 +108,14 @@ TEST_CASE( "steam_engines_do_not_collect_unserved_fuel_demand", "[vehicle][fuel]
     vehicle *veh = here.add_vehicle( vehicle_prototype_none, tripoint_bub_ms( 60, 60, 0 ),
                                      0_degrees, 0, veh_spawn_status::UNDAMAGED );
     REQUIRE( veh != nullptr );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_frame ) >= 0 );
-    const int battery = veh->install_part( here, point_rel_ms::zero, vpart_small_storage_battery );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_frame ) >= 0 );
+    const int battery = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_small_storage_battery );
     REQUIRE( battery >= 0 );
     REQUIRE( veh->part( battery ).ammo_set( itype_battery, 1000 ) > 0 );
-    int engine = veh->install_part( here, point_rel_ms::zero, engine_type );
+    int engine = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, engine_type );
     REQUIRE( engine >= 0 );
-    REQUIRE( veh->install_part( here, point_rel_ms( 1, 0 ), vpart_frame ) >= 0 );
-    int bunker = veh->install_part( here, point_rel_ms( 1, 0 ), vpart_fuel_bunker );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms( 1, 0 ), vpart_frame ) >= 0 );
+    int bunker = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms( 1, 0 ), vpart_fuel_bunker );
     REQUIRE( bunker >= 0 );
     veh->part( engine ).enabled = true;
     veh->part( engine ).fuel_set( itype_charcoal );
@@ -121,7 +127,7 @@ TEST_CASE( "steam_engines_do_not_collect_unserved_fuel_demand", "[vehicle][fuel]
     SECTION( "unserved demand after an exhausted fuel store" ) {
         veh->part( bunker ).ammo_set( itype_charcoal, 1 );
         for( int turn = 0; turn < 100; ++turn ) {
-            veh->consume_fuel( here, 1000, false );
+            ccb::domains::vehicles::fuel::consume_fuel( *(veh),  here, 1000, false );
         }
         REQUIRE( veh->fuel_left( here, itype_charcoal ) == 0 );
     }
@@ -157,7 +163,7 @@ TEST_CASE( "steam_engines_do_not_collect_unserved_fuel_demand", "[vehicle][fuel]
              veh->part( engine ).damage_percent(), veh->part( engine ).fuel_current(),
              veh->fuel_left( here, itype_charcoal ) );
     REQUIRE( veh->start_engine( here, veh->part( engine ) ) );
-    veh->consume_fuel( here, 1000, false );
+    ccb::domains::vehicles::fuel::consume_fuel( *(veh),  here, 1000, false );
     const int consumed = full - veh->fuel_left( here, itype_charcoal );
     CHECK( consumed > 0 );
     // A one-second full-load burn costs fewer than 11 charcoal charges for

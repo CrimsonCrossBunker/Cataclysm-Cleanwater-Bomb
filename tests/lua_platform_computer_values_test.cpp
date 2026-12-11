@@ -1,8 +1,9 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include <cstddef>
 
-#include <character.h>
+#include "domains/character/character.h"
 #include <functional>
 #include <memory>
 #include <optional>
@@ -12,16 +13,16 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "character_id.h"
-#include "computer.h"
-#include "coordinates.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_runtime_internal.h"
-#include "lua_platform_sol.h"
-#include "math_parser_diag_value.h"
-#include "npc.h"
-#include "point.h"
+#include "domains/character/character_id.h"
+#include "domains/computer/computer.h"
+#include "domains/systems/coordinates.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/npc/npc.h"
+#include "domains/map/point.h"
 
 namespace
 {
@@ -212,10 +213,10 @@ TEST_CASE( "lua_platform_computer_character_handles_preserve_native_subtype_and_
            "[lua][platform][semantic][computer][handles]" )
 {
     computer_value_fixture fixture;
-    fixture.player.setID( character_id( 4901 ), true );
+    ccb::domains::character::setID( fixture.player,  character_id( 4901 ), true );
     npc partner;
     partner.normalize();
-    partner.setID( character_id( 4902 ), true );
+    ccb::domains::character::setID( partner,  character_id( 4902 ), true );
     fixture.register_handler( R"(
         saved_context = context
         saved_character = context.character
@@ -232,10 +233,10 @@ TEST_CASE( "lua_platform_computer_character_handles_preserve_native_subtype_and_
         std::optional<platform::game_handle_error> error;
         const platform::game_handle_runtime runtime = fixture.owner->handle_runtime();
         const std::size_t world_generation = platform::runtime_world_generation();
-        if( actor.is_avatar() ) {
+        if( &actor == &fixture.player ) {
             CHECK( handle.subtype_name() == "avatar" );
             CHECK( platform::resolve_exact_avatar(
-                       handle, runtime, world_generation, error ) == actor.as_avatar() );
+                       handle, runtime, world_generation, error ) == &fixture.player );
             CHECK_FALSE( error );
             CHECK( platform::resolve_exact_npc(
                        handle, runtime, world_generation, error ) == nullptr );

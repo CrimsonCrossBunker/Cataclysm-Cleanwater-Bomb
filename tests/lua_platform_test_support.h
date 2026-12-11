@@ -1,38 +1,38 @@
 #pragma once
-#include <build_reqs.h>
-#include <character_id.h>
-#include <debug.h>
-#include <dialogue.h>
-#include <dialogue_chatbin.h>
-#include <enums.h>
-#include <item_location.h>
-#include <item_uid.h>
+#include "domains/crafting/build_reqs.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_chatbin.h"
+#include "domains/systems/enums.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_uid.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 extern "C" {
 #include <lua.h>
 }
 #endif
-#include <map_iterator.h>
-#include <memory_fast.h>
-#include <monster_uid.h>
-#include <npc_opinion.h>
-#include <overmap.h>
-#include <overmap_ui.h>
-#include <pimpl.h>
-#include <player_activity.h>
+#include "domains/map/map_iterator.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/creatures/monster_uid.h"
+#include "domains/npc/npc_opinion.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/worldgen/overmap_ui.h"
+#include "domains/character/pimpl.h"
+#include "activities/player_activity.h"
 #include <plf/list.h>
-#include <pocket_type.h>
-#include <point.h>
-#include <recipe.h>
-#include <ret_val.h>
-#include <stomach.h>
-#include <type_id.h>
-#include <units.h>
-#include <vehicle_uid.h>
-#include <visitable.h>
-#include <vpart_position.h>
-#include <weather.h>
-#include <weather_gen.h>
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/crafting/recipe.h"
+#include "domains/systems/ret_val.h"
+#include "domains/character/stomach.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/vehicle_uid.h"
+#include "domains/items/visitable.h"
+#include "domains/vehicles/vpart_position.h"
+#include "domains/worldgen/weather.h"
+#include "domains/worldgen/weather_gen.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -51,78 +51,82 @@ extern "C" {
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
 
-#include "activity_actor_definitions.h"
+#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
-#include "basecamp.h"
-#include "bodypart.h"
-#include "calendar.h"
+#include "domains/camp/basecamp.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character.h"
-#include "clzones.h"
-#include "coordinates.h"
-#include "creature_tracker.h"
-#include "faction.h"
-#include "field_type.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
+#include "domains/map/clzones.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/npc/faction.h"
+#include "domains/map/field_type.h"
 // IWYU pragma: no_include <flexbuffer_json.h>
-#include "flexbuffer_json.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "game.h"
-#include "inventory.h"
+#include "domains/items/inventory.h"
 #include "item.h"
-#include "item_category.h"
-#include "json.h"
-#include "json_loader.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_bindings_enums.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_camps.h"
-#include "lua_platform_content.h"
-#include "lua_platform_dialogue.h"
-#include "lua_platform_factions.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_hordes.h"
-#include "lua_platform_identity.h"
-#include "lua_platform_items.h"
-#include "lua_platform_loader.h"
-#include "lua_platform_mapgen.h"
-#include "lua_platform_missions.h"
-#include "lua_platform_npcs.h"
-#include "lua_platform_overmap.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_sol.h"
-#include "lua_platform_trade.h"
-#include "lua_platform_vehicles.h"
-#include "lua_platform_weather.h"
-#include "lua_platform_world.h"
-#include "lua_platform_world_content.h"
-#include "lua_platform_world_services.h"
-#include "lua_platform_zones.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_scale_constants.h"
-#include "mapbuffer.h"
-#include "mapgen_functions.h"
-#include "mapgendata.h"
-#include "mission.h"
-#include "monster.h"
-#include "npc.h"
-#include "npctalk.h"
-#include "npctrade.h"
-#include "overmapbuffer.h"
+#include "domains/items/item_category.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_enums.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_camps.h"
+#include "scripting/lua_platform/lua_platform_content.h"
+#include "scripting/lua_platform/lua_platform_dialogue.h"
+#include "scripting/lua_platform/lua_platform_factions.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_hooks.h"
+#include "scripting/lua_platform/lua_platform_hordes.h"
+#include "scripting/lua_platform/lua_platform_identity.h"
+#include "scripting/lua_platform/lua_platform_items.h"
+#include "scripting/lua_platform/lua_platform_loader.h"
+#include "scripting/lua_platform/lua_platform_mapgen.h"
+#include "scripting/lua_platform/lua_platform_missions.h"
+#include "scripting/lua_platform/lua_platform_npcs.h"
+#include "scripting/lua_platform/lua_platform_overmap.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_trade.h"
+#include "scripting/lua_platform/lua_platform_vehicles.h"
+#include "scripting/lua_platform/lua_platform_weather.h"
+#include "scripting/lua_platform/lua_platform_world.h"
+#include "scripting/lua_platform/lua_platform_world_content.h"
+#include "scripting/lua_platform/lua_platform_world_services.h"
+#include "scripting/lua_platform/lua_platform_zones.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/mapbuffer.h"
+#include "domains/worldgen/mapgen_functions.h"
+#include "domains/systems/mapgendata.h"
+#include "domains/missions/mission.h"
+#include "domains/creatures/monster.h"
+#include "domains/npc/npc.h"
+#include "domains/npc/npctalk.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "sim/world/world_runtime.h"
+#include "domains/npc/npctrade.h"
+#include "domains/systems/overmapbuffer.h"
 #include "player_helpers.h"
-#include "submap.h"
-#include "talker.h"
-#include "talker_monster.h"
-#include "talker_npc.h"
-#include "talker_topic.h"
-#include "veh_type.h"
-#include "vehicle.h"
+#include "domains/map/submap.h"
+#include "domains/dialogue/talker.h"
+#include "domains/dialogue/talker_monster.h"
+#include "domains/dialogue/talker_npc.h"
+#include "domains/dialogue/talker_topic.h"
+#include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace cata::lua_platform
 {
@@ -140,12 +144,30 @@ struct registrar_graph_entry {
     std::string copy_from;
 };
 
+template<typename Type, typename = void>
+struct has_legacy_dialogue_quote_trade_item : std::false_type {
+};
+
+template<typename Type>
+struct has_legacy_dialogue_quote_trade_item<Type, std::void_t<
+decltype( &Type::quote_trade_item )>> : std::true_type {
+};
+
+template<typename Type, typename = void>
+struct has_legacy_dialogue_buy_quoted_item : std::false_type {
+};
+
+template<typename Type>
+struct has_legacy_dialogue_buy_quoted_item<Type, std::void_t<
+decltype( &Type::buy_quoted_item )>> : std::true_type {
+};
+
 
 struct platform_lua_test_directory {
     // TU-local fixture setup stays with its owning test helper.
     // NOLINTNEXTLINE(cata-large-inline-function)
-    platform_lua_test_directory() {
-        const std::filesystem::path temporary_root = std::filesystem::temp_directory_path();
+    explicit platform_lua_test_directory( const std::filesystem::path &temporary_root =
+                std::filesystem::temp_directory_path() ) {
         for( std::size_t attempt = 0; attempt < 100; ++attempt ) {
             const std::filesystem::path candidate = temporary_root /
                                                     std::filesystem::u8path( "cata-lua-platform-loader-" + std::to_string( attempt ) );
@@ -281,7 +303,7 @@ struct platform_test_camp_scope {
     explicit platform_test_camp_scope( const std::string &name,
                                        const tripoint_abs_omt &position,
                                        const faction_id &owner ) : position( position ) {
-        basecamp seed( name, position );
+        basecamp seed( name, position, overmap_buffer.world() );
         seed.set_owner( owner );
         overmap_buffer.add_camp( seed );
         if( const std::optional<basecamp *> found = overmap_buffer.find_camp( position.xy() ) ) {
@@ -303,8 +325,14 @@ npc_ptr make_platform_test_npc( const character_id id, const faction_id &owner,
                                 const tripoint_abs_omt &position )
 {
     npc_ptr result = make_shared_fast<npc>();
+    if( g != nullptr ) {
+        if( g->runtime().factions() != nullptr ) {
+            g->runtime().factions()->create_if_needed();
+        }
+        result->bind_world( &g->runtime() );
+    }
     result->normalize();
-    result->setID( id, true );
+    ccb::domains::character::setID( *(result),  id, true );
     result->set_fac( owner );
     result->spawn_at_omt( position );
     return result;
@@ -321,10 +349,14 @@ struct platform_npc_dialogue_fixture {
         newer_runtime( runtime_owner, 72 ),
         active_runtime( runtime ),
         services( lua.create_table() ) {
+        runtime_owner->set_world_runtime( &g->runtime() );
+        other_runtime_owner->set_world_runtime( &g->runtime() );
+        target.bind_world( &g->runtime() );
         target.normalize();
-        target.setID( character_id( 1271 ), true );
+        ccb::domains::character::setID( target,  character_id( 1271 ), true );
+        speaker.bind_world( &g->runtime() );
         speaker.normalize();
-        speaker.setID( character_id( 1272 ), true );
+        ccb::domains::character::setID( speaker,  character_id( 1272 ), true );
         target_handle = cata::lua_platform::game_handle::from_creature(
                             target, { "npc", 1271, 0, 0, 0, {} },
                             runtime, active_world );
@@ -388,11 +420,13 @@ struct platform_registered_dialogue_call_fixture {
         const int first_character_id ) :
         runtime( runtime_identity ), active_runtime( runtime_identity ),
         active_world( world_generation ), services( lua.create_table() ) {
+        target.bind_world( &g->runtime() );
         target.normalize();
-        target.setID( character_id( first_character_id ), true );
+        ccb::domains::character::setID( target,  character_id( first_character_id ), true );
         target.set_attitude( NPCATT_KILL );
+        speaker.bind_world( &g->runtime() );
         speaker.normalize();
-        speaker.setID( character_id( first_character_id + 1 ), true );
+        ccb::domains::character::setID( speaker,  character_id( first_character_id + 1 ), true );
         target_handle = cata::lua_platform::game_handle::from_creature(
                             target, { "npc", first_character_id, 0, 0, 0, {} },
                             runtime, active_world );
@@ -529,7 +563,7 @@ struct platform_recipe_task_fixture {
                                            const tripoint_abs_omt &position,
                                            const character_id worker_id ) :
         owner( "your_followers" ),
-        camp( name, position ),
+        camp( name, position, overmap_buffer.world() ),
         worker( make_platform_test_npc( worker_id, owner, position ) ) {
         camp.set_owner( owner );
         worker->set_skill_level( skill_id( "survival" ), 10 );
@@ -547,9 +581,11 @@ struct platform_recipe_task_fixture {
         task = make_platform_recipe_work_test_task(
                    camp, owner, get_avatar().getID(), *worker, work.recipe_id,
                    work.duration_turns );
-        item component( itype_id( "stick" ), calendar::turn_zero );
+        item component( itype_id( "stick" ), calendar::turn_zero, item::default_charges_tag{},
+                        g != nullptr ? &g->runtime() : nullptr );
         escrow.push_back( make_platform_recipe_escrow_test_item( component, holder ) );
-        item tool( itype_id( "knife_combat" ), calendar::turn_zero );
+        item tool( itype_id( "knife_combat" ), calendar::turn_zero, item::default_charges_tag{},
+                   g != nullptr ? &g->runtime() : nullptr );
         escrow.push_back( make_platform_recipe_escrow_test_item( tool, holder, true ) );
     }
 
@@ -605,13 +641,15 @@ struct platform_trade_quote_fixture {
                    character_id( buyer_number ), faction_id( "your_followers" ),
                    tripoint_abs_omt{ 220, 220, 0 } ) ) {
         seller.normalize();
-        seller.setID( character_id( seller_number ), true );
-        buyer->cash = std::numeric_limits<int>::max();
+        seller.bind_world( &g->runtime() );
+        buyer->bind_world( &g->runtime() );
+        ccb::domains::character::setID( seller,  character_id( seller_number ), true );
+        buyer->identity().cash = std::numeric_limits<int>::max();
         cata::lua_platform::register_npc_handle_identity( *buyer );
 
-        item charge_stack( itype_id( "9mm" ), calendar::turn_zero );
+        item charge_stack( itype_id( "9mm" ), calendar::turn_zero, item::default_charges_tag{}, &g->runtime() );
         charge_stack.charges = 8;
-        live_item = &seller.inv->add_item(
+        live_item = &seller.inventory_state().inv->add_item(
                          std::move( charge_stack ), false, false, false );
 
         seller_handle = cata::lua_platform::game_handle::from_creature(
@@ -765,17 +803,19 @@ struct platform_trade_commit_fixture {
                    character_id( buyer_number ), faction_id( "no_faction" ),
                    tripoint_abs_omt{ 230, 230, 0 } ) ) {
         seller.normalize();
-        seller.setID( character_id( seller_number ), true );
-        buyer->cash = std::numeric_limits<int>::max();
+        seller.bind_world( &g->runtime() );
+        buyer->bind_world( &g->runtime() );
+        ccb::domains::character::setID( seller,  character_id( seller_number ), true );
+        buyer->identity().cash = std::numeric_limits<int>::max();
         cata::lua_platform::register_npc_handle_identity( *buyer );
 
-        item seller_stack( itype_id( "9mm" ), calendar::turn_zero );
+        item seller_stack( itype_id( "9mm" ), calendar::turn_zero, item::default_charges_tag{}, &g->runtime() );
         seller_stack.charges = 8;
-        live_item = &seller.inv->add_item(
+        live_item = &seller.inventory_state().inv->add_item(
                          std::move( seller_stack ), false, false, false );
 
-        item buyer_value( itype_id( "2x4" ), calendar::turn_zero );
-        buyer_item = &buyer->inv->add_item(
+        item buyer_value( itype_id( "2x4" ), calendar::turn_zero, item::default_charges_tag{}, &g->runtime() );
+        buyer_item = &buyer->inventory_state().inv->add_item(
                           std::move( buyer_value ), false, false, false );
 
         seller_handle = cata::lua_platform::game_handle::from_creature(
@@ -890,11 +930,12 @@ struct platform_trade_commit_fixture {
     }
 
     item *add_buyer_item( const itype_id &id, const int charges = -1 ) {
-        item value( id, calendar::turn_zero );
+        item value( id, calendar::turn_zero, item::default_charges_tag{},
+                    g != nullptr ? &g->runtime() : nullptr );
         if( charges > 0 && value.count_by_charges() ) {
             value.charges = charges;
         }
-        return &buyer->inv->add_item(
+        return &buyer->inventory_state().inv->add_item(
                    std::move( value ), false, false, false );
     }
 

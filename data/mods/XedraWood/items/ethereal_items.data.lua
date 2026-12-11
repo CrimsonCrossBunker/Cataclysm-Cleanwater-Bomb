@@ -1,0 +1,72 @@
+local ccb = require("ccb")
+
+ccb.content.define_item {
+    id = "item_mountain_tattoo_six",
+    name = ccb.content.plural_text("The Crown of the Mountain", "The Crown of the Mountain"),
+    description = ccb.content.text("The spirits have infused you with the resilience of the mountains."),
+    mass = "400 g",
+    volume = "400 ml",
+    price = "0 cent",
+    survival_price = "0 cent",
+    materials = { "stone" },
+    symbol = "x",
+    color = "light_gray",
+    flags = { "INTEGRATED", "ALLOWS_NATURAL_ATTACKS", "UNBREAKABLE", "PERSONAL", "WATER_FRIENDLY" },
+    armor = {
+        warmth = 1,
+        environmental_protection = 1,
+        portions = {
+            {
+                materials = { { id = "stone", coverage = 100, thickness = 1.5 } },
+                covers = { "head" },
+                coverage = 100,
+                encumbrance = 4,
+                breathability = "AVERAGE",
+            },
+            {
+                materials = { { id = "stone", coverage = 100, thickness = 2.5 } },
+                covers = { "torso", "arm_l", "arm_r", "leg_l", "leg_r", "tail" },
+                coverage = 100,
+                encumbrance = 4,
+                breathability = "AVERAGE",
+            },
+            {
+                materials = { { id = "stone", coverage = 100, thickness = 1.75 } },
+                covers = { "hand_l", "hand_r", "foot_l", "foot_r" },
+                coverage = 100,
+                encumbrance = 4,
+                breathability = "AVERAGE",
+            },
+        },
+    },
+}
+
+ccb.content.define_item {
+    id = "druid_bramble_spear_item",
+    name = ccb.content.plural_text("spear of brambles", "spears of brambles"),
+    looks_like = "spear_wood",
+    description = ccb.content.text("A twisted wooden spear whose branches twine together into a vicious point sticky with sap."),
+    mass = "1200 g",
+    survival_price = "1 cent",
+    color = "green",
+    symbol = "/",
+    materials = { "wood" },
+    techniques = { "WBLOCK_1", "IMPALE" },
+    volume = "1750 ml",
+    length = "180 cm",
+    melee_damage = { bash = 5, stab = 26 },
+    accuracy = { grip = "weapon", length = "long", surface = "point", balance = "good" },
+    flags = {
+        "SPEAR",
+        "REACH_ATTACK",
+        "NONCONDUCTIVE",
+        "SHEATH_SPEAR",
+        "UNBREAKABLE_MELEE",
+        "NO_REPAIR",
+        "NO_SALVAGE",
+    },
+    weapon_categories = { "POLEARMS", "SPEARS" },
+    price = "1 cent",
+    qualities = { { id = "COOK", level = 1 } },
+    artifact = { enchantments = { "ITEM_ENCH_XedraWood_druid_bramble_spear_item_0" } },
+}

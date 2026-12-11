@@ -6,12 +6,13 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "game.h"
-#include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
-#include "mp_queue.h"
-#include "mp_world_session.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "session/multiplayer/mp_client_conn.h"
+#include "session/multiplayer/mp_inventory_activity.h"
+#include "session/multiplayer/mp_queue.h"
+#include "session/multiplayer/mp_world_session.h"
 #include "player_helpers.h"
 
 TEST_CASE( "client_dialogue_actions_reject_stale_prompts", "[multiplayer][dialogue]" )

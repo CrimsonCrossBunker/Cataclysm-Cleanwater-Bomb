@@ -1,4 +1,4 @@
-#include "calendar.h" // IWYU pragma: associated
+#include "domains/systems/calendar.h" // IWYU pragma: associated
 
 #include <array>
 #include <cstdio>
@@ -12,13 +12,13 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "cata_utility.h"
-#include "hash_utils.h"
-#include "line.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/hash_utils.h"
+#include "domains/map/line.h"
 #include "options_helpers.h"
-#include "units.h"
-#include "units_utility.h"
+#include "domains/systems/units.h"
+#include "domains/systems/units_utility.h"
 
 // SUN TESTS
 

@@ -1,12 +1,13 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include <string_view>
 
-#include <coordinates.h>
-#include "flexbuffer_json.h"
-#include <item_uid.h>
-#include <point.h>
-#include <talker.h>
+#include "domains/systems/coordinates.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/items/item_uid.h"
+#include "domains/map/point.h"
+#include "domains/dialogue/talker.h"
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -22,30 +23,32 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character_id.h"
-#include "condition.h"
-#include "debug.h"
-#include "dialogue.h"
-#include "dialogue_helpers.h"
-#include "global_vars.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_id.h"
+#include "domains/dialogue/condition.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "game.h"
+#include "domains/systems/global_vars.h"
 #include "item.h"
-#include "json.h"
-#include "json_loader.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_runtime_internal.h"
-#include "lua_platform_sol.h"
-#include "lua_platform_variables.h"
-#include "math_parser.h"
-#include "math_parser_diag_value.h"
-#include "math_parser_type.h"
-#include "type_id.h"
-#include "vehicle.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_variables.h"
+#include "domains/systems/math_parser.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/systems/math_parser_type.h"
+#include "domains/systems/type_id.h"
+#include "domains/vehicles/vehicle.h"
 
 static const itype_id itype_rock( "rock" );
 
@@ -162,9 +165,12 @@ TEST_CASE( "lua_platform_native_variable_keys_keep_native_string_range",
 {
     global_values_restore restore_global_values;
     avatar player;
+    if( g != nullptr ) {
+        player.bind_world( &g->runtime() );
+    }
     player.normalize();
-    player.setID( character_id( 4911 ), true );
-    item item_value( itype_rock );
+    ccb::domains::character::setID( player,  character_id( 4911 ), true );
+    item item_value( itype_rock, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     vehicle vehicle_value{ vproto_id() };
     item_identity_cleanup retire_item{ item_value };
     vehicle_identity_cleanup retire_vehicle{ vehicle_value };
@@ -304,8 +310,11 @@ TEST_CASE( "lua_platform_variable_string_reads_preserve_handle_errors",
            "[lua][platform][semantic][variables]" )
 {
     avatar player;
+    if( g != nullptr ) {
+        player.bind_world( &g->runtime() );
+    }
     player.normalize();
-    player.setID( character_id( 4913 ), true );
+    ccb::domains::character::setID( player,  character_id( 4913 ), true );
     variable_api_fixture fixture;
     const sol::protected_function get_string = fixture.variables["get_string"];
     const sol::protected_function get_tripoint = fixture.variables["get_tripoint"];
@@ -323,7 +332,7 @@ TEST_CASE( "lua_platform_variable_string_reads_preserve_handle_errors",
     require_error( get_string( stale, "key" ), "stale_runtime" );
     require_error( get_tripoint( stale, "key" ), "stale_runtime" );
 
-    item item_value( itype_rock );
+    item item_value( itype_rock, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     item_identity_cleanup retire_item{ item_value };
     const game_handle item_handle = cata::lua_platform::game_handle::from_item(
                                         item_value, { "character_inventory", item_value.uid().get_value(), 0, 0, 0, {} },
@@ -339,8 +348,11 @@ TEST_CASE( "lua_platform_native_variable_long_keys_survive_var_indirection",
 {
     global_values_restore restore_global_values;
     avatar player;
+    if( g != nullptr ) {
+        player.bind_world( &g->runtime() );
+    }
     player.normalize();
-    player.setID( character_id( 4912 ), true );
+    ccb::domains::character::setID( player,  character_id( 4912 ), true );
     variable_api_fixture fixture;
     const game_handle player_handle = cata::lua_platform::game_handle::from_creature(
                                           player, { "avatar", player.getID().get_value(), 0, 0, 0, {} }, fixture.runtime, 1 );
@@ -380,6 +392,9 @@ TEST_CASE( "lua_platform_native_non_nul_variable_keys_round_trip_in_save_json",
         }
     };
     avatar creature;
+    if( g != nullptr ) {
+        creature.bind_world( &g->runtime() );
+    }
     creature.normalize();
     for( std::size_t index = 0; index < keys.size(); ++index ) {
         creature.set_value( keys[index], diag_value( "saved-creature-" + std::to_string( index ) ) );
@@ -541,8 +556,11 @@ TEST_CASE( "lua_platform_strict_numeric_reads_distinguish_type_failure_missing_a
     CHECK_FALSE( require_value( read_context( sol::nil, "missing", strict ) )["exists"].get<bool>() );
     require_error( read_owner( game_handle{}, "key", strict ), "wrong_kind" );
     avatar alpha;
+    if( g != nullptr ) {
+        alpha.bind_world( &g->runtime() );
+    }
     alpha.normalize();
-    alpha.setID( character_id( 4913 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 4913 ), true );
     const game_handle owner = game_handle::from_creature(
                                   alpha, { "avatar", alpha.getID().get_value(), 0, 0, 0, {} }, fixture.runtime, 1 );
     CHECK_FALSE( require_value( read_owner( owner, "missing", strict ) )["exists"].get<bool>() );
@@ -610,6 +628,9 @@ TEST_CASE( "lua_platform_numeric_variable_duration_matches_native_presence_and_c
                 }
                 CAPTURE( context_scope, fallback, i );
                 dialogue conversation;
+                if( g != nullptr ) {
+                    conversation.bind_world( &g->runtime() );
+                }
                 get_globals().remove_global_value( key );
                 if( values[i] ) {
                     if( context_scope ) {
@@ -697,11 +718,17 @@ TEST_CASE( "lua_platform_coordinate_variable_reads_match_native_types_presence_a
 {
     global_values_restore restore_global_values;
     avatar alpha;
+    if( g != nullptr ) {
+        alpha.bind_world( &g->runtime() );
+    }
     avatar beta;
+    if( g != nullptr ) {
+        beta.bind_world( &g->runtime() );
+    }
     alpha.normalize();
     beta.normalize();
-    alpha.setID( character_id( 4925 ), true );
-    beta.setID( character_id( 4926 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 4925 ), true );
+    ccb::domains::character::setID( beta,  character_id( 4926 ), true );
     variable_api_fixture fixture;
     const game_handle alpha_handle = game_handle::from_creature(
                                          alpha, { "avatar", alpha.getID().get_value(), 0, 0, 0, {} }, fixture.runtime, 1 );
@@ -733,6 +760,9 @@ TEST_CASE( "lua_platform_coordinate_variable_reads_match_native_types_presence_a
                 }
                 CAPTURE( scope, key.size(), index );
                 dialogue conversation( get_talker_for( alpha ), get_talker_for( beta ) );
+                if( g != nullptr ) {
+                    conversation.bind_world( &g->runtime() );
+                }
                 sol::table data = fixture.lua.create_table();
                 const auto reset_storage = [&]() {
                     alpha.remove_value( key );
@@ -825,11 +855,17 @@ TEST_CASE( "lua_platform_indirect_numeric_duration_matches_native_participants_a
 {
     global_values_restore restore_global_values;
     avatar alpha;
+    if( g != nullptr ) {
+        alpha.bind_world( &g->runtime() );
+    }
     avatar beta;
+    if( g != nullptr ) {
+        beta.bind_world( &g->runtime() );
+    }
     alpha.normalize();
     beta.normalize();
-    alpha.setID( character_id( 4921 ), true );
-    beta.setID( character_id( 4922 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 4921 ), true );
+    ccb::domains::character::setID( beta,  character_id( 4922 ), true );
     variable_api_fixture fixture;
     fixture.lua.open_libraries( sol::lib::string );
     fixture.lua["services"] = fixture.services;
@@ -880,6 +916,9 @@ TEST_CASE( "lua_platform_indirect_numeric_duration_matches_native_participants_a
                      } ) {
                 CAPTURE( index, present, fallback );
                 dialogue conversation( get_talker_for( alpha ), get_talker_for( beta ) );
+                if( g != nullptr ) {
+                    conversation.bind_world( &g->runtime() );
+                }
                 sol::table data = fixture.lua.create_table();
                 for( const std::string &key : {
                          std::string( "key" ), std::string{}, raw_key,
@@ -943,11 +982,17 @@ TEST_CASE( "lua_platform_coordinate_reflection_matches_native_variable_scopes",
 {
     global_values_restore restore_global_values;
     avatar alpha;
+    if( g != nullptr ) {
+        alpha.bind_world( &g->runtime() );
+    }
     avatar beta;
+    if( g != nullptr ) {
+        beta.bind_world( &g->runtime() );
+    }
     alpha.normalize();
     beta.normalize();
-    alpha.setID( character_id( 4927 ), true );
-    beta.setID( character_id( 4928 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 4927 ), true );
+    ccb::domains::character::setID( beta,  character_id( 4928 ), true );
     variable_api_fixture fixture;
     fixture.lua.open_libraries( sol::lib::string );
     fixture.lua["services"] = fixture.services;
@@ -1002,6 +1047,9 @@ TEST_CASE( "lua_platform_coordinate_reflection_matches_native_variable_scopes",
                  } ) {
                 CAPTURE( center_scope.first, output_scope.first, suffix.size() );
                 dialogue conversation( get_talker_for( alpha ), get_talker_for( beta ) );
+                if( g != nullptr ) {
+                    conversation.bind_world( &g->runtime() );
+                }
                 const std::string center_key = "center" + suffix;
                 const std::string output_key = "output" + suffix;
                 conversation.set_value( center_key, diag_value( "n_" + center_key ) );
@@ -1108,6 +1156,9 @@ TEST_CASE( "lua_platform_location_adjust_matches_native_fractional_units_and_mis
 {
     global_values_restore restore_global_values;
     avatar alpha;
+    if( g != nullptr ) {
+        alpha.bind_world( &g->runtime() );
+    }
     variable_api_fixture fixture;
     fixture.lua.open_libraries( sol::lib::math );
     fixture.lua["services"] = fixture.services;
@@ -1173,6 +1224,9 @@ TEST_CASE( "lua_platform_location_adjust_matches_native_fractional_units_and_mis
                 };
                 reset_source();
                 dialogue conversation( get_talker_for( alpha ), nullptr );
+                if( g != nullptr ) {
+                    conversation.bind_world( &g->runtime() );
+                }
                 std::ostringstream input;
                 {
                     JsonOut writer( input );
@@ -1411,6 +1465,9 @@ return values[5] end)()
         }
     };
     dialogue conversation;
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     for( const arithmetic_case &row : cases ) {
         CAPTURE( row.source );
         math_exp native;
@@ -1464,6 +1521,9 @@ end
     for( const double value : values ) {
         CAPTURE( value );
         dialogue conversation;
+        if( g != nullptr ) {
+            conversation.bind_world( &g->runtime() );
+        }
         conversation.set_value( "value", diag_value( value ) );
         sol::table data = fixture.lua.create_table();
         data["value"] = value;
@@ -1557,6 +1617,9 @@ end
     for( const clamp_case &row : cases ) {
         CAPTURE( row.value, row.lower, row.upper );
         dialogue conversation;
+        if( g != nullptr ) {
+            conversation.bind_world( &g->runtime() );
+        }
         conversation.set_value( "value", diag_value( row.value ) );
         conversation.set_value( "lo", diag_value( row.lower ) );
         conversation.set_value( "hi", diag_value( row.upper ) );
@@ -1775,6 +1838,9 @@ return values[8] end)()
             for( int bad_shape = 0; bad_shape < 6; ++bad_shape ) {
                 CAPTURE( row.source, condition.shape, condition.value, bad_shape );
                 dialogue conversation;
+                if( g != nullptr ) {
+                    conversation.bind_world( &g->runtime() );
+                }
                 sol::table data = lua.create_table();
                 conversation.set_value( "good", diag_value( 5.0 ) );
                 data["good"] = 5.0;
@@ -2286,6 +2352,9 @@ return values[4] end)()
         }
     };
     dialogue conversation;
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     for( const function_case &row : cases ) {
         CAPTURE( row.source );
         math_exp native;
@@ -2793,6 +2862,9 @@ return values[7] end)()
         }
     };
     dialogue conversation;
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     for( const temperature_case &row : cases ) {
         CAPTURE( row.source );
         math_exp native;
@@ -3031,6 +3103,9 @@ return values[5] end)() ~= 0.0)
         }
     };
     dialogue conversation;
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     for( const predicate_case &row : cases ) {
         CAPTURE( row.source );
         const conditional_t native( json_loader::from_string(
@@ -3069,11 +3144,17 @@ function service_value(result)
 end
 )lua", sol::script_pass_on_error ).valid() );
     avatar alpha;
+    if( g != nullptr ) {
+        alpha.bind_world( &g->runtime() );
+    }
     avatar beta;
+    if( g != nullptr ) {
+        beta.bind_world( &g->runtime() );
+    }
     alpha.normalize();
     beta.normalize();
-    alpha.setID( character_id( 4922 ), true );
-    beta.setID( character_id( 4923 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 4922 ), true );
+    ccb::domains::character::setID( beta,  character_id( 4923 ), true );
     const std::size_t generation = cata::lua_platform::detail::runtime_world_generation_storage();
     lua["alpha"] = game_handle::from_creature( alpha,
     { "avatar", 4922, 0, 0, 0, {} }, owner->handle_runtime(), generation );
@@ -3232,6 +3313,9 @@ return values[5] end)()
                 }
             };
             dialogue conversation( get_talker_for( alpha ), get_talker_for( beta ) );
+            if( g != nullptr ) {
+                conversation.bind_world( &g->runtime() );
+            }
             prepare( conversation, make_value( shape ) );
             eoc_math native;
             native.deserialize( json_loader::from_string(
@@ -3333,11 +3417,17 @@ function evaluate_indirect_math()
 end
 )lua", sol::script_pass_on_error ).valid() );
     avatar alpha;
+    if( g != nullptr ) {
+        alpha.bind_world( &g->runtime() );
+    }
     avatar beta;
+    if( g != nullptr ) {
+        beta.bind_world( &g->runtime() );
+    }
     alpha.normalize();
     beta.normalize();
-    alpha.setID( character_id( 4942 ), true );
-    beta.setID( character_id( 4943 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 4942 ), true );
+    ccb::domains::character::setID( beta,  character_id( 4943 ), true );
     const std::size_t generation = cata::lua_platform::detail::runtime_world_generation_storage();
     lua["alpha"] = game_handle::from_creature( alpha,
     { "avatar", 4942, 0, 0, 0, {} }, owner->handle_runtime(), generation );
@@ -3382,6 +3472,9 @@ end
             alpha.remove_value( row.target_key );
             beta.remove_value( row.target_key );
             dialogue conversation( get_talker_for( alpha ), get_talker_for( beta ) );
+            if( g != nullptr ) {
+                conversation.bind_world( &g->runtime() );
+            }
             sol::table data = lua.create_table();
             // If v_next were incorrectly parsed recursively, these lead to a
             // different value. Native process_variable performs one parse only.
@@ -3473,9 +3566,18 @@ TEST_CASE( "native_variable_reads_distinguish_const_and_mutable_dialogues",
            "[lua][platform][semantic][variables]" )
 {
     avatar alpha;
+    if( g != nullptr ) {
+        alpha.bind_world( &g->runtime() );
+    }
     alpha.set_value( "key", diag_value( 11.0 ) );
     dialogue conversation( get_talker_for( alpha ), nullptr );
-    const const_dialogue read_only_conversation( get_talker_for( alpha ), nullptr );
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
+    const_dialogue read_only_conversation( get_talker_for( alpha ), nullptr );
+    if( g != nullptr ) {
+        read_only_conversation.bind_world( &g->runtime() );
+    }
     const var_info info{ var_type::npc, "key" };
     const diag_value *read = nullptr;
     const std::string read_diagnostic = capture_debugmsg_during( [&]() {

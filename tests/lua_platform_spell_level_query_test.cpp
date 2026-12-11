@@ -1,6 +1,7 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include <pimpl.h>
+#include "domains/character/pimpl.h"
 #include <cstddef>
 #include <functional>
 #include <initializer_list>
@@ -10,17 +11,18 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character_id.h"
-#include "dialogue.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_runtime_internal.h"
-#include "lua_platform_sol.h"
-#include "magic.h"
-#include "math_parser.h"
-#include "npc.h"
-#include "type_id.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_id.h"
+#include "domains/dialogue/dialogue.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/magic.h"
+#include "domains/systems/math_parser.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/type_id.h"
 
 static const spell_id spell_test_spell_pew( "test_spell_pew" );
 
@@ -34,18 +36,18 @@ TEST_CASE( "lua_platform_spell_level_query_matches_native_math_scope",
     npc beta;
     alpha.normalize();
     beta.normalize();
-    alpha.setID( character_id( 6411 ), true );
-    beta.setID( character_id( 6412 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 6411 ), true );
+    ccb::domains::character::setID( beta,  character_id( 6412 ), true );
     platform::register_npc_handle_identity( beta );
     const on_out_of_scope retire_beta( [&]() {
         platform::retire_npc_handle_identity( beta );
     } );
 
     REQUIRE( spell_test_spell_pew.is_valid() );
-    alpha.magic->learn_spell( spell_test_spell_pew, alpha, true );
-    alpha.magic->set_spell_level( spell_test_spell_pew, 4, &alpha );
-    beta.magic->learn_spell( spell_test_spell_pew, beta, true );
-    beta.magic->set_spell_level( spell_test_spell_pew, 2, &beta );
+    alpha.progression().magic->learn_spell( spell_test_spell_pew, alpha, true );
+    alpha.progression().magic->set_spell_level( spell_test_spell_pew, 4, &alpha );
+    beta.progression().magic->learn_spell( spell_test_spell_pew, beta, true );
+    beta.progression().magic->set_spell_level( spell_test_spell_pew, 2, &beta );
 
     dialogue native_pair( get_talker_for( alpha ), get_talker_for( beta ) );
     math_exp alpha_level;

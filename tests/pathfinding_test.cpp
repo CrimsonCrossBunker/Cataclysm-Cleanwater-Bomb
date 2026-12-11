@@ -6,22 +6,29 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "enums.h"
-#include "field_type.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
+#include "domains/map/field_type.h"
 #include "item.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_scale_constants.h"
-#include "pathfinding.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/pathfinding.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
-#include "units.h"
-#include "vehicle.h"
-#include "vpart_position.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vpart_position.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const itype_id itype_test_heavy_boulder( "test_heavy_boulder" );
 
@@ -58,7 +65,7 @@ static vehicle *setup_grabbed_cart( avatar &dummy, map &here,
                                     const tripoint_rel_ms &grab_dir )
 {
     dummy.setpos( here, player_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     const tripoint_bub_ms cart_pos = player_pos + grab_dir;
     vehicle *cart = here.add_vehicle( vehicle_prototype_test_shopping_cart,
@@ -91,7 +98,7 @@ TEST_CASE( "route_with_grab_avoids_sharp_terrain",
     setup_grabbed_cart( dummy, here, start_pos, tripoint_rel_ms::south );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     auto blocked_route = route_with_grab( here, dummy,
                                           pathfinding_target::adjacent( dest_pos ) );
@@ -99,7 +106,7 @@ TEST_CASE( "route_with_grab_avoids_sharp_terrain",
 
     here.ter_set( sharp_pos, ter_t_floor );
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     auto open_route = route_with_grab( here, dummy,
                                        pathfinding_target::adjacent( dest_pos ) );
@@ -125,7 +132,7 @@ TEST_CASE( "route_with_grab_fast_path_fallback",
     here.ter_set( sharp_pos, ter_t_fence_barbed );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     auto route = route_with_grab( here, dummy,
                                   pathfinding_target::adjacent( dest_pos ) );
@@ -147,13 +154,13 @@ TEST_CASE( "grab_aware_routing_integration",
     build_open_area( here, tripoint_bub_ms( 60, 65, 0 ) );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     SECTION( "with grabbed single-tile vehicle" ) {
         setup_grabbed_cart( dummy, here, start_pos, tripoint_rel_ms::south );
 
         here.invalidate_map_cache( 0 );
-        here.build_map_cache( 0, true );
+        ccb::domains::maps::build_map_cache( here,  0, true );
 
         auto result = route_with_grab( here, dummy,
                                        pathfinding_target::point( dest_pos ) );
@@ -162,10 +169,10 @@ TEST_CASE( "grab_aware_routing_integration",
 
     SECTION( "without grab, normal routing" ) {
         dummy.setpos( here, start_pos );
-        dummy.clear_destination();
+        ccb::domains::character::clear_destination( dummy );
         dummy.grab( object_type::NONE );
 
-        auto result = here.route( dummy.pos_bub(),
+        auto result = ccb::domains::maps::route( here,  dummy.pos_bub(),
                                   pathfinding_target::point( dest_pos ),
                                   dummy.get_pathfinding_settings() );
         CHECK( !result.empty() );
@@ -192,7 +199,7 @@ TEST_CASE( "route_with_grab_penalizes_dangerous_traps",
     setup_grabbed_cart( dummy, here, start_pos, tripoint_rel_ms::south );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     auto route = route_with_grab( here, dummy,
                                   pathfinding_target::adjacent( dest_pos ) );
@@ -204,7 +211,7 @@ TEST_CASE( "route_with_grab_penalizes_dangerous_traps",
 
     here.ter_set( pit_pos, ter_t_floor );
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.setpos( here, start_pos + tripoint::north );
     dummy.setpos( here, start_pos );
@@ -235,7 +242,7 @@ TEST_CASE( "route_with_grab_rejects_open_air",
     setup_grabbed_cart( dummy, here, start_pos, tripoint_rel_ms::south );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     auto route = route_with_grab( here, dummy,
                                   pathfinding_target::adjacent( dest_pos ) );
@@ -261,7 +268,7 @@ TEST_CASE( "route_with_grab_rejects_reinforced_glass_shutters",
     setup_grabbed_cart( dummy, here, start_pos, tripoint_rel_ms::south );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     auto route = route_with_grab( here, dummy,
                                   pathfinding_target::adjacent( dest_pos ) );
@@ -288,7 +295,7 @@ TEST_CASE( "route_with_grab_avoids_dangerous_fields",
     setup_grabbed_cart( dummy, here, start_pos, tripoint_rel_ms::south );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     auto route = route_with_grab( here, dummy,
                                   pathfinding_target::adjacent( dest_pos ) );
@@ -319,7 +326,7 @@ TEST_CASE( "route_with_grab_respects_avoid_callback",
     setup_grabbed_cart( dummy, here, start_pos, tripoint_rel_ms::south );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     // Avoid callback that rejects the only gap in the wall
     auto avoid = [&blocked_pos]( const tripoint_bub_ms & p ) {
@@ -364,27 +371,27 @@ TEST_CASE( "route_with_grab_accounts_for_broken_wheels",
     }
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
-    const int healthy_req = cart->drag_str_req_at( here, cart_pos );
+    const int healthy_req = ccb::domains::vehicles::kinematics::drag_str_req_at( *(cart),  here, cart_pos );
 
     // Remove the wheel -- simulates complete wheel destruction from collision.
     // Without wheels, drag_str_req_at returns the mass-based maximum.
     std::vector<int> wheels = cart->wheelcache;
     for( const int idx : wheels ) {
-        cart->remove_part( cart->part( idx ) );
+        ccb::domains::vehicles::topology::remove_part( *(cart),  cart->part( idx ) );
     }
-    cart->part_removal_cleanup( here );
+    ccb::domains::vehicles::topology::part_removal_cleanup( *(cart),  here );
     REQUIRE( cart->wheelcache.empty() );
 
-    const int broken_req = cart->drag_str_req_at( here, cart_pos );
+    const int broken_req = ccb::domains::vehicles::kinematics::drag_str_req_at( *(cart),  here, cart_pos );
     REQUIRE( broken_req > healthy_req );
 
     // Set strength between healthy and broken requirements
     dummy.set_str_base( healthy_req + 1 );
     dummy.set_str_bonus( 0 );
-    REQUIRE( dummy.get_arm_str() >= healthy_req );
-    REQUIRE( dummy.get_arm_str() < broken_req );
+    REQUIRE( ccb::domains::character::get_arm_str( dummy ) >= healthy_req );
+    REQUIRE( ccb::domains::character::get_arm_str( dummy ) < broken_req );
 
     auto route = route_with_grab( here, dummy,
                                   pathfinding_target::adjacent( dest_pos ) );

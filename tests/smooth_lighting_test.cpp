@@ -10,28 +10,33 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "coordinates.h"
-#include "cuboid_rectangle.h"
-#include "enums.h"
-#include "flexbuffer_json.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/cuboid_rectangle.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "game.h"
-#include "json_loader.h"
-#include "level_cache.h"
-#include "lightmap.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_scale_constants.h"
-#include "mdarray.h"
-#include "options.h"
+#include "domains/systems/json_loader.h"
+#include "domains/map/level_cache.h"
+#include "domains/map/lightmap.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/systems/mdarray.h"
+#include "domains/systems/options.h"
 #include "options_helpers.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "smooth_lighting.h"
-#include "type_id.h"
-#include "weather_type.h"
+#include "domains/map/point.h"
+#include "legacy_frontends/sdl/smooth_lighting.h"
+#include "domains/systems/type_id.h"
+#include "domains/worldgen/weather_type.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/character/player_session_state.h"
+#include "domains/map/map_vision_ops.h"
 
 static const field_type_str_id field_fd_clairvoyant( "fd_clairvoyant" );
 
@@ -59,7 +64,7 @@ static void reset_avatar_and_map( const tripoint_bub_ms &center )
 {
     clear_avatar();
     Character &you = get_player_character();
-    you.clear_mutations();
+    ccb::domains::character::clear_mutations( you );
     g->place_player( center );
     // outside the middle submaps the map shifts and avatar lands elsewhere
     REQUIRE( get_avatar().pos_bub() == center );
@@ -81,7 +86,7 @@ static void build_dark_room( const tripoint_bub_ms &center, const int radius )
             here.ter_set( p + tripoint::above, ter_t_flat_roof.id() );
         }
     }
-    get_player_character().recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( get_player_character() );
 }
 
 // caches as a turn leaves them, run twice so vision threshold follows new light
@@ -92,7 +97,7 @@ static void settle_caches( const int z )
         for( int lz = -2; lz <= OVERMAP_HEIGHT; ++lz ) {
             here.invalidate_map_cache( lz );
         }
-        here.build_map_cache( z );
+        ccb::domains::maps::build_map_cache( here,  z );
         here.invalidate_visibility_cache();
         here.update_visibility_cache( z );
     }
@@ -115,7 +120,7 @@ TEST_CASE( "smooth_light_follows_apparent_light_of_the_classifier", "[smooth_lig
                 for( int dy = -13; dy <= 13; ++dy ) {
                     const tripoint_bub_ms p = center + tripoint( dx, dy, 0 );
                     const lit_level ll = ch.visibility_cache[p.x()][p.y()];
-                    const float apparent = map::apparent_light_helper( ch, p ).apparent_light;
+                    const float apparent = ccb::domains::maps::apparent_light_helper( ch, p ).apparent_light;
                     const smooth_lighting::light_cell cell =
                         smooth_lighting::classify_light_cell( ll, apparent, threshold );
                     CAPTURE( p, ll, apparent, threshold, cell.light );
@@ -156,7 +161,7 @@ TEST_CASE( "smooth_light_detail_matches_clear_visibility", "[smooth_lighting][vi
          } ) {
         CAPTURE( ll );
         CHECK( smooth_lighting::classify_light_cell( ll, LIGHT_AMBIENT_LIT, 1.0f ).detail ==
-               ( here.get_visibility( ll, cache ) == visibility_type::CLEAR ) );
+               ( ccb::domains::maps::get_visibility( here,  ll, cache ) == visibility_type::CLEAR ) );
     }
 }
 
@@ -169,7 +174,7 @@ TEST_CASE( "light_source_seen_from_beyond_unimpaired_range_shows_no_detail",
     calendar::turn = day_time;
     Character &you = get_player_character();
     you.set_mutation( trait_MYOPIC );
-    you.recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( you );
     const tripoint_bub_ms distant_light = center + tripoint::east * 14;
     REQUIRE( g->place_critter_at( mon_zombie_electric, distant_light ) );
     settle_caches( 0 );
@@ -177,7 +182,7 @@ TEST_CASE( "light_source_seen_from_beyond_unimpaired_range_shows_no_detail",
     const level_cache &ch = here.access_cache( 0 );
     const lit_level ll = ch.visibility_cache[distant_light.x()][distant_light.y()];
     REQUIRE( ll == lit_level::BRIGHT_ONLY );
-    const float apparent = map::apparent_light_helper( ch, distant_light ).apparent_light;
+    const float apparent = ccb::domains::maps::apparent_light_helper( ch, distant_light ).apparent_light;
     CHECK_FALSE( smooth_lighting::classify_light_cell( ll, apparent,
                  here.get_visibility_variables_cache().vision_threshold ).detail );
 }
@@ -446,7 +451,7 @@ TEST_CASE( "avatar_move_on_foot_bumps_the_seen_generation", "[smooth_lighting][v
     REQUIRE_FALSE( here.veh_at( center ) );
     const uint64_t seen_before = here.seen_generation();
     g->place_player( center + tripoint::east );
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
     CHECK( here.seen_generation() != seen_before );
 }
 
@@ -474,9 +479,9 @@ TEST_CASE( "cache_generations_never_repeat_across_map_rebuilds", "[smooth_lighti
 TEST_CASE( "dirtying_the_aim_cache_bumps_the_aim_generation", "[smooth_lighting]" )
 {
     avatar &u = get_avatar();
-    const uint64_t before = u.aim_generation();
+    const uint64_t before = ccb::domains::character::aim_generation( u );
     u.mark_aim_cache_dirty();
-    CHECK( u.aim_generation() > before );
+    CHECK( ccb::domains::character::aim_generation( u ) > before );
 }
 
 TEST_CASE( "light_texel_keeps_light_apart_from_hue", "[smooth_lighting]" )
@@ -618,7 +623,7 @@ TEST_CASE( "disabling_light_color_preserves_smooth_brightness_visibility_and_rea
     CHECK_FALSE( neutral[index] == colored[index] );
     CHECK( neutral[index] == smooth_lighting::encode_light_texel(
                smooth_lighting::classify_light_cell( cache.visibility_cache[at.x][at.y],
-                       map::apparent_light_helper( cache, tripoint_bub_ms( at.x, at.y, 0 ) ).apparent_light,
+                       ccb::domains::maps::apparent_light_helper( cache, tripoint_bub_ms( at.x, at.y, 0 ) ).apparent_light,
                        settings.vision_threshold ), { 1.0f, 1.0f, 1.0f }, false ) );
     for( int x = settings.area.p_min.x; x < settings.area.p_max.x; ++x ) {
         for( int y = settings.area.p_min.y; y < settings.area.p_max.y; ++y ) {

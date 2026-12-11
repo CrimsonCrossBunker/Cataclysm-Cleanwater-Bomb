@@ -6,9 +6,10 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "rng.h"
-#include "sprite_variation.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/rng.h"
+#include "legacy_frontends/sdl/sprite_variation.h"
 
 TEST_CASE( "sprite_seed_capture_skips_unused_live_queries", "[tiles][sprite_variation]" )
 {

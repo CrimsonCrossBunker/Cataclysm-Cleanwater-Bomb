@@ -5,14 +5,14 @@
 #include <string>
 
 #include "cata_catch.h"
-#include "cata_path.h"
-#include "cata_scope_helpers.h"
-#include "cata_tiles.h"
-#include "debug.h"
-#include "options.h"
-#include "sdl_renderer_recovery.h"
-#include "sdl_wrappers.h"
-#include "sdltiles.h"
+#include "domains/systems/cata_path.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/options.h"
+#include "legacy_frontends/sdl/sdl_renderer_recovery.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
+#include "legacy_frontends/sdl/sdltiles.h"
 
 TEST_CASE( "failed_atlas_allocation_keeps_the_previous_tileset",
            "[tiles][tileset_upload_failure]" )

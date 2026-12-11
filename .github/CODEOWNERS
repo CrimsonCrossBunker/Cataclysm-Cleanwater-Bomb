@@ -1,0 +1,6 @@
+# Human maintainer review required for verification gates, architecture boundaries, and PR CI wiring.
+/tools/agent/check_*.py @LYHGLYTX
+/tools/agent/audit_repository_governance.py @LYHGLYTX
+/ai/refactor/ @LYHGLYTX
+/.github/workflows/agent-context.yml @LYHGLYTX
+/.github/CODEOWNERS @LYHGLYTX

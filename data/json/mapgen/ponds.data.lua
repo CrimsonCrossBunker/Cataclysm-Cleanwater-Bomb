@@ -1,0 +1,143 @@
+local ccb = require("ccb")
+
+ccb.content.define_mapgen {
+    kind = "overmap",
+    id = { "hot_springs" },
+    layout = {
+        rows = {
+            "                        ",
+            "           ..           ",
+            "       ....??....       ",
+            "    ...??????????...    ",
+            "   .????????????????.   ",
+            "   .????]]]]]]]]????.   ",
+            "   .??]]]]]]]]]]]]??.   ",
+            "  .???]]]]]]]]]]]]???.  ",
+            "  .??]]]]]****]]]]]??.  ",
+            "  .??]]]]******]]]]??.  ",
+            "  .??]]]********]]]??.  ",
+            " .???]]]********]]]???. ",
+            " .???]]]********]]]???. ",
+            "  .??]]]********]]]??.  ",
+            "  .??]]]]******]]]]??.  ",
+            "  .??]]]]]****]]]]]??.  ",
+            "  .???]]]]]]]]]]]]???.  ",
+            "   .??]]]]]]]]]]]]??.   ",
+            "   .????]]]]]]]]????.   ",
+            "   .????????????????.   ",
+            "    ...??????????...    ",
+            "       ....??....       ",
+            "           ..           ",
+            "                        ",
+        },
+        terrain = {
+            ["*"] = "t_water_hot",
+            ["]"] = {
+                { id = "t_water_hot", copies = 12 },
+                { id = "t_railroad_rubble" },
+                { id = "t_rock_floor_no_roof" },
+            },
+            ["?"] = {
+                { id = "t_water_hot", copies = 2 },
+                { id = "t_railroad_rubble", copies = 10 },
+                { id = "t_rock_floor_no_roof", copies = 10 },
+            },
+            ["."] = {
+                { id = "t_railroad_rubble" },
+                { id = "t_rock_floor_no_roof" },
+                { id = "t_region_groundcover", copies = 5 },
+            },
+        },
+        furniture = {
+            ["]"] = {
+                { id = "f_null", copies = 60 },
+                { id = "f_rubble_volc", copies = 5 },
+                { id = "f_boulder_small_volc", copies = 2 },
+                { id = "f_boulder_medium_volc", copies = 1 },
+                { id = "f_boulder_large_volc", copies = 1 },
+            },
+            ["?"] = {
+                { id = "f_null", copies = 30 },
+                { id = "f_rubble_volc", copies = 5 },
+                { id = "f_boulder_small_volc", copies = 2 },
+                { id = "f_boulder_medium_volc", copies = 1 },
+                { id = "f_boulder_large_volc", copies = 1 },
+            },
+        },
+        rotation = { 0, 3 },
+        predecessor_mapgen = "forest",
+        flags = { "ERASE_ALL_BEFORE_PLACING_TERRAIN" },
+    },
+}
+
+ccb.content.define_mapgen {
+    kind = "overmap",
+    id = { "pond_field" },
+    layout = {
+        rows = {
+            "                        ",
+            "                        ",
+            "       ??????????       ",
+            "    ????????????????    ",
+            "   ?????]]]]]]]]?????   ",
+            "   ???]]]]]]]]]]]]???   ",
+            "   ??]]]]******]]]]??   ",
+            "  ???]]**********]]???  ",
+            "  ??]]]**[[[[[[**]]]??  ",
+            "  ??]]**[[[[[[[[**]]??  ",
+            "  ??]]**[[~~~~[[**]]??  ",
+            "  ??]]**[[~~~~[[**]]??  ",
+            "  ??]]**[[~~~~[[**]]??  ",
+            "  ??]]**[[~~~~[[**]]??  ",
+            "  ??]]**[[[[[[[[**]]??  ",
+            "  ??]]]**[[[[[[**]]]??  ",
+            "  ???]]**********]]???  ",
+            "   ??]]]]******]]]]??   ",
+            "   ???]]]]]]]]]]]]???   ",
+            "   ?????]]]]]]]]?????   ",
+            "    ????????????????    ",
+            "       ??????????       ",
+            "                        ",
+            "                        ",
+        },
+        terrain = {
+            ["?"] = { { id = "t_pond_water_sh", copies = 2 }, { id = "t_region_groundcover", copies = 20 } },
+            ["]"] = {
+                { id = "t_pond_water_sh", copies = 6 },
+                { id = "t_region_soil" },
+                { id = "t_region_groundcover" },
+            },
+            ["*"] = "t_pond_water_sh",
+            ["["] = { { id = "t_pond_water_dp", copies = 2 }, { id = "t_pond_water_sh", copies = 3 } },
+            ["~"] = "t_pond_water_dp",
+        },
+        rotation = { 0, 3 },
+        predecessor_mapgen = "forest",
+        flags = { "ERASE_ALL_BEFORE_PLACING_TERRAIN" },
+        nested_glyphs = {
+            ["]"] = {
+                choices = { { id = "pond_water_furniture", weight = 8 }, { id = "null", weight = 92 } },
+            },
+            ["*"] = {
+                choices = { { id = "pond_water_furniture", weight = 8 }, { id = "null", weight = 92 } },
+            },
+            ["["] = {
+                choices = { { id = "pond_water_furniture", weight = 8 }, { id = "null", weight = 92 } },
+            },
+            ["~"] = {
+                choices = { { id = "pond_water_furniture", weight = 8 }, { id = "null", weight = 92 } },
+            },
+        },
+        monster_group_placements = {
+            { group = "GROUP_SAFE", x = { 0, 23 }, y = { 0, 23 }, chance = 5 },
+            {
+                group = "GROUP_FISH",
+                x = { 0, 23 },
+                y = { 0, 23 },
+                chance = 4,
+                repetitions = { 1, 2 },
+            },
+            { group = "GROUP_DOMESTIC", x = { 0, 23 }, y = { 0, 23 }, chance = 5 },
+        },
+    },
+}

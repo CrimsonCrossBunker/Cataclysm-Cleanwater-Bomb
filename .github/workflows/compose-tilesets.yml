@@ -13,6 +13,8 @@ jobs:
         with:
           ref: master
           sparse-checkout: |
+            CMakeModules
+            data/CMakeLists.txt
             src
             tools
             build-scripts
@@ -20,7 +22,12 @@ jobs:
           persist-credentials: false
 
       - name: Build json formatter
-        run: make tools/format/json_formatter.cgi
+        run: |
+          cmake -S . -B build-fmt -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DTILES=OFF -DSOUND=OFF -DTESTS=OFF -DCATA_STANDALONE_TESTS=OFF \
+            -DCATA_BUILD_CHKJSON=OFF -DJSON_FORMAT=ON -DUSE_PREFIX_DATA_DIR=OFF
+          cmake --build build-fmt --target json_formatter -j "$(nproc)"
+          cp build-fmt/tools/format/json_formatter tools/format/json_formatter.cgi
 
       - name: Package tileset build tools
         run: tar -czf tileset-build-tools.tar.gz tools/format tools/gfx_tools

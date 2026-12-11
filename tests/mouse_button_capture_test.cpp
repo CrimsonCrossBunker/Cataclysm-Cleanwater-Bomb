@@ -1,5 +1,5 @@
 #include "cata_catch.h"
-#include "mouse_button_capture.h"
+#include "legacy_frontends/input/mouse_button_capture.h"
 
 TEST_CASE( "menu_click_release_does_not_reach_map", "[input][mouse_capture]" )
 {

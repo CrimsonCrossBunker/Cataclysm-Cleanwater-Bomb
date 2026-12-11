@@ -10,24 +10,30 @@
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
+#include "domains/character/character.h"
 #include "item.h"
-#include "item_components.h"
-#include "item_factory.h"
-#include "itype.h"
-#include "output.h"
-#include "recipe.h"
-#include "recipe_dictionary.h"
-#include "requirements.h"
-#include "stomach.h"
-#include "string_formatter.h"
-#include "test_data.h"
+#include "domains/items/item_components.h"
+#include "domains/items/item_factory.h"
+#include "domains/items/itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/output.h"
+#include "domains/crafting/recipe.h"
+#include "domains/crafting/recipe_dictionary.h"
+#include "domains/crafting/requirements.h"
+#include "domains/character/stomach.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/test_data.h"
 #include "test_statistics.h"
-#include "type_id.h"
-#include "units.h"
-#include "value_ptr.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/systems/value_ptr.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const flag_id json_flag_COOKED( "COOKED" );
 static const flag_id json_flag_NUTRIENT_OVERRIDE( "NUTRIENT_OVERRIDE" );
@@ -260,7 +266,7 @@ TEST_CASE( "recipe_permutations", "[recipe]" )
         const recipe &recipe_obj = recipe_pair.first.obj();
         item temp( recipe_obj.result() );
         const bool is_food = temp.is_food();
-        const bool should_make_sense = temp.made_of_any_food_components();
+        const bool should_make_sense = ccb::domains::items::made_of_any_food_components( temp );
         const bool has_override = temp.has_flag( json_flag_NUTRIENT_OVERRIDE );
         if( is_food && should_make_sense && !has_override ) {
             // Collection of kcal values of all ingredient permutations
@@ -304,10 +310,10 @@ TEST_CASE( "cooked_veggies_get_correct_calorie_prediction", "[recipe]" )
 
     const Character &u = get_player_character();
 
-    nutrients default_nutrition = u.compute_effective_nutrients( veggy_wild_cooked );
+    nutrients default_nutrition = ccb::domains::character::compute_effective_nutrients( u,  veggy_wild_cooked );
     std::map<recipe_id, std::pair<nutrients, nutrients>> rec_cache;
     std::pair<nutrients, nutrients> predicted_nutrition =
-        u.compute_nutrient_range( veggy_wild_cooked, recipe_veggy_wild_cooked, rec_cache );
+        ccb::domains::character::compute_nutrient_range( u,  veggy_wild_cooked, recipe_veggy_wild_cooked, rec_cache );
 
     CHECK( default_nutrition.kcal() == predicted_nutrition.first.kcal() );
     CHECK( default_nutrition.kcal() == predicted_nutrition.second.kcal() );
@@ -319,46 +325,46 @@ TEST_CASE( "red_meat_preservation_data_contract", "[comestible][food][curing]" )
 
     item source_meat( itype_meat );
     REQUIRE( source_meat.type->comestible->default_nutrition_read_only().kcal() == 402 );
-    const int raw_meat_kcal = u.compute_effective_nutrients( source_meat ).kcal();
+    const int raw_meat_kcal = ccb::domains::character::compute_effective_nutrients( u,  source_meat ).kcal();
 
     item curing_meat( itype_raw_curing_meat_active );
     curing_meat.components.add( source_meat );
     CHECK( curing_meat.get_comestible()->quench == -15 );
-    CHECK( u.compute_effective_nutrients( curing_meat ).kcal() == raw_meat_kcal );
+    CHECK( ccb::domains::character::compute_effective_nutrients( u,  curing_meat ).kcal() == raw_meat_kcal );
 
     item cured_meat( itype_raw_cured_meat );
     cured_meat.components.add( source_meat );
     CHECK( cured_meat.get_comestible()->quench == -15 );
-    CHECK( u.compute_effective_nutrients( cured_meat ).kcal() == raw_meat_kcal );
-    REQUIRE( cured_meat.is_smokable() );
+    CHECK( ccb::domains::character::compute_effective_nutrients( u,  cured_meat ).kcal() == raw_meat_kcal );
+    REQUIRE( ccb::domains::items::is_smokable( cured_meat ) );
     CHECK( cured_meat.get_comestible()->smoking_result == itype_dehydrated_cured_meat );
 
     item dehydrated_cured_meat( itype_dehydrated_cured_meat );
     dehydrated_cured_meat.components.add( cured_meat );
     CHECK( dehydrated_cured_meat.get_comestible()->quench == -15 );
-    CHECK( u.compute_effective_nutrients( dehydrated_cured_meat ).kcal() == raw_meat_kcal );
+    CHECK( ccb::domains::character::compute_effective_nutrients( u,  dehydrated_cured_meat ).kcal() == raw_meat_kcal );
 
     item washed_cured_meat( itype_washed_cured_meat );
     washed_cured_meat.components.add( cured_meat );
     CHECK( washed_cured_meat.get_comestible()->quench == 0 );
-    CHECK( u.compute_effective_nutrients( washed_cured_meat ).kcal() == raw_meat_kcal );
+    CHECK( ccb::domains::character::compute_effective_nutrients( u,  washed_cured_meat ).kcal() == raw_meat_kcal );
 
     item cooked_cured_meat( itype_cooked_cured_meat );
     cooked_cured_meat.components.add( washed_cured_meat );
-    cooked_cured_meat.set_flag_recursive( json_flag_COOKED );
+    ccb::domains::items::set_flag_recursive( cooked_cured_meat,  json_flag_COOKED );
     CHECK_FALSE( cooked_cured_meat.has_flag( json_flag_NUTRIENT_OVERRIDE ) );
-    CHECK( cooked_cured_meat.get_shelf_life() == 3_days );
+    CHECK( ccb::domains::items::get_shelf_life( cooked_cured_meat ) == 3_days );
     CHECK( cooked_cured_meat.get_comestible()->get_fun() == 6 );
-    CHECK( u.compute_effective_nutrients( cooked_cured_meat ).kcal() == 402 );
+    CHECK( ccb::domains::character::compute_effective_nutrients( u,  cooked_cured_meat ).kcal() == 402 );
 
     const item vacuum_packed_meat( itype_meat_salted );
     CHECK_FALSE( vacuum_packed_meat.has_flag( json_flag_NUTRIENT_OVERRIDE ) );
-    CHECK( vacuum_packed_meat.get_shelf_life() == 42_days );
+    CHECK( ccb::domains::items::get_shelf_life( vacuum_packed_meat ) == 42_days );
     CHECK( vacuum_packed_meat.get_comestible()->quench == 0 );
 
-    CHECK( item( itype_meat_smoked ).get_shelf_life() == 28_days );
-    CHECK( item( itype_poultry_smoked ).get_shelf_life() == 42_days );
-    CHECK( item( itype_meat_mutant_tainted_smoked ).get_shelf_life() == 42_days );
+    CHECK( ccb::domains::items::get_shelf_life( item( itype_meat_smoked ) ) == 28_days );
+    CHECK( ccb::domains::items::get_shelf_life( item( itype_poultry_smoked ) ) == 42_days );
+    CHECK( ccb::domains::items::get_shelf_life( item( itype_meat_mutant_tainted_smoked ) ) == 42_days );
     CHECK( item( itype_dry_meat ).get_comestible()->get_fun() == -2 );
     CHECK( item( itype_dry_poultry ).get_comestible()->get_fun() == 0 );
 }
@@ -379,38 +385,38 @@ TEST_CASE( "red_meat_preservation_data_contract", "[comestible][food][curing]" )
 TEST_CASE( "effective_food_volume_and_satiety", "[character][food][satiety]" )
 {
     Character &u = get_player_character();
-    u.unset_all_mutations();
+    ccb::domains::character::unset_all_mutations( u );
     double expect_ratio;
 
     // Apple: 95 kcal / 200 g (1 serving)
     const item apple( itype_test_apple );
-    const nutrients apple_nutr = u.compute_effective_nutrients( apple );
+    const nutrients apple_nutr = ccb::domains::character::compute_effective_nutrients( u,  apple );
     REQUIRE( apple.count() == 1 );
     REQUIRE( apple.weight() == 200_gram );
     REQUIRE( apple.volume() == 250_ml );
     REQUIRE( apple_nutr.kcal() == 95 );
     REQUIRE( apple.get_comestible()->quench == 3 );
     // If kcal per gram < 1.0, return 1.0
-    CHECK( u.compute_effective_food_volume_ratio( apple ) == Approx( 1.0f ).margin( 0.01f ) );
-    CHECK( u.compute_calories_per_effective_volume( apple ) == 502 );
+    CHECK( ccb::domains::character::compute_effective_food_volume_ratio( u,  apple ) == Approx( 1.0f ).margin( 0.01f ) );
+    CHECK( ccb::domains::character::compute_calories_per_effective_volume( u,  apple ) == 502 );
     CHECK( satiety_bar( 502 ) == "<color_c_yellow>||\\</color>.." );
 
     // Egg: 80 kcal / 40 g (1 serving)
     const item egg( itype_test_egg );
-    const nutrients egg_nutr = u.compute_effective_nutrients( egg );
+    const nutrients egg_nutr = ccb::domains::character::compute_effective_nutrients( u,  egg );
     REQUIRE( egg.count() == 1 );
     REQUIRE( egg.weight() == 40_gram );
     REQUIRE( egg.volume() == 50_ml );
     REQUIRE( egg_nutr.kcal() == 80 );
     REQUIRE( egg.get_comestible()->quench == 4 );
     // If kcal per gram > 1.0 but less than 3.0, return ( kcal / gram )
-    CHECK( u.compute_effective_food_volume_ratio( egg ) == Approx( 2.0f ).margin( 0.01f ) );
-    CHECK( u.compute_calories_per_effective_volume( egg ) == 1777 );
+    CHECK( ccb::domains::character::compute_effective_food_volume_ratio( u,  egg ) == Approx( 2.0f ).margin( 0.01f ) );
+    CHECK( ccb::domains::character::compute_calories_per_effective_volume( u,  egg ) == 1777 );
     CHECK( satiety_bar( 1777 ) == "<color_c_green>||||\\</color>" );
 
     // Pine nuts: 202 kcal / 30 g (4 servings)
     const item nuts( itype_test_pine_nuts );
-    const nutrients nuts_nutr = u.compute_effective_nutrients( nuts );
+    const nutrients nuts_nutr = ccb::domains::character::compute_effective_nutrients( u,  nuts );
     // If food count > 1, total weight is divided by count before computing kcal/gram
     REQUIRE( nuts.count() == 4 );
     REQUIRE( nuts.weight() == 120_gram );
@@ -419,17 +425,17 @@ TEST_CASE( "effective_food_volume_and_satiety", "[character][food][satiety]" )
     REQUIRE( nuts.get_comestible()->quench == -2 );
     // If kcal per gram > 3.0, return sqrt( 3 * kcal / gram )
     expect_ratio = std::sqrt( 3.0f * 202 / 30 );
-    CHECK( u.compute_effective_food_volume_ratio( nuts ) == Approx( expect_ratio ).margin( 0.01f ) );
-    CHECK( u.compute_calories_per_effective_volume( nuts ) == 1141 );
+    CHECK( ccb::domains::character::compute_effective_food_volume_ratio( u,  nuts ) == Approx( expect_ratio ).margin( 0.01f ) );
+    CHECK( ccb::domains::character::compute_calories_per_effective_volume( u,  nuts ) == 1141 );
     CHECK( satiety_bar( 1507 ) == "<color_c_light_green>||||</color>." );
     REQUIRE( u.mutate_towards( trait_GOURMAND ) );
     // stomach size affects food with water...
-    CHECK( u.compute_effective_food_volume_ratio( egg ) == Approx( 2.0f ).margin( 0.01f ) );
-    CHECK( u.compute_calories_per_effective_volume( egg ) == 1568 );
+    CHECK( ccb::domains::character::compute_effective_food_volume_ratio( u,  egg ) == Approx( 2.0f ).margin( 0.01f ) );
+    CHECK( ccb::domains::character::compute_calories_per_effective_volume( u,  egg ) == 1568 );
     CHECK( satiety_bar( 1568 ) == "<color_c_green>||||</color>." );
     // but not food without water.
-    CHECK( u.compute_effective_food_volume_ratio( nuts ) == Approx( expect_ratio ).margin( 0.01f ) );
-    CHECK( u.compute_calories_per_effective_volume( nuts ) == 1160 );
+    CHECK( ccb::domains::character::compute_effective_food_volume_ratio( u,  nuts ) == Approx( expect_ratio ).margin( 0.01f ) );
+    CHECK( ccb::domains::character::compute_calories_per_effective_volume( u,  nuts ) == 1160 );
     CHECK( satiety_bar( 1507 ) == "<color_c_light_green>||||</color>." );
 }
 
@@ -445,7 +451,7 @@ TEST_CASE( "calorie_density_sanity_check", "[item]" )
 
     for( const itype *type : all_items ) {
         const item target( type, calendar::turn_zero, item::solitary_tag{} );
-        const double ratio = u.compute_effective_food_volume_ratio( target );
+        const double ratio = ccb::domains::character::compute_effective_food_volume_ratio( u,  target );
         if( ratio > maximum_ratio && test_data::known_bad_calorie.count( target.typeId() ) == 0 ) {
             const double calorie_density = ( ratio * ratio ) / 3.0;
             INFO( string_format( "%s exceeds the maximum calorie density of ~9.02cal/g with a density of %scal/g",
@@ -468,7 +474,7 @@ TEST_CASE( "calorie_density_blacklist_is_pruned", "[item]" )
             continue;
         }
         const item target( bad, calendar::turn_zero, item::solitary_tag{} );
-        if( u.compute_effective_food_volume_ratio( target ) <= maximum_ratio ) {
+        if( ccb::domains::character::compute_effective_food_volume_ratio( u,  target ) <= maximum_ratio ) {
             INFO( string_format( "%s had its calorie density fixed, remove it from the list in data/mods/TEST_DATA/known_bad_calorie_density.json",
                                  bad.str() ) );
             CHECK( false );

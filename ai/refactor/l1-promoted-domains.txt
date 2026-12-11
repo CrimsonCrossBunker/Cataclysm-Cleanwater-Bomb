@@ -1,0 +1,26 @@
+# Strict L1 promoted directories (monotonic append-only per R-Plan v2 §3.2).
+# A domain or activities/ is added here once all UI, mp_*, and lua_platform*
+# upward dependencies are eliminated.
+core
+protocol
+sim
+activities
+camp
+character
+combat
+computer
+crafting
+creatures
+dialogue
+game
+iexamine
+items
+iuse
+map
+missions
+movement
+npc
+savegame
+systems
+vehicles
+worldgen

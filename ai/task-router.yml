@@ -35,20 +35,9 @@ entries:
       - Preserve stable IDs or provide explicit migration or obsoletion data.
     upstream_differences:
       - Confirm the CCB loader and registered type before copying upstream JSON.
-  - id: eoc
-    keywords: [EOC, effect_on_condition, condition, effect, talker, 条件, 效果]
-    paths: [data/json/, data/mods/, src/condition.cpp, src/effect_on_condition.cpp]
-    project_ids: [core-data, bundled-mods]
-    documentation_ids: [eoc.overview, reference.eoc-conditions, reference.eoc-effects]
-    source_symbols: [effect_on_condition]
-    validation_ids: [json-load]
-    compatibility:
-      - Validate talkers, variable scope, nesting, defaults, and load context.
-    upstream_differences:
-      - EOC syntax may differ when CCB registrations lag or diverge from upstream.
   - id: lua-api
     keywords: [Lua, LuaLS, Platform, callback, hook, 脚本, 能力]
-    paths: [data/lua/, tools/lua_api/, src/main.cpp, src/game_io.cpp, 'src/lua_platform*.cpp', 'src/lua_platform*.h']
+    paths: [data/lua/, tools/lua_api/, src/main.cpp, src/domains/game/game_io.cpp, 'src/scripting/lua_platform/**/*.cpp', 'src/scripting/lua_platform/lua_platform*.h']
     project_ids: [lua-api]
     documentation_ids: [architecture.lua-first-platform, architecture.lua-first-glossary]
     source_symbols: [platform_version]
@@ -58,8 +47,8 @@ entries:
     upstream_differences:
       - CCB Platform v1 is a CCB contract and is not inferred from CBN or CDDA APIs.
   - id: lua-first-platform
-    keywords: [Lua-first, Platform v1, pure Lua, main.lua, mod.lua, zero-config, JSON replacement, EOC replacement, 纯 Lua, 零配置, 替代 JSON, 替代 EOC]
-    paths: [data/lua/LUA_FIRST_PLATFORM.md, ai/lua-first-roadmap.yml, ai/lua-first-roadmap.schema.json, ai/lua-first-replacement-ledger.yml, ai/lua-first-replacement-ledger.schema.json, data/lua/, data/mods/Lua_First_Example/, tools/lua_api/, tools/agent/*lua_first*, tools/create_lua_mod.py, tools/migrate_lua_first.py, src/]
+    keywords: [Lua-first, Platform v1, pure Lua, main.lua, mod.lua, zero-config, JSON replacement, 纯 Lua, 零配置, 替代 JSON]
+    paths: [data/lua/LUA_FIRST_PLATFORM.md, ai/lua-first-roadmap.yml, ai/lua-first-roadmap.schema.json, data/lua/, data/mods/Lua_First_Example/, tools/lua_api/, tools/create_lua_mod.py, src/]
     project_ids: [lua-first-platform, lua-api, engine, developer-tools]
     documentation_ids: [architecture.lua-first-platform, architecture.lua-first-roadmap, architecture.lua-first-glossary]
     source_symbols: []
@@ -82,7 +71,7 @@ entries:
       - Shared ancestry does not make newer upstream behaviour authoritative for CCB.
   - id: save-compatibility
     keywords: [save, load, serialization, migration, world, 存档, 加载, 序列化, 迁移]
-    paths: [src/savegame.cpp, src/savegame_json.cpp, src/savegame_legacy.cpp, src/worldfactory.cpp]
+    paths: [src/domains/savegame/savegame.cpp, src/domains/savegame/savegame_json.cpp, src/domains/savegame/savegame_legacy.cpp, src/legacy_frontends/worldfactory.cpp]
     project_ids: [engine, tests]
     documentation_ids: [compatibility.save]
     source_symbols: []
@@ -104,7 +93,7 @@ entries:
       - Generated boundaries are repository-specific and must be re-discovered in CCB.
   - id: documentation-impact
     keywords: [documentation, docs impact, stale, translation, 文档, 影响, 翻译]
-    paths: [ai/docs-impact.yml, ai/documentation-registry.yml, doc/migration/, .github/pull_request_template.md, tools/agent/check_docs_impact.py]
+    paths: [ai/docs-impact.yml, .github/pull_request_template.md, tools/agent/check_docs_impact.py]
     project_ids: [governance, developer-tools]
     documentation_ids: [contributing.documentation-policy]
     source_symbols: []
@@ -113,3 +102,14 @@ entries:
       - Scope drift to declared source paths and preserve permanent moved stubs.
     upstream_differences:
       - CCB-Docs explains CCB contracts and never overrides upstream or CCB source.
+  - id: refactor-completion
+    keywords: [refactor, ratchet, metrics, completion, phase, 重构, 棘轮, 指标]
+    paths: [ai/refactor/, tools/agent/check_refactor_completion.py, tools/agent/check_rename_evasion.py, tools/agent/check_sim_link_wall.py, tools/agent/check_include_hygiene.py, tools/agent/function_metrics.py, src/]
+    project_ids: [engine, developer-tools]
+    documentation_ids: [architecture.project-map]
+    source_symbols: []
+    validation_ids: [refactor-completion, arch-boundaries, ui-blocking-audit, agent-context]
+    compatibility:
+      - Run check_refactor_completion.py --wp before closing any R-Plan v2 work package; never regress ratcheted metrics.
+    upstream_differences:
+      - R-Plan v2 refactoring architecture and metrics are CCB-specific.

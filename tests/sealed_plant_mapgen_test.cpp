@@ -2,19 +2,22 @@
 #include <string>
 
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "coordinates.h"
-#include "flexbuffer_json.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "item.h"
-#include "item_category.h"
-#include "json_loader.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "mapgen.h"
-#include "mapgendata.h"
+#include "domains/items/item_category.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/worldgen/mapgen.h"
+#include "domains/systems/mapgendata.h"
 #include "options_helpers.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const faction_id faction_free_merchants( "free_merchants" );
 static const furn_str_id furn_f_plant_seedling( "f_plant_seedling" );
@@ -25,7 +28,7 @@ TEST_CASE( "sealed_plant_keeps_its_seed_at_any_item_spawn_rate", "[mapgen][plant
     const std::string spawn_rate = GENERATE( "0.00", "0.50", "1.00", "5.00" );
     const override_option spawn_rate_override( "ITEM_SPAWNRATE", spawn_rate );
     item_category_spawn_rates &rates = item_category_spawn_rates::get_item_category_spawn_rates();
-    const item_category_id category = item( itype_seed_rose ).get_category_shallow().id;
+    const item_category_id category = ccb::domains::items::get_category_shallow( item( itype_seed_rose ) ).id;
     const float previous_rate = rates.get_spawn_rate( category );
     const on_out_of_scope restore_rate( [&rates, &category, previous_rate]() {
         rates.set_spawn_rate( category, previous_rate );
@@ -57,7 +60,7 @@ TEST_CASE( "sealed_plant_keeps_its_seed_at_any_item_spawn_rate", "[mapgen][plant
     CHECK( here.i_at( plot ).begin()->is_seed() );
     CHECK( here.i_at( plot ).begin()->typeId() == itype_seed_rose );
     CHECK( here.i_at( plot ).begin()->get_owner() == faction_free_merchants );
-    here.grow_plant( plot );
+    ccb::domains::maps::grow_plant( here,  plot );
     CHECK_FALSE( here.i_at( plot ).empty() );
 }
 

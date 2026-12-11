@@ -4,12 +4,12 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "cuboid_rectangle.h"
-#include "line.h"
-#include "omdata.h"
-#include "point.h"
-#include "simple_pathfinding.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/cuboid_rectangle.h"
+#include "domains/map/line.h"
+#include "domains/worldgen/omdata.h"
+#include "domains/map/point.h"
+#include "domains/map/simple_pathfinding.h"
 
 template<typename Point>
 static void test_greedy_line_path()

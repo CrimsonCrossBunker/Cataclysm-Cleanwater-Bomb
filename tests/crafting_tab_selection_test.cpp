@@ -1,8 +1,8 @@
 #include <array>
 
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "crafting_gui.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "legacy_frontends/menus/crafting_gui.h"
 #include "imgui/imgui.h"
 
 TEST_CASE( "crafting_keyboard_tabs_do_not_restore_stale_selection", "[crafting][imgui]" )

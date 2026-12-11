@@ -1,42 +1,47 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-#include <avatar.h>
-#include <character.h>
-#include <character_id.h>
-#include <condition.h>
-#include <coordinates.h>
-#include <debug.h>
-#include <dialogue.h>
-#include <dialogue_helpers.h>
-#include <enums.h>
-#include "flexbuffer_json.h"
-#include <inventory.h>
+#include "legacy_frontends/avatar.h"
+#include "domains/systems/calendar.h"
+#include "domains/character/character.h"
+#include "domains/character/character_id.h"
+#include "domains/dialogue/condition.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/systems/enums.h"
+#include "domains/npc/faction.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "legacy_frontends/game.h"
+#include "domains/items/inventory.h"
 #include <item.h>
-#include <item_location.h>
-#include <item_uid.h>
-#include <json_loader.h>
-#include <lua_platform_bindings_values.h>
-#include <lua_platform_crafting.h>
-#include <lua_platform_handle.h>
-#include <lua_platform_items.h>
-#include <lua_platform_vehicles.h>
-#include <map.h>
-#include <map_helpers.h>
-#include <map_selector.h>
-#include <math_parser_diag_value.h>
-#include <monster.h>
-#include <npc.h>
-#include <pimpl.h>
-#include <pocket_type.h>
-#include <point.h>
-#include <recipe.h>
-#include <ret_val.h>
-#include <talker.h>
-#include <type_id.h>
-#include <units.h>
-#include <veh_type.h>
-#include <vehicle.h>
-#include <visitable.h>
-#include <vpart_position.h>
+#include "domains/items/item_location.h"
+#include "domains/items/item_uid.h"
+#include "domains/systems/json_loader.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_crafting.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_items.h"
+#include "scripting/lua_platform/lua_platform_vehicles.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_selector.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/creatures/monster.h"
+#include "domains/npc/npc.h"
+#include "domains/character/pimpl.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/crafting/recipe.h"
+#include "domains/systems/ret_val.h"
+#include <sim/world/world_runtime.h>
+#include "domains/dialogue/talker.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/items/visitable.h"
+#include "domains/vehicles/vpart_position.h"
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -51,7 +56,9 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "lua_platform_sol.h"
+#include "game.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 #include "player_helpers.h"
 
 static const faction_id faction_free_merchants( "free_merchants" );
@@ -214,7 +221,8 @@ TEST_CASE( "lua_platform_vehicle_part_handles_fail_closed_on_remove_and_replace"
 
     part.removed = false;
     const std::int64_t old_uid = part.get_base().uid().get_value();
-    part.set_base( item( part.info().base_item ) );
+    part.set_base( item( part.info().base_item, calendar::turn_zero, item::default_charges_tag{},
+                         g != nullptr ? &g->runtime() : nullptr ) );
     CHECK( part.get_base().uid().get_value() != old_uid );
     const std::optional<cata::lua_platform::game_handle_error> replaced =
         part_handle.resolve_vehicle_part( runtime, 8 ).error;
@@ -247,6 +255,32 @@ TEST_CASE( "lua_platform_vehicle_handles_fail_closed_after_unload",
         stale->validation_error( runtime, 9 );
     REQUIRE( error );
     CHECK( error->code == "destroyed" );
+}
+
+TEST_CASE( "lua_platform_vehicle_api_has_no_implicit_vehicle_selector",
+           "[lua][platform][vehicles]" )
+{
+    sol::state lua;
+    sol::table services = lua.create_table();
+    cata::lua_platform::install_vehicle_api(
+        services,
+    []() {
+        return cata::lua_platform::game_handle_runtime();
+    },
+    []() {
+        return std::size_t( 1 );
+    },
+    []() {},
+    []() {} );
+
+    const sol::table vehicles = services["vehicles"];
+    REQUIRE( vehicles.valid() );
+    CHECK( vehicles["parts"].valid() );
+    CHECK( vehicles["set_part_enabled"].valid() );
+    CHECK( vehicles["open_part_service"].valid() );
+    CHECK_FALSE( vehicles["marked_service_vehicle"].valid() );
+    CHECK_FALSE( vehicles["current"].valid() );
+    CHECK_FALSE( vehicles["nearest"].valid() );
 }
 
 TEST_CASE( "lua_platform_vehicle_mutations_use_the_platform_write_gate",
@@ -297,8 +331,11 @@ TEST_CASE( "lua_platform_vehicle_part_service_rejects_invalid_requests_before_ui
         cata::lua_platform::game_handle::from_vehicle(
             target, { "map_vehicle", 0, 0, 0, 0, {} }, runtime, active_world );
     npc mechanic;
+    if( g != nullptr ) {
+        mechanic.bind_world( &g->runtime() );
+    }
     mechanic.normalize();
-    mechanic.setID( character_id( 1220 ), true );
+    ccb::domains::character::setID( mechanic,  character_id( 1220 ), true );
     mechanic.set_value( "vehicle_part_service_status", "unchanged" );
     const cata::lua_platform::game_handle mechanic_handle =
         cata::lua_platform::game_handle::from_creature(
@@ -364,7 +401,7 @@ TEST_CASE( "lua_platform_vehicle_part_service_rejects_invalid_requests_before_ui
         check_error( vehicle_handle, mechanic_handle, "stale_vehicle" );
     }
     SECTION( "replaced_mechanic_identity_is_rejected" ) {
-        mechanic.setID( character_id( 1221 ), true );
+        ccb::domains::character::setID( mechanic,  character_id( 1221 ), true );
         check_error( vehicle_handle, mechanic_handle, "stale_identity" );
     }
     SECTION( "replaced_world_is_rejected" ) {
@@ -412,7 +449,9 @@ TEST_CASE( "lua_platform_vehicle_cargo_requires_part_handle_not_index",
         return runtime;
     }, []() {
         return std::size_t( 1 );
-    }, []() {}, []() {} );
+    }, []() {}, []() {}, []() {
+        return calendar::turn;
+    } );
 
     const sol::table item_services = services["items"];
     REQUIRE( item_services.valid() );
@@ -505,7 +544,7 @@ TEST_CASE( "lua_platform_item_transform_retires_old_handle_and_reissues_identity
     const cata::lua_platform::game_handle_runtime_owner_ptr owner =
         cata::lua_platform::make_game_handle_runtime_owner();
     const cata::lua_platform::game_handle_runtime runtime( owner, 13 );
-    item value( itype_rock );
+    item value( itype_rock, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     const cata::lua_platform::game_handle old_handle =
         cata::lua_platform::game_handle::from_item(
             value, { "character_carried", value.uid().get_value(), 0, 0, 0, {} },
@@ -533,9 +572,12 @@ TEST_CASE( "lua_platform_item_holder_resolution_rejects_wrong_character",
         cata::lua_platform::make_game_handle_runtime_owner();
     const cata::lua_platform::game_handle_runtime runtime( owner, 14 );
     avatar character;
+    if( g != nullptr ) {
+        character.bind_world( &g->runtime() );
+    }
     character.normalize();
-    character.setID( character_id( 6400 ), true );
-    item value( itype_rock );
+    ccb::domains::character::setID( character,  character_id( 6400 ), true );
+    item value( itype_rock, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     const cata::lua_platform::game_handle character_handle =
         cata::lua_platform::game_handle::from_creature(
             character, { "character_inventory", 0, 0, 0, 0, {} },
@@ -571,7 +613,10 @@ TEST_CASE( "lua_platform_item_page_is_the_only_public_traversal_entry",
         return std::size_t( 1 );
     },
     []() {},
-    []() {} );
+    []() {},
+    []() {
+        return calendar::turn;
+    } );
 
     const sol::table items = services["items"];
     REQUIRE( items.valid() );
@@ -599,14 +644,18 @@ TEST_CASE( "lua_platform_inventory_remove_type_matches_character_removal_scope",
     constexpr std::size_t world_generation = 1;
 
     avatar native_character;
+    if( g != nullptr ) {
+        native_character.bind_world( &g->runtime() );
+    }
     native_character.normalize();
-    native_character.setID( character_id( 6401 ), true );
-    item &native_inventory_match = native_character.inv->add_item(
-                                       item( itype_backpack ), false, false, false );
-    item native_nested_container( itype_debug_backpack );
+    native_character.bind_world( &g->runtime() );
+    ccb::domains::character::setID( native_character,  character_id( 6401 ), true );
+    item &native_inventory_match = native_character.inventory_state().inv->add_item(
+                                       item( itype_backpack, calendar::turn, item::default_charges_tag{}, &g->runtime() ), false, false, false );
+    item native_nested_container( itype_debug_backpack, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     REQUIRE( native_nested_container.put_in(
-                 item( itype_backpack ), pocket_type::CONTAINER ).success() );
-    item &native_inventory_container = native_character.inv->add_item(
+                 item( itype_backpack, calendar::turn, item::default_charges_tag{}, &g->runtime() ), pocket_type::CONTAINER ).success() );
+    item &native_inventory_container = native_character.inventory_state().inv->add_item(
                                            std::move( native_nested_container ),
                                            false, false, false );
     item *native_nested_match = nullptr;
@@ -646,7 +695,7 @@ TEST_CASE( "lua_platform_inventory_remove_type_matches_character_removal_scope",
     } );
     CHECK( native_rocks.size() == 1 );
     CHECK_FALSE( native_character.has_weapon() );
-    native_character.inv->add_item( item( itype_2x4 ), false, false, false );
+    native_character.inventory_state().inv->add_item( item( itype_2x4 ), false, false, false );
     const auto native_unknown = native_character.remove_items_with(
     []( const item & entry ) {
         return entry.typeId() == itype_unknown_remove_type_test_;
@@ -655,15 +704,19 @@ TEST_CASE( "lua_platform_inventory_remove_type_matches_character_removal_scope",
     CHECK( native_character.has_amount( itype_2x4, 1 ) );
 
     avatar character;
+    if( g != nullptr ) {
+        character.bind_world( &g->runtime() );
+    }
     character.normalize();
-    character.setID( character_id( 6402 ), true );
+    character.bind_world( &g->runtime() );
+    ccb::domains::character::setID( character,  character_id( 6402 ), true );
 
-    item &inventory_match = character.inv->add_item(
-                                item( itype_backpack ), false, false, false );
-    item nested_container( itype_debug_backpack );
+    item &inventory_match = character.inventory_state().inv->add_item(
+                                item( itype_backpack, calendar::turn, item::default_charges_tag{}, &g->runtime() ), false, false, false );
+    item nested_container( itype_debug_backpack, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     REQUIRE( nested_container.put_in(
-                 item( itype_backpack ), pocket_type::CONTAINER ).success() );
-    item &nested_inventory_container = character.inv->add_item(
+                 item( itype_backpack, calendar::turn, item::default_charges_tag{}, &g->runtime() ), pocket_type::CONTAINER ).success() );
+    item &nested_inventory_container = character.inventory_state().inv->add_item(
                                            std::move( nested_container ), false, false, false );
     item *nested_inventory_match = nullptr;
     for( item *contained : nested_inventory_container.all_items_top() ) {
@@ -723,6 +776,8 @@ TEST_CASE( "lua_platform_inventory_remove_type_matches_character_removal_scope",
     cata::lua_platform::install_item_api(
     services, current_runtime, current_world, []() {}, [&]() {
         ++write_gate_calls;
+    }, []() {
+        return calendar::turn;
     } );
 
     const sol::protected_function remove_type =
@@ -756,7 +811,7 @@ TEST_CASE( "lua_platform_inventory_remove_type_matches_character_removal_scope",
     CHECK( wielded_item_handle.validation_error(
                runtime, world_generation ).has_value() );
 
-    character.inv->add_item( item( itype_2x4 ), false, false, false );
+    character.inventory_state().inv->add_item( item( itype_2x4 ), false, false, false );
     const std::uint64_t before_unknown_id =
         cata::lua_platform::item_holder_mutation_generation();
     const sol::protected_function_result unknown_result = remove_type(
@@ -773,14 +828,18 @@ TEST_CASE( "lua_platform_inventory_remove_type_matches_character_removal_scope",
     CHECK( character.has_amount( itype_2x4, 1 ) );
 
     avatar &avatar_decoy = character;
-    item &avatar_decoy_apple = avatar_decoy.inv->add_item(
+    item &avatar_decoy_apple = avatar_decoy.inventory_state().inv->add_item(
                                    item( itype_apple ), false, false, false );
     REQUIRE( avatar_decoy.has_item( avatar_decoy_apple ) );
     npc native_npc;
+    if( g != nullptr ) {
+        native_npc.bind_world( &g->runtime() );
+    }
     native_npc.normalize();
-    native_npc.setID( character_id( 6410 ), true );
-    item &native_npc_apple = native_npc.inv->add_item(
-                                 item( itype_apple ), false, false, false );
+    native_npc.bind_world( &g->runtime() );
+    ccb::domains::character::setID( native_npc,  character_id( 6410 ), true );
+    item &native_npc_apple = native_npc.inventory_state().inv->add_item(
+                                 item( itype_apple, calendar::turn, item::default_charges_tag{}, &g->runtime() ), false, false, false );
     REQUIRE( native_npc.has_item( native_npc_apple ) );
     const auto native_npc_removed = native_npc.remove_items_with(
     []( const item & entry ) {
@@ -789,10 +848,14 @@ TEST_CASE( "lua_platform_inventory_remove_type_matches_character_removal_scope",
     CHECK( native_npc_removed.size() == 1 );
 
     npc platform_npc;
+    if( g != nullptr ) {
+        platform_npc.bind_world( &g->runtime() );
+    }
     platform_npc.normalize();
-    platform_npc.setID( character_id( 6411 ), true );
-    item &platform_npc_apple = platform_npc.inv->add_item(
-                                   item( itype_apple ), false, false, false );
+    platform_npc.bind_world( &g->runtime() );
+    ccb::domains::character::setID( platform_npc,  character_id( 6411 ), true );
+    item &platform_npc_apple = platform_npc.inventory_state().inv->add_item(
+                                   item( itype_apple, calendar::turn, item::default_charges_tag{}, &g->runtime() ), false, false, false );
     REQUIRE( platform_npc.has_item( platform_npc_apple ) );
     cata::lua_platform::register_npc_handle_identity( platform_npc );
     const cata::lua_platform::game_handle npc_handle =
@@ -820,8 +883,12 @@ TEST_CASE( "lua_platform_inventory_consume_by_type_matches_native_talker_search"
     const cata::lua_platform::game_handle_runtime runtime( owner, 33 );
     constexpr std::size_t world_generation = 1;
     avatar character;
+    if( g != nullptr ) {
+        character.bind_world( &g->runtime() );
+    }
     character.normalize();
-    character.setID( character_id( 6403 ), true );
+    character.bind_world( &g->runtime() );
+    ccb::domains::character::setID( character,  character_id( 6403 ), true );
     item initial_apple( itype_apple );
     character.set_wielded_item( initial_apple );
     REQUIRE( character.has_amount( itype_apple, 1 ) );
@@ -849,6 +916,8 @@ TEST_CASE( "lua_platform_inventory_consume_by_type_matches_native_talker_search"
     cata::lua_platform::install_item_api(
     services, current_runtime, current_world, []() {}, [&]() {
         ++write_gate_calls;
+    }, []() {
+        return calendar::turn;
     } );
     const sol::protected_function consume =
         services["inventory"]["consume_by_type"];
@@ -984,16 +1053,20 @@ TEST_CASE( "lua_platform_item_page_binds_cursor_to_root_and_generations",
     std::size_t active_world = 1;
 
     avatar character;
+    if( g != nullptr ) {
+        character.bind_world( &g->runtime() );
+    }
     character.normalize();
-    character.setID( character_id( 6401 ), true );
-    character.inv->add_item(
-        item( itype_rock ), false, false, false );
-    character.inv->add_item(
-        item( itype_2x4 ), false, false, false );
-    item nested_container( itype_debug_backpack );
+    character.bind_world( &g->runtime() );
+    ccb::domains::character::setID( character,  character_id( 6401 ), true );
+    character.inventory_state().inv->add_item(
+        item( itype_rock, calendar::turn, item::default_charges_tag{}, &g->runtime() ), false, false, false );
+    character.inventory_state().inv->add_item(
+        item( itype_2x4, calendar::turn, item::default_charges_tag{}, &g->runtime() ), false, false, false );
+    item nested_container( itype_debug_backpack, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     REQUIRE( nested_container.put_in(
-                 item( itype_rock ), pocket_type::CONTAINER ).success() );
-    character.inv->add_item(
+                 item( itype_rock, calendar::turn, item::default_charges_tag{}, &g->runtime() ), pocket_type::CONTAINER ).success() );
+    character.inventory_state().inv->add_item(
         std::move( nested_container ), false, false, false );
 
     const cata::lua_platform::game_handle character_handle =
@@ -1012,7 +1085,9 @@ TEST_CASE( "lua_platform_item_page_binds_cursor_to_root_and_generations",
     cata::lua_platform::install_game_handle_api(
     lua, services, current_runtime, current_world, []() {} );
     cata::lua_platform::install_item_api(
-    services, current_runtime, current_world, []() {}, []() {} );
+    services, current_runtime, current_world, []() {}, []() {}, []() {
+        return calendar::turn;
+    } );
 
     const sol::table holder = lua.create_table_with(
                                   "kind", "character",
@@ -1117,11 +1192,11 @@ TEST_CASE( "lua_platform_item_page_binds_cursor_to_root_and_generations",
     CHECK( depth_page["truncated"].get<bool>() );
     CHECK( depth_page["stop_reason"].get<std::string>() == "max_depth" );
 
-    character.inv->clear();
+    character.inventory_state().inv->clear();
     for( int index = 0; index < 65; ++index ) {
         item entry( itype_rock );
         entry.set_var( "page_entry", index );
-        character.inv->add_item( std::move( entry ), false, false, false );
+        character.inventory_state().inv->add_item( std::move( entry ), false, false, false );
     }
     cata::lua_platform::bump_item_query_mutation_epoch();
     lua.open_libraries( sol::lib::base );
@@ -1168,15 +1243,16 @@ TEST_CASE( "lua_platform_inventory_has_items_sum_matches_native_condition",
     map &here = get_map();
     avatar &alpha = get_avatar();
     alpha.normalize();
-    alpha.setID( character_id( 6490 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 6490 ), true );
     const tripoint_bub_ms alpha_pos( 60, 60, 0 );
     alpha.setpos( here, alpha_pos );
     item alpha_rock( itype_rock );
     REQUIRE( alpha.Character::wield( alpha_rock, std::nullopt, false ) );
 
     npc beta;
+    beta.bind_world( here.world() );
     beta.normalize();
-    beta.setID( character_id( 6491 ), true );
+    ccb::domains::character::setID( beta,  character_id( 6491 ), true );
     cata::lua_platform::register_npc_handle_identity( beta );
     struct cleanup_npc_handle_identity {
         npc &value;
@@ -1227,7 +1303,7 @@ TEST_CASE( "lua_platform_inventory_has_items_sum_matches_native_condition",
                                      unrelated_vehicle_pos,
                                      0_degrees, 0, veh_spawn_status::UNDAMAGED );
     REQUIRE( unrelated_vehicle != nullptr );
-    REQUIRE( faction_tacoma_commune.is_valid() );
+    REQUIRE( g->runtime().factions()->is_valid( faction_tacoma_commune ) );
     REQUIRE( faction_tacoma_commune != alpha.get_faction_id() );
     REQUIRE( faction_tacoma_commune != beta.get_faction_id() );
     unrelated_vehicle->set_owner( faction_tacoma_commune );
@@ -1263,11 +1339,16 @@ TEST_CASE( "lua_platform_inventory_has_items_sum_matches_native_condition",
     cata::lua_platform::install_game_handle_api(
     lua, services, current_runtime, current_world, []() {} );
     cata::lua_platform::install_item_api(
-    services, current_runtime, current_world, []() {}, []() {} );
+    services, current_runtime, current_world, []() {}, []() {}, []() {
+        return calendar::turn;
+    } );
     const sol::protected_function has_items_sum =
         services["inventory"]["has_items_sum"];
 
     dialogue native_dialogue( get_talker_for( alpha ), get_talker_for( beta ) );
+    if( g != nullptr ) {
+        native_dialogue.bind_world( &g->runtime() );
+    }
     const auto compare_sum = [&]( const char *selector,
                                   const cata::lua_platform::game_handle & target,
     std::initializer_list<std::pair<const char *, double>> requested ) {
@@ -1332,11 +1413,12 @@ TEST_CASE( "lua_platform_recipe_mutations_match_native_talk_effects",
 
     avatar &alpha = get_avatar();
     alpha.normalize();
-    alpha.setID( character_id( 6498 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 6498 ), true );
 
     npc beta;
+    beta.bind_world( alpha.world() );
     beta.normalize();
-    beta.setID( character_id( 6499 ), true );
+    ccb::domains::character::setID( beta,  character_id( 6499 ), true );
     cata::lua_platform::register_npc_handle_identity( beta );
     struct cleanup_npc_handle_identity {
         npc &value;
@@ -1416,6 +1498,9 @@ TEST_CASE( "lua_platform_recipe_mutations_match_native_talk_effects",
     };
 
     dialogue native_pair( get_talker_for( alpha ), get_talker_for( beta ) );
+    if( g != nullptr ) {
+        native_pair.bind_world( &g->runtime() );
+    }
     alpha.forget_recipe( &regular );
     run_native_effect( "u_learn_recipe", recipe_cudgel_test_no_tools.str(), native_pair, false, "" );
     const bool native_avatar_learned = alpha.knows_recipe( &regular );
@@ -1476,6 +1561,9 @@ TEST_CASE( "lua_platform_recipe_mutations_match_native_talk_effects",
     // npc_* talker dispatch and the Platform service agree when beta is Avatar.
     alpha.forget_recipe( &regular );
     dialogue avatar_beta_pair( get_talker_for( beta ), get_talker_for( alpha ) );
+    if( g != nullptr ) {
+        avatar_beta_pair.bind_world( &g->runtime() );
+    }
     run_native_effect( "npc_learn_recipe", recipe_cudgel_test_no_tools.str(), avatar_beta_pair,
                        false, "" );
     const bool native_avatar_beta_learned = alpha.knows_recipe( &regular );
@@ -1532,15 +1620,16 @@ TEST_CASE( "lua_platform_consume_item_sum_matches_native_inventory_mutations",
     map &here = get_map();
     avatar &alpha = get_avatar();
     alpha.normalize();
-    alpha.setID( character_id( 6494 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 6494 ), true );
     const tripoint_bub_ms alpha_pos( 60, 60, 0 );
     const tripoint_bub_ms alpha_map_pos( 61, 60, 0 );
     const tripoint_bub_ms alpha_vehicle_pos( 59, 60, 0 );
     alpha.setpos( here, alpha_pos );
 
     npc beta;
+    beta.bind_world( here.world() );
     beta.normalize();
-    beta.setID( character_id( 6495 ), true );
+    ccb::domains::character::setID( beta,  character_id( 6495 ), true );
     beta.set_fac( faction_tacoma_commune );
     cata::lua_platform::register_npc_handle_identity( beta );
     struct cleanup_npc_handle_identity {
@@ -1562,7 +1651,7 @@ TEST_CASE( "lua_platform_consume_item_sum_matches_native_inventory_mutations",
         here.ter_set( pos, ter_t_floor.id() );
     }
     const tripoint_bub_ms foreign_decoy_pos( 62, 60, 0 );
-    REQUIRE( faction_free_merchants.is_valid() );
+    REQUIRE( g->runtime().factions()->is_valid( faction_free_merchants ) );
     REQUIRE( faction_free_merchants != alpha.get_faction_id() );
     REQUIRE( faction_free_merchants != beta.get_faction_id() );
     here.ter_set( foreign_decoy_pos, ter_t_floor.id() );
@@ -1609,8 +1698,8 @@ TEST_CASE( "lua_platform_consume_item_sum_matches_native_inventory_mutations",
     };
     const faction_id alpha_faction = alpha.get_faction_id();
     const faction_id beta_faction = beta.get_faction_id();
-    REQUIRE( alpha_faction.is_valid() );
-    REQUIRE( beta_faction.is_valid() );
+    REQUIRE( g->runtime().factions()->is_valid( alpha_faction ) );
+    REQUIRE( g->runtime().factions()->is_valid( beta_faction ) );
     REQUIRE( alpha_faction != beta_faction );
     stock_target( alpha, alpha_faction, alpha_map_pos, *alpha_cargo );
     stock_target( beta, beta_faction, beta_map_pos, *beta_cargo );
@@ -1645,7 +1734,9 @@ TEST_CASE( "lua_platform_consume_item_sum_matches_native_inventory_mutations",
     cata::lua_platform::install_game_handle_api(
     lua, services, current_runtime, current_world, []() {} );
     cata::lua_platform::install_item_api(
-    services, current_runtime, current_world, []() {}, []() {} );
+    services, current_runtime, current_world, []() {}, []() {}, []() {
+        return calendar::turn;
+    } );
 
     using item_amount_row = std::pair<const char *, double>;
     const auto run_native_effect = [&]( const std::string & selector,
@@ -1724,6 +1815,9 @@ TEST_CASE( "lua_platform_consume_item_sum_matches_native_inventory_mutations",
     };
 
     dialogue native_pair( get_talker_for( alpha ), get_talker_for( beta ) );
+    if( g != nullptr ) {
+        native_pair.bind_world( &g->runtime() );
+    }
     run_native_effect( "u_consume_item_sum", { { "battery", 14 }, { "rock", 1 } },
     native_pair );
     check_target_empty( alpha, alpha_faction, alpha_map_pos, *alpha_cargo );
@@ -1779,7 +1873,7 @@ TEST_CASE( "lua_platform_consume_item_sum_matches_native_inventory_mutations",
     beta.set_wielded_item( partial_native_battery );
     run_native_effect( "npc_consume_item_sum", { { "battery", 2 } }, native_pair );
     CHECK( beta.charges_of( itype_battery ) == 3 );
-    beta.inv->clear();
+    beta.inventory_state().inv->clear();
     item partial_platform_battery( itype_battery );
     partial_platform_battery.charges = 5;
     partial_platform_battery.set_owner( beta_faction );
@@ -1793,18 +1887,21 @@ TEST_CASE( "lua_platform_consume_item_sum_matches_native_inventory_mutations",
     // Beta-absent mutable actor fallback is the native event shape used by
     // npc_becomes_hostile. Both the native effect and Platform call target
     // the exact live alpha NPC in this case.
-    beta.inv->clear();
+    beta.inventory_state().inv->clear();
     item fallback_native_battery( itype_battery );
     fallback_native_battery.charges = 5;
     fallback_native_battery.set_owner( beta_faction );
     beta.set_wielded_item( fallback_native_battery );
     dialogue native_fallback( get_talker_for( beta ), std::unique_ptr<talker>() );
+    if( g != nullptr ) {
+        native_fallback.bind_world( &g->runtime() );
+    }
     const std::string beta_fallback_diagnostic = capture_debugmsg_during( [&]() {
         run_native_effect( "npc_consume_item_sum", { { "battery", 2 } }, native_fallback );
     } );
     CHECK( beta_fallback_diagnostic.find( "invalid beta talker" ) != std::string::npos );
     CHECK( beta.charges_of( itype_battery ) == 3 );
-    beta.inv->clear();
+    beta.inventory_state().inv->clear();
     item fallback_platform_battery( itype_battery );
     fallback_platform_battery.charges = 5;
     fallback_platform_battery.set_owner( beta_faction );
@@ -1817,18 +1914,21 @@ TEST_CASE( "lua_platform_consume_item_sum_matches_native_inventory_mutations",
 
     // The opposite participant fallback is also part of mutable dialogue
     // actor selection: an absent alpha resolves to the provided beta.
-    beta.inv->clear();
+    beta.inventory_state().inv->clear();
     item alpha_fallback_native_battery( itype_battery );
     alpha_fallback_native_battery.charges = 5;
     alpha_fallback_native_battery.set_owner( beta_faction );
     beta.set_wielded_item( alpha_fallback_native_battery );
     dialogue native_alpha_fallback( std::unique_ptr<talker>(), get_talker_for( beta ) );
+    if( g != nullptr ) {
+        native_alpha_fallback.bind_world( &g->runtime() );
+    }
     const std::string alpha_fallback_diagnostic = capture_debugmsg_during( [&]() {
         run_native_effect( "u_consume_item_sum", { { "battery", 2 } }, native_alpha_fallback );
     } );
     CHECK( alpha_fallback_diagnostic.find( "invalid alpha talker" ) != std::string::npos );
     CHECK( beta.charges_of( itype_battery ) == 3 );
-    beta.inv->clear();
+    beta.inventory_state().inv->clear();
     item alpha_fallback_platform_battery( itype_battery );
     alpha_fallback_platform_battery.charges = 5;
     alpha_fallback_platform_battery.set_owner( beta_faction );
@@ -1851,6 +1951,9 @@ TEST_CASE( "lua_platform_consume_item_sum_matches_native_inventory_mutations",
     item *native_backpack = add_backpack_with_bandages( beta, beta_faction );
     REQUIRE( native_backpack != nullptr );
     dialogue native_spill_dialogue( get_talker_for( alpha ), get_talker_for( beta ) );
+    if( g != nullptr ) {
+        native_spill_dialogue.bind_world( &g->runtime() );
+    }
     run_native_effect( "npc_consume_item_sum", { { "debug_backpack", 2 } },
     native_spill_dialogue );
     CHECK_FALSE( beta.has_amount( itype_debug_backpack, 1 ) );
@@ -1906,14 +2009,14 @@ TEST_CASE( "lua_platform_item_conditions_match_native_alpha_beta_and_item_talker
     map &here = get_map();
     avatar &alpha = get_avatar();
     alpha.normalize();
-    alpha.setID( character_id( 6510 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 6510 ), true );
     const tripoint_bub_ms alpha_pos( 60, 60, 0 );
     alpha.setpos( here, alpha_pos );
-    item &alpha_rock = alpha.inv->add_item(
+    item &alpha_rock = alpha.inventory_state().inv->add_item(
                            item( itype_rock ), false, false, false );
     REQUIRE( alpha.has_item( alpha_rock ) );
     alpha_rock.set_flag( json_flag_FIRE );
-    item &alpha_water = alpha.inv->add_item(
+    item &alpha_water = alpha.inventory_state().inv->add_item(
                             item( itype_water_clean ), false, false, false );
     alpha_water.charges = 3;
     item alpha_tool( itype_soldering_iron_portable );
@@ -1921,13 +2024,14 @@ TEST_CASE( "lua_platform_item_conditions_match_native_alpha_beta_and_item_talker
     alpha_cell.ammo_set( itype_battery, 5 );
     REQUIRE( alpha_tool.put_in( alpha_cell, pocket_type::MAGAZINE_WELL ).success() );
     REQUIRE( alpha_tool.ammo_remaining() == 5 );
-    item &stored_alpha_tool = alpha.inv->add_item(
+    item &stored_alpha_tool = alpha.inventory_state().inv->add_item(
                                   std::move( alpha_tool ), false, false, false );
     REQUIRE( alpha.has_item( stored_alpha_tool ) );
 
     npc beta;
+    beta.bind_world( here.world() );
     beta.normalize();
-    beta.setID( character_id( 6511 ), true );
+    ccb::domains::character::setID( beta,  character_id( 6511 ), true );
     cata::lua_platform::register_npc_handle_identity( beta );
     struct cleanup_npc_handle_identity {
         npc &value;
@@ -1937,10 +2041,10 @@ TEST_CASE( "lua_platform_item_conditions_match_native_alpha_beta_and_item_talker
     } retire_beta_identity{ beta };
     const tripoint_bub_ms beta_pos( 65, 60, 0 );
     beta.spawn_at_precise( here.get_abs( beta_pos ) );
-    item &beta_bandages = beta.inv->add_item(
+    item &beta_bandages = beta.inventory_state().inv->add_item(
                               item( itype_bandages ), false, false, false );
     REQUIRE( beta.has_item( beta_bandages ) );
-    item &beta_water = beta.inv->add_item(
+    item &beta_water = beta.inventory_state().inv->add_item(
                            item( itype_water_clean ), false, false, false );
     beta_water.charges = 2;
 
@@ -1972,7 +2076,9 @@ TEST_CASE( "lua_platform_item_conditions_match_native_alpha_beta_and_item_talker
     cata::lua_platform::install_game_handle_api(
     lua, services, current_runtime, current_world, []() {} );
     cata::lua_platform::install_item_api(
-    services, current_runtime, current_world, []() {}, []() {} );
+    services, current_runtime, current_world, []() {}, []() {}, []() {
+        return calendar::turn;
+    } );
     const sol::protected_function has_items =
         services["inventory"]["has_items"];
     const sol::protected_function category_count =
@@ -1983,6 +2089,9 @@ TEST_CASE( "lua_platform_item_conditions_match_native_alpha_beta_and_item_talker
         services["inventory"]["has_item_type_flag"];
 
     dialogue native_pair( get_talker_for( alpha ), get_talker_for( beta ) );
+    if( g != nullptr ) {
+        native_pair.bind_world( &g->runtime() );
+    }
     const auto compare_items = [&](
                                    const char *selector, const cata::lua_platform::game_handle & target,
                                    const char *item_id, const std::int64_t count,
@@ -2106,9 +2215,9 @@ TEST_CASE( "lua_platform_item_conditions_match_native_alpha_beta_and_item_talker
     item &empty_on_map = here.add_item(
                              empty_tool_pos, item( itype_test_charged_fast_cutter ) );
     item_location loaded_location(
-        map_cursor( here.get_abs( loaded_tool_pos ) ), &loaded_on_map );
+        map_cursor( here, here.get_abs( loaded_tool_pos ) ), &loaded_on_map );
     item_location empty_location(
-        map_cursor( here.get_abs( empty_tool_pos ) ), &empty_on_map );
+        map_cursor( here, here.get_abs( empty_tool_pos ) ), &empty_on_map );
     REQUIRE( loaded_location );
     REQUIRE( empty_location );
     const cata::lua_platform::game_handle loaded_handle =
@@ -2127,6 +2236,9 @@ TEST_CASE( "lua_platform_item_conditions_match_native_alpha_beta_and_item_talker
     const cata::lua_platform::game_handle & tool_handle ) {
         dialogue native_item_dialogue( get_talker_for( alpha ),
                                        get_talker_for( location ) );
+        if( g != nullptr ) {
+            native_item_dialogue.bind_world( &g->runtime() );
+        }
         const bool expected = native_has_ammo( native_item_dialogue );
         const sol::protected_function_result call = has_ammo(
                     tool_handle, alpha_handle );

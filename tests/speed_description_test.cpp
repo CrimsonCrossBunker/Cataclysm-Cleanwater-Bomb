@@ -2,12 +2,14 @@
 #include <string>
 #include <vector>
 
+#include "avatar.h"
 #include "cata_catch.h"
-#include "map_helpers.h"
-#include "monster.h"
-#include "mtype.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map_helpers.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/mtype.h"
 #include "player_helpers.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 
 static const mtype_id mon_test_speed_desc_base( "mon_test_speed_desc_base" );
 static const mtype_id mon_test_speed_desc_base_150( "mon_test_speed_desc_base_150" );
@@ -35,6 +37,7 @@ TEST_CASE( "monster_speed_description", "[monster][speed_description]" )
         clear_avatar();
         monster mon( mon_id );
         return monster::speed_description(
+                   get_avatar(),
                    mon.speed_rating(),
                    mon.has_flag( mon_flag_IMMOBILE ),
                    mon.type->speed_desc
@@ -60,7 +63,8 @@ TEST_CASE( "monster_speed_description", "[monster][speed_description]" )
     SECTION( "passing invalid parameters" ) {
         GIVEN( "a null id" ) {
             std::string speed_string =
-                monster::speed_description( 1.0, false, speed_description_id::NULL_ID() );
+                monster::speed_description( get_avatar(), 1.0, false,
+                                            speed_description_id::NULL_ID() );
 
             THEN( "returned string is empty" ) {
                 CHECK( speed_string.empty() );
@@ -69,7 +73,7 @@ TEST_CASE( "monster_speed_description", "[monster][speed_description]" )
 
         GIVEN( "an invalid id" ) {
             std::string speed_string =
-                monster::speed_description( 1.0, false,
+                monster::speed_description( get_avatar(), 1.0, false,
                                             speed_description_ID_THAT_DOES_NOT_EXIST );
 
             THEN( "returned string is empty" ) {

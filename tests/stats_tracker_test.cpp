@@ -7,28 +7,29 @@
 #include <utility>
 #include <vector>
 
-#include "achievement.h"
-#include "calendar.h"
+#include "domains/systems/achievement.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_variant.h"
-#include "character.h"
-#include "character_id.h"
-#include "coordinates.h"
-#include "event.h"
-#include "event_bus.h"
-#include "event_statistics.h"
-#include "event_subscriber.h"
-#include "flexbuffer_json.h"
+#include "domains/systems/cata_variant.h"
+#include "domains/character/character.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/event.h"
+#include "domains/systems/event_bus.h"
+#include "domains/systems/event_statistics.h"
+#include "domains/systems/event_subscriber.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "game.h"
-#include "json_loader.h"
-#include "map_helpers.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "map_scale_constants.h"
-#include "monster.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/creatures/monster.h"
 #include "options_helpers.h"
-#include "point.h"
-#include "stats_tracker.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "domains/systems/stats_tracker.h"
+#include "domains/systems/type_id.h"
 
 static const event_statistic_id event_statistic_avatar_damage_taken( "avatar_damage_taken" );
 static const event_statistic_id event_statistic_avatar_id( "avatar_id" );
@@ -79,7 +80,9 @@ static const score_id score_score_moves( "score_moves" );
 TEST_CASE( "stats_tracker_count_events", "[stats]" )
 {
     stats_tracker s;
+    s.bind_world( &g->runtime() );
     event_bus b;
+    b.bind_world( &g->runtime() );
     b.subscribe( &s );
 
     clear_overmaps();
@@ -110,7 +113,9 @@ TEST_CASE( "stats_tracker_count_events", "[stats]" )
 TEST_CASE( "stats_tracker_total_events", "[stats]" )
 {
     stats_tracker s;
+    s.bind_world( &g->runtime() );
     event_bus b;
+    b.bind_world( &g->runtime() );
     b.subscribe( &s );
 
     const character_id u_id = get_player_character().getID();
@@ -139,7 +144,9 @@ TEST_CASE( "stats_tracker_total_events", "[stats]" )
 TEST_CASE( "stats_tracker_minimum_events", "[stats]" )
 {
     stats_tracker s;
+    s.bind_world( &g->runtime() );
     event_bus b;
+    b.bind_world( &g->runtime() );
     b.subscribe( &s );
 
     const mtype_id no_monster;
@@ -165,7 +172,9 @@ TEST_CASE( "stats_tracker_minimum_events", "[stats]" )
 TEST_CASE( "stats_tracker_maximum_events", "[stats]" )
 {
     stats_tracker s;
+    s.bind_world( &g->runtime() );
     event_bus b;
+    b.bind_world( &g->runtime() );
     b.subscribe( &s );
 
     const mtype_id no_monster;
@@ -191,7 +200,9 @@ TEST_CASE( "stats_tracker_maximum_events", "[stats]" )
 TEST_CASE( "stats_tracker_event_time_bounds", "[stats]" )
 {
     stats_tracker s;
+    s.bind_world( &g->runtime() );
     event_bus b;
+    b.bind_world( &g->runtime() );
     b.subscribe( &s );
 
     const character_id u_id = get_player_character().getID();
@@ -220,7 +231,9 @@ static void send_game_start( event_bus &b, const character_id &u_id )
 TEST_CASE( "stats_tracker_with_event_statistics", "[stats]" )
 {
     stats_tracker s;
+    s.bind_world( &g->runtime() );
     event_bus b;
+    b.bind_world( &g->runtime() );
     b.subscribe( &s );
 
     SECTION( "movement" ) {
@@ -428,7 +441,9 @@ struct watch_stat : stat_watcher {
 TEST_CASE( "stats_tracker_watchers", "[stats]" )
 {
     stats_tracker s;
+    s.bind_world( &g->runtime() );
     event_bus b;
+    b.bind_world( &g->runtime() );
     b.subscribe( &s );
 
     SECTION( "movement" ) {
@@ -591,7 +606,9 @@ TEST_CASE( "achievements_tracker", "[stats]" )
     std::map<achievement_id, const achievement *> achievements_completed;
     std::map<achievement_id, const achievement *> achievements_failed;
     event_bus b;
+    b.bind_world( &g->runtime() );
     stats_tracker s;
+    s.bind_world( &g->runtime() );
     b.subscribe( &s );
     achievements_tracker a( s, [&]( const achievement * a, bool /*achievements_enabled*/ ) {
         achievements_completed.emplace( a->id, a );
@@ -599,6 +616,7 @@ TEST_CASE( "achievements_tracker", "[stats]" )
     [&]( const achievement * a, bool /*achievements_enabled*/ ) {
         achievements_failed.emplace( a->id, a );
     }, true );
+    a.bind_world( &g->runtime() );
     b.subscribe( &a );
 
     const character_id u_id = get_player_character().getID();
@@ -967,7 +985,7 @@ TEST_CASE( "achievements_tracker_in_game", "[stats]" )
 
     const cata::event avatar_zombie_kill =
         dynamic_event
-        ? cata::event::make_dyn( event_type::character_kills_monster, args )
+        ? cata::event::make_dyn( event_type::character_kills_monster, args, calendar::turn )
         : cata::event::make<event_type::character_kills_monster>( u_id, mon_zombie, 0 );
     get_event_bus().send_with_talker( get_player_character().as_character(), dummy_monster.as_monster(),
                                       avatar_zombie_kill );
@@ -1022,6 +1040,7 @@ TEST_CASE( "legacy_stats_tracker_save_loading", "[stats]" )
     })";
     JsonValue jsin = json_loader::from_string( json_string );
     stats_tracker s;
+    s.bind_world( &g->runtime() );
     s.deserialize( jsin.get_object() );
     CHECK( s.get_events( event_type::character_triggers_trap ).count() == 2 );
     CHECK( s.get_events( event_type::character_kills_monster ).count() == 0 );

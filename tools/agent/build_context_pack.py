@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -16,6 +17,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 MIN_TOKEN_LIMIT = 512
+DEFAULT_DOCS_CHUNKS = ROOT.parent / "CCB-Docs/docs/ai/docs-chunks.jsonl"
 
 
 def load_yaml(path: Path) -> dict:
@@ -135,15 +137,98 @@ def truncate_linewise(content: str, characters: int) -> tuple[str, bool]:
     return prefix.rstrip() + "\n[truncated]\n", True
 
 
+def resolve_docs_chunks_path(cli_path: Path | None) -> Path | None:
+    """Locate sibling CCB-Docs docs-chunks.jsonl without failing offline CI."""
+    if cli_path is not None:
+        return cli_path
+    env_path = os.environ.get("CCB_DOCS_CHUNKS")
+    if env_path:
+        return Path(env_path)
+    if DEFAULT_DOCS_CHUNKS.is_file():
+        return DEFAULT_DOCS_CHUNKS
+    try:
+        common = subprocess.run(
+            ["git", "rev-parse", "--git-common-dir"],
+            cwd=ROOT,
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        ).stdout.strip()
+        if common:
+            common_dir = (ROOT / common).resolve()
+            if len(common_dir.parents) >= 2:
+                candidate = common_dir.parents[1] / "CCB-Docs/docs/ai/docs-chunks.jsonl"
+                if candidate.is_file():
+                    return candidate
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    return None
+
+
+def load_docs_chunks(
+    chunks_path: Path | None,
+    doc_ids: list[str],
+    language: str = "en",
+    max_chunks_per_doc: int = 3,
+    max_chars_per_chunk: int = 600,
+) -> list[dict]:
+    """Read bounded CCB-Docs chunks matching selected documentation_ids."""
+    if chunks_path is None or not chunks_path.is_file() or not doc_ids:
+        return []
+    wanted = set(doc_ids)
+    per_doc: dict[str, list[dict]] = {doc_id: [] for doc_id in doc_ids}
+    with chunks_path.open("r", encoding="utf-8") as handle:
+        for raw in handle:
+            line = raw.strip()
+            if not line:
+                continue
+            rec = json.loads(line)
+            doc_id = rec.get("id")
+            if doc_id not in wanted or rec.get("language") != language:
+                continue
+            bucket = per_doc[doc_id]
+            if len(bucket) >= max_chunks_per_doc:
+                continue
+            excerpt, was_cut = truncate_linewise(
+                rec.get("content", ""), max_chars_per_chunk
+            )
+            bucket.append(
+                {
+                    "id": doc_id,
+                    "language": rec["language"],
+                    "heading": rec.get("heading", ""),
+                    "url": rec.get("url", ""),
+                    "content": excerpt,
+                    "truncated": was_cut,
+                }
+            )
+    selected: list[dict] = []
+    for doc_id in doc_ids:
+        selected.extend(per_doc[doc_id])
+    return selected
+
+
 def fit_budget(pack: dict, agent_paths: list[str], token_limit: int) -> dict:
     contents = {
         path: (ROOT / path).read_text(encoding="utf-8") for path in agent_paths
     }
     pack["agents"] = [
-        {"path": path, "content": "", "truncated": False} for path in agent_paths
+        {"path": path, "content": contents[path], "truncated": False}
+        for path in agent_paths
     ]
     pack["estimated_tokens"] = estimated_tokens(pack)
     pack["truncated"] = False
+
+    while pack["estimated_tokens"] > token_limit and pack.get("docs_chunks"):
+        pack["docs_chunks"].pop()
+        pack["truncated"] = True
+        pack["estimated_tokens"] = estimated_tokens(pack)
+
+    pack["agents"] = [
+        {"path": path, "content": "", "truncated": False} for path in agent_paths
+    ]
+    pack["estimated_tokens"] = estimated_tokens(pack)
 
     prune_order = ("source_paths", "source_symbols", "documentation_ids")
     for field in prune_order:
@@ -181,7 +266,16 @@ def fit_budget(pack: dict, agent_paths: list[str], token_limit: int) -> dict:
     return pack
 
 
-def build_pack(task: str, task_ids: list[str], files: list[str], token_limit: int) -> dict:
+def build_pack(
+    task: str,
+    task_ids: list[str],
+    files: list[str],
+    token_limit: int,
+    *,
+    docs_chunks_path: Path | None = None,
+    docs_lang: str = "en",
+    enable_docs_chunks: bool = True,
+) -> dict:
     if token_limit < MIN_TOKEN_LIMIT:
         raise ValueError(f"token limit must be at least {MIN_TOKEN_LIMIT}")
     known = tracked_paths()
@@ -248,6 +342,7 @@ def build_pack(task: str, task_ids: list[str], files: list[str], token_limit: in
         "documentation_ids": sorted(
             {item for route in routes for item in route["documentation_ids"]}
         ),
+        "docs_chunks": [],
         "tests": selected_tests,
         "generated_boundaries": generated_for_paths(generated, patterns, files),
         "compatibility": sorted(route_compatibility | project_boundaries),
@@ -259,6 +354,12 @@ def build_pack(task: str, task_ids: list[str], files: list[str], token_limit: in
             for entry in selected_tests
         ],
     }
+    if enable_docs_chunks:
+        pack["docs_chunks"] = load_docs_chunks(
+            resolve_docs_chunks_path(docs_chunks_path),
+            pack["documentation_ids"],
+            language=docs_lang,
+        )
     return fit_budget(pack, nearest_agents(files, project_entries), token_limit)
 
 
@@ -283,6 +384,15 @@ def markdown(pack: dict) -> str:
         lines.extend([f"## {title}", ""])
         lines.extend(f"- {item}" for item in pack[field])
         lines.append("")
+    if pack.get("docs_chunks"):
+        lines.extend(["## CCB-Docs Excerpts", ""])
+        for chunk in pack["docs_chunks"]:
+            lines.append(
+                f"- [{chunk['id']}] {chunk['heading']} ({chunk['url']})"
+            )
+            if chunk["content"]:
+                lines.append(chunk["content"].rstrip())
+        lines.append("")
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -292,6 +402,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--task-id", action="append", default=[])
     parser.add_argument("--file", action="append", default=[])
     parser.add_argument("--token-limit", type=int, default=8000)
+    parser.add_argument("--docs-chunks", type=Path, default=None)
+    parser.add_argument("--docs-lang", choices=("zh_CN", "en"), default="en")
     parser.add_argument("--format", choices=("json", "markdown"), default="json")
     parser.add_argument("--output", type=Path)
     return parser.parse_args()
@@ -300,7 +412,14 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     args = parse_args()
     try:
-        pack = build_pack(args.task, args.task_id, args.file, args.token_limit)
+        pack = build_pack(
+            args.task,
+            args.task_id,
+            args.file,
+            args.token_limit,
+            docs_chunks_path=args.docs_chunks,
+            docs_lang=args.docs_lang,
+        )
         schema = json.loads((ROOT / "ai/context-pack.schema.json").read_text(encoding="utf-8"))
         jsonschema.Draft202012Validator(schema).validate(pack)
     except (OSError, ValueError, jsonschema.ValidationError) as error:

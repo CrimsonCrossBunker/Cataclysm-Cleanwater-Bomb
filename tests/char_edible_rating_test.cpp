@@ -3,18 +3,24 @@
 #include <string>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character.h"
-#include "flag.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
+#include "game.h"
+#include "domains/items/flag.h"
 #include "item.h"
-#include "itype.h"
+#include "domains/items/itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
-#include "ret_val.h"
-#include "type_id.h"
-#include "uistate.h"
-#include "value_ptr.h"
+#include "domains/systems/ret_val.h"
+#include "sim/world/world_runtime.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/value_ptr.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 // Character "edible rating" tests, covering the `can_eat` and `will_eat` functions
 static const efftype_id effect_nausea( "nausea" );
@@ -59,20 +65,22 @@ TEST_CASE( "toxic_food_warning_can_be_disabled", "[will_eat][edible_rating]" )
 {
     clear_avatar();
     avatar &you = get_avatar();
+    REQUIRE( you.world() != nullptr );
     item food{ itype_mutant_tallow };
-    const bool old_warning = uistate.distraction_toxin_food;
+    auto &distractions = you.world()->distractions();
+    const bool old_warning = distractions.distraction_toxin_food;
     on_out_of_scope restore( [&]() {
-        uistate.distraction_toxin_food = old_warning;
+        distractions.distraction_toxin_food = old_warning;
     } );
-    uistate.distraction_toxin_food = true;
-    CHECK_FALSE( you.will_eat( food, false ).success() );
-    uistate.distraction_toxin_food = false;
-    CHECK( you.will_eat( food, false ).success() );
+    distractions.distraction_toxin_food = true;
+    CHECK_FALSE( ccb::domains::character::will_eat( you,  food, false ).success() );
+    distractions.distraction_toxin_food = false;
+    CHECK( ccb::domains::character::will_eat( you,  food, false ).success() );
 }
 
 static void expect_can_eat( avatar &dummy, item &food )
 {
-    auto rate_can = dummy.can_eat( food );
+    auto rate_can = ccb::domains::character::can_eat( dummy,  food );
     CHECK( rate_can.success() );
     CHECK( rate_can.str().empty() );
     CHECK( rate_can.value() == EDIBLE );
@@ -81,7 +89,7 @@ static void expect_can_eat( avatar &dummy, item &food )
 static void expect_cannot_eat( avatar &dummy, item &food, const std::string &expect_reason,
                                int expect_rating = INEDIBLE )
 {
-    auto rate_can = dummy.can_eat( food );
+    auto rate_can = ccb::domains::character::can_eat( dummy,  food );
     CHECK_FALSE( rate_can.success() );
     CHECK( rate_can.str() == expect_reason );
     CHECK( rate_can.value() == expect_rating );
@@ -92,7 +100,7 @@ static void expect_will_eat( avatar &dummy, item &food, const std::string &expec
 {
     // will_eat returns the first element in a vector of ret_val<edible_rating>
     // this function only looks at the first (since each is tested separately)
-    auto rate_will = dummy.will_eat( food );
+    auto rate_will = ccb::domains::character::will_eat( dummy,  food );
     CHECK( rate_will.str() == expect_consequence );
     CHECK( rate_will.value() == expect_rating );
 }
@@ -100,6 +108,7 @@ static void expect_will_eat( avatar &dummy, item &food, const std::string &expec
 TEST_CASE( "cannot_eat_non-comestible", "[can_eat][will_eat][edible_rating][nonfood]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     GIVEN( "something not edible" ) {
         item sheet_cotton( itype_sheet_cotton );
 
@@ -112,6 +121,7 @@ TEST_CASE( "cannot_eat_non-comestible", "[can_eat][will_eat][edible_rating][nonf
 TEST_CASE( "cannot_eat_dirty_food", "[can_eat][edible_rating][dirty]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
 
     GIVEN( "food that is dirty" ) {
         item chocolate( itype_chocolate );
@@ -127,12 +137,13 @@ TEST_CASE( "cannot_eat_dirty_food", "[can_eat][edible_rating][dirty]" )
 TEST_CASE( "who_can_eat_while_underwater", "[can_eat][edible_rating][underwater]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_body();
     item sushi( itype_sushi_fishroll );
     item water( itype_water_clean );
 
     GIVEN( "character is underwater" ) {
-        dummy.set_underwater( true );
+        ccb::domains::character::set_underwater( dummy,  true );
         REQUIRE( dummy.is_underwater() );
 
         WHEN( "they have no special mutation" ) {
@@ -168,6 +179,7 @@ TEST_CASE( "who_can_eat_while_underwater", "[can_eat][edible_rating][underwater]
 TEST_CASE( "when_frozen_food_can_be_eaten", "[can_eat][edible_rating][frozen]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
 
     GIVEN( "food that is not edible when frozen" ) {
         item apple( itype_apple );
@@ -251,6 +263,7 @@ TEST_CASE( "when_frozen_food_can_be_eaten", "[can_eat][edible_rating][frozen]" )
 TEST_CASE( "who_can_eat_inedible_animal_food", "[can_eat][edible_rating][inedible][animal]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_body();
     // Note: There are similar conditions for INEDIBLE food with FELINE or LUPINE flags, but
     // "birdfood" and "cattlefodder" are the only INEDIBLE items that exist in the game.
@@ -303,6 +316,7 @@ TEST_CASE( "who_can_eat_inedible_animal_food", "[can_eat][edible_rating][inedibl
 TEST_CASE( "what_herbivores_can_eat", "[can_eat][edible_rating][herbivore]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_body();
 
     GIVEN( "character is an herbivore" ) {
@@ -330,6 +344,7 @@ TEST_CASE( "what_herbivores_can_eat", "[can_eat][edible_rating][herbivore]" )
 TEST_CASE( "what_carnivores_can_eat", "[can_eat][edible_rating][carnivore]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_body();
 
     GIVEN( "character is a carnivore" ) {
@@ -379,6 +394,7 @@ TEST_CASE( "what_carnivores_can_eat", "[can_eat][edible_rating][carnivore]" )
 TEST_CASE( "what_you_can_eat_with_a_mycus_dependency", "[can_eat][edible_rating][mycus]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_body();
 
     GIVEN( "character is mycus-dependent" ) {
@@ -404,6 +420,7 @@ TEST_CASE( "what_you_can_eat_with_a_mycus_dependency", "[can_eat][edible_rating]
 TEST_CASE( "what_you_can_drink_with_a_proboscis", "[can_eat][edible_rating][proboscis]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_body();
 
     GIVEN( "character has a proboscis" ) {
@@ -456,6 +473,7 @@ TEST_CASE( "what_you_can_drink_with_a_proboscis", "[can_eat][edible_rating][prob
 TEST_CASE( "can_eat_with_nausea", "[will_eat][edible_rating][nausea]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     item toastem( itype_toastem );
 
     GIVEN( "character has nausea" ) {
@@ -473,6 +491,7 @@ TEST_CASE( "can_eat_with_nausea", "[will_eat][edible_rating][nausea]" )
 TEST_CASE( "can_eat_with_allergies", "[will_eat][edible_rating][allergy]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_body();
     item fruit( itype_apple );
     REQUIRE( fruit.has_flag( flag_ALLERGEN_FRUIT ) );
@@ -491,12 +510,13 @@ TEST_CASE( "can_eat_with_allergies", "[will_eat][edible_rating][allergy]" )
 TEST_CASE( "who_will_eat_rotten_food", "[will_eat][edible_rating][rotten]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_body();
 
     GIVEN( "food just barely rotten" ) {
         item toastem_rotten = item( itype_toastem );
-        toastem_rotten.set_relative_rot( 1.01 );
-        REQUIRE( toastem_rotten.rotten() );
+        ccb::domains::items::set_relative_rot( toastem_rotten,  1.01, calendar::turn );
+        REQUIRE( ccb::domains::items::rotten( toastem_rotten ) );
 
         WHEN( "character is normal" ) {
             REQUIRE_FALSE( dummy.has_trait( trait_SAPROPHAGE ) );
@@ -505,7 +525,7 @@ TEST_CASE( "who_will_eat_rotten_food", "[will_eat][edible_rating][rotten]" )
             THEN( "they can eat it, though they are disgusted by it" ) {
                 expect_can_eat( dummy, toastem_rotten );
 
-                auto conseq = dummy.will_eat( toastem_rotten, false );
+                auto conseq = ccb::domains::character::will_eat( dummy,  toastem_rotten, false );
                 CHECK( conseq.value() == ROTTEN );
                 CHECK( conseq.str() == "This is rotten and smells awful!" );
             }
@@ -518,7 +538,7 @@ TEST_CASE( "who_will_eat_rotten_food", "[will_eat][edible_rating][rotten]" )
             THEN( "they can eat it, and don't mind that it is rotten" ) {
                 expect_can_eat( dummy, toastem_rotten );
 
-                auto conseq = dummy.will_eat( toastem_rotten, false );
+                auto conseq = ccb::domains::character::will_eat( dummy,  toastem_rotten, false );
                 CHECK( conseq.value() == EDIBLE );
                 CHECK( conseq.str().empty() );
             }
@@ -531,7 +551,7 @@ TEST_CASE( "who_will_eat_rotten_food", "[will_eat][edible_rating][rotten]" )
             THEN( "they can eat it, and like that it is rotten" ) {
                 expect_can_eat( dummy, toastem_rotten );
 
-                auto conseq = dummy.will_eat( toastem_rotten, false );
+                auto conseq = ccb::domains::character::will_eat( dummy,  toastem_rotten, false );
                 CHECK( conseq.value() == EDIBLE );
                 CHECK( conseq.str().empty() );
             }
@@ -542,11 +562,12 @@ TEST_CASE( "who_will_eat_rotten_food", "[will_eat][edible_rating][rotten]" )
 TEST_CASE( "who_will_eat_cooked_human_flesh", "[will_eat][edible_rating][cannibal]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_body();
 
     GIVEN( "some cooked human flesh" ) {
         item flesh( itype_human_cooked );
-        REQUIRE( flesh.has_vitamin( vitamin_human_flesh_vitamin ) );
+        REQUIRE( ccb::domains::items::has_vitamin( flesh,  vitamin_human_flesh_vitamin ) );
 
         WHEN( "character is not a cannibal" ) {
             REQUIRE_FALSE( dummy.has_trait( trait_CANNIBAL ) );

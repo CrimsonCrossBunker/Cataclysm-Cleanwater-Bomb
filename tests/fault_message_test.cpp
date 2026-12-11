@@ -6,15 +6,18 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "fault.h"
+#include "domains/items/fault.h"
+#include "game.h"
 #include "item.h"
-#include "item_location.h"
-#include "map_helpers.h"
-#include "messages.h"
-#include "npc.h"
+#include "domains/items/item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map_helpers.h"
+#include "domains/systems/messages.h"
+#include "domains/npc/npc.h"
 #include "player_helpers.h"
-#include "string_formatter.h"
-#include "type_id.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/type_id.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const fault_id fault_cotton_torn( "fault_cotton_torn" );
 
@@ -30,7 +33,7 @@ TEST_CASE( "fault_message_substitution_and_gating", "[fault][item][degrade]" )
     item jacket( itype_jacket_leather );
 
     SECTION( "ground item with no holder is silent" ) {
-        jacket.set_fault( fault_cotton_torn, true, nullptr );
+        ccb::domains::items::set_fault( jacket,  fault_cotton_torn, true, nullptr );
         CHECK( Messages::size() == 0 );
     }
 
@@ -42,7 +45,7 @@ TEST_CASE( "fault_message_substitution_and_gating", "[fault][item][degrade]" )
         REQUIRE( av.has_item( worn ) );
         Messages::clear_messages();
 
-        worn.set_fault( fault_cotton_torn, true, &av );
+        ccb::domains::items::set_fault( worn,  fault_cotton_torn, true, &av );
 
         REQUIRE( Messages::size() == 1 );
         const std::string expected =
@@ -58,17 +61,17 @@ TEST_CASE( "fault_message_substitution_and_gating", "[fault][item][degrade]" )
         REQUIRE_FALSE( av.has_item( lone_jacket ) );
         Messages::clear_messages();
 
-        lone_jacket.set_fault( fault_cotton_torn, true, &av );
+        ccb::domains::items::set_fault( lone_jacket,  fault_cotton_torn, true, &av );
         CHECK( Messages::size() == 0 );
     }
 
     SECTION( "npc-held item does not spam avatar log" ) {
-        standard_npc dude( "TestDude" );
+        standard_npc dude( &g->runtime(), "TestDude" );
         item_location npc_jacket = dude.i_add( item( itype_jacket_leather ) );
         REQUIRE( npc_jacket );
         Messages::clear_messages();
 
-        npc_jacket.get_item()->set_fault( fault_cotton_torn, true, &dude );
+        ccb::domains::items::set_fault( *(npc_jacket.get_item()),  fault_cotton_torn, true, &dude );
         CHECK( Messages::size() == 0 );
     }
 }

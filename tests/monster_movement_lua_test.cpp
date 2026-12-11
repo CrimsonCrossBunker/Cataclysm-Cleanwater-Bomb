@@ -1,18 +1,20 @@
+#include "domains/map/map_world_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include <memory>
 #include <vector>
 
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "creature_tracker.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_runtime_internal.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/creatures/creature_tracker.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_hooks.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "monster.h"
-#include "monster_movement_plan.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/monster_movement_plan.h"
 
 TEST_CASE( "monster_movement_revalidates_after_platform_move_hook",
            "[monster][movement_plan][lua][platform]" )
@@ -51,7 +53,7 @@ TEST_CASE( "monster_movement_revalidates_after_platform_move_hook",
     SECTION( "map context retired during hook" ) {
         lua.set_function( "test_move_boundary", [&]() {
             ++calls;
-            here.vertical_shift( here.get_abs_sub().z() );
+            ccb::domains::maps::vertical_shift( here,  here.get_abs_sub().z() );
             return true;
         } );
     }

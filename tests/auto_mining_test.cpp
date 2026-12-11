@@ -1,22 +1,25 @@
 #include <string>
 
 #include "avatar.h"
-#include "avatar_action.h"
+#include "domains/character/avatar_action.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "coordinates.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/coordinates.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "item.h"
-#include "item_location.h"
-#include "itype.h"
-#include "flag.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/items/item_location.h"
+#include "domains/items/itype.h"
+#include "domains/items/flag.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "options_helpers.h"
-#include "player_activity.h"
+#include "activities/player_activity.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/character/char_movement_ops.h"
 
 static const activity_id ACT_JACKHAMMER( "ACT_JACKHAMMER" );
 
@@ -38,15 +41,15 @@ TEST_CASE( "automatic_mining_recognizes_powered_mining_tools", "[movement][minin
     clear_avatar();
     clear_map_without_vision();
     avatar &you = get_avatar();
-    you.clear_destination();
+    ccb::domains::character::clear_destination( you );
     const on_out_of_scope clear_route( [&you]() {
-        you.clear_destination();
+        ccb::domains::character::clear_destination( you );
     } );
     map &here = get_map();
     const override_option auto_features( "AUTO_FEATURES", "true" );
     const override_option auto_mining( "AUTO_MINING", "true" );
-    restore_on_out_of_scope restore_mostseen( g->mostseen );
-    g->mostseen = 0;
+    restore_on_out_of_scope restore_mostseen( g->sim_world().mostseen );
+    g->sim_world().mostseen = 0;
     const tripoint_bub_ms pos = you.pos_bub();
     const tripoint_bub_ms target = pos + tripoint::east;
     here.ter_set( target, ter_t_rock );
@@ -68,10 +71,10 @@ TEST_CASE( "automatic_mining_recognizes_powered_mining_tools", "[movement][minin
 
     CHECK( you.pos_bub() == pos );
     if( fueled ) {
-        CHECK( you.activity.id() == ACT_JACKHAMMER );
+        CHECK( you.mind().activity.id() == ACT_JACKHAMMER );
         CHECK( you.has_destination() == automatic );
     } else {
-        CHECK_FALSE( you.activity );
+        CHECK_FALSE( you.mind().activity );
         CHECK_FALSE( you.has_destination() );
     }
 }

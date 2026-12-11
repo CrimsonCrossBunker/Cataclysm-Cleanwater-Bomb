@@ -2,16 +2,17 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "overmap_ui.h"
-#include "point.h"
+#include "domains/systems/coordinates.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/worldgen/overmap_ui.h"
+#include "domains/map/point.h"
 
 #if defined(TILES)
     #include <memory>
 
     #include "avatar.h"
-    #include "cata_tiles.h"
-    #include "sdl_renderer_recovery.h"
+    #include "legacy_frontends/sdl/cata_tiles.h"
+    #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #endif
 
 TEST_CASE( "overmap_map_redraw_needed_only_when_view_changes", "[overmap]" )

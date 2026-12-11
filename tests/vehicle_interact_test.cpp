@@ -4,28 +4,32 @@
 #include <string>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "coordinates.h"
-#include "enums.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
 #include "item.h"
-#include "item_location.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/items/item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "point.h"
-#include "requirements.h"
-#include "ret_val.h"
-#include "temp_crafting_inventory.h"
-#include "type_id.h"
-#include "units.h"
-#include "veh_appliance.h"
-#include "veh_interact.h"
-#include "veh_type.h"
-#include "vehicle.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/crafting/requirements.h"
+#include "domains/systems/ret_val.h"
+#include "domains/crafting/temp_crafting_inventory.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/veh_appliance.h"
+#include "legacy_frontends/menus/veh_interact.h"
+#include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const itype_id itype_UPS_ON( "UPS_ON" );
 static const itype_id itype_battery_ups( "battery_ups" );
@@ -57,11 +61,11 @@ TEST_CASE( "dealership_batch_installation_selects_compatible_mounts", "[vehicle]
     vehicle *veh = here.add_vehicle( vehicle_prototype_none, tripoint_bub_ms( 60, 60, 0 ),
                                      90_degrees, 0, veh_spawn_status::UNDAMAGED );
     REQUIRE( veh != nullptr );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_frame ) >= 0 );
-    REQUIRE( veh->install_part( here, point_rel_ms( 1, 0 ), vpart_frame ) >= 0 );
-    REQUIRE( veh->install_part( here, point_rel_ms( 1, 1 ), vpart_frame ) >= 0 );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_board ) >= 0 );
-    here.add_vehicle_to_cache( veh );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_frame ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms( 1, 0 ), vpart_frame ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms( 1, 1 ), vpart_frame ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_board ) >= 0 );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
 
     SECTION( "occupied_and_frameless_tiles_are_skipped_inclusively" ) {
         const std::vector<point_rel_ms> expected{ point_rel_ms( 1, 0 ), point_rel_ms( 1, 1 ) };
@@ -82,7 +86,7 @@ TEST_CASE( "dealership_batch_installation_selects_compatible_mounts", "[vehicle]
     }
 
     SECTION( "later_orders_skip_parts_that_have_already_been_installed" ) {
-        REQUIRE( veh->install_part( here, point_rel_ms( 1, 0 ), vpart_board ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms( 1, 0 ), vpart_board ) >= 0 );
         const std::vector<point_rel_ms> expected{ point_rel_ms( 1, 1 ) };
         CHECK( veh_interact::service_installation_mounts( here, *veh, point_rel_ms::zero,
                 point_rel_ms( 1, 1 ), vpart_board.obj() ) == expected );
@@ -90,7 +94,7 @@ TEST_CASE( "dealership_batch_installation_selects_compatible_mounts", "[vehicle]
 
     SECTION( "blocked_terrain_is_skipped_at_each_rotated_mount" ) {
         const point_rel_ms blocked_mount( 1, 0 );
-        here.ter_set( veh->pos_bub( here ) + veh->coord_translate( blocked_mount ), ter_id( "t_wall" ) );
+        here.ter_set( veh->pos_bub( here ) + ccb::domains::vehicles::topology::coord_translate( *(veh),  blocked_mount ), ter_id( "t_wall" ) );
         const std::vector<point_rel_ms> expected{ point_rel_ms( 1, 1 ) };
         CHECK( veh_interact::service_installation_mounts( here, *veh, point_rel_ms::zero,
                 point_rel_ms( 1, 1 ), vpart_board.obj() ) == expected );
@@ -100,7 +104,7 @@ TEST_CASE( "dealership_batch_installation_selects_compatible_mounts", "[vehicle]
 
     SECTION( "creatures_prevent_installing_obstacles_on_their_tile" ) {
         const point_rel_ms blocked_mount( 1, 0 );
-        spawn_test_monster( "mon_zombie", veh->pos_bub( here ) + veh->coord_translate( blocked_mount ),
+        spawn_test_monster( "mon_zombie", veh->pos_bub( here ) + ccb::domains::vehicles::topology::coord_translate( *(veh),  blocked_mount ),
                             false );
         const std::vector<point_rel_ms> expected{ point_rel_ms( 1, 1 ) };
         CHECK( veh_interact::service_installation_mounts( here, *veh, point_rel_ms::zero,
@@ -108,7 +112,7 @@ TEST_CASE( "dealership_batch_installation_selects_compatible_mounts", "[vehicle]
     }
 
     SECTION( "rectangles_crossing_negative_mount_coordinates_are_supported" ) {
-        REQUIRE( veh->install_part( here, point_rel_ms( -1, 0 ), vpart_frame ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms( -1, 0 ), vpart_frame ) >= 0 );
         const std::vector<point_rel_ms> expected{ point_rel_ms( -1, 0 ), point_rel_ms( 1, 0 ) };
         CHECK( veh_interact::service_installation_mounts( here, *veh, point_rel_ms( -1, 0 ),
                 point_rel_ms( 1, 0 ), vpart_board.obj() ) == expected );
@@ -143,9 +147,9 @@ static void test_repair( const std::vector<item> &tools, bool plug_in_tools, boo
     for( const item &gear : tools ) {
         item_location added_tool = player_character.i_add( gear );
         if( plug_in_tools && added_tool->can_link_up() ) {
-            added_tool->link_to( here.veh_at( player_character.pos_bub() + tripoint::north_west ),
+            ccb::domains::items::link_to( *(added_tool),  here.veh_at( player_character.pos_bub() + tripoint::north_west ),
                                  link_state::automatic );
-            REQUIRE( added_tool->link().t_veh );
+            REQUIRE( ccb::domains::items::link( *(added_tool) ).t_veh );
         }
     }
     player_character.set_skill_level( skill_mechanics, 10 );
@@ -204,7 +208,7 @@ TEST_CASE( "repair_vehicle_part", "[vehicle]" )
         tools.push_back( welder );
 
         item ups( itype_UPS_ON );
-        item ups_mag( ups.magazine_default() );
+        item ups_mag( ccb::domains::items::magazine_default( ups ) );
         ups_mag.ammo_set( ups_mag.ammo_default(), 1000 );
         ups.put_in( ups_mag, pocket_type::MAGAZINE_WELL );
         tools.push_back( ups );
@@ -245,7 +249,7 @@ TEST_CASE( "repair_vehicle_part", "[vehicle]" )
         tools.push_back( welder );
 
         item ups( itype_UPS_ON );
-        item ups_mag( ups.magazine_default() );
+        item ups_mag( ccb::domains::items::magazine_default( ups ) );
         ups_mag.ammo_set( ups_mag.ammo_default(), 500 );
         ups.put_in( ups_mag, pocket_type::MAGAZINE_WELL );
         tools.push_back( ups );
@@ -275,19 +279,19 @@ TEST_CASE( "vehicle_interaction_selects_hidden_remaining_parts", "[vehicle][vehi
                                      0_degrees, 0, veh_spawn_status::UNDAMAGED );
     REQUIRE( veh != nullptr );
     const point_rel_ms mount = point_rel_ms::zero;
-    const int frame = veh->install_part( here, mount, vpart_frame );
+    const int frame = ccb::domains::vehicles::topology::install_part( *(veh),  here, mount, vpart_frame );
     REQUIRE( frame >= 0 );
-    const int hidden = veh->install_part( here, mount, vpart_roof );
+    const int hidden = ccb::domains::vehicles::topology::install_part( *(veh),  here, mount, vpart_roof );
     REQUIRE( hidden >= 0 );
     CHECK( veh_interact::part_at_mount( *veh, mount ) == frame );
 
     // Reproduce a legacy wreck containing only a non-displayed component.
-    veh->remove_part( veh->part( frame ) );
-    veh->part_removal_cleanup( here );
+    ccb::domains::vehicles::topology::remove_part( *(veh),  veh->part( frame ) );
+    ccb::domains::vehicles::topology::part_removal_cleanup( *(veh),  here );
     REQUIRE( veh->part_displayed_at( mount ) == -1 );
     const int selected = veh_interact::part_at_mount( *veh, mount );
     REQUIRE( selected >= 0 );
     CHECK( veh->part( selected ).info().id == vpart_roof );
-    CHECK( veh->can_unmount( veh->part( selected ) ).success() );
+    CHECK( ccb::domains::vehicles::topology::can_unmount( *(veh),  veh->part( selected ) ).success() );
     CHECK( veh_interact::part_at_mount( *veh, point_rel_ms( 5, 5 ) ) == -1 );
 }

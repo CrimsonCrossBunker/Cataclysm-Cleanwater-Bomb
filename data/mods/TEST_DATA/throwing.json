@@ -1,16 +1,5 @@
 [
   {
-    "type": "ammunition_type",
-    "id": "test_throwing",
-    "name": "test throwing ammunition",
-    "default": "test_throwing_ammo"
-  },
-  {
-    "type": "ammo_effect",
-    "id": "test_sling_payload_explosion",
-    "explosion": { "power": 5 }
-  },
-  {
     "type": "ITEM",
     "subtypes": [ "AMMO" ],
     "id": "test_throwing_ammo",
@@ -151,7 +140,7 @@
     "id": "test_throwing_holster",
     "name": "TEST throwing holster",
     "description": "A holster for testing disposal of an item before throwing.",
-    "weight": "100 g",
+    "weight": "50 g",
     "volume": "200 ml",
     "material": [ "cotton" ],
     "symbol": "[",

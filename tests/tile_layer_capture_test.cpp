@@ -4,16 +4,21 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "enums.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_memory.h"
+#include "domains/character/player_session_state.h"
+#include "domains/systems/enums.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_memory.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 #include "player_helpers.h"
-#include "rng.h"
-#include "tile_layer_capture.h"
-#include "type_id.h"
-#include "vehicle.h"
-#include "vpart_position.h"
+#include "domains/systems/rng.h"
+#include "legacy_frontends/sdl/tile_layer_capture.h"
+#include "domains/systems/type_id.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/vehicles/vpart_position.h"
 
 static const vpart_id vpart_aisle( "aisle" );
 static const vpart_id vpart_ladder_3( "ladder_3" );
@@ -68,10 +73,10 @@ TEST_CASE( "memory_layer_values_own_content_and_classify_decoration_prefixes",
     avatar &you = get_avatar();
     const tripoint_bub_ms pos( 50, 50, 0 );
     const tripoint_abs_ms absolute = here.get_abs( pos );
-    you.prepare_map_memory_region( absolute - tripoint( 2, 2, 0 ), absolute + tripoint( 2, 2, 0 ) );
-    you.memorize_terrain( absolute, "t_floor", 2, 3 );
-    you.memorize_decoration( absolute, "f_chair", 1, 2 );
-    const memorized_tile before = you.get_memorized_tile( absolute );
+    ccb::domains::character::prepare_map_memory_region( you, absolute - tripoint( 2, 2, 0 ), absolute + tripoint( 2, 2, 0 ) );
+    ccb::domains::character::memorize_terrain( you, absolute, "t_floor", 2, 3 );
+    ccb::domains::character::memorize_decoration( you, absolute, "f_chair", 1, 2 );
+    const memorized_tile before = ccb::domains::character::get_memorized_tile( you, absolute );
     tile_render_info::sprite cached{ lit_level::MEMORIZED, { true, true, true, true, true } };
     const tile_layer_capture_input input{ pos, lit_level::DARK, cached.invisible, cached, true, false };
     const auto terrain = capture_terrain_layer( here, you, input, {} );
@@ -84,14 +89,14 @@ TEST_CASE( "memory_layer_values_own_content_and_classify_decoration_prefixes",
     CHECK( terrain->light == lit_level::MEMORIZED );
     CHECK( terrain->night_vision );
     CHECK_FALSE( capture_trap_layer( here, you, input, {} ) );
-    CHECK( you.get_memorized_tile( absolute ) == before );
-    you.memorize_decoration( absolute, "tr_beartrap", 3, 1 );
+    CHECK( ccb::domains::character::get_memorized_tile( you, absolute ) == before );
+    ccb::domains::character::memorize_decoration( you, absolute, "tr_beartrap", 3, 1 );
     const auto trap = capture_trap_layer( here, you, input, {} );
     REQUIRE( trap );
     CHECK( trap->id == "tr_beartrap" );
     CHECK( trap->rotation == 1 );
     CHECK_FALSE( capture_furniture_layer( here, you, input, {} ) );
-    you.memorize_clear_decoration( absolute );
+    ccb::domains::character::memorize_clear_decoration( you, absolute );
     CHECK( furniture->id == "f_chair" );
     CHECK( trap->id == "tr_beartrap" );
 }
@@ -104,8 +109,8 @@ TEST_CASE( "explicit_layer_overrides_keep_full_light_and_do_not_memorize", "[til
     avatar &you = get_avatar();
     const tripoint_bub_ms pos( 50, 50, 0 );
     const tripoint_abs_ms absolute = here.get_abs( pos );
-    you.prepare_map_memory_region( absolute - tripoint( 2, 2, 0 ), absolute + tripoint( 2, 2, 0 ) );
-    const memorized_tile before = you.get_memorized_tile( absolute );
+    ccb::domains::character::prepare_map_memory_region( you, absolute - tripoint( 2, 2, 0 ), absolute + tripoint( 2, 2, 0 ) );
+    const memorized_tile before = ccb::domains::character::get_memorized_tile( you, absolute );
     tile_render_info::sprite cached{ lit_level::DARK, {} };
     for( bool hidden : {
              false, true
@@ -131,7 +136,7 @@ TEST_CASE( "explicit_layer_overrides_keep_full_light_and_do_not_memorize", "[til
             CHECK( view->fixed_light );
             CHECK( view->absolute_position == absolute );
         }
-        CHECK( you.get_memorized_tile( absolute ) == before );
+        CHECK( ccb::domains::character::get_memorized_tile( you, absolute ) == before );
     }
 }
 TEST_CASE( "reused_layer_capture_keeps_owned_values_and_refreshes_every_field",
@@ -143,7 +148,7 @@ TEST_CASE( "reused_layer_capture_keeps_owned_values_and_refreshes_every_field",
     avatar &you = get_avatar();
     const tripoint_bub_ms pos( 50, 50, 0 );
     const tripoint_abs_ms absolute = here.get_abs( pos );
-    you.prepare_map_memory_region( absolute - tripoint( 2, 2, 0 ), absolute + tripoint( 2, 2, 0 ) );
+    ccb::domains::character::prepare_map_memory_region( you, absolute - tripoint( 2, 2, 0 ), absolute + tripoint( 2, 2, 0 ) );
     tile_render_info::sprite cached{ lit_level::LOW, {} };
     cached.set_ter_content( ter_id( "t_floor" ), 3, 1 );
     cached.set_furn_content( furn_id( "f_chair" ), 2, 2 );
@@ -189,8 +194,8 @@ TEST_CASE( "reused_layer_capture_keeps_owned_values_and_refreshes_every_field",
     CHECK( retained.night_vision );
     // Reusing storage must still query this capture's preview/memory state.
     // Seed existing memory explicitly; clear_avatar need not clear every region.
-    you.memorize_terrain( here.get_abs( pos ), "t_floor", 2, 1 );
-    const memorized_tile before_preview = you.get_memorized_tile( here.get_abs( pos ) );
+    ccb::domains::character::memorize_terrain( you, here.get_abs( pos ), "t_floor", 2, 1 );
+    const memorized_tile before_preview = ccb::domains::character::get_memorized_tile( you, here.get_abs( pos ) );
     input.invisible.fill( true );
     REQUIRE( capture_terrain_layer( here, you, input,
     { { pos, ter_id( "t_wall" ) } }, output ) );
@@ -198,19 +203,19 @@ TEST_CASE( "reused_layer_capture_keeps_owned_values_and_refreshes_every_field",
     CHECK( output.light == lit_level::LIT );
     CHECK_FALSE( output.night_vision );
     CHECK( output.fixed_light );
-    CHECK( you.get_memorized_tile( here.get_abs( pos ) ).get_ter_id() == before_preview.get_ter_id() );
-    CHECK( you.get_memorized_tile( here.get_abs( pos ) ).get_ter_subtile() ==
+    CHECK( ccb::domains::character::get_memorized_tile( you, here.get_abs( pos ) ).get_ter_id() == before_preview.get_ter_id() );
+    CHECK( ccb::domains::character::get_memorized_tile( you, here.get_abs( pos ) ).get_ter_subtile() ==
            before_preview.get_ter_subtile() );
-    CHECK( you.get_memorized_tile( here.get_abs( pos ) ).get_ter_rotation() ==
+    CHECK( ccb::domains::character::get_memorized_tile( you, here.get_abs( pos ) ).get_ter_rotation() ==
            before_preview.get_ter_rotation() );
-    you.memorize_terrain( here.get_abs( pos ), "t_grass", 4, 3 );
+    ccb::domains::character::memorize_terrain( you, here.get_abs( pos ), "t_grass", 4, 3 );
     REQUIRE( capture_terrain_layer( here, you, input, {}, output ) );
     CHECK( output.id == "t_grass" );
     CHECK( output.subtile == 4 );
     CHECK( output.rotation == 3 );
     CHECK( output.light == lit_level::MEMORIZED );
     CHECK_FALSE( output.fixed_light );
-    you.memorize_terrain( here.get_abs( pos ), "", 0, 0 );
+    ccb::domains::character::memorize_terrain( you, here.get_abs( pos ), "", 0, 0 );
     CHECK_FALSE( capture_terrain_layer( here, you, input, {}, output ) );
     CHECK( rng_get_engine() == engine );
 }
@@ -228,19 +233,21 @@ TEST_CASE( "vehicle_ladder_visuals_follow_real_cache_lifecycle",
     here.ter_set( below, ter_id( "t_open_air" ) );
     here.furn_set( top, furn_id( "f_null" ) );
     here.furn_set( below, furn_id( "f_null" ) );
-    CHECK_FALSE( here.vehicle_ladder_furniture_at( below ) );
-    CHECK_FALSE( here.vehicle_ladder_furniture_at( tripoint_bub_ms( 0, 0, 2 ) ) );
+    CHECK_FALSE( ccb::domains::maps::vehicle_ladder_furniture_at( here, below ) );
+    CHECK_FALSE( ccb::domains::maps::vehicle_ladder_furniture_at( here, tripoint_bub_ms( 0, 0, 2 ) ) );
     vehicle *veh = here.add_vehicle( vehicle_prototype_test_turret_rig, top, 0_degrees,
                                      0, veh_spawn_status::PRISTINE, false, true );
     REQUIRE( veh );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_aisle ) >= 0 );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_ladder_3 ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part(
+                 *veh, here, point_rel_ms::zero, vpart_aisle ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part(
+                 *veh, here, point_rel_ms::zero, vpart_ladder_3 ) >= 0 );
     veh->refresh();
-    here.add_vehicle_to_cache( veh );
-    const auto visual = here.vehicle_ladder_furniture_at( below );
+    ccb::domains::maps::add_vehicle_to_cache( here, veh );
+    const auto visual = ccb::domains::maps::vehicle_ladder_furniture_at( here, below );
     REQUIRE( visual );
     CHECK( *visual == furn_id( "f_rope_up" ) );
-    CHECK_FALSE( here.vehicle_ladder_furniture_at( top ) );
+    CHECK_FALSE( ccb::domains::maps::vehicle_ladder_furniture_at( here, top ) );
     tile_render_info::sprite cached{ lit_level::LOW, {} };
     const tile_layer_capture_input input{ below, lit_level::LOW, {}, cached, true, false };
     const auto layer = capture_furniture_layer( here, you, input, {} );
@@ -249,12 +256,12 @@ TEST_CASE( "vehicle_ladder_visuals_follow_real_cache_lifecycle",
     CHECK( layer->position == below );
     here.ter_set( below, ter_id( "t_floor" ) );
     here.furn_set( below, furn_id( "f_chair" ) );
-    CHECK_FALSE( here.vehicle_ladder_furniture_at( below ) );
+    CHECK_FALSE( ccb::domains::maps::vehicle_ladder_furniture_at( here, below ) );
     here.furn_set( below, furn_id( "f_null" ) );
     here.ter_set( below, ter_id( "t_open_air" ) );
-    CHECK( here.vehicle_ladder_furniture_at( below ) == visual );
+    CHECK( ccb::domains::maps::vehicle_ladder_furniture_at( here, below ) == visual );
     here.destroy_vehicle( veh );
-    CHECK_FALSE( here.vehicle_ladder_furniture_at( below ) );
+    CHECK_FALSE( ccb::domains::maps::vehicle_ladder_furniture_at( here, below ) );
     CHECK_FALSE( capture_furniture_layer( here, you, input, {} ) );
     CHECK( layer->id == "f_rope_up" );
 }

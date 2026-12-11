@@ -1,4 +1,5 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_test_support.h"
 
 TEST_CASE( "lua_platform_zones_read_surface_uses_read_gate",
@@ -81,7 +82,7 @@ TEST_CASE( "lua_platform_zones_rejects_wrong_game_id_kinds",
     const sol::table zones = fixture.services["zones"];
     REQUIRE( zones.valid() );
 
-    const auto &zone_types = zone_manager::get_manager().get_types();
+    const auto &zone_types = get_zone_manager().get_types();
     const auto valid_type = std::find_if(
                                 zone_types.begin(), zone_types.end(),
     []( const auto &entry ) {
@@ -131,7 +132,7 @@ TEST_CASE( "lua_platform_zones_rejects_wrong_game_id_kinds",
 
     bool matching_zone_found = false;
     for( zone_manager::ref_zone_data candidate :
-         zone_manager::get_manager().get_zones( faction ) ) {
+         get_zone_manager().get_zones( faction ) ) {
         if( candidate.get().get_name() == zone_name ) {
             matching_zone_found = true;
             break;
@@ -152,7 +153,7 @@ TEST_CASE( "lua_platform_zones_vehicle_create_fails_closed",
                      << static_cast<const void *>( &fixture );
     const std::string zone_name = zone_name_stream.str();
 
-    const auto &zone_types = zone_manager::get_manager().get_types();
+    const auto &zone_types = get_zone_manager().get_types();
     const auto valid_type = std::find_if(
                                 zone_types.begin(), zone_types.end(),
     []( const auto &entry ) {
@@ -186,7 +187,7 @@ TEST_CASE( "lua_platform_zones_vehicle_create_fails_closed",
 
     bool matching_zone_found = false;
     for( zone_manager::ref_zone_data candidate :
-         zone_manager::get_manager().get_zones(
+         get_zone_manager().get_zones(
              faction_id( "your_followers" ) ) ) {
         if( candidate.get().get_name() == zone_name ) {
             matching_zone_found = true;
@@ -209,7 +210,7 @@ TEST_CASE( "lua_platform_zones_create_and_remove_global_zone",
                      << static_cast<const void *>( &fixture );
     const std::string zone_name = zone_name_stream.str();
     on_out_of_scope cleanup( [&zone_name, faction]() {
-        zone_manager &manager = zone_manager::get_manager();
+        zone_manager &manager = get_zone_manager();
         bool removed_any = false;
         while( true ) {
             zone_data *residual = nullptr;
@@ -230,7 +231,7 @@ TEST_CASE( "lua_platform_zones_create_and_remove_global_zone",
         }
     } );
 
-    const auto &zone_types = zone_manager::get_manager().get_types();
+    const auto &zone_types = get_zone_manager().get_types();
     const auto valid_type = std::find_if(
                                 zone_types.begin(), zone_types.end(),
     []( const auto &entry ) {
@@ -339,7 +340,7 @@ TEST_CASE( "lua_platform_zones_create_move_and_remove_personal_zone",
                      << static_cast<const void *>( &fixture );
     const std::string zone_name = zone_name_stream.str();
     on_out_of_scope cleanup( [&zone_name, faction]() {
-        zone_manager &manager = zone_manager::get_manager();
+        zone_manager &manager = get_zone_manager();
         bool removed_any = false;
         while( true ) {
             zone_data *residual = nullptr;

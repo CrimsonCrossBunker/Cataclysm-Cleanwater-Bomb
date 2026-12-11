@@ -1,16 +1,18 @@
 #include <string>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "mapdata.h"
-#include "overmapbuffer.h"
-#include "rng.h"
-#include "type_id.h"
-#include "vehicle.h"
+#include "domains/systems/coordinates.h"
+#include "game.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/mapdata.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/type_id.h"
+#include "domains/vehicles/vehicle.h"
 
 static const vproto_id vehicle_prototype_motorized_draisine_2seats( "motorized_draisine_2seats" );
 static const vproto_id vehicle_prototype_motorized_draisine_6seats( "motorized_draisine_6seats" );
@@ -33,7 +35,7 @@ TEST_CASE( "railroad_end_vehicle_spawns", "[.][railroads][vehicle][mapgen]" )
     int six_seat_spawns = 0;
     // Keep the existing 40% chances; a fixed, bounded sample exercises both entries.
     for( int attempt = 0; attempt < 12; ++attempt ) {
-        smallmap generated;
+        smallmap generated( &g->runtime() );
         generated.generate( pos, calendar::turn, false, true );
         map &generated_map = *generated.cast_to_map();
         for( const wrapped_vehicle &entry : generated.get_vehicles() ) {

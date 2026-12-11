@@ -5,24 +5,25 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "character_id.h"
-#include "coordinates.h"
-#include "creature_tracker.h"
-#include "debug.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/systems/debug.h"
 #include "game.h"
-#include "horde_entity.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_iterator.h"
-#include "memory_fast.h"
-#include "monster.h"
-#include "monster_uid.h"
-#include "npc.h"
-#include "overmapbuffer.h"
+#include "domains/creatures/horde_entity.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_iterator.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/monster_uid.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/overmapbuffer.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
-#include "calendar.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/calendar.h"
 
 static const efftype_id effect_ridden( "ridden" );
 static const efftype_id effect_riding( "riding" );
@@ -39,6 +40,7 @@ TEST_CASE( "restored_monsters_use_legal_unoccupied_positions", "[monster][hordes
     const tripoint_bub_ms target( 65, 65, 0 );
     const tripoint_abs_ms absolute_target = here.get_abs( target );
     monster stored( mon_zombie );
+    stored.bind_world( &g->runtime() );
     stored.spawn( absolute_target );
     stored.ensure_uid();
     stored.set_hp( 17 );
@@ -90,6 +92,7 @@ TEST_CASE( "restored_mounts_share_only_their_riders_position",
     npc &rider = spawn_npc( target.xy(), "test_talker" );
     rider.add_effect( effect_riding, 1_turns, true );
     monster stored( mon_horse );
+    stored.bind_world( &g->runtime() );
     stored.spawn( absolute_target );
     stored.ensure_uid();
     stored.add_effect( effect_ridden, 1_turns, true );
@@ -122,7 +125,7 @@ TEST_CASE( "restored_mounts_share_only_their_riders_position",
         CHECK( restored->pos_abs() == absolute_target );
         CHECK( overmap_buffer.entity_at( absolute_target ) == nullptr );
         g->validate_mounted_npcs();
-        CHECK( rider.mounted_creature == restored );
+        CHECK( rider.body_state().mounted_creature == restored );
         CHECK( rider.pos_abs() == absolute_target );
     } else {
         CHECK_FALSE( restored );

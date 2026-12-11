@@ -1,30 +1,32 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include <creature.h>
-#include "flexbuffer_json.h"
-#include <talker.h>
+#include "domains/creatures/creature.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/dialogue/talker.h"
 #include <functional>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "avatar.h"
-#include "bodypart.h"
+#include "domains/character/bodypart.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character.h"
-#include "character_id.h"
-#include "debug.h"
-#include "dialogue.h"
-#include "dialogue_helpers.h"
-#include "json_loader.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_sol.h"
-#include "npc.h"
-#include "type_id.h"
-#include "wound.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/type_id.h"
+#include "domains/character/wound.h"
 
 static const bodypart_str_id body_part_head_dragonfly( "head_dragonfly" );
 static const trait_id trait_MASOCHIST( "MASOCHIST" );
@@ -65,11 +67,11 @@ TEST_CASE( "lua_platform_direct_wound_services_match_native_effects",
     capped_alpha.normalize();
     native_beta.normalize();
     platform_beta.normalize();
-    native_alpha.setID( character_id( 7311 ), true );
-    platform_alpha.setID( character_id( 7312 ), true );
-    capped_alpha.setID( character_id( 7313 ), true );
-    native_beta.setID( character_id( 7315 ), true );
-    platform_beta.setID( character_id( 7316 ), true );
+    ccb::domains::character::setID( native_alpha,  character_id( 7311 ), true );
+    ccb::domains::character::setID( platform_alpha,  character_id( 7312 ), true );
+    ccb::domains::character::setID( capped_alpha,  character_id( 7313 ), true );
+    ccb::domains::character::setID( native_beta,  character_id( 7315 ), true );
+    ccb::domains::character::setID( platform_beta,  character_id( 7316 ), true );
     cata::lua_platform::register_npc_handle_identity( platform_beta );
     const on_out_of_scope retire_npc( [&]() {
         cata::lua_platform::retire_npc_handle_identity( platform_beta );

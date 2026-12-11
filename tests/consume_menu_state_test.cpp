@@ -5,19 +5,20 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "debug.h"
-#include "flexbuffer_json.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "item.h"
-#include "item_location.h"
-#include "json.h"
-#include "json_loader.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_selector.h"
+#include "domains/items/item_location.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_selector.h"
 #include "player_helpers.h"
-#include "type_id.h"
-#include "uistate.h"
+#include "domains/systems/type_id.h"
+#include "legacy_frontends/uistate.h"
 
 static const itype_id itype_jeans( "jeans" );
 
@@ -27,7 +28,7 @@ TEST_CASE( "consume_menu_only_persists_cursor_and_filters", "[inventory][ui][sav
     clear_map_without_vision();
     avatar &you = get_avatar();
     item &selected = get_map().add_item_or_charges( you.pos_bub(), item( itype_jeans ) );
-    item_location location( map_cursor( you.pos_bub() ), &selected );
+    item_location location( map_cursor( get_map(), you.pos_bub() ), &selected );
     consume_menu_uistate state;
     state.consume_menu_selections = { 1, 2 };
     state.consume_menu_selected_items = { location };

@@ -1,7 +1,8 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include <debug.h>
-#include <type_id.h>
+#include "domains/systems/debug.h"
+#include "domains/systems/type_id.h"
 #include <array>
 #include <cstddef>
 #include <functional>
@@ -15,28 +16,30 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character.h"
-#include "character_id.h"
-#include "condition.h"
-#include "dialogue.h"
-#include "dialogue_helpers.h"
-#include "flexbuffer_json.h"
-#include "global_vars.h"
-#include "json.h"
-#include "json_loader.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_sol.h"
-#include "lua_platform_variables.h"
-#include "math_parser_diag_value.h"
-#include "npc.h"
-#include "rng.h"
-#include "translation.h"
-#include "weather.h"
+#include "game.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
+#include "domains/character/character_id.h"
+#include "domains/dialogue/condition.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/global_vars.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_variables.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/translation.h"
+#include "domains/worldgen/weather.h"
 
 namespace cata::lua_platform
 {
@@ -48,11 +51,17 @@ TEST_CASE( "lua_platform_string_variable_owners_match_native_assignment",
 {
     restore_on_out_of_scope restore_weather( get_weather().weather_id );
     avatar player;
+    if( g != nullptr ) {
+        player.bind_world( &g->runtime() );
+    }
     npc partner;
+    if( g != nullptr ) {
+        partner.bind_world( &g->runtime() );
+    }
     player.normalize();
     partner.normalize();
-    player.setID( character_id( 4801 ), true );
-    partner.setID( character_id( 4802 ), true );
+    ccb::domains::character::setID( player,  character_id( 4801 ), true );
+    ccb::domains::character::setID( partner,  character_id( 4802 ), true );
     cata::lua_platform::register_npc_handle_identity( partner );
     struct identity_cleanup {
         npc &value;
@@ -68,6 +77,9 @@ TEST_CASE( "lua_platform_string_variable_owners_match_native_assignment",
     const std::string source_key = source_npc ? "npc_val" : "u_val";
     const std::string target_key = target_npc ? "npc_val" : "u_val";
     dialogue context( get_talker_for( player ), get_talker_for( partner ) );
+    if( g != nullptr ) {
+        context.bind_world( &g->runtime() );
+    }
     context.set_value( "destination", target_npc ? "n_legacy_output" : "u_legacy_output" );
     talk_effect_t legacy;
     const std::string input = R"({"set_string_var":{")" + source_key +
@@ -325,16 +337,25 @@ TEST_CASE( "lua_platform_string_assignment_lazy_choices_match_native_rng_and_val
         rng_get_engine() = saved_rng;
     } );
     avatar player;
+    if( g != nullptr ) {
+        player.bind_world( &g->runtime() );
+    }
     npc partner;
+    if( g != nullptr ) {
+        partner.bind_world( &g->runtime() );
+    }
     player.normalize();
     partner.normalize();
-    player.setID( character_id( 4821 ), true );
-    partner.setID( character_id( 4822 ), true );
+    ccb::domains::character::setID( player,  character_id( 4821 ), true );
+    ccb::domains::character::setID( partner,  character_id( 4822 ), true );
     platform::register_npc_handle_identity( partner );
     const on_out_of_scope retire_partner( [&]() {
         platform::retire_npc_handle_identity( partner );
     } );
     dialogue conversation( get_talker_for( player ), get_talker_for( partner ) );
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     sol::state lua;
     lua.open_libraries( sol::lib::base );
     sol::table ccb = lua.create_table();
@@ -484,16 +505,25 @@ TEST_CASE( "lua_platform_indirect_string_assignment_matches_native_targets_and_d
         rng_get_engine() = saved_rng;
     } );
     avatar alpha;
+    if( g != nullptr ) {
+        alpha.bind_world( &g->runtime() );
+    }
     npc beta;
+    if( g != nullptr ) {
+        beta.bind_world( &g->runtime() );
+    }
     alpha.normalize();
     beta.normalize();
-    alpha.setID( character_id( 4841 ), true );
-    beta.setID( character_id( 4842 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 4841 ), true );
+    ccb::domains::character::setID( beta,  character_id( 4842 ), true );
     platform::register_npc_handle_identity( beta );
     const on_out_of_scope retire_beta( [&]() {
         platform::retire_npc_handle_identity( beta );
     } );
     dialogue conversation( get_talker_for( alpha ), get_talker_for( beta ) );
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     sol::state lua;
     lua.open_libraries( sol::lib::base, sol::lib::string );
     sol::table ccb = lua.create_table();
@@ -670,6 +700,9 @@ TEST_CASE( "lua_platform_global_null_is_distinct_from_removal",
         return current == tostring(value.value or "")
     )" );
     dialogue context;
+    if( g != nullptr ) {
+        context.bind_world( &g->runtime() );
+    }
     const bool indirect = GENERATE( false, true );
     context.set_value( "environment_global_ref", key );
     const std::array<std::string, 4> seasons = { "spring", "summer", "autumn", "winter" };
@@ -759,6 +792,9 @@ TEST_CASE( "lua_context_string_lookup_matches_native_unrestricted_keys",
         const JsonObject object = json_loader::from_string( input.str() ).get_object();
         const str_or_var native = get_str_or_var( object.get_member( "value" ), "value" );
         dialogue context;
+        if( g != nullptr ) {
+            context.bind_world( &g->runtime() );
+        }
         lua["key"] = key;
         const auto compare = [&]( const std::string & expected ) {
             const sol::protected_function_result actual = read();
@@ -809,6 +845,9 @@ TEST_CASE( "lua_migration_indirect_string_native_pointer_baseline",
         const translation_or_var translated = get_translation_or_var(
                 object.get_member( "value" ), "value" );
         dialogue context;
+        if( g != nullptr ) {
+            context.bind_world( &g->runtime() );
+        }
         CHECK( native.evaluate( context ) == "fallback" );
         CHECK( translated.evaluate( context ).translated() == to_translation( "fallback" ).translated() );
         context.set_value( key, diag_value{} );
@@ -856,12 +895,21 @@ TEST_CASE( "lua_migration_indirect_string_native_pointer_baseline",
         CHECK( native.evaluate( context ) == "fallback" );
         CHECK( translated.evaluate( context ).translated() == to_translation( "fallback" ).translated() );
         avatar alpha;
+        if( g != nullptr ) {
+            alpha.bind_world( &g->runtime() );
+        }
         npc beta;
+        if( g != nullptr ) {
+            beta.bind_world( &g->runtime() );
+        }
         alpha.normalize();
         beta.normalize();
         alpha.set_value( key, "alpha-value" );
         beta.set_value( key, "beta-value" );
         dialogue participants( get_talker_for( alpha ), get_talker_for( beta ) );
+        if( g != nullptr ) {
+            participants.bind_world( &g->runtime() );
+        }
         participants.set_value( key, "u_" + key );
         CHECK( native.evaluate( participants ) == "alpha-value" );
         CHECK( translated.evaluate( participants ).translated() == "alpha-value" );

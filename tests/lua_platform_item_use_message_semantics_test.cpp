@@ -1,10 +1,11 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "debug.h"
+#include "domains/systems/debug.h"
 
-#include <coordinates.h>
-#include <item_uid.h>
-#include <pimpl.h>
+#include "domains/systems/coordinates.h"
+#include "domains/items/item_uid.h"
+#include "domains/character/pimpl.h"
 #include <functional>
 #include <memory>
 #include <optional>
@@ -15,26 +16,27 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character_id.h"
-#include "dialogue.h"
-#include "dialogue_helpers.h"
-#include "flexbuffer_json.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_id.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "game.h"
-#include "inventory.h"
+#include "domains/items/inventory.h"
 #include "item.h"
-#include "item_location.h"
-#include "itype.h"
-#include "json_loader.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_sol.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "messages.h"
-#include "npc.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/items/item_location.h"
+#include "domains/items/itype.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/systems/messages.h"
+#include "domains/npc/npc.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 
 static const itype_id itype_efile_map( "efile_map" );
 static const itype_id itype_fidget_spinner( "fidget_spinner" );
@@ -52,10 +54,16 @@ TEST_CASE( "lua_platform_item_use_context_message_matches_native_u_message_sever
     REQUIRE( g != nullptr );
 
     avatar user;
+    if( g != nullptr ) {
+        user.bind_world( &g->runtime() );
+    }
     user.normalize();
-    item &efile_map = user.inv->add_item( item( itype_efile_map ), false, false, false );
+    item &efile_map = user.inventory_state().inv->add_item( item( itype_efile_map ), false, false, false );
     item_location item_talker( user, &efile_map );
     dialogue native_context( get_talker_for( &user ), get_talker_for( item_talker ) );
+    if( g != nullptr ) {
+        native_context.bind_world( &g->runtime() );
+    }
 
     const auto apply_native_message = [&native_context]( const std::string & source ) {
         talk_effect_t effect;
@@ -128,8 +136,11 @@ TEST_CASE( "native_fidget_spinner_inline_eoc_returns_zero_for_avatar_and_null_al
     } );
 
     avatar user;
+    if( g != nullptr ) {
+        user.bind_world( &g->runtime() );
+    }
     user.normalize();
-    item &avatar_spinner = user.inv->add_item(
+    item &avatar_spinner = user.inventory_state().inv->add_item(
                                item( itype_fidget_spinner ), false, false, false );
     REQUIRE( avatar_spinner.type->has_use() );
 
@@ -162,17 +173,25 @@ TEST_CASE( "lua_platform_item_use_context_keeps_the_native_npc_and_item_beta",
     clear_map();
 
     npc user;
+    if( g != nullptr ) {
+        user.bind_world( &g->runtime() );
+    }
     user.normalize();
-    user.setID( character_id( 941721 ), true );
+    user.bind_world( &g->runtime() );
+    ccb::domains::character::setID( user,  character_id( 941721 ), true );
     register_npc_handle_identity( user );
     const on_out_of_scope retire_user( [&user]() {
         retire_npc_handle_identity( user );
     } );
-    item &used_item = user.inv->add_item(
+    item &used_item = user.inventory_state().inv->add_item(
                           item( itype_efile_map ), false, false, false );
     avatar avatar_user;
+    if( g != nullptr ) {
+        avatar_user.bind_world( &g->runtime() );
+    }
     avatar_user.normalize();
-    item &avatar_item = avatar_user.inv->add_item(
+    avatar_user.bind_world( &g->runtime() );
+    item &avatar_item = avatar_user.inventory_state().inv->add_item(
                             item( itype_efile_map ), false, false, false );
     map &here = get_map();
     const tripoint_bub_ms map_use_position( 60, 60, 0 );
@@ -383,7 +402,7 @@ TEST_CASE( "lua_platform_item_use_context_keeps_the_native_npc_and_item_beta",
     CHECK( lua["callback_count"].get<int>() == 7 );
 
     // Ranged-hit use can pass a local item while retaining a map-cursor hint.
-    item local_item( itype_rock );
+    item local_item( itype_rock, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     lua["fail_callback"] = false;
     lua["null_character_nil"] = false;
     lua["null_character_no_return"] = true;

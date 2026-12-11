@@ -61,7 +61,8 @@
       <CompileAsManaged>false</CompileAsManaged>
       <AdditionalOptions>/bigobj /utf-8 %(AdditionalOptions)</AdditionalOptions>
       <LanguageStandard>stdcpp17</LanguageStandard>
-      <AdditionalIncludeDirectories>$(CDDA_ROOT)objwin;$(MSBuildThisFileDirectory)..\pch;$(MSBuildThisFileDirectory)..\src;$(MSBuildThisFileDirectory)..\src\lua;$(MSBuildThisFileDirectory)..\src\third-party;$(MSBuildThisFileDirectory)..\src\third-party\asio\asio\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(CDDA_ROOT)objwin;$(MSBuildThisFileDirectory)..\pch;$(MSBuildThisFileDirectory)..\src;$(MSBuildThisFileDirectory)..\src\domains\systems;$(MSBuildThisFileDirectory)..\src\lua;$(MSBuildThisFileDirectory)..\src\third-party;$(MSBuildThisFileDirectory)..\src\third-party\asio\asio\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <ObjectFileName>$(IntDir)$([System.String]::Copy('%(RelativeDir)').Replace('..\', ''))</ObjectFileName>
       <DisableSpecificWarnings>4661;4819;4146;26495;26444;26451;4068;6319;6237</DisableSpecificWarnings>
       <PreprocessorDefinitions>_SCL_SECURE_NO_WARNINGS;_CRT_SECURE_NO_WARNINGS;WIN32_LEAN_AND_MEAN;LOCALIZE;USE_VCPKG;ZSTD_STATIC_LINKING_ONLY;CATA_ENABLE_LUA_PLATFORM=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
@@ -78,11 +79,8 @@
     <ClCompile Condition="!$(Configuration.Contains(NoTiles))">
       <PreprocessorDefinitions>TILES;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
-    <ClCompile Condition="$(Configuration.Contains(NoTiles)) And !$(Configuration.Contains(Headless))">
-      <PreprocessorDefinitions>USE_PDCURSES;PDC_NCMOUSE;PDC_WIDE;IMTUI;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-    </ClCompile>
     <ClCompile Condition="$(Configuration.Contains(Headless))">
-      <PreprocessorDefinitions>HEADLESS;IMTUI;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>HEADLESS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Condition="$(_CDDA_BACKTRACE)">
       <PreprocessorDefinitions>BACKTRACE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -96,7 +94,7 @@
     </ClCompile>
     <ClCompile Condition="$(_CDDA_USE_CCACHE)">
       <DebugInformationFormat>OldStyle</DebugInformationFormat>
-      <ObjectFileName>$(IntDir)%(FileName).obj</ObjectFileName>
+      <ObjectFileName>$(IntDir)$([System.String]::Copy('%(RelativeDir)').Replace('..\', '').Replace('\', '_').Replace('/', '_'))%(FileName).obj</ObjectFileName>
     </ClCompile>
     <Lib Condition="$(_CDDA_ENABLE_THIN_ARCHIVES)">
       <AdditionalOptions>/llvmlibthin $(AdditionalOptions)</AdditionalOptions>
@@ -106,7 +104,7 @@
       <LinkIncremental>true</LinkIncremental>
       <LinkStatus />
       <LinkTimeCodeGeneration />
-      <AdditionalDependencies>dbghelp.lib;winmm.lib;imm32.lib;version.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;comdlg32.lib;advapi32.lib;shell32.lib;ole32.lib;oleaut32.lib;uuid.lib;odbc32.lib;odbccp32.lib;setupapi.lib;shlwapi.lib;WindowsApp.lib;mincore.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>dbghelp.lib;winmm.lib;imm32.lib;version.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;comdlg32.lib;advapi32.lib;shell32.lib;ole32.lib;oleaut32.lib;uuid.lib;odbc32.lib;odbccp32.lib;setupapi.lib;shlwapi.lib;dwrite.lib;Synchronization.lib;WindowsApp.lib;mincore.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <Link Condition="$(_CDDA_ENABLE_TRACY)">
       <AdditionalLibraryDirectories Condition="$(Configuration.StartsWith(Release))">$(_CDDA_TRACY_VCPKG_ROOT)\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
@@ -144,7 +142,6 @@
         mpg123.lib;
         ogg.lib;
         out123.lib;
-        pdcurses.lib;
         SDL3_image-static.lib;
         SDL3_mixer-static.lib;
         SDL3_ttf-static.lib;
@@ -165,13 +162,11 @@
         Setupapi.lib;
         Shell32.lib;
         Shlwapi.lib;
+        Synchronization.lib;
         User32.lib;
         Version.lib;
         Winmm.lib;
-        %(AdditionalDependencies)
-      </AdditionalDependencies>
-      <AdditionalDependencies Condition="$(Configuration.Contains(NoTiles)) And !$(Configuration.Contains(Headless))">
-        pdcurses.lib;
+        dwrite.lib;
         %(AdditionalDependencies)
       </AdditionalDependencies>
       <GenerateDebugInformation>DebugFull</GenerateDebugInformation>

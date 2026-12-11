@@ -158,9 +158,7 @@ def validate_luals_declarations(declarations: dict[str, object]) -> None:
     if not isinstance(fields, list):
         raise RuntimeError("CcbPlatformV1 fields are missing")
     field_names = {
-        str(field.get("name"))
-        for field in fields
-        if isinstance(field, dict)
+        str(field.get("name")) for field in fields if isinstance(field, dict)
     }
     required = {
         "platform_version",
@@ -182,8 +180,7 @@ def read_declarations(path: Path = DEFAULT_DECLARATIONS) -> dict[str, object]:
     for token in FORBIDDEN_DECLARATION_TOKENS:
         if token in text:
             raise RuntimeError(
-                "Platform LuaLS declarations retain forbidden token: "
-                f"{token}"
+                f"Platform LuaLS declarations retain forbidden token: {token}"
             )
     declarations = parse_luals_declarations(text)
     validate_luals_declarations(declarations)
@@ -192,14 +189,16 @@ def read_declarations(path: Path = DEFAULT_DECLARATIONS) -> dict[str, object]:
 
 def validate_platform_entrypoint() -> None:
     """Prove the sole runtime entry is the package-loaded ``ccb`` table."""
-    loader_path = REPOSITORY_ROOT / "src/lua_platform_loader.cpp"
+    loader_path = (
+        REPOSITORY_ROOT / "src/scripting/lua_platform/lua_platform_loader.cpp"
+    )
     loader = loader_path.read_text(encoding="utf-8")
     required_markers = (
         'loaded["ccb"] = ccb',
         'lua["require"] = bound.get<sol::function>()',
         'if name == "ccb" then',
-        'return platform',
-        'return original_require(name)',
+        "return platform",
+        "return original_require(name)",
     )
     missing = [marker for marker in required_markers if marker not in loader]
     if missing:
@@ -223,7 +222,11 @@ def validate_platform_entrypoint() -> None:
 def registration_files() -> list[str]:
     paths = sorted(
         path.relative_to(REPOSITORY_ROOT).as_posix()
-        for pattern in ("src/lua_platform*.cpp", "src/lua_platform*.h")
+        for pattern in (
+            "src/scripting/lua_platform/lua_platform*.cpp",
+            "src/scripting/lua_platform/*/*.cpp",
+            "src/scripting/lua_platform/lua_platform*.h",
+        )
         for path in REPOSITORY_ROOT.glob(pattern)
         if "obj-lua" not in path.parts
     )
@@ -304,7 +307,8 @@ def build_contract(
         "source": {
             "declarations": repository_relative(declarations_path),
             "native_inventory": repository_relative(native_inventory_path),
-            "native_registration_glob": "src/lua_platform*.cpp",
+            "native_registration_glob": "src/scripting/lua_platform/"
+            "lua_platform*.cpp",
         },
         "entrypoint": {
             "module": "ccb",
@@ -328,9 +332,10 @@ def build_contract(
 
 
 def serialize_contract(contract: dict[str, object]) -> str:
-    return json.dumps(
-        contract, ensure_ascii=False, indent=2, sort_keys=True
-    ) + "\n"
+    return (
+        json.dumps(contract, ensure_ascii=False, indent=2, sort_keys=True) +
+        "\n"
+    )
 
 
 def main() -> int:

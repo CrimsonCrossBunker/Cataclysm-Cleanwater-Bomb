@@ -3,27 +3,30 @@
 #include <string>
 
 #include "avatar.h"
-#include "avatar_action.h"
+#include "domains/character/avatar_action.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "character_id.h"
-#include "coordinates.h"
-#include "creature.h"
-#include "creature_tracker.h"
+#include "domains/character/character.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature.h"
+#include "domains/creatures/creature_tracker.h"
 #include "game.h"
 #include "item.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "mapdata.h"
-#include "monster.h"
-#include "npc.h"
-#include "npc_attack.h"
+#include "domains/map/mapdata.h"
+#include "domains/creatures/monster.h"
+#include "domains/npc/npc.h"
+#include "domains/npc/npc_attack.h"
 #include "options_helpers.h"
-#include "overmap_ui.h"
+#include "domains/worldgen/overmap_ui.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const faction_id faction_your_followers( "your_followers" );
 static const itype_id itype_knife_large( "knife_large" );
@@ -46,12 +49,12 @@ static void reset_caches( int zlev )
     here.invalidate_visibility_cache();
     here.update_visibility_cache( zlev );
     here.invalidate_map_cache( zlev );
-    here.build_map_cache( zlev );
+    ccb::domains::maps::build_map_cache( here,  zlev );
     here.invalidate_visibility_cache();
     here.update_visibility_cache( zlev );
     here.invalidate_map_cache( zlev );
-    here.build_map_cache( zlev );
-    you.recalc_sight_limits();
+    ccb::domains::maps::build_map_cache( here,  zlev );
+    ccb::domains::character::recalc_sight_limits( you );
 }
 
 // Phase 1: monster::attack_at SWIM_UNDER position check

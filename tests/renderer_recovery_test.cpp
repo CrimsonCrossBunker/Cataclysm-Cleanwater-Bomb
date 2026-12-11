@@ -8,14 +8,14 @@
 #include <string>
 
 #include "cata_catch.h"
-#include "cata_imgui.h"
-#include "cata_tiles.h"
-#include "cursesdef.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
+#include "legacy_frontends/curses/cursesdef.h"
 #include "options_helpers.h"
-#include "output.h"
-#include "point.h"
-#include "sdl_renderer_recovery.h"
-#include "sdltiles.h"
+#include "legacy_frontends/output.h"
+#include "domains/map/point.h"
+#include "legacy_frontends/sdl/sdl_renderer_recovery.h"
+#include "legacy_frontends/sdl/sdltiles.h"
 
 namespace
 {

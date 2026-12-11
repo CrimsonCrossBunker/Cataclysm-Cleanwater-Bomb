@@ -81,7 +81,7 @@ then
         -DTESTS="${TESTS:-1}" -DBUILD_TESTING="${TESTS:-1}" \
         -DCATA_TEST_SUITE="${CATA_TEST_SUITE:-all}" \
         -DLOCALIZE="${LOCALIZE:-1}" \
-        -DTILES=${TILES:-0} \
+        -DTILES=${TILES:-1} \
         -DSOUND=${SOUND:-0} \
         ${SDL3:+-DUSE_SDL3=${SDL3}}
     cmake --build build --parallel "$num_jobs"

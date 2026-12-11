@@ -9,35 +9,39 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "character.h"
-#include "coordinates.h"
-#include "debug.h"
-#include "enums.h"
-#include "flexbuffer_json.h"
-#include "inventory.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "game.h"
+#include "domains/items/inventory.h"
 #include "item.h"
-#include "item_location.h"
-#include "item_pocket.h"
-#include "item_uid.h"
-#include "json.h"
-#include "json_loader.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_selector.h"
-#include "pimpl.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_pocket.h"
+#include "domains/items/item_uid.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_selector.h"
+#include "domains/character/pimpl.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "units.h"
-#include "vehicle.h"
-#include "vehicle_selector.h"
-#include "veh_type.h"
-#include "vpart_position.h"
-#include "vpart_range.h"
-#include "point.h"
-#include "ret_val.h"
-#include "rng.h"
-#include "type_id.h"
-#include "visitable.h"
+#include "domains/items/pocket_type.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_selector.h"
+#include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vpart_position.h"
+#include "domains/vehicles/vpart_range.h"
+#include "domains/map/point.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/type_id.h"
+#include "domains/items/visitable.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_backpack( "backpack" );
 static const itype_id itype_jeans( "jeans" );
@@ -56,7 +60,7 @@ TEST_CASE( "item_location_can_maintain_reference_despite_item_removal", "[item][
     m.add_item( pos, item( itype_tshirt ) );
     m.add_item( pos, item( itype_jeans ) );
     m.add_item( pos, item( itype_jeans ) );
-    map_cursor cursor( pos );
+    map_cursor cursor( m, pos );
     item *tshirt = nullptr;
     cursor.visit_items( [&tshirt]( item * i, item * ) {
         if( i->typeId() == itype_tshirt ) {
@@ -89,7 +93,7 @@ TEST_CASE( "item_location_doesnt_return_stale_map_item", "[item][item_location]"
     tripoint_bub_ms pos( 60, 60, 0 );
     m.i_clear( pos );
     m.add_item( pos, item( itype_tshirt ) );
-    item_location item_loc( map_cursor( pos ), &m.i_at( pos ).only_item() );
+    item_location item_loc( map_cursor( m, pos ), &m.i_at( pos ).only_item() );
     REQUIRE( item_loc->typeId() == itype_tshirt );
     m.i_rem( pos, &*item_loc );
     m.add_item( pos, item( itype_jeans ) );
@@ -115,8 +119,8 @@ TEST_CASE( "item_in_container", "[item][item_location]" )
 
     REQUIRE( backpack_loc.where() == item_location::type::character );
     REQUIRE( jeans_loc.where() == item_location::type::container );
-    const int obtain_cost_calculation = dummy.item_handling_cost( *jeans_loc, true,
-                                        backpack_loc->obtain_cost( *jeans_loc ) );
+    const int obtain_cost_calculation = ccb::domains::character::item_handling_cost( dummy,  *jeans_loc, true,
+                                        ccb::domains::items::obtain_cost( *(backpack_loc),  *jeans_loc ) );
     CHECK( obtain_cost_calculation == jeans_loc.obtain_cost( dummy ) );
 
     CHECK( jeans_loc.parent_item() == backpack_loc );
@@ -137,15 +141,15 @@ static item_location deserialize_item_location( const std::string &json_str )
     item_location loc;
     JsonValue jv = json_loader::from_string( json_str );
     JsonObject jo = jv;
-    loc.deserialize( jo );
+    loc.deserialize( jo, &g->runtime() );
     return loc;
 }
 
 TEST_CASE( "items_get_unique_uids", "[item][item_uid]" )
 {
-    item a( itype_jeans );
-    item b( itype_jeans );
-    item c( itype_tshirt );
+    item a( itype_jeans, calendar::turn, item::default_charges_tag{}, &g->runtime() );
+    item b( itype_jeans, calendar::turn, item::default_charges_tag{}, &g->runtime() );
+    item c( itype_tshirt, calendar::turn, item::default_charges_tag{}, &g->runtime() );
 
     CHECK( a.uid().is_valid() );
     CHECK( b.uid().is_valid() );
@@ -162,7 +166,7 @@ TEST_CASE( "items_get_unique_uids", "[item][item_uid]" )
 
 TEST_CASE( "item_copies_get_new_uids", "[item][item_uid]" )
 {
-    item a( itype_jeans );
+    item a( itype_jeans, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     int64_t a_uid = a.uid().get_value();
     REQUIRE( a.uid().is_valid() );
 
@@ -174,7 +178,7 @@ TEST_CASE( "item_copies_get_new_uids", "[item][item_uid]" )
     CHECK( a.uid().get_value() == a_uid );
 
     // Copy assignment
-    item c( itype_tshirt );
+    item c( itype_tshirt, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     int64_t c_old_uid = c.uid().get_value();
     c = a;
     CHECK( c.uid().is_valid() );
@@ -184,7 +188,7 @@ TEST_CASE( "item_copies_get_new_uids", "[item][item_uid]" )
 
 TEST_CASE( "item_uid_survives_serialization", "[item][item_uid]" )
 {
-    item original( itype_jeans );
+    item original( itype_jeans, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     REQUIRE( original.uid().is_valid() );
     int64_t original_uid = original.uid().get_value();
 
@@ -206,9 +210,10 @@ TEST_CASE( "item_uid_survives_serialization", "[item][item_uid]" )
 
 TEST_CASE( "nested_item_uid_survives_parent_serialization", "[item][item_uid][save]" )
 {
-    item original( itype_backpack );
-    original.put_in( item( itype_tshirt ), pocket_type::CONTAINER );
-    const item *original_child = original.all_items_container_top().front();
+    item original( itype_backpack, calendar::turn, item::default_charges_tag{}, &g->runtime() );
+    original.put_in( item( itype_tshirt, calendar::turn, item::default_charges_tag{}, &g->runtime() ),
+                     pocket_type::CONTAINER );
+    const item *original_child = ccb::domains::items::all_items_container_top( original ).front();
     REQUIRE( original_child != nullptr );
     const int64_t original_child_uid = original_child->uid().get_value();
 
@@ -221,7 +226,7 @@ TEST_CASE( "nested_item_uid_survives_parent_serialization", "[item][item_uid][sa
     JsonObject jo = jv;
     loaded.deserialize( jo );
 
-    const std::list<item *> loaded_children = loaded.all_items_container_top();
+    const std::list<item *> loaded_children = ccb::domains::items::all_items_container_top( loaded );
     REQUIRE( loaded_children.size() == 1 );
     CHECK( loaded_children.front()->uid().get_value() == original_child_uid );
 }
@@ -280,7 +285,7 @@ TEST_CASE( "item_location_in_container_survives_restack", "[item][item_location]
 
     // Find the tshirt inside the backpack
     item *tshirt_ptr = nullptr;
-    for( item *it : placed_backpack.all_items_container_top() ) {
+    for( item *it : ccb::domains::items::all_items_container_top( placed_backpack ) ) {
         if( it->typeId() == itype_tshirt ) {
             tshirt_ptr = it;
             break;
@@ -289,7 +294,7 @@ TEST_CASE( "item_location_in_container_survives_restack", "[item][item_location]
     REQUIRE( tshirt_ptr != nullptr );
 
     // Create item_location pointing to tshirt inside backpack
-    item_location backpack_loc( map_cursor( pos ), &placed_backpack );
+    item_location backpack_loc( map_cursor( m, pos ), &placed_backpack );
     item_location tshirt_loc( backpack_loc, tshirt_ptr );
     REQUIRE( tshirt_loc->typeId() == itype_tshirt );
 
@@ -297,7 +302,7 @@ TEST_CASE( "item_location_in_container_survives_restack", "[item][item_location]
     std::string json_str = serialize_item_location( tshirt_loc );
 
     // Trigger restack (merges the two jeans, changing indices)
-    for( item_pocket *pkt : placed_backpack.get_standard_pockets() ) {
+    for( item_pocket *pkt : ccb::domains::items::get_standard_pockets( placed_backpack ) ) {
         pkt->restack();
     }
 
@@ -327,7 +332,7 @@ TEST_CASE( "item_location_in_container_survives_removal", "[item][item_location]
     // Find items
     item *tshirt_ptr = nullptr;
     item *jeans_ptr = nullptr;
-    for( item *it : placed_backpack.all_items_container_top() ) {
+    for( item *it : ccb::domains::items::all_items_container_top( placed_backpack ) ) {
         if( it->typeId() == itype_tshirt ) {
             tshirt_ptr = it;
         } else if( it->typeId() == itype_jeans ) {
@@ -338,7 +343,7 @@ TEST_CASE( "item_location_in_container_survives_removal", "[item][item_location]
     REQUIRE( jeans_ptr != nullptr );
 
     // Create item_location pointing to tshirt
-    item_location backpack_loc( map_cursor( pos ), &placed_backpack );
+    item_location backpack_loc( map_cursor( m, pos ), &placed_backpack );
     item_location tshirt_loc( backpack_loc, tshirt_ptr );
 
     // Serialize
@@ -370,7 +375,7 @@ TEST_CASE( "item_location_in_container_uid_miss_becomes_nowhere",
     item &placed_backpack = m.i_at( pos ).only_item();
 
     item *tshirt_ptr = nullptr;
-    for( item *it : placed_backpack.all_items_container_top() ) {
+    for( item *it : ccb::domains::items::all_items_container_top( placed_backpack ) ) {
         if( it->typeId() == itype_tshirt ) {
             tshirt_ptr = it;
             break;
@@ -378,7 +383,7 @@ TEST_CASE( "item_location_in_container_uid_miss_becomes_nowhere",
     }
     REQUIRE( tshirt_ptr != nullptr );
 
-    item_location backpack_loc( map_cursor( pos ), &placed_backpack );
+    item_location backpack_loc( map_cursor( m, pos ), &placed_backpack );
     item_location tshirt_loc( backpack_loc, tshirt_ptr );
 
     // Serialize
@@ -428,7 +433,7 @@ TEST_CASE( "item_location_on_map_survives_removal", "[item][item_location][item_
     REQUIRE( tshirt_ptr != nullptr );
     REQUIRE( first_jeans != nullptr );
 
-    item_location tshirt_loc( map_cursor( pos ), tshirt_ptr );
+    item_location tshirt_loc( map_cursor( m, pos ), tshirt_ptr );
     REQUIRE( tshirt_loc->typeId() == itype_tshirt );
 
     // Serialize
@@ -484,7 +489,7 @@ TEST_CASE( "unresolved_map_item_location_survives_resaving_before_item_load",
     std::ostringstream saved_item;
     JsonOut item_out( saved_item );
     target.serialize( item_out );
-    std::string saved_location = serialize_item_location( item_location( map_cursor( position ),
+    std::string saved_location = serialize_item_location( item_location( map_cursor( here, position ),
                                  &target ) );
     const bool legacy = GENERATE( false, true );
     CAPTURE( legacy );
@@ -529,8 +534,8 @@ TEST_CASE( "resaved_unresolved_map_item_location_does_not_bind_to_replacement",
     const tripoint_bub_ms position( 60, 60, 0 );
     here.i_clear( position );
     item &target = here.add_item( position, item( itype_tshirt ) );
-    const std::string saved_location = serialize_item_location( item_location( map_cursor( position ),
-                                       &target ) );
+    const std::string saved_location = serialize_item_location(
+                                           item_location( map_cursor( here, position ), &target ) );
     here.i_clear( position );
     here.add_item( position, item( itype_jeans ) );
     const bool invalid_uid = GENERATE( false, true );
@@ -585,7 +590,7 @@ TEST_CASE( "item_location_on_person_survives_restack", "[item][item_location][it
     std::string json_str = serialize_item_location( tshirt_loc );
 
     // Restack inventory (may merge the two jeans, shifting indices)
-    dummy.inv->restack( dummy );
+    dummy.inventory_state().inv->restack( dummy );
 
     // Deserialize - should find tshirt by UID
     item_location loaded = deserialize_item_location( json_str );
@@ -696,7 +701,7 @@ TEST_CASE( "expired_item_location_serializes_as_nowhere", "[item][item_location]
     m.i_clear( pos );
 
     m.add_item( pos, item( itype_tshirt ) );
-    item_location loc( map_cursor( pos ), &m.i_at( pos ).only_item() );
+    item_location loc( map_cursor( m, pos ), &m.i_at( pos ).only_item() );
     REQUIRE( loc );
     REQUIRE( loc->typeId() == itype_tshirt );
 
@@ -785,12 +790,12 @@ TEST_CASE( "item_location_in_container_deserialize_without_uid_falls_back_to_ind
     item &placed_backpack = m.i_at( pos ).only_item();
 
     // First, serialize the parent (backpack on map) normally -- it has a UID
-    item_location backpack_loc( map_cursor( pos ), &placed_backpack );
+    item_location backpack_loc( map_cursor( m, pos ), &placed_backpack );
 
     // Find the actual index of the tshirt in the container
     int tshirt_idx = -1;
     int idx = 0;
-    for( const item *it : placed_backpack.all_items_container_top() ) {
+    for( const item *it : ccb::domains::items::all_items_container_top( placed_backpack ) ) {
         if( it->typeId() == itype_tshirt ) {
             tshirt_idx = idx;
             break;

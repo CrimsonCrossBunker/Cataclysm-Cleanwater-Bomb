@@ -1,10 +1,10 @@
 #include <cstring>
 #include <filesystem>
 #include "cata_catch.h"
-#include "filesystem.h"
-#include "string_formatter.h"
-#include "translation_document.h"
-#include "translation_manager_impl.h"
+#include "domains/systems/filesystem.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/translation_document.h"
+#include "domains/systems/translation_manager_impl.h"
 
 #if defined(LOCALIZE)
 

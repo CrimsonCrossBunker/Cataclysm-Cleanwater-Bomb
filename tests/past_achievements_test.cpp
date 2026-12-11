@@ -6,15 +6,15 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "cata_path.h"
-#include "cata_scope_helpers.h"
-#include "debug.h"
-#include "flexbuffer_json.h"
-#include "json_loader.h"
-#include "past_achievements_info.h"
-#include "past_games_info.h"
-#include "path_info.h"
-#include "type_id.h"
+#include "domains/systems/cata_path.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/systems/past_achievements_info.h"
+#include "domains/systems/past_games_info.h"
+#include "domains/systems/path_info.h"
+#include "domains/systems/type_id.h"
 
 static const achievement_id achievement_achievement_cut_1_tree( "achievement_cut_1_tree" );
 static std::filesystem::path past_records_directory()

@@ -1,0 +1,180 @@
+[
+  {
+    "type": "ter_furn_transform",
+    "id": "ter_test_plant_seedling_to_mature",
+    "furniture": [
+      {
+        "result": "test_f_plant_mature",
+        "valid_furniture": [ "test_f_plant_seedling" ],
+        "message": "The test plant matures instantly."
+      }
+    ]
+  },
+  {
+    "type": "ter_furn_transform",
+    "id": "ter_test_plant_seed_to_harvest",
+    "furniture": [
+      {
+        "result": "test_f_plant_harvest",
+        "valid_furniture": [ "test_f_plant_seed" ],
+        "message": "The test plant ripens instantly."
+      }
+    ]
+  },
+  {
+    "type": "furniture",
+    "id": "test_f_plant_seed",
+    "copy-from": "f_plant_seed",
+    "name": "test plant seed",
+    "plant_data": {
+      "transform": "test_f_plant_seedling",
+      "base": "f_null",
+      "max_water_storage": 0
+    }
+  },
+  {
+    "type": "furniture",
+    "id": "test_f_plant_seedling",
+    "copy-from": "f_plant_seedling",
+    "name": "test plant seedling",
+    "plant_data": {
+      "transform": "test_f_plant_mature",
+      "base": "f_null",
+      "max_water_storage": 0
+    }
+  },
+  {
+    "type": "furniture",
+    "id": "test_f_plant_mature",
+    "copy-from": "f_plant_mature",
+    "name": "test plant mature",
+    "plant_data": {
+      "transform": "test_f_plant_harvest",
+      "base": "f_null",
+      "max_water_storage": 0
+    }
+  },
+  {
+    "type": "furniture",
+    "id": "test_f_plant_harvest",
+    "copy-from": "f_plant_harvest",
+    "name": "test plant harvest",
+    "plant_data": {
+      "transform": "test_f_plant_overgrown",
+      "base": "f_null",
+      "max_water_storage": 0
+    }
+  },
+  {
+    "type": "furniture",
+    "id": "test_f_plant_overgrown",
+    "copy-from": "f_plant_unharvested_overgrown",
+    "name": "test plant overgrown",
+    "plant_data": {
+      "transform": "test_f_plant_overgrown",
+      "base": "f_null",
+      "max_water_storage": 0
+    }
+  },
+  {
+    "type": "furniture",
+    "id": "test_f_planter_no_overgrowth",
+    "copy-from": "f_planter",
+    "name": "test planter without crop overgrowth",
+    "extend": { "flags": [ "NO_CROP_OVERGROWTH" ] },
+    "plant_data": { "transform": "test_f_planter_no_overgrowth_seed", "max_water_storage": 0 }
+  },
+  {
+    "type": "furniture",
+    "id": "test_f_planter_no_overgrowth_seed",
+    "copy-from": "test_f_plant_seed",
+    "name": "test planter seed without crop overgrowth",
+    "extend": { "flags": [ "NO_CROP_OVERGROWTH" ] },
+    "plant_data": { "transform": "test_f_planter_no_overgrowth_seedling", "base": "test_f_planter_no_overgrowth", "max_water_storage": 0 }
+  },
+  {
+    "type": "furniture",
+    "id": "test_f_planter_no_overgrowth_seedling",
+    "copy-from": "test_f_plant_seedling",
+    "name": "test planter seedling without crop overgrowth",
+    "extend": { "flags": [ "NO_CROP_OVERGROWTH" ] },
+    "plant_data": { "transform": "test_f_planter_no_overgrowth_mature", "base": "test_f_planter_no_overgrowth", "max_water_storage": 0 }
+  },
+  {
+    "type": "furniture",
+    "id": "test_f_planter_no_overgrowth_mature",
+    "copy-from": "test_f_plant_mature",
+    "name": "test planter mature without crop overgrowth",
+    "extend": { "flags": [ "NO_CROP_OVERGROWTH" ] },
+    "plant_data": { "transform": "test_f_planter_no_overgrowth_harvest", "base": "test_f_planter_no_overgrowth", "max_water_storage": 0 }
+  },
+  {
+    "type": "furniture",
+    "id": "test_f_planter_no_overgrowth_harvest",
+    "copy-from": "test_f_plant_harvest",
+    "name": "test planter harvest without crop overgrowth",
+    "extend": { "flags": [ "NO_CROP_OVERGROWTH" ] },
+    "plant_data": {
+      "transform": "test_f_planter_no_overgrowth_overgrown",
+      "base": "test_f_planter_no_overgrowth",
+      "max_water_storage": 0
+    }
+  },
+  {
+    "type": "furniture",
+    "id": "test_f_planter_no_overgrowth_overgrown",
+    "copy-from": "test_f_plant_overgrown",
+    "name": "test planter overgrown without crop overgrowth",
+    "extend": { "flags": [ "NO_CROP_OVERGROWTH" ] },
+    "plant_data": {
+      "transform": "test_f_planter_no_overgrowth_overgrown",
+      "base": "test_f_planter_no_overgrowth",
+      "max_water_storage": 0
+    }
+  },
+  {
+    "type": "ITEM",
+    "subtypes": [ "SEED", "COMESTIBLE" ],
+    "id": "test_seed_eoc",
+    "copy-from": "seed",
+    "name": { "str_sp": "test EOC seeds" },
+    "description": "A fast-growing test seed with Lua plant lifecycle hooks.",
+    "plant_name": "test EOC plant",
+    "fruit": "raw_edamame",
+    "seeds": false,
+    "byproducts": [ "withered" ],
+    "growth_stages": [
+      { "GROWTH_SEED": "1 hour" },
+      { "GROWTH_SEEDLING": "1 hour" },
+      { "GROWTH_MATURE": "1 hour" },
+      { "GROWTH_HARVEST": "1 hour" },
+      { "GROWTH_OVERGROWN": "1 hour" }
+    ]
+  },
+  {
+    "type": "ITEM",
+    "subtypes": [ "SEED", "COMESTIBLE" ],
+    "id": "test_seed_simple",
+    "copy-from": "seed",
+    "name": { "str_sp": "test simple seeds" },
+    "description": "A fast-growing test seed without lifecycle hooks, used for pure growth logic tests.",
+    "plant_name": "test simple plant",
+    "fruit": "raw_edamame",
+    "seeds": false,
+    "byproducts": [ "withered" ],
+    "growth_stages": [
+      { "GROWTH_SEED": "1 second" },
+      { "GROWTH_SEEDLING": "1 second" },
+      { "GROWTH_MATURE": "1 second" },
+      { "GROWTH_HARVEST": "1 second" }
+    ]
+  },
+  {
+    "type": "ITEM",
+    "subtypes": [ "SEED", "COMESTIBLE" ],
+    "id": "test_seed_climate",
+    "copy-from": "seed_corn",
+    "name": { "str_sp": "test climate seeds" },
+    "description": "A test climate seed with a Lua growth callback for watering and fertilizing reach tests."
+  }
+]

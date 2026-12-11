@@ -1,46 +1,49 @@
-# CCB agent instructions
+# CCB agent instructions / CCB Agent 指南
 
-Read the nearest nested `AGENTS.md` before editing a subsystem; nested files add local rules without replacing this file.
+Read the nearest nested `AGENTS.md` before changing files; nested files add local rules without replacing this file.
+修改任何子系统前先读取路径上最近的 `AGENTS.md`；子目录规则只补充本文件，不覆盖全局规则。
 
-## Sources of truth
+## 1. 4-Layer Architecture Wall (`L0–L3`) / 四层架构隔离墙
 
-- Runtime behaviour: C++/Java/Lua source (and `tests/` where present).
-- JSON/Lua/API contracts: schemas, LuaLS declarations, registrations, checked-in generated inventories, `data/lua/LUA_FIRST_PLATFORM.md`, and `data/lua/LUA_FIRST_EOC_WORKFLOW.md`.
-- Build and validation: CI workflows, CMake, Makefile, Gradle, and repo scripts.
-- Governance: this file, `CONTRIBUTING.md`, `GOVERNANCE.md`, and `ai/project-map.yml`.
-- CCB-Docs explains contracts; if prose conflicts with source or contracts, fix the docs rather than changing the contract.
+| Layer | Paths | Boundary | Read next |
+| --- | --- | --- | --- |
+| `L0` | `src/core/`, `src/protocol/` | Strong handles, `ChoiceSpec`, `DomainCommand`, zero gameplay/UI globals | `src/AGENTS.md` |
+| `L1` | `src/sim/`, `src/domains/`, `src/activities/` | `WorldRuntime&`, `ContentDatabase&`, `CommandDispatcher`, `IScriptHookRegistry` | `src/AGENTS.md` |
+| `L2` | `src/scripting/`, `src/session/` | Lua Platform v1 (`sol2`), `WorldSession`, replay, MP/Zeus/`dev_bridge` | `src/AGENTS.md` |
+| `L3` | `src/legacy_frontends/` | Quarantined SDL3/ImGui/audio shells (`CURSES`/`ImTui` frozen/retired) | `src/AGENTS.md` |
 
-## Project map
+Dependencies flow strictly downward (`L3 -> L2 -> L1 -> L0`).
+Never allow `g->`, `get_map()`, `get_avatar()`, blocking `uilist`/`popup`, `std::thread`, or UI headers inside `L0`/`L1`.
+MP and replay-reachable simulation paths (`U4_mp_reachable = 0`) MUST use replayable `ChoiceSpec`; legacy singleplayer complex menus (`ccb::sim::prompts::*`) are a strictly monotonically decreasing transition bridge ratcheted in `ai/refactor/ratchet.json` until removed by the unified UI effort.
 
-| Path | Responsibility | Read next |
-| --- | --- | --- |
-| `src/` | C++ engine, gameplay, UI, native Lua bindings | `src/AGENTS.md` |
-| `data/` | Core JSON, bundled mods, Lua runtime data | `data/AGENTS.md` |
-| `tests/` | Catch2 regression and integration tests | `tests/AGENTS.md` |
-| `tools/` | Formatters, validators, maintenance tools | `tools/AGENTS.md` |
-| `android/` | Android Gradle project and Java/native integration | `android/AGENTS.md` |
-| `build-scripts/` | Packaging and platform build helpers | `build-scripts/AGENTS.md` |
-| `.github/` | CI, issue forms, PR automation | `.github/AGENTS.md` |
-| `doc/` | Legacy developer docs awaiting migration | this file |
+## 2. Sole Build, Test & Scripting Authorities / 唯一构建、测试与脚本契约
 
-Lua changes use `require("ccb")` (Platform v1) only; sync public declarations and generated references when changing public APIs.
+- **Build**: `CMake + Ninja + CMakePresets.json` (`cmake --preset ...`, `cmake --build --preset ...`) is the primary local, headless, and Android build truth. Legacy `Makefile` remains active for existing Linux/macOS/MSYS2 CI matrix jobs (`matrix.yml`), and `.vcxproj` stays synced via `python3 tools/agent/sync_msvc_vcxproj.py` for Windows MSVC CI (`msvc-full-features.yml`). See `build-scripts/AGENTS.md`.
+- **3-Tier Test Pyramid** (`ai/test-matrix.yml` & `tests/AGENTS.md`):
+  1. Tier 1: `tests/standalone/` (`<3s`, pure `L0`/`L1` + `sim_link_probe`).
+  2. Tier 2: `ccb_headless` (`--seed`/`--turns`/`--verify-only`), replay (`--replay-play`), & `.lua` tests.
+  3. Tier 3: `cata_test` / `cata_test-tiles` restricted to core cross-domain integration probes.
+- **Scripting**: `require("ccb")` (Lua Platform v1, `data/lua/types/ccb_platform_v1.d.lua`) is the sole supported scripting and content-extension API. EOC (`effect_on_condition`), `game.*`, and v5 APIs are retired and banned.
+- **Reporting**: Report only commands actually run, their exit status, and skipped scopes; never extrapolate unrun checks.
 
-## Modification boundaries
+## 3. Docs Routing & Modification Boundaries / 文档路由与修改边界
 
-- Keep edits scoped to what was requested; do not reorganize unrelated code.
-- Inspect registrations, declarations, and generated-file rules before changing a public contract; never hand-edit files listed in `ai/generated-files.yml`.
-- Do not edit vendored third-party code unless explicitly requested.
-- Never scan, index, modify, stage, commit, or add an ignore rule for `obj-lua/` (local build cache).
+- **Docs Routing (`CCB-Docs`)**: Authoritative prose lives in `CCB-Docs` (`../CCB-Docs/docs/llms.txt` & `docs/ai/docs-chunks.jsonl` indexed by `doc_id`, or `python3 tools/agent/build_context_pack.py`).
+- **No New `doc/` Prose**: Do NOT write new prose under `doc/`; only `doc/cataclysm-tiles.6` and `doc/CHANGELOG_GUIDELINES.md` remain active in-repo.
+- **Bounded Context**: Route via `AGENTS.md` -> `ai/project-map.yml` & `ai/task-router.yml` -> narrow `rg` slices inside `<800L` modular files.
+- **Boundaries**: Keep diffs scoped; inspect schemas, LuaLS declarations, and registrations before editing public contracts.
+- **Generated & Vendored**: Never hand-edit files listed in `ai/generated-files.yml`; never edit vendored `src/third-party/` unless explicitly asked.
+- **Forbidden Paths**: NEVER scan, read, index, modify, stage, commit, or add ignore rules for `obj-lua/` or `tests/obj-lua/`.
 
-## Discovery, builds, and tests
+## 4. Fast Pre-Commit Gates & `Responsible human` Policy / 门禁与责任人政策
 
-- Locate symbols and callers with `rg` / `rg --files` and read narrow slices.
-- **Do not write tests, compile, or run tests unless explicitly requested by the user.**
-- When validation is requested, run only the narrowest matching check from `ai/test-matrix.yml` and report strictly what ran and passed or failed.
+```sh
+python3 tools/agent/check_arch_boundaries.py --check
+python3 tools/agent/check_ui_blocking.py --check
+python3 tools/agent/check_refactor_completion.py --wp
+python3 tools/agent/check_project_metadata.py
+```
 
-## Pull requests and docs impact
-
-- Every PR names a real human as Responsible human (the agent carries no responsibility); when preparing a PR, advise reviewing the full diff before pushing.
-- Fill Documentation impact, Related CCB-Docs PR, Affected documentation IDs, and Generated reference impact fields per `ai/docs-impact.yml` (do not claim a mapping is required before its checks pass).
-- Draft CCB-Docs PRs may open ahead of source merge, but must refresh to the final commit before merging.
-- Keep newly added code comments necessary; avoid vibe-coding work-report notes or unneeded test-script bloat for minor or JSON-only changes.
+- **Responsible human**: Every PR MUST name a real human (`@github-handle`) who understands the change, reviews the full diff, owns test results and licenses, and answers review questions; AI agents bear zero responsibility.
+- **Docs Impact**: Fill `Documentation impact`, `Related CCB-Docs PR`, `Affected documentation IDs`, and `Generated reference impact` per `ai/docs-impact.yml` (`tools/agent/check_docs_impact.py`).
+- **Upstream Ports (`CDDA`/`CBN`)**: Never merge multi-thousand-line monoliths whole; split into `<800L` domain files first, strip `g->`/`uilist`/EOC, preserve original attribution, and record commit range + license.

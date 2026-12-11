@@ -1,6 +1,6 @@
 #include "catch/catch.hpp"
 
-#include "uilist.h"
+#include "legacy_frontends/menus/uilist.h"
 
 TEST_CASE( "forced_uilist_menu_uses_the_remaining_content_region", "[ui][uilist]" )
 {

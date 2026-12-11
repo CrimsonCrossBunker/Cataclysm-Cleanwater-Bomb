@@ -1,30 +1,34 @@
 #include <string_view>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character.h"
-#include "coordinates.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
 #include "game.h"
-#include "level_cache.h"
-#include "lightmap.h"
-#include "line.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_scale_constants.h"
-#include "mdarray.h"
+#include "domains/map/level_cache.h"
+#include "domains/map/lightmap.h"
+#include "domains/map/line.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/systems/mdarray.h"
 #include "options_helpers.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "shadowcasting.h"
-#include "type_id.h"
-#include "units.h"
-#include "veh_type.h"
-#include "vehicle.h"
-#include "vpart_position.h"
-#include "vpart_range.h"
-#include "weather_type.h"
+#include "domains/map/point.h"
+#include "domains/map/shadowcasting.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vpart_position.h"
+#include "domains/vehicles/vpart_range.h"
+#include "domains/worldgen/weather_type.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const dimension_id dimension_world_default( "default" );
 static const dimension_id dimension_world_nether( "nether" );
@@ -51,10 +55,10 @@ static void rebuild_lightmap( int zlev )
         here.invalidate_map_cache( z );
     }
     here.invalidate_visibility_cache();
-    here.build_map_cache( zlev );
+    ccb::domains::maps::build_map_cache( here,  zlev );
     here.invalidate_visibility_cache();
     here.update_visibility_cache( zlev );
-    here.build_map_cache( zlev );
+    ccb::domains::maps::build_map_cache( here,  zlev );
 }
 
 // Helper: standard dark-map test setup
@@ -64,7 +68,7 @@ static void setup_dark_map()
     clear_map_without_vision( -2, OVERMAP_HEIGHT );
     g->reset_light_level();
     calendar::turn = midnight;
-    get_player_character().recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( get_player_character() );
 }
 
 // Helper: get light color at a map position
@@ -347,12 +351,12 @@ TEST_CASE( "vehicle_cone_light_carries_color", "[light_color]" )
     std::vector<point_rel_ms> hl_mounts;
     for( const vpart_reference &vpr : veh->get_any_parts( VPFLAG_CONE_LIGHT ) ) {
         hl_mounts.push_back( vpr.part().mount );
-        veh->remove_part( vpr.part() );
+        ccb::domains::vehicles::topology::remove_part( *(veh),  vpr.part() );
     }
-    veh->part_removal_cleanup( here );
+    ccb::domains::vehicles::topology::part_removal_cleanup( *(veh),  here );
     REQUIRE( !hl_mounts.empty() );
 
-    const int part_idx = veh->install_part( here, hl_mounts.front(), vpart_test_red_headlight );
+    const int part_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, hl_mounts.front(), vpart_test_red_headlight );
     REQUIRE( part_idx >= 0 );
 
     vehicle_part &installed = veh->part( part_idx );
@@ -548,12 +552,12 @@ TEST_CASE( "capture_golden_values_for_arc_light", "[.][golden_arc_capture]" )
     std::vector<point_rel_ms> hl_mounts;
     for( const vpart_reference &vpr : veh->get_any_parts( VPFLAG_CONE_LIGHT ) ) {
         hl_mounts.push_back( vpr.part().mount );
-        veh->remove_part( vpr.part() );
+        ccb::domains::vehicles::topology::remove_part( *(veh),  vpr.part() );
     }
-    veh->part_removal_cleanup( here );
+    ccb::domains::vehicles::topology::part_removal_cleanup( *(veh),  here );
     REQUIRE( !hl_mounts.empty() );
 
-    const int part_idx = veh->install_part( here, hl_mounts.front(), vpart_test_red_headlight );
+    const int part_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, hl_mounts.front(), vpart_test_red_headlight );
     REQUIRE( part_idx >= 0 );
 
     vehicle_part &installed = veh->part( part_idx );
@@ -650,12 +654,12 @@ TEST_CASE( "colored_vehicle_cone_sets_has_colored_lights", "[light_color]" )
     std::vector<point_rel_ms> hl_mounts;
     for( const vpart_reference &vpr : veh->get_any_parts( VPFLAG_CONE_LIGHT ) ) {
         hl_mounts.push_back( vpr.part().mount );
-        veh->remove_part( vpr.part() );
+        ccb::domains::vehicles::topology::remove_part( *(veh),  vpr.part() );
     }
-    veh->part_removal_cleanup( here );
+    ccb::domains::vehicles::topology::part_removal_cleanup( *(veh),  here );
     REQUIRE( !hl_mounts.empty() );
 
-    const int part_idx = veh->install_part( here, hl_mounts.front(), vpart_test_red_headlight );
+    const int part_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, hl_mounts.front(), vpart_test_red_headlight );
     REQUIRE( part_idx >= 0 );
 
     vehicle_part &installed = veh->part( part_idx );
@@ -725,12 +729,12 @@ TEST_CASE( "fused_arc_color_output_matches_golden_values", "[light_color]" )
     std::vector<point_rel_ms> hl_mounts;
     for( const vpart_reference &vpr : veh->get_any_parts( VPFLAG_CONE_LIGHT ) ) {
         hl_mounts.push_back( vpr.part().mount );
-        veh->remove_part( vpr.part() );
+        ccb::domains::vehicles::topology::remove_part( *(veh),  vpr.part() );
     }
-    veh->part_removal_cleanup( here );
+    ccb::domains::vehicles::topology::part_removal_cleanup( *(veh),  here );
     REQUIRE( !hl_mounts.empty() );
 
-    const int part_idx = veh->install_part( here, hl_mounts.front(), vpart_test_red_headlight );
+    const int part_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, hl_mounts.front(), vpart_test_red_headlight );
     REQUIRE( part_idx >= 0 );
 
     vehicle_part &installed = veh->part( part_idx );
@@ -791,7 +795,7 @@ static void set_time_and_rebuild( const time_point &when, int zlev = 0 )
 {
     calendar::turn = when;
     g->reset_light_level();
-    get_player_character().recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( get_player_character() );
     rebuild_lightmap( zlev );
 }
 
@@ -951,11 +955,13 @@ TEST_CASE( "no_dawn_dusk_tint_in_alternate_dimension", "[light_color][dawn_dusk]
     g->reset_light_level();
 
     // Default dimension: should produce tint
-    const light_color_rgb default_dim = dawn_dusk_color_for_lightmap( dimension_world_default );
+    const light_color_rgb default_dim = dawn_dusk_color_for_lightmap( dimension_world_default,
+                                        calendar::turn );
     CHECK( default_dim.is_colored() );
     CHECK( default_dim.r > 0.0f );
 
     // Alternate dimension: no tint
-    const light_color_rgb nether = dawn_dusk_color_for_lightmap( dimension_world_nether );
+    const light_color_rgb nether = dawn_dusk_color_for_lightmap( dimension_world_nether,
+                                   calendar::turn );
     CHECK_FALSE( nether.is_colored() );
 }

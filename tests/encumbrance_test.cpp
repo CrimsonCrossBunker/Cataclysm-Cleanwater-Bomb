@@ -3,17 +3,21 @@
 #include <string>
 #include <vector>
 
-#include "bodypart.h"
+#include "domains/character/bodypart.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "character_attire.h"
-#include "debug.h"
-#include "display.h"
+#include "domains/character/character.h"
+#include "domains/character/character_attire.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/display.h"
 #include "item.h"
-#include "item_contents.h"
-#include "npc.h"
-#include "pocket_type.h"
-#include "type_id.h"
+#include "domains/items/item_contents.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/npc/npc.h"
+#include "domains/items/pocket_type.h"
+#include "domains/systems/type_id.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const flag_id json_flag_UNDERSIZE( "UNDERSIZE" );
 
@@ -58,13 +62,13 @@ static void test_encumbrance_on(
 {
     CAPTURE( body_part );
     p.set_body();
-    p.clear_mutations();
-    p.clear_worn();
+    ccb::domains::character::clear_mutations( p );
+    ccb::domains::character::clear_worn( p );
     if( tweak_player ) {
         tweak_player( p );
     }
     for( const item &i : clothing ) {
-        p.worn.wear_item( p, i, false, false, false );
+        p.inventory_state().worn.wear_item( p, i, false, false, false );
     }
     //if the character is made TINY their stored kcal means they are now obese and have penalties
     p.set_stored_kcal( p.get_healthy_kcal() );
@@ -140,14 +144,14 @@ TEST_CASE( "regular_clothing_encumbrance", "[encumbrance]" )
 TEST_CASE( "plate_encumbrance", "[encumbrance]" )
 {
     item with_plates( itype_test_ballistic_vest );
-    with_plates.force_insert_item( item( itype_test_plate ), pocket_type::CONTAINER );
+    ccb::domains::items::force_insert_item( with_plates,  item( itype_test_plate ), pocket_type::CONTAINER );
     test_encumbrance_items( { with_plates }, "torso", ballistic + plate );
 }
 
 TEST_CASE( "off_limb_ablative_encumbrance", "[encumbrance]" )
 {
     item with_plates( itype_test_ghost_vest );
-    with_plates.force_insert_item( item( itype_test_plate_skirt ), pocket_type::CONTAINER );
+    ccb::domains::items::force_insert_item( with_plates,  item( itype_test_plate_skirt ), pocket_type::CONTAINER );
     test_encumbrance_items( { with_plates }, "leg_l", plate );
 }
 

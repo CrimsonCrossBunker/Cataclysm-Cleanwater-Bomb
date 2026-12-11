@@ -1,14 +1,15 @@
 #include <chrono>
 #include <stddef.h>
-#include <units.h>
+#include "domains/systems/units.h"
 #include <initializer_list>
 #include <random>
 #include <optional>
 #include <string>
 
 #include "cata_catch.h"
-#include "rng.h"
-#include "sound_effect_queue.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/systems/rng.h"
+#include "legacy_frontends/audio/sound_effect_queue.h"
 
 using sound_clock = sfx::sound_effect_queue::clock;
 using milliseconds = std::chrono::milliseconds;
@@ -154,13 +155,13 @@ TEST_CASE( "melee_sound_schedule_is_independent_of_simulation_rng_and_pump_caden
 #include <thread>
 
 #include "avatar.h"
-#include "cached_options.h"
-#include "cata_scope_helpers.h"
+#include "domains/systems/cached_options.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "item.h"
-#include "map_helpers.h"
+#include "domains/map/map_helpers.h"
 #include "player_helpers.h"
-#include "sdlsound.h"
-#include "sounds.h"
+#include "legacy_frontends/audio/sdlsound.h"
+#include "domains/systems/sounds.h"
 
 TEST_CASE( "melee_sound_generation_and_variant_playback_leave_simulation_rng_untouched",
            "[melee_sound_queue][sound_backend][integration]" )

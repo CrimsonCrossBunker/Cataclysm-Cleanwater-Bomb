@@ -3,7 +3,7 @@
 #define CATA_TESTS_MP_TEST_HELPERS_H
 
 #include "cata_catch.h"
-#include "mp_world_session.h"
+#include "session/multiplayer/mp_world_session.h"
 
 inline cata_mp::remote_player_session &make_test_remote( cata_mp::world_session &session,
         uint64_t peer_id = 701 )

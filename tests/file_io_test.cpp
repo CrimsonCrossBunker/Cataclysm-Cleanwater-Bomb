@@ -14,16 +14,16 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "cata_path.h"
-#include "cata_scope_helpers.h"
-#include "cata_utility.h"
-#include "debug.h"
-#include "flexbuffer_cache.h"
-#include "flexbuffer_json.h"
-#include "json_loader.h"
-#include "ofstream_wrapper.h"
-#include "zzip.h"
-#include "zzip_stack.h"
+#include "domains/systems/cata_path.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/flexbuffer_cache.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/systems/ofstream_wrapper.h"
+#include "domains/systems/zzip.h"
+#include "domains/systems/zzip_stack.h"
 
 static std::filesystem::path file_io_directory()
 {

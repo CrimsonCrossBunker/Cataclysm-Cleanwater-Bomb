@@ -1,19 +1,21 @@
 #include <set>
 #include <string>
 
-#include "ammo.h"
+#include "domains/items/ammo.h"
 #include "avatar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "damage.h"
+#include "domains/systems/coordinates.h"
+#include "domains/combat/damage.h"
 #include "item.h"
-#include "item_location.h"
+#include "domains/items/item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "ret_val.h"
+#include "domains/items/pocket_type.h"
+#include "domains/systems/ret_val.h"
 #include "talker_avatar.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const ammotype ammo_762( "762" );
 static const ammotype ammo_9mm( "9mm" );
@@ -138,8 +140,8 @@ TEST_CASE( "ammo_types", "[ammo][ammo_types]" )
     }
 
     SECTION( "GUN items with integral MAGAZINE pockets have ammo_types" ) {
-        REQUIRE( item( itype_nailgun ).magazine_integral() );
-        REQUIRE( item( itype_colt_army ).magazine_integral() );
+        REQUIRE( ccb::domains::items::magazine_integral( item( itype_nailgun ) ) );
+        REQUIRE( ccb::domains::items::magazine_integral( item( itype_colt_army ) ) );
 
         CHECK( has_ammo_types( item( itype_nailgun ) ) );
         CHECK( has_ammo_types( item( itype_colt_army ) ) );
@@ -154,7 +156,7 @@ TEST_CASE( "ammo_types", "[ammo][ammo_types]" )
     }
 
     SECTION( "TOOL items with integral MAGAZINE pockets have ammo_types" ) {
-        REQUIRE( item( itype_sewing_kit ).magazine_integral() );
+        REQUIRE( ccb::domains::items::magazine_integral( item( itype_sewing_kit ) ) );
 
         CHECK( has_ammo_types( item( itype_needle_bone ) ) );
         CHECK( has_ammo_types( item( itype_needle_wood ) ) );
@@ -166,7 +168,7 @@ TEST_CASE( "ammo_types", "[ammo][ammo_types]" )
         // NOTE: Fish trap is a TOOL with "ammo", but no "pocket_data", so an implicit MAGAZINE
         // pocket is added by Item_factory::check_and_create_magazine_pockets on JSON load.
         // This item would be considered needing data migration to an explicit MAGAZINE pocket.
-        REQUIRE( item( itype_fish_trap ).magazine_integral() );
+        REQUIRE( ccb::domains::items::magazine_integral( item( itype_fish_trap ) ) );
 
         CHECK( has_ammo_types( item( itype_fish_trap ) ) );
     }
@@ -174,7 +176,7 @@ TEST_CASE( "ammo_types", "[ammo][ammo_types]" )
     // These items have NO ammo_types:
 
     SECTION( "GUN items with MAGAZINE_WELL pockets also have ammo_types" ) {
-        REQUIRE_FALSE( item( itype_m1911 ).magazine_integral() );
+        REQUIRE_FALSE( ccb::domains::items::magazine_integral( item( itype_m1911 ) ) );
 
         CHECK( has_ammo_types( item( itype_m1911 ) ) );
         CHECK( has_ammo_types( item( itype_usp_9mm ) ) );
@@ -211,7 +213,7 @@ TEST_CASE( "ammo_types", "[ammo][ammo_types]" )
 
     SECTION( "TOOLMOD items do NOT have ammo_types" ) {
         item med_mod( itype_magazine_battery_medium_mod );
-        REQUIRE( med_mod.is_toolmod() );
+        REQUIRE( ccb::domains::items::is_toolmod( med_mod ) );
 
         CHECK_FALSE( has_ammo_types( med_mod ) );
     }
@@ -259,53 +261,53 @@ TEST_CASE( "ammo_type_and_sort_name", "[ammo][ammo_type][ammo_sort_name]" )
     SECTION( "ammo items report their ammo type" ) {
         item ammo_round( itype_9mm );
         CHECK( ammo_round.ammo_type() == ammo_9mm );
-        CHECK( ammo_round.ammo_sort_name() == ammo_9mm->name() );
+        CHECK( ccb::domains::items::ammo_sort_name( ammo_round ) == ammo_9mm->name() );
     }
 
     SECTION( "tools with USES_NEARBY_AMMO report the nearby ammo type" ) {
         item repairkit( itype_misc_repairkit );
         CHECK( repairkit.ammo_type() == ammo_tape );
-        CHECK( repairkit.ammo_sort_name() == ammo_tape->name() );
+        CHECK( ccb::domains::items::ammo_sort_name( repairkit ) == ammo_tape->name() );
     }
 
     SECTION( "items without ammo types return empty sort names" ) {
         item flashlight( itype_flashlight );
         CHECK( flashlight.ammo_type() == ammotype::NULL_ID() );
-        CHECK( flashlight.ammo_sort_name().empty() );
+        CHECK( ccb::domains::items::ammo_sort_name( flashlight ).empty() );
     }
 }
 
 TEST_CASE( "common_ammo_default", "[ammo][common_ammo_default]" )
 {
     item gun( itype_ak47 );
-    CHECK( gun.common_ammo_default().is_null() );
+    CHECK( ccb::domains::items::common_ammo_default( gun ).is_null() );
 
     item mag( itype_akmag10 );
     REQUIRE( gun.put_in( mag, pocket_type::MAGAZINE_WELL ).success() );
-    REQUIRE( gun.magazine_current() != nullptr );
+    REQUIRE( ccb::domains::items::magazine_current( gun ) != nullptr );
 
-    CHECK_FALSE( gun.common_ammo_default().is_null() );
-    CHECK( gun.common_ammo_default() == mag.ammo_default() );
+    CHECK_FALSE( ccb::domains::items::common_ammo_default( gun ).is_null() );
+    CHECK( ccb::domains::items::common_ammo_default( gun ) == mag.ammo_default() );
 }
 
 TEST_CASE( "barrel_test", "[ammo][weapon]" )
 {
     SECTION( "basic ammo and barrel length test" ) {
         item base_gun( itype_test_glock_super_long );
-        CHECK( base_gun.gun_damage( itype_test_100mm_ammo ).total_damage() == 65 );
+        CHECK( ccb::domains::items::gun_damage( base_gun,  itype_test_100mm_ammo ).total_damage() == 65 );
     }
 
     SECTION( "basic ammo and mod length test" ) {
         item base_gun( itype_test_glock_super_long );
         item gun_mod( itype_barrel_glock_short );
         REQUIRE( base_gun.put_in( gun_mod, pocket_type::MOD ).success() );
-        REQUIRE( base_gun.barrel_length().value() == 100 );
-        CHECK( base_gun.gun_damage( itype_test_100mm_ammo ).total_damage() == 60 );
+        REQUIRE( ccb::domains::items::barrel_length( base_gun ).value() == 100 );
+        CHECK( ccb::domains::items::gun_damage( base_gun,  itype_test_100mm_ammo ).total_damage() == 60 );
     }
 
     SECTION( "inherited ammo and barrel length test" ) {
         item base_gun( itype_test_glock_super_long );
-        CHECK( base_gun.gun_damage( itype_test_100mm_ammo_relative ).total_damage() == 66 );
+        CHECK( ccb::domains::items::gun_damage( base_gun,  itype_test_100mm_ammo_relative ).total_damage() == 66 );
     }
 }
 
@@ -315,49 +317,49 @@ TEST_CASE( "battery_energy_test", "[ammo][energy][item]" )
     test_battery.ammo_set( test_battery.ammo_default(), 56 );
 
     SECTION( "Integer drain from battery" ) {
-        REQUIRE( test_battery.energy_remaining( nullptr ) == 56_kJ );
-        units::energy consumed = test_battery.energy_consume( 40_kJ, tripoint_bub_ms::zero, nullptr );
-        CHECK( test_battery.energy_remaining( nullptr ) == 16_kJ );
+        REQUIRE( ccb::domains::items::energy_remaining( test_battery,  nullptr ) == 56_kJ );
+        units::energy consumed = ccb::domains::items::energy_consume( test_battery, 40_kJ, &get_map(), tripoint_bub_ms::zero, nullptr );
+        CHECK( ccb::domains::items::energy_remaining( test_battery,  nullptr ) == 16_kJ );
         CHECK( consumed == 40_kJ );
     }
 
     SECTION( "Integer over-drain from battery" ) {
-        REQUIRE( test_battery.energy_remaining( nullptr ) == 56_kJ );
-        units::energy consumed = test_battery.energy_consume( 400_kJ, tripoint_bub_ms::zero, nullptr );
-        CHECK( test_battery.energy_remaining( nullptr ) == 0_kJ );
+        REQUIRE( ccb::domains::items::energy_remaining( test_battery,  nullptr ) == 56_kJ );
+        units::energy consumed = ccb::domains::items::energy_consume( test_battery, 400_kJ, &get_map(), tripoint_bub_ms::zero, nullptr );
+        CHECK( ccb::domains::items::energy_remaining( test_battery,  nullptr ) == 0_kJ );
         CHECK( consumed == 56_kJ );
     }
 
     SECTION( "Non-integer drain from battery" ) {
         // Battery charge is in mJ now, so check for precise numbers.
         // 4.5 kJ drain is 4.5 kJ drain
-        REQUIRE( test_battery.energy_remaining( nullptr ) == 56_kJ );
-        units::energy consumed = test_battery.energy_consume( 4500_J, tripoint_bub_ms::zero, nullptr );
-        CHECK( test_battery.energy_remaining( nullptr ) == 51.5_kJ );
+        REQUIRE( ccb::domains::items::energy_remaining( test_battery,  nullptr ) == 56_kJ );
+        units::energy consumed = ccb::domains::items::energy_consume( test_battery, 4500_J, &get_map(), tripoint_bub_ms::zero, nullptr );
+        CHECK( ccb::domains::items::energy_remaining( test_battery,  nullptr ) == 51.5_kJ );
         CHECK( consumed == 4500_J );
     }
 
     SECTION( "Tiny Non-integer drain from battery" ) {
         // Make sure lots of tiny discharges sum up as expected.
-        REQUIRE( test_battery.energy_remaining( nullptr ) == 56_kJ );
+        REQUIRE( ccb::domains::items::energy_remaining( test_battery,  nullptr ) == 56_kJ );
         for( int i = 0; i < 133; ++i ) {
-            units::energy consumed = test_battery.energy_consume( 2_J, tripoint_bub_ms::zero, nullptr );
+            units::energy consumed = ccb::domains::items::energy_consume( test_battery, 2_J, &get_map(), tripoint_bub_ms::zero, nullptr );
             CHECK( consumed == 2_J );
         }
-        CHECK( test_battery.energy_remaining( nullptr ) == 55734_J );
+        CHECK( ccb::domains::items::energy_remaining( test_battery,  nullptr ) == 55734_J );
     }
 
     SECTION( "Non-integer over-drain from battery" ) {
-        REQUIRE( test_battery.energy_remaining( nullptr ) == 56_kJ );
-        units::energy consumed = test_battery.energy_consume( 500500_J, tripoint_bub_ms::zero, nullptr );
-        CHECK( test_battery.energy_remaining( nullptr ) == 0_kJ );
+        REQUIRE( ccb::domains::items::energy_remaining( test_battery,  nullptr ) == 56_kJ );
+        units::energy consumed = ccb::domains::items::energy_consume( test_battery, 500500_J, &get_map(), tripoint_bub_ms::zero, nullptr );
+        CHECK( ccb::domains::items::energy_remaining( test_battery,  nullptr ) == 0_kJ );
         CHECK( consumed == 56_kJ );
     }
 
     SECTION( "zero drain from battery" ) {
-        REQUIRE( test_battery.energy_remaining( nullptr ) == 56_kJ );
-        units::energy consumed = test_battery.energy_consume( 0_J, tripoint_bub_ms::zero, nullptr );
-        CHECK( test_battery.energy_remaining( nullptr ) == 56_kJ );
+        REQUIRE( ccb::domains::items::energy_remaining( test_battery,  nullptr ) == 56_kJ );
+        units::energy consumed = ccb::domains::items::energy_consume( test_battery, 0_J, &get_map(), tripoint_bub_ms::zero, nullptr );
+        CHECK( ccb::domains::items::energy_remaining( test_battery,  nullptr ) == 56_kJ );
         CHECK( consumed == 0_kJ );
     }
 

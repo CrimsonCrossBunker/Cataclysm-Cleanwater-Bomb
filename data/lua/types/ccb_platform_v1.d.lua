@@ -37,6 +37,8 @@
 ---@field scale_by fun(self: PointCoord, factor: integer): PointCoord
 ---@field compare fun(self: PointCoord, other: PointCoord): integer
 ---@field square_distance fun(self: PointCoord, other: PointCoord): integer
+---Uses the game's square/trigonometric distance setting, retaining native float rounding and integer truncation; wide axes do not overflow native ints.
+---@field game_distance fun(self: PointCoord, other: PointCoord): integer
 ---@field manhattan_distance fun(self: PointCoord, other: PointCoord): integer
 ---@field euclidean_distance fun(self: PointCoord, other: PointCoord): number
 ---@field project_to fun(self: PointCoord, scale: string): PointCoord
@@ -50,6 +52,7 @@
 ---@operator eq(PointCoord): boolean
 
 ---@class TripointCoord: PointCoord
+---@field game_distance fun(self: TripointCoord, other: TripointCoord): integer
 ---@field z integer
 ---@field xy fun(self: TripointCoord): PointCoord
 ---@field add fun(self: TripointCoord, other: TripointCoord): TripointCoord
@@ -63,6 +66,7 @@
 ---@field project_combine fun(self: TripointCoord, remainder: TripointCoord): TripointCoord
 ---@field to fun(self: TripointCoord, scale: string): TripointCoord
 
+do
 ---@class CcbCoordsApi
 local CcbCoordsApi = {}
 
@@ -154,6 +158,9 @@ function CcbTimeApi.turn_zero() end
 
 ---@return TimePoint Native before-time-starts sentinel.
 function CcbTimeApi.before_time_starts() end
+
+---@return TimeDuration Native indefinitely-long duration, matching authored infinite durations.
+function CcbTimeApi.infinite_duration() end
 
 ---@class UnitValue
 ---@field kind string Native unit kind.
@@ -364,6 +371,10 @@ function CcbWorldApi.to_absolute(position) end
 ---@return TripointCoord position Reality-bubble position with the same scale.
 function CcbWorldApi.to_bubble(position) end
 
+---Remove the placed trap from the loaded map square through native trap removal.
+---@param position TripointCoord Absolute map-square position.
+function CcbWorldApi.remove_trap(position) end
+
 ---@class CcbWorldSpawnedItem
 ---@field handle GameHandle Generation-bound handle for the spawned map item.
 ---@field uid integer Native item instance uid.
@@ -383,9 +394,11 @@ function CcbWorldApi.to_bubble(position) end
 ---@param position TripointCoord Explicit absolute map-square coordinate in the loaded map.
 ---@param id GameId GameId<item> identifying the item to create.
 ---@param quantity integer Positive quantity up to 1,000,000; non-charge items are limited to 100 instances per call.
+---@param allow_overflow? boolean Allow native placement on nearby tiles when the requested tile cannot receive the item. Defaults to false.
+---@param flags? GameId[] Dense GameId<json_flag> array applied to the item before placement and stacking.
 --- Non-charge items receive native default ammo, and items with PRESERVE_SPAWN_LOC retain this position.
 ---@return CcbResult result `value` is a CcbWorldSpawnItemResult.
-function CcbWorldApi.spawn_item(position, id, quantity) end
+function CcbWorldApi.spawn_item(position, id, quantity, allow_overflow, flags) end
 
 ---@param origin TripointCoord Explicit absolute map-square coordinate.
 ---@param options? CcbWorldPointsNearbyOptions Bounded result page options.
@@ -401,8 +414,10 @@ function CcbWorldApi.points_nearby(origin, options) end
 ---@field max_radius? integer Nonnegative random-placement radius; native maximum is 1000.
 ---@field target_min_radius? integer Nonnegative minimum selector distance; native maximum is 1000.
 ---@field target_max_radius? integer Nonnegative maximum selector distance; native maximum is 1000.
+---@field distance_origin? TripointCoord Absolute map-square position used for the selector's minimum-distance exclusion; defaults to origin. Does not move the search area or random-placement anchor.
 ---@field outdoor_only? boolean Require an outdoor random-placement result.
 ---@field passable_only? boolean Require a passable random-placement result.
+---@field allow_unloaded_candidates? boolean Allow random positions beyond the selected map's bounds. Defaults to false.
 
 ---@class CcbWorldFindLocationResult
 ---@field found boolean Whether a location was found.
@@ -562,7 +577,11 @@ function CcbOvermapApi.edit(token, expected_revision, changes) end
 ---@field match? GameEnum GameEnum<OtMatchType>; defaults to the native mission target match type, `type`.
 
 ---@class CcbOvermapTargetOptions
+---@field special? GameId Restrict matches to a registered GameId<overmap_special>; an already placed globally unique special uses the native global lookup.
+---@field create_special? boolean Attempt native special placement when a search misses; defaults to false and requires special. Each attempt requires an active writable runtime callback; successful placement is followed by a closest-match search.
 ---@field random? boolean Use native random selection instead of closest selection; defaults to false.
+---@field unseen_only? boolean Exclude locations already seen on the overmap. Defaults to false.
+---@field fallback_to_origin? boolean Use the search origin on a miss. When false, a miss returns nil before applying an offset. Defaults to true.
 ---@field search_range? number Raw native search range; defaults to three OMAPX. Values truncate toward zero. Zero uses the native mode-specific default.
 ---@field min_distance? number Native minimum distance; defaults to zero. Values truncate toward zero.
 ---@field z? number Replace the search origin z before searching; native matching still considers every legal overmap z level. Values truncate toward zero.
@@ -571,7 +590,7 @@ function CcbOvermapApi.edit(token, expected_revision, changes) end
 ---@param origin TripointCoord Explicit absolute overmap-terrain (`abs_omt`) search origin.
 ---@param selector CcbOvermapTargetSelector|string|GameId Static terrain selector; string and GameId forms default to native match type `type`.
 ---@param options? CcbOvermapTargetOptions
----@return TripointCoord Selected absolute OMT, or the search origin when no terrain matched, with `offset` applied. The retry may generate overmaps and needs an active runtime callback after the existing-overmap search misses.
+---@return TripointCoord|nil Selected absolute OMT with `offset` applied. A miss uses the origin by default, or nil if fallback_to_origin is false. The retry may generate overmaps and needs an active runtime callback.
 function CcbOvermapApi.find_target(origin, selector, options) end
 
 ---@class CcbOvermapRevealResult
@@ -626,17 +645,30 @@ local CcbHandlesApi = {}
 function CcbHandlesApi.avatar() end
 
 ---@class ModDefinitionOptions
+---@field data_path? string Native and ordered content directory relative to the Mod root. The entry and its modules resolve from the Mod root.
 ---@field id? string Stable 1-256-byte Mod id without `#`; defaults to the root directory name when omitted.
----@field name? string 1-512-byte display name; defaults to the resolved Mod id.
+---@field name? string|LocalizedText 1-512-byte display name; defaults to the resolved Mod id.
 ---@field version? string 1-128-byte author-defined Mod version.
----@field entry? string Root-relative entry path of at most 4096 bytes; defaults to main.lua.
+---@field entry? string Root-relative entry path of at most 4096 bytes; defaults to main.lua. A Mod declaring static data files or world options can omit main.lua.
+---@field load_with_data? boolean Execute the static entry in native Mod and companion order during world loading.
+---@field ordered_data_files? boolean Load .data.lua static definition files among JSON files under the Mod's data directory and active companion directories. The regular entry keeps its usual phase.
 ---@field dependencies? string[] Dense one-based array of at most 256 unique stable Mod ids loaded before this Mod.
 ---@field authors? string[] Dense one-based array of unique author names.
----@field description? string Player-facing Mod description of at most 4096 bytes.
+---@field description? string|LocalizedText Player-facing Mod description of at most 4096 bytes.
 ---@field category? string Existing Mod-list category id.
 ---@field core? boolean Whether this is a core Mod.
+---@field conflicts? string[] Stable Mod IDs incompatible with this Mod.
+---@field maintainers? string[] Maintainer names.
+---@field loading_images? string[] Loading image filenames relative to the Mod tree.
+---@field disable_other_loading_screens? boolean Use this Mod's loading images in place of other loading screens.
+---@field obsolete? boolean Keep the Mod available to existing saves only.
+---@field world_options? table<string, boolean|number|string> World or external options applied after this Mod's JSON and before the next Mod. Later Mod and interaction overrides retain priority.
+---@field interaction_world_options? table<string, table<string, boolean|number|string>> Options keyed by active companion Mod id; applied after the JSON for that companion in native interaction order.
 
 ---@class ModDefinition
+---@field data_path string
+---@field load_with_data boolean
+---@field ordered_data_files boolean
 ---@field id string
 ---@field name string
 ---@field version string
@@ -646,6 +678,13 @@ function CcbHandlesApi.avatar() end
 ---@field description string
 ---@field category string
 ---@field core boolean
+---@field conflicts string[]
+---@field maintainers string[]
+---@field loading_images string[]
+---@field disable_other_loading_screens boolean
+---@field obsolete boolean
+---@field world_options table<string, boolean|number|string>
+---@field interaction_world_options table<string, table<string, boolean|number|string>>
 local ModDefinition = {}
 
 ---@class CcbPlatformBubbleMapSquarePayload
@@ -661,22 +700,66 @@ local ModDefinition = {}
 ---@field z integer Absolute map-square z coordinate.
 
 ---Immutable deferred translation value for native text fields declared to accept it.
----Create with content.text or content.plural_text; each field declaration determines whether plural text is accepted. Plain strings retain that field's existing behavior.
+---Each field declaration determines whether plural text is accepted. Plain strings retain that field's existing behavior.
 ---@class LocalizedText
+
+---@class ItemChargedQualityOptions
+---@field id string Existing native tool quality ID.
+---@field level integer Signed native quality level.
+---@field speed? number Positive native speed multiplier. Defaults to one.
+
+---@class ItemMeleeAccuracyOptions
+---@field grip? 'bad'|'none'|'solid'|'weapon' Defaults to weapon.
+---@field length? 'hand'|'short'|'long' Defaults to hand.
+---@field surface? 'point'|'line'|'any'|'every' Defaults to any.
+---@field balance? 'clumsy'|'uneven'|'neutral'|'good' Defaults to neutral.
 
 ---@class ItemDefinitionOptions
 ---@field id string Stable item type id.
----@field copy_from? string Existing item id used as the patch base.
+---@field abstract? boolean Register an inheritance template without creating an item that can spawn.
+---@field copy_from? string Existing item id used as the patch base. A replacement may use its own id to copy the preceding native definition.
 ---@field name? string|LocalizedText Display name; defaults to id. Explicit plural text supplies counted names.
 ---@field description? string|LocalizedText Player-facing description; plural text is rejected.
 ---@field symbol? string Map symbol; defaults to `?`.
 ---@field color? string Native color id.
 ---@field color_grading_mask? CcbColorGradingMask Omit to inherit from `copy_from`; `{}` sets an identity mask.
 ---@field category? string Native item-category id.
----@field looks_like? string Existing item id used for presentation.
+---@field looks_like? string Tileset key used for presentation fallback; need not identify a registered item.
+---@field ascii_picture? string Native ASCII art id for the item.
+---@field snippet_category? string Snippet category from which the item draws descriptions.
+---@field variant_kind? 'generic'|'gun'|'drug' Selects the category of the native item-variant option.
+---@field melee_to_hit? integer Native melee accuracy modifier.
+---@field melee_accuracy? ItemMeleeAccuracyOptions Compute to-hit from the native melee profile. Supply either melee_accuracy or melee_to_hit.
+---@field electronic_size_kb? integer Native electronic file size in kilobytes.
+---@field countdown_turns? integer Native countdown interval for a newly created item. Zero disables an inherited interval.
+---@field stackable? boolean Whether identical items combine into a stack.
+---@field stack_size? integer Positive number of units represented by the item's volume.
+---@field light? integer Native light emission.
+---@field max_worn? integer Native per-type wear limit.
+---@field insulation? number Native item insulation factor.
+---@field display_type? 'DEFAULT'|'BY_WEIGHT'|'BY_VOLUME'|'BY_LENGTH' Native presentation units.
+---@field phase? 'null'|'solid'|'liquid'|'gas'|'plasma' Physical phase. Fresh liquids use the game's smart display default when no display type is specified.
+---@field fall_damage_reduction? integer Native fall damage reduction when landing on this item.
+---@field repair_like? string Item type used to resolve repair tools for this item.
+---@field source_monster? string Native monster type used as the source of a corpse.
+---@field capture_capacity? 'TINY'|'SMALL'|'MEDIUM'|'LARGE'|'HUGE' Maximum creature size for native capture actions, including vehicle carriers.
+---@field field_emissions? string[] Replace the native field emission IDs used while this item processes.
+---@field repair_materials? string[] Replace the native material IDs used to resolve compatible repair tools.
+---@field expand_snippets? boolean Expand description snippet tags when the item is created.
+---@field techniques? string[] Replace the item's martial technique list.
+---@field remove_techniques? string[] Remove these existing martial techniques after applying replacements.
+---@field weapon_categories? string[] Replace the item's weapon categories.
+---@field replace_qualities? boolean Clear inherited tool qualities before applying staged qualities.
+---@field charged_qualities? ItemChargedQualityOptions[] Replace tool qualities that require power. An empty array clears the inherited list.
+---@field remove_qualities? string[] Remove these existing tool qualities after applying staged qualities and adjustments.
+---@field replace_pockets? boolean Clear inherited pockets before applying staged pockets.
+---@field minimum_skills? table<string, integer> Replace native skill requirements by skill ID.
+---@field throwing_recovery_chance? integer Native recovery probability after a throw, from 0 to 100.
 ---@field default_container? string Default package item id; `null` explicitly disables inherited packaging.
 ---@field mass_grams? integer Non-negative mass in grams.
+---@field mass_milligrams? integer Non-negative native signed-64-bit mass in milligrams; cannot be combined with mass_grams in one constructor.
 ---@field volume_ml? integer Non-negative volume in milliliters.
+---@field longest_side_mm? integer Longest side in millimeters. Omit to inherit; -1 derives length from volume.
 ---@field price_cents? integer Non-negative pre-Cataclysm price in cents.
 ---@field price_postapoc_cents? integer Non-negative post-Cataclysm price in cents.
 ---@field magazine_capacity? integer Positive legacy magazine capacity, independent of per-ammo pocket restrictions.
@@ -688,6 +771,10 @@ local ItemDefinition = {}
 ---@param grams integer
 ---@return ItemDefinition self
 function ItemDefinition:mass_grams(grams) end
+
+---@param milligrams integer Non-negative native signed-64-bit mass. Replaces any previously staged gram mass.
+---@return ItemDefinition self
+function ItemDefinition:mass_milligrams(milligrams) end
 
 ---@param milliliters integer
 ---@return ItemDefinition self
@@ -706,6 +793,70 @@ function ItemDefinition:price_postapoc_cents(cents) end
 ---@return ItemDefinition self
 function ItemDefinition:melee_damage(damage_type, amount) end
 
+---Clear inherited and staged melee damage. Add replacement values with melee_damage.
+---@return ItemDefinition self
+function ItemDefinition:clear_melee_damage() end
+
+---@class ItemDamageEntry
+---@field type string Native damage type ID.
+---@field amount? number Base damage, defaults to zero.
+---@field armor_penetration? number Flat penetration, defaults to zero.
+---@field armor_multiplier? number Armor multiplier, defaults to one.
+---@field damage_multiplier? number Damage multiplier, defaults to one.
+---@field constant_armor_multiplier? number Unconditional armor multiplier, defaults to one.
+---@field constant_damage_multiplier? number Unconditional damage multiplier, defaults to one.
+
+---Replace the native throwing damage profile. An empty list restores native default derivation.
+---@param entries ItemDamageEntry[] Ordered damage entries. Native rules combine repeated types.
+---@return ItemDefinition self
+function ItemDefinition:throwing_damage(entries) end
+
+---@class ItemThrowCorrection
+---@field required_flags? string[][] Each inner list is a conjunction. A projectile can match any clause or an ammunition type below.
+---@field allowed_ammo? string[] Native ammunition-type IDs.
+---@field min_mass_milligrams? integer Minimum mass of a single projectile.
+---@field max_mass_milligrams? integer Maximum mass of a single projectile.
+---@field max_volume_ml? integer Maximum volume of a single projectile.
+---@field max_length_mm? integer Maximum length of the projectile.
+---@field full_bonus_skill? integer Throwing skill required for the full beneficial multiplier.
+---@field damage_multiplier? number Defaults to one.
+---@field range_multiplier? number Defaults to one.
+---@field stamina_multiplier? number Defaults to one.
+---@field dispersion_multiplier? number Defaults to one.
+---@field speed_multiplier? number Defaults to one.
+---@field weight_multiplier? number Defaults to one.
+
+---Set a complete throwing correction for compatible projectiles while this item is wielded. Pass nil to clear an inherited profile.
+---@param options? ItemThrowCorrection
+---@return ItemDefinition self
+function ItemDefinition:throw_correction(options) end
+
+---@class ItemNumericAdjustment
+---@field factor? number Positive multiplier. Choose this or offset.
+---@field offset? integer Additive change in the field's native units.
+
+---@class ItemMeasurementChanges
+---@field mass_milligrams? ItemNumericAdjustment
+---@field volume_ml? ItemNumericAdjustment
+---@field longest_side_mm? ItemNumericAdjustment
+---@field price_cents? ItemNumericAdjustment
+---@field price_postapoc_cents? ItemNumericAdjustment
+---@field melee_to_hit? ItemNumericAdjustment
+
+---Adjust the inherited or explicitly set measurements before material substitutions. Scaled values truncate to native integer units.
+---@param changes ItemMeasurementChanges
+---@return ItemDefinition
+function ItemDefinition:adjust_measurements(changes) end
+
+---@class ItemMeleeDamageChanges
+---@field factors? table<string, number> Multipliers keyed by damage type. Omitted types default to one.
+---@field bonuses? table<string, number> Additive changes keyed by damage type. Omitted types default to zero.
+
+---Apply damage multipliers and then bonuses using native melee rounding, after any explicit melee damage.
+---@param changes ItemMeleeDamageChanges
+---@return ItemDefinition
+function ItemDefinition:adjust_melee_damage(changes) end
+
 ---@param ammo_type string
 ---@param capacity integer
 ---@return ItemDefinition self
@@ -720,14 +871,104 @@ function ItemDefinition:magazine_capacity(capacity) end
 ---@return ItemDefinition self
 function ItemDefinition:material(id, portions) end
 
+---Substitute a material and adjust mass using the two material densities. Multiple substitutions apply in call order.
+---@param original string
+---@param replacement string
+---@return ItemDefinition
+function ItemDefinition:replace_material(original, replacement) end
+
+---Append a possible native fault to the item.
+---@param id string
+---@param weight integer
+---@return ItemDefinition
+function ItemDefinition:fault(id, weight) end
+
+---@class ItemFaultGroupOptions
+---@field weight_override? integer Replace each fault weight. Defaults to -1, which uses the individual weights.
+---@field weight_add? integer Add to each weight when no override is specified.
+---@field weight_multiplier? number Scale individual weights when no override is specified.
+
+---Append faults from a native fault group.
+---@param id string
+---@param options ItemFaultGroupOptions
+---@return ItemDefinition
+function ItemDefinition:fault_group(id, options) end
+
+---@class ItemMountedChargeOptions
+---@field max_steps integer Maximum charge distance in map tiles.
+---@field damage_type? 'stab'|'cut'|'bash' Defaults to stab.
+---@field multiplier_per_step? number Between 0 and 0.5, defaults to 0.10.
+---@field max_multiplier? number Between 1 and 2, defaults to 1.5.
+
+---Set the native mounted charge profile.
+---@param options ItemMountedChargeOptions
+---@return ItemDefinition
+function ItemDefinition:mounted_charge(options) end
+
+---Remove an inherited mounted charge profile.
+---@return ItemDefinition
+function ItemDefinition:clear_mounted_charge() end
+
 ---@param id string
 ---@param level integer
+---@param speed? number Positive native quality speed multiplier. Defaults to one.
 ---@return ItemDefinition self
-function ItemDefinition:quality(id, level) end
+function ItemDefinition:quality(id, level, speed) end
+
+---Adjust an existing quality level, preserving its native speed multiplier.
+---@param id string Existing staged or inherited quality ID.
+---@param level_offset integer Signed level adjustment in the native integer range.
+---@return ItemDefinition self
+function ItemDefinition:adjust_quality(id, level_offset) end
 
 ---@param id string
 ---@return ItemDefinition self
 function ItemDefinition:flag(id) end
+
+---Clear inherited and staged item flags. Add replacement flags with flag.
+---@return ItemDefinition self
+function ItemDefinition:clear_flags() end
+
+---@class ItemVariantDefinitionOptions
+---@field id string Stable native variant ID.
+---@field name? string|LocalizedText Localized variant name. Defaults to the base item's name.
+---@field description? string|LocalizedText Variant description. Defaults to the base item's description.
+---@field symbol? string Map symbol override.
+---@field color? string Native color override.
+---@field ascii_picture? string Native ASCII art override.
+---@field weight? integer Non-negative selection weight. Defaults to one.
+---@field append? boolean Append the variant's description to the base description.
+---@field expand_snippets? boolean Expand snippet tags on item creation.
+
+---Replace the inherited variant list, preserving the order of the supplied entries.
+---@param variants ItemVariantDefinitionOptions[]
+---@return ItemDefinition self
+function ItemDefinition:variants(variants) end
+
+---@class ItemConditionalName
+---@field kind "flag"|"vitamin"|"component"|"component_substring"|"variable"|"snippet"
+---@field key string Flag, vitamin, component ID, component substring, variable key, or snippet category.
+---@field value? string Exactly matched value. Required for variable and snippet rules.
+---@field name string|LocalizedText Name applied on a match. Use %s to include the previously assembled name.
+
+---Replace inherited conditional names. The native item name applies the supplied rules in order.
+---@param rules ItemConditionalName[]
+---@return ItemDefinition self
+function ItemDefinition:conditional_names(rules) end
+
+---@class ItemAmmunitionDefinitionOptions
+---@field type string Native ammunition-type id, including a type staged by this Mod.
+---@field count? integer Positive native signed-int default charges. Omission preserves an inherited slot; a new slot defaults to one.
+---@field stack_size? integer Positive native signed-int charges represented by the volume. Omission preserves an inherited slot; native finalization derives a new slot's size from default charges.
+---@field damage? ItemDamageEntry[] Replace the native ammunition damage entries.
+---@field dispersion? integer Nonnegative native ammunition dispersion.
+---@field loudness? integer Nonnegative native ammunition loudness. Omit for inherited or calculated loudness.
+---@field recovery_chance? integer Nonnegative native recovery chance after firing.
+
+---Create or update the native ammunition slot, preserving all unspecified inherited ballistics and effects.
+---@param options ItemAmmunitionDefinitionOptions
+---@return ItemDefinition self
+function ItemDefinition:ammunition(options) end
 
 ---@class ComestibleDefinitionOptions
 ---@field type "FOOD"|"DRINK"|"MED"
@@ -736,8 +977,9 @@ function ItemDefinition:flag(id) end
 ---@field healthy? integer Health modifier; defaults to zero.
 ---@field quench? integer Thirst modifier; defaults to zero.
 ---@field spoils_in_turns? integer Non-negative shelf life; zero never spoils.
----@field charges? integer Default serving count; defaults to one for food/drink, zero for solid medicine.
----@field stack_size? integer Servings represented by the volume; defaults to charges. Medicine may use zero.
+---@field freezing_point_celsius? number Finite native-float freezing point in degrees Celsius; defaults to zero. Negative values retain native behavior.
+---@field charges? integer Default serving count; defaults to one for food/drink and zero for medicine. Zero uses the native default for the item type.
+---@field stack_size? integer Servings represented by the volume; defaults to charges. Zero derives the size during native finalization.
 
 ---@param options ComestibleDefinitionOptions
 ---@return ItemDefinition self
@@ -748,54 +990,497 @@ function ItemDefinition:comestible(options) end
 ---@return ItemDefinition self
 function ItemDefinition:vitamin(vitamin_id, amount) end
 
+---@class BookProficiencyOptions
+---@field id string Native proficiency id.
+---@field time_factor? number Crafting time bonus in [0, 1). Defaults to 0.5.
+---@field fail_factor? number Crafting failure bonus in [0, 1). Defaults to 0.5.
+---@field include_prereqs? boolean Include prerequisites. Defaults to true.
+---@field cap? number Portion of the proficiency learnable from this book, in (0, 1]. Defaults to 1.
+
 ---@class BookDefinitionOptions
----@field skill string Existing or same-transaction skill id.
+---@field skill? string Existing or same-transaction skill id. Omit for a book with no skill training.
+---@field martial_art? string Native martial art taught by a manual.
 ---@field required_level integer Minimum skill needed to understand the book.
 ---@field maximum_level integer Maximum skill level trained by the book.
 ---@field intelligence integer Minimum intelligence needed to read it.
----@field read_time_turns integer Positive time per chapter.
+---@field read_time_turns integer Non-negative native time per chapter. Zero is used for books without reading time.
 ---@field fun integer Reading enjoyment.
+---@field chapters? integer Number of chapters; defaults to zero.
+---@field scannable? boolean Whether the book supports scanning; defaults to false.
+---@field generic? boolean Track chapters per item instance; defaults to false.
+---@field proficiencies? BookProficiencyOptions[] Ordered proficiency bonuses granted by the book.
 
 ---@param options BookDefinitionOptions
 ---@return ItemDefinition self
 function ItemDefinition:book(options) end
 
+---@class ItemUseActionOptions
+---@field id? string Explicit native action ID in this item's use menu. Defaults to the generated Mod and handler ID.
+---@field ammo_scale? integer Non-negative multiplier for the engine's pre-activation ammo check.
+
 ---@param handler_id string
 ---@param label? string|LocalizedText Action menu label; content.text stays dynamically translated, plain strings remain literal, and omission defaults to handler_id.
+---@param description? string|LocalizedText Action description shown in item info.
+---@param options? ItemUseActionOptions
 ---@return ItemDefinition self
-function ItemDefinition:on_use(handler_id, label) end
+function ItemDefinition:on_use(handler_id, label, description, options) end
+
+---@class ArmorDefinitionOptions
+---@field warmth? integer Native signed-int warmth. Omission inherits; new armor defaults to zero.
+---@field max_worn? integer Native signed-int per-type wear limit. Omission inherits or retains the engine default.
+
+---Ensure the item has a native armor slot. Missing armor receives native defaults with no covered body parts; unspecified inherited armor data remains intact.
+---@param options? ArmorDefinitionOptions
+---@return ItemDefinition self
+function ItemDefinition:armor(options) end
+
+---@class ArmorPortionDefinitionOptions
+---@field covers string[] Body-part IDs covered by this portion. An empty array covers none.
+---@field sub_parts? string[] Explicit covered sub-body-part IDs. Omission retains native body-part expansion during finalization.
+---@field encumbrance? integer Native signed-int encumbrance; defaults to zero.
+---@field coverage? integer Native signed-int coverage; also supplies melee and ranged coverage. Vitals coverage retains the native zero default.
+---@field materials? string[] Native material IDs at full material coverage.
+---@field material_thickness? number Native average material thickness; defaults to zero.
+---@field environmental_protection? integer Native environmental protection; defaults to zero.
+
+---Append one native armor portion, ensuring an armor slot exists. Native finalization derives layers, sub-part aggregation and material properties.
+---@param options ArmorPortionDefinitionOptions
+---@return ItemDefinition self
+function ItemDefinition:armor_portion(options) end
+
+---@class ItemPocketOptions
+---@field magazine_well_ml? integer Contents volume that does not enlarge an expanding pocket.
+---@field moves? integer Item retrieval cost; defaults to 100 moves.
+---@field rigid? boolean Contents do not expand the item's volume; defaults to false.
+---@field watertight? boolean The pocket can contain liquids; defaults to false.
+---@field airtight? boolean The pocket can contain gas; defaults to false.
+---@field open_container? boolean The pocket spills when nested or tipped.
+---@field transparent? boolean The contents are visible.
+---@field fire_protection? boolean Protects contents from exploding in fire.
+---@field holster? boolean The pocket holds at most one item; defaults to false.
+---@field forbidden? boolean Internal pocket unavailable for ordinary item insertion; defaults to false.
+---@field description? string|LocalizedText Pocket description displayed to the player.
+---@field weight_multiplier? number Contents weight multiplier; defaults to one.
+---@field volume_multiplier? number Contents volume multiplier; defaults to one.
+---@field spoil_multiplier? number Contents spoilage multiplier; defaults to one.
+---@field insulation? number Contents insulation multiplier; defaults to one.
+---@field sealed_spoil_multiplier? number Makes the pocket sealable and sets the sealed spoilage multiplier.
+---@field allowed_items? string[] When supplied, accepts these item IDs and uses the first as the default magazine.
+---@field allowed_flags? string[] When supplied, accepts items with any listed flag.
+---@field allowed_materials? string[] Accepts items with any listed base material, alongside the item and flag restrictions.
+---@field default_magazine? string Item ID for native default magazine spawning when allowed_items is omitted.
+
+---@class ItemSizedPocketOptions : ItemPocketOptions
+---@field max_volume_ml? integer Native capacity in milliliters. Required by container_pocket.
+---@field max_weight_milligrams? integer Native capacity in milligrams. Required by container_pocket.
+---@field max_item_length_mm? integer Longest accepted item; defaults to the native volume-derived length.
+---@field min_item_length_mm? integer Shortest accepted item.
+---@field max_item_volume_ml? integer Maximum volume of an individual item.
+---@field min_item_volume_ml? integer Minimum volume of an individual item.
+---@field volume_encumber_modifier? number Encumbrance multiplier due to contents; defaults to one.
+
+---@class ItemContainerPocketOptions : ItemSizedPocketOptions
+
+---Append an ordinary native storage pocket. Existing pockets keep their order.
+---@param options ItemContainerPocketOptions
+---@return ItemDefinition self
+function ItemDefinition:container_pocket(options) end
+
+---@class ItemMagazinePocketOptions : ItemPocketOptions
+---@field ammo_capacities table<string, integer> Positive native capacities by ammunition type.
+
+---Append a native ammunition magazine pocket in call order.
+---@param options ItemMagazinePocketOptions
+---@return ItemDefinition self
+function ItemDefinition:magazine_pocket(options) end
+
+---@class ItemFileStoragePocketOptions : ItemSizedPocketOptions
+---@field memory_kb integer Nonnegative electronic file capacity in kilobytes.
+
+---Append a native electronic file storage pocket in call order.
+---@param options ItemFileStoragePocketOptions
+---@return ItemDefinition self
+function ItemDefinition:file_storage_pocket(options) end
+
+---Install the native furniture deployment action, including its target choice and placement checks.
+---@param furniture_id string Native furniture id.
+---@return ItemDefinition self
+function ItemDefinition:deploy_furniture(furniture_id) end
+
+---Install native appliance deployment using the given appliance base item.
+---@param base_item string Item ID used by the native appliance deployment action.
+---@return ItemDefinition self
+function ItemDefinition:deploy_appliance(base_item) end
+
+---@class ItemMapRevealOptions
+---@field radius integer Native overmap terrain search radius.
+---@field atlas_jurisdiction? string Native geographic atlas jurisdiction code.
+---@field terrains? { id: string, match: 'EXACT'|'TYPE'|'SUBTYPE'|'PREFIX'|'CONTAINS'|nil }[] Ordered overmap terrain queries. Match defaults to CONTAINS.
+---@field message? string|LocalizedText Message displayed after revealing.
+
+---Install the native map use action with its ordinary vision and prior-use rules.
+---@param options ItemMapRevealOptions
+---@return ItemDefinition self
+function ItemDefinition:reveal_map(options) end
+
+---Attach a registered native item action that requires no per-item configuration.
+---@param action string Native action ID.
+---@return ItemDefinition self
+function ItemDefinition:native_use(action) end
+
+---Install the native capture and release action with a maximum creature size.
+---@param max_size 'TINY'|'SMALL'|'MEDIUM'|'LARGE'|'HUGE'
+---@return ItemDefinition self
+function ItemDefinition:capture_creature(max_size) end
+
+---@class ItemUsedUpTreatment
+---@field id string Item produced or used as the charged tool's replacement.
+---@field quantity? integer Number of items produced. Defaults to one.
+---@field charges? integer Charges on a produced item. Defaults to one.
+---@field flags? string[] Native flags applied to each produced or replacement item.
+
+---@class ItemHealingOptions
+---@field move_cost integer Native cost to apply the treatment.
+---@field limb_power? number Base healing for limbs. Defaults to zero.
+---@field head_power? number Base healing for the head. Defaults to 80 percent of limb power.
+---@field torso_power? number Base healing for the torso. Defaults to 150 percent of limb power.
+---@field limb_scaling? number Additional limb healing per skill level. Defaults to 25 percent of limb power.
+---@field head_scaling? number Additional head healing per skill level. Defaults to the limb scaling ratio.
+---@field torso_scaling? number Additional torso healing per skill level. Defaults to the limb scaling ratio.
+---@field bandages_power? number Base bandaging intensity.
+---@field bandages_scaling? number Bonus bandaging intensity per skill level. Defaults to 25 percent of base intensity.
+---@field disinfectant_power? number Base disinfectant intensity.
+---@field disinfectant_scaling? number Bonus disinfectant intensity per skill level. Defaults to 25 percent of base intensity.
+---@field bleed? integer Bleeding intensity reduction.
+---@field bite? number Chance to remove the bite effect.
+---@field infect? number Chance to remove the infection effect.
+---@field used_up_item? ItemUsedUpTreatment Treatment byproduct or tool replacement.
+
+---Install native first-aid targeting, skill scaling and item consumption.
+---@param options ItemHealingOptions
+---@return ItemDefinition self
+function ItemDefinition:heal(options) end
+
+---@class ItemTransformationOptions
+---@field target? string Fixed result item. Choose a target or a target group.
+---@field target_group? string Native group from which to select the result.
+---@field container? string Package for a fixed result.
+---@field variant? string Native result variant. Defaults to '<any>'.
+---@field sealed? boolean Whether to seal a package. Defaults to true.
+---@field charges? integer Fixed result charges. Choose fixed or random charges.
+---@field random_charges? integer[] Native random range endpoints. Supply at least two.
+---@field ammo_type? string Ammunition placed in the unpackaged result.
+---@field timer_turns? integer Native countdown to start on the result.
+
+---@class ItemUseTransformationOptions
+---@field result ItemTransformationOptions
+---@field message? string|LocalizedText Message published after transformation.
+---@field menu_text? string|LocalizedText Label for the native action.
+---@field moves? integer Nonnegative move cost.
+---@field need_empty? boolean Require empty pockets for activation.
+---@field need_wielding? boolean Require the item to be wielded.
+---@field need_worn? boolean Require the item to be worn.
+---@field need_fire? integer Fire charges consumed before the item transforms.
+---@field need_charges? integer Minimum remaining charges to allow activation.
+---@field ammo_scale? integer Charge usage returned by the native action for tools, if the base item has no value for this action.
+---@field chance? integer Activation chance in percent. Defaults to 100.
+---@field sound_volume? integer Native sound volume when a transformation message is played.
+---@field set_timer? boolean Ask the player for the countdown instead of specifying result.timer_turns.
+---@field damage_failure_message? string|LocalizedText Message when damage prevents activation.
+---@field need_charges_message? string|LocalizedText Message when the item lacks the required charges.
+---@field need_fire_message? string|LocalizedText Message when the character lacks a source of fire.
+---@field minimum_age_turns? integer Install the delayed action variant with this minimum age.
+---@field not_ready_message? string|LocalizedText Required with a minimum age.
+
+---Attach the native transformation action and its activation requirements.
+---@param options ItemUseTransformationOptions
+---@return ItemDefinition self
+function ItemDefinition:transform_on_use(options) end
+
+---Set a fixed native result for automatic deactivation, expiry and tool depletion.
+---@param result ItemTransformationOptions
+---@return ItemDefinition self
+function ItemDefinition:transform_into(result) end
+
+---@class ItemSpellUseOptions
+---@field spell string Native spell id.
+---@field level integer Cast at this spell level.
+---@field no_fail? boolean Skip the spell failure roll.
+---@field need_worn? boolean Require the item to be worn.
+---@field need_wielding? boolean Require the item to be wielded.
+---@field mundane? boolean Use the native mundane action presentation.
+
+---Attach the native spell activation action.
+---@param options ItemSpellUseOptions
+---@return ItemDefinition self
+function ItemDefinition:cast_spell(options) end
+
+---Cast a spell through the native expiry action when the active countdown ends.
+---@param options ItemSpellUseOptions
+---@return ItemDefinition self
+function ItemDefinition:cast_spell_on_expiry(options) end
+
+---Attach the native linkage action that assembles and loads the selected ammunition belt.
+---@param belt string Resulting belt item id.
+---@return ItemDefinition self
+function ItemDefinition:assemble_ammo_belt(belt) end
+
+---@class ItemActivationEffectOptions
+---@field id string Native effect type id.
+---@field duration_turns? integer Effect duration in turns; defaults to zero.
+---@field intensity? integer Native effect intensity; defaults to zero.
+---@field permanent? boolean Whether the effect is permanent.
+
+---@class ItemActivationDamageOverTimeOptions
+---@field damage_type string Native damage type id.
+---@field duration_turns? integer Duration in turns; defaults to zero.
+---@field amount? number Damage (or healing when negative) amount per turn; defaults to zero.
+---@field bodyparts string[] Target body part ids.
+
+---@class ItemActivationEffectsOptions
+---@field message? string|LocalizedText Message displayed after activation.
+---@field move_cost? integer Cost in moves; defaults to 100.
+---@field effects ItemActivationEffectOptions[] Ordered native effects applied to the activator.
+---@field damage_over_time? ItemActivationDamageOverTimeOptions[] Optional damage-over-time entries applied on activation.
+
+---Activate an item through the native drug action, including tolerance modifiers and charge consumption.
+---@param options ItemActivationEffectsOptions
+---@return ItemDefinition self
+function ItemDefinition:activate_effects(options) end
+
+---Accumulate an ammunition type and positive native signed-int capacity into one appended rigid ammunition-storage pocket. This leaves the item's native magazine subtype unchanged.
+---@param ammo_type string Existing or same-transaction ammunition-type ID.
+---@param capacity integer Positive native signed-int capacity.
+---@return ItemDefinition self
+function ItemDefinition:ammo_pocket(ammo_type, capacity) end
+
+---Install the native spell-learning action with the supplied spell menu order.
+---@param spells string[] Native spell IDs.
+---@return ItemDefinition self
+function ItemDefinition:teach_spells(spells) end
+
+---Install the native martial-arts learning action. The book supplies the style.
+---@return ItemDefinition self
+function ItemDefinition:martial_arts_manual() end
+
+---Remove inherited activation actions and reset staged callbacks, transformations, messages, treatment, spell use, cable linking, capture, deployment, fire starting, trap placement, instrument activation, belt assembly, native_use, reveal_map, deploy_appliance, teach_spells and martial_arts_manual.
+---Call on_use afterwards to install a replacement action. Consumption hooks are independent.
+---@return ItemDefinition self
+function ItemDefinition:clear_use_actions() end
+
+---@class ItemUseMessageOptions
+---@field message? string|LocalizedText Message shown on use, with optional %s for the item name.
+---@field menu_text? string|LocalizedText Label in the item use menu.
+
+---Install the native message action, which displays text without consuming charges.
+---@param options ItemUseMessageOptions
+---@return ItemDefinition self
+function ItemDefinition:message_on_use(options) end
+
+---@class ItemCableLinkOptions
+---@field cable_length? integer Native cable length in tiles. Defaults to -1, which uses the item type's maximum charges.
+---@field charge_milliwatts? integer Native cable power rate in milliwatts.
+---@field efficiency? number Native charging efficiency. Defaults to 0.85.
+---@field move_cost? integer Cost to attach the cable. Defaults to five moves.
+---@field menu_text? string|LocalizedText Label for connecting or managing cables.
+---@field targets? ('no_link'|'needs_reeling'|'ups'|'solarpack'|'vehicle_port'|'vehicle_battery'|'bio_cable'|'vehicle_tow'|'automatic')[] Native endpoint kinds. Defaults to no_link and vehicle_port.
+---@field can_extend? string[] Native cable types or flags accepted as extensions.
+---@field ammo_scale? integer Return this native charge scale when the base item has no value for the cable action.
+
+---Install the native cable action and its endpoint selection.
+---@param options ItemCableLinkOptions
+---@return ItemDefinition self
+function ItemDefinition:link_cable(options) end
+
+---@class ItemMonsterDeploymentOptions
+---@field monster string Native monster type deployed by the item.
+---@field place_randomly? boolean Select an available adjacent tile randomly.
+---@field is_pet? boolean Mark a friendly deployed monster as a pet.
+---@field moves? integer Deployment cost in moves. Defaults to 100.
+---@field difficulty? integer Native programming difficulty. Defaults to zero.
+---@field need_charges? integer Minimum charges needed for deployment.
+---@field skills? string[] Skills used by the native programming check.
+---@field friendly_message? string|LocalizedText Message shown after successful programming.
+---@field hostile_message? string|LocalizedText Message shown after failed programming.
+
+---Install the native item deployment action with its normal placement and programming checks.
+---@param options ItemMonsterDeploymentOptions
+---@return ItemDefinition self
+function ItemDefinition:deploy_monster(options) end
+
+---@class ItemFirestarterOptions
+---@field moves? integer Move cost with good fuel. Defaults to 100.
+---@field moves_slow? integer Move cost with mediocre fuel. Defaults to 1000.
+---@field need_sunlight? boolean Require enough sunlight for native fire starting.
+---@field qualities_needed? table<string, integer> Native tool quality requirements by ID.
+
+---Install the native fire-starting action and its targeting flow.
+---@param options ItemFirestarterOptions
+---@return ItemDefinition self
+function ItemDefinition:firestarter(options) end
+
+---@class ItemTrapPlacementVariant
+---@field trap string Native trap ID placed on the selected tile.
+---@field moves? integer Base placement move cost. Defaults to 100.
+---@field practice? integer Trap-setting practice awarded. Defaults to zero.
+---@field message? string|LocalizedText Placement message, with optional terrain name substitution.
+
+---@class ItemTrapPlacementOptions : ItemTrapPlacementVariant
+---@field allow_underwater? boolean Permit placement while underwater.
+---@field allow_under_player? boolean Permit placement on the character's tile.
+---@field needs_solid_neighbor? boolean Require solid terrain on opposite sides of the trap.
+---@field needs_neighbor_terrain? string Require the named native terrain nearby.
+---@field outer_layer_trap? string Native trap ID for the outer layer of a multi-tile trap.
+---@field bury_question? string|LocalizedText Native burial prompt. Supply together with buried.
+---@field buried? ItemTrapPlacementVariant Alternate trap and placement properties when buried.
+
+---Install the native trap placement action with its ordinary restrictions.
+---@param options ItemTrapPlacementOptions
+---@return ItemDefinition self
+function ItemDefinition:place_trap(options) end
+
+---Append one named Lua callback to the item's native active-processing actions.
+---The callback has the same item/character/position payload as on_use; character is nil for an uncarried item.
+---It runs only when native processing ticks the active item, including on the map.
+---Return nil or zero for ordinary ticking; a positive native return retains the engine's charge/destruction policy.
+---@param handler_id string Registered handler id.
+---@return ItemDefinition self
+function ItemDefinition:on_tick(handler_id) end
+
+---Remove inherited and staged active-processing actions. Activation, expiry and consumption actions are independent.
+---@return ItemDefinition self
+function ItemDefinition:clear_tick_actions() end
+
+---Install a parameterless native action for active item processing.
+---@param action string Registered native action ID.
+---@return ItemDefinition self
+function ItemDefinition:native_on_tick(action) end
+
+---Set a single parameterless native action to run when the active countdown expires.
+---@param action string Registered native action ID.
+---@return ItemDefinition self
+function ItemDefinition:native_on_expiry(action) end
+
+---Use the native transform action during active item processing.
+---@param options ItemUseTransformationOptions Native transform options without an interactive timer or minimum age.
+---@return ItemDefinition self
+function ItemDefinition:transform_on_tick(options) end
+
+---@class ItemTickSoundOptions
+---@field volume? integer Native sound volume, defaults to zero.
+---@field kind? string Native sound category, defaults to alarm.
+---@field message? string|LocalizedText Text published with the sound.
+---@field sound_id? string Audio asset ID, defaults to misc.
+---@field sound_variant? string Audio asset variant, defaults to default.
+
+---Emit a native sound while this item is active.
+---@param options ItemTickSoundOptions
+---@return ItemDefinition self
+function ItemDefinition:sound_on_tick(options) end
+
+---@class ItemTickMusicOptions
+---@field volume integer Native music volume.
+---@field fun integer Base morale effect.
+---@field fun_bonus? integer Morale scaling by perception.
+---@field speed_penalty? integer Speed penalty while playing. Defaults to ten.
+---@field description_interval_turns integer Positive native description interval.
+---@field player_descriptions? (string|LocalizedText)[] Performer messages for the player.
+---@field npc_descriptions? (string|LocalizedText)[] Performer messages for NPCs.
+
+---Play music through native active-item processing.
+---@param options ItemTickMusicOptions
+---@return ItemDefinition self
+function ItemDefinition:music_on_tick(options) end
+
+---Install the native action that starts or stops playing the instrument.
+---@return ItemDefinition self
+function ItemDefinition:play_instrument() end
+
+---@class ToolDefinitionOptions
+---@field ammo_types? string[] Native ammunition types accepted by the tool. Omission inherits; an empty array clears them.
+---@field charges_per_use? integer Non-negative native signed-int charge requirement for activation. Omission inherits; the use handler's return value controls actual consumption.
+---@field max_charges? integer Non-negative native maximum charge count.
+---@field initial_charges? integer Non-negative native starting charge count for newly created tools.
+---@field charge_factor? integer Positive multiplier used for component and charge accounting.
+---@field turns_per_charge? integer Non-negative native turns per charge while active.
+---@field power_milliwatts? integer Non-negative power draw in milliwatts.
+---@field crafting_subtype? string Item type treated as equivalent for tool requirements.
+---@field revert_message? string|LocalizedText Message displayed on the native tool reversion path.
+
+---Ensure the native tool slot exists; unspecified settings remain inherited or use native defaults for a new tool.
+---@param options? ToolDefinitionOptions
+---@return ItemDefinition self
+function ItemDefinition:tool(options) end
+
+---@class MagazineWellDefinitionOptions : ItemSizedPocketOptions
+---@field flags? string[] Alternative to allowed_flags for magazine wells.
+
+---Append one native magazine-well pocket. Existing pockets remain in their original order.
+---@param options MagazineWellDefinitionOptions
+---@return ItemDefinition self
+function ItemDefinition:magazine_well(options) end
+
+---Append a passive native enchantment, preserving item-instance behavior and inherited passives.
+---@param enchantment_id string Existing or same-transaction enchantment id.
+---@return ItemDefinition self
+function ItemDefinition:passive_enchantment(enchantment_id) end
 
 ---@param handler_id string
 ---@param label? string
 ---@return ItemDefinition self
 function ItemDefinition:on_consume(handler_id, label) end
 
+---@class RecipePracticeOptions
+---@field min_difficulty integer Minimum challenge level.
+---@field max_difficulty? integer Maximum challenge level; defaults to one below the native maximum.
+---@field skill_limit? integer Maximum primary skill that can be reached by practicing; defaults to the native maximum.
+
+---@class RecipeCharacterResources
+---@field mana? integer Non-negative native mana cost per craft.
+---@field stamina? integer Non-negative native stamina cost per craft.
+
 ---@class RecipeDefinitionOptions
 ---@field id string Stable recipe id.
----@field result string Stable result item id.
----@field category? string Native crafting category id.
----@field subcategory? string Native crafting subcategory id.
+---@field obsolete? boolean Retire the recipe while keeping its ID and result for native lookup.
+---@field result_multiplier? integer Positive native signed-int multiplier for the produced results; defaults to one.
+---@field result? string Stable result item id. Omit for a named recipe with a completion handler and no item output.
+---@field scripted_output? boolean The completion handler supplies results. Use normal craft completion messages and memorization even with no primary item.
+---@field name? string|LocalizedText Display name. Required when the recipe has no item output.
+---@field description? string|LocalizedText Recipe description.
+---@field flags? string[] Native recipe flags.
+---@field category? string Native crafting category id. Can be absent for disassembly recipes.
+---@field subcategory? string Native crafting subcategory id. Can be absent for disassembly recipes.
 ---@field skill? string Primary skill id.
 ---@field difficulty? integer Difficulty from zero through the native maximum skill level.
----@field duration_moves? integer Positive base duration in moves.
+---@field duration_moves? integer Non-negative base duration in moves.
 ---@field autolearn? boolean Whether the recipe is automatically learnable.
+---@field never_learn? boolean Prevent the recipe from appearing in learned character recipes.
 ---@field reversible? boolean Whether the recipe supplies disassembly data.
----@field practice? boolean Whether this is a practice recipe; native practice
----progression data stays author-owned Lua behaviour.
+---@field disassembly_moves? integer Explicit disassembly duration in moves. A positive value makes the recipe reversible.
+---@field variant? string Item variant of the crafted result.
+---@field contained? boolean Wrap the result in its default container.
+---@field container? string Use this item as the result container.
+---@field container_variant? string Item variant of the result container.
+---@field sealed? boolean Seal the result container; defaults to true.
+---@field practice? boolean|RecipePracticeOptions Native practice progression when supplied as options. The boolean form retains its existing scripted-recipe behavior.
+---@field character_resources? RecipeCharacterResources Resources charged through native crafting progress.
 ---@field uncraft? boolean Whether this is a disassembly recipe staged into the
 ---native uncraft dictionary.
 ---@field activity_level? number Positive native exertion multiplier.
+---@field morale_bonus? integer Signed native morale modifier.
+---@field morale_duration_turns? integer Non-negative duration of the recipe morale modifier in turns.
 
 ---@class RecipeComponentAlternative
 ---@field id string Item type id.
 ---@field count? integer Positive count; defaults to one.
 ---@field requirement? boolean Treat `id` as a native Requirement id (`LIST` semantics).
+---@field recoverable? boolean Whether disassembly can recover this component; defaults to true.
 
 ---@class RecipeDefinition
 ---@field id string
 local RecipeDefinition = {}
 
----@param moves integer
+---@param moves integer Non-negative base duration in moves.
 ---@return RecipeDefinition self
 function RecipeDefinition:duration_moves(moves) end
 
@@ -806,8 +1491,9 @@ function RecipeDefinition:result_charges(charges) end
 ---@param id string
 ---@param count integer
 ---@param requirement? boolean Treat `id` as a native Requirement id.
+---@param recoverable? boolean Whether disassembly can recover this component; defaults to true.
 ---@return RecipeDefinition self
-function RecipeDefinition:component(id, count, requirement) end
+function RecipeDefinition:component(id, count, requirement, recoverable) end
 
 ---@param choices RecipeComponentAlternative[] Dense one-based array with at most 128 entries.
 ---@return RecipeDefinition self
@@ -835,10 +1521,31 @@ function RecipeDefinition:tool_charges(id, charges, requirement) end
 ---@return RecipeDefinition self
 function RecipeDefinition:tool_any(choices) end
 
+---@param id string Native tool quality id.
+---@param level integer Positive native signed-int required quality level.
+---@param count integer Positive native signed-int number of tools providing the quality.
+---@return RecipeDefinition self
+function RecipeDefinition:quality(id, level, count) end
+
+---@param choices RequirementQualityAlternative[] Dense one-based array of interchangeable qualities.
+---@return RecipeDefinition self
+function RecipeDefinition:quality_any(choices) end
+
+---@param skill_id string Native skill required to learn the crafting recipe through disassembly.
+---@param level integer Minimum skill level.
+---@return RecipeDefinition self
+function RecipeDefinition:learn_by_disassembly(skill_id, level) end
+
 ---@param id string
 ---@param level integer
 ---@return RecipeDefinition self
 function RecipeDefinition:requires_skill(id, level) end
+
+---Require the crafter to meet a native primary-stat minimum to start crafting.
+---@param name "strength"|"dexterity"|"intelligence"|"perception"
+---@param minimum integer Native non-negative stat value. Zero clears the requirement.
+---@return RecipeDefinition self
+function RecipeDefinition:requires_stat(name, minimum) end
 
 ---@param requirement_id string Native Requirement id.
 ---@param multiplier integer Positive multiplier.
@@ -849,16 +1556,113 @@ function RecipeDefinition:requirement(requirement_id, multiplier) end
 ---@field required? boolean Whether crafting is forbidden without this proficiency.
 ---@field time_multiplier? number Native time multiplier when missing.
 ---@field skill_penalty? number Native skill penalty when missing.
+---@field learning_time_multiplier? number Native multiplier for proficiency learning time.
+---@field max_experience_turns? integer Native cap on proficiency experience in turns.
 
 ---@param proficiency_id string Existing proficiency id.
 ---@param options? RecipeProficiencyOptions
 ---@return RecipeDefinition self
 function RecipeDefinition:proficiency(proficiency_id, options) end
 
+---@class RecipeBookOptions
+---@field name? string|LocalizedText Alternate recipe name shown in this book.
+---@field hidden? boolean Hide the recipe from the book's listed recipes.
+
 ---@param item_id string Existing book item id.
----@param skill_level integer Required primary skill level.
+---@param skill_level? integer Required primary skill level. Omit to use the native book and recipe levels.
+---@param options? RecipeBookOptions
 ---@return RecipeDefinition self
-function RecipeDefinition:book(item_id, skill_level) end
+function RecipeDefinition:book(item_id, skill_level, options) end
+
+---@param skill_id string Native skill required for automatic learning.
+---@param level integer Minimum skill level.
+---@return RecipeDefinition self
+function RecipeDefinition:learn_automatically(skill_id, level) end
+
+---@param maximum_percent number Maximum crafting time discount in percent.
+---@param at_batch integer Batch size at which the discount curve reaches its target.
+---@return RecipeDefinition self
+function RecipeDefinition:batch_discount(maximum_percent, at_batch) end
+
+---@param setup_moves integer Work in moves shared across a batch.
+---@param max_batch? integer Maximum number of units that share one setup.
+---@return RecipeDefinition self
+function RecipeDefinition:batch_setup(setup_moves, max_batch) end
+
+---@class RecipeStepBatchDiscount
+---@field discount_percent number Maximum crafting time discount in percent.
+---@field at_batch integer Positive batch size at which the discount curve reaches its target.
+
+---@class RecipeStepBatchSetup
+---@field setup_moves integer Work in moves shared across a batch.
+---@field max_batch? integer Maximum number of units that share one setup.
+
+---@class RecipeStepRequirement
+---@field id string Native requirement ID.
+---@field multiplier? integer Positive requirement multiplier; defaults to one.
+
+---@class RecipeStepProficiency: RecipeProficiencyOptions
+---@field id string Native proficiency ID.
+
+---@class RecipeStepOptions
+---@field name string|LocalizedText Player-facing label for this stage.
+---@field duration_moves integer Positive duration before batch discounts.
+---@field activity_level number Positive native exertion multiplier.
+---@field attention? "none"|"unattended" Whether the craft can progress while the crafter leaves.
+---@field max_time_turns? integer Unattended deadline, strictly longer than the stage duration.
+---@field grace_period_turns? integer Grace period after the deadline, which must be set.
+---@field unattended_message? string|LocalizedText Message displayed when leaving the craft unattended.
+---@field batch? RecipeStepBatchDiscount|RecipeStepBatchSetup Batch savings for this stage.
+---@field tools? RecipeToolAlternative[][] Each group contains interchangeable tools.
+---@field qualities? RequirementQualityAlternative[][] Each group contains interchangeable tool qualities.
+---@field requirements? RecipeStepRequirement[] Ordered external requirements for this stage.
+---@field proficiencies? RecipeStepProficiency[] Required or helpful proficiencies for this stage.
+
+---Append one native crafting stage. Root components and shared requirements remain on the recipe.
+---The native crafter derives the total duration and exertion from the stages.
+---@param options RecipeStepOptions
+---@return RecipeDefinition self
+function RecipeDefinition:step(options) end
+
+---@class CampBlueprintToken
+---@field id string Native camp capability or upgrade ID.
+---@field amount? integer Positive contribution or required amount; defaults to one.
+
+---@class CampBlueprintNeeds
+---@field duration_moves? integer Explicit build duration added to the root recipe duration.
+---@field skills? table<string, integer> Explicit skill levels merged with the root requirements.
+---@field components? RecipeComponentAlternative[][] Ordered groups of interchangeable components.
+---@field tools? RecipeToolAlternative[][] Ordered groups of interchangeable tools.
+---@field qualities? RequirementQualityAlternative[][] Ordered groups of interchangeable tool qualities.
+
+---@class CampBlueprintOptions
+---@field update string Native update-mapgen ID applied by camp construction.
+---@field name? string|LocalizedText Name of the upgrade.
+---@field resources? string[] Item IDs available after completion.
+---@field provides? CampBlueprintToken[] Capabilities added by the upgrade.
+---@field requires? CampBlueprintToken[] Capabilities required before starting the upgrade.
+---@field excludes? CampBlueprintToken[] Capabilities that prevent this upgrade.
+---@field parameter_labels? table<string, table<string, string|LocalizedText>> Labels by mapgen parameter and parameter value.
+---@field needs? CampBlueprintNeeds Explicit build requirements. Omit to allow native calculation.
+---@field check_needs? boolean Use native mapgen requirement calculation or validation; defaults to true.
+
+---Attach a native camp construction blueprint to a recipe. The result token is automatically provided and excluded.
+---@param options CampBlueprintOptions
+---@return RecipeDefinition self
+function RecipeDefinition:camp_blueprint(options) end
+
+---@param item_id string Item produced alongside the result.
+---@param count integer Positive byproduct count per craft.
+---@return RecipeDefinition self
+function RecipeDefinition:byproduct(item_id, count) end
+
+---@param item_group_id string Native item group to roll for each crafted unit.
+---@return RecipeDefinition self
+function RecipeDefinition:byproducts_from_group(item_group_id) end
+
+---@param flag_id string Native item flag to remove from the crafted result.
+---@return RecipeDefinition self
+function RecipeDefinition:remove_result_flag(flag_id) end
 
 ---@param handler_id string
 ---@return RecipeDefinition self
@@ -871,17 +1675,25 @@ function RecipeDefinition:on_complete(handler_id) end
 ---@field category string Native crafting category id.
 ---@field subcategory string Native crafting subcategory id.
 ---@field activity_level? number Positive exertion multiplier; defaults to no exercise.
+---@field skill? string Native primary skill used until a member supplies its own; omitted means none.
+---@field difficulty? integer Native difficulty before member difficulty is derived. Defaults to 0.
 
 ---@class NestedRecipeCategoryDefinition
 ---@field id string
 local NestedRecipeCategoryDefinition = {}
 
 ---@param recipe_id string Native, same-transaction recipe, or nested-category id.
+---@param optional? boolean Allow the member to be absent after loading the active Mods. Defaults to false.
 ---@return NestedRecipeCategoryDefinition self
-function NestedRecipeCategoryDefinition:recipe(recipe_id) end
+function NestedRecipeCategoryDefinition:recipe(recipe_id, optional) end
+
+---@param skill string Native skill id.
+---@param level integer Minimum level used until a member supplies secondary requirements.
+---@return NestedRecipeCategoryDefinition self
+function NestedRecipeCategoryDefinition:requires_skill(skill, level) end
 
 ---@class RequirementDefinitionOptions
----@field id string Stable reusable requirement id.
+---@field id? string Stable reusable requirement id. Omit for an inline builder.
 ---@field name? string|LocalizedText Optional player-facing name; plural text is rejected.
 
 ---@class RequirementAlternative
@@ -904,7 +1716,7 @@ local RequirementDefinition = {}
 ---@return RequirementDefinition self
 function RequirementDefinition:component(item_id, count, requirement) end
 
----@param choices RequirementAlternative[] Dense one-based array with at most 128 entries.
+---@param choices RequirementAlternative[] Nonempty dense one-based array.
 ---@return RequirementDefinition self
 function RequirementDefinition:component_any(choices) end
 
@@ -920,7 +1732,7 @@ function RequirementDefinition:tool(item_id, count, requirement) end
 ---@return RequirementDefinition self
 function RequirementDefinition:tool_charges(item_id, charges, requirement) end
 
----@param choices RecipeToolAlternative[] Dense one-based array with at most 128 entries.
+---@param choices RecipeToolAlternative[] Nonempty dense one-based array.
 ---@return RequirementDefinition self
 function RequirementDefinition:tool_any(choices) end
 
@@ -930,7 +1742,7 @@ function RequirementDefinition:tool_any(choices) end
 ---@return RequirementDefinition self
 function RequirementDefinition:quality(quality_id, level, count) end
 
----@param choices RequirementQualityAlternative[] Dense one-based array with at most 128 entries.
+---@param choices RequirementQualityAlternative[] Nonempty dense one-based array.
 ---@return RequirementDefinition self
 function RequirementDefinition:quality_any(choices) end
 
@@ -996,19 +1808,33 @@ local ItemActionDefinition = {}
 ---Calendar defaults match native JSON scenarios without explicit dates, using SEASON_LENGTH.
 ---Game start is at 08:00; the cataclysm begins five calendar days earlier at 00:00.
 ---@field id string Stable scenario id.
----@field name string|LocalizedText Scenario display name.
----@field description string|LocalizedText Scenario description.
----@field start_name string|LocalizedText Start-location display name.
+---@field inherits? string Existing scenario, or a scenario registered earlier in this transaction. Omitted fields inherit. Legacy startup behavior requires an explicit on_start replacement.
+---@field name? string|LocalizedText Scenario display name; also used for female characters unless female_name is supplied. Defaults to id for fresh definitions.
+---@field female_name? string|LocalizedText Female-character display name, including its own translation context.
+---@field description? string|LocalizedText Scenario description; also used for female characters unless female_description is supplied.
+---@field female_description? string|LocalizedText Female-character scenario description.
+---@field start_name? string|LocalizedText Start-location display name.
 ---@field points? integer Character-creation point cost; defaults to 0.
 ---@field blacklist? boolean Professions are a blacklist instead of a whitelist.
 ---@field extra_professions? boolean Professions add to the default set.
+---@field whitelist_hobbies? boolean Use the hobby list as a whitelist. False excludes the listed hobbies. Omitted values inherit or default to true.
 ---@field reveal_locale? boolean Whether the start locale is revealed; defaults to true.
 ---@field hard_requirement? boolean Whether the unlock requirement applies with metaprogression disabled.
 ---@field distance_initial_visibility? integer Initial overmap visibility distance.
----@field map_extra? string Native map-extra id applied at game start; omission means none.
+---@field map_extra? string Native map-extra id applied at game start; empty string clears an inherited value.
+---@field requirement? string Unlock achievement id; empty string clears an inherited requirement.
+---@field on_start? string Registered character-start handler; empty string removes an inherited handler.
+---@field locations? string[] Starting-location ids. Arrays replace inherited lists, including an explicit empty array; a scenario must retain at least one location.
+---@field professions? string[] Profession ids replacing the inherited list.
+---@field hobbies? string[] Hobby ids replacing the inherited list. An explicit empty array clears the list.
+---@field allowed_traits? string[] Selectable trait ids replacing the inherited set.
+---@field forced_traits? string[] Forced trait ids replacing the inherited set.
+---@field forbidden_traits? string[] Forbidden trait ids replacing the inherited set.
+---@field flags? string[] Native scenario flags replacing the inherited set.
 
 ---@class ScenarioDefinition
 ---@field id string
+---List methods append to the authored replacement list. Calling one starts a replacement even when inheriting a scenario.
 local ScenarioDefinition = {}
 
 ---@param location_id string Native start-location id.
@@ -1059,26 +1885,43 @@ function VehicleColorPaletteDefinition:group(fuzzy_ids, colors) end
 ---@field id string Stable monster-group id.
 ---@field default_monster? string Native monster id used when no entry rolls.
 ---@field is_animal? boolean Marks the group as animal-only for missions.
+---@field is_safe? boolean Sets the native safe-group flag.
+---@field load_mode? 'append'|'replace' Use with content.add to place a group layer at this Mod's load position. Append creates the group if needed. Replace starts with an empty group.
+
+---@class MonsterGroupSpawnAmmo
+---@field id string Native ammo id used by the spawning monster.
+---@field minimum integer Minimum initial quantity.
+---@field maximum? integer Maximum initial quantity. Defaults to minimum.
+
+---@class MonsterGroupSpawnOptions
+---@field starts? TimeDuration Time after the cataclysm when the entry becomes available. The Mod's monster-evolution multiplier applies.
+---@field ends? TimeDuration Time after the cataclysm when the entry stops spawning. Zero keeps it available indefinitely.
+---@field event? 'none'|'new_year'|'easter'|'independence_day'|'halloween'|'thanksgiving'|'christmas'
+---@field conditions? string[] Native season and time-of-day conditions.
+---@field ammo? MonsterGroupSpawnAmmo[] Initial ammo ranges.
+---@field resolve_after_finalization? boolean Validate this entry after native finalization for generated monster IDs.
 
 ---@class MonsterGroupDefinition
 ---@field id string
 local MonsterGroupDefinition = {}
 
 ---@param monster_id string Native monster id for this entry.
----@param weight integer Positive spawn weight.
+---@param weight integer Non-negative spawn weight.
 ---@param cost_multiplier integer Non-negative spawn cost multiplier.
----@param pack_minimum integer Minimum pack size (1..pack_maximum).
+---@param pack_minimum integer Minimum pack size (0..pack_maximum).
 ---@param pack_maximum integer Maximum pack size.
+---@param options? MonsterGroupSpawnOptions
 ---@return MonsterGroupDefinition self
-function MonsterGroupDefinition:monster(monster_id, weight, cost_multiplier, pack_minimum, pack_maximum) end
+function MonsterGroupDefinition:monster(monster_id, weight, cost_multiplier, pack_minimum, pack_maximum, options) end
 
 ---@param group_id string Native monster-group id referenced by this entry.
----@param weight integer Positive spawn weight.
+---@param weight integer Non-negative spawn weight.
 ---@param cost_multiplier integer Non-negative spawn cost multiplier.
----@param pack_minimum integer Minimum pack size (1..pack_maximum).
+---@param pack_minimum integer Minimum pack size (0..pack_maximum).
 ---@param pack_maximum integer Maximum pack size.
+---@param options? MonsterGroupSpawnOptions
 ---@return MonsterGroupDefinition self
-function MonsterGroupDefinition:group(group_id, weight, cost_multiplier, pack_minimum, pack_maximum) end
+function MonsterGroupDefinition:group(group_id, weight, cost_multiplier, pack_minimum, pack_maximum, options) end
 
 ---@class OvermapConnectionDefinitionOptions
 ---@field id string Stable overmap-connection id.
@@ -1210,6 +2053,34 @@ function BehaviorDefinition:score_native(predicate_id, argument) end
 ---@field attack_id string Native attack id being invoked.
 ---@field attacker GameHandle Generation-safe attacking monster handle.
 ---@field target GameHandle|nil Generation-safe current target when one exists.
+---@field attacker_size integer Native size category.
+---@field target_size? integer Native size category when a target is present.
+
+---@class MonsterAttackResultPayload
+---@field monster_type_id string Native monster type id.
+---@field attack_id string Native attack id.
+---@field attacker GameHandle Generation-safe attacking monster.
+---@field target GameHandle|nil Generation-safe target.
+---@field total_damage integer Native damage after armor and blocks.
+
+---@class MonsterMeleeAttackDamage
+---@field type string Native damage type id.
+---@field amount? number Non-negative maximum damage before multipliers.
+---@field armor_penetration? number Non-negative flat armor penetration.
+---@field armor_multiplier? number Non-negative multiplier applied to armor. Defaults to one.
+
+---@class MonsterMeleeAttackOptions
+---@field move_cost? integer Non-negative cost in moves. Defaults to 100.
+---@field minimum_hit_size? integer Minimum body-part hit size. Defaults to -1 for unrestricted.
+---@field dodgeable? boolean Defaults to true, including uncanny dodge.
+---@field blockable? boolean Defaults to true.
+---@field damage? MonsterMeleeAttackDamage[] Native maximum damage. Omit for the engine's default.
+---@field avatar_hit? string|LocalizedText Message for a damaging hit against the avatar.
+---@field avatar_miss? string|LocalizedText Message when the avatar dodges.
+---@field avatar_no_damage? string|LocalizedText Message for a hit without damage against the avatar.
+---@field npc_hit? string|LocalizedText Message for a damaging hit against a non-player character.
+---@field npc_miss? string|LocalizedText Message when a non-player character dodges.
+---@field npc_no_damage? string|LocalizedText Message for a hit without damage against a non-player character.
 
 ---@class MonsterAttackDefinition
 ---@field id string
@@ -1219,20 +2090,32 @@ local MonsterAttackDefinition = {}
 ---@return MonsterAttackDefinition self
 function MonsterAttackDefinition:policy(handler_id) end
 
+---Configure a native melee attack with engine targeting and damage resolution.
+---@param options MonsterMeleeAttackOptions
+---@return MonsterAttackDefinition self
+function MonsterAttackDefinition:melee(options) end
+
+---Register a named callback for a resolved native melee hit, including hits that dealt zero damage.
+---@param handler_id string Handler receiving MonsterAttackResultPayload.
+---@return MonsterAttackDefinition self
+function MonsterAttackDefinition:on_hit(handler_id) end
+
 ---@class EffectTypeDefinitionOptions
 ---@field id string Stable native effect-type id.
 ---@field name? string|LocalizedText First intensity name; additional intensities use name().
+---@field speed_name? string|LocalizedText Effect label for speed descriptions.
 ---@field description? string|LocalizedText First intensity description; additional intensities use description().
 ---@field remove_message? string|LocalizedText Player-facing removal message.
 ---@field apply_message? string|LocalizedText Player-facing application message.
 ---@field rating? 'neutral'|'good'|'bad'|'mixed' Message rating; defaults to neutral.
 ---@field death_message? string|LocalizedText Player-facing death message.
----@field death_event? string Native event with only a character field; required when death chances are specified.
+---@field death_event? string Native event with only a character field. When supplied, sent on avatar death from this effect.
 ---@field harmful_cough? boolean Whether coughing causes damage.
 ---@field apply_memorial_log? string Memorial text recorded when applied.
 ---@field remove_memorial_log? string Memorial text recorded when removed.
 ---@field blood_analysis_description? string|LocalizedText Player-facing blood-analysis description.
 ---@field maximum_intensity? integer Positive native maximum intensity; defaults to one.
+---@field maximum_effective_intensity? integer Cap used by native effect calculations. Zero leaves effective intensity uncapped.
 ---@field maximum_duration_turns? integer Non-negative maximum duration.
 ---@field intensity_duration_turns? integer Non-negative duration represented by one intensity.
 ---@field duration_add_percent? integer Duration stacking percentage; defaults to 100.
@@ -1241,6 +2124,9 @@ function MonsterAttackDefinition:policy(handler_id) end
 ---@field intensity_decay_tick? integer Non-negative turns per intensity-decay tick.
 ---@field intensity_decay_removes? boolean Whether decay removes the effect.
 ---@field main_parts_only? boolean Whether body-part application targets only main parts.
+---@field pain_sizing? boolean Scale pain by the affected Creature's native body size.
+---@field hurt_sizing? boolean Scale direct damage by the affected Creature's native body size.
+---@field painkiller_addiction_reduces? boolean Reduce pain relief using the native addiction adjustment.
 ---@field show_in_info? boolean Whether the effect appears in item/character information.
 ---@field show_intensity? boolean Whether UI displays intensity; defaults to true.
 ---@field part_descriptions? boolean Whether descriptions vary by body part.
@@ -1258,6 +2144,21 @@ function EffectTypeDefinition:description(text) end
 ---@param text string|LocalizedText
 ---@return EffectTypeDefinition self
 function EffectTypeDefinition:reduced_description(text) end
+---Append an application message starting at intensity one. This series takes precedence over the single constructor message.
+---@param text string|LocalizedText
+---@param rating 'neutral'|'good'|'bad'|'mixed'
+---@return EffectTypeDefinition self
+function EffectTypeDefinition:apply_message(text, rating) end
+---Append the message for falling to this intensity, starting at intensity one.
+---@param text string|LocalizedText
+---@param rating 'neutral'|'good'|'bad'|'mixed'
+---@return EffectTypeDefinition self
+function EffectTypeDefinition:decay_message(text, rating) end
+---Append a weighted reason for a melee miss.
+---@param text string|LocalizedText
+---@param weight integer Nonnegative native weight.
+---@return EffectTypeDefinition self
+function EffectTypeDefinition:miss_message(text, weight) end
 ---@param id string
 ---@return EffectTypeDefinition self
 function EffectTypeDefinition:flag(id) end
@@ -1273,13 +2174,27 @@ function EffectTypeDefinition:resist_trait(id) end
 ---@param id string Existing or same-transaction EffectType id.
 ---@return EffectTypeDefinition self
 function EffectTypeDefinition:resist_effect(id) end
+---Use resistance values when the target has this effect. An absent effect does not grant resistance.
+---@param id string Native effect id, including an id supplied by another enabled Mod.
+---@return EffectTypeDefinition self
+function EffectTypeDefinition:resist_optional_effect(id) end
+---Append an effect to remove during native processing, in authored order.
 ---@param id string Existing or same-transaction EffectType id.
 ---@return EffectTypeDefinition self
 function EffectTypeDefinition:removes_effect(id) end
+---Append an effect to remove when it exists, including when another enabled Mod supplies it.
+---@param id string Native effect id. An absent effect has no removal action.
+---@return EffectTypeDefinition self
+function EffectTypeDefinition:removes_optional_effect(id) end
 ---@param id string Existing or same-transaction EffectType id.
 ---@return EffectTypeDefinition self
 function EffectTypeDefinition:blocks_effect(id) end
+---Suppress the effect if it is supplied by an enabled Mod.
+---@param id string Native effect id.
+---@return EffectTypeDefinition self
+function EffectTypeDefinition:blocks_optional_effect(id) end
 
+---Append an enchantment in authored order; repeated references remain repeated.
 ---@param id string Existing or same-transaction Enchantment id.
 ---@return EffectTypeDefinition self
 function EffectTypeDefinition:enchantment(id) end
@@ -1287,12 +2202,19 @@ function EffectTypeDefinition:enchantment(id) end
 ---@class EffectDeathChanceOptions
 ---@field numerator integer Non-positive values disable the roll at this intensity.
 ---@field denominator integer Positive native probability denominator.
----@field resisted_numerator integer Numerator while resisted.
----@field resisted_denominator integer Positive denominator while resisted.
+---@field resisted_numerator? integer Numerator for the next entry in the resisted series.
+---@field resisted_denominator? integer Positive denominator. Supply both resisted fields together.
 
----@param options EffectDeathChanceOptions Appends the next intensity's chance; higher intensities reuse the last entry.
+---@param options EffectDeathChanceOptions Appends to the normal series and optionally the separate resisted series. Higher intensities repeat the last entry. With an empty resisted series, resistance skips the roll.
 ---@return EffectTypeDefinition self
 function EffectTypeDefinition:death_chance(options) end
+
+---Append a monster-only death chance starting at intensity one. Higher intensities repeat the last entry.
+---A resisted effect or a Character skips the roll. Use a separate effect for general death chances.
+---@param numerator integer Native chance numerator.
+---@param denominator integer Positive native probability denominator.
+---@return EffectTypeDefinition self
+function EffectTypeDefinition:monster_death_chance(numerator, denominator) end
 
 ---@class EffectModifierOptions
 ---@field base? number Value at intensity one; defaults to zero.
@@ -1300,11 +2222,50 @@ function EffectTypeDefinition:death_chance(options) end
 ---@field resisted_base? number Base while resisted; defaults to zero.
 ---@field resisted_per_intensity? number Scaling while resisted; defaults to zero.
 
----@param kind 'pain'|'cough'
----@param action 'amount'|'minimum'|'maximum'|'maximum_value'|'chance_numerator'|'chance_denominator'|'tick' Cough accepts chance_numerator, chance_denominator and tick only.
+---@param kind 'pain'|'cough'|'hurt'|'strength'|'dexterity'|'perception'|'intelligence'|'speed'|'health'|'health_modifier'|'sleepiness'|'painkiller'|'radiation'|'vomiting'|'healing'|'healing_head'|'healing_torso'|'dodge'|'hit'|'bash'|'cut'|'stamina'|'stimulant'|'perspiration'|'hunger'|'thirst'|'focus'|'sensitivity'|'blood_pressure'|'heart_rate'|'respiratory_rate'|'sleep'|'size'
+---@param action 'amount'|'minimum'|'maximum'|'minimum_value'|'maximum_value'|'chance_numerator'|'chance_denominator'|'tick' Stats and healing accept amount only. Cough and vomiting accept chance and tick. Value bounds follow the native modifier kind.
 ---@param options EffectModifierOptions Finite native modifier values; setting the same kind/action replaces its previous value.
 ---@return EffectTypeDefinition self
 function EffectTypeDefinition:modifier(kind, action, options) end
+
+---@class EffectVitaminRate
+---@field minimum integer Inclusive native turn-rate lower endpoint.
+---@field maximum integer Inclusive native turn-rate upper endpoint.
+
+---@class EffectVitaminOptions
+---Each series starts at intensity one and repeats its last element at higher intensities.
+---Omitted resisted series inherit the corresponding normal one. An empty series disables that part.
+---@field rates? EffectVitaminRate[] Signed vitamin changes per tick.
+---@field tick_turns? integer[] Positive turn periods at which to apply each rate.
+---@field absorption? number[] Vitamin absorption multipliers.
+---@field resisted_rates? EffectVitaminRate[]
+---@field resisted_tick_turns? integer[]
+---@field resisted_absorption? number[]
+
+---Append one native vitamin modifier. Multiple modifiers for the same vitamin run in authored order.
+---@param vitamin_id string Existing or same-transaction Vitamin id.
+---@param options EffectVitaminOptions
+---@return EffectTypeDefinition self
+function EffectTypeDefinition:vitamin(vitamin_id, options) end
+
+---@class EffectLimbScoreOptions
+---@field multiplier? number Native multiplier at intensity one. Defaults to 1.
+---@field per_intensity? number Added to the multiplier for each intensity above one. Defaults to 0.
+---@field resisted_multiplier? number Defaults to multiplier.
+---@field resisted_per_intensity? number Defaults to per_intensity.
+
+---Append a native limb score modifier. The effect flags select local or global application.
+---@param score_id string Existing or same-transaction LimbScore id.
+---@param options EffectLimbScoreOptions
+---@return EffectTypeDefinition self
+function EffectTypeDefinition:limb_score(score_id, options) end
+
+---Scale the duration of a matching effect applied by native hit processing.
+---@param effect_id string Existing or same-transaction EffectType id.
+---@param multiplier number Finite native multiplier. Multiple active sources multiply together.
+---@param same_body_part? boolean Require the source effect to be on the affected body part. Defaults to false.
+---@return EffectTypeDefinition self
+function EffectTypeDefinition:on_hit_effect_duration(effect_id, multiplier, same_body_part) end
 
 ---@class WeakpointDefinitionOptions
 ---@field id string Unique weakpoint id within its set.
@@ -1435,6 +2396,10 @@ function FieldTypeDefinition:block_monster(monster_id) end
 ---@field kind? 'distribution'|'collection'
 ---@field with_ammo? integer Chance from zero through 100.
 ---@field with_magazine? integer Chance from zero through 100.
+---@field container? string Item containing the group's output.
+---@field container_variant? string Variant of the group's container item.
+---@field overflow? 'none'|'spill'|'discard' Native overflow behavior for a group with a container.
+---@field sealed? boolean Whether the group's container is sealed. Defaults to true.
 
 ---@class ItemGroupDefinition
 ---@field id string
@@ -1449,15 +2414,43 @@ function ItemGroupDefinition:item(item_id, probability, variant) end
 ---@return ItemGroupDefinition self
 function ItemGroupDefinition:group(group_id, probability) end
 
+---@class ItemGroupContentsEntry
+---@field item? string Contents item ID. Choose one of item or group.
+---@field group? string Contents item group ID.
+
+---@class ItemGroupArtifactOptions
+---@field preset string Registered native relic procgen ID.
+---@field power_level integer Desired generated power level.
+---@field max_attributes integer Maximum number of generated attributes.
+---@field max_negative_power? integer Native negative power limit. Defaults to zero.
+---@field resonant? boolean Whether generation can use resonance. Defaults to false.
+
+---@alias ItemGroupHoliday 'none'|'new_year'|'easter'|'independence_day'|'halloween'|'thanksgiving'|'christmas'
+
 ---@class ItemGroupEntryOptions
----@field item? string Exactly one of item or group is required.
----@field group? string Exactly one of item or group is required.
+---@field item? string Native item ID. Choose one of item, group, collection or distribution.
+---@field group? string Native item group ID.
+---@field collection? ItemGroupEntryOptions[] Inline pool that rolls each child independently.
+---@field distribution? ItemGroupEntryOptions[] Inline pool that selects one weighted child.
 ---@field probability? integer Positive distribution weight or collection percentage.
----@field count? integer[] Two-element inclusive count interval.
----@field charges? integer[] Two-element inclusive item charge interval; group entries may not set it.
+---@field count? integer[] Native pair of signed count endpoints. The native RNG handles reversed bounds and maximized spawning uses the second endpoint.
+---@field charges? integer[] Native pair of charge endpoints for each generated item. An endpoint of -1 uses native default or capacity logic.
 ---@field variant? string Native item variant id.
 ---@field container? string Per-item container override; `null` disables the item's default package.
+---@field container_group? string Use a spawned item from this group as the container. Mutually exclusive with container.
+---@field ammo? ItemGroupContentsEntry Native ammunition item or group to use when loading the generated item.
 ---@field wrapper? string Container for all items generated by this entry, including counted solid items.
+---@field wrapper_variant? string Variant of the entry's wrapper item.
+---@field sealed? boolean Whether the item modifier seals its loaded pockets. Defaults to true.
+---@field active? boolean Override the generated item's active state.
+---@field event? ItemGroupHoliday Limit the entry or inline pool to a native holiday.
+---@field components? string[] Items recorded as components of the generated item.
+---@field flags? string[] Item flags to apply in native modifier order.
+---@field variables? table<string, boolean|number|string|NullValue|TripointCoord|any[]> Native item variable values copied during registration.
+---@field artifact? ItemGroupArtifactOptions Generate a relic for each resulting item.
+---@field damage? integer[] Two-element inclusive interval in native damage levels, for item or group entries.
+---@field dirt? integer[] Two-element inclusive gun dirt interval, for item or group entries.
+---@field contents? ItemGroupContentsEntry[] Ordered item and group references for items generated by this entry.
 
 ---@param options ItemGroupEntryOptions
 ---@return ItemGroupDefinition self
@@ -1473,6 +2466,7 @@ function ItemGroupDefinition:entry(options) end
 ---@field secondary? boolean
 ---@field maximum_coverage? integer Positive percentage no greater than 100.
 ---@field similar_body_part? string Existing or same-transaction SubBodyPart id used for armor coverage.
+---@field locations_under? string[] Lower locations in order; defaults to this part.
 
 ---@class SubBodyPartDefinition
 ---@field id string
@@ -1529,6 +2523,28 @@ function WoundDefinition:require_body_part_type(kind) end
 ---@return WoundDefinition self
 function WoundDefinition:forbid_body_part_type(kind) end
 
+---@class BodyPartHealthScaling
+---@field strength? number HP per point of strength; defaults to three.
+---@field dexterity? number
+---@field intelligence? number
+---@field perception? number
+---@field health? number
+
+---@class BodyPartHitEffect
+---@field id string Effect to apply when hit.
+---@field global? boolean Apply to the character instead of the struck part.
+---@field damage_type? string Required damage type; omitted means any.
+---@field damage_threshold? integer Minimum damage threshold; defaults to one.
+---@field scale_increment? number Damage per scaling step; defaults to one.
+---@field chance? integer Base trigger chance in percent; defaults to 100.
+---@field chance_scaling? number Chance per scaling step.
+---@field intensity? integer Base effect intensity; defaults to one.
+---@field intensity_scaling? number Intensity per scaling step.
+---@field max_intensity? integer Maximum resulting intensity.
+---@field duration? integer Base effect duration in turns; defaults to one.
+---@field duration_scaling? number Turns per scaling step.
+---@field max_duration? integer Maximum resulting duration in turns.
+
 ---@class BodyPartDefinitionOptions
 ---@field id string Stable native body-part id.
 ---@field name string|LocalizedText Player-facing singular name.
@@ -1549,6 +2565,37 @@ function WoundDefinition:forbid_body_part_type(kind) end
 ---@field drench_capacity? integer Non-negative wetness capacity.
 ---@field limb? boolean
 ---@field vital? boolean
+---@field smash_message? string|LocalizedText
+---@field health_scaling? BodyPartHealthScaling
+---@field legacy_id? string Native slot for standard parts; omit for modded limbs.
+---@field similar_body_part? string Part whose armor coverage applies to this part.
+---@field winded_effect? string
+---@field no_power_effect? string
+---@field heal_bonus? integer
+---@field mend_rate? number
+---@field drench_increment? integer
+---@field drying_rate? number
+---@field wet_morale? integer
+---@field ugliness? integer
+---@field ugliness_mandatory? integer
+---@field environmental_protection? integer
+---@field fire_warmth_c? number Temperature difference in degrees Celsius.
+---@field minimum_temperature_c? number Intrinsic temperature adjustment in degrees Celsius.
+---@field maximum_temperature_c? number Temperature adjustment in degrees Celsius when not overheated.
+---@field smash_efficiency? number
+---@field pain_multiplier? number
+---@field hot_morale? number
+---@field cold_morale? number
+---@field feels_discomfort? boolean
+---@field squeamish_penalty? integer
+---@field bionic_slots? integer
+---@field encumbrance_threshold? integer
+---@field encumbrance_limit? integer
+---@field health_limit? integer
+---@field technique_encumbrance_limit? integer
+---@field bmi_encumbrance_threshold? integer
+---@field bmi_encumbrance_scalar? number
+---@field power_efficiency? integer Millijoules per stamina point.
 
 ---@class BodyPartDefinition
 ---@field id string
@@ -1565,7 +2612,7 @@ local BodyPartDefinition = {}
 ---@return BodyPartDefinition self
 function BodyPartDefinition:sub_part(id) end
 ---@param kind 'head'|'torso'|'sensor'|'mouth'|'arm'|'hand'|'leg'|'foot'|'wing'|'tail'|'other'
----@param weight? number Finite positive weight.
+---@param weight? number Finite non-negative weight.
 ---@return BodyPartDefinition self
 function BodyPartDefinition:limb_type(kind, weight) end
 ---@param damage_type string
@@ -1574,8 +2621,22 @@ function BodyPartDefinition:limb_type(kind, weight) end
 function BodyPartDefinition:armor(damage_type, amount) end
 ---@param damage_type string
 ---@param amount number
+---@param armor_penetration? number
 ---@return BodyPartDefinition self
-function BodyPartDefinition:unarmed_damage(damage_type, amount) end
+function BodyPartDefinition:unarmed_damage(damage_type, amount, armor_penetration) end
+---@param id string Conditional character flag.
+---@return BodyPartDefinition self
+function BodyPartDefinition:conditional_flag(id) end
+---@param id string Limb-specific attack technique.
+---@return BodyPartDefinition self
+function BodyPartDefinition:technique(id) end
+---@param weight_mg integer Load threshold in milligrams.
+---@param encumbrance integer Encumbrance at this weight.
+---@return BodyPartDefinition self
+function BodyPartDefinition:weight_encumbrance(weight_mg, encumbrance) end
+---@param definition BodyPartHitEffect
+---@return BodyPartDefinition self
+function BodyPartDefinition:hit_effect(definition) end
 ---@param flag_id string Existing or same-transaction JsonFlag id.
 ---@return BodyPartDefinition self
 function BodyPartDefinition:flag(flag_id) end
@@ -1658,9 +2719,15 @@ function BodyGraphDefinition:row(row, fill_row) end
 ---@return BodyGraphDefinition self
 function BodyGraphDefinition:part(symbol, options) end
 
+---@class MonsterDefenseDefinitionOptions
+---@field id string Native defense id.
+---@field chance integer Trigger probability from zero through 100.
+
 ---@class MonsterDefinitionOptions
 ---@field id string Stable native monster id.
----@field name string|LocalizedText Counted name; LocalizedText may carry its plural.
+---@field copy_from? string Concrete monster or native abstract to inherit before data finalization.
+---@field name? string|LocalizedText Counted name. Omit to keep the inherited name.
+---@field defense? MonsterDefenseDefinitionOptions Native reaction when the monster is struck.
 ---@field plural_name? string Player-facing plural name.
 ---@field description? string|LocalizedText Player-facing description.
 ---@field symbol? string Exactly one display-cell glyph.
@@ -1668,12 +2735,14 @@ function BodyGraphDefinition:part(symbol, options) end
 ---@field color_grading_mask? CcbColorGradingMask Default sprite mask for instances of this monster type.
 ---@field looks_like? string Tileset fallback id.
 ---@field body_type? string Native visual body-type tag.
----@field default_faction string Existing or same-transaction MonsterFaction id.
+---@field default_faction? string Existing or same-transaction MonsterFaction id. Omit to inherit the parent's faction.
 ---@field harvest? string Existing or same-transaction Harvest id; defaults to `human`.
 ---@field dissect? string Existing or same-transaction Harvest id.
 ---@field decay? string Existing or same-transaction Harvest id.
 ---@field speed_description? string Existing or same-transaction SpeedDescription id.
 ---@field death_drops? string Existing or same-transaction ItemGroup id.
+---@field death_corpse_type? 'NORMAL'|'SPLATTER'|'BROKEN'|'NO_CORPSE' Native corpse disposition; defaults to NORMAL.
+---@field death_message? string|LocalizedText Death message with the native monster-name `%s` substitution.
 ---@field volume_ml? integer Positive native volume.
 ---@field weight_grams? integer Positive native mass.
 ---@field phase? 'null'|'solid'|'liquid'|'gas'|'plasma'
@@ -1684,6 +2753,7 @@ function BodyGraphDefinition:part(symbol, options) end
 ---@field morale? integer
 ---@field tracking_distance? integer At least three tiles.
 ---@field attack_cost? integer Non-negative move cost.
+---@field grab_strength? integer Native non-negative grab intensity; defaults to one.
 ---@field melee_skill? integer Non-negative melee skill.
 ---@field melee_dice? integer Non-negative bonus bash dice.
 ---@field melee_sides? integer Non-negative sides per bonus die.
@@ -1737,6 +2807,16 @@ function MonsterDefinition:on_attack(handler_id) end
 ---@param set_id string Existing or same-transaction WeakpointSet id.
 ---@return MonsterDefinition self
 function MonsterDefinition:weakpoint_set(set_id) end
+
+---@class MonsterWeakpointFamilyOptions
+---@field id? string Unique family id; defaults to the proficiency id. Reusing an id replaces it at the end of the native family order.
+---@field bonus? number Native finite float modifier when the attacker has the proficiency; omitted uses the proficiency default.
+---@field penalty? number Native finite float modifier when the attacker lacks the proficiency; omitted uses the proficiency default.
+
+---@param proficiency string Existing or same-transaction Proficiency id.
+---@param options? MonsterWeakpointFamilyOptions
+---@return MonsterDefinition self
+function MonsterDefinition:weakpoint_family(proficiency, options) end
 ---@param emission_id string Existing or same-transaction Emission id.
 ---@param interval_turns integer Positive interval.
 ---@return MonsterDefinition self
@@ -1767,7 +2847,7 @@ function MonsterDefinition:fear_trigger(trigger) end
 ---@param trigger 'STALK'|'PLAYER_WEAK'|'PLAYER_CLOSE'|'HOSTILE_SEEN'|'HURT'|'FIRE'|'FRIEND_DIED'|'FRIEND_ATTACKED'|'SOUND'|'PLAYER_NEAR_BABY'|'MATING_SEASON'|'BRIGHT_LIGHT'
 ---@return MonsterDefinition self
 function MonsterDefinition:placate_trigger(trigger) end
----@param handler_id string
+---@param handler_id string Handler receiving a CcbMonsterDefinitionDeathPayload.
 ---@return MonsterDefinition self
 function MonsterDefinition:on_death(handler_id) end
 
@@ -1907,7 +2987,7 @@ local MutationCategoryDefinition = {}
 
 ---@class ConstructionCategoryDefinitionOptions
 ---@field id string Stable construction-category id.
----@field name? string Player-facing category name; defaults to id.
+---@field name? string|LocalizedText Player-facing category name; defaults to id.
 
 ---@class ConstructionCategoryDefinition
 ---@field id string
@@ -1915,7 +2995,7 @@ local ConstructionCategoryDefinition = {}
 
 ---@class ConstructionGroupDefinitionOptions
 ---@field id string Stable construction-group id.
----@field name? string Player-facing group name; defaults to id.
+---@field name? string|LocalizedText Player-facing group name; defaults to id.
 
 ---@class ConstructionGroupDefinition
 ---@field id string
@@ -1947,7 +3027,7 @@ function MoodFaceDefinition:value(score, face) end
 ---@class DamageInfoOrderDefinitionOptions
 ---@field id string DamageType id whose presentation this definition controls.
 ---@field display? 'none'|'basic'|'detailed' Overall item-info detail level.
----@field verb? string Player-facing damage verb; defaults to the damage-type name.
+---@field verb? string|LocalizedText Player-facing damage verb; defaults to the damage-type name.
 
 ---@class DamageInfoOrderDefinition
 ---@field id string
@@ -1961,8 +3041,8 @@ function DamageInfoOrderDefinition:section(section, order, show_type) end
 
 ---@class VehiclePartCategoryDefinitionOptions
 ---@field id string Stable vehicle-part category id.
----@field name? string Player-facing category name; defaults to id.
----@field short_name? string Compact player-facing label; defaults to name.
+---@field name? string|LocalizedText Player-facing category name; defaults to id.
+---@field short_name? string|LocalizedText Compact player-facing label; defaults to name.
 ---@field priority? integer UI tab order.
 
 ---@class VehiclePartCategoryDefinition
@@ -2083,6 +3163,8 @@ function OvermapVisionDefinition:blend_adjacent() end
 
 ---@class OvermapLocationDefinitionOptions
 ---@field id string Stable overmap-location predicate id.
+---@field terrains? string[] Native terrain-type IDs accepted by this location.
+---@field flags? string[] Native terrain flags accepted by this location.
 
 ---@class OvermapLocationDefinition
 ---@field id string
@@ -2258,6 +3340,7 @@ function ExplosionLightDefinition:shockwave(options) end
 ---@field source GameHandle|nil Generation-checked source creature when present.
 ---@field target GameHandle|nil Generation-checked target creature when present.
 ---@field position CcbPlatformBubbleMapSquarePayload Detached impact position.
+---@field absolute_position TripointCoord Impact position as an absolute map-square coordinate.
 
 ---@class AmmoEffectDefinition
 ---@field id string
@@ -2315,6 +3398,8 @@ function AmmoEffectDefinition:impact_policy(handler_id) end
 ---@field type_name string Noun phrase completing “became addicted to …”.
 ---@field description string Player-facing effects description.
 ---@field craving_morale? string Native morale-type id used for cravings.
+---@field sated_turns? integer Default sated duration in turns.
+---@field satisfying_effects? string[] Effect type ids that satisfy cravings.
 
 ---@class AddictionTickPolicyPayload
 ---@field addiction_type_id string
@@ -2350,7 +3435,7 @@ function CharacterModifierDefinition:evaluate_with(handler_id) end
 
 ---@class StartLocationDefinitionOptions
 ---@field id string Stable start-location id.
----@field name string Player-facing location name.
+---@field name string|LocalizedText Player-facing location name. Plain strings remain literal; content.text retains native translation.
 
 ---@class StartLocationTerrainOptions
 ---@field match? 'exact'|'type'|'subtype'|'prefix'|'contains' Native overmap-terrain matching mode; defaults to type.
@@ -2398,12 +3483,12 @@ function StartLocationDefinition:z_levels(minimum, maximum) end
 ---@field max_height? integer Maximum supported descent height; -1 disables descent.
 ---@field easy_climb_back_up? integer Non-negative height that remains easy to climb back.
 ---@field allow_remaining_height? boolean Whether the aid may cover only part of a taller fall.
----@field menu_text string Player-facing menu entry.
----@field unavailable_text? string Required when deploy() is used.
+---@field menu_text string|LocalizedText Player-facing menu entry.
+---@field unavailable_text? string|LocalizedText Required when deploy() is used.
 ---@field hotkey? string Zero or one byte; required when deploy() is used.
----@field confirm_text string Confirmation prompt.
----@field before_message? string Message shown before descent.
----@field after_message? string Message shown after descent.
+---@field confirm_text string|LocalizedText Confirmation prompt.
+---@field before_message? string|LocalizedText Message shown before descent.
+---@field after_message? string|LocalizedText Message shown after descent.
 
 ---@class ClimbingAidCostOptions
 ---@field pain? integer Non-negative pain cost.
@@ -2433,7 +3518,7 @@ function ClimbingAidDefinition:deploy(furniture_id) end
 
 ---@class WeatherTypeDefinitionOptions
 ---@field id string Stable weather-type id.
----@field name string Player-facing weather name.
+---@field name string|LocalizedText Player-facing weather name.
 ---@field color? string Native text color; defaults to white.
 ---@field map_color? string Native overmap color; defaults to white.
 ---@field symbol? string Exactly one Unicode codepoint used by text displays.
@@ -2457,6 +3542,12 @@ function ClimbingAidDefinition:deploy(furniture_id) end
 ---@field color string Native animation color.
 ---@field symbol string Exactly one Unicode codepoint.
 
+---@class WeatherTintOptions
+---@field red integer Red component from zero to 255.
+---@field green integer Green component from zero to 255.
+---@field blue integer Blue component from zero to 255.
+---@field strength? number Tint strength from zero to one; defaults to one.
+
 ---@class WeatherPassiveEffectOptions
 ---@field effect string Native character-effect id.
 ---@field minimum_duration_turns? integer Positive minimum duration in game turns.
@@ -2470,12 +3561,17 @@ function ClimbingAidDefinition:deploy(furniture_id) end
 ---@field chance_in_vehicle? integer Percentage chance from zero through 100.
 ---@field chance_inside_vehicle? integer Percentage chance from zero through 100.
 ---@field chance_outside_vehicle? integer Percentage chance from zero through 100.
----@field message? string Player-facing application message.
----@field npc_message? string NPC-facing application message.
+---@field message? string|LocalizedText Player-facing application message.
+---@field npc_message? string|LocalizedText NPC-facing application message.
+---@field environmental_resistance? table<string, integer> Native body-part type to environmental protection threshold.
 
 ---@class WeatherConditionPayload
+---@field daylight boolean Current game daylight, including dawn and dusk; matches native is_day.
+---@field dimension string Current dimension id.
+---@field climate_match? boolean Native station precipitation selection for this type; present only during climate-controlled selection.
 ---@field weather_type_id string
 ---@field temperature_kelvin number
+---@field temperature_celsius number Native conversion of the sampled temperature, retaining native float rounding.
 ---@field humidity number
 ---@field pressure number
 ---@field windpower number
@@ -2484,6 +3580,18 @@ function ClimbingAidDefinition:deploy(furniture_id) end
 ---@field turn integer
 ---@field location CcbPlatformAbsoluteMapSquarePayload Detached absolute map-square sample location.
 
+---@class WeatherDebugActionsOptions
+---@field enter_handler? string Named callback invoked before forcing this weather from the debug menu.
+---@field leave_handler? string Named callback invoked before leaving this weather from the debug menu.
+
+---@class WeatherDebugActionPayload
+---@field weather_type_id string
+---@field phase 'enter'|'leave'
+---@field character GameHandle Character using the debug menu.
+
+end
+
+do
 ---@class WeatherTypeDefinition
 ---@field id string
 local WeatherTypeDefinition = {}
@@ -2497,6 +3605,10 @@ function WeatherTypeDefinition:duration(minimum_turns, maximum_turns) end
 ---@return WeatherTypeDefinition self
 function WeatherTypeDefinition:animation(options) end
 
+---@param options WeatherTintOptions
+---@return WeatherTypeDefinition self
+function WeatherTypeDefinition:tint(options) end
+
 ---@param weather_id string Native or same-transaction prerequisite weather id.
 ---@return WeatherTypeDefinition self
 function WeatherTypeDefinition:requires(weather_id) end
@@ -2505,9 +3617,16 @@ function WeatherTypeDefinition:requires(weather_id) end
 ---@return WeatherTypeDefinition self
 function WeatherTypeDefinition:passive_effect(options) end
 
+---Without a condition callback the weather is unconditional.
 ---@param handler_id string Named callback registered with ccb.runtime.handler; it must return one boolean.
 ---@return WeatherTypeDefinition self
 function WeatherTypeDefinition:condition(handler_id) end
+
+---Runs only for explicit selections in the debug weather menu, in leave-then-enter order.
+---Normal weather changes do not invoke these actions. Callback errors are reported without falling through to legacy actions.
+---@param options WeatherDebugActionsOptions
+---@return WeatherTypeDefinition self
+function WeatherTypeDefinition:debug_actions(options) end
 
 ---@class ScoreDefinitionOptions
 ---@field id string Stable score id.
@@ -2560,6 +3679,10 @@ function SpeechPoolDefinition:line(sound, volume) end
 ---@class EndScreenConditionPayload
 ---@field end_screen_id string
 ---@field character GameHandle Generation-checked character handle.
+---@field alive boolean Whether the character is alive at end-screen evaluation.
+---@field traits table<string, boolean> Set of trait/mutation ids currently present on the character.
+---@field effects table<string, boolean> Set of active effect type ids currently present on the character.
+---@field items table<string, boolean> Set of carried item type ids with positive count/charges.
 
 ---@class EndScreenDefinition
 ---@field id string
@@ -2587,6 +3710,7 @@ function EndScreenDefinition:condition(handler_id) end
 ---@field fetch_items_to_zone? boolean Whether native fetching may supply the activity; defaults to true.
 ---@field refuel_fires? boolean Whether native fire-refuelling support is enabled.
 ---@field auto_needs? boolean Whether native auto-eat/drink support is enabled.
+---@field mute_npc_completion? boolean Suppress the NPC activity completion message. Defaults to false.
 ---@field activity_level? number Positive finite native exertion multiplier; defaults to 1.
 
 ---@class ActivityPolicyPayload
@@ -2656,7 +3780,7 @@ function HelpTopicDefinition:paragraph(text) end
 ---@field id string
 local SnippetCategoryDefinition = {}
 
----@param text string|LocalizedText Player-facing anonymous snippet text; plural text is rejected.
+---@param text string|LocalizedText Player-facing anonymous snippet text. An explicit empty string participates in selection; plural text is rejected.
 ---@param weight? integer Positive selection weight; defaults to 1.
 ---@return SnippetCategoryDefinition self
 function SnippetCategoryDefinition:text(text, weight) end
@@ -2916,7 +4040,7 @@ function TechniqueDefinition:cooldown_duration(handler_id) end
 ---@param handler_id string Named handler receiving CcbMountedChargeDamagePayload and returning one finite number. Invoked before the native mounted-charge melee attack, only after movement with positive mount speed. Other attacks do not invoke it.
 ---@return TechniqueDefinition self
 function TechniqueDefinition:charge_damage(handler_id) end
----@param handler_id string
+---@param handler_id string Named handler receiving CcbTechniqueApplicationContext.
 ---@return TechniqueDefinition self
 function TechniqueDefinition:on_apply(handler_id) end
 
@@ -2960,23 +4084,34 @@ function MartialArtDefinition:weapon(item_id) end
 ---@param category_id string Native weapon-category id usable with the style.
 ---@return MartialArtDefinition self
 function MartialArtDefinition:weapon_category(category_id) end
----@param handler_id string
+---@param phase CcbMartialArtPhase
+---@param handler_id string Named handler receiving CcbMartialArtPhaseContext.
 ---@return MartialArtDefinition self
-function MartialArtDefinition:on(handler_id) end
+function MartialArtDefinition:on(phase, handler_id) end
+
+---@alias CcbMartialArtPhase
+---| "static" | "move" | "pause" | "hit" | "attack" | "dodge"
+---| "block" | "gethit" | "miss" | "crit" | "kill"
+
+---@class CcbMartialArtPhaseContext
+---@field martial_art_id string Stable style ID.
+---@field phase CcbMartialArtPhase
+---@field character GameHandle Character performing the action.
 
 ---@class TrapDefinitionOptions
 ---@field id string Stable trap id.
----@field name string Player-facing trap name.
+---@field name string|LocalizedText Player-facing trap name. Use an explicit empty string for an unnamed trap.
 ---@field color string Native color name.
 ---@field symbol string Single map symbol character.
----@field visibility? integer Non-negative spotting difficulty; smaller is easier.
+---@field visibility? integer Native signed spotting difficulty; smaller is easier. Negative native values are preserved.
 ---@field avoidance? integer Non-negative dodge difficulty.
 ---@field difficulty? integer Disarm difficulty from zero through 99; zero means always disarmable.
 ---@field action string Native trap action id, such as `spike` or `none`.
----@field memorial_male? string Memorial message for male victims; must pair with memorial_female.
----@field memorial_female? string Memorial message for female victims; must pair with memorial_male.
----@field trigger_message_u? string Message shown when the avatar triggers the trap.
----@field trigger_message_npc? string Message shown when an NPC triggers the trap.
+---@field spell? string Spell ID used by the native `spell` action.
+---@field memorial_male? string|LocalizedText Memorial message for male victims; must pair with memorial_female.
+---@field memorial_female? string|LocalizedText Memorial message for female victims; must pair with memorial_male.
+---@field trigger_message_u? string|LocalizedText Message shown when the avatar triggers the trap.
+---@field trigger_message_npc? string|LocalizedText Message shown when an NPC triggers the trap.
 ---@field trap_radius? integer Non-negative trigger radius.
 ---@field benign? boolean Non-dangerous trap without safety queries.
 ---@field always_invisible? boolean Never visible without special search.
@@ -2990,6 +4125,7 @@ function MartialArtDefinition:on(handler_id) end
 ---@field id string
 local TrapDefinition = {}
 
+---CONSUME_ON_TRIGGER removes the trap after a handled Lua trigger or a successful native action.
 ---@param flag_id string Native trap flag id.
 ---@return TrapDefinition self
 function TrapDefinition:flag(flag_id) end
@@ -2999,7 +4135,14 @@ function TrapDefinition:flag(flag_id) end
 ---@param charges? integer Positive charges; defaults to 1.
 ---@return TrapDefinition self
 function TrapDefinition:drop(item_id, quantity, charges) end
----@param handler_id string
+
+---@class CcbTrapTriggerContext
+---@field trap_id string Native triggered trap id.
+---@field position {coordinate_space:'abs_ms',x:integer,y:integer,z:integer} Copied absolute map-square coordinates; use services.coords.tripoint_abs_ms to construct a coordinate value for world services.
+---@field creature? GameHandle Exact triggering creature; absent for item/environment triggers.
+---@field trigger_kind 'creature'|'item'|'environment'
+
+---@param handler_id string Named handler receiving CcbTrapTriggerContext. Return true to continue with the native action, or false/nil to mark the trigger as handled.
 ---@return TrapDefinition self
 function TrapDefinition:on_trigger(handler_id) end
 
@@ -3009,6 +4152,8 @@ function TrapDefinition:on_trigger(handler_id) end
 ---@field category? string Native construction-category id.
 ---@field pre_note? string Note shown alongside the requirements.
 ---@field post_terrain? string Terrain or furniture id created on success.
+---@field byproducts? string Item group spawned on success.
+---@field requirements? RequirementDefinition Unnamed builder copied as the construction's inline requirements.
 ---@field duration_moves? integer Non-negative base duration in moves.
 ---@field activity_level? number Non-negative native exertion multiplier; defaults to 1.
 
@@ -3026,6 +4171,10 @@ function ConstructionDefinition:requires_skill(skill_id, level) end
 ---@return ConstructionDefinition self
 function ConstructionDefinition:using_requirement(requirement_id, multiplier) end
 
+---@param name string Built-in construction placement check, such as "check_empty".
+---@return ConstructionDefinition self
+function ConstructionDefinition:precheck(name) end
+
 ---@param terrain_id string Terrain or furniture id required before the construction.
 ---@return ConstructionDefinition self
 function ConstructionDefinition:pre_terrain(terrain_id) end
@@ -3039,22 +4188,43 @@ function ConstructionDefinition:pre_flag(flag_id, force_terrain) end
 ---@return ConstructionDefinition self
 function ConstructionDefinition:post_flag(flag_id) end
 
+---@class TileBashOptions
+---@field minimum_strength? integer Native minimum bash strength; defaults to -1.
+---@field maximum_strength? integer Native maximum bash strength; defaults to -1.
+---@field sound? string|LocalizedText Sound on success.
+---@field failure_sound? string|LocalizedText Sound on failure.
+---@field drops? string Existing or same-transaction item group id; defaults to EMPTY_GROUP.
+---@field result? string Tile of the same kind placed on success. Furniture defaults to f_null.
+
+---@class TerrainBashOptions: TileBashOptions
+---@field result string Terrain placed on success.
+---@field result_from_above? string Terrain placed when bashed from above; defaults to result.
+
+---@class TerrainShootOptions
+---@field chance_to_hit? integer Percentage chance to be hit; defaults to 100.
+---@field reduce_damage integer[] Inclusive minimum and maximum projectile reduction.
+---@field reduce_damage_laser integer[] Inclusive minimum and maximum laser reduction.
+---@field destroy_damage integer[] Inclusive damage thresholds for destroying the terrain.
+---@field no_laser_destroy? boolean Whether a laser is prevented from destroying the terrain.
+
 ---@class CcbMapColorGradingMask
 ---@field color? string|integer[] Opaque hex/named RGB color or dense three-channel RGB array (0..255); random selectors and console color names are rejected.
 ---@field intensity? number Finite 0..1 recoloring strength; defaults to 1. Terrain and furniture do not support sprite opacity changes.
 
 ---@class FurnitureDefinitionOptions
 ---@field id string Stable furniture id.
----@field name string Player-facing furniture name.
----@field description? string Furniture description.
+---@field name string|LocalizedText Player-facing furniture name.
+---@field description? string|LocalizedText Furniture description.
 ---@field color string Native color name.
 ---@field color_grading_mask? CcbMapColorGradingMask Type-level sprite recoloring; omitted or nil means no grading in this complete definition.
 ---@field symbol string Single map symbol character.
+---@field looks_like? string Native tileset fallback furniture id.
+---@field coverage? integer Native signed-int concealment coverage.
 ---@field move_cost_mod? integer Native signed-int move cost modifier; negative values make the furniture impassable.
----@field required_str? integer Non-negative strength required to move through.
+---@field required_str? integer Native movement strength requirement; -1 prevents moving the furniture.
 ---@field light_emitted? integer Non-negative light emitted.
 ---@field comfort? integer Non-negative sleeping comfort.
----@field max_volume_ml? integer Non-negative tile storage volume in milliliters.
+---@field max_volume_ml? integer Non-negative native signed-int tile storage volume in milliliters; omission uses the game's DEFAULT_TILE_VOLUME.
 ---@field mass_grams? integer Non-negative furniture mass in grams.
 ---@field keg_capacity_ml? integer Non-negative keg storage volume in milliliters.
 ---@field transparent? boolean Whether sight passes through.
@@ -3063,6 +4233,10 @@ function ConstructionDefinition:post_flag(flag_id) end
 ---@field lockpick_result? string Furniture id to transform into when lockpicked.
 ---@field crafting_pseudo_item? string Item id used for in-place crafting.
 ---@field deployed_item? string Item id that deploys this furniture.
+---@field builtin_examine? string Native examine action, such as deployed_furniture.
+---@field surgery_skill_multiplier? number Positive native surgery skill multiplier for autodocs.
+---@field bash? TileBashOptions
+---@field deconstruct_drops? string Item group recovered by deconstructing the furniture.
 
 ---@class FurnitureDefinition
 ---@field id string
@@ -3077,17 +4251,25 @@ function FurnitureDefinition:on_examine(handler_id) end
 
 ---@class TerrainDefinitionOptions
 ---@field id string Stable terrain id.
----@field name string Player-facing terrain name.
----@field description? string Terrain description.
----@field color string Native color name.
+---@field copy_from? string Concrete terrain or native abstract to inherit. An earlier Lua terrain may also be inherited.
+---@field name? string|LocalizedText Player-facing terrain name. Required without copy_from.
+---@field description? string|LocalizedText Terrain description.
+---@field color? string Native color name. Required without copy_from.
 ---@field color_grading_mask? CcbMapColorGradingMask Type-level sprite recoloring; omitted or nil means no grading in this complete definition.
----@field symbol string Single map symbol character.
+---@field symbol? string Single map symbol character. Required without copy_from.
+---@field looks_like? string Native tileset fallback id; defaults to the parent id when inherited.
 ---@field move_cost? integer Non-negative move cost modifier.
+---@field coverage? integer Native signed-int concealment coverage.
 ---@field light_emitted? integer Non-negative light emitted.
+---@field light_color? integer[] Three RGB channels from 0 through 255.
 ---@field comfort? integer Non-negative sleeping comfort.
----@field max_volume_ml? integer Non-negative tile storage volume in milliliters.
+---@field max_volume_ml? integer Non-negative tile storage volume in milliliters. Fresh terrain defaults to DEFAULT_TILE_VOLUME.
 ---@field heat_radiation? integer Non-negative heat radiated.
 ---@field transparent? boolean Whether sight passes through.
+---@field connect_groups? string[] Replaces inherited groups that other terrain can connect to.
+---@field connects_to? string[] Replaces inherited target groups this terrain connects to.
+---@field bash? TerrainBashOptions Replaces the inherited bash behavior.
+---@field shoot? TerrainShootOptions Replaces the inherited projectile resistance.
 ---@field open? string Terrain id to transform into when opened.
 ---@field close? string Terrain id to transform into when closed.
 ---@field transforms_into? string Terrain id to transform into.
@@ -3216,8 +4398,9 @@ function AchievementDefinition:hidden_by(achievement_id) end
 ---@field description? string Conduct description.
 
 ---@class BlacklistDefinitionOptions
----@field kind 'trait'|'monster' Native blacklist target kind.
+---@field kind 'item'|'trait'|'monster'|'scenario'|'profession'|'charge_removal'|'temperature_removal' Native blacklist target kind.
 ---@field whitelist? boolean Whether entries are whitelisted instead.
+---@field exclusive? boolean Only for monster whitelists. A populated exclusive whitelist blocks monsters not matched by an entry, category, or species.
 
 ---@class BlacklistDefinition
 local BlacklistDefinition = {}
@@ -3226,11 +4409,24 @@ local BlacklistDefinition = {}
 ---@return BlacklistDefinition self
 function BlacklistDefinition:entry(entry_id) end
 
+---Add a native category to a monster blacklist or whitelist.
+---@param category_id string
+---@return BlacklistDefinition self
+function BlacklistDefinition:category(category_id) end
+
+---Add a native species to a monster blacklist or whitelist.
+---@param species_id string
+---@return BlacklistDefinition self
+function BlacklistDefinition:species(species_id) end
+
 ---@class MapExtraDefinitionOptions
 ---@field id string Stable map-extra id.
----@field name string Player-facing map-extra name.
----@field description? string Map-extra description.
----@field generator_id? string Native generator id; empty means no generator.
+---@field name string|LocalizedText Player-facing map-extra name.
+---@field description? string|LocalizedText Map-extra description.
+---@field generator_id? string ID in the selected native generator registry.
+---@field generator_method? 'null'|'map_extra_function'|'mapgen'|'update_mapgen' Defaults to `null`.
+---@field autonote_visibility? 'none'|'always'|'vague'|'outlines'|'details'|'full'|'same_tile' Defaults to `none`.
+---@field z_levels? integer[] Inclusive minimum and maximum z levels. Defaults to all levels.
 ---@field symbol? string Single map symbol character.
 ---@field color? string Native color name.
 
@@ -3244,11 +4440,14 @@ function MapExtraDefinition:flag(flag_id) end
 
 ---@class WeatherGeneratorDefinitionOptions
 ---@field id string Stable weather-generator id.
+---@field inherits? string Existing generator or an earlier generator in this transaction. Omitted fields retain the parent value.
+---@field climate_station? string Regional climate station id; an empty string disables station-based climate.
 ---@field base_temperature? number Base temperature.
 ---@field base_humidity? number Base humidity.
 ---@field base_pressure? number Base pressure.
 ---@field base_wind? number Base wind speed.
 ---@field base_wind_distrib_peaks? integer Non-negative wind distribution peaks.
+---@field base_wind_season_variation? integer Signed native seasonal wind variation divisor.
 ---@field summer_temp_manual_mod? integer Summer temperature modifier.
 ---@field spring_temp_manual_mod? integer Spring temperature modifier.
 ---@field autumn_temp_manual_mod? integer Autumn temperature modifier.
@@ -3270,6 +4469,14 @@ function WeatherGeneratorDefinition:blacklisted_weather(weather_id) end
 ---@return WeatherGeneratorDefinition self
 function WeatherGeneratorDefinition:whitelisted_weather(weather_id) end
 
+---Replace the inherited blacklist with an empty list; subsequent blacklisted_weather calls append.
+---@return WeatherGeneratorDefinition self
+function WeatherGeneratorDefinition:clear_blacklist() end
+
+---Replace the inherited whitelist with an empty list; subsequent whitelisted_weather calls append.
+---@return WeatherGeneratorDefinition self
+function WeatherGeneratorDefinition:clear_whitelist() end
+
 ---@class MigrationDefinitionOptions
 ---@field kind 'bionic'|'effect'|'field_type'|'furniture'|'oter'|'overmap_special'|'proficiency'|'terrain'|'trap'|'var'|'vehicle_part' Native migration target kind.
 ---@field from string Legacy id being migrated.
@@ -3277,6 +4484,24 @@ function WeatherGeneratorDefinition:whitelisted_weather(weather_id) end
 
 ---@class MigrationDefinition
 local MigrationDefinition = {}
+
+---@class ItemMigrationContentOptions
+---@field id string Item id inserted into the migrated item.
+---@field count integer Nonnegative item count or count-by-charges quantity.
+
+---@class ItemMigrationDefinitionOptions
+---@field from string|string[] Legacy item id or dense array of ids.
+---@field to string Replacement item id.
+---@field from_variant? string Apply only when the old item has this variant.
+---@field variant? string Variant assigned on the resulting item.
+---@field flags? string[] Item flags added on migration.
+---@field charges? integer Positive charges replace the saved charge count; zero preserves it.
+---@field contents? ItemMigrationContentOptions[] Items inserted in the declared order.
+---@field sealed? boolean Seal migrated contents; defaults to true.
+---@field reset_item_vars? boolean Reset instance variables to the replacement item's defaults.
+
+---@class ItemMigrationDefinition
+local ItemMigrationDefinition = {}
 
 ---@class TraitGroupDefinitionOptions
 ---@field id string Stable trait-group id.
@@ -3315,8 +4540,9 @@ function TraitGroupDefinition:group(group_id, weight) end
 
 ---@class ShopkeeperDefinitionOptions
 ---@field id string Stable shopkeeper rule id.
----@field message? string Override message shown when entries match.
+---@field message? string|LocalizedText Override message shown when entries match.
 ---@field default_rate? integer Default consumption rate.
+---@field junk_threshold_cents? integer Minimum item value in cents before a shopkeeper treats it as junk; defaults to 1.
 ---@field predicate? string Named boolean handler for a dynamic whitelist; receives a detached ShopkeeperWhitelistPayload.
 
 ---@class ShopkeeperWhitelistPayload
@@ -3330,9 +4556,10 @@ local ShopkeeperDefinition = {}
 ---@param item string Item id matched by this entry.
 ---@param category string Item-category id matched by this entry.
 ---@param item_group string Item-group id matched by this entry.
----@param message string Message shown when the entry matches.
+---@param message string|LocalizedText Message shown when the entry matches.
+---@param rate? integer Optional consumption rate override for ShopkeeperConsumptionRates entries.
 ---@return ShopkeeperDefinition self
-function ShopkeeperDefinition:entry(item, category, item_group, message) end
+function ShopkeeperDefinition:entry(item, category, item_group, message, rate) end
 
 ---@class MagicTypeDefinitionOptions
 ---@field id string Stable magic-system id.
@@ -3861,8 +5088,10 @@ function RegionSettingsHighwayDefinition:road_connection(special_id, weight) end
 function RegionSettingsHighwayDefinition:interchange(special_id, weight) end
 
 ---@class RegionSettingsFeatureFlagOptions
----@field blacklist? string[] Overmap feature flags excluded in this region.
----@field whitelist? string[] Overmap feature flags allowed in this region.
+---@field blacklist? string[] Replace the inherited blacklist.
+---@field whitelist? string[] Replace the inherited whitelist.
+---@field add_blacklist? string[] Add flags to the inherited blacklist.
+---@field add_whitelist? string[] Add flags to the inherited whitelist.
 
 ---@class RegionSettingsConnectionOptions
 ---@field trail_connection? string Overmap connection id used for trails.
@@ -3874,18 +5103,19 @@ function RegionSettingsHighwayDefinition:interchange(special_id, weight) end
 
 ---@class RegionSettingsDefinitionOptions
 ---@field id string Stable region settings id.
+---@field extends? string Snapshot an earlier native region before applying these fields.
 ---@field default_oter? string[] Exactly 21 overmap terrain ids ordered from highest z-level to lowest.
 ---@field default_groundcover? PlatformWeightedEntry[] Weighted terrain ids.
----@field cities string Region settings city id.
+---@field cities? string Region settings city id. Required when there is no parent.
 ---@field forest_composition? string Region settings forest mapgen id.
----@field forest_trails? string Region settings forest trail id.
+---@field forest_trails? string|false Region settings forest trail id. Use false to disable the inherited setting.
 ---@field weather? string Weather generator id.
----@field forests? string Region settings forest id.
----@field rivers? string Region settings river id.
----@field lakes? string Region settings lake id.
----@field ocean? string Region settings ocean id.
----@field highways? string Region settings highway id.
----@field ravines? string Region settings ravine id.
+---@field forests? string|false Region settings forest id. Use false to disable the inherited setting.
+---@field rivers? string|false Region settings river id. Use false to disable the inherited setting.
+---@field lakes? string|false Region settings lake id. Use false to disable the inherited setting.
+---@field ocean? string|false Region settings ocean id. Use false to disable the inherited setting.
+---@field highways? string|false Region settings highway id. Use false to disable the inherited setting.
+---@field ravines? string|false Region settings ravine id. Use false to disable the inherited setting.
 ---@field map_extras? string Region settings map extras id.
 ---@field terrain_furniture? string Region settings terrain furniture id.
 ---@field feature_flag_settings? RegionSettingsFeatureFlagOptions
@@ -3897,6 +5127,7 @@ function RegionSettingsHighwayDefinition:interchange(special_id, weight) end
 ---@field place_specials? boolean Whether overmap special placement is enabled; defaults to true.
 ---@field neighbor_connections? boolean Whether connections may continue into neighboring overmaps; defaults to true.
 ---@field max_urbanity? number Maximum urbanity; defaults to 8.
+---@field npc_spawn_time? number Native NPC spawn time; defaults to 4.
 ---@field urbanity_increase? number[] Exactly four north/east/south/west increases.
 
 ---@class RegionSettingsDefinition
@@ -3932,7 +5163,7 @@ function RegionSettingsDefinition:cities(value) end
 ---@return RegionSettingsDefinition self
 function RegionSettingsDefinition:forest_composition(value) end
 
----@param value string
+---@param value string|false Use false to disable the inherited setting.
 ---@return RegionSettingsDefinition self
 function RegionSettingsDefinition:forest_trails(value) end
 
@@ -3940,27 +5171,27 @@ function RegionSettingsDefinition:forest_trails(value) end
 ---@return RegionSettingsDefinition self
 function RegionSettingsDefinition:weather(value) end
 
----@param value string
+---@param value string|false Use false to disable the inherited setting.
 ---@return RegionSettingsDefinition self
 function RegionSettingsDefinition:forests(value) end
 
----@param value string
+---@param value string|false Use false to disable the inherited setting.
 ---@return RegionSettingsDefinition self
 function RegionSettingsDefinition:rivers(value) end
 
----@param value string
+---@param value string|false Use false to disable the inherited setting.
 ---@return RegionSettingsDefinition self
 function RegionSettingsDefinition:lakes(value) end
 
----@param value string
+---@param value string|false Use false to disable the inherited setting.
 ---@return RegionSettingsDefinition self
 function RegionSettingsDefinition:ocean(value) end
 
----@param value string
+---@param value string|false Use false to disable the inherited setting.
 ---@return RegionSettingsDefinition self
 function RegionSettingsDefinition:highways(value) end
 
----@param value string
+---@param value string|false Use false to disable the inherited setting.
 ---@return RegionSettingsDefinition self
 function RegionSettingsDefinition:ravines(value) end
 
@@ -4309,17 +5540,21 @@ function FactionMissionDefinition:footer(value) end
 
 ---@class RegionSettingsCityDefinitionOptions
 ---@field id string Stable region settings city id.
+---@field extends? string Snapshot an earlier native city profile before applying these fields.
 ---@field is_megacity? boolean
----@field city_size integer Required native city-size bound.
+---@field city_size? integer Native city-size bound. Required when there is no parent.
 ---@field city_spacing? integer
 ---@field shop_radius? integer
 ---@field shop_sigma? integer
 ---@field park_radius? integer
 ---@field park_sigma? integer
 ---@field name_snippet? string
----@field houses? PlatformWeightedEntry[]
----@field shops? PlatformWeightedEntry[]
----@field parks? PlatformWeightedEntry[]
+---@field houses? PlatformWeightedEntry[] Replace the inherited building pool.
+---@field add_houses? PlatformWeightedEntry[] Add or reweight buildings in the inherited pool.
+---@field shops? PlatformWeightedEntry[] Replace the inherited building pool.
+---@field add_shops? PlatformWeightedEntry[] Add or reweight buildings in the inherited pool.
+---@field parks? PlatformWeightedEntry[] Replace the inherited building pool.
+---@field add_parks? PlatformWeightedEntry[] Add or reweight buildings in the inherited pool.
 
 ---@class RegionSettingsCityDefinition
 ---@field id string
@@ -4560,7 +5795,7 @@ function SkillDefinition:companion_rank_factors(combat, survival, industry) end
 ---@field excess? string Effect id used for excess.
 ---@field minimum? integer Lower native accumulation bound.
 ---@field maximum? integer Upper native accumulation bound.
----@field rate_turns? integer Positive turns consumed per unit.
+---@field rate_turns? integer Native interval in turns. Positive consumes a unit, negative generates one, zero leaves it unchanged.
 
 ---@class VitaminDefinition
 ---@field id string
@@ -4581,7 +5816,7 @@ function VitaminDefinition:deficiency_range(start, finish) end
 function VitaminDefinition:excess_range(start, finish) end
 
 ---@param vitamin_id string
----@param rate integer Positive decay proportion.
+---@param rate integer Signed native proportion added to the other vitamin during consumption.
 ---@return VitaminDefinition self
 function VitaminDefinition:decays_into(vitamin_id, rate) end
 
@@ -4663,7 +5898,8 @@ function DamageTypeDefinition:on_damage(handler_id) end
 
 ---@class MaterialDefinitionOptions
 ---@field id string Stable material id.
----@field name? string|LocalizedText Display name; defaults to id. Plural text is rejected.
+---@field copy_from? string Native material or abstract to inherit. Omitted options retain the parent's values.
+---@field name? string|LocalizedText Display name. Fresh definitions default to the id. Plural text is rejected.
 ---@field salvaged_into? string Item id produced by salvage.
 ---@field repaired_with? string|string[] One repair item id or a dense array of repair item ids; repair accepts any one of them.
 ---@field repaired_with_name? string|LocalizedText Display name that overrides the automatic enumeration of the repaired_with items.
@@ -4847,6 +6083,8 @@ function WeaponCategoryDefinition:proficiency(proficiency_id) end
 ---@field character? GameHandle Runtime-owner- and generation-safe handle for the actual using Character (alpha), or nil when native code supplies no Character; NPCs are preserved.
 ---@field item GameHandle Runtime-owner- and generation-safe handle for this exact used item instance (beta), retaining its native location hint.
 ---@field position TripointCoord Reality-bubble map-square (`bub`/`ms`) position of use.
+---@field item_position TripointCoord Current absolute map-square position of the exact item.
+---@field damage_level integer The used item's native discrete damage level.
 ---@field charges integer
 local ItemUseContext = {}
 
@@ -4856,9 +6094,23 @@ local ItemUseContext = {}
 ---native Character, the call is a no-op before severity parsing.
 function ItemUseContext:message(text, type) end
 
+---Check whether the acting Character wields this exact item, showing the native activation message if needed.
+---@return boolean
+function ItemUseContext:require_wielded() end
+
+---Expand native snippet and dialogue tags with the actual using Character, the item and an id context value.
+---@param text string Native text to expand.
+---@return string
+function ItemUseContext:expand_text(text) end
+
+---Convert the exact used item with its callback carrier and invalidate its prior item handles.
+---@param target GameId GameId<item>
+---@param active? boolean Defaults to false. Temperature-tracked items remain active.
+function ItemUseContext:transform(target, active) end
+
 ---@class FactionDefinitionOptions
 ---@field id string Stable faction id.
----@field name? string Player-facing name; defaults to id.
+---@field name? string|LocalizedText Player-facing name; defaults to id. The native faction display uses context-free translation.
 ---@field description? string|LocalizedText Player-facing description; plural text is rejected.
 ---@field likes? integer Initial player like score.
 ---@field respects? integer Initial player respect score.
@@ -4886,6 +6138,9 @@ local FactionDefinition = {}
 ---@field rng? integer[] Two-element inclusive random interval.
 ---@field dice? integer[] Two-element dice count and sides.
 ---@field add? integer Constant added to the selected distribution.
+---@field one_in? integer Yield one with the given positive denominator, otherwise zero.
+---@field sum? (number|NpcDistribution)[] Sum the ordered child rolls.
+---@field mul? (number|NpcDistribution)[] Multiply the ordered child rolls.
 
 ---@class NpcShopGroupOptions
 ---@field id string Existing item-group id.
@@ -4893,7 +6148,7 @@ local FactionDefinition = {}
 ---@field strict? boolean Native strict matching flag.
 ---@field rigid? boolean Native rigid restock flag.
 ---@field refusal? string|LocalizedText Refusal message; plural text is rejected.
----@field condition_handler? string Optional Platform handler used to evaluate this group.
+---@field condition_handler? string Registered predicate receiving CcbNpcShopConditionContext.
 
 ---@class NpcPriceRuleOptions
 ---@field item? string Item id matched by this rule.
@@ -4904,7 +6159,7 @@ local FactionDefinition = {}
 ---@field fixed_adjustment? number Optional fixed adjustment.
 ---@field price? integer Optional fixed price in cents.
 ---@field message? string|LocalizedText Player-facing price-rule message; plural text is rejected.
----@field condition_handler? string Optional Platform handler used to evaluate this rule.
+---@field condition_handler? string Registered predicate receiving CcbNpcShopConditionContext.
 
 ---@class NpcClassDefinitionOptions
 ---@field id string Stable NPC-class id.
@@ -4917,12 +6172,13 @@ local FactionDefinition = {}
 ---@field weapon? string Existing starting weapon item-group id.
 ---@field traits? string Existing or same-transaction trait-group id.
 ---@field consumption_rates? string Existing shopkeeper-consumption-rates id.
+---@field whitelist? string Existing or same-transaction shopkeeper whitelist id.
 ---@field strength? NpcDistribution
 ---@field dexterity? NpcDistribution
 ---@field intelligence? NpcDistribution
 ---@field perception? NpcDistribution
----@field skills? table<string, NpcDistribution> Base skill distributions keyed by skill id.
----@field bonus_skills? table<string, NpcDistribution> Bonus skill distributions keyed by skill id.
+---@field skills? table<string, number|NpcDistribution> Base skill distributions keyed by skill id.
+---@field bonus_skills? table<string, number|NpcDistribution> Bonus skill distributions keyed by skill id.
 ---@field shop_groups? NpcShopGroupOptions[]
 ---@field price_rules? NpcPriceRuleOptions[]
 
@@ -4943,10 +6199,14 @@ local NpcClassDefinition = {}
 ---@field chat? string Initial dialogue topic id.
 ---@field stole_item_chat? string Stolen-item dialogue topic id.
 ---@field snippets? table<string, string|LocalizedText> Snippet slot ids mapped to singular player-facing text.
+---@field personality? {aggression: integer, bravery: integer, collector: integer, altruism: integer} Generated personality overrides.
 ---@field age? integer Fixed generated age.
 ---@field height? integer Fixed generated height in centimeters.
----@field on_death? string Platform handler invoked when the NPC dies.
+---@field on_death? string Registered handler receiving CcbNpcDeathContext.
 
+end
+
+do
 ---@class NpcDefinition
 ---@field id string
 local NpcDefinition = {}
@@ -5082,6 +6342,12 @@ local OvermapSpecialDefinition = {}
 ---@field terrain_modifiers? table<string, integer[]> Native terrain flag to override/penalty pair.
 ---@field tire? VehiclePartTireOptions Exact tire dimensions and compound behavior; omission retains legacy wheel geometry for this wheel definition.
 
+---@class VehiclePartShellOptions
+---@field drag_coeff? number Aerodynamic drag coefficient clamped to [0.12, 1.50].
+---@field frontal_height_m? number Body shell profile height in meters clamped to [0.5, 5.0].
+---@field crumple_absorption? number Energy absorption factor clamped to [0, 0.85].
+---@field hardness? integer Shell hardness rating clamped to [1, 120].
+
 ---@class VehiclePartDefinitionOptions
 ---@field id string Stable vehicle-part id.
 ---@field copy_from? string Existing vehicle-part id used as the patch base.
@@ -5095,6 +6361,8 @@ local OvermapSpecialDefinition = {}
 ---@field fuel_type? string Existing fuel item id.
 ---@field wheel? VehiclePartWheelOptions Optional wheel slot; replaces inherited wheel data.
 ---@field durability? integer Positive durability.
+---@field hardness? integer Structural/material impact hardness rating.
+---@field sub_size? [integer, integer] Physical footprint [length, width] in 0.125-tile units.
 ---@field size_ml? integer Cargo size in milliliters.
 ---@field damage_modifier? integer Native damage modifier.
 ---@field power_watts? integer Mechanical power in watts.
@@ -5103,6 +6371,7 @@ local OvermapSpecialDefinition = {}
 ---@field typical_fuel_economy? VehiclePartFuelEconomyOptions Reference consumption for a liquid-fuel road engine.
 ---@field typical_acceleration? VehiclePartAccelerationReference Detached real-world benchmark; never drives physics.
 ---@field transmission? VehiclePartTransmissionOptions Installable transmission metadata replacing the inherited gearbox.
+---@field shell? VehiclePartShellOptions Optional aerodynamic/impact shell parameters; also sets VEHICLE_SHELL.
 ---@field displacement_ml? integer Engine displacement in millilitres.
 ---@field rated_rpm? integer Engine speed at rated power.
 ---@field idle_rpm? integer Positive idle RPM; defaults to 750.
@@ -5110,7 +6379,9 @@ local OvermapSpecialDefinition = {}
 ---@field continuous_rpm? integer Sustained engine RPM; zero derives 90% of redline.
 ---@field peak_torque_nm? integer Peak torque in newton metres.
 ---@field peak_torque_rpm? integer Engine speed at peak torque.
-
+---@field altitude_compensation_m? integer Altitude compensation ceiling in meters.
+---@field fuel_model_turbine? boolean Use Brayton-cycle turbine fuel curve.
+---@field max_flight_altitude_m? integer Operating altitude ceiling in meters MSL for rotor or balloon parts.
 ---@field balloon_height? number Per-part balloon lift in kilograms.
 ---@field backfire_threshold? number Engine backfire threshold.
 ---@field backfire_frequency? integer Engine backfire frequency.
@@ -5168,6 +6439,8 @@ local VehiclePartDefinition = {}
 ---@field id string Stable vehicle prototype id.
 ---@field copy_from? string Existing or same-transaction vehicle id used as the patch base.
 ---@field name? string|LocalizedText Player-facing vehicle name; plural text is rejected. Omitted names inherit from copy_from or default to id.
+---@field grid_scale? integer Sub-tile grid resolution (1..8).
+---@field curb_mass_grams? integer Target curb mass in grams for chassis ballast calibration.
 ---@field color_palette? string Existing vehicle-color-palette id.
 ---@field drive_layout? "FWD"|"RWD"|"AWD"|"" Populate physical driveline components; empty clears an inherited profile.
 ---@field engine_orientation? "longitudinal"|"transverse"|"" Prototype engine orientation; empty preserves explicit part directions.
@@ -5231,6 +6504,19 @@ function ComputerAccessContext:remove_value(key) end
 ---@param key string
 ---@param value any Nil deletes the key; services.types.null stores an explicit empty value, including inside arrays.
 function ComputerAccessContext:set_value(key, value) end
+---@class CcbEnchantmentNumericInputs: CcbEnchantmentCharacterContext
+---@field stats? { strength: integer, dexterity: integer, intelligence: integer, perception: integer } Detached current stats of the native speaker, when present.
+---@field skills? table<string, integer> Detached effective skill levels requested via load_skills, truncated as in native dialogue.
+---@field spell_levels? table<string, integer> Detached effective levels requested via load_spell_levels, with -1 for an unknown spell.
+
+---@class CcbEnchantmentValueModifierOptions
+---@field add? number
+---@field multiply? number
+---@field add_handler? string Named callback returning a finite additive modifier.
+---@field multiply_handler? string Named callback returning a finite multiplicative modifier.
+---@field load_skills? string[] Enables numeric evaluation during save reconstruction. Use an empty array for stats only. Before world_ready the callback uses detached stats and skills and world services are unavailable.
+---@field load_spell_levels? string[] Enables numeric evaluation during save reconstruction with detached stats and the requested spell levels.
+
 ---@class EnchantmentDefinition
 ---@field active_when any
 ---@field bodypart_change any
@@ -5248,7 +6534,7 @@ function ComputerAccessContext:set_value(key, value) end
 ---@field mutation any
 ---@field post_armor_damage any
 ---@field skill any
----@field value any
+---@field value fun(self:EnchantmentDefinition, value:string, options:CcbEnchantmentValueModifierOptions):EnchantmentDefinition
 ---@field vision fun(self:EnchantmentDefinition, options:CcbEnchantmentVisionOptions):EnchantmentDefinition
 local EnchantmentDefinition = {}
 ---@class EventStatisticDefinition
@@ -5271,19 +6557,41 @@ local EventTransformationDefinition = {}
 ---@field id any
 ---@field returns any
 local MathFunctionDefinition = {}
+---@class MissionPhasePayload
+---@field mission MissionToken Exact live mission instance.
+---@field mission_type GameId GameId<mission_type>.
+---@field phase 'start'|'success'|'failure'
+---@field character GameHandle Exact Character supplied by the native mission phase.
+---@field giver? GameHandle NPC that issued this mission, when present at this phase.
+
 ---@class MissionDefinition
 ---@field complete_when any
 ---@field deadline any
 ---@field dialogue any
 ---@field dynamic_deadline any
----@field fail_with any
----@field finish_with any
 ---@field id any
 ---@field origin any
 ---@field place_when any
----@field reward any
----@field start_with any
 local MissionDefinition = {}
+
+---Declare reward metadata for the mission UI and queries. The completion handler grants the item.
+---@param value number Quantity, or the default quantity when the variable is absent.
+---@param item string Native reward item id.
+---@param quantity_variable? string Exact world variable key used as the reward count.
+---@return MissionDefinition self
+function MissionDefinition:reward(value, item, quantity_variable) end
+
+---@param handler_id string Registered handler receiving MissionPhasePayload when the mission starts.
+---@return MissionDefinition self
+function MissionDefinition:start_with(handler_id) end
+
+---@param handler_id string Registered handler receiving MissionPhasePayload when the mission succeeds.
+---@return MissionDefinition self
+function MissionDefinition:finish_with(handler_id) end
+
+---@param handler_id string Registered handler receiving MissionPhasePayload when the mission fails.
+---@return MissionDefinition self
+function MissionDefinition:fail_with(handler_id) end
 ---@class MutationDefinition
 ---@field name fun(self:MutationDefinition, text:string|LocalizedText):MutationDefinition
 ---@field description fun(self:MutationDefinition, text:string|LocalizedText):MutationDefinition
@@ -5359,6 +6667,7 @@ local RelicProcgenDefinition = {}
 ---@field ignore_species any
 ---@field learn_spell any
 ---@field lua_effect any
+---@field lua_impact fun(self:SpellDefinition, handler:string):SpellDefinition Run the handler for each tile accepted by the native spell area. The payload includes the live caster, the bubble position and an optional target_creature.
 ---@field stat any
 ---@field stat_range any
 ---@field target any
@@ -5366,12 +6675,20 @@ local RelicProcgenDefinition = {}
 ---@field target_species any
 ---@field target_when fun(self:SpellDefinition, handler:string, failure_message:string|LocalizedText):SpellDefinition
 local SpellDefinition = {}
+---@class TerrainTransformRuleOptions
+---@field inputs? string[] Native input ids for the selected rule kind.
+---@field flags? string[] Input terrain/furniture/trap flags; unavailable for field rules.
+---@field results CcbLuaValue[] Dense native weighted results, such as { { "f_null", 1 } }.
+---@field optional_ids? string[] Input or result IDs allowed to be unresolved at load. The transform uses normal native ID resolution when applied.
+---@field message? string|LocalizedText Plain strings remain literal; content.text is translated when the transform runs. Plural messages are rejected.
+---@field message_good? boolean Defaults to true.
+
 ---@class TerrainTransformDefinition
----@field field any
----@field furniture any
+---@field field fun(self:TerrainTransformDefinition, rule:TerrainTransformRuleOptions):TerrainTransformDefinition
+---@field furniture fun(self:TerrainTransformDefinition, rule:TerrainTransformRuleOptions):TerrainTransformDefinition
 ---@field id any
----@field terrain any
----@field trap any
+---@field terrain fun(self:TerrainTransformDefinition, rule:TerrainTransformRuleOptions):TerrainTransformDefinition
+---@field trap fun(self:TerrainTransformDefinition, rule:TerrainTransformRuleOptions):TerrainTransformDefinition
 local TerrainTransformDefinition = {}
 ---@class VehiclePlacementDefinition
 ---@field id any
@@ -5382,9 +6699,23 @@ local VehiclePlacementDefinition = {}
 ---@field id any
 ---@field vehicle any
 local VehicleSpawnDefinition = {}
+---@class WidgetClauseDefinitionOptions
+---@field id? string Clause id passed to the condition handler.
+---@field text? string|LocalizedText Text displayed when this clause is selected.
+---@field symbol? string
+---@field sym? string Alias of symbol.
+---@field color? string Native color id.
+---@field value? integer Native threshold.
+---@field condition? string Named handler receiving avatar, widget, clause, and bodypart. Returns a boolean.
+---@field condition_handler? string Alias of condition.
+---@field parse_tags? boolean
+---@field widgets? string[] Child widget ids.
+
 ---@class WidgetDefinitionOptions
 ---@field id string Stable widget id.
 ---@field label? string|LocalizedText Player-facing label; plural text is rejected.
+---@field clauses? WidgetClauseDefinitionOptions[]
+---@field default_clause? WidgetClauseDefinitionOptions
 ---@field description? string Native widget description.
 ---@field [string] any Other accepted native widget options.
 
@@ -5392,12 +6723,12 @@ local VehicleSpawnDefinition = {}
 ---@field bodypart any
 ---@field break_at any
 ---@field child any
----@field clause any
+---@field clause fun(self:WidgetDefinition, options:WidgetClauseDefinitionOptions):WidgetDefinition
 ---@field color any
 ---@field custom_value any
----@field default_clause any
+---@field default_clause fun(self:WidgetDefinition, options:WidgetClauseDefinitionOptions):WidgetDefinition
 ---@field flag any
----@field id any
+---@field id string
 local WidgetDefinition = {}
 ---@class BionicDefinitionOptions
 ---@field id string
@@ -5407,18 +6738,208 @@ local WidgetDefinition = {}
 ---@field activation_spell? CcbFakeSpellOptions
 ---@field [string] any
 
+end
+
+---@class CcbPlatformContent
+---@field widget_conditions StaticWidgetConditions Only available while loading ordered data.
+---@field dialogue_predicates StaticDialoguePredicates Only available while loading ordered data.
+---@field dialogue_actions StaticDialogueActions Only available while loading ordered data.
+local CcbPlatformContent = {}
+
 ---@param options BionicDefinitionOptions
 ---@return BionicDefinition
 function CcbPlatformContent.Bionic(options) end
 
+---@class CcbEnchantmentEnvironmentInputs
+---@field furniture? boolean Request the actor's local furniture ID.
+---@field faction_camp? boolean Test for a native camp at the actor's overmap XY position, including legacy camp terrain.
+---@field moon_phase? boolean Request the native lunar phase.
+---@field turns_since_midnight? boolean Request elapsed native turns since midnight.
+---@field temperature_fahrenheit? boolean Request weather temperature converted through the native Kelvin-to-Fahrenheit path.
+---@field season? boolean Request the current season ID.
+---@field weather? boolean Request the current weather type ID.
+---@field dimension? boolean Request the current world dimension ID.
+---@field position_z? boolean Request the actor's world z level.
+---@field daylight? boolean Request whether the current game time is outside night hours.
+---@field outside? boolean Request whether the actor is outdoors.
+---@field terrain? boolean Request the actor's local terrain ID.
+---@field terrain_flags? string[] Flags to test on the actor's local terrain only.
+---@field fields? string[] Field IDs to test on the actor's tile.
+---@field divable? boolean Request whether the actor's tile has swimmable deep water.
+---@field overmap_terrain? boolean Request the actor's overmap terrain ID without direction or connections.
+---@field nearby_overmap_terrain? table<string, integer> Overmap terrain IDs without direction or connections, mapped to a nonnegative radius in overmap tiles.
+---@field temperature_kelvin? boolean Request current global weather temperature, in kelvin.
+
+---@class CcbEnchantmentEnvironmentSnapshot
+---@field furniture? string
+---@field faction_camp? boolean Queried lazily at the actor's captured overmap position.
+---@field moon_phase? integer Native lunar phase from 0 (new moon) through 7 (waning crescent).
+---@field turns_since_midnight? integer
+---@field temperature_fahrenheit? number
+---@field season? "spring"|"summer"|"autumn"|"winter"
+---@field weather? string
+---@field dimension? string
+---@field position_z? integer
+---@field daylight? boolean
+---@field outside? boolean
+---@field terrain? string
+---@field terrain_flags? table<string, boolean>
+---@field fields? table<string, boolean>
+---@field divable? boolean
+---@field overmap_terrain? string Read from the actor's captured overmap position on access.
+---@field nearby_overmap_terrain? table<string, boolean> Each requested search runs on access, including the actor's tile.
+---@field temperature_kelvin? number
+
+---@class CcbEnchantmentMonsterCountQuery
+---@field radius? integer Maximum distance from the actor in map tiles. Defaults to 1000.
+---@field attitude? "hostile"|"friendly"|"both" Defaults to native non-friendly monsters.
+---@field species? string[] Restrict the count to monsters in any listed species.
+---@field types? string[] Restrict the count to any listed monster type ID; intersects the species selection.
+
+---@class CcbEnchantmentCharacterCountQuery
+---@field radius? integer Native signed maximum distance from a character speaker in map tiles; defaults to 1000.
+---@field attitude? "any"|"allies"|"not_allies"|"hostile" Defaults to any. The speaker is excluded by character ID.
+---@field allow_hallucinations? boolean Defaults to false. A non-character speaker only applies this filter.
+
+---@class CcbEnchantmentCalorieQuery
+---@field day? integer Nonnegative days ago; defaults to zero (today).
+---@field kind? "total"|"spent"|"gained"|"ingested" Defaults to total.
+
+---@class CcbEnchantmentCharacterInputs
+---@field character_strings? string[] String variables saved on the speaker, using keys without a scope prefix.
+---@field mana? boolean Request current native mana.
+---@field active_traits? string[] Traits whose powered mutation state is requested; false on non-character speakers.
+---@field wielded_damage? string[] Damage type IDs whose native wielded-item melee damage is requested; zero without a weapon.
+---@field body_part_armor? table<string, string[]> Body part IDs mapped to damage types whose native worn armor resistance is requested.
+---@field attack_speed? boolean Request the native attack cost for the character's currently used weapon.
+---@field global_variable_defaults? table<string, number> Finite fallbacks for absent world variables. Present values, including zero, retain their value.
+---@field calorie_history? table<string, CcbEnchantmentCalorieQuery> Native calorie diary reads keyed by name. Non-avatar speakers return zero.
+---@field species? string[] Native species membership to query on the speaker.
+---@field wielded_skills? string[] Skills tested against the speaker's wielded weapon.
+---@field wielded_categories? string[] Weapon categories tested against the speaker's wielded weapon.
+---@field wielded_ammunition? string[] Ammunition types tested against the speaker's wielded weapon.
+---@field encumbrance? string[] Body part IDs whose native encumbrance is requested.
+---@field identity? boolean Request whether the speaker is an avatar, NPC, character or monster.
+---@field stat_bonuses? boolean Request native strength, dexterity, intelligence and perception bonuses.
+---@field artifact_resonance? boolean Request the speaker's native artifact resonance.
+---@field body_part_effect_intensities? table<string, string[]> Body parts mapped to effects whose intensity is requested.
+---@field nearby_characters? table<string, CcbEnchantmentCharacterCountQuery> Counts keyed by name.
+---@field hit_points? string[] Body part IDs, or ALL, ALL_MAJOR and ALL_MINOR for native current-HP totals.
+---@field max_hit_points? string[] Body part IDs whose maximum HP is requested.
+---@field known_proficiencies? string[] Proficiencies whose learned state is requested.
+---@field calorie_reserves? boolean Request a character's stored and healthy calories. Unsupported speakers raise an error on access.
+---@field base_stats? boolean Request native maximum strength, dexterity, intelligence and perception.
+---@field climate_heat? boolean Request native warmth compensation used by thermal speed calculations.
+---@field category_counts? string[] Mutation categories whose currently held traits are counted with native ALL semantics.
+---@field skills? string[] Current native skill levels requested for any enchantment callback.
+---@field physiology? boolean Request hunger, thirst, sleepiness, focus, perceived pain and body size.
+---@field fine_detail_vision? boolean Request the native integer fine-detail vision modifier.
+---@field stats? boolean Request the speaker's current strength, dexterity, intelligence and perception.
+---@field vitamins? string[] Stored vitamin levels on a character, or effective vitamin amounts on a food item.
+---@field effects? string[] Whole-body effect IDs queried on the condition's speaker.
+---@field traits? string[] Trait IDs queried on the condition's speaker.
+---@field worn_items? string[] Worn item type IDs queried on the condition's speaker.
+---@field worn_flags? string[] Flags queried on the condition's worn items.
+---@field wielded_flags? string[] Flags queried on the speaker's wielded item.
+---@field effect_intensities? string[] Whole-body effects whose intensity is requested.
+---@field character_variables? string[] Numeric variables saved on the speaker, using keys without a scope prefix.
+---@field global_variables? string[] Numeric variables saved in the world.
+---@field character_flags? string[] Character flags queried on the speaker.
+---@field proficiency_percentages? string[] Proficiency IDs whose practice percentage is requested.
+---@field spell_levels? string[] Spell IDs whose current effective level is requested.
+---@field spell_school_levels? string[] School IDs whose highest effective spell level is requested.
+---@field spell_school_level_sums? string[] School IDs whose nonnegative effective spell levels are summed.
+---@field move_mode? boolean Request the speaker's movement mode ID.
+---@field armed? boolean Request whether the speaker has a weapon.
+---@field pain? boolean Request raw pain before painkiller reduction.
+---@field morale? boolean Request current morale.
+---@field max_mana? boolean Request current maximum mana.
+---@field radiation? boolean Request current radiation.
+---@field kill_xp? boolean Request current experience from kills.
+---@field environment? CcbEnchantmentEnvironmentInputs
+---@field body_part_effects? table<string, string[]> Body part IDs mapped to the effect IDs to test on each part.
+---@field spell_school_counts? string[] School IDs whose number of known spells is requested.
+---@field nearby_monsters? table<string, CcbEnchantmentMonsterCountQuery> Counts keyed by name.
+
+---@class CcbEnchantmentCharacterSnapshot
+---@field character_strings? table<string, string> Missing keys read as empty strings. Legacy conversions and type errors surface on access.
+---@field mana? integer
+---@field active_traits? table<string, boolean>
+---@field wielded_damage? table<string, integer>
+---@field body_part_armor? table<string, table<string, number>>
+---@field attack_speed? integer Native move points.
+---@field calorie_history? table<string, integer>
+---@field species? table<string, boolean>
+---@field wielded_skills? table<string, boolean>
+---@field wielded_categories? table<string, boolean>
+---@field wielded_ammunition? table<string, boolean>
+---@field encumbrance? table<string, integer>
+---@field identity? { avatar: boolean, npc: boolean, character: boolean, monster: boolean }
+---@field stat_bonuses? { strength: integer, dexterity: integer, intelligence: integer, perception: integer }
+---@field artifact_resonance? integer
+---@field body_part_effect_intensities? table<string, table<string, integer>> Missing effects have intensity -1.
+---@field nearby_characters? table<string, integer>
+---@field hit_points? table<string, integer>
+---@field max_hit_points? table<string, integer>
+---@field known_proficiencies? table<string, boolean>
+---@field calorie_reserves? { stored: integer, healthy: integer } Values in kcal, before percentage conversion.
+---@field base_stats? { strength: integer, dexterity: integer, intelligence: integer, perception: integer }
+---@field climate_heat? integer
+---@field category_counts? table<string, integer>
+---@field skills? table<string, integer>
+---@field physiology? CcbEnchantmentPhysiologySnapshot
+---@field fine_detail_vision? integer
+---@field stats? { strength: integer, dexterity: integer, intelligence: integer, perception: integer }
+---@field vitamins? table<string, integer> Requested vitamin amounts. Reading an unsupported speaker raises an error.
+---@field effects table<string, boolean>
+---@field traits table<string, boolean>
+---@field worn_items table<string, boolean>
+---@field worn_flags table<string, boolean>
+---@field wielded_flags table<string, boolean>
+---@field effect_intensities table<string, integer> Missing effects have intensity -1.
+---@field character_variables table<string, number> Requested missing keys read as zero. Type errors surface on access.
+---@field global_variables table<string, number> Requested missing keys read as zero. Type errors surface on access.
+---@field character_flags table<string, boolean>
+---@field proficiency_percentages table<string, number> Practice percentages are on the 0–100 scale.
+---@field spell_levels table<string, integer> Unknown spells have level -1.
+---@field spell_school_levels table<string, integer> Level -1 when the speaker lacks the school trait or knows no spells in it.
+---@field spell_school_level_sums table<string, integer> Schools with no known spells have sum 0.
+---@field move_mode? string
+---@field armed? boolean
+---@field pain? integer
+---@field morale? integer
+---@field max_mana? integer
+---@field radiation? integer
+---@field kill_xp? integer
+---@field environment? CcbEnchantmentEnvironmentSnapshot
+---@field body_part_effects? table<string, table<string, boolean>>
+---@field spell_school_counts table<string, integer>
+---@field nearby_monsters? table<string, integer>
+
+---@class CcbEnchantmentPhysiologySnapshot
+---@field hunger integer
+---@field thirst integer
+---@field sleepiness integer
+---@field focus integer
+---@field perceived_pain integer Pain after painkiller reduction.
+---@field body_size integer Native creature size value.
+
+---@class CcbEnchantmentCharacterContext
+---@field character_inputs? CcbEnchantmentCharacterSnapshot Detached inputs requested by the definition.
+---@field speaker? GameHandle Available only after world_ready.
+
 ---@class EnchantmentDefinitionOptions
+---@field item_instance? boolean Store constant modifiers in each relic item instance. Numeric and distance handlers are rejected; activation and vision predicates stay linked across saves.
 ---@field id string
 ---@field name? string|LocalizedText
 ---@field description? string|LocalizedText
+---@field load_character_inputs? CcbEnchantmentCharacterInputs Detached inputs available to activation, modifier and vision callbacks during save reconstruction.
+---@field native_modifier_order? boolean Invoke modifier handlers in the engine’s normal stat and damage slot order.
 ---@field [string] any
 
 ---@class CcbEnchantmentVisionDescription
 ---@field text string|LocalizedText
+---@field target_inputs? CcbEnchantmentVisionTargetInputs Optional inputs specific to this description.
 ---@field [string] any
 
 ---@class CcbFakeSpellOptions
@@ -5428,13 +6949,57 @@ function CcbPlatformContent.Bionic(options) end
 ---@field npc_trigger_message? string|LocalizedText
 ---@field [string] any
 
+---@class CcbEnchantmentVisionTargetInputs
+---@field divable? boolean Test whether the target's tile has swimmable deep water, using native map semantics.
+---@field body_part_effects? table<string, string[]> Body part IDs mapped to effect IDs to test on the target.
+---@field species? string[]
+---@field flags? string[] Target creature or character flags to test.
+---@field traits? string[]
+---@field effects? string[] Whole-body effects to test.
+---@field line_of_sight? boolean Request map line of sight from the observer, independent of light.
+---@field warm? boolean Request whether the target radiates heat.
+---@field size? boolean Request native size from 1 (tiny) to 5 (huge).
+---@field npc? boolean Request whether the target is an NPC.
+---@field character? boolean Request whether the target is a character.
+---@field hostile? boolean Request whether the target considers the player an enemy.
+---@field anger? boolean Request target anger.
+---@field spell_count? boolean Request the target's count of known spells.
+
+---@class CcbEnchantmentVisionTargetSnapshot
+---@field divable? boolean
+---@field body_part_effects? table<string, table<string, boolean>>
+---@field species? table<string, boolean>
+---@field flags? table<string, boolean>
+---@field traits? table<string, boolean>
+---@field effects? table<string, boolean>
+---@field line_of_sight? boolean
+---@field warm? boolean
+---@field size? integer
+---@field npc? boolean
+---@field character? boolean
+---@field hostile? boolean
+---@field anger? integer
+---@field spell_count? integer
+
+---@class CcbEnchantmentVisionContext: CcbEnchantmentCharacterContext
+---@field target_inputs? CcbEnchantmentVisionTargetSnapshot Requested facts for the detection and description handlers.
+---@field interlocutor? GameHandle Available only after world_ready.
+
 ---@class CcbEnchantmentVisionOptions
+---@field distance? number Detection range in map tiles.
+---@field distance_handler? string Registered handler whose numeric result sets the range.
+---@field condition_handler? string Registered handler deciding whether the vision detects the target.
+---@field target_inputs? CcbEnchantmentVisionTargetInputs Inputs for the condition and description handlers.
 ---@field descriptions? CcbEnchantmentVisionDescription[]
 ---@field [string] any
 
 ---@param options EnchantmentDefinitionOptions
 ---@return EnchantmentDefinition
 function CcbPlatformContent.Enchantment(options) end
+
+---Add or replace an enchantment in active Mod load order.
+---@param definition EnchantmentDefinition
+function CcbPlatformContent.upsert_enchantment(definition) end
 ---@param options CcbLuaValue
 ---@return any
 function CcbPlatformContent.EventStatistic(options) end
@@ -5461,7 +7026,14 @@ function CcbPlatformContent.MathFunction(options) end
 ---@return MissionDefinition
 function CcbPlatformContent.Mission(options) end
 
+---@class MutationActivationPayload
+---@field character GameHandle Exact Character performing the mutation action.
+---@field mutation GameId Native mutation ID.
+
 ---@class MutationDefinitionOptions
+---@field on_activate? string Registered handler called after native activation costs with a MutationActivationPayload. Requires active=true.
+---@field on_deactivate? string Registered handler called after native deactivation and enchantment updates with a MutationActivationPayload, including repeated native deactivation. Requires active=true.
+---@field activation_stays_on? boolean Keep the mutation powered after on_activate. Defaults to false.
 ---@field id string
 ---@field name string|LocalizedText
 ---@field description string|LocalizedText
@@ -5528,6 +7100,17 @@ function CcbPlatformContent.PostProcessGenerator(options) end
 ---@param options ProfessionDefinitionOptions
 ---@return ProfessionDefinition
 function CcbPlatformContent.Profession(options) end
+
+---@class ProfessionPatchOptions
+---@field name_male? string|LocalizedText
+---@field name_female? string|LocalizedText
+---@field remove_flags? string[]
+
+---Update the requested fields of the existing profession.
+---@param id string
+---@param options ProfessionPatchOptions
+function CcbPlatformContent.patch_profession(id, options) end
+
 ---@param options CcbLuaValue
 ---@return any
 function CcbPlatformContent.ProfessionItemBonus(options) end
@@ -5541,7 +7124,8 @@ function CcbPlatformContent.RelicProcgen(options) end
 ---@field id string
 ---@field name string|LocalizedText
 ---@field description string|LocalizedText
----@field message? string|LocalizedText
+---@field skill? string Native casting skill. Defaults to spellcraft, which is accepted in worlds without that skill.
+---@field message? string|LocalizedText Casting message. An explicit empty string suppresses it.
 ---@field sound_description? string|LocalizedText
 ---@field caster_condition_fail_message? string|LocalizedText
 ---@field target_condition_fail_message? string|LocalizedText
@@ -5562,6 +7146,12 @@ function CcbPlatformContent.VehicleSpawn(options) end
 ---@param options WidgetDefinitionOptions
 ---@return WidgetDefinition
 function CcbPlatformContent.Widget(options) end
+
+---Append widgets to a sidebar at the owning Mod's load position.
+---@param id string
+---@param children string[]
+function CcbPlatformContent.extend_sidebar(id, children) end
+
 ---@param id string
 ---@return any
 function CcbPlatformContent.edit_bionic(id) end
@@ -5613,6 +7203,9 @@ function CcbPlatformContent.edit_vehicle_spawn(id) end
 ---@param id string
 ---@return any
 function CcbPlatformContent.edit_widget(id) end
+---@class CcbPlatformEnvironmentQueries
+local CcbPlatformEnvironmentQueries = {}
+
 ---@param dimension string
 ---@return any
 function CcbPlatformEnvironmentQueries.clear_saved_dimension(dimension) end
@@ -5628,6 +7221,7 @@ function CcbPlatformEnvironmentQueries.clear_saved_dimension(dimension) end
 ---@field hidden boolean
 ---@field prerequisite_satisfied boolean
 
+do
 ---@class CcbPlatformGameplayOptionsApi
 local CcbPlatformGameplayOptionsApi = {}
 ---@param id string Existing or unknown bounded native option name.
@@ -5636,6 +7230,9 @@ function CcbPlatformGameplayOptionsApi.get(id) end
 ---@param id string Raw native option name passed through without validation.
 ---@return string Native string slot; unknown names and non-string types retain native diagnostics.
 function CcbPlatformGameplayOptionsApi.get_string(id) end
+---@param id string Raw native option name.
+---@return number Native numeric value, including integer and boolean conversions. Unknown or incompatible options use native diagnostics and defaults.
+function CcbPlatformGameplayOptionsApi.get_number(id) end
 ---@param id string
 ---@return boolean
 function CcbPlatformGameplayOptionsApi.has(id) end
@@ -5649,8 +7246,8 @@ function CcbPlatformLoreApi.known_snippets() end
 ---@param id string
 ---@return any
 function CcbPlatformLoreApi.knows_snippet(id) end
----@param id string
----@return any
+---@param id string Existing identified snippet ID or the native "null" sentinel.
+---@return boolean True if the avatar had not recorded the ID.
 function CcbPlatformLoreApi.remember_snippet(id) end
 ---@class CcbPlatformNativeEventsApi
 local CcbPlatformNativeEventsApi = {}
@@ -5703,9 +7300,9 @@ function CcbPlatformSoundApi.play_from_outdoors(id, variant, volume) end
 ---@param id string Native sound-effect id, 1..128 bytes.
 ---@param variant string Native variant id, 1..128 bytes.
 ---@param volume? integer Playback volume, 0..128; omission uses 80.
----The audio-only random direction uses this Platform runtime's RNG and does not preserve the native RNG sequence.
+---@param native_direction? boolean Draw the playback direction from the shared native RNG when true. Defaults to the Mod's RNG.
 ---@return boolean Whether playback passed the player's hearing gate; this does not confirm backend audio output.
-function CcbPlatformSoundApi.play_if_audible(id, variant, volume) end
+function CcbPlatformSoundApi.play_if_audible(id, variant, volume, native_direction) end
 ---@param position TripointCoord Loaded absolute map-square position.
 ---@param volume integer Native gameplay sound volume, 0..1000.
 ---@param category CcbPlatformSoundCategory Native gameplay sound category.
@@ -5733,6 +7330,21 @@ function CcbPlatformSnippetsApi.has_category(category) end
 ---@param category string
 ---@return any
 function CcbPlatformSnippetsApi.random(category) end
+---Select and recursively expand a category with the game's shared native RNG.
+---Available only in live runtime callbacks. Dialogue tags are left for text.expand_for.
+---@param category string Native category id, without extra byte limits.
+---@return string|nil Localized expanded text; nil for a missing or empty category.
+function CcbPlatformSnippetsApi.native_random(category) end
+
+---Select an identified snippet using the shared native RNG during a live runtime callback.
+---@param category string Native snippet category.
+---@return string Identified snippet ID, or the native "null" sentinel when none can be selected.
+function CcbPlatformSnippetsApi.native_random_id(category) end
+
+---Recursively expand native snippet tags with the shared native RNG during a live runtime callback.
+---@param text string Input text. Dialogue tags are left for the appropriate context to expand.
+---@return string
+function CcbPlatformSnippetsApi.native_expand(text) end
 ---@param category string
 ---@return any
 function CcbPlatformSnippetsApi.random_named(category) end
@@ -5750,11 +7362,16 @@ function CcbPlatformTextApi.expand_for(text, speaker_handle, interlocutor_handle
 local CcbPlatformTilesetApi = {}
 ---@return any
 function CcbPlatformTilesetApi.limits() end
+---Tiles and subtiles in `descriptor` accept optional `subtile_scale? boolean` alongside `rotates`, `multitile`, `animated`, `height_3d`, `fg`, `bg`, `additional_tiles`.
 ---@param descriptor table
 ---@return any
 function CcbPlatformTilesetApi.register(descriptor) end
----@class CcbPlatformContent
-local CcbPlatformContent = {}
+
+---Check a selected Mod by its stable ID, including data-only Mods. Available during entry loading.
+---A script reload uses the same selection as the loaded world.
+---@param mod_id string
+---@return boolean
+function CcbPlatformContent.is_mod_active(mod_id) end
 
 ---Mark static content text for deferred translation, including after language changes.
 ---@param text string Nonempty source text without NUL.
@@ -5769,9 +7386,3253 @@ function CcbPlatformContent.text(text, context) end
 ---@return LocalizedText
 function CcbPlatformContent.plural_text(singular, plural, context) end
 
+---Create a native translation value whose source forms are omitted from catalog extraction.
+---@param singular string
+---@param plural? string
+---@param context? string
+---@return LocalizedText
+function CcbPlatformContent.text_without_extraction(singular, plural, context) end
+
+---@class ExternalOptionDefinitionOptions
+---@field id string
+---@field kind "bool"|"int"|"float"|"string"|"string_input"
+---@field value boolean|number|string
+
+---Set the initial value and native type of an external option during ordered data loading.
+---@param options ExternalOptionDefinitionOptions
+function CcbPlatformContent.define_external_option(options) end
+
+---@class NativeCharacterModifierOptions
+---@field id string
+---@field description string|LocalizedText
+---@field operation 'add'|'multiply'|'none'
+---@field builtin? string Native calculation to use in place of limb scores.
+---@field scores? string|(string|{id:string,weight:number})[] Limb scores evaluated by the native modifier.
+---@field combine? 'add'|'multiply' How to combine limb scores. Defaults to multiply.
+---@field limb_type? string
+---@field override_encumbrance? boolean
+---@field override_wounds? boolean
+---@field min? number|'max_move_cost'
+---@field max? number|'max_move_cost'
+---@field numerator? number
+---@field denominator? number
+---@field subtract? number
+
+---@param options NativeCharacterModifierOptions
+function CcbPlatformContent.define_character_modifier(options) end
+
+---@class OrderedAmmunitionTypeOptions
+---@field id string
+---@field name? string|LocalizedText
+---@field default_item string
+
+---@param options OrderedAmmunitionTypeOptions
+function CcbPlatformContent.define_ammunition_type(options) end
+
+---@class OrderedVehiclePartLocationOptions
+---@field id string
+---@field name string|LocalizedText
+---@field description? string|LocalizedText
+---@field z_order? integer
+---@field list_order? integer
+
+---@param options OrderedVehiclePartLocationOptions
+function CcbPlatformContent.define_vehicle_part_location(options) end
+
+---@class OrderedMapExtraGenerator
+---@field method "null"|"mapgen"|"update_mapgen"|"map_extra_function"
+---@field id string
+
+---@class OrderedMapExtraOptions
+---@field id string
+---@field copy_from? string
+---@field name? string|LocalizedText
+---@field description? string|LocalizedText
+---@field generator? OrderedMapExtraGenerator
+---@field symbol? string
+---@field color? string
+---@field visibility? string
+---@field z_levels? [integer, integer]
+---@field flags? string[]
+---@field add_flags? string[]
+
+---@param options OrderedMapExtraOptions
+function CcbPlatformContent.define_map_extra(options) end
+
+---@alias RegionWeightedId string|{id:string,weight:integer}
+---@alias ForestBiomeWeight RegionWeightedId
+
+---@class OrderedRegionSettingsRiver
+---@field id string
+---@field copy_from? string Parent id; a matching id overrides the previous definition.
+---@field river_scale? integer
+---@field river_frequency? number
+---@field river_branch_chance? number
+---@field river_branch_remerge_chance? number
+---@field river_branch_scale_decrease? number
+
+---@param options OrderedRegionSettingsRiver
+function CcbPlatformContent.define_region_settings_river(options) end
+
+---@class OrderedRegionSettingsLake
+---@field id string
+---@field copy_from? string Parent id; a matching id overrides the previous definition.
+---@field noise_threshold_lake? number
+---@field lake_size_min? integer
+---@field lake_depth? integer
+---@field shore_terrains? string[]
+---@field shore_aliases? {terrain:string,match:string,alias:string}[]
+
+---@param options OrderedRegionSettingsLake
+function CcbPlatformContent.define_region_settings_lake(options) end
+
+---@class OrderedRegionSettingsOcean
+---@field id string
+---@field copy_from? string Parent id; a matching id overrides the previous definition.
+---@field noise_threshold_ocean? number
+---@field ocean_size_min? integer
+---@field ocean_depth? integer
+---@field sandy_beach_width? integer
+---@field ocean_start_north? integer|false Pass false to clear the inherited boundary.
+---@field ocean_start_east? integer|false Pass false to clear the inherited boundary.
+---@field ocean_start_west? integer|false Pass false to clear the inherited boundary.
+---@field ocean_start_south? integer|false Pass false to clear the inherited boundary.
+
+---@param options OrderedRegionSettingsOcean
+function CcbPlatformContent.define_region_settings_ocean(options) end
+
+---@class OrderedRegionSettingsRavine
+---@field id string
+---@field copy_from? string Parent id; a matching id overrides the previous definition.
+---@field num_ravines? integer
+---@field ravine_width? integer
+---@field ravine_range? integer
+---@field ravine_depth? integer
+---@field bottom_terrain? string
+
+---@param options OrderedRegionSettingsRavine
+function CcbPlatformContent.define_region_settings_ravine(options) end
+
+---@class OrderedRegionSettingsForest
+---@field id string
+---@field copy_from? string Parent id; a matching id overrides the previous definition.
+---@field noise_threshold_forest? number
+---@field noise_threshold_forest_thick? number
+---@field noise_threshold_swamp_adjacent_water? number
+---@field noise_threshold_swamp_isolated? number
+---@field forest_threshold_limit? number
+---@field river_floodplain_buffer_distance_min? integer
+---@field river_floodplain_buffer_distance_max? integer
+---@field forest_threshold_increase? [number,number,number,number] North, east, south and west.
+
+---@param options OrderedRegionSettingsForest
+function CcbPlatformContent.define_region_settings_forest(options) end
+
+---@class OrderedRegionSettingsForestTrail
+---@field id string
+---@field copy_from? string Parent id; a matching id overrides the previous definition.
+---@field chance? integer
+---@field border_point_chance? integer
+---@field minimum_forest_size? integer
+---@field random_point_min? integer
+---@field random_point_max? integer
+---@field random_point_size_scalar? integer
+---@field trailhead_chance? integer
+---@field trailhead_road_distance? integer
+---@field trailheads? RegionWeightedId[]
+
+---@param options OrderedRegionSettingsForestTrail
+function CcbPlatformContent.define_region_settings_forest_trail(options) end
+
+---@class OrderedRegionSettingsForestMapgen
+---@field id string
+---@field copy_from? string Parent id; a matching id overrides the previous definition.
+---@field biomes? string[]
+---@field add_biomes? string[]
+
+---@param options OrderedRegionSettingsForestMapgen
+function CcbPlatformContent.define_region_settings_forest_mapgen(options) end
+
+---@class OrderedRegionSettingsTerrainFurniture
+---@field id string
+---@field copy_from? string Parent id; a matching id overrides the previous definition.
+---@field replacements? string[]
+
+---@param options OrderedRegionSettingsTerrainFurniture
+function CcbPlatformContent.define_region_settings_terrain_furniture(options) end
+
+---@class OrderedRegionTerrainFurniture
+---@field id string
+---@field copy_from? string Parent id; a matching id overrides the previous definition.
+---@field terrain? string
+---@field furniture? string
+---@field terrain_choices? RegionWeightedId[]
+---@field furniture_choices? RegionWeightedId[]
+---@field add_terrain_choices? RegionWeightedId[]
+---@field add_furniture_choices? RegionWeightedId[]
+
+---@param options OrderedRegionTerrainFurniture
+function CcbPlatformContent.define_region_terrain_furniture(options) end
+
+---@class OrderedRegionSettingsMapExtras
+---@field id string
+---@field copy_from? string Parent id; a matching id overrides the previous definition.
+---@field extras? string[]
+---@field add_extras? string[]
+---@field remove_extras? string[]
+
+---@param options OrderedRegionSettingsMapExtras
+function CcbPlatformContent.define_region_settings_map_extras(options) end
+
+
+---@class OrderedMagicType
+---@field id? string Set id or abstract.
+---@field abstract? string
+---@field copy_from? string Parent magic type or abstract id.
+---@field get_level_formula? string Native one-argument experience-to-level formula, paired with exp_for_level_formula.
+---@field exp_for_level_formula? string Native one-argument level-to-experience formula.
+---@field casting_xp_formula? string Native zero-argument casting experience formula.
+---@field failure_chance_formula? string Native zero-argument casting failure formula.
+---@field energy_source? string|StaticSpellEnergy
+---@field cannot_cast_flags? string|string[] Native blocking Character flags, added to inherited flags.
+---@field cannot_cast_message? string|LocalizedText
+---@field max_book_level? integer
+---@field failure_cost_fraction? number Fraction of the casting cost paid on failure. Defaults to 0.
+---@field failure_experience_fraction? number Fraction of casting experience gained on failure. Defaults to 0.2.
+---@field on_failure? string Handler for a new magic type. Children inherit it with its defining Mod.
+
+---@param options OrderedMagicType
+function CcbPlatformContent.define_magic_type(options) end
+
+---@class StaticForestBiomeComponent
+---@field id string
+---@field copy_from? string Parent component; an existing id may override itself.
+---@field chance? integer Native one-in placement chance.
+---@field sequence? integer Native component sequence value.
+---@field types? ForestBiomeWeight[] Terrain and furniture choices in native weighted-list order.
+
+---@param options StaticForestBiomeComponent
+function CcbPlatformContent.define_forest_biome_component(options) end
+
+---@class StaticForestBiomeMapgen
+---@field id string
+---@field copy_from? string Parent biome, including a previous definition of this id.
+---@field terrains? string[] Replace the overmap terrain set.
+---@field extend_terrains? string[] Extend the inherited set using native factory order.
+---@field components? string[]
+---@field sparseness_adjacency_factor? integer
+---@field item_group? string
+---@field item_group_chance? integer
+---@field item_spawn_iterations? integer
+---@field groundcover? ForestBiomeWeight[] Weighted terrain IDs.
+---@field terrain_furniture? table<string,{chance:integer,furniture:ForestBiomeWeight[]}> Furniture choices by terrain ID.
+
+---@param options StaticForestBiomeMapgen
+function CcbPlatformContent.define_forest_biome_mapgen(options) end
+
+---@class WeightedMapExtra
+---@field extra string
+---@field weight integer
+
+---@class OrderedMapExtraCollectionOptions
+---@field id string
+---@field copy_from? string
+---@field chance? integer
+---@field extras? WeightedMapExtra[]
+---@field add_extras? WeightedMapExtra[]
+
+---@param options OrderedMapExtraCollectionOptions
+function CcbPlatformContent.define_map_extra_collection(options) end
+
+---@class TraitMigrationOptions
+---@field id string Old trait ID in a save.
+---@field trait? string Replacement trait.
+---@field variant? string Variant of the replacement trait.
+---@field proficiency? string Proficiency replacing the old trait.
+---@field remove? boolean Remove the trait with no replacement.
+
+---@param options TraitMigrationOptions
+function CcbPlatformContent.define_trait_migration(options) end
+
+---@class CampMigrationOptions
+---@field terrain string Legacy overmap terrain that should have a camp.
+---@field name string|LocalizedText Camp name without a context or plural.
+---@field faction string Owner of the migrated camp.
+
+---@param options CampMigrationOptions
+function CcbPlatformContent.define_camp_migration(options) end
+
+---@class ModMigrationDefinitionOptions
+---@field id string Old Mod ID in a saved world.
+---@field replace_with? string Successor Mod ID.
+---@field removal_reason? string|LocalizedText Shown on removal when there is no successor.
+
+---@param options ModMigrationDefinitionOptions
+function CcbPlatformContent.define_mod_migration(options) end
+
+---Monthly normals are low °C, high °C, precipitation mm, wet days and the rain system.
+---@alias ClimateMonthlyNormal [number, number, number, number, "frontal"|"monsoon"|"convective"|"trade_wind"]
+
+---@class ClimateStationOptions
+---@field id string
+---@field name string Station name as published by the data source.
+---@field source_station string
+---@field latitude number Degrees north.
+---@field longitude number Degrees east.
+---@field elevation_m? number Station reference elevation in meters.
+---@field months ClimateMonthlyNormal[] Twelve entries, starting in January.
+
+---@param options ClimateStationOptions
+function CcbPlatformContent.define_climate_station(options) end
+
+---@class StaticAsciiArtOptions
+---@field id string
+---@field lines string[] Ordered rows with spacing and color tags preserved.
+
+---Define ASCII art in file order during ordered data loading.
+---@param options StaticAsciiArtOptions
+function CcbPlatformContent.define_ascii_art(options) end
+
+---@class StaticOvermapTile
+---@field point [integer, integer, integer]
+---@field terrain? string Overmap terrain ID.
+---@field camp? string
+---@field camp_name? string
+---@field locations? string[]
+---@field flags? string[]
+
+---@class StaticOvermapConnection
+---@field point [integer, integer, integer]
+---@field from? [integer, integer, integer]
+---@field terrain? string
+---@field connection? string
+---@field existing? boolean
+
+---@class StaticOvermapSpawns
+---@field group string Monster group ID.
+---@field population [integer, integer]
+---@field radius [integer, integer]
+
+---@class StaticCityBuildingOptions
+---@field id string
+---@field tiles StaticOvermapTile[]
+---@field locations? string[]
+---@field flags? string[]
+---@field rotate? boolean
+---@field city_sizes? [integer, integer]
+---@field connections? StaticOvermapConnection[]
+---@field spawns? StaticOvermapSpawns
+
+---@class StaticFixedOvermapSpecialOptions : StaticCityBuildingOptions
+---@field occurrences [integer, integer]
+---@field city_distance? [integer, integer]
+---@field priority? integer
+
+---Define a city building in file order during ordered data loading.
+---@param options StaticCityBuildingOptions
+function CcbPlatformContent.define_city_building(options) end
+
+---Define a fixed-layout overmap special in file order during ordered data loading.
+---@param options StaticFixedOvermapSpecialOptions
+function CcbPlatformContent.define_fixed_overmap_special(options) end
+
+---@class StaticMutableOvermapJoinOptions
+---@field id string
+---@field opposite? string
+---@field into_locations? string[]
+
+---@class StaticMutableTerrainJoinOptions
+---@field id string
+---@field type? string
+---@field alternatives? string[]
+
+---@class StaticMutableOvermapTileOptions
+---@field overmap string
+---@field locations? string[]
+---@field camp? string
+---@field camp_name? string
+---@field north? string|StaticMutableTerrainJoinOptions
+---@field south? string|StaticMutableTerrainJoinOptions
+---@field east? string|StaticMutableTerrainJoinOptions
+---@field west? string|StaticMutableTerrainJoinOptions
+---@field above? string|StaticMutableTerrainJoinOptions
+---@field below? string|StaticMutableTerrainJoinOptions
+---@field connections? table<string, StaticOvermapConnection>
+
+---@class StaticMutableOvermapChunkPiece
+---@field overmap string
+---@field pos [integer, integer, integer]
+---@field rot? string
+
+---@class StaticMutableOvermapPhaseMaxDistribution
+---@field poisson? number
+---@field binomial? [integer, number]
+---@field bounds? [integer, integer]
+
+---@class StaticMutableOvermapPlacementRule
+---@field name? string
+---@field overmap? string
+---@field chunk? StaticMutableOvermapChunkPiece[]
+---@field weight? integer
+---@field max? integer|[integer, integer]|StaticMutableOvermapPhaseMaxDistribution
+
+---@class StaticMutableLocationCheck
+---@field point [integer, integer, integer]
+---@field locations string[]
+
+---@class StaticMutableLocationAreaCheck
+---@field from [integer, integer, integer]
+---@field to [integer, integer, integer]
+---@field locations? string[]
+---@field type? string[]
+
+---@class StaticMutableOvermapSpecialOptions
+---@field id string
+---@field copy_from? string
+---@field root? string
+---@field locations? string[]
+---@field flags? string[]
+---@field occurrences? [integer, integer]
+---@field city_sizes? [integer, integer]
+---@field city_distance? [integer, integer]
+---@field priority? integer
+---@field spawns? StaticOvermapSpawns
+---@field check_for_locations? StaticMutableLocationCheck[]
+---@field check_for_locations_area? StaticMutableLocationAreaCheck[]
+---@field joins? (string|StaticMutableOvermapJoinOptions)[]
+---@field overmaps? table<string, StaticMutableOvermapTileOptions>
+---@field phases? StaticMutableOvermapPlacementRule[][]
+
+---Define a mutable overmap special in file order during ordered data loading.
+---@param options StaticMutableOvermapSpecialOptions
+function CcbPlatformContent.define_mutable_overmap_special(options) end
+
+---@class StaticPetSlotOptions
+---@field id string
+---@field name string|LocalizedText
+---@field description string|LocalizedText
+---@field required_flags? string[]
+---@field forbidden_flags? string[]
+---@field min_creature_volume? string
+---@field max_creature_volume? string
+---@field creature_size_range? [string, string]
+---@field bodytypes? string[]
+---@field min_storage? string
+---@field pet_armor? boolean
+---@field mount_only? boolean
+---@field passive_effects? string[]
+---@field mount_threshold_delta? integer
+---@field melee_hit_multiplier? number
+---@field melee_damage_multiplier? number
+---@field fear_multiplier? number
+---@field spook_multiplier? number
+---@field mounted_move_cost_multiplier? number
+---@field sub_slots? string[]
+
+---Define a pet equipment slot in file order during ordered data loading.
+---@param options StaticPetSlotOptions
+function CcbPlatformContent.define_pet_slot(options) end
+
+---@class StaticRidingConfigOptions
+---@field saddled_mount_difficulty? integer
+---@field unsaddled_mount_difficulty? integer
+---@field mount_skill_weight? number
+---@field mount_dexterity_weight? number
+---@field legacy_survival_conversion_cap? integer
+---@field legacy_survival_conversion_ratio? number
+---@field move_practice_chance? integer
+---@field move_practice? integer
+---@field melee_practice? integer
+---@field ranged_practice? integer
+---@field mount_refusal_distance? integer
+---@field mount_refusal_base_chance? number
+---@field tamed_mount_fear_multiplier? number
+---@field animal_walk_speed_multiplier? number
+---@field animal_trot_speed_multiplier? number
+---@field spook_skill_reduction? number
+---@field balance_skill_reduction? number
+---@field melee_fall_base_chance? number
+---@field melee_fall_damage_scale? number
+---@field mounted_move_cost_penalty? number
+---@field move_cost_skill_reduction? number
+---@field minimum_move_cost_multiplier? number
+---@field mounted_melee_hit_penalty? number
+---@field melee_hit_skill_reduction? number
+---@field mounted_melee_proficiency_hit_bonus? number
+---@field mounted_melee_proficiency_damage_bonus? number
+---@field mounted_ranged_dispersion_penalty? integer
+---@field ranged_dispersion_skill_reduction? integer
+---@field mounted_ranged_proficiency_bonus? integer
+---@field proficiency_practice_seconds? integer
+---@field mounted_combat_proficiency? string
+---@field mounted_ranged_proficiency? string
+---@field mounted_bashing_proficiency? string
+---@field mounted_cutting_proficiency? string
+---@field mounted_piercing_proficiency? string
+
+---Configure mounted riding balance and proficiency parameters during ordered data loading.
+---@param options StaticRidingConfigOptions
+function CcbPlatformContent.define_riding_config(options) end
+
+---@class StaticTerFurnMigrationOptions
+---@field from_ter? string
+---@field from_furn? string
+---@field to_ter? string
+---@field to_furn? string
+
+---Define a terrain or furniture migration mapping during ordered data loading.
+---@param options StaticTerFurnMigrationOptions
+function CcbPlatformContent.define_ter_furn_migration(options) end
+
+---@class StaticRecipeCategoryOptions
+---@field id string
+---@field copy_from? string
+---@field is_hidden? boolean
+---@field is_practice? boolean
+---@field is_building? boolean
+---@field is_wildcard? boolean
+---@field subcategories? string[]
+---@field extend_subcategories? string[]
+---@field delete_subcategories? string[]
+
+---Define or extend a crafting recipe category during ordered data loading.
+---@param options StaticRecipeCategoryOptions
+function CcbPlatformContent.define_recipe_category(options) end
+
+---@class StaticAddictionTypeOptions
+---@field id string
+---@field copy_from? string
+---@field name? string|LocalizedText
+---@field type_name? string|LocalizedText
+---@field description? string|LocalizedText
+---@field sated? string|integer
+---@field satisfying_effects? string[]
+---@field craving_morale? string
+---@field builtin? string
+
+---Define a static addiction type during ordered data loading.
+---@param options StaticAddictionTypeOptions
+function CcbPlatformContent.define_addiction_type(options) end
+
+---@class StaticWeakpointAttackValues
+---@field all? number
+---@field melee? number
+---@field broad? number
+---@field point? number
+---@field bash? number
+---@field cut? number
+---@field stab? number
+---@field ranged? number
+
+---@class StaticWeakpointHit
+---@field target GameHandle
+---@field target_position TripointCoord Absolute map-square position at the time of the hit.
+---@field add_target_effect fun(effect:GameId, duration:TimeDuration, permanent?:boolean) Applies during this callback, including on lethal hits.
+---@field source? GameHandle
+---@field set_id string
+---@field weakpoint_id string
+---@field weapon_id? string
+---@field attack_type 'none'|'melee_bash'|'melee_cut'|'melee_stab'|'projectile'
+---@field total_damage integer
+---@field accuracy number
+---@field is_thrown boolean
+---@field is_critical boolean
+---@field weakpoint_skill number
+
+---@class StaticWeakpointEffectFields
+---@field effect? string
+---@field chance? number
+---@field permanent? boolean
+---@field duration? string|integer|[string|integer, string|integer]
+---@field intensity? integer|[integer, integer]
+---@field damage_percent? number|[number, number] Damage as a percentage of the target's maximum HP.
+---@field death_chance? integer|[integer, integer]
+---@field message? string|LocalizedText
+
+---@class StaticWeakpointEffect : StaticWeakpointEffectFields
+---@field on_hit? string Registered handler receiving StaticWeakpointHit after the effect passes its chance and damage checks.
+
+---@class StaticWeakpointFields
+---@field id string An empty ID defines the fallback hit.
+---@field name? string|LocalizedText
+---@field coverage? number
+---@field good? boolean
+---@field head? boolean
+---@field armor_multiplier? table<string, number>
+---@field armor_penalty? table<string, number>
+---@field damage_multiplier? table<string, number>
+---@field critical_multiplier? table<string, number>
+---@field attack_coverage? StaticWeakpointAttackValues
+---@field difficulty? StaticWeakpointAttackValues
+
+---@class StaticMonsterWeakpoint : StaticWeakpointFields
+---@field target_effect? string Requires that the struck creature has this whole-body effect.
+---@field effects? StaticWeakpointEffectFields[]
+
+---@class StaticWeakpoint : StaticWeakpointFields
+---@field when? StaticDialoguePredicate The attacker is the speaker and the target is the interlocutor.
+---@field effects? StaticWeakpointEffect[]
+
+---@class StaticWeakpointSetOptions
+---@field id string
+---@field points StaticWeakpoint[]
+
+---Define a weakpoint set at its position during ordered data loading.
+---@param options StaticWeakpointSetOptions
+function CcbPlatformContent.define_weakpoint_set(options) end
+
+---@class StaticMonsterFactionRelations
+---@field by_mood? string|string[]
+---@field neutral? string|string[]
+---@field friendly? string|string[]
+---@field hate? string|string[]
+
+---@class StaticMonsterFactionOptions : StaticMonsterFactionRelations
+---@field id string
+---@field base? string Faction consulted when a direct attitude is absent.
+---@field copy_from? string Faction whose definition supplies inherited properties.
+---@field extend? StaticMonsterFactionRelations
+---@field delete? StaticMonsterFactionRelations
+
+---Define a monster faction in file order during ordered data loading.
+---@param options StaticMonsterFactionOptions
+function CcbPlatformContent.define_monster_faction(options) end
+
+---@class StaticMutationTypeOptions
+---@field id string
+
+---Define a mutation type in file order during ordered data loading.
+---@param options StaticMutationTypeOptions
+function CcbPlatformContent.define_mutation_type(options) end
+
+---@class StaticTraitGroupEntry
+---@field trait? string
+---@field group? string
+---@field collection? StaticTraitGroupEntry[]
+---@field distribution? StaticTraitGroupEntry[]
+---@field variant? string Variant ID for a trait.
+---@field weight? integer Defaults to 100. Chance in a collection, weight in a distribution.
+
+---@class StaticTraitGroupOptions
+---@field id string
+---@field kind "collection"|"distribution"
+---@field entries StaticTraitGroupEntry[]
+
+---Append a trait group definition in file order during ordered data loading.
+---@param options StaticTraitGroupOptions
+function CcbPlatformContent.define_trait_group(options) end
+
+---@class StaticFaultDamageModifier
+---@field damage_type string
+---@field add? integer
+---@field multiply? number
+
+---@class StaticFaultOptions
+---@field id string
+---@field copy_from? string
+---@field name? string|LocalizedText Required unless inherited.
+---@field description? string|LocalizedText Required unless inherited.
+---@field item_prefix? string|LocalizedText
+---@field item_suffix? string|LocalizedText
+---@field message? string|LocalizedText
+---@field fault_type? string
+---@field severity? "none"|"minor"|"major"|"critical"
+---@field color? string
+---@field flags? string[]
+---@field blocks? string[]
+---@field price_modifier? number
+---@field degradation_mod? integer
+---@field instant_damage? integer
+---@field affected_by_degradation? boolean
+---@field encumbrance_add? integer
+---@field encumbrance_mult? number
+---@field contact_area_mod? number
+---@field rolling_resistance_mod? number
+---@field vehicle_move_penalty_mod? integer
+---@field melee_damage? StaticFaultDamageModifier[]
+---@field armor? StaticFaultDamageModifier[]
+
+---Define a fault at its position during ordered data loading.
+---@param options StaticFaultOptions
+function CcbPlatformContent.define_fault(options) end
+
+---@class StaticFaultFixRequirementRef
+---@field id string
+---@field count integer
+
+---@class StaticFaultFixInlineRequirement
+---@field components? StaticConstructionRequirement[][]
+---@field tools? (string|StaticConstructionRequirement)[][]
+---@field qualities? (StaticConstructionQuality|StaticConstructionQuality[])[]
+
+---@class StaticFaultFixOptions
+---@field id string
+---@field copy_from? string
+---@field name? string|LocalizedText Required unless inherited.
+---@field success_message? string|LocalizedText
+---@field duration? string
+---@field removes? string[]
+---@field adds? string[]
+---@field skills? table<string, integer>
+---@field mod_damage? integer
+---@field mod_degradation? integer
+---@field set_variables? table<string, string|number|boolean>
+---@field multiply_variables? table<string, number>
+---@field proficiency_time_factors? table<string, number>
+---@field flag_time_factors? table<string, number>
+---@field requirements? (StaticFaultFixRequirementRef|StaticFaultFixInlineRequirement)[]
+
+---Define a repair at its position during ordered data loading.
+---@param options StaticFaultFixOptions
+function CcbPlatformContent.define_fault_fix(options) end
+
+---@class StaticVehicleGroupEntry
+---@field id string Vehicle prototype ID.
+---@field weight integer Relative spawn weight.
+
+---@class StaticVehicleGroupOptions
+---@field id string
+---@field vehicles StaticVehicleGroupEntry[]
+
+---Append weighted vehicle entries in file order during ordered data loading.
+---@param options StaticVehicleGroupOptions
+function CcbPlatformContent.define_vehicle_group(options) end
+
+---@alias WidgetReading "activity_level"|"bmi_permil"|"body_temp"|"body_temp_delta"|"bodypart_health"|"fine_detail_vision_mod"|"health"|"instant_thirst"|"mana_max"|"moon_phase"|"pain"|"power_max"|"power_percentage"|"sleepiness"|"bodypart_effect_intensity"|"effect_intensity"|"item_radiation"|"spell_level"|"vitamin"|"character_variable"|"global_variable"
+---@alias WidgetState "controlling_vehicle"|"has_bionics"|"oxygen_not_full"|"movement_mode"|"safe_mode_trigger"|"terrain_type"|"visible_monsters"|"wielded_flag"|"worn_flag"
+---@class StaticWidgetConditions
+---@field compare fun(reading:WidgetReading, operator:"=="|"!="|">"|">="|"<"|"<=", threshold:number, argument?:string):StaticDialoguePredicate Item radiation takes a flag, vitamins, spells and effects take an ID, and variables take a key. Body-part readings use the displayed body part.
+---@field test fun(state:WidgetState, argument?:string):StaticDialoguePredicate Direction, movement, equipment and terrain checks take their direction, ID or flag.
+
+---@class StaticWidgetClause
+---@field when? StaticDialoguePredicate|string Native predicate or registered widget condition callback.
+---@field id? string
+---@field text? string|LocalizedText
+---@field symbol? string
+---@field color? string
+---@field value? integer
+---@field parse_tags? boolean
+---@field widgets? string|string[]
+
+---@class StaticWidgetChildren
+---@field widgets? string|string[] Child widget IDs to append or remove.
+
+---@class StaticWidgetOptions
+---@field id string
+---@field copy_from? string
+---@field style? string
+---@field arrange? string
+---@field symbols? string
+---@field fill? string
+---@field body_graph? string
+---@field direction? string
+---@field text_align? string
+---@field label_align? string
+---@field separator? string
+---@field variable? string Built-in widget variable.
+---@field custom_handler? string Registered handler returning value, minimum, maximum and optional normal_minimum/normal_maximum. Use INT_MIN and INT_MAX together for a range without a normal band.
+---@field bodypart? string
+---@field bodyparts? string[]
+---@field width? integer
+---@field height? integer
+---@field padding? integer
+---@field pad_labels? boolean
+---@field flags? string[]
+---@field colors? string[]
+---@field breaks? integer[] Thresholds between adjacent colors.
+---@field widgets? string|string[]
+---@field label? string|LocalizedText
+---@field text? string|LocalizedText
+---@field description? string|LocalizedText Native source description.
+---@field clauses? StaticWidgetClause[]
+---@field default_clause? StaticWidgetClause
+---@field extend? StaticWidgetChildren
+---@field delete? StaticWidgetChildren
+
+---Define a widget with display variables and conditional clauses in ordered data.
+---@param options StaticWidgetOptions
+function CcbPlatformContent.define_widget(options) end
+
+---@class StaticHarvestDrop
+---@field output string
+---@field category? string
+---@field base_quantity? [number, number]
+---@field skill_quantity? [number, number]
+---@field maximum? integer
+---@field mass_ratio? number
+---@field flags? string[]
+---@field faults? string[]
+
+---@class StaticHarvestChanges
+---@field drops StaticHarvestDrop[]
+
+---@class StaticHarvestOptions
+---@field id string
+---@field copy_from? string
+---@field leftovers? string
+---@field butchery_requirements? string
+---@field message? string|LocalizedText
+---@field drops? StaticHarvestDrop[]
+---@field extend? StaticHarvestChanges
+---@field delete? StaticHarvestChanges
+
+---Define or extend a harvest list in ordered data.
+---@param options StaticHarvestOptions
+function CcbPlatformContent.define_harvest(options) end
+
+---@alias StaticConstructionRequirement [string, integer]|[string, integer, string]|[string, integer, string, string]
+
+---@class StaticConstructionQuality
+---@field id string
+---@field level? integer
+---@field amount? integer
+
+---@class StaticConstructionByproduct
+---@field item? string
+---@field group? string
+---@field count? integer|[integer, integer]
+---@field charges? integer|[integer, integer]
+
+---@class StaticConstructionPreFlag
+---@field flag string
+---@field force_terrain boolean
+
+---@class StaticConstructionOptions
+---@field id string
+---@field group string
+---@field duration? string Native time duration, including a unit.
+---@field category? string
+---@field skill? string
+---@field difficulty? integer
+---@field required_skills? [string, integer][]
+---@field post_terrain? string
+---@field activity_level? string
+---@field turn_action? string Built-in action applied during construction.
+---@field explain_failure? string Built-in placement failure explanation.
+---@field on_display? boolean
+---@field dark_craftable? boolean
+---@field vehicle_start? boolean
+---@field strict? boolean
+---@field post_flags? string[]
+---@field pre_terrain? string|string[]
+---@field pre_checks? string|string[] Built-in placement conditions.
+---@field completion_actions? string|string[] Built-in actions applied on completion.
+---@field pre_note? string|LocalizedText
+---@field pre_flags? string|string[]|StaticConstructionPreFlag
+---@field using_requirements? string|StaticConstructionRequirement[]
+---@field byproducts? string|StaticConstructionByproduct[]
+---@field components? StaticConstructionRequirement[][] Alternative component choices for each requirement.
+---@field tools? (string|StaticConstructionRequirement)[][] Alternative tool choices for each requirement.
+---@field qualities? (StaticConstructionQuality|StaticConstructionQuality[])[]
+
+---Define a construction and its inline requirements in ordered data.
+---@param options StaticConstructionOptions
+function CcbPlatformContent.define_construction(options) end
+
+---@class StaticTileDrop
+---@field item? string
+---@field group? string
+---@field contents_group? string
+---@field variant? string
+---@field chance? integer
+---@field count? integer|[integer, integer]
+---@field charges? integer|[integer, integer]
+---@field damage? integer|[integer, integer]
+---@field distribution? StaticTileDrop[]
+---@field collection? StaticTileDrop[]
+
+---@class StaticFieldImmunityResistance
+---@field part string
+---@field minimum integer
+
+---@class StaticFieldImmunityWornFlag
+---@field part string
+---@field flag string
+
+---@class StaticFieldImmunity
+---@field flags? string[]
+---@field resistances? StaticFieldImmunityResistance[]
+---@field worn_flags? StaticFieldImmunityWornFlag[]
+---@field any_worn_flags? StaticFieldImmunityWornFlag[]
+
+---@class StaticFieldContactEffect
+---@field effect string
+---@field body_part? string
+---@field message_type? string
+---@field intensity? integer
+---@field chance_in_vehicle? integer
+---@field chance_inside_vehicle? integer
+---@field chance_outside_vehicle? integer
+---@field environmental? boolean
+---@field immune_in_vehicle? boolean
+---@field immune_inside_vehicle? boolean
+---@field immune_outside_vehicle? boolean
+---@field min_duration? integer|string
+---@field max_duration? integer|string
+---@field message? string|LocalizedText
+---@field npc_message? string|LocalizedText
+---@field immunity? StaticFieldImmunity
+
+---@class StaticFieldLevel
+---@field symbol? string
+---@field color? string
+---@field monster_spawn_group? string
+---@field move_cost? integer
+---@field extra_radiation_min? integer
+---@field extra_radiation_max? integer
+---@field radiation_hurt_damage_min? integer
+---@field radiation_hurt_damage_max? integer
+---@field intensity_upgrade_chance? integer
+---@field monster_spawn_chance? integer
+---@field monster_spawn_count? integer
+---@field monster_spawn_radius? integer
+---@field concentration? integer
+---@field convection_temperature_mod? integer
+---@field scent_neutralization? integer
+---@field light_emitted? number
+---@field light_override? number
+---@field translucency? number
+---@field transparent? boolean
+---@field dangerous? boolean
+---@field intensity_upgrade_duration? integer|string
+---@field name? string|LocalizedText
+---@field radiation_hurt_message? string|LocalizedText
+---@field light_color? [integer, integer, integer] RGB components.
+---@field effects? StaticFieldContactEffect[] Omit to inherit the previous level. An empty list clears effects.
+
+---@class StaticFieldComplaint
+---@field issue? string
+---@field chance? integer
+---@field duration? integer|string
+---@field speech? string|LocalizedText
+
+---@class StaticFieldFireReaction
+---@field degrade_at? integer
+---@field clear_at? integer
+---@field interval? integer|string
+
+---@class StaticFieldBash: StaticTileBash
+---@field success_message? string|LocalizedText
+
+---@class StaticFieldTypeOptions
+---@field copy_from? string
+---@field looks_like? string
+---@field phase? string
+---@field description_affix? string
+---@field wandering_field? string
+---@field legacy_enum_id? integer
+---@field decay_amount_factor? integer
+---@field percent_spread? integer
+---@field apply_slime_factor? integer
+---@field priority? integer
+---@field splattering? boolean
+---@field dirty_transparency_cache? boolean
+---@field has_fire? boolean
+---@field has_acid? boolean
+---@field has_elec? boolean
+---@field has_fume? boolean
+---@field moppable? boolean
+---@field linear_half_life? boolean
+---@field indestructible? boolean
+---@field accelerated_decay? boolean
+---@field display_items? boolean
+---@field display_field? boolean
+---@field legacy_make_rubble? boolean
+---@field mopsafe? boolean
+---@field decrease_intensity_on_contact? boolean
+---@field half_life? integer|string
+---@field underwater_age_speedup? integer|string
+---@field outdoor_age_speedup? integer|string
+---@field gas_absorption_factor? integer|string
+---@field immune_monsters? string[]
+---@field blocked_monsters? string[]
+---@field id string
+---@field levels? StaticFieldLevel[]
+---@field immunity? StaticFieldImmunity
+---@field complaint? StaticFieldComplaint
+---@field fire_reaction? StaticFieldFireReaction
+---@field bash? StaticFieldBash
+
+---Define a field at its position during ordered data loading.
+---@param options StaticFieldTypeOptions
+function CcbPlatformContent.define_field_type(options) end
+
+---@class StaticTileBash
+---@field minimum_strength? integer
+---@field maximum_strength? integer
+---@field minimum_strength_blocked? integer
+---@field maximum_strength_blocked? integer
+---@field minimum_strength_supported? integer
+---@field maximum_strength_supported? integer
+---@field explosive? integer
+---@field volume? integer
+---@field failure_volume? integer
+---@field collapse_radius? integer
+---@field destroy_only? boolean
+---@field bash_below? boolean
+---@field profile? string
+---@field terrain? string
+---@field terrain_from_above? string
+---@field furniture? string
+---@field sound? string|LocalizedText
+---@field failure_sound? string|LocalizedText
+---@field hit_field? [string, integer]
+---@field destroyed_field? [string, integer]
+---@field tent_centers? string[]
+---@field drops? string|StaticTileDrop[] Named item group or ordered drop entries.
+
+---@class StaticTilePractice
+---@field id string
+---@field minimum? integer
+---@field maximum? integer
+---@field multiplier? number
+
+---@class StaticTileDeconstruct
+---@field terrain? string
+---@field furniture? string
+---@field deconstruct_above? boolean
+---@field drops? string|StaticTileDrop[] Named item group or ordered drop entries.
+---@field practice? StaticTilePractice
+
+---@class StaticTileShoot
+---@field chance_to_hit? integer
+---@field reduce_damage [integer, integer]
+---@field reduce_damage_laser [integer, integer]
+---@field destroy_damage [integer, integer]
+---@field no_laser_destroy? boolean
+
+---@class StaticTileLiquid
+---@field item string
+---@field dries_to? string
+---@field minimum_temperature? number
+---@field count? integer|[integer, integer]
+
+---@class StaticTileSeasonalHarvest
+---@field harvest string
+---@field seasons string|string[]
+
+---@class StaticTilePry
+---@field difficulty? integer
+---@field prying_level? integer
+---@field prying_nails? boolean
+---@field noisy? boolean
+---@field alarm? boolean
+---@field breakable? boolean
+---@field failure? string|LocalizedText
+
+---@class StaticTileToolDrop
+---@field item string
+---@field count? integer|[integer, integer]
+
+---@class StaticTilePlant
+---@field transform? string
+---@field base? string
+---@field growth_multiplier? number
+---@field harvest_multiplier? number
+---@field water_consumption_multiplier? number
+---@field max_water_storage? integer
+---@field soil_source? 'inherit'|'terrain'|'substrate'
+
+---@class StaticTileWorkbench
+---@field multiplier? number
+---@field mass? string|integer
+---@field volume? string|integer
+
+---@class StaticTileGrowth
+---@field transform? string
+---@field growth_time string
+---@field growth_multiplier? number
+---@field fertilize_seasons? string|string[]
+
+---@class StaticTileCropClimate
+---@field base_c number
+---@field optimum_c number
+---@field min_c number
+---@field max_c number
+---@field degree_days number
+---@field water_mm number
+---@field water_peak? number
+---@field growing_days integer
+---@field vernalization_days? integer
+---@field root_zone_water_mm? number
+---@field harvest_yield_g_per_m2? number
+---@field photoperiod_sensitivity? number
+
+---@class StaticTileFruitClimate
+---@field harvest string
+---@field growth StaticTileCropClimate
+---@field bearing_days integer
+
+---@class StaticTileExtends
+---@field flags? string[]
+---@field connect_groups? string|string[]
+---@field connects_to? string|string[]
+---@field rotates_to? string|string[]
+
+---@class StaticTileAppliance
+---@field item string
+---@field furniture? string
+---@field terrain? string
+
+---@class StaticTileCardReader
+---@field flags string[]
+---@field consume_card? boolean
+---@field allow_hacking? boolean
+---@field despawn_monsters? boolean
+---@field query? boolean
+---@field radius? integer
+---@field omt_allowed_radius? integer
+---@field mapgen_id? string
+---@field query_message? string|LocalizedText
+---@field success_message string|LocalizedText
+---@field redundant_message string|LocalizedText
+---@field terrain_changes? table<string, string>
+---@field furniture_changes? table<string, string>
+
+---@class CcbTileExamineContext
+---@field target_kind "terrain"|"furniture"
+---@field target_id string
+---@field terrain_id string
+---@field furniture_id string
+---@field character GameHandle
+---@field position {coordinate_space:"abs_ms",x:integer,y:integer,z:integer} Absolute map-square position being examined.
+
+---@class StaticTrapDrop
+---@field item string
+---@field quantity? integer
+---@field charges? integer
+
+---@class StaticTrapVehicleItem
+---@field id string
+---@field chance? number
+
+---@class StaticTrapVehicle
+---@field explosion? boolean
+---@field falling? boolean
+---@field remove_trap? boolean
+---@field set_trap? string
+---@field chance? integer
+---@field damage? integer
+---@field shrapnel? integer
+---@field sound_volume? integer
+---@field sound? string|LocalizedText
+---@field sound_type? string
+---@field sound_variant? string
+---@field spawn_items? (string|StaticTrapVehicleItem)[]
+
+---@class StaticTrapOptions
+---@field id string
+---@field copy_from? string Native trap supplying inherited fields.
+---@field name? string|LocalizedText
+---@field color? string
+---@field symbol? string
+---@field action? string Native action used if a trigger handler returns true.
+---@field map_regen? string Native mapgen update ID.
+---@field visibility? integer
+---@field avoidance? integer
+---@field difficulty? integer
+---@field comfort? integer
+---@field floor_bedding_warmth? integer Legacy body-part warmth units.
+---@field funnel_radius_mm? integer
+---@field trigger_weight? string|integer Native mass threshold.
+---@field avatar_message? string|LocalizedText
+---@field npc_message? string|LocalizedText
+---@field memorial_male? string|LocalizedText
+---@field memorial_female? string|LocalizedText
+---@field drops? (string|StaticTrapDrop)[]
+---@field vehicle? StaticTrapVehicle
+---@field trap_radius? integer
+---@field always_invisible? boolean
+---@field benign? boolean
+---@field flags? string[]
+---@field extend_flags? string[] Flags to add to inherited flags.
+---@field trigger_handler? string Handler in the owning runtime, receiving CcbTrapTriggerContext.
+
+---Define a trap at its ordered position during native content loading.
+---@param options StaticTrapOptions
+function CcbPlatformContent.define_trap(options) end
+
+---Define an item action name at its ordered position during native content loading.
+---@param options ItemActionDefinitionOptions
+function CcbPlatformContent.define_item_action(options) end
+
+---@class StaticProficiencyCategoryOptions
+---@field id string
+---@field name string|LocalizedText
+---@field description string|LocalizedText
+
+---Define a proficiency category at its ordered position during native content loading.
+---@param options StaticProficiencyCategoryOptions
+function CcbPlatformContent.define_proficiency_category(options) end
+
+---@class StaticProficiencyBonus
+---@field attribute "strength"|"dexterity"|"intelligence"|"perception"|"stamina"
+---@field value number
+
+---@class StaticProficiencyOptions: StaticProficiencyCategoryOptions
+---@field category string
+---@field can_learn boolean
+---@field ignore_focus? boolean
+---@field teachable? boolean
+---@field time_to_learn? string Training duration with its unit, such as "30 m".
+---@field time_multiplier? number
+---@field skill_penalty? number
+---@field weakpoint_bonus? number
+---@field weakpoint_penalty? number
+---@field requires? string[]
+---@field bonuses? table<string, StaticProficiencyBonus[]>
+
+---Define a proficiency at its ordered position during native content loading.
+---@param options StaticProficiencyOptions
+function CcbPlatformContent.define_proficiency(options) end
+
+---@class StaticStartLocationTarget
+---@field overmap_terrain string
+---@field match? "exact"|"type"|"subtype"|"prefix"|"contains"
+---@field parameters? table<string, string>
+
+---@class StaticStartLocationOptions
+---@field id string
+---@field name? string|LocalizedText
+---@field copy_from? string
+---@field targets? (string|StaticStartLocationTarget)[]
+---@field city_size? [integer, integer]
+---@field city_distance? [integer, integer]
+---@field z_levels? [integer, integer]
+---@field flags? string[]
+---@field extend_flags? string[]
+---@field extend_targets? (string|StaticStartLocationTarget)[]
+
+---Define a start location at its ordered position during native content loading.
+---@param options StaticStartLocationOptions
+function CcbPlatformContent.define_start_location(options) end
+
+---@class StaticProfessionText
+---@field male string
+---@field female string
+
+---@class StaticSpawnEntry
+---@field item? string
+---@field group? string
+---@field variant? string
+---@field probability? integer
+---@field count? integer|[integer, integer]
+---@field charges? integer|[integer, integer]
+---@field damage? integer|[integer, integer]
+---@field ammo_item? string
+---@field container_item? string
+---@field contents_items? string|string[]
+---@field contents_groups? string|string[]
+---@field entry_wrapper? string
+---@field custom_flags? string[]
+
+---@class StaticProfessionLegacyItem
+---@field item string
+---@field snippet string
+
+---@class StaticProfessionLoadout
+---@field legacy? (string|StaticProfessionLegacyItem)[] Legacy item IDs and snippet pairs. Exclusive with the other fields.
+---@field entries? (string|StaticSpawnEntry)[]
+---@field items? (string|StaticSpawnEntry)[] Item-only entries.
+---@field ammo_chance? integer
+---@field magazine_chance? integer
+
+---@class StaticProfessionItems
+---@field both? StaticProfessionLoadout
+---@field male? StaticProfessionLoadout
+---@field female? StaticProfessionLoadout
+
+---@class StaticProfessionSkill
+---@field id string
+---@field level integer
+
+---@class StaticProfessionAddiction
+---@field id string
+---@field intensity integer
+
+---@class StaticProfessionPet
+---@field monster string
+---@field count integer
+
+---@class StaticProfessionSpell
+---@field id string
+---@field level integer
+
+---@class StaticProfessionOptions
+---@field id string
+---@field copy_from? string
+---@field name? string|StaticProfessionText Uses the native gender-specific translation contexts.
+---@field description? string|StaticProfessionText Uses the native gender-specific translation contexts.
+---@field points? integer
+---@field subtype? string
+---@field npc_background? string
+---@field allow_npc? boolean
+---@field age_lower? integer
+---@field age_upper? integer
+---@field starting_cash? integer
+---@field vehicle? string
+---@field pets? StaticProfessionPet[]
+---@field spells? StaticProfessionSpell[]
+---@field items? StaticProfessionItems
+---@field no_bonus? string
+---@field requirements? string|string[]
+---@field hard_requirement? boolean
+---@field skills? StaticProfessionSkill[]
+---@field extend_skills? StaticProfessionSkill[]
+---@field addictions? StaticProfessionAddiction[]
+---@field bionics? string[]
+---@field proficiencies? string[]
+---@field recipes? string[]
+---@field traits? string[]
+---@field forbidden_traits? string[]
+---@field flags? string[]
+---@field hobbies? string[]
+---@field hobbies_whitelist? boolean
+---@field martial_arts? string[]
+---@field martial_art_choices? string[]
+---@field martial_art_choice_count? integer
+---@field missions? string[]
+
+---Define a profession or hobby at its ordered position during native content loading.
+---@param options StaticProfessionOptions
+function CcbPlatformContent.define_profession(options) end
+
+---@class StaticMissionTarget
+---@field terrain? string Overmap terrain ID to locate.
+---@field special? string
+---@field match? string Native overmap terrain match type.
+---@field replace_terrain? string
+---@field reveal_radius? integer
+---@field min_distance? integer
+---@field search_range? integer
+---@field z? integer
+---@field random? boolean
+---@field must_see? boolean
+---@field cant_see? boolean
+---@field global_position? string Global coordinate variable supplying the target position.
+
+---@class StaticMissionMapUpdate
+---@field terrain? string Reveal a terrain near the mission target (or owner if no target) and update that terrain.
+---@field id? string Named mapgen update, in place of an inline layout.
+---@field layout? StaticOvermapMapgenLayout Inline mapgen update using the active mission.
+
+---@class StaticMissionItemReward
+---@field preview? boolean Show this item in the native mission reward list. Defaults to true.
+---@field item? string Item type to deliver, in place of group.
+---@field group? string Spawn one native loot group, in place of item.
+---@field count? integer Item count or charges, default one.
+---@field container? string Optional container for an item reward.
+
+---@class StaticMissionHandlerStep
+---@field handler string Registered mission callback.
+
+---@class StaticMissionPhase
+---@field actions? (StaticDialogueNativeAction|StaticDialogueAction|StaticMissionItemReward|StaticMissionHandlerStep)[] Execute participant operations, callbacks and item grants in order. Supply either actions or native_actions.
+---@field native_actions? StaticDialogueNativeAction[] Run built-in conversation operations on the original mission participants after before_rewards and before item delivery.
+---@field before_rewards? string|string[] Registered mission callbacks invoked in order before item delivery.
+---@field item_rewards? StaticMissionItemReward[] Grant in order before the phase callback. Use native item delivery, giver popups, and mission reward previews.
+---@field map_updates? StaticMissionMapUpdate[] Apply in order after the handler and target assignment.
+---@field handler? string|string[] Registered mission callbacks, invoked in order before target assignment. Each step rechecks the mission and its participants.
+---@field target? StaticMissionTarget Exclusive with reveal_terrain.
+---@field reveal_terrain? string|string[] Native reveal operation. A list chooses a terrain at random.
+
+---@class StaticMissionOptions
+---@field id? string
+---@field abstract? string
+---@field copy_from? string
+---@field name? string|LocalizedText
+---@field description? string|LocalizedText
+---@field dialogue? table<'describe'|'offer'|'accepted'|'rejected'|'advice'|'inquire'|'success'|'success_lie'|'failure', string|LocalizedText>
+---@field difficulty? integer
+---@field value? integer
+---@field goal? string Native mission goal enum.
+---@field complete_when? string Registered predicate for MGOAL_CONDITION. Receives the speaker and interlocutor of the native goal check.
+---@field origins? string[] Native mission origin enums.
+---@field urgent? boolean
+---@field generic_rewards? boolean
+---@field invisible_on_complete? boolean
+---@field item? string
+---@field item_group? string
+---@field item_count? integer
+---@field required_container? string
+---@field remove_container? boolean
+---@field empty_container? string
+---@field monster_type? string
+---@field monster_species? string
+---@field monster_kill_goal? integer
+---@field destination? string
+---@field followup? string
+---@field deadline? string|string[] Fixed duration or a minimum/maximum duration pair.
+---@field place? 'always'|'never'|'near_town'
+---@field start? StaticMissionPhase|string Named native mission function, or Lua phase rules.
+---@field finish? StaticMissionPhase|string
+---@field failure? StaticMissionPhase|string
+
+---Load a mission type at its position in native content order.
+---@param options StaticMissionOptions
+function CcbPlatformContent.define_mission(options) end
+
+---@class StaticScenarioDate
+---@field hour? integer
+---@field day? integer
+---@field season? 'spring'|'summer'|'autumn'|'winter'
+---@field year? integer
+
+---@class StaticScenarioLists
+---@field professions? string[]
+---@field hobbies? string[]
+---@field traits? string[]
+---@field forced_traits? string[]
+---@field forbidden_traits? string[]
+---@field locations? string[]
+---@field flags? string[]
+---@field missions? string[]
+
+---@class StaticScenarioOptions: StaticScenarioLists
+---@field id? string Stable scenario ID.
+---@field abstract? string Abstract ID in place of id.
+---@field copy_from? string Scenario to inherit, including Mod overrides of the same ID.
+---@field name? string Native gender-specific scenario name contexts.
+---@field description? string Native gender-specific scenario description contexts.
+---@field start_name? string Localized starting location label.
+---@field points? integer
+---@field blacklist_professions? boolean
+---@field add_professions? boolean
+---@field whitelist_hobbies? boolean
+---@field requirement? string Achievement ID.
+---@field hard_requirement? boolean
+---@field reveal_locale? boolean
+---@field initial_visibility? integer
+---@field map_extra? string
+---@field vehicle? string
+---@field origin_offset? {x: integer, y: integer}
+---@field start_of_cataclysm? StaticScenarioDate
+---@field start_of_game? StaticScenarioDate
+---@field surround_groups? {group: string, expected_points: number}[]
+---@field extend? StaticScenarioLists
+---@field delete? StaticScenarioLists
+
+---Load a scenario at its original position among core or Mod definitions.
+---@param options StaticScenarioOptions
+function CcbPlatformContent.define_scenario(options) end
+
+---@class StaticVehiclePartWork
+---@field duration? string Work time with its unit.
+---@field using_requirements? string|[string, integer][] Existing requirements with their multipliers.
+---@field skills? [string, integer][]
+---@field qualities? StaticConstructionQuality[]
+---@field components? StaticConstructionRequirement[][]
+
+---@class StaticVehiclePartRequirements
+---@field install? StaticVehiclePartWork
+---@field removal? StaticVehiclePartWork
+---@field repair? StaticVehiclePartWork
+
+---@class StaticVehiclePartControlMode
+---@field proficiencies? string[]
+---@field skills? [string, integer][]
+
+---@class StaticVehiclePartControls
+---@field air? StaticVehiclePartControlMode
+---@field land? StaticVehiclePartControlMode
+
+---@class StaticVehiclePartCollections
+---@field categories? string[]
+---@field flags? string[]
+---@field allowed_tools? string[]
+
+---@class StaticVehiclePartScale
+---@field durability? number
+---@field damage_modifier? number
+---@field size? number
+---@field epower? number
+
+---@class StaticVehiclePartTool
+---@field id string
+---@field hotkey? string
+
+---@class StaticVehiclePartWheelModifier
+---@field flag string
+---@field move_override integer
+---@field move_penalty integer
+
+---@class StaticVehiclePartTerrainTransform
+---@field pre_flags? string[]
+---@field post_terrain? string
+---@field post_furniture? string
+
+---@class StaticVehiclePartOptions: StaticVehiclePartCollections
+---@field id? string Stable part id. Set either id or abstract.
+---@field abstract? string Part template inherited by other definitions.
+---@field copy_from? string
+---@field name? string|LocalizedText
+---@field description? string|LocalizedText
+---@field item? string
+---@field location? string
+---@field remove_as? string
+---@field looks_like? string
+---@field color? string
+---@field broken_color? string
+---@field default_tint_color? string
+---@field fuel_type? string
+---@field default_ammo? string
+---@field size? string
+---@field folded_volume? string
+---@field cargo_passable_size? string
+---@field folding_time? string
+---@field unfolding_time? string
+---@field power? string
+---@field epower? string
+---@field energy_consumption? string
+---@field durability? integer
+---@field damage_modifier? integer
+---@field bonus? integer
+---@field comfort? integer
+---@field floor_bedding_warmth? integer|string
+---@field light_color? [integer, integer, integer]
+---@field noise_factor? integer
+---@field backfire_threshold? number
+---@field backfire_frequency? integer
+---@field damaged_power_factor? number
+---@field m2c? integer
+---@field muscle_power_factor? integer
+---@field engine_exclusions? string[]
+---@field fuel_options? string[]
+---@field contact_area? integer
+---@field rolling_resistance? number
+---@field wheel_offroad_rating? number
+---@field wheel_terrain_modifiers? StaticVehiclePartWheelModifier[] Evaluated in declaration order.
+---@field propeller_diameter? integer
+---@field rotor_diameter? integer
+---@field balloon_height? number
+---@field ladder_length? integer
+---@field emissions? string[]
+---@field exhaust? string[]
+---@field folding_tools? string[]
+---@field unfolding_tools? string[]
+---@field pseudo_tools? StaticVehiclePartTool[]
+---@field extend? StaticVehiclePartCollections
+---@field delete? StaticVehiclePartCollections
+---@field proportional? StaticVehiclePartScale
+---@field variants? VehiclePartVariantOptions[]
+---@field variant_bases? VehiclePartVariantOptions[]
+---@field requirements? StaticVehiclePartRequirements
+---@field control? StaticVehiclePartControls
+---@field qualities? [string, integer][]
+---@field workbench? StaticTileWorkbench
+---@field transform_terrain? StaticVehiclePartTerrainTransform
+---@field damage_reduction? table<string, number>
+---@field breaks_into? string|StaticSpawnEntry[]
+---@field hardness? integer
+---@field sub_size? [integer, integer]
+---@field max_flight_altitude_m? integer
+---@field displacement_ml? integer
+---@field rated_rpm? integer
+---@field idle_rpm? integer
+---@field redline_rpm? integer
+---@field continuous_rpm? integer
+---@field peak_torque_nm? integer
+---@field peak_torque_rpm? integer
+---@field altitude_compensation_m? integer
+---@field fuel_model_turbine? boolean
+---@field typical_fuel_economy? VehiclePartFuelEconomyOptions
+---@field typical_acceleration? VehiclePartAccelerationReference
+---@field transmission? VehiclePartTransmissionOptions
+---@field tire? VehiclePartTireOptions
+---@field shell? VehiclePartShellOptions
+
+---Define a vehicle part at its ordered position during native content loading.
+---@param options StaticVehiclePartOptions
+function CcbPlatformContent.define_vehicle_part(options) end
+
+---@class StaticVehicleReplacePart
+---@field from string
+---@field to string
+
+---@class StaticVehiclePartPlacement
+---@field part string Part ID, optionally suffixed with #variant.
+---@field direction? number Part-relative orientation in degrees [0,360).
+---@field ammo_chance? integer Percent chance of loading ammo.
+---@field ammo_types? string|string[]
+---@field ammo_quantity? [integer, integer]
+---@field fuel? string
+---@field tools? string|string[]
+
+---@class StaticVehicleMount
+---@field x integer
+---@field y integer
+---@field z? integer Deck level.
+---@field parts (string|StaticVehiclePartPlacement)[] In installation order.
+
+---@class StaticVehicleSpawnItem
+---@field id string
+---@field variant? string
+
+---@class StaticVehicleItemSpawn
+---@field x integer
+---@field y integer
+---@field z? integer Deck level.
+---@field chance integer
+---@field ammo_chance? integer
+---@field magazine_chance? integer
+---@field items? string|(string|StaticVehicleSpawnItem)[]
+---@field item_groups? string|string[]
+
+---@class StaticVehicleZone
+---@field type string
+---@field x integer
+---@field y integer
+---@field z? integer Deck level.
+---@field name? string
+---@field filter? string
+
+---@class StaticVehicleOptions
+---@field id? string Stable prototype ID. Set either id or abstract.
+---@field abstract? string Prototype template inherited by other definitions.
+---@field copy_from? string
+---@field name? string|LocalizedText
+---@field grid_scale? integer
+---@field curb_mass? string
+---@field drive_layout? "FWD"|"RWD"|"AWD"
+---@field engine_orientation? "longitudinal"|"transverse"
+---@field gear_selector? "floor"|"column"
+---@field front_tire? string
+---@field rear_tire? string
+---@field blueprint? (string|string[])[] Layout reference for authors.
+---@field color_palette? string
+---@field mounts? StaticVehicleMount[]
+---@field replace_parts? StaticVehicleReplacePart[]
+---@field item_spawns? StaticVehicleItemSpawn[]
+---@field zones? StaticVehicleZone[]
+
+---Define a vehicle prototype at its ordered position during native content loading.
+---@param options StaticVehicleOptions
+function CcbPlatformContent.define_vehicle(options) end
+
+---@class StaticNpcPersonality
+---@field aggression integer
+---@field bravery integer
+---@field collector integer
+---@field altruism integer
+
+---@class StaticNpcOptions
+---@field id string Stable NPC-template ID.
+---@field unique_name? string|LocalizedText
+---@field suffix? string|LocalizedText
+---@field temporary_suffix? string
+---@field gender? "male"|"female" Omitting it allows random generation.
+---@field class string
+---@field faction? string
+---@field attitude integer Native attitude enum value.
+---@field mission? string Native mission enum name.
+---@field chat string
+---@field friend_chat? string
+---@field friend_guard_chat? string
+---@field farewell? string|LocalizedText
+---@field missions_offered? string|string[]
+---@field age? integer
+---@field height? integer
+---@field strength? integer
+---@field dexterity? integer
+---@field intelligence? integer
+---@field perception? integer
+---@field personality? StaticNpcPersonality
+---@field on_death? string Registered handler receiving CcbNpcDeathContext.
+
+---@class CcbNpcDeathContext
+---@field npc_template_id string
+---@field npc GameHandle
+---@field killer? GameHandle
+---@field position {coordinate_space:"abs_ms",x:integer,y:integer,z:integer}
+---@field prevent_death fun() Restore vital HP through the native NPC death-prevention path.
+---@field cast_spell fun(spell:GameId) Cast a level-zero fake spell at the dying NPC's position. Pass a GameId<spell>.
+
+---Define an NPC template at its ordered position during native content loading.
+---@param options StaticNpcOptions
+function CcbPlatformContent.define_npc(options) end
+
+---@class StaticNpcDistribution
+---@field constant? number
+---@field one_in? number
+---@field dice? [integer, integer] Dice count and sides.
+---@field rng? [integer, integer] Inclusive random interval.
+---@field sum? StaticNpcDistribution[]
+---@field mul? StaticNpcDistribution[]
+
+---@class StaticNpcSkill
+---@field skill string|string[]
+---@field level? StaticNpcDistribution Starting level. Exclusive with bonus.
+---@field bonus? number|StaticNpcDistribution
+
+---@class StaticNpcBionic
+---@field id string|string[]
+---@field chance integer
+
+---@class StaticNpcShopGroup
+---@field id string Existing item-group ID.
+---@field trust? integer
+---@field strict? boolean
+---@field rigid? boolean
+---@field refusal? string|LocalizedText
+---@field condition_handler? string Registered predicate receiving CcbNpcShopConditionContext.
+
+---@class StaticNpcPriceRule
+---@field item? string
+---@field group? string
+---@field category? string
+---@field markup? number
+---@field premium? number
+---@field fixed_adjustment? number
+---@field price? integer
+---@field condition_handler? string Registered predicate receiving CcbNpcShopConditionContext.
+
+---@class CcbNpcShopConditionContext
+---@field avatar GameHandle The world's avatar.
+---@field customer GameHandle The actual trade counterparty. Restocking uses the avatar.
+---@field shopkeeper GameHandle The NPC whose policy is being evaluated.
+---@field item? GameHandle Candidate item for a price rule.
+---@field owner_id string NPC class or faction ID.
+---@field policy_kind "npc_class_shop_group"|"npc_class_price_rule"|"faction_price_rule"
+---@field selector_kind "item"|"group"|"category"|"all"
+---@field selector_id string
+
+---@class StaticNpcClassOptions
+---@field id string Stable NPC-class ID.
+---@field copy_from? string
+---@field name? string|LocalizedText
+---@field job_description? string|LocalizedText
+---@field common? boolean
+---@field spawn_weight? number
+---@field sells_belongings? boolean
+---@field strength? number|StaticNpcDistribution
+---@field dexterity? number|StaticNpcDistribution
+---@field intelligence? number|StaticNpcDistribution
+---@field perception? number|StaticNpcDistribution
+---@field aggression? number|StaticNpcDistribution
+---@field bravery? number|StaticNpcDistribution
+---@field collector? number|StaticNpcDistribution
+---@field altruism? number|StaticNpcDistribution
+---@field worn? string
+---@field carry? string
+---@field weapon? string
+---@field bye_message? string
+---@field restock_interval? string Duration with a unit.
+---@field work_hours? [integer, integer]
+---@field consumption_rates? string
+---@field blacklist? string
+---@field whitelist? string
+---@field proficiencies? string[]
+---@field traits? string|(StaticTraitGroupEntry|[string, integer])[]
+---@field skills? StaticNpcSkill[]
+---@field spells? StaticProfessionSpell[]
+---@field bionics? StaticNpcBionic[]
+---@field shop_groups? string|StaticNpcShopGroup[]
+---@field price_rules? StaticNpcPriceRule[]
+
+---Define an NPC class at its ordered position during native content loading.
+---@param options StaticNpcClassOptions
+function CcbPlatformContent.define_npc_class(options) end
+
+---@class StaticMapTileOptions
+---@field id? string Stable identifier. Provide either id or abstract.
+---@field abstract? string Abstract definition available for inheritance.
+---@field copy_from? string Parent ID loaded through the native registry.
+---@field looks_like? string
+---@field curtain_transform? string
+---@field base_item? string
+---@field lockpick_result? string
+---@field open? string
+---@field close? string
+---@field max_volume? string|integer
+---@field symbol? string|string[] One symbol, or the native array of seasonal symbols.
+---@field color? string|string[] Use either color or background_color.
+---@field background_color? string|string[]
+---@field connect_groups? string|string[]
+---@field connects_to? string|string[]
+---@field rotates_to? string|string[]
+---@field name? string|LocalizedText
+---@field description? string|LocalizedText
+---@field lockpick_message? string|LocalizedText
+---@field coverage? integer
+---@field comfort? integer
+---@field floor_bedding_warmth? integer
+---@field light_emitted? integer
+---@field flags? string[]
+---@field emissions? string[]
+---@field light_color? [integer, integer, integer]
+---@field bash? StaticTileBash
+---@field deconstruct? StaticTileDeconstruct
+---@field shoot? StaticTileShoot
+---@field liquid_source? StaticTileLiquid
+---@field harvest_by_season? StaticTileSeasonalHarvest[]
+---@field plant? StaticTilePlant
+---@field boltcut? StaticTileToolAction
+---@field hacksaw? StaticTileToolAction
+---@field oxytorch? StaticTileToolAction
+---@field prying? StaticTileToolAction
+---@field extend? StaticTileExtends
+---@field delete? StaticTileExtends
+---@field builtin_examine? string|string[] Native examine action names in order.
+---@field examine_handler? string Named handler in the owning runtime, receiving CcbTileExamineContext.
+---@field appliance_conversion? StaticTileAppliance Convert the tile to an appliance.
+---@field card_reader? StaticTileCardReader Apply the native card reader interaction.
+---@field mortar? StaticTileMortar Apply the native indirect mortar examine interaction.
+
+---@class StaticTileMortar
+---@field ammo string[] Accepted ammunition type IDs.
+---@field range integer Maximum mortar range in map squares.
+---@field flight_time? string|integer Projectile flight duration.
+---@field condition_fail_msg? string|LocalizedText Failure message shown when condition_handler returns false.
+---@field condition_handler? string Named handler receiving { character = GameHandle } and returning boolean.
+---@field aim_duration? string|integer Fallback aiming duration.
+---@field aim_duration_handler? string Named handler receiving { character = GameHandle } and returning aiming turns.
+---@field aim_deviation? number Fallback aiming deviation.
+---@field aim_deviation_handler? string Named handler receiving { character = GameHandle } and returning deviation multiplier.
+
+---@class StaticTerrainOptions : StaticMapTileOptions
+---@field transforms_into? string
+---@field roof? string
+---@field trap? string
+---@field phase_method? string
+---@field move_cost? integer
+---@field heat_radiation? integer
+---@field phase_targets? string[]
+---@field allowed_template_ids? string[]
+---@field phase_temperatures? (number|string)[] Phase thresholds in degrees Celsius.
+---@field growth? StaticTileGrowth
+---@field fruit_climate? StaticTileFruitClimate
+
+---@class StaticFurnitureOptions : StaticMapTileOptions
+---@field move_cost_mod? integer
+---@field required_strength? integer
+---@field fall_damage_reduction? integer
+---@field bonus_fire_warmth_feet? integer
+---@field mass? string|integer
+---@field keg_capacity? string|integer
+---@field crafting_pseudo_item? string
+---@field deployed_item? string
+---@field surgery_skill_multiplier? number
+---@field workbench? StaticTileWorkbench
+
+---@class StaticTileToolAction
+---@field duration? string
+---@field result? string
+---@field message? string|LocalizedText
+---@field sound? string|LocalizedText
+---@field byproducts? StaticTileToolDrop[]
+---@field prying? StaticTilePry
+
+---Define native terrain in ordered data.
+---@param options StaticTerrainOptions
+function CcbPlatformContent.define_terrain(options) end
+
+---Define native furniture in ordered data.
+---@param options StaticFurnitureOptions
+function CcbPlatformContent.define_furniture(options) end
+
 ---@param options ItemDefinitionOptions
 ---@return ItemDefinition
 function CcbPlatformContent.Item(options) end
+
+---@class StaticItemMaterial
+---@field id string Native material ID.
+---@field portions? number Relative material contribution. The native item factory truncates each weight to an integer.
+
+---@class StaticArmorMaterial
+---@field id string Native material ID.
+---@field coverage? integer Percentage covered by this material.
+---@field thickness? number Material thickness in millimeters.
+---@field ignore_sheet_thickness? boolean
+
+---@class StaticItemArmorPortion
+---@field covers? string[] Native body parts.
+---@field covers_all? boolean Cover all body parts.
+---@field covers_except? string[]
+---@field subparts? string[]
+---@field subparts_except? string[]
+---@field layers? string[]
+---@field encumbrance_modifiers? string[]
+---@field encumbrance? integer|[integer, integer]
+---@field coverage? integer
+---@field melee_coverage? integer
+---@field ranged_coverage? integer
+---@field vitals_coverage? integer
+---@field environmental_protection? integer
+---@field filtered_protection? integer
+---@field rigid_only? boolean
+---@field thickness? number
+---@field volume_encumbrance? number
+---@field breathability? string
+---@field materials? (string|StaticArmorMaterial)[]
+
+---@class StaticItemArmor
+---@field portions? StaticItemArmorPortion[] Ordered coverage and material layers.
+---@field thickness? number Default material thickness.
+---@field warmth? integer
+---@field environmental_protection? integer
+---@field filtered_protection? integer
+---@field sided? boolean
+---@field power_armor? boolean
+---@field broken_item? string
+---@field damage_verb? string|LocalizedText
+---@field covers? string[]
+---@field valid_mods? string[]
+
+---@class StaticItemVitamin
+---@field id string Native vitamin or allergen ID.
+---@field amount integer|string Native vitamin units or a mass with a unit.
+
+---@class StaticItemRotSpawn
+---@field monster? string Native monster type to spawn.
+---@field group? string Native monster group to spawn from.
+---@field chance? integer
+---@field amount? [integer, integer]
+
+---@class StaticItemAddiction
+---@field id string Native addiction type.
+---@field potential integer Exposure strength for this addiction.
+
+---@class StaticItemContamination
+---@field disease string
+---@field probability number
+
+---@class StaticItemPocketActivityNoise
+---@field volume? integer
+---@field chance? integer
+
+---@class StaticItemPocketSealedData
+---@field spoil_multiplier? number
+
+---@class StaticItemComestible
+---@field kind? 'FOOD'|'DRINK'|'MED'|'INVALID' Omit to inherit the native type.
+---@field tool? string
+---@field cooks_like? string
+---@field eats_like? string
+---@field smoking_result? string
+---@field cooked_item? string
+---@field cooking_energy? string Energy with a native unit.
+---@field addiction? string
+---@field addictions? (string|StaticItemAddiction)[] Ordered addictions. String entries use addiction_potential. Mutually exclusive with addiction.
+---@field servings? integer
+---@field calories? integer
+---@field fun? integer
+---@field quench? integer
+---@field healthy? integer
+---@field stimulation? integer
+---@field sensitivity? integer
+---@field sleepiness? integer
+---@field parasites? integer
+---@field addiction_potential? integer
+---@field monotony_penalty? integer
+---@field freezing_point? number
+---@field shelf_life? integer|string Duration with a native unit or a legacy turn count.
+---@field pet_food? string[]
+---@field vitamins? StaticItemVitamin[]
+---@field contamination? StaticItemContamination[]
+---@field rot_spawn? StaticItemRotSpawn
+---@field on_consume? string Named handler registered by this Mod. Receives the consumer and item before the native consumption path decrements charges.
+
+---@class StaticItemPocket
+---@field kind? string Native pocket type.
+---@field id? string Stable pocket identifier used by firing requirements.
+---@field capacity? string Volume with a native unit.
+---@field mass_limit? string Mass with a native unit.
+---@field max_item_length? string
+---@field min_item_length? string
+---@field min_item_volume? string
+---@field max_item_volume? string
+---@field magazine_well? string
+---@field default_magazine? string
+---@field memory_capacity? string Electronic storage capacity with a native unit.
+---@field name? string|LocalizedText
+---@field description? string|LocalizedText
+---@field moves? integer
+---@field ripoff? integer
+---@field extra_encumbrance? integer
+---@field volume_encumbrance? number
+---@field weight_multiplier? number
+---@field volume_multiplier? number
+---@field spoil_multiplier? number
+---@field holster? boolean
+---@field ablative? boolean
+---@field transparent? boolean
+---@field rigid? boolean
+---@field watertight? boolean
+---@field airtight? boolean
+---@field inherits_flags? boolean
+---@field fire_protection? boolean
+---@field open_container? boolean
+---@field forbidden? boolean
+---@field activity_noise? StaticItemPocketActivityNoise
+---@field sealed_data? StaticItemPocketSealedData
+---@field allowed_flags? string[]
+---@field allowed_items? string[]
+---@field allowed_materials? string[]
+---@field allowed_speedloaders? string[]
+---@field ammunition? table<string, integer> Capacity by ammunition type.
+
+---@class StaticItemBarrelDamage
+---@field length string Barrel length with a native unit.
+---@field amount number
+
+---@class StaticItemDamageUnit
+---@field type string Native damage type ID.
+---@field amount? number
+---@field penetration? number
+---@field damage_multiplier? number
+---@field armor_multiplier? number
+---@field constant_damage_multiplier? number
+---@field constant_armor_multiplier? number
+---@field barrels? StaticItemBarrelDamage[]
+
+---@alias StaticItemDamage StaticItemDamageUnit|StaticItemDamageUnit[]
+
+---@class StaticItemBarrelDispersion
+---@field length string Barrel length with a native unit.
+---@field dispersion integer
+
+---@class StaticItemAmmunition
+---@field type? string Native ammunition type. Omit to inherit.
+---@field casing? string Item left as a casing.
+---@field drop? string Item dropped by the projectile.
+---@field drop_chance? number
+---@field drop_active? boolean
+---@field range? integer
+---@field dispersion? integer
+---@field recoil? integer
+---@field recovery_chance? integer
+---@field count? integer Default ammunition charges.
+---@field loudness? integer
+---@field projectile_count? integer
+---@field shot_spread? integer
+---@field range_multiplier? number
+---@field critical_multiplier? number
+---@field show_stats? boolean
+---@field effects? string[]
+---@field damage? StaticItemDamage
+---@field shot_damage? StaticItemDamage
+---@field barrel_dispersion? StaticItemBarrelDispersion[]
+
+---@class StaticItemMagazine
+---@field ammunition? string[] Accepted ammunition types.
+---@field default_ammo? string Default ammunition item ID.
+---@field linkage? string Link item ID for belts.
+---@field capacity? integer
+---@field count? integer Initial ammunition count.
+---@field reload_time? integer
+---@field jam_multiplier? number
+
+---@class StaticItemGunMode
+---@field id? string Native firing-mode ID. Omit id and label when defining a fixed burst.
+---@field label? string|LocalizedText Menu label.
+---@field quantity? integer Shots or strikes per use. Provide both quantity and rpm for a fixed burst.
+---@field rpm? integer Firing rate in rounds per minute.
+---@field flags? string[]
+
+---@class StaticItemGunModLocation
+---@field id string|LocalizedText Native gun modification location.
+---@field count integer Number of available slots there.
+
+---@class StaticItemFiringRequirement
+---@field pocket string Pocket ID that provides the resource.
+---@field count integer Charges consumed from this pocket.
+
+---@class StaticItemGun
+---@field skill? string|LocalizedText Native skill ID. Localized text uses the gun_type_type context.
+---@field ammunition? string[]
+---@field range? integer
+---@field damage? StaticItemDamage
+---@field dispersion? integer
+---@field sight_dispersion? integer
+---@field recoil? integer
+---@field handling? integer
+---@field durability? integer
+---@field loudness? integer
+---@field clip_size? integer
+---@field reload_time? integer
+---@field reload_noise? string|LocalizedText
+---@field reload_noise_volume? integer
+---@field barrel_volume? string
+---@field barrel_length? string
+---@field built_in_mods? string[]
+---@field default_mods? string[]
+---@field energy_drain? string
+---@field blackpowder_tolerance? integer
+---@field min_cycle_recoil? integer
+---@field effects? string[]
+---@field ammo_per_shot? integer
+---@field heat_per_shot? number
+---@field cooling? number
+---@field overheat_threshold? number
+---@field jam_multiplier? number
+---@field mod_locations? StaticItemGunModLocation[]
+---@field modes? StaticItemGunMode[]
+---@field injuries? table<string, integer>
+---@field firing_requirements? table<string, StaticItemFiringRequirement[]>
+
+---@class StaticItemAdditions
+---@field flags? string[]
+---@field pet_food? string[]
+---@field materials? string[]
+---@field techniques? string[]
+---@field weapon_categories? string[]
+---@field qualities? StaticItemQuality[]
+---@field vitamins? StaticItemVitamin[]
+---@field contamination? StaticItemContamination[]
+---@field rot_spawn? StaticItemRotSpawn
+---@field variants? ItemVariantDefinitionOptions[]
+---@field mod_locations? StaticItemGunModLocation[]
+---@field projectile_effects? string[]
+---@field firing_effects? string[]
+
+---@class StaticItemRemovals
+---@field flags? string|string[]
+---@field materials? string[]
+---@field qualities? string[]|StaticItemQuality[]
+---@field vitamins? StaticItemVitamin[]
+---@field projectile_effects? string[]
+---@field firing_effects? string[]
+
+---@class StaticItemScales
+---@field mass? number
+---@field volume? number
+---@field length? number
+---@field price? number
+---@field survival_price? number
+---@field warmth? number
+---@field calories? number
+---@field healthy? number
+---@field encumbrance? number
+---@field fun? number
+---@field quench? number
+---@field parasites? number
+---@field dispersion? number
+---@field sight_dispersion? number
+---@field recoil? number
+---@field range? number
+---@field shot_spread? number
+---@field loudness? number
+---@field count? number
+---@field reload_time? number
+---@field damage? StaticItemDamage
+---@field shot_damage? StaticItemDamage
+---@field ranged_damage? StaticItemDamage
+---@field melee_damage? table<string, number>
+
+---@class StaticItemOffsets
+---@field mass? string
+---@field volume? string
+---@field warmth? integer
+---@field fun? integer
+---@field quench? integer
+---@field price? string
+---@field survival_price? string
+---@field barrel_volume? string
+---@field range? integer
+---@field dispersion? integer
+---@field recoil? integer
+---@field accuracy? integer
+---@field damage? StaticItemDamage
+---@field ranged_damage? StaticItemDamage
+---@field melee_damage? table<string,number>
+---@field qualities? StaticItemQuality[]
+
+---@class StaticItemInheritance
+---@field add? StaticItemAdditions
+---@field remove? StaticItemRemovals
+---@field scale? StaticItemScales
+---@field offset? StaticItemOffsets
+
+---@class StaticItemFault
+---@field fault? string Native fault ID. Supply one of fault and group.
+---@field group? string Native fault group ID.
+---@field weight? number Weight for a single fault.
+---@field weight_multiplier? number Scale the members of a fault group.
+---@field weight_override? integer Override weights in a fault group.
+---@field weight_add? integer Adjust weights in a fault group.
+
+---@class StaticItemQuality
+---@field id string Native tool quality ID.
+---@field level integer
+---@field speed? number Crafting speed multiplier for this quality.
+
+---@class StaticItemFermentation
+---@field duration? string|integer Native duration or turns.
+---@field products? (string|{item:string, count:integer?, variant:string?})[] Result item IDs or counted variants.
+
+---@class StaticItemPetEquipment
+---@field slots? string[] Equipment slots. Required for a new pet equipment definition.
+---@field passive_effects? string[]
+---@field install_qualities? StaticItemQuality[]
+---@field mount_threshold_delta? integer
+---@field melee_hit_multiplier? number
+---@field melee_damage_multiplier? number
+---@field fear_multiplier? number
+---@field spook_multiplier? number
+---@field mounted_move_cost_multiplier? number
+
+---@class StaticItemMemoryCard
+---@field data_chance? integer
+---@field recipes_chance? integer
+---@field recipes_amount? integer
+---@field recipes_level_min? integer
+---@field recipes_level_max? integer
+---@field recipes_categories? string[]
+
+---@class StaticItemSnippetEntry
+---@field id string
+---@field text string|LocalizedText
+
+---@class StaticItemOptions
+---@field id string Stable item ID or abstract template ID.
+---@field abstract? boolean Register an inheritance template.
+---@field copy_from? string Item or abstract template to inherit.
+---@field name? string|LocalizedText
+---@field description? string|LocalizedText
+---@field symbol? string
+---@field color? string
+---@field category? string
+---@field looks_like? string
+---@field ascii_picture? string
+---@field variant_kind? 'generic'|'gun'|'drug'
+---@field phase? 'null'|'solid'|'liquid'|'gas'|'plasma'
+---@field display_type? 'DEFAULT'|'BY_WEIGHT'|'BY_VOLUME'|'BY_LENGTH'
+---@field default_container? string
+---@field repair_like? string
+---@field mass? string Mass with a native unit.
+---@field volume? string Volume with a native unit.
+---@field length? string Length with a native unit.
+---@field price? string Currency with a native unit.
+---@field survival_price? string Post-Cataclysm currency with a native unit.
+---@field integral_mass? string Installed mass with a native unit.
+---@field integral_volume? string Installed volume with a native unit.
+---@field integral_length? string Installed length with a native unit.
+---@field snippet_category? string|StaticItemSnippetEntry[]
+---@field revert_to? string
+---@field e_port? string
+---@field ememory_size? string
+---@field transfer_rate? string
+---@field nanofab_template_group? string
+---@field template_requirements? string
+---@field trait_group? string
+---@field e_ports_banned? string[]
+---@field max_energy_shield_hp? integer
+---@field solar_efficiency? number
+---@field transform_into? StaticItemTransformation Countdown transformation.
+---@field stackable? boolean
+---@field expand_snippets? boolean
+---@field sealed_container? boolean
+---@field explode_in_fire? boolean
+---@field stack_size? integer
+---@field light? integer
+---@field max_worn? integer
+---@field min_strength? integer
+---@field fertilizer_quality? number
+---@field flags? string[]
+---@field techniques? string[]
+---@field repair_materials? string[]
+---@field emissions? string[]
+---@field weapon_categories? string[]
+---@field materials? (string|StaticItemMaterial)[]
+---@field replace_materials? table<string,string>
+---@field melee_damage? table<string,number>
+---@field thrown_damage? StaticItemDamage
+---@field mounted_charge? StaticOrderedMountedCharge|false False removes an inherited profile.
+---@field throwing_recovery_chance? integer
+---@field accuracy? integer|ItemMeleeAccuracyOptions
+---@field pockets? StaticItemPocket[]
+---@field variants? ItemVariantDefinitionOptions[]
+---@field conditional_names? ItemConditionalName[]
+---@field faults? StaticItemFault[]
+---@field qualities? StaticItemQuality[]
+---@field charged_qualities? StaticItemQuality[]
+---@field properties? table<string,string>
+---@field variables? table<string,string|number|boolean>
+---@field memory_card? StaticItemMemoryCard
+---@field minimum_skills? StaticOrderedCountedId[]
+---@field inheritance? StaticItemInheritance
+---@field armor? StaticItemArmor
+---@field comestible? StaticItemComestible
+---@field ammunition? StaticItemAmmunition
+---@field magazine? StaticItemMagazine
+---@field gun? StaticItemGun
+---@field gunmod? StaticOrderedGunmod
+---@field toolmod? StaticOrderedAttachment
+---@field artifact? StaticOrderedArtifact
+---@field tool? StaticOrderedTool
+---@field pet_armor? StaticOrderedPetArmor
+---@field pet_equipment? StaticItemPetEquipment
+---@field engine? {displacement:integer?}
+---@field brewing? StaticItemFermentation
+---@field composting? StaticItemFermentation
+---@field seed? StaticOrderedSeed
+---@field milling? StaticOrderedMilling
+---@field bionic? StaticOrderedBionicItem
+---@field wheel? StaticOrderedWheel
+---@field subtype_order? string[] List all configured subtype fields in native loading order when using multiple subtypes.
+---@field blast? StaticItemBlast Special explosion profile of the item itself.
+---@field use_actions? StaticOrderedItemAction[]
+---@field tick_actions? StaticOrderedItemAction[]
+---@field countdown_action? StaticOrderedItemAction
+---@field drop_action? StaticOrderedItemAction
+---@field countdown_interval? string Duration with a native unit.
+
+---Register an item in the Mod's ordered data load, preserving native inheritance and finalization.
+---@param options StaticItemOptions
+function CcbPlatformContent.define_item(options) end
+
+---@alias StaticDialogueParticipant 'speaker'|'interlocutor'
+
+---A native predicate usable in ordered dialogue definitions.
+---@class StaticDialoguePredicate
+
+---@class StaticDialogueVariable
+---@field scope 'speaker'|'interlocutor'|'global'|'conversation'|'indirect'
+---@field key string Existing variable key, including when it was set by older content.
+
+---@class StaticDialogueStringVariable : StaticDialogueVariable
+---@field fallback? string String used when the variable is missing, defaulting to an empty string.
+
+---@class StaticDialogueLocalizedVariable : StaticDialogueVariable
+---@field fallback? string|LocalizedText Text to translate when the variable is missing.
+
+---@alias StaticDialogueStringValue string|StaticDialogueStringVariable
+
+---@alias StaticDialogueActorState 'male'|'female'|'available'|'following'|'friendly'|'hostile'
+---| 'offers_skill_training'|'offers_style_training'|'offers_spell_training'
+---| 'mission_complete'|'mission_incomplete'|'mission_failed'|'has_activity'|'has_weapon'|'outside'|'is_avatar'|'is_npc'|'is_character'
+
+---@class StaticDialoguePredicates
+local StaticDialoguePredicates = {}
+
+---Evaluate a registered runtime predicate handler receiving a read-only dialogue context.
+---@param id string
+---@return StaticDialoguePredicate
+function StaticDialoguePredicates.handler(id) end
+
+---Evaluate these predicates in order until one fails.
+---@param conditions StaticDialoguePredicate[]
+---@return StaticDialoguePredicate
+function StaticDialoguePredicates.all(conditions) end
+
+---Evaluate these predicates in order until one succeeds.
+---@param conditions StaticDialoguePredicate[]
+---@return StaticDialoguePredicate
+function StaticDialoguePredicates.any(conditions) end
+
+---@param condition StaticDialoguePredicate
+---@return StaticDialoguePredicate
+function StaticDialoguePredicates.negate(condition) end
+
+---True when at least two evaluated strings match.
+---@param values StaticDialogueStringValue[]
+---@return StaticDialoguePredicate
+function StaticDialoguePredicates.any_equal(values) end
+
+---@param role StaticDialogueParticipant
+---@param id StaticDialogueStringValue
+---@return StaticDialoguePredicate
+function StaticDialoguePredicates.has_trait(role, id) end
+
+---@param role StaticDialogueParticipant
+---@param ids StaticDialogueStringValue[]
+---@return StaticDialoguePredicate
+function StaticDialoguePredicates.has_any_trait(role, ids) end
+
+---@param role StaticDialogueParticipant
+---@param id StaticDialogueStringValue
+---@return StaticDialoguePredicate
+function StaticDialoguePredicates.has_flag(role, id) end
+
+---@param role StaticDialogueParticipant
+---@param id StaticDialogueStringValue
+---@return StaticDialoguePredicate
+function StaticDialoguePredicates.wears(role, id) end
+
+---True when the participant has at least one item or one charge.
+---@param role StaticDialogueParticipant
+---@param id StaticDialogueStringValue
+---@return StaticDialoguePredicate
+function StaticDialoguePredicates.has_item(role, id) end
+
+---Charges and amounts use the native inventory rules for charge-counted items.
+---@param role StaticDialogueParticipant
+---@param id StaticDialogueStringValue
+---@param count? number
+---@param charges? number
+---@return StaticDialoguePredicate
+function StaticDialoguePredicates.has_inventory(role, id, count, charges) end
+
+---@param role StaticDialogueParticipant
+---@param id StaticDialogueStringValue
+---@param intensity? number Minimum intensity, if supplied.
+---@param body_part? StaticDialogueStringValue Defaults to the body part supplied by the conversation, if any.
+---@return StaticDialoguePredicate
+function StaticDialoguePredicates.has_effect(role, id, intensity, body_part) end
+
+---True when the speaker owns an active mission of this type.
+---@param id StaticDialogueStringValue
+---@return StaticDialoguePredicate
+function StaticDialoguePredicates.has_mission(id) end
+
+---@param role StaticDialogueParticipant
+---@param state StaticDialogueActorState
+---@return StaticDialoguePredicate
+function StaticDialoguePredicates.actor_state(role, state) end
+
+---@param state 'daylight'|'has_speaker'|'radio'|'has_reason'|'mission_offers_generic_rewards'
+---@return StaticDialoguePredicate
+function StaticDialoguePredicates.conversation_state(state) end
+
+---@param role StaticDialogueParticipant
+---@param attribute 'strength'|'dexterity'|'intelligence'|'perception'
+---@param minimum number
+---@return StaticDialoguePredicate
+function StaticDialoguePredicates.minimum_attribute(role, attribute, minimum) end
+
+---Compare the number of assigned missions in the current conversation.
+---@param minimum integer
+---@param maximum? integer
+---@return StaticDialoguePredicate
+function StaticDialoguePredicates.assigned_missions(minimum, maximum) end
+
+---@param role StaticDialogueParticipant
+---@param minimum integer
+---@param maximum? integer
+---@return StaticDialoguePredicate
+function StaticDialoguePredicates.available_missions(role, minimum, maximum) end
+
+---@class StaticDialogueGenderedLine
+---@field gendered string
+---@field participants StaticDialogueParticipant[]
+
+---@class StaticDialogueRandomLine
+---@field choices StaticDialogueLine[] Choose one with the native dialogue RNG.
+
+---@class StaticDialogueJoinedLine
+---@field joined StaticDialogueLine[] Concatenate each line in order.
+
+---@class StaticDialogueConditionalLine
+---@field when StaticDialoguePredicate
+---@field yes? StaticDialogueLine
+---@field no? StaticDialogueLine
+
+---@class StaticDialogueSpecialLine
+---@field special 'hint'|'consume_reason'|'list_faction_camp_sites'
+
+---@class StaticDialogueHandlerLine
+---@field handler string Registered handler id returning a dialogue string.
+
+---@alias StaticDialogueLine string|LocalizedText|StaticDialogueGenderedLine|StaticDialogueRandomLine|StaticDialogueJoinedLine|StaticDialogueConditionalLine|StaticDialogueSpecialLine|StaticDialogueHandlerLine
+
+---Record literal gendered dialogue text for native translation at display time.
+---@param text string
+---@param participants StaticDialogueParticipant[]
+---@return StaticDialogueGenderedLine
+function CcbPlatformContent.gendered_line(text, participants) end
+
+---@alias StaticDialogueNativeAction
+---| 'assign_mission'|'mission_success'|'mission_failure'|'clear_mission'|'mission_reward'
+---| 'start_trade'|'assign_guard'|'stop_guard'|'npc_die'|'wake_up'|'reveal_stats'|'end_conversation'
+---| 'insult_combat'|'give_equipment'|'give_aid'|'give_all_aid'|'bionic_install'|'bionic_remove'
+---| 'follow'|'follow_only'|'deny_follow'|'deny_lead'|'deny_equipment'|'deny_train'|'deny_personal_info'
+---| 'hostile'|'flee'|'leave'|'stop_following'|'goto_location'|'stranger_neutral'|'start_mugging'
+---| 'player_leaving'|'drop_weapon'|'drop_stolen_item'|'remove_stolen_status'
+---| 'player_weapon_away'|'player_weapon_drop'|'lead_to_safety'|'start_training'
+---| 'start_training_npc'|'start_training_seminar'|'npc_rules_menu'|'clear_overrides'|'npc_thankful'|'nothing'
+---| 'dismount'|'find_mount'|'morale_chat_activity'|'drop_items_in_place'|'start_camp'|'basecamp_mission'
+---| 'return_to_camp_duties'|'repair_bionic_limbs'|'bionic_install_allies'|'bionic_remove_allies'
+---| 'sort_loot'|'do_chop_plank'|'do_vehicle_deconstruct'|'do_vehicle_repair'
+---| 'select_vehicle_part_service'|'quote_vehicle_full_repair'|'start_vehicle_full_repair'
+---| 'do_chop_trees'|'do_fishing'|'do_construction'|'do_mining'|'do_mopping'
+---| 'do_read'|'do_eread'|'do_read_repeatedly'|'do_study'|'do_craft'
+---| 'do_butcher'|'do_farming'|'assign_camp'|'abandon_camp'
+---| 'buy_cow'|'buy_chicken'|'buy_horse'|'lesser_give_aid'|'lesser_give_all_aid'
+---| 'barber_beard'|'barber_hair'|'buy_haircut'|'buy_shave'
+---| 'revert_activity'|'copy_npc_rules'|'set_npc_pickup'|'pick_style'
+---| 'do_disassembly'|'distribute_food_auto'
+---| 'u_bulk_trade_accept'|'npc_bulk_trade_accept'|'u_bulk_donate'|'npc_bulk_donate'
+---| 'lightning'|'u_vomit'|'npc_vomit'|'u_marlossify'|'npc_marlossify'
+---| 'u_die'|'u_cancel_activity'|'npc_cancel_activity'|'u_prevent_death'|'npc_prevent_death'
+---| 'next_weather'|'npc_gets_item'|'npc_gets_item_to_use'
+---| 'u_ranged_attack'|'npc_ranged_attack'
+---| 'open_dialogue'|'take_control'|'take_control_menu'
+---| 'u_make_radio_representative'|'npc_make_radio_representative'
+---| 'u_wants_to_talk'|'npc_wants_to_talk'
+
+---A native effect usable in an ordered dialogue definition.
+---@class StaticDialogueAction
+
+---@class StaticDialogueEffectOptions
+---@field turns? integer Duration in turns. Required if the effect is temporary.
+---@field permanent? boolean Apply a permanent effect.
+---@field body_part? StaticDialogueStringValue Defaults to the whole body.
+---@field force? boolean Apply despite ordinary immunity rules.
+---@field intensity? number Defaults to the native initial intensity.
+
+---@class StaticDialogueMissionResult
+---@field success? boolean Conclude the mission.
+---@field step? integer Advance the mission to this step. Supply either step or success.
+
+---@class StaticDialogueActions
+local StaticDialogueActions = {}
+
+---Run a registered runtime handler receiving a writable dialogue context.
+---@param id string
+---@return StaticDialogueAction
+function StaticDialogueActions.handler(id) end
+
+---Run a named native mapgen update at the speaker's terrain or the nearest matching terrain.
+---Uses the participants' selected mission and refreshes the affected map cache.
+---@param id StaticDialogueStringValue
+---@param terrain? StaticDialogueStringValue
+---@return StaticDialogueAction
+function StaticDialogueActions.update_map(id, terrain) end
+
+---Write the current game turn as a number in the selected variable.
+---@param target StaticDialogueVariable
+---@return StaticDialogueAction
+function StaticDialogueActions.record_time(target) end
+
+---Show a translated popup to the player speaker, offer activity interruption, and log the message.
+---@param message string|LocalizedText|StaticDialogueLocalizedVariable
+---@param severity? string Native message type, default neutral.
+---@return StaticDialogueAction
+function StaticDialogueActions.notify_player(message, severity) end
+
+---Open a topic for the avatar speaker. An empty topic uses the current interlocutor.
+---@param topic StaticDialogueStringValue
+---@return StaticDialogueAction
+function StaticDialogueActions.open_conversation(topic) end
+
+---Set an actor variable and emit the native variable-change event. An array selects a value at random.
+---@param role StaticDialogueParticipant
+---@param key string
+---@param value string|string[]
+---@return StaticDialogueAction
+function StaticDialogueActions.set_actor_value(role, key, value) end
+
+---Write the current turn as a string in the actor variable.
+---@param role StaticDialogueParticipant
+---@param key string
+---@return StaticDialogueAction
+function StaticDialogueActions.record_turn(role, key) end
+
+---@param role StaticDialogueParticipant
+---@param key string
+---@return StaticDialogueAction
+function StaticDialogueActions.clear_actor_value(role, key) end
+
+---Choose a value, resolve it at the time of the action, and write to the target variable.
+---@param target StaticDialogueVariable
+---@param values StaticDialogueStringValue[]
+---@param expand_tags? boolean
+---@return StaticDialogueAction
+function StaticDialogueActions.set_string(target, values, expand_tags) end
+
+---@param target StaticDialogueVariable
+---@param values (string|LocalizedText|StaticDialogueLocalizedVariable)[]
+---@param expand_tags? boolean
+---@return StaticDialogueAction
+function StaticDialogueActions.set_translated_string(target, values, expand_tags) end
+
+---Assign a new mission of the specified type to the speaker.
+---@param id StaticDialogueStringValue
+---@param deadline? number Absolute turn measured from turn zero. Zero uses the mission's own deadline.
+---@return StaticDialogueAction
+function StaticDialogueActions.assign_mission(id, deadline) end
+
+---@param id StaticDialogueStringValue
+---@return StaticDialogueAction
+function StaticDialogueActions.offer_mission(id) end
+
+---@param id StaticDialogueStringValue
+---@param result StaticDialogueMissionResult
+---@return StaticDialogueAction
+function StaticDialogueActions.finish_mission(id, result) end
+
+---Change the interlocutor's opening topic for later conversations.
+---@param topic StaticDialogueStringValue
+---@return StaticDialogueAction
+function StaticDialogueActions.set_first_topic(topic) end
+
+---@param amount number
+---@return StaticDialogueAction
+function StaticDialogueActions.adjust_faction_trust(amount) end
+
+---@param role StaticDialogueParticipant
+---@param id StaticDialogueStringValue
+---@param options StaticDialogueEffectOptions
+---@return StaticDialogueAction
+function StaticDialogueActions.add_effect(role, id, options) end
+
+---@param role StaticDialogueParticipant
+---@param ids StaticDialogueStringValue[]
+---@param body_part? StaticDialogueStringValue A specific part, bp_null (default), or ALL.
+---@return StaticDialogueAction
+function StaticDialogueActions.remove_effects(role, ids, body_part) end
+
+---@param role StaticDialogueParticipant
+---@param id StaticDialogueStringValue
+---@param variant? StaticDialogueStringValue
+---@return StaticDialogueAction
+function StaticDialogueActions.replace_mutation(role, id, variant) end
+
+---Remove all matching items from this participant's inventory.
+---@param role StaticDialogueParticipant
+---@param id StaticDialogueStringValue
+---@return StaticDialogueAction
+function StaticDialogueActions.remove_items(role, id) end
+
+---@param rule StaticDialogueStringValue
+---@param enabled boolean
+---@return StaticDialogueAction
+function StaticDialogueActions.set_ally_rule(rule, enabled) end
+
+---@class StaticDialoguePetOptions
+---@field cost? integer
+---@field count? integer
+---@field pacified? boolean
+---@field name? string|LocalizedText|StaticDialogueLocalizedVariable
+
+---@param id StaticDialogueStringValue
+---@param options StaticDialoguePetOptions
+---@return StaticDialogueAction
+function StaticDialogueActions.purchase_pet(id, options) end
+
+---Transfer items or charges from the speaker to the interlocutor, including ownership and feedback.
+---@param id StaticDialogueStringValue
+---@param count? integer Default one.
+---@param debt? integer Add this amount to the interlocutor's debt on success.
+---@return StaticDialogueAction
+function StaticDialogueActions.transfer_items(id, count, debt) end
+
+---Offer free equipment from the interlocutor up to a fixed or modifier-computed allowance.
+---@param allowance integer|StaticDialogueTrialModifier[]
+---@return StaticDialogueAction
+function StaticDialogueActions.give_equipment(allowance) end
+
+---Run an action or list of actions conditionally based on a dialogue predicate.
+---@param when StaticDialoguePredicate
+---@param then_actions StaticDialogueAction|StaticDialogueAction[]
+---@param else_actions? StaticDialogueAction|StaticDialogueAction[]
+---@return StaticDialogueAction
+function StaticDialogueActions.conditional(when, then_actions, else_actions) end
+
+---@class StaticDialogueOpinion
+---@field trust? integer
+---@field fear? integer
+---@field value? integer
+---@field anger? integer
+---@field owed? integer
+---@field sold? integer
+
+---@class StaticDialogueOutcome
+---@field next_topic? string Native topic id.
+---@field native_actions? StaticDialogueNativeAction[] Built-in conversation operations in execution order.
+---@field actions? (StaticDialogueNativeAction|StaticDialogueAction)[] Ordered actions. Supply either actions or native_actions.
+---@field opinion? StaticDialogueOpinion
+---@field mission_opinion? StaticDialogueOpinion
+
+---@class StaticDialogueTrialModifier
+---@field score string Native dialogue trial score id.
+---@field scale integer
+
+---@class StaticDialogueTrial
+---@field kind? 'none'|'lie'|'persuade'|'intimidate'|'skill_check'|'condition'
+---@field difficulty? integer Required for an active trial.
+---@field skill? string Required for a skill check.
+---@field when? StaticDialoguePredicate Required when kind is 'condition'.
+---@field modifiers? StaticDialogueTrialModifier[]
+
+---@class StaticDialogueReply : StaticDialogueOutcome
+---@field when? StaticDialoguePredicate Determine whether the reply is available.
+---@field show_when? StaticDialoguePredicate Show the reply even if the availability rule fails.
+---@field text? string|LocalizedText
+---@field text_when? StaticDialoguePredicate Condition determining whether `text` or `false_text` is shown.
+---@field false_text? string|LocalizedText Alternate text displayed when `text_when` evaluates to false.
+---@field trial? StaticDialogueTrial
+---@field success? StaticDialogueOutcome
+---@field failure? StaticDialogueOutcome
+---@field switch? boolean
+---@field default? boolean
+---@field show_always? boolean
+---@field show_reason? string
+---@field failure_topic? string
+---@field failure_explanation? string|LocalizedText
+
+---@class StaticDialogueRepeatReply
+---@field reply StaticDialogueReply
+---@field items? string[] Match items in inventory.
+---@field categories? string[] Match items by category.
+---@field interlocutor_inventory? boolean Use the interlocutor's inventory.
+---@field include_containers? boolean Compare category against a container's contents.
+
+---@class StaticDialogueEntryRule
+---@field when? StaticDialoguePredicate Checked after reply generation.
+---@field once? string Persist a once-per-speaker marker under the primary topic id.
+---@field actions? (StaticDialogueNativeAction|StaticDialogueAction)[] Executed in order when the rule applies.
+---@field opinion? StaticDialogueOpinion
+---@field mission_opinion? StaticDialogueOpinion
+
+---@class StaticDialogueTopicOptions
+---@field id string|string[] Topic id or aliases.
+---@field line? StaticDialogueLine
+---@field replies? StaticDialogueReply[]
+---@field repeat_replies? StaticDialogueRepeatReply[]
+---@field on_enter? StaticDialogueEntryRule[] Topic entry rules executed in registration order.
+---@field insert_before_standard_exits? boolean
+---@field replace_native_replies? boolean
+
+---Contribute dialogue in native Mod data order, appending to existing topics with the same id.
+---@param options StaticDialogueTopicOptions
+function CcbPlatformContent.define_dialogue_topic(options) end
+
+---@class StaticMutationLinks
+---@field categories? string[]
+---@field prerequisites? string[]
+---@field secondary_prerequisites? string[]
+---@field threshold_requirements? string[]
+---@field cancels? string[]
+---@field replacements? string[]
+---@field additions? string[]
+---@field flags? string[]
+---@field active_flags? string[]
+---@field inactive_flags? string[]
+---@field types? string[]
+
+---@class StaticMutationVariant
+---@field id string
+---@field name string|LocalizedText
+---@field description string|LocalizedText
+---@field weight? integer
+---@field append_description? boolean
+
+---@class StaticMutationAppearance
+---@field id string
+---@field tile_category string
+
+---@class StaticMutationItemAction
+---@field item? string Item ID.
+---@field message? string|LocalizedText
+
+---@class StaticMutationTransform
+---@field target? string Mutation ID.
+---@field message? string|LocalizedText
+---@field active? boolean
+---@field safe? boolean
+---@field moves? integer
+
+---@class StaticMutationAttack
+---@field player_message string|LocalizedText
+---@field npc_message string|LocalizedText
+---@field body_part? string
+---@field chance integer One-in-N chance.
+---@field native_effect? boolean Use the attack already defined for this mutation in the engine.
+---@field required_mutations? string[]
+---@field blocker_mutations? string[]
+---@field base_damage? StaticItemDamage
+---@field strength_damage? StaticItemDamage
+
+---@class StaticMutationArmor
+---@field parts? string[]
+---@field part_types? string[]
+---@field resistances table<string, number> Resistances keyed by damage type.
+
+---@class StaticMutationWetProtection
+---@field part string
+---@field ignored? integer
+---@field neutral? integer
+---@field good? integer
+
+---@class StaticMutationSocialModifiers
+---@field lie? integer
+---@field persuade? integer
+---@field intimidate? integer
+
+---@class StaticMutationPersonality
+---@field min_aggression? integer
+---@field max_aggression? integer
+---@field min_bravery? integer
+---@field max_bravery? integer
+---@field min_collector? integer
+---@field max_collector? integer
+---@field min_altruism? integer
+---@field max_altruism? integer
+
+---@class StaticMutationComfortCondition
+---@field kind 'terrain'|'furniture'|'trap'|'field'|'vehicle'|'character'|'trait'
+---@field id? string
+---@field flag? string
+---@field intensity? integer Minimum field intensity for a field condition.
+---@field active? boolean Match only active mutations in a trait condition.
+---@field invert? boolean
+
+---@class StaticMutationComfortMessage
+---@field text string|LocalizedText
+---@field rating? string Native message rating.
+
+---@class StaticMutationComfort
+---@field conditions StaticMutationComfortCondition[]
+---@field any_condition? boolean Match any condition instead of requiring all of them.
+---@field comfort? string Native comfort level.
+---@field add_human_comfort? boolean
+---@field use_better_comfort? boolean
+---@field add_sleep_aids? boolean
+---@field try_message? StaticMutationComfortMessage
+---@field hint_message? StaticMutationComfortMessage
+---@field sleep_message? StaticMutationComfortMessage
+
+---@class StaticMutationOptions : StaticMutationLinks
+---@field id string Stable mutation or abstract template ID.
+---@field abstract? boolean Register an inheritance template.
+---@field copy_from? string Existing or deferred mutation or template.
+---@field name? string|LocalizedText
+---@field description? string|LocalizedText
+---@field scent_type? string
+---@field points? integer
+---@field vitamin_cost? integer
+---@field visibility? integer
+---@field ugliness? integer
+---@field cost? integer
+---@field scent_intensity? integer
+---@field starting_trait? boolean
+---@field chargen_allow_npc? boolean
+---@field random_start_allowed? boolean
+---@field mixed_effect? boolean
+---@field active? boolean
+---@field starts_active? boolean
+---@field destroys_gear? boolean
+---@field allow_soft_gear? boolean
+---@field consumes_calories? boolean
+---@field consumes_water? boolean
+---@field consumes_rest? boolean
+---@field consumes_mana? boolean
+---@field consumes_stamina? boolean
+---@field valid? boolean
+---@field purifiable? boolean
+---@field threshold? boolean
+---@field strict_threshold_requirements? boolean
+---@field profession? boolean
+---@field debug? boolean
+---@field player_display? boolean
+---@field vanity? boolean
+---@field dummy? boolean
+---@field activation_setup_only? boolean
+---@field on_activate? string Mod handler receiving MutationActivationPayload after native activation costs. Set activation_setup_only=true to keep the mutation powered after it runs.
+---@field on_deactivate? string Mod handler receiving MutationActivationPayload after native deactivation and enchantment updates.
+---@field on_process? string Mod handler receiving MutationActivationPayload at the native processing interval for powered and passive mutations.
+---@field initial_martial_arts? string[]
+---@field threshold_substitutes? string[]
+---@field ignored_by? string[]
+---@field empathize_with? string[]
+---@field no_empathize_with? string[]
+---@field can_only_eat? string[]
+---@field can_only_heal_with? string[]
+---@field can_heal_with? string[]
+---@field allowed_categories? string[]
+---@field enchantments? string[] Registered enchantment IDs.
+---@field bionic_exclusions? string[]
+---@field restricts_gear? string[]
+---@field remove_rigid? string[]
+---@field allowed_item_flags? string[]
+---@field integrated_armor? string[]
+---@field body_temperature? integer[] Exactly two temperature deltas in legacy body part temperature units.
+---@field add? StaticMutationLinks
+---@field remove? StaticMutationLinks
+---@field monster_cameras? table<string, integer> Vision range by monster ID.
+---@field spells_learned? table<string, integer> Initial level by spell ID.
+---@field craft_skill_bonuses? table<string, integer>
+---@field body_light? table<string, number>
+---@field species_anger? table<string, integer>
+---@field social_modifiers? StaticMutationSocialModifiers
+---@field personality? StaticMutationPersonality
+---@field provided_qualities? table<string, integer>
+---@field variants? StaticMutationVariant[]
+---@field appearance? StaticMutationAppearance
+---@field vitamin_intervals? table<string, integer> Interval in turns by vitamin ID.
+---@field vitamin_absorption? table<string, table<string, number>> Multiplier by material ID and vitamin ID.
+---@field armor? StaticMutationArmor[]
+---@field wet_protection? StaticMutationWetProtection[]
+---@field encumbrance? table<string, integer>
+---@field covered_encumbrance? table<string, integer>
+---@field encumbrance_multipliers? table<string, number>
+---@field bionic_slots? table<string, integer>
+---@field activation_message? string|LocalizedText
+---@field cooldown? integer|string Turns or a duration with units.
+---@field spawn_item? StaticMutationItemAction
+---@field ranged_mutation? StaticMutationItemAction
+---@field transform? StaticMutationTransform
+---@field attacks? StaticMutationAttack[]
+---@field comfort? StaticMutationComfort[]
+
+---Register a mutation during ordered Mod data loading, preserving native inheritance.
+---@param options StaticMutationOptions
+function CcbPlatformContent.define_mutation(options) end
+
+---@class StaticMonsterAttackReference
+---@field reference string Registered monster attack to copy.
+---@field cooldown number|integer[] Turns, or inclusive integer bounds sampled each time the native attack needs its cooldown.
+
+---@class StaticMonsterGrabSettings
+---@field strength? integer
+---@field pull_chance? integer
+---@field drag_distance? integer
+---@field drag_deviation? integer
+---@field break_distance? integer
+---@field move_cost_multiplier? number
+---@field pull_weight_ratio? number
+---@field exclusive? boolean
+---@field respect_seatbelts? boolean
+---@field effect? string
+
+---@class StaticMonsterGunAttack
+---@field weapon? string Native item ID of the gun.
+---@field ammo? string
+---@field skills? {id:string,level:integer}[] Native skill levels of the simulated gunner.
+---@field ranges? {minimum:integer,maximum:integer,mode?:string}[] Native engagement bands with optional firing mode.
+---@field strength? integer
+---@field dexterity? integer
+---@field intelligence? integer
+---@field perception? integer
+---@field max_ammo? integer
+---@field targeting_cost? integer
+---@field targeting_timeout? integer
+---@field targeting_extension? integer
+---@field targeting_volume? integer
+---@field lock_player? boolean
+---@field lock_npc? boolean
+---@field lock_monster? boolean
+---@field laser_lock? boolean
+---@field target_moving_vehicles? boolean
+---@field require_sunlight? boolean
+---@field description? string|LocalizedText
+---@field failure_message? string|LocalizedText
+---@field empty_sound? string|LocalizedText
+---@field targeting_sound? string|LocalizedText
+
+---@class StaticMonsterAttackOverride
+---@field id? string Native attack ID. Required when configuring a registered attack with no kind.
+---@field kind? 'leap'|'spell'|'melee'|'bite'|'scripted'|'gun'|'polymorph_special' Native attack actor type.
+---@field gun? StaticMonsterGunAttack
+---@field form? string Native monster ID for a polymorph attack.
+---@field keep_speed? boolean
+---@field keep_hp? boolean
+---@field keep_anger? boolean
+---@field action? string Named handler required for scripted attacks. Return true to consume the attack.
+---@field cooldown? number|integer[] Turns, or inclusive integer bounds sampled at each native cooldown evaluation. Required for an inline actor without inherited defaults.
+---@field move_cost? integer
+---@field accuracy? integer
+---@field range? integer Melee range.
+---@field minimum_hit_size? integer
+---@field maximum_hit_size? integer
+---@field throw_strength? integer
+---@field infection_chance? integer
+---@field minimum_damage_multiplier? number
+---@field maximum_damage_multiplier? number
+---@field minimum_range? number Minimum leap distance.
+---@field maximum_range? number Maximum leap distance.
+---@field minimum_target_distance? number
+---@field maximum_target_distance? number
+---@field allow_no_target? boolean
+---@field prefer_leap? boolean
+---@field random_leap? boolean
+---@field ignore_destination_terrain? boolean
+---@field ignore_destination_danger? boolean
+---@field no_adjacent? boolean
+---@field dodgeable? boolean
+---@field uncanny_dodgeable? boolean
+---@field blockable? boolean
+---@field effects_require_damage? boolean
+---@field effects_require_organic? boolean
+---@field spread_damage? boolean
+---@field attack_upper? boolean
+---@field grab? boolean
+---@field grab_settings? StaticMonsterGrabSettings
+---@field body_part_types? (string|{id:string,weight:integer})[] Weighted native body part types in authored order.
+---@field when? string Named predicate receiving MonsterAttackPolicyPayload, evaluated at the actor's native condition check.
+---@field on_hit? string Named melee or bite callback receiving MonsterAttackResultPayload after native hit resolution.
+---@field attack_count? integer|integer[]
+---@field damage? StaticItemDamage
+---@field spell? StaticMonsterSpellCast
+---@field message? string|LocalizedText
+---@field casting_message? string|LocalizedText
+---@field avatar_hit? string|LocalizedText
+---@field avatar_miss? string|LocalizedText
+---@field avatar_no_damage? string|LocalizedText
+---@field npc_hit? string|LocalizedText
+---@field npc_miss? string|LocalizedText
+---@field npc_no_damage? string|LocalizedText
+---@field avatar_thrown? string|LocalizedText
+---@field npc_thrown? string|LocalizedText
+---@field effects? StaticMonsterAttackEffect[]
+---@field self_effects? StaticMonsterAttackEffect[]
+---@field self_effects_always? StaticMonsterAttackEffect[]
+---@field self_effects_on_hit? StaticMonsterAttackEffect[]
+---@field self_effects_on_damage? StaticMonsterAttackEffect[]
+
+---Register a monster attack in file order so later monster definitions can clone and override it.
+---@param options StaticMonsterAttackOverride
+function CcbPlatformContent.define_monster_attack(options) end
+
+---@alias StaticMonsterAttack StaticMonsterAttackReference|StaticMonsterAttackOverride
+
+---@class StaticMonsterMoveSkills
+---@field climb? integer
+---@field swim? integer
+---@field dig? integer
+
+---@class StaticMonsterWeakpointFamily
+---@field proficiency string
+---@field id? string Defaults to the proficiency ID.
+---@field bonus? number
+---@field penalty? number
+
+---@class StaticMonsterTraits
+---@field flags? string[]
+---@field species? string[]
+---@field categories? string[]
+---@field families? (string|StaticMonsterWeakpointFamily)[]
+---@field weakpoint_sets? string[]
+---@field anger_triggers? string[]
+---@field fear_triggers? string[]
+---@field placate_triggers? string[]
+---@field move_skills? StaticMonsterMoveSkills
+
+---@class StaticMonsterAdditions : StaticMonsterTraits
+---@field weakpoints? StaticMonsterWeakpoint[]
+---@field attacks? StaticMonsterAttack[]
+---@field armor? table<string, number>
+
+---@class StaticMonsterRemovals : StaticMonsterTraits
+---@field attacks? string[]
+---@field weakpoints? string[]
+
+---@class StaticMonsterStatChanges
+---@field speed? number
+---@field hp? number
+---@field morale? number
+---@field melee_dice? number
+---@field melee_sides? number
+---@field melee_skill? number
+---@field dodge? number
+---@field attack_cost? number
+---@field vision_day? number
+---@field vision_night? number
+---@field aggression? number
+---@field regenerates? number
+---@field armor? table<string, number> Changes by damage type.
+---@field melee_damage? StaticItemDamage
+
+---@class StaticMonsterScaling : StaticMonsterStatChanges
+---@field mass? number
+---@field volume? number
+
+---@class StaticMonsterInheritance
+---@field add? StaticMonsterAdditions
+---@field remove? StaticMonsterRemovals
+---@field scale? StaticMonsterScaling
+---@field offset? StaticMonsterStatChanges Integer changes for the core statistics; damage and armor can be fractional.
+
+---@class StaticMonsterUpgrade
+---@field half_life? integer
+---@field grow_at_age? integer
+---@field spawn_range? integer
+---@field monster? string
+---@field monster_group? string
+---@field multiple_spawns? boolean
+---@field despawn_when_null? boolean
+
+---@class StaticMonsterOffspring
+---@field monster? string
+---@field monster_group? string
+---@field egg? string
+---@field egg_group? string
+
+---@class StaticMonsterReproduction
+---@field count? integer
+---@field interval? integer|string Days or a duration with units.
+---@field offspring? StaticMonsterOffspring
+
+---@class StaticMonsterBiosignature
+---@field item? string
+---@field interval? integer|string Days or a duration with units.
+
+---@class StaticMonsterBlock
+---@field chance? integer
+---@field effectiveness? integer
+---@field count? integer
+---@field ranged? boolean
+
+---@class StaticMonsterPathing
+---@field max_distance? integer
+---@field max_length? integer
+---@field bash_strength? integer
+---@field open_doors? boolean
+---@field climb_stairs? boolean
+---@field avoid_traps? boolean
+---@field avoid_sharp? boolean
+---@field avoid_dangerous_fields? boolean
+
+---@class StaticMonsterPet
+---@field food? string[]
+---@field feed_message? string|LocalizedText
+---@field pet_message? string|LocalizedText
+
+---@class StaticMonsterSpellCast
+---@field id string
+---@field once_in? integer
+---@field hit_self? boolean
+---@field min_level? integer
+---@field max_level? integer
+---@field message? string|LocalizedText
+---@field npc_message? string|LocalizedText
+
+---@class StaticMonsterDeathOutcome
+---@field on_death? string Registered handler receiving the monster, killer and death position before corpse creation.
+---@field corpse? 'NORMAL'|'SPLATTER'|'BROKEN'|'NO_CORPSE'
+---@field message? string|LocalizedText
+---@field spell? StaticMonsterSpellCast
+
+---@class StaticMonsterDeath
+---@field drops? string|StaticMonsterDropGroup Item group ID or inline group.
+---@field outcome? StaticMonsterDeathOutcome
+
+---@class StaticMonsterReviveForm
+---@field when? string Registered handler receiving {position?: {coordinate_space:"abs_ms",x:integer,y:integer,z:integer}, corpse_damage?: integer}.
+---@field monster? string Replacement monster type id when this form matches. Provide exactly one of monster and monster_group.
+---@field monster_group? string Replacement monster group id when this form matches. Provide exactly one of monster and monster_group.
+
+---@class StaticMonsterDrop
+---@field item? string Provide exactly one of item and group.
+---@field group? string
+---@field probability? integer
+---@field count? integer|integer[]
+---@field charges? integer|integer[]
+---@field damage? integer|integer[]
+
+---@class StaticMonsterWeightedDropGroup
+---@field id string Item group ID.
+---@field weight integer
+
+---@class StaticMonsterDropGroup
+---@field kind? 'collection'|'distribution' Defaults to distribution.
+---@field entries? StaticMonsterDrop[] Native inline distribution; omit kind, items and groups when using entries.
+---@field items? StaticMonsterDrop[]
+---@field groups? (string|StaticMonsterWeightedDropGroup)[]
+
+---@class StaticMonsterAttackEffect
+---@field id string
+---@field chance? number
+---@field permanent? boolean
+---@field affect_hit_body_part? boolean
+---@field body_part? string
+---@field message? string|LocalizedText
+---@field duration? integer|integer[]
+---@field intensity? integer|integer[]
+
+---@class StaticMonsterEmission
+---@field id string Emission ID.
+---@field delay string Duration with units.
+
+---@class StaticMonsterMountItems
+---@field tied? string
+---@field tack? string
+---@field armor? string
+
+---@class StaticMonsterShearing
+---@field item string
+---@field amount? integer
+---@field volume_ratio? number
+
+---@class StaticMonsterOptions : StaticMonsterTraits
+---@field weakpoints? StaticMonsterWeakpoint[]
+---@field id string Stable monster or abstract template ID.
+---@field abstract? boolean Register an inheritance template.
+---@field copy_from? string An existing or deferred monster or template.
+---@field name? string|LocalizedText
+---@field description? string|LocalizedText
+---@field ascii_picture? string
+---@field default_faction? string
+---@field symbol? string
+---@field looks_like? string
+---@field body_type? string
+---@field color? string
+---@field volume? string Volume with units.
+---@field mass? string Mass with units.
+---@field phase? 'NULL'|'SOLID'|'LIQUID'|'GAS'|'PLASMA'
+---@field harvest? string
+---@field dissect? string
+---@field decay? string
+---@field speed_description? string
+---@field revert_item? string
+---@field broken_item? string
+---@field mech_weapon? string
+---@field mech_battery? string
+---@field zombify_into? string
+---@field fungalize_into? string
+---@field burn_into? string
+---@field difficulty_adjustment? integer
+---@field hp? integer
+---@field speed? integer
+---@field aggression? integer
+---@field morale? integer
+---@field tracking_distance? integer
+---@field attack_cost? integer
+---@field melee_skill? integer
+---@field melee_dice? integer
+---@field melee_sides? integer
+---@field melee_armor_penetration? integer
+---@field grab_strength? integer
+---@field dodge? integer
+---@field bleed_rate? integer
+---@field vision_day? integer
+---@field vision_night? integer
+---@field regenerates? integer
+---@field mech_strength_bonus? integer
+---@field melee_training_cap? integer
+---@field absorb_ml_per_hp? integer
+---@field split_move_cost? integer
+---@field absorb_move_cost_min? integer
+---@field absorb_move_cost_max? integer
+---@field mountable_weight_ratio? number
+---@field status_chance_multiplier? number
+---@field luminance? number
+---@field absorb_move_cost_per_ml? number
+---@field regenerates_in_dark? boolean
+---@field regenerates_morale? boolean
+---@field aggressive_to_characters? boolean
+---@field trap_avoids? string[]
+---@field absorb_materials? string[]
+---@field ignored_absorb_materials? string[]
+---@field scents_tracked? string[]
+---@field scents_ignored? string[]
+---@field chat_topics? string[]
+---@field mating_seasons? string[]
+---@field materials? (string|StaticItemMaterial)[]
+---@field armor? table<string, number>
+---@field starting_ammo? table<string, integer>
+---@field melee_damage? StaticItemDamage
+---@field defense? MonsterDefenseDefinitionOptions
+---@field block? StaticMonsterBlock
+---@field pathing? StaticMonsterPathing
+---@field pet? StaticMonsterPet
+---@field mount_items? StaticMonsterMountItems
+---@field shearing? StaticMonsterShearing[]
+---@field attack_effects? StaticMonsterAttackEffect[]
+---@field emissions? StaticMonsterEmission[]
+---@field regeneration_modifiers? table<string, integer>
+---@field upgrade? StaticMonsterUpgrade|false
+---@field reproduction? StaticMonsterReproduction
+---@field biosignature? StaticMonsterBiosignature
+---@field attacks? StaticMonsterAttack[]
+---@field death? StaticMonsterDeath
+---@field revive_forms? StaticMonsterReviveForm[]
+---@field inheritance? StaticMonsterInheritance
+
+---Register a monster during ordered Mod data loading, using native inheritance and finalization.
+---@param options StaticMonsterOptions
+function CcbPlatformContent.define_monster(options) end
 
 ---@param options FactionDefinitionOptions
 ---@return FactionDefinition
@@ -5789,9 +10650,479 @@ function CcbPlatformContent.Npc(options) end
 ---@return OvermapTerrainDefinition
 function CcbPlatformContent.OvermapTerrain(options) end
 
+---@class StaticOvermapTerrainListChanges
+---@field flags? string[] Native overmap-terrain flags.
+---@field post_process_generators? string[] Native post-processing generator IDs.
+
+---@class StaticOvermapTerrainSpawns
+---@field group? string Monster group ID.
+---@field population? [integer, integer] Minimum and maximum group population.
+---@field chance? integer Native static spawn chance.
+
+---@alias StaticMapgenRange integer|[integer]|[integer, integer]
+
+---@class StaticMapgenParameterRef
+---@field parameter string Name of a native mapgen parameter.
+---@field fallback? string Literal result if the parameter is unavailable.
+
+---@class StaticMapgenValueChoice
+---@field id string Literal result.
+---@field weight integer Relative native selection weight.
+
+---@class StaticMapgenDistribution
+---@field weighted (string|StaticMapgenValueChoice)[] Ordered native selection pool.
+
+---@class StaticMapgenSwitch
+---@field select StaticMapgenValueSource Evaluate this value to select a case.
+---@field cases table<string,string> Literal result for each possible value.
+
+---@alias StaticMapgenValueSource StaticMapgenParameterRef|StaticMapgenDistribution|StaticMapgenSwitch
+---@alias StaticMapgenValue string|StaticMapgenValueSource
+
+---@class StaticMapgenParameter
+---@field value_type 'palette'|'terrain'|'furniture'|'string'|'nested_mapgen'|'monster_group'|'boolean'
+---@field scope? 'overmap_special'|'map_stack'|'map_tile'|'nested' Controls when the engine resolves and reuses the parameter. Defaults to overmap_special.
+---@field default StaticMapgenValue Literal result or selector. Boolean literals use "true" and "false".
+
+---@class StaticMapgenPlacementOptions
+---@field repetitions? StaticMapgenRange Native placement repetitions.
+
+---@class StaticMapgenPosition
+---@field x StaticMapgenRange X offset in map squares.
+---@field y StaticMapgenRange Y offset in map squares.
+---@field z? StaticMapgenRange Z offset.
+
+---@class StaticMapgenInlineItemGroupEntry
+---@field item? string Item ID. Supply one of item, group, collection or distribution.
+---@field group? string Existing item group ID.
+---@field variant? string Variant ID for item entries.
+---@field collection? StaticMapgenInlineItemGroupEntry[] Nested collection entries.
+---@field distribution? StaticMapgenInlineItemGroupEntry[] Nested distribution entries.
+---@field probability? integer Collection percentage or distribution weight.
+---@field count? integer|[integer, integer] Fixed native count or its minimum and maximum.
+---@field charges? integer|[integer, integer] Fixed native charges or their minimum and maximum.
+---@field damage? integer|[integer, integer] Fixed native damage level or its minimum and maximum.
+
+---@class StaticMapgenInlineItemGroup
+---@field kind? 'collection'|'distribution' Defaults to collection.
+---@field entries StaticMapgenInlineItemGroupEntry[] Entries in native roll order.
+
+---@class StaticOvermapMapgenItemGroup: StaticMapgenPlacementOptions
+---@field group string|StaticMapgenInlineItemGroup Item group ID or local inline group.
+---@field chance? StaticMapgenRange Native placement chance.
+---@field faction? string Owning faction ID.
+
+---@class StaticMapgenItemGroupPlacement: StaticOvermapMapgenItemGroup, StaticMapgenPosition
+
+---@class StaticMapgenItemSpawn: StaticMapgenPlacementOptions
+---@field id StaticMapgenValue Item ID or selector returning an item ID.
+---@field chance? StaticMapgenRange Native placement chance.
+---@field amount? StaticMapgenRange Item quantity per spawn.
+---@field variant? string Native item variant ID.
+---@field faction? string Owning faction ID.
+---@field flags? string[] Item flags to apply to spawned items.
+
+---@class StaticMapgenItemPlacement: StaticMapgenItemSpawn, StaticMapgenPosition
+
+---@class StaticMapgenLootPlacement: StaticMapgenPlacementOptions, StaticMapgenPosition
+---@field id? string Item ID. Supply exactly one of id and group.
+---@field group? string Item group ID. Supply exactly one of id and group.
+---@field chance? integer Native placement chance.
+---@field ammo? integer Native chance of loading ammo.
+---@field magazine? integer Native chance of inserting a magazine.
+---@field variant? string Native item variant ID when spawning an item directly.
+
+---@class StaticMapgenMonsterGroup: StaticMapgenPlacementOptions
+---@field group StaticMapgenValue Monster group ID or selector returning a group ID.
+---@field chance? StaticMapgenRange Native one-in-N placement chance.
+---@field density? number Override map monster density.
+
+---@class StaticMapgenMonsterGroupPlacement: StaticMapgenMonsterGroup, StaticMapgenPosition
+
+---@class StaticMapgenMonsterChoice
+---@field id StaticMapgenValue Monster type ID or selector returning a monster ID.
+---@field weight integer Relative selection weight.
+
+---@class StaticMapgenMonsterAmmo
+---@field id string Item ID of ammunition.
+---@field quantity StaticMapgenRange Ammunition quantity.
+
+---@class StaticMapgenPatrolPoint
+---@field x StaticMapgenRange X offset in map squares.
+---@field y StaticMapgenRange Y offset in map squares.
+
+---@class StaticMapgenMonster: StaticMapgenPlacementOptions
+---@field id? StaticMapgenValue Monster type ID or selector. Supply exactly one of id, group and choices.
+---@field group? StaticMapgenValue Monster group ID or selector. Supply exactly one of id, group and choices.
+---@field choices? (StaticMapgenValue|StaticMapgenMonsterChoice)[] Ordered alternatives.
+---@field chance? StaticMapgenRange Native placement chance.
+---@field pack_size? StaticMapgenRange Number of monsters per successful roll.
+---@field one_or_none? boolean Cap the count at one pack. Defaults to true when pack_size and repetitions are both omitted.
+---@field friendly? boolean Spawn friendly to the player character.
+---@field target? boolean Mark the spawn as the active mapgen mission target.
+---@field use_pack_size? boolean Allow the native monster group to use its pack size.
+---@field name? string|LocalizedText Display name or snippet reference.
+---@field random_name? 'random'|'female'|'male'|'snippet'|'' Native name selection.
+---@field ammunition? StaticMapgenMonsterAmmo[] Native ammunition overrides.
+---@field patrol? StaticMapgenPatrolPoint[] Patrol points in traversal order.
+
+---@class StaticMapgenMonsterPlacement: StaticMapgenMonster, StaticMapgenPosition
+
+---@class StaticMapgenVehicle: StaticMapgenPlacementOptions
+---@field id string Vehicle group ID or single vehicle prototype ID.
+---@field chance? integer Native placement chance.
+---@field rotation? integer|integer[] Facing in degrees, or an ordered set of equally likely facings.
+---@field fuel? integer Native initial fuel status.
+---@field status? integer Native initial damage status.
+---@field faction? string Owning faction ID.
+
+---@class StaticMapgenVehiclePlacement: StaticMapgenVehicle, StaticMapgenPosition
+
+---@class StaticMapgenField: StaticMapgenPlacementOptions
+---@field id string Native field type ID.
+---@field intensity? integer|integer[] Fixed intensity or equally likely choices.
+---@field age_turns? integer Initial age in game turns.
+---@field chance? integer Native success percentage.
+---@field remove? boolean Remove the selected field instead of adding it.
+
+---@class StaticMapgenFieldPlacement: StaticMapgenField, StaticMapgenPosition
+
+---@class StaticMapgenNpc: StaticMapgenPlacementOptions
+---@field id string Native NPC template ID.
+---@field target? boolean Make the spawned NPC the active mapgen mission target.
+---@field unique_id? string Only place this NPC once for the given world ID.
+---@field traits? string|string[] Trait IDs applied to the new NPC in order.
+
+---@class StaticMapgenNpcPlacement: StaticMapgenNpc, StaticMapgenPosition
+
+---@class StaticMapgenInscription: StaticMapgenPlacementOptions
+---@field text? string|LocalizedText Text with native tag substitution.
+---@field snippet? string Choose text from this native snippet category if provided.
+
+---@class StaticMapgenSign: StaticMapgenInscription
+---@field furniture? string Furniture ID with the native SIGN flag. Defaults to f_sign.
+
+---@class StaticMapgenSignPlacement: StaticMapgenSign, StaticMapgenPosition
+
+---@class StaticMapgenGraffitiPlacement: StaticMapgenInscription, StaticMapgenPosition
+
+---@class StaticMapgenZone: StaticMapgenPlacementOptions
+---@field id string Native zone type ID.
+---@field faction string Faction owning the zone.
+---@field name? string Custom zone name.
+---@field filter? string Native item filter for zones that support one.
+
+---@class StaticMapgenZonePlacement: StaticMapgenZone, StaticMapgenPosition
+
+---@class StaticMapgenToilet: StaticMapgenPlacementOptions
+---@field water_charges? StaticMapgenRange Initial dirty-water charges. Zero uses the native default.
+
+---@class StaticMapgenToiletPlacement: StaticMapgenToilet, StaticMapgenPosition
+
+---@class StaticMapgenIdPlacement: StaticMapgenPlacementOptions, StaticMapgenPosition
+---@field id string Native ID of the object or faction being placed.
+
+---@class StaticMapgenComputerMenuOption
+---@field label string|LocalizedText Menu label.
+---@field action string Native computer action ID.
+---@field security? integer Hacking difficulty for this menu option. Defaults to zero.
+
+---@class StaticMapgenComputer: StaticMapgenPlacementOptions
+---@field name? string|LocalizedText Name displayed on the console.
+---@field access_denied? string|LocalizedText Override the default denial message.
+---@field security? integer Hacking difficulty to enter the console.
+---@field mission_target? boolean Associate the console with the mapgen mission.
+---@field chat_topics? string[] Native dialogue topic IDs in menu order.
+---@field dialogue_on_access? boolean Open a conversation with this terminal when used.
+---@field access_handler? string Named runtime handler invoked when accessing this computer.
+---@field menu? StaticMapgenComputerMenuOption[] Menu options in display order.
+---@field failures? string[] Native computer failure action IDs in selection order.
+
+---@class StaticMapgenComputerPlacement: StaticMapgenComputer, StaticMapgenPosition
+
+---@class StaticMapgenVendingMachine: StaticMapgenPlacementOptions
+---@field group? string Item group ID. Defaults to default_vending_machine.
+---@field reinforced? boolean
+---@field lootable? boolean
+---@field powered? boolean
+---@field networked? boolean
+
+---@class StaticMapgenVendingPlacement: StaticMapgenVendingMachine, StaticMapgenPosition
+
+---@class StaticMapgenLiquid: StaticMapgenPlacementOptions
+---@field id string Liquid item ID.
+---@field amount? StaticMapgenRange Quantity in the liquid's native units. Omitted or -1 uses the item's default.
+---@field one_in? StaticMapgenRange Native one-in-N probability.
+
+---@class StaticMapgenLiquidPlacement: StaticMapgenLiquid, StaticMapgenPosition
+
+---@class StaticMapgenFuelPump: StaticMapgenPlacementOptions
+---@field fuel? string Fuel item ID.
+---@field amount? StaticMapgenRange Quantity in hundreds of charges. Zero uses a random native fill amount.
+
+---@class StaticMapgenFuelPumpPlacement: StaticMapgenFuelPump, StaticMapgenPosition
+
+---@class StaticMapgenSealedItem: StaticMapgenPlacementOptions
+---@field furniture string Furniture enclosing the item or planted seed.
+---@field regional_crop? boolean Resolve the sealed crop seed dynamically by North America farmland region.
+---@field chance? StaticMapgenRange Native placement percentage scaled by item spawn rate.
+---@field item? StaticMapgenItemSpawn Item placed inside the furniture.
+---@field item_group? StaticOvermapMapgenItemGroup Item group placed inside the furniture. Specify at least one of item and item_group.
+
+---@class StaticMapgenCorpse: StaticMapgenPlacementOptions
+---@field group string Monster group from which to select a corpse.
+---@field age_days? integer Corpse age in days.
+
+---@class StaticMapgenCorpsePlacement: StaticMapgenCorpse, StaticMapgenPosition
+
+---@class StaticMapgenRubble: StaticMapgenPlacementOptions
+---@field furniture? string Rubble furniture ID.
+---@field floor? string Terrain left under the rubble.
+---@field with_debris? boolean Generate debris items.
+---@field overwrite? boolean Overwrite the existing tile instead of bashing it.
+
+---@class StaticMapgenRubblePlacement: StaticMapgenRubble, StaticMapgenPosition
+
+---@class StaticMapgenTransform: StaticMapgenPlacementOptions
+---@field id StaticMapgenValue Terrain and furniture transform ID or selector.
+
+---@class StaticMapgenTransformPlacement: StaticMapgenTransform, StaticMapgenPosition
+
+---@class StaticMapgenAreaPlacement: StaticMapgenPlacementOptions, StaticMapgenPosition
+
+---@class StaticMapgenVehicleRemoval: StaticMapgenAreaPlacement
+---@field prototypes? string[] Restrict removal to these prototype IDs. Omit or leave empty to remove all vehicles in the area.
+
+---@class StaticMapgenNpcRemoval: StaticMapgenAreaPlacement
+---@field id? string NPC template ID to match in the current overmap tile.
+---@field unique_id? string Unique NPC ID to match in the current overmap tile.
+
+---@class StaticMapgenPositionMarker: StaticMapgenAreaPlacement
+---@field name string Save the absolute map square under this native mapgen variable name.
+
+---@alias StaticMapgenTileOperation 'terrain'|'furniture'|'trap'|'remove_trap'|'remove_creatures'|'kill_creatures'|'remove_items'|'remove_fields'|'radiation'|'bash'|'burn'|'remember_position'
+
+---@class StaticMapgenTileEdit: StaticMapgenPlacementOptions, StaticMapgenPosition
+---@field shape 'point'|'line'|'rectangle'
+---@field operation StaticMapgenTileOperation Bash, burn and remember_position apply to a point.
+---@field end_x? StaticMapgenRange Required for line and rectangle.
+---@field end_y? StaticMapgenRange Required for line and rectangle.
+---@field id? string Terrain, furniture, trap or mapgen variable ID, as required by the operation.
+---@field amount? StaticMapgenRange Radiation amount for the radiation operation.
+---@field one_in? integer Native one-in-N probability. Defaults to one.
+
+---@class StaticMapgenNestedChoice
+---@field id StaticMapgenValue Nested mapgen ID or selector.
+---@field weight number Native selection weight.
+
+---@class StaticMapgenTerrainMatcher
+---@field terrain string Overmap terrain selector.
+---@field match? 'exact'|'type'|'subtype'|'prefix'|'contains' Defaults to contains.
+
+---@class StaticMapgenNestedOptions
+---@field id? StaticMapgenValue Single nested mapgen ID or selector.
+---@field choices? (StaticMapgenValue|StaticMapgenNestedChoice)[] Ordered alternatives. Supply either id or choices if a successful condition should place a layout.
+---@field otherwise? (StaticMapgenValue|StaticMapgenNestedChoice)[] Alternatives when the conditions fail.
+---@field repetitions? StaticMapgenRange Number of placements.
+---@field neighbors? table<string, string|(string|StaticMapgenTerrainMatcher)[]> Terrain selectors by direction.
+---@field joins? table<string, string|string[]> Required native joins by direction.
+---@field required_flags? table<string, string|string[]> Every listed direction must match one of its flags.
+---@field any_flags? table<string, string|string[]> One flag from any listed direction must match.
+---@field predecessors? (string|StaticMapgenTerrainMatcher)[] Alternatives among previous terrain IDs.
+---@field levels? integer[] Allowed overmap z-levels.
+
+---@class StaticMapgenNestedPlacement: StaticMapgenNestedOptions
+---@field x StaticMapgenRange X offset in map squares.
+---@field y StaticMapgenRange Y offset in map squares.
+---@field z? StaticMapgenRange Z offset.
+
+---@class StaticMapgenGlyphChoice
+---@field id StaticMapgenValue Terrain, furniture, or trap ID or selector for the glyph.
+---@field copies? integer Repetitions in the ordered native choice list. Defaults to one.
+
+---@alias StaticMapgenGlyph StaticMapgenValue|StaticMapgenGlyphChoice[]
+
+---@class StaticMapgenGlyphMapping
+---@field terrain? StaticMapgenGlyph
+---@field furniture? StaticMapgenGlyph
+---@field traps? StaticMapgenGlyph
+---@field item_spawns? StaticMapgenItemSpawn|StaticMapgenItemSpawn[]
+---@field item_groups? StaticOvermapMapgenItemGroup|StaticOvermapMapgenItemGroup[]
+---@field liquids? StaticMapgenLiquid|StaticMapgenLiquid[]
+---@field fields? StaticMapgenField|StaticMapgenField[]
+---@field npcs? StaticMapgenNpc|StaticMapgenNpc[]
+---@field toilets? StaticMapgenToilet|StaticMapgenToilet[]
+
+---@class StaticMapgenPaletteLayout
+---@field parameters? table<string, StaticMapgenParameter> Named native parameters selected at their configured scope.
+---@field palettes? StaticMapgenValue[] Palette IDs or selectors, in palette application order.
+---@field terrain? table<string, StaticMapgenGlyph> Glyph to terrain ID or native choices.
+---@field furniture? table<string, StaticMapgenGlyph> Glyph to furniture ID or native choices.
+---@field traps? table<string, StaticMapgenGlyph> Glyph to trap ID or native choices.
+---@field glyph_mappings? table<string, StaticMapgenGlyphMapping> Group related pieces by glyph. These pieces precede individual glyph tables of the same kind.
+---@field item_groups? table<string, StaticOvermapMapgenItemGroup|StaticOvermapMapgenItemGroup[]> Item-group placements by glyph.
+---@field item_spawns? table<string, StaticMapgenItemSpawn|StaticMapgenItemSpawn[]> Item placements by glyph.
+---@field monster_glyphs? table<string, StaticMapgenMonster|StaticMapgenMonster[]> Monster placements by glyph.
+---@field monster_group_glyphs? table<string, StaticMapgenMonsterGroup|StaticMapgenMonsterGroup[]> Monster-group placements by glyph.
+---@field vehicle_glyphs? table<string, StaticMapgenVehicle|StaticMapgenVehicle[]> Vehicle placements by glyph.
+---@field field_glyphs? table<string, StaticMapgenField|StaticMapgenField[]> Fields by glyph.
+---@field npc_glyphs? table<string, StaticMapgenNpc|StaticMapgenNpc[]> NPC spawns by glyph.
+---@field sign_glyphs? table<string, StaticMapgenSign|StaticMapgenSign[]> Signs by glyph.
+---@field graffiti_glyphs? table<string, StaticMapgenInscription|StaticMapgenInscription[]> Graffiti by glyph.
+---@field zone_glyphs? table<string, StaticMapgenZone|StaticMapgenZone[]> Zones by glyph.
+---@field toilets? string[]|table<string, StaticMapgenToilet|StaticMapgenToilet[]> Default toilet glyphs or explicit placements by glyph.
+---@field computer_glyphs? table<string, StaticMapgenComputer|StaticMapgenComputer[]> Computers by glyph.
+---@field vending_glyphs? table<string, StaticMapgenVendingMachine|StaticMapgenVendingMachine[]> Vending machines by glyph.
+---@field liquid_glyphs? table<string, StaticMapgenLiquid|StaticMapgenLiquid[]> Liquids by glyph.
+---@field fuel_pump_glyphs? table<string, StaticMapgenFuelPump|StaticMapgenFuelPump[]> Fuel pumps by glyph.
+---@field sealed_item_glyphs? table<string, StaticMapgenSealedItem|StaticMapgenSealedItem[]> Sealed furniture and its contents by glyph.
+---@field corpse_glyphs? table<string, StaticMapgenCorpse|StaticMapgenCorpse[]> Corpses by glyph.
+---@field rubble_glyphs? table<string, StaticMapgenRubble|StaticMapgenRubble[]> Rubble by glyph.
+---@field transform_glyphs? table<string, StaticMapgenTransform|StaticMapgenTransform[]> Terrain and furniture transforms by glyph.
+---@field clear_glyphs? table<string, StaticMapgenPlacementOptions|StaticMapgenPlacementOptions[]> Clear furniture, traps, vehicles, items, fields and graffiti from glyphs.
+---@field nested_glyphs? table<string, StaticMapgenNestedOptions|StaticMapgenNestedOptions[]> Ordered nested placements keyed by map glyph.
+
+---@class StaticOvermapMapgenLayout: StaticMapgenPaletteLayout
+---@field fill_terrain? StaticMapgenValue Terrain ID or selector used for the base fill.
+---@field rows? string[] Terrain layout rows in map order.
+---@field size? {width: integer, height: integer} Native dimensions for a nested layout.
+---@field erase_before_terrain? boolean Use native erase-before-terrain placement.
+---@field flags? string[] Native mapgen placement flags.
+---@field rotation? StaticMapgenRange Native quarter-turn rotations.
+---@field predecessor_mapgen? string Fixed underlay terrain's mapgen ID.
+---@field fallback_predecessor_mapgen? string Underlay terrain ID when the predecessor list is empty.
+---@field item_placements? StaticMapgenItemPlacement[] Item placements by position.
+---@field item_group_placements? StaticMapgenItemGroupPlacement[] Item-group placements by position.
+---@field loot_placements? StaticMapgenLootPlacement[] Loot placements by position.
+---@field monster_placements? StaticMapgenMonsterPlacement[] Monster placements by position.
+---@field monster_group_placements? StaticMapgenMonsterGroupPlacement[] Monster-group placements by position.
+---@field vehicle_placements? StaticMapgenVehiclePlacement[] Vehicle placements by position.
+---@field field_placements? StaticMapgenFieldPlacement[] Field additions and removals by position.
+---@field npc_placements? StaticMapgenNpcPlacement[] NPC spawns by position.
+---@field sign_placements? StaticMapgenSignPlacement[] Signs by position.
+---@field graffiti_placements? StaticMapgenGraffitiPlacement[] Graffiti by position.
+---@field zone_placements? StaticMapgenZonePlacement[] Zones using x and y ranges as area bounds.
+---@field faction_areas? StaticMapgenIdPlacement[] Item ownership by faction ID using x and y ranges as area bounds.
+---@field terrain_placements? StaticMapgenIdPlacement[] Terrain placements by position.
+---@field furniture_placements? StaticMapgenIdPlacement[] Furniture placements by position.
+---@field trap_placements? StaticMapgenIdPlacement[] Trap placements by position.
+---@field tile_edits? StaticMapgenTileEdit[] Tile edits submitted in order for the native mapgen phases.
+---@field toilet_placements? StaticMapgenToiletPlacement[] Toilet placements by position.
+---@field computer_placements? StaticMapgenComputerPlacement[] Computer placements by position.
+---@field vending_placements? StaticMapgenVendingPlacement[] Vending machine placements by position.
+---@field liquid_placements? StaticMapgenLiquidPlacement[] Liquid placements by position.
+---@field fuel_pump_placements? StaticMapgenFuelPumpPlacement[] Fuel pump placements by position.
+---@field corpse_placements? StaticMapgenCorpsePlacement[] Corpses by position.
+---@field rubble_placements? StaticMapgenRubblePlacement[] Rubble placements by position.
+---@field transform_placements? StaticMapgenTransformPlacement[] Apply terrain and furniture transforms in areas.
+---@field vehicle_removals? StaticMapgenVehicleRemoval[] Remove vehicles in areas.
+---@field npc_removals? StaticMapgenNpcRemoval[] Remove matching NPCs in the current overmap tile.
+---@field clear_areas? StaticMapgenAreaPlacement[] Clear furniture, traps, vehicles, items, fields and graffiti from areas.
+---@field position_markers? StaticMapgenPositionMarker[] Record absolute map positions.
+---@field nested? StaticMapgenNestedPlacement[] Nested layouts in placement order.
+
+---@class StaticMapgenPaletteOptions
+---@field id string Stable native palette ID.
+---@field layout StaticMapgenPaletteLayout Reusable palette entries keyed by glyph.
+---@field extend? boolean Extend the existing palette in a Mod. Uses the native palette extension order.
+
+---Register a palette during the Mod's ordered data load.
+---@param options StaticMapgenPaletteOptions
+function CcbPlatformContent.define_mapgen_palette(options) end
+
+---@class StaticMapgenGlobalWeight
+---@field global string Global diagnostic variable name controlling variant weight.
+---@field fallback? number Default numeric weight when the global variable is unset.
+
+---@class StaticMapgenDefinitionOptions
+---@field kind 'overmap'|'nested'|'update' Selects the native mapgen registry.
+---@field id string|string[]|string[][] Single ID, or for overmap mapgen a shared-generator list or a grid in row-major order.
+---@field layout StaticOvermapMapgenLayout
+---@field weight? integer|StaticMapgenGlobalWeight Native selection weight or global variable override for overmap and nested variants.
+
+---Register mapgen during the Mod's ordered data load.
+---@param options StaticMapgenDefinitionOptions
+function CcbPlatformContent.define_mapgen(options) end
+
+---@class StaticOvermapMapgen
+---@field weight? integer Native selection weight. Defaults to 1000.
+---@field builtin? string Builtin mapgen ID. Supply either builtin or layout.
+---@field layout? StaticOvermapMapgenLayout
+
+---@class StaticDirectionalOvermapMapgen
+---@field straight? StaticOvermapMapgen[]
+---@field curved? StaticOvermapMapgen[]
+---@field end_cap? StaticOvermapMapgen[]
+---@field tee? StaticOvermapMapgen[]
+---@field four_way? StaticOvermapMapgen[]
+
+---@class StaticOvermapTerrainOptions
+---@field id? string|string[] Stable terrain type IDs in native loading order. Supply either id or abstract.
+---@field abstract? string Inheritance template ID.
+---@field copy_from? string Base terrain type or template ID.
+---@field name? string|LocalizedText Singular terrain name.
+---@field symbol? string Native overmap symbol.
+---@field color? string Native overmap color.
+---@field see_cost? string Native overmap see-cost enum name.
+---@field vision_levels? string Native overmap-vision ID.
+---@field uniform_terrain? string Fill terrain ID. Omission clears the inherited fill.
+---@field extras? string Region map-extra category ID.
+---@field travel_cost? string Native overmap travel-cost enum name.
+---@field land_use_code? string Native overmap land-use code ID.
+---@field connect_group? string Native river connection group.
+---@field looks_like? string|string[] Terrain types used for appearance fallback.
+---@field monster_density? integer Native monster density.
+---@field flags? string[] Native overmap-terrain flags.
+---@field post_process_generators? string[] Native post-processing generator IDs.
+---@field extend? StaticOvermapTerrainListChanges Values to append to inherited lists.
+---@field delete? StaticOvermapTerrainListChanges Values to remove from inherited lists.
+---@field spawns? StaticOvermapTerrainSpawns Native static monster-group spawns.
+---@field mapgen? StaticOvermapMapgen[] Variants registered in array order.
+---@field directional_mapgen? StaticDirectionalOvermapMapgen Variant lists for linear terrains.
+---@field on_entry? string Runtime handler ID owned by the defining Mod. An empty value clears an inherited entry handler.
+
+---Define an overmap terrain or inheritance template at the Mod's native data load position.
+---@param options StaticOvermapTerrainOptions
+function CcbPlatformContent.define_overmap_terrain(options) end
+
+---@class OvermapTerrainPatchOptions
+---@field ids string[] Terrain type IDs to patch in array order.
+---@field copy_from string Base terrain type inherited through native loading.
+---@field name? string|LocalizedText Translatable source name.
+---@field symbol? string Native overmap symbol.
+---@field color? string Native overmap color.
+---@field see_cost? string Native overmap see-cost enum name.
+---@field vision_levels? string Native overmap-vision ID.
+---@field uniform_terrain? string Fill terrain ID. An omitted field follows native overmap inheritance and clears the fill.
+
+---Apply an inherited terrain patch at the Mod's native data load position.
+---@param options OvermapTerrainPatchOptions
+function CcbPlatformContent.patch_overmap_terrain(options) end
+
 ---@param options OvermapSpecialDefinitionOptions
 ---@return OvermapSpecialDefinition
 function CcbPlatformContent.OvermapSpecial(options) end
+
+---At bootstrap, append flags to a native special or one staged by this Mod.
+---@param id string Existing overmap special ID.
+---@param flags string[] Non-empty list of flags to append.
+function CcbPlatformContent.extend_overmap_special_flags(id, flags) end
+
+---@class NestedMapgenOptions
+---@field id string Native nested mapgen ID. Existing IDs receive another weighted variant.
+---@field size integer Side length in map squares, from 1 to 24.
+---@field weight? integer Positive native variant weight. Defaults to 1000.
+---@field build fun(layout: MapgenPatch) Populates the layout during content loading.
+
+---@param options NestedMapgenOptions
+function CcbPlatformContent.add_nested_mapgen(options) end
+
+---@class UpdateMapgenOptions
+---@field id string Native update mapgen ID. An existing ID receives another update in registration order.
+---@field build fun(layout: MapgenPatch) Populates a one-OMT update during content loading.
+
+---@param options UpdateMapgenOptions
+function CcbPlatformContent.add_update_mapgen(options) end
 
 ---@param options VehiclePartDefinitionOptions
 ---@return VehiclePartDefinition
@@ -5893,6 +11224,10 @@ function CcbPlatformContent.VehicleColorPalette(options) end
 ---@return MonsterGroupDefinition
 function CcbPlatformContent.MonsterGroup(options) end
 
+---Append entries to an existing group at the owning Mod's load position. An explicit default replaces the earlier default.
+---@param definition MonsterGroupDefinition
+function CcbPlatformContent.extend_monster_group(definition) end
+
 ---@param options OvermapConnectionDefinitionOptions
 ---@return OvermapConnectionDefinition
 function CcbPlatformContent.OvermapConnection(options) end
@@ -5920,6 +11255,11 @@ function CcbPlatformContent.MonsterAttack(options) end
 ---@param options EffectTypeDefinitionOptions
 ---@return EffectTypeDefinition
 function CcbPlatformContent.EffectType(options) end
+
+---Register an effect type that may also be defined by another Mod.
+---The last registered definition in native Mod load order takes effect.
+---@param definition EffectTypeDefinition
+function CcbPlatformContent.upsert_effect_type(definition) end
 
 ---@param options WeakpointSetDefinitionOptions
 ---@return WeakpointSetDefinition
@@ -5981,6 +11321,10 @@ function CcbPlatformContent.Species(options) end
 ---@return EmissionDefinition
 function CcbPlatformContent.Emission(options) end
 
+---Register an emission shared by optional Mods at this Mod's load position.
+---@param definition EmissionDefinition
+function CcbPlatformContent.upsert_emission(definition) end
+
 ---@param options MonsterFactionDefinitionOptions
 ---@return MonsterFactionDefinition
 function CcbPlatformContent.MonsterFaction(options) end
@@ -6004,6 +11348,10 @@ function CcbPlatformContent.ConstructionCategory(options) end
 ---@param options ConstructionGroupDefinitionOptions
 ---@return ConstructionGroupDefinition
 function CcbPlatformContent.ConstructionGroup(options) end
+
+---Register a construction group shared by optional Mods at this Mod's load position.
+---@param definition ConstructionGroupDefinition
+function CcbPlatformContent.upsert_construction_group(definition) end
 
 ---@param options VehiclePartLocationDefinitionOptions
 ---@return VehiclePartLocationDefinition
@@ -6216,6 +11564,10 @@ function CcbPlatformContent.WeatherGenerator(options) end
 ---@return MigrationDefinition
 function CcbPlatformContent.Migration(options) end
 
+---@param options ItemMigrationDefinitionOptions
+---@return ItemMigrationDefinition
+function CcbPlatformContent.ItemMigration(options) end
+
 ---@param options TraitGroupDefinitionOptions
 ---@return TraitGroupDefinition
 function CcbPlatformContent.TraitGroup(options) end
@@ -6332,20 +11684,31 @@ function CcbPlatformContent.RegionSettingsCity(options) end
 ---@return ForestBiomeMapgenDefinition
 function CcbPlatformContent.ForestBiomeMapgen(options) end
 
----@alias PlatformContentDefinition MissionDefinition|MonsterAdjustmentDefinition|FactionDefinition|NpcClassDefinition|NpcDefinition|OvermapTerrainDefinition|OvermapSpecialDefinition|VehiclePartDefinition|VehicleDefinition|ItemDefinition|RecipeDefinition|NestedRecipeCategoryDefinition|ToolQualityDefinition|SkillDisplayDefinition|SkillDefinition|VitaminDefinition|JsonFlagDefinition|DamageTypeDefinition|MaterialDefinition|AmmunitionTypeDefinition|ItemCategoryDefinition|RecipeCategoryDefinition|ProficiencyCategoryDefinition|ProficiencyDefinition|WeaponCategoryDefinition|RequirementDefinition|RecipeGroupDefinition|ScentTypeDefinition|SpeedDescriptionDefinition|HarvestDropTypeDefinition|HarvestDefinition|BehaviorDefinition|MonsterAttackDefinition|EffectTypeDefinition|WeakpointSetDefinition|FieldTypeDefinition|ItemGroupDefinition|SubBodyPartDefinition|WoundDefinition|BodyPartDefinition|WoundFixDefinition|AnatomyDefinition|BodyGraphDefinition|MonsterDefinition|MoraleTypeDefinition|DiseaseTypeDefinition|MonsterFlagDefinition|SpeciesDefinition|EmissionDefinition|MonsterFactionDefinition|MutationTypeDefinition|ConnectGroupDefinition|MutationCategoryDefinition|ConstructionCategoryDefinition|ConstructionGroupDefinition|VehiclePartLocationDefinition|MoodFaceDefinition|DamageInfoOrderDefinition|VehiclePartCategoryDefinition|NamedColorDefinition|RotatableSymbolDefinition|AsciiArtDefinition|LimbScoreDefinition|HitRangeDefinition|BashDamageProfileDefinition|ClothingModDefinition|OvermapLandUseCodeDefinition|OvermapVisionDefinition|OvermapLocationDefinition|ProfessionGroupDefinition|MapExtraCollectionDefinition|VehicleGroupDefinition|FaultGroupDefinition|ExplosionLightDefinition|AmmoEffectDefinition|AddictionTypeDefinition|CharacterModifierDefinition|StartLocationDefinition|ClimbingAidDefinition|WeatherTypeDefinition|ScoreDefinition|OverlayOrderDefinition|ZoneTypeDefinition|SpeechPoolDefinition|EndScreenDefinition|ActivityTypeDefinition|HelpTopicDefinition|SnippetCategoryDefinition|PlaylistDefinition|AttackVectorDefinition|MagicTypeDefinition|MovementModeDefinition|RegionSettingsRavineDefinition|RegionSettingsLakeDefinition|RegionSettingsOceanDefinition|RegionSettingsForestDefinition|RegionSettingsRiverDefinition|RegionSettingsForestMapgenDefinition|RegionSettingsMapExtrasDefinition|RegionSettingsTerrainFurnitureDefinition|RegionSettingsForestTrailDefinition|RegionSettingsHighwayDefinition|RegionSettingsDefinition|OptionSliderDefinition|DimensionRegionLayoutDefinition|DimensionDefinition|OmtPlaceholderDefinition|RegionTerrainFurnitureDefinition|ForestBiomeComponentDefinition|CityDefinition|FactionMissionDefinition|RegionSettingsCityDefinition|ForestBiomeMapgenDefinition|ScenarioDefinition
+---@alias PlatformContentDefinition FurnitureDefinition|MissionDefinition|MonsterAdjustmentDefinition|FactionDefinition|NpcClassDefinition|NpcDefinition|ShopkeeperDefinition|TraitGroupDefinition|OvermapTerrainDefinition|OvermapSpecialDefinition|VehiclePartDefinition|VehicleDefinition|ItemDefinition|RecipeDefinition|NestedRecipeCategoryDefinition|ToolQualityDefinition|SkillDisplayDefinition|SkillDefinition|VitaminDefinition|JsonFlagDefinition|DamageTypeDefinition|MaterialDefinition|AmmunitionTypeDefinition|ItemCategoryDefinition|RecipeCategoryDefinition|ProficiencyCategoryDefinition|ProficiencyDefinition|WeaponCategoryDefinition|RequirementDefinition|RecipeGroupDefinition|ScentTypeDefinition|SpeedDescriptionDefinition|HarvestDropTypeDefinition|HarvestDefinition|BehaviorDefinition|MonsterAttackDefinition|EffectTypeDefinition|WeakpointSetDefinition|FieldTypeDefinition|ItemGroupDefinition|SubBodyPartDefinition|WoundDefinition|BodyPartDefinition|WoundFixDefinition|AnatomyDefinition|BodyGraphDefinition|MonsterDefinition|MoraleTypeDefinition|DiseaseTypeDefinition|MonsterFlagDefinition|SpeciesDefinition|EmissionDefinition|MonsterFactionDefinition|MutationTypeDefinition|ConnectGroupDefinition|MutationCategoryDefinition|ConstructionDefinition|ConstructionCategoryDefinition|ConstructionGroupDefinition|VehiclePartLocationDefinition|MoodFaceDefinition|DamageInfoOrderDefinition|VehiclePartCategoryDefinition|NamedColorDefinition|RotatableSymbolDefinition|AsciiArtDefinition|LimbScoreDefinition|HitRangeDefinition|BashDamageProfileDefinition|ClothingModDefinition|OvermapLandUseCodeDefinition|OvermapVisionDefinition|OvermapLocationDefinition|ProfessionGroupDefinition|MapExtraCollectionDefinition|VehicleGroupDefinition|FaultGroupDefinition|ExplosionLightDefinition|AmmoEffectDefinition|AddictionTypeDefinition|CharacterModifierDefinition|StartLocationDefinition|ClimbingAidDefinition|WeatherTypeDefinition|ScoreDefinition|OverlayOrderDefinition|ZoneTypeDefinition|SpeechPoolDefinition|EndScreenDefinition|ActivityTypeDefinition|HelpTopicDefinition|SnippetCategoryDefinition|PlaylistDefinition|AttackVectorDefinition|MagicTypeDefinition|MovementModeDefinition|RegionSettingsRavineDefinition|RegionSettingsLakeDefinition|RegionSettingsOceanDefinition|RegionSettingsForestDefinition|RegionSettingsRiverDefinition|RegionSettingsForestMapgenDefinition|RegionSettingsMapExtrasDefinition|RegionSettingsTerrainFurnitureDefinition|RegionSettingsForestTrailDefinition|RegionSettingsHighwayDefinition|RegionSettingsDefinition|OptionSliderDefinition|DimensionRegionLayoutDefinition|DimensionDefinition|OmtPlaceholderDefinition|RegionTerrainFurnitureDefinition|ForestBiomeComponentDefinition|CityDefinition|FactionMissionDefinition|RegionSettingsCityDefinition|ForestBiomeMapgenDefinition|ScenarioDefinition|WeatherGeneratorDefinition|BlacklistDefinition|WidgetDefinition|ProfessionDefinition
 
 ---@param definition PlatformContentDefinition
 function CcbPlatformContent.add(definition) end
+
+---Scenario blacklists replace the earlier list at the owning Mod's load position.
 ---@param definition PlatformContentDefinition
 function CcbPlatformContent.replace(definition) end
 ---@param definition PlatformContentDefinition Clone of a definition staged earlier by this Mod.
 function CcbPlatformContent.edit(definition) end
+---Registers a definition at this Mod's load position, adding it when absent or replacing an earlier definition when present.
+---@param definition PlatformContentDefinition
+function CcbPlatformContent.upsert(definition) end
 ---@param definition ItemGroupDefinition Entry-only patch for an existing group of the same kind; preserves prior entries and rolls back transactionally.
 function CcbPlatformContent.extend_item_group(definition) end
+---@param definition ItemGroupDefinition Complete group definition. Adds it when absent or replaces it at the owning Mod's load position when present.
+function CcbPlatformContent.upsert_item_group(definition) end
 
 ---@param id string Item id staged earlier by this Mod in the current candidate.
 ---@return ItemDefinition
 function CcbPlatformContent.edit_item(id) end
+
+---Register a complete item or template at this Mod's load position, replacing the existing definition if present.
+---@param definition ItemDefinition
+function CcbPlatformContent.upsert_item(definition) end
 
 ---@param id string Recipe id staged earlier by this Mod in the current candidate.
 ---@return RecipeDefinition
@@ -6375,6 +11738,10 @@ function CcbPlatformContent.edit_vitamin(id) end
 ---@return JsonFlagDefinition
 function CcbPlatformContent.edit_json_flag(id) end
 
+---Registers a shared flag, replacing an earlier Mod's definition if present.
+---@param definition JsonFlagDefinition
+function CcbPlatformContent.upsert_json_flag(definition) end
+
 ---@param id string Damage type id staged earlier by this Mod.
 ---@return DamageTypeDefinition
 function CcbPlatformContent.edit_damage_type(id) end
@@ -6386,6 +11753,20 @@ function CcbPlatformContent.edit_material(id) end
 ---@param id string Ammunition-type id staged earlier by this Mod.
 ---@return AmmunitionTypeDefinition
 function CcbPlatformContent.edit_ammunition_type(id) end
+
+---Registers an ammunition type in Mod load order, preserving fields from later JSON overlays.
+---@param definition AmmunitionTypeDefinition
+function CcbPlatformContent.upsert_ammunition_type(definition) end
+
+---Registers a disassembly definition even if another loaded Mod already defines the result.
+---Nonempty inline requirements replace the matching groups from the previous definition.
+---@param definition RecipeDefinition A recipe with `uncraft = true`.
+function CcbPlatformContent.upsert_uncraft(definition) end
+
+---Retire a recipe in normal Mod load order. Retains its ID and result for native lookup.
+---@param id string Stable recipe ID.
+---@param result string Result item ID associated with the retired recipe.
+function CcbPlatformContent.retire_recipe(id, result) end
 
 ---@param id string Item-category id staged earlier by this Mod.
 ---@return ItemCategoryDefinition
@@ -6410,6 +11791,14 @@ function CcbPlatformContent.edit_weapon_category(id) end
 ---@param id string Reusable requirement id staged earlier by this Mod.
 ---@return RequirementDefinition
 function CcbPlatformContent.edit_requirement(id) end
+
+---Define or change a crafting requirement in Mod load order. Supplied component,
+---tool and quality lists replace the corresponding groups. Omitted lists leave
+---their groups intact. The optional second builder adds choices by group position
+---and has no id or name.
+---@param definition RequirementDefinition
+---@param alternatives? RequirementDefinition
+function CcbPlatformContent.merge_requirement(definition, alternatives) end
 
 ---@param id string Recipe-group id staged earlier by this Mod.
 ---@return RecipeGroupDefinition
@@ -6638,6 +12027,10 @@ function CcbPlatformContent.edit_zone_type(id) end
 ---@return SpeechPoolDefinition
 function CcbPlatformContent.edit_speech_pool(id) end
 
+---Appends lines in Mod load order, retaining repeated lines as separate entries.
+---@param definition SpeechPoolDefinition
+function CcbPlatformContent.append_speech_pool(definition) end
+
 ---@param id string End-screen id staged earlier by this Mod.
 ---@return EndScreenDefinition
 function CcbPlatformContent.edit_end_screen(id) end
@@ -6767,6 +12160,7 @@ function CcbPlatformContent.edit_forest_biome_mapgen(id) end
 ---and detached snapshots are exposed; no positional/avatar fallback or
 ---compatibility aliases are added.
 ---@field actors table<string, CcbDialogueParticipant|CcbDetachedDialogueParticipant>
+---@field participants { speaker?: CcbNativeEventCreature, interlocutor?: CcbNativeEventCreature }
 
 ---@class CcbPlatformBeforInstallsCbmData
 ---@field character integer Patient character id.
@@ -6795,6 +12189,12 @@ function CcbPlatformContent.edit_forest_biome_mapgen(id) end
 ---@field type 'character_gender_changed'
 ---@field data CcbPlatformCharacterGenderChangedData
 ---@field actors CcbPlatformCharacterGenderChangedActors
+
+---@class CcbNativeEventCreature
+---@field kind 'avatar'|'npc'|'monster'|'creature'
+---@field dead boolean Native death state captured for this event.
+---@field position TripointCoord Absolute map-square position, including for a dead participant.
+---@field species string[] Species IDs for a monster participant.
 
 ---@class CcbDetachedDialogueParticipant
 ---@field kind 'computer'|'zone'|'topic'|'talker'|'item' Detached participant kind.
@@ -6830,6 +12230,7 @@ function CcbPlatformContent.edit_forest_biome_mapgen(id) end
 ---@field character GameHandle Avatar at the synchronous fatal-damage boundary.
 ---@field killer? GameHandle Creature credited with the fatal damage, when still available.
 ---@field cancellable true Returning false prevents death by restoring each vital body part to at least one HP.
+---A surviving Avatar's fatal-damage killer credit is cleared after the hook dispatch.
 ---@field results table Aggregate results from earlier handlers; `allowed` is false after a veto.
 
 ---@class CcbPlatformNpcFatalHook
@@ -6843,9 +12244,47 @@ function CcbPlatformContent.edit_forest_biome_mapgen(id) end
 local CcbPlatformRuntime = {}
 
 ---@param id string
----@param callback fun(payload: any): any
+---@param callback fun(...: any): any
 ---@param payload_version? integer
 function CcbPlatformRuntime.handler(id, callback, payload_version) end
+
+---Calls the last active Mod's named handler with copied numeric arguments.
+---Available inside runtime callbacks, including detached save reconstruction.
+---Provider lookup follows active Mod order on every call and follows hot reload.
+---Errors, missing handlers and nonnumeric or nonfinite results raise an error.
+---@param id string Handler registered with runtime.handler.
+---@param ... number Finite numeric arguments.
+---@return number value Exactly one finite numeric result.
+function CcbPlatformRuntime.call_number(id, ...) end
+
+---Call the last active Mod's named behavior with the exact live Character.
+---The Character is rebound to the provider's runtime; no Lua userdata is shared between states.
+---Provider lookup follows active Mod order and hot reload on every call. Handler errors propagate.
+---Requires a live runtime callback; missing, stale or non-Character targets fail without selecting another actor.
+---@param id string Handler registered with runtime.handler; receives one GameHandle.
+---@param character GameHandle Exact live avatar or NPC owned by the calling runtime.
+---@return nil Handler results are ignored.
+function CcbPlatformRuntime.call_character(id, character) end
+
+---Call the last active Mod's named behavior with an exact live Creature, or an explicit absent actor.
+---Handles are rebound to the provider; missing, stale or non-Creature handles fail without selecting another actor.
+---Nil clears the provider's implicit actor for this callback. Character-only services reject monster actors.
+---Provider lookup follows active Mod order and hot reload. Requires a live runtime callback; errors propagate.
+---@param id string Handler registered with runtime.handler; receives one GameHandle or nil.
+---@param creature? GameHandle Exact live avatar, NPC or monster; nil preserves an absent actor.
+---@return nil Handler results are ignored.
+function CcbPlatformRuntime.call_creature(id, creature) end
+
+---@class PlatformCallEocOptions
+---@field u? GameHandle Primary actor passed as payload.u.
+---@field npc? GameHandle Secondary actor passed as payload.npc.
+---@field vars? table<string, boolean|number|string|TripointCoord|table> Flat variables shared across the call.
+
+---Call the last active Mod's named behavior with { u, npc, vars } and return its boolean outcome (nil counts as true).
+---@param id string Handler registered with runtime.handler.
+---@param options? PlatformCallEocOptions
+---@return boolean
+function CcbPlatformRuntime.call_eoc(id, options) end
 
 ---Register one per-Character recurring policy. The effect handler runs only
 ---when the Character-local due turn is reached; the interval handler runs on
@@ -6861,6 +12300,29 @@ function CcbPlatformRuntime.character_recurring(effect_handler, interval_handler
 ---@field due_turn? integer Absolute due turn when an effect is running.
 ---@field overdue_turns integer Non-negative lateness at invocation.
 
+---@class PlatformNativeEventParticipant
+---@field kind 'avatar'|'npc'|'monster'|'creature'
+---@field dead boolean Native death state at event dispatch, even when the live handle is already unusable.
+---@field species string[] Complete native monster species; empty for other Creature kinds.
+
+---@class PlatformNativeEventPayload
+---@field data table<string,any> Copied native event fields.
+---@field data_types table<string,string> Native type tags for data fields.
+---@field actors table<string,any> Live generation-bound handles and typed talkers; dead handles remain unusable.
+---@field participants table<string,PlatformNativeEventParticipant> Copied explicit Creature talkers under speaker/interlocutor; no inferred avatar participant.
+
+---@class PlatformAvatarDeathPayload
+---@field character_id integer Copied native avatar ID.
+---@field position TripointCoord Copied absolute map-square position at final death.
+---@field dimension string Copied dimension ID at final death.
+---@field whole_body_effects table<string, integer> Whole-body effect IDs and their copied intensities at final death.
+
+---Character lifecycle events supply the live actor in `payload.actors.character`.
+---`character_ready` also sets `payload.new_character` and runs once per native
+---initialization or load. Early load notifications are delivered at world readiness.
+---`character_conditions_changed` runs after native trait or bionic changes.
+---`avatar_death` receives PlatformAvatarDeathPayload after rescue hooks, before
+---messages are disabled. It runs once before the death camera, with no live actor handle.
 ---`game:befor_installs_cbm` receives CcbPlatformBeforInstallsCbmEvent before
 ---installation costs or surgery. Returning false cancels the attempt; true, nil,
 ---or no return allows native checks to continue. The first false stops dispatch.
@@ -6871,13 +12333,18 @@ function CcbPlatformRuntime.character_recurring(effect_handler, interval_handler
 ---change or stop other observers. Construction, loading, character creation,
 ---and initial multiplayer snapshots do not notify. Later local replica changes
 ---notify locally; this subscription does not itself transmit network events.
----@param event_name string `world_ready`, `before_save`, `after_save`, `shutdown`, or `game:<event>`.
+---@param event_name string `world_ready`, `before_save`, `after_save`, `shutdown`, `character_ready`, `character_conditions_changed`, `avatar_death`, `game:befor_installs_cbm`, `game:character_gender_changed`, or `game:<event>`.
 ---@param handler_id string
 function CcbPlatformRuntime.on(event_name, handler_id) end
 
+---@class CcbNativeHookOptions
+---@field priority? integer Native signed-int execution priority; defaults to zero. Higher priorities run first across Mods. Equal priorities retain Mod-load and subscription order.
+
 ---@param hook_name string Native synchronous hook name from the checked hook catalog.
 ---@param handler_id string Named Platform handler.
-function CcbPlatformRuntime.hook(hook_name, handler_id) end
+---@param options? CcbNativeHookOptions Optional ordering within this hook; handler payload versions are independent.
+---Each dispatch snapshots its subscriber order; registrations made by callbacks begin on later dispatches.
+function CcbPlatformRuntime.hook(hook_name, handler_id, options) end
 
 ---Render a low-level Lua-owned topic inside the native NPC dialogue window.
 ---The named handler receives CcbPlatformDialogueRenderHook for both phases.
@@ -6959,6 +12426,14 @@ function PlatformDialogueContext:fail_selected_mission() end
 ---keep the native no-op behavior.
 function PlatformDialogueContext:end_interlocutor_conversation() end
 
+---Open the native trade window or queue it for the remote player. Only available during a writable response action.
+function PlatformDialogueContext:start_trade() end
+
+---Write the live speaker's native string variable and emit the native variable-changed event. Only available during a writable response action.
+---@param key string Native key, with no added prefix.
+---@param value string Saved native value.
+function PlatformDialogueContext:set_speaker_variable_string(key, value) end
+
 ---Grant one native-default item to the current native dialogue alpha.
 ---Only available in a writable `on_action` callback. Preserves native
 ---i_add_or_drop behavior, default ammunition, one charge for charge-counted
@@ -7025,6 +12500,13 @@ function PlatformDialogueContext:roll_trial(kind, difficulty, skill) end
 ---@return string
 function PlatformDialogueContext:expand_text(text, item_id) end
 
+---Translate a line with the live native participants' grammatical genders.
+---Retains native dialogue catalog contexts; does not expand snippets or dialogue tags.
+---@param text string Source text, including empty or embedded-NUL text.
+---@param participants ('speaker'|'interlocutor')[] Participants whose genders affect the translation.
+---@return string
+function PlatformDialogueContext:gendered_text(text, participants) end
+
 ---@return CcbDialogueParticipant|nil
 function PlatformDialogueContext:speaker() end
 
@@ -7040,6 +12522,10 @@ function PlatformDialogueContext:get(key) end
 ---@param key string Raw native variable key, including empty, NUL-containing and long text.
 ---@return string|nil value
 function PlatformDialogueContext:get_string(key) end
+
+---@param key string
+---@return number|nil value
+function PlatformDialogueContext:get_number(key) end
 
 ---Read the live native speaker's variable string slot, independently of its converted handle kind.
 ---Missing is nil; present Null is empty, and other type mismatches preserve native diagnostics.
@@ -7059,6 +12545,14 @@ function PlatformDialogueContext:set(key, value) end
 
 ---@param key string
 function PlatformDialogueContext:remove(key) end
+
+---@param key string
+---@param value boolean
+function PlatformDialogueContext:set_conditional(key, value) end
+
+---@param key string
+---@return boolean
+function PlatformDialogueContext:evaluate_conditional(key) end
 
 ---@class CcbPlatformDialogueDeferredTranslation
 ---@field context? string Optional GNU gettext context for the source text.
@@ -7087,6 +12581,8 @@ function PlatformDialogueContext:remove(key) end
 ---@field dynamic_line string|fun(context: PlatformDialogueContext): string
 ---@field dynamic_line_translation? CcbPlatformDialogueDeferredTranslation Explicitly defer translation of a static `dynamic_line`; without this field, static lines and callback results stay literal.
 ---@field responses CcbPlatformDialogueResponses
+---@field on_enter? fun(context: PlatformDialogueContext): nil Writable callback run in the native speaker-effect stage after response generation. Store any once-only marker explicitly on the intended actor.
+---@field speaker_effects? (fun(context: PlatformDialogueContext): nil)|(fun(context: PlatformDialogueContext): nil)[] Alternative function or ordered callback array for the same stage; takes precedence over on_enter.
 
 ---@class CcbPlatformDialogueExtensionDescriptor
 ---@field id string Native dialogue topic id to extend.
@@ -7232,6 +12728,8 @@ function CcbPlatformStateScope.keys(after_key, requested_limit) end
 ---@field limit integer
 ---@field truncated boolean
 
+end
+
 ---@class CcbPlatformTasks
 local CcbPlatformTasks = {}
 
@@ -7244,6 +12742,40 @@ local CcbPlatformTasks = {}
 ---@param participants? table<string, GameHandle> Optional required participant handles keyed by unique role names; at most 4 participants. Role names must match ASCII `[A-Za-z_][A-Za-z0-9_]{0,31}`.
 ---@return integer task_id
 function CcbPlatformTasks.after(turns, handler_id, payload, payload_version, scope, actor, participants) end
+
+---Schedule a saved callback on the Character's own turn. The callback receives
+---the exact Character and its original absolute due turn.
+---A callback queued during a turn pass for the current or a past turn runs on the next pass, including nested queue dispatch.
+---@param character GameHandle Exact live Character.
+---@param turns integer Signed delay in turns whose absolute due turn fits the game calendar. Past due turns are retained without clamping.
+---@param handler_id string Registered handler with payload fields `character` and `due_turn`.
+---@param data? table<string,boolean|number|string|NullValue|TripointCoord|any[]> Copied saved callback data, returned as payload.data. Each value uses the saved-value bridge's 512-node, eight-level array and 8192-byte string bounds. Boolean and integer types, explicit NullValue slots and absolute map-square coordinates are preserved; live handles and functions are rejected.
+function CcbPlatformTasks.after_character_turn(character, turns, handler_id, data) end
+
+---Inspect this Mod's saved queue on the exact Character, including tasks restored from a save.
+---Does not search other characters or the shared avatar queue; it does not enqueue or consume a task.
+---@param character GameHandle Exact live Character.
+---@param handler_id string Named handler whose queued entries are queried.
+---@return boolean queued
+function CcbPlatformTasks.has_character_turn(character, handler_id) end
+
+---Append a saved callback to the shared avatar-turn queue, after local character tasks.
+---Each call adds an independent entry; an already-due callback runs on the next queue pass.
+---The callback receives the current avatar as character and the original absolute due_turn.
+---@param turns integer Signed delay in turns, within the game calendar.
+---@param handler_id string Registered named handler.
+function CcbPlatformTasks.after_avatar_turn(turns, handler_id) end
+
+---Keep one saved callback per Mod and handler on the avatar turn, after their local tasks.
+---An existing callback keeps its deadline. An already-due callback runs on the next global queue pass.
+---@param turns integer Signed delay in turns, within the game calendar.
+---@param handler_id string Registered handler receiving the current avatar as character and the absolute due_turn.
+function CcbPlatformTasks.ensure_avatar_turn(turns, handler_id) end
+
+---Check whether this Mod already has the named callback on the avatar turn queue.
+---@param handler_id string
+---@return boolean
+function CcbPlatformTasks.has_avatar_turn(handler_id) end
 
 ---Cancels a pending task, including one due this turn whose callback has not started.
 ---@param task_id integer
@@ -7271,6 +12803,7 @@ function CcbPlatformTasks.cancel(task_id) end
 ---@field allow_quit? boolean Allow the native close control and QUIT action; default true. Otherwise the callback must provide a close button.
 ---@field music? string Existing audio file relative to the owning Mod. Canonical paths must remain inside that Mod; temporary music is restored on exit.
 
+do
 ---@class PlatformCanvasContext
 ---@field width integer Logical pixel width (not the scaled window width); read-only.
 ---@field height integer Logical pixel height; read-only.
@@ -7322,6 +12855,8 @@ function PlatformCanvasContext:sprite(id, x, y, width, height) end
 ---@return boolean clicked
 function PlatformCanvasContext:button(id, label, x, y, width, height, request_focus) end
 
+end
+
 ---@class CcbPlatformPresentation
 local CcbPlatformPresentation = {}
 
@@ -7353,6 +12888,7 @@ function CcbPlatformPresentation.choose(prompt, entries) end
 ---@return string|nil text
 function CcbPlatformPresentation.input_text(prompt, options) end
 
+do
 ---@class CcbTargetingApi
 local CcbTargetingApi = {}
 
@@ -7370,12 +12906,11 @@ function CcbTargetingApi.choose_visible_map_square(message, range) end
 ---@param center TripointCoord Absolute map-square center inside the active map.
 ---@param message string Prompt text, at most 1024 UTF-8 bytes; may be empty.
 ---@param failure_message string Failure text, at most 1024 UTF-8 bytes; may be empty.
----@param candidates TripointCoord[] Dense candidate positions, each within one map square of center.
+---@param candidates? TripointCoord[] Dense candidate positions, each within one map square of center. Omit to allow all squares in the native adjacent selection area.
 ---@param allow_vertical? boolean Whether the picker may change z-level; defaults to false.
 ---@param allow_autoselect? boolean Whether to auto-select one valid candidate; defaults to true.
 ---@return TripointCoord|nil selected Absolute map-square selection, or nil on failure/cancel.
-function CcbTargetingApi.choose_adjacent_where_at(center, message, failure_message,
-        candidates, allow_vertical, allow_autoselect) end
+function CcbTargetingApi.choose_adjacent_where_at(center, message, failure_message, candidates, allow_vertical, allow_autoselect) end
 
 ---@class CcbPlatformInteractionApi
 local CcbPlatformInteractionApi = {}
@@ -7421,11 +12956,17 @@ function CcbPlatformInteractionApi.confirm(message) end
 ---@return PlatformInteractionTextInputResult result
 function CcbPlatformInteractionApi.input_text(title, options) end
 
+---@class PlatformInteractionNumberInputResult
+---@field accepted boolean
+---@field cancelled boolean
+---@field value integer Entered number when accepted, or the supplied default when cancelled.
+
 ---@param description string
 ---@param default_value integer
----@return integer|nil value
+---@return PlatformInteractionNumberInputResult result
 function CcbPlatformInteractionApi.input_number(description, default_value) end
 
+---In headless engine tests, required menus select the first enabled entry and optional menus cancel.
 ---@param entries CcbPlatformInteractionChoice[] Nonempty dense array, limited only by native int row indices.
 ---@param options? CcbPlatformInteractionChoiceOptions
 ---@return CcbPlatformInteractionChoiceResult
@@ -7809,8 +13350,125 @@ function ScriptMapgenContext:fill_groundcover() end
 ---and vehicle state can participate in the transaction.
 ---@field cancel_on_collision? true Omitted or `{}` uses transactional collision cancellation; when supplied, this must be true.
 
+---@alias MapgenPatchRange integer|integer[]
+
+---@class MapgenPatchMonsterOptions
+---@field repetitions? MapgenPatchRange Native repeat count or inclusive range. Defaults to one.
+---@field pack_size? MapgenPatchRange Native pack size or inclusive range. Defaults to one.
+---@field mission_target? boolean Bind spawned creatures to the active mission passed to run_update.
+---@field name? string|LocalizedText Creature name.
+
+---@class MapgenPatchNpcOptions
+---@field repetitions? MapgenPatchRange Defaults to one.
+---@field mission_target? boolean Bind the last spawned NPC as the mission target.
+---@field unique_id? string Native unique NPC id. Skips placement if the id already exists.
+
+---@class MapgenPatch
+local MapgenPatch = {}
+
+---@alias MapgenPatchChoices (string|{ [1]: string, [2]: integer })[] Positive integer weights; plain IDs have weight one.
+
+---Apply local coordinates in the OMT's fixed orientation.
+function MapgenPatch:keep_orientation() end
+
+---Keep existing furniture, traps and items when placing terrain.
+function MapgenPatch:preserve_tile_contents() end
+
+---Erase furniture, traps and items on squares where this patch places terrain.
+function MapgenPatch:erase_before_terrain() end
+
+---@param x MapgenPatchRange OMT-local x coordinate or inclusive range.
+---@param y MapgenPatchRange OMT-local y coordinate or inclusive range.
+---@param id string|MapgenPatchChoices Native terrain ID or weighted choices.
+function MapgenPatch:terrain(x, y, id) end
+
+---@param x MapgenPatchRange OMT-local x coordinate or inclusive range.
+---@param y MapgenPatchRange OMT-local y coordinate or inclusive range.
+---@param id string|MapgenPatchChoices Native furniture ID or weighted choices.
+function MapgenPatch:furniture(x, y, id) end
+
+---@param group string Native monster-group ID. Uses native single-monster mapgen selection and density rules.
+---@param x MapgenPatchRange
+---@param y MapgenPatchRange
+---@param options? MapgenPatchMonsterOptions
+function MapgenPatch:spawn_group(group, x, y, options) end
+
+---@class MapgenPatchMonsterSpawnOptions
+---@field chance? MapgenPatchRange Native spawn chance from 1 to 100, before spawn-density scaling.
+---@field repetitions? MapgenPatchRange Native placement count. Omitting it caps the placement at one monster.
+
+---@param monster string Native monster type ID.
+---@param x MapgenPatchRange
+---@param y MapgenPatchRange
+---@param options? MapgenPatchMonsterSpawnOptions
+function MapgenPatch:spawn_monster(monster, x, y, options) end
+
+---@param template string Native NPC template ID.
+---@param x MapgenPatchRange
+---@param y MapgenPatchRange
+---@param options? MapgenPatchNpcOptions
+function MapgenPatch:spawn_npc(template, x, y, options) end
+
+---Remove live NPCs in the updated OMT matching both identities.
+---@param template string Native NPC template ID.
+---@param unique_id string Native unique NPC id.
+function MapgenPatch:remove_npc(template, unique_id) end
+
+---Clear items in an inclusive local rectangle. Uses native mapgen collision checks.
+---@param x1 integer
+---@param y1 integer
+---@param x2 integer
+---@param y2 integer
+function MapgenPatch:clear_items(x1, y1, x2, y2) end
+
+---Assign native faction ownership to items and vehicles in an inclusive local rectangle.
+---@param faction string Native faction ID.
+---@param x MapgenPatchRange
+---@param y MapgenPatchRange
+function MapgenPatch:set_faction_owner(faction, x, y) end
+
+---@class MapgenPatchItemGroupOptions
+---@field chance? MapgenPatchRange Native item-group placement chance, from 1 to 100. Defaults to 100.
+---@field repetitions? MapgenPatchRange Placement repetitions. Defaults to one.
+
+---Sample a native item group within this inclusive local rectangle.
+---@param group string Native item group ID.
+---@param x MapgenPatchRange
+---@param y MapgenPatchRange
+---@param options? MapgenPatchItemGroupOptions
+function MapgenPatch:place_item_group(group, x, y, options) end
+
+---Choose a registered nested mapgen before sampling its native variants.
+---@param id string|MapgenPatchChoices Native nested IDs; `null` skips placement.
+---@param x MapgenPatchRange
+---@param y MapgenPatchRange
+---@param z? integer Z-level offset. Defaults to zero.
+function MapgenPatch:stamp_named(id, x, y, z) end
+
+---@class MapgenPatchStampOptions
+---@field z? integer Z-level offset. Defaults to zero.
+---@field chance? integer Placement chance from 1 to 100 percent. Defaults to 100.
+
+---Place a snapshot of another patch in the native nested placement phase.
+---@param layout MapgenPatch
+---@param x MapgenPatchRange
+---@param y MapgenPatchRange
+---@param options? MapgenPatchStampOptions
+function MapgenPatch:stamp(layout, x, y, options) end
+
+---@class CcbMapgenRunOptions
+---@field mission? MissionToken Exact active mission used by mission-target mapgen placements.
+---@field mission_source? GameHandle Use this Character's current dialogue mission for placements. Mutually exclusive with mission.
+---@field cancel_on_collision? boolean Native collision cancellation, enabled by default.
+
+end
+
 ---@class CcbMapgenApi
 local CcbMapgenApi = {}
+
+---Create an OMT-local map patch for immediate application after world_ready.
+---@return MapgenPatch
+function CcbMapgenApi.patch() end
 
 ---@param id GameId GameId<update_mapgen> Existing registered update-mapgen definition.
 ---@return CcbResult result `value` is a value-only MapgenUpdateToken.
@@ -7822,15 +13480,16 @@ function CcbMapgenApi.update_token(id) end
 ---@return CcbMapgenTransactionResult result `ok=true` only when `value.state` is `'committed'`; `rejected`, `rolled_back`, and `rollback_failed` are reported in `error`.
 function CcbMapgenApi.apply(target, update, options) end
 
----Run one registered update through the native immediate mapgen path at an explicit OMT.
+---Run one registered update or Lua patch through the native immediate mapgen path at an explicit OMT.
 ---Unlike `apply`, this operation does not use transactional preflight or rollback;
 ---external NPC, vehicle, and zone effects may be published even when the native
----runner reports failure. The selected mission is nil. The native result is
----reported in `value`, while token/argument errors use the CcbResult error.
+---runner reports failure. The native result is reported in `value`, while
+---token/argument errors use the CcbResult error.
 ---@param target OvermapTileToken Exact target absolute OMT token.
----@param update MapgenUpdateToken Exact value-only update-mapgen token.
+---@param update MapgenUpdateToken|MapgenPatch Registered update or Lua-authored map patch.
+---@param options? CcbMapgenRunOptions Native immediate-update options.
 ---@return CcbResult result `value` is the native runner's success boolean.
-function CcbMapgenApi.run_update(target, update) end
+function CcbMapgenApi.run_update(target, update, options) end
 
 ---Queue one registered update through the native UPDATE_MAPGEN timed-event path.
 ---The delay must be positive. Native processing occurs one second after the
@@ -7878,6 +13537,7 @@ function CcbMapgenApi.on_postprocess(handler_id, options) end
 ---@field complete boolean True when the unique resource list was exhausted.
 ---@field truncated boolean True when the page limit capped the list.
 
+do
 ---@class CcbCampResourcesApi
 local CcbCampResourcesApi = {}
 
@@ -8420,9 +14080,10 @@ function CcbCampsApi.recall_worker(camp, manager, worker) end
 ---@field radiation integer Current radiation.
 ---@field painkiller integer Current painkiller level.
 ---@field stored_kcal integer Current stored calories.
+---@field cash integer Current cash in cents.
 
 ---Only the listed fields are accepted; each supplied integer must be within
----[-1000000, 1000000].
+---[-1000000, 1000000] (except `cash`, which accepts [-1000000000, 1000000000]).
 ---@class CcbCharacterAdjustments
 ---@field moves? integer Move delta.
 ---@field pain? integer Pain delta.
@@ -8434,6 +14095,7 @@ function CcbCampsApi.recall_worker(camp, manager, worker) end
 ---@field radiation? integer Radiation delta.
 ---@field painkiller? integer Painkiller delta.
 ---@field stored_kcal? integer Stored-calorie delta.
+---@field cash? integer Cash delta in cents (bounded to ±1000000000).
 
 ---@class CcbCharacterAdjustmentValue
 ---@field before CcbCharacterMutableState State before changes.
@@ -8441,6 +14103,8 @@ function CcbCampsApi.recall_worker(camp, manager, worker) end
 
 ---@class CcbCharacterAdjustmentResult: CcbResult
 ---@field value? CcbCharacterAdjustmentValue Present on success.
+
+end
 
 ---@class CcbCharactersApi
 local CcbCharactersApi = {}
@@ -8496,6 +14160,53 @@ function CcbCharactersApi.damage(character, damage_type, amount, options) end
 ---@return CcbHealingResult
 function CcbCharactersApi.heal(character, body_part, amount) end
 
+---@param character GameHandle Exact live Character.
+---@param amount integer Native healing amount applied to all body parts.
+---@return CcbResult
+function CcbCharactersApi.heal_all(character, amount) end
+
+---@param character GameHandle Exact live Character.
+---@param amount integer Native damage amount applied to all body parts without an attacker.
+---@return CcbResult
+function CcbCharactersApi.hurt_all(character, amount) end
+
+---@param character GameHandle Exact live Character.
+---@param male string Translated text for a male avatar.
+---@param female string Translated text for a female avatar.
+---@return CcbResult result value is false for a non-avatar Character.
+function CcbCharactersApi.add_memorial(character, male, female) end
+
+---@param character GameHandle Exact live Character.
+---@param body_part GameId Registered GameId<body_part>; current anatomy membership is not required.
+---@return CcbResult result value is the native current HP, including the native null-body-part result when this Character lacks the registered part.
+function CcbCharactersApi.hp(character, body_part) end
+
+---@param character GameHandle Exact live Character.
+---@param body_part GameId Registered GameId<body_part>; current anatomy membership is not required.
+---@return CcbResult result value is the native maximum HP for the requested part.
+function CcbCharactersApi.hp_max(character, body_part) end
+
+---Assign raw HP directly without healing, affliction removal or a maximum-HP clamp.
+---@param character GameHandle Exact live Character.
+---@param body_part GameId Registered GameId<body_part>; must be present unless native_fallback is true.
+---@param hp integer Native signed-int HP value.
+---@param native_fallback? boolean Use the native best-match anatomy lookup, including equivalent or secondary parts.
+---@return CcbResult result value contains body_part, before, after, maximum and changed.
+function CcbCharactersApi.set_hp(character, body_part, hp, native_fallback) end
+
+---Read the native raw HP sum for all, major or minor body parts.
+---@param character GameHandle Exact live Character.
+---@param group 'ALL'|'ALL_MAJOR'|'ALL_MINOR'
+---@return CcbResult result `value` is the integer HP sum.
+function CcbCharactersApi.hp_group(character, group) end
+
+---Set each selected body's raw HP to the same value; this does not clamp to maximum HP or add a healing delta.
+---@param character GameHandle Exact live Character.
+---@param group 'ALL'|'ALL_MAJOR'|'ALL_MINOR'
+---@param hp integer Native signed-int raw HP value.
+---@return CcbResult result `value` includes group, value_per_part, parts, before and after.
+function CcbCharactersApi.set_hp_group(character, group, hp) end
+
 ---@class CcbCharacterBodyPartPickOptions
 ---@field wounded? boolean If set, only select parts whose wound state matches this value.
 ---@field types? string[] Keep parts matching at least one native body-part type.
@@ -8522,6 +14233,13 @@ function CcbCharactersApi.choose_technique(attacker, target, options) end
 --- Return the actual game avatar, independently of dialogue participants.
 ---@return GameHandle player Generation-checked player handle.
 function CcbCharactersApi.avatar() end
+
+---Tests the Character's profession or a matching hobby.
+---@param character GameHandle Exact live Character handle.
+---@param profession_id string Native profession id.
+---@return CcbResult result `value` is boolean.
+function CcbCharactersApi.has_profession(character, profession_id) end
+
 ---Send one string argument through the exact Character's native player-only message hook.
 ---The format string must already be translated and follows native add_msg_if_player(format, argument) semantics.
 ---NPC hooks are no-ops; messages are not broadcast through the global messages service.
@@ -8540,6 +14258,17 @@ function CcbCharactersApi.drop_weapon(character) end
 ---@param adjustments CcbCharacterAdjustments
 ---@return CcbCharacterAdjustmentResult result
 function CcbCharactersApi.adjust(character, adjustments) end
+
+---@class CcbCharacterDemographicsUpdate
+---@field age? integer Effective age in years, 0 through 10000.
+---@field height_cm? integer Base height in centimeters, 1 through 10000.
+---@field male? boolean Native Character gender flag.
+
+---Update age, base height or the saved gender flag of an exact Character.
+---@param character GameHandle Exact live Character handle.
+---@param updates CcbCharacterDemographicsUpdate At least one field is required.
+---@return CcbResult result `value.before` and `value.after` contain demographic snapshots.
+function CcbCharactersApi.set_demographics(character, updates) end
 
 ---Query vehicle occupancy at the Character's current map square, matching the native vehicle-at-position lookup.
 ---This may differ from snapshot movement.in_vehicle, which is a cached passenger flag.
@@ -8609,6 +14338,22 @@ function CcbCharactersApi.set_gender(character, gender) end
 ---@return CcbResult result `value` is a detached CcbCharacterSnapshot.
 function CcbCharactersApi.snapshot(character, body_part_limit) end
 
+---@param character GameHandle Exact live Character.
+---@return CcbResult result value is the Character's native signed kill-experience counter.
+function CcbCharactersApi.kill_experience(character) end
+
+---Open a native topic-only conversation for the exact Avatar. NPC Characters keep the native no-op behavior.
+---No dialogue participant or Avatar fallback is inferred for a stale or invalid handle.
+---@param character GameHandle Exact live Character.
+---@param topic string Nonempty native dialogue-topic id, with no extra byte limit.
+---@return CcbResult result value is true when the topic conversation opened, false for a non-Avatar Character.
+function CcbCharactersApi.open_topic(character, topic) end
+
+---@param character GameHandle Exact live Character handle.
+---@param flag GameId GameId<json_flag>. MUTATION_THRESHOLD checks the native threshold state.
+---@return CcbResult result `value` is the native flag membership.
+function CcbCharactersApi.has_flag(character, flag) end
+
 ---@param character GameHandle Exact live Character handle.
 ---@return CcbResult result `value` is the NPC danger-cache safety result; non-NPC Characters return true.
 function CcbCharactersApi.is_safe(character) end
@@ -8646,11 +14391,25 @@ function CcbCharactersApi.explosion(character, options) end
 ---@return CcbResult
 function CcbCharactersApi.emit(character, emission, chance) end
 
+---@class CcbCharacterCastSpellOptions
+---@field hit_self? boolean Build the native fake spell with the self-hit policy.
+---@field min_level? integer Native minimum spell level. Defaults to zero.
+---@field max_level? integer Native level cap. Use -1 for no cap.
+---@field message? string Message shown for the player caster after casting.
+---@field npc_message? string Message shown for an NPC caster after casting.
+---@field target? TripointCoord Explicit native target for a noninteractive cast.
+---@field targeted? boolean Run native targeting. Cannot be combined with an explicit target.
+
 ---@param character GameHandle Character caster.
 ---@param spell GameId GameId<spell> to construct as a native fake spell.
 ---@param options? CcbCharacterCastSpellOptions
 ---@return CcbResult
 function CcbCharactersApi.cast_spell(character, spell, options) end
+
+---@class CcbCharacterDieOptions
+---@field remove_corpse? boolean Native NPC corpse policy; not applied to the Avatar.
+---@field suppress_message? boolean Native NPC quiet-death policy; not applied to the Avatar.
+---@field final_effect? GameId Registered GameId<effect> applied for one permanent turn after the native death attempt, even if death prevention saves the Character. The retained native Character is used; other APIs still reject dead handles.
 
 ---@param character GameHandle Character to kill through native death rules.
 ---@param options? CcbCharacterDieOptions
@@ -8665,6 +14424,13 @@ function CcbCharactersApi.prevent_death(character) end
 ---@return CcbResult
 function CcbCharactersApi.recalculate_enchantments(character) end
 
+---Read the current native enchantment cache's custom value for this character.
+---@param character GameHandle Exact live Character.
+---@param key string Nonempty native custom value key, at most 256 bytes.
+---@param base? number Value before the native modifier is applied. Defaults to zero.
+---@return CcbResult result `value` is the modified number.
+function CcbCharactersApi.enchantment_value(character, key, base) end
+
 ---@class CcbSpellsApi
 local CcbSpellsApi = {}
 
@@ -8674,6 +14440,82 @@ local CcbSpellsApi = {}
 ---@param raw_spell_id string Raw Native spell id text.
 ---@return CcbResult result `value` is the Native effective level.
 function CcbSpellsApi.effective_level(character, raw_spell_id) end
+
+---@param character GameHandle Exact live Character.
+---@param spell GameId GameId<spell>.
+---@return CcbResult result value contains a detached spell snapshot including experience, or not_known if absent.
+function CcbSpellsApi.get(character, spell) end
+
+---@param character GameHandle Exact live Character.
+---@param spell GameId GameId<spell>.
+---@param baseline? boolean Use definition difficulty even for a known spell. Defaults to false.
+---@return CcbResult result value is the native numeric spell difficulty.
+function CcbSpellsApi.difficulty(character, spell, baseline) end
+
+---Assign a native spell level without granting its spell-school trait. Nonnegative levels can learn an unknown spell; negative levels forget it.
+---@param character GameHandle Exact live Character.
+---@param spell GameId GameId<spell>.
+---@param level integer Native signed-int level, retained without an additional Platform cap.
+---@return CcbResult result value contains before and after snapshots, each absent when the spell is not known at that point.
+function CcbSpellsApi.set_level(character, spell, level) end
+
+---Set each known spell of the school to its current effective level plus the signed amount.
+---Native limits still apply. A negative resulting level forgets the spell.
+---@param character GameHandle Exact live Character.
+---@param school GameId GameId<mutation> of the spell school.
+---@param amount integer Signed native integer offset.
+---@return CcbResult result value is the number of spells whose native setter was invoked.
+function CcbSpellsApi.adjust_school_levels(character, school, amount) end
+
+---Set experience. The default requires a known spell and accepts 0..1000000000.
+---@param character GameHandle Exact live Character handle.
+---@param spell GameId GameId<spell>.
+---@param experience integer
+---@param native_assignment? boolean True uses native signed-int assignment. Nonnegative experience can learn an unknown spell and negative experience forgets a known spell.
+---@return CcbResult result Before and after snapshots are absent when the spell is unknown at that point.
+function CcbSpellsApi.set_experience(character, spell, experience, native_assignment) end
+
+---Calculate the native spell-specific experience threshold at the supplied level.
+---@param spell GameId GameId<spell>.
+---@param level integer Native signed-int spell level.
+---@return integer Native experience threshold saturated to the signed-int range.
+function CcbSpellsApi.experience_for_level(spell, level) end
+
+---Forget a known spell through native level removal.
+---@param character GameHandle Exact live Character handle.
+---@param spell GameId GameId<spell>.
+---@return CcbResult result `value` contains the forgotten snapshot and whether the spell is still known. Unknown spells return not_known.
+function CcbSpellsApi.forget(character, spell) end
+
+---Count matching entries in the native spellbook, including known level-zero spells.
+---@param character GameHandle Exact live Character.
+---@param school? GameId GameId<mutation> of the spell school. Omit to count all schools.
+---@return CcbResult result value is the number of matching known spells.
+function CcbSpellsApi.count(character, school) end
+
+---Read the highest effective level among the Character's known spells of the supplied school.
+---@param character GameHandle Exact live Character.
+---@param school GameId GameId<mutation> of the spell school.
+---@return CcbResult result value is the highest effective level, or -1 when no matching spell is known.
+function CcbSpellsApi.school_level(character, school) end
+
+---Sum effective levels of known spells at or above the minimum level.
+---@param character GameHandle Exact live Character.
+---@param school? GameId GameId<mutation> of the spell school. Omit to include all schools.
+---@param minimum_level? integer Minimum effective level, from 0 through 10000. Defaults to zero.
+---@return CcbResult result value is the sum of the matching effective levels.
+function CcbSpellsApi.level_sum(character, school, minimum_level) end
+
+---Read the native current and maximum mana.
+---@param character GameHandle Exact live Character.
+---@return CcbResult result value includes current and maximum as integers.
+function CcbSpellsApi.mana(character) end
+
+---Set native mana directly, preserving signed and over-maximum mana values.
+---@param character GameHandle Exact live Character.
+---@param amount integer Native signed-int mana value.
+---@return CcbResult result value contains before and after mana snapshots.
+function CcbSpellsApi.set_mana_raw(character, amount) end
 
 ---@class CcbRelocationMoveOptions
 ---@field strict? true Strict mode; when supplied it must be `true`. This is the only accepted option; force and fallback policies are unsupported.
@@ -8725,14 +14567,94 @@ function CcbSpellsApi.effective_level(character, raw_spell_id) end
 ---@field value? CcbAvatarTeleportValue Present when the request was well-formed and the exact Avatar handle resolved.
 ---@field error? CcbPlatformResultError Present for unsupported/invalid handles; malformed options or non-absolute coordinates raise a Lua error.
 
+do
 ---@class CcbRelocationApi
 local CcbRelocationApi = {}
+
+---@class CcbCharacterTeleportOptions: CcbAvatarTeleportOptions
+
+---@class CcbCharacterTeleportValue
+---@field accepted boolean Native teleport_to_point return value; a rejected attempt may still unboard the Character.
+---@field changed boolean True when native accepted the operation or position/boarded state changed.
+---@field scope 'avatar'|'npc'
+---@field handle GameHandle Exact Character handle after the attempt.
+---@field position TripointCoord Current absolute map-square position.
+---@field overmap_terrain TripointCoord Current absolute overmap-terrain position.
+
+---@class CcbCharacterTeleportResult: CcbResult
+---@field value? CcbCharacterTeleportValue Present when the exact Character resolved and the request was well-formed.
+---@field error? CcbPlatformResultError Present for unsupported, stale or invalid handles; malformed options or coordinates raise errors.
+
+---Use native safe teleport rules for the exact Avatar or NPC, including force policies and linked-item translation on acceptance.
+---Native target loading/recentering rules are retained. No teleglow or internal success/failure messages are added.
+---@param character GameHandle Exact live Avatar or NPC; other subtypes return unsupported.
+---@param position TripointCoord Absolute map-square destination within native map-load coordinate bounds.
+---@param options? CcbCharacterTeleportOptions
+---@return CcbCharacterTeleportResult
+function CcbRelocationApi.teleport_character(character, position, options) end
 
 ---@param avatar GameHandle Exact live Avatar handle; NPCs, Monsters, generic Characters, Vehicles, Items, and Zones are unsupported.
 ---@param position TripointCoord Absolute map-square target; local, relative, and overmap coordinates are rejected.
 ---@param options? CcbAvatarTeleportOptions Optional native `force`/`force_safe` policy; omitted means both false.
 ---@return CcbAvatarTeleportResult result Uses native `teleport_to_point` with safe=true, no teleglow, and no internal messages. It may load/recenter the active map; requires an active Platform write callback.
 function CcbRelocationApi.teleport_avatar(avatar, position, options) end
+
+---@class CcbCreatureTeleportValue
+---@field accepted boolean Native teleport result.
+---@field changed boolean Whether the operation was accepted or changed position or boarding.
+---@field scope 'avatar'|'npc'|'monster'|'creature'
+---@field handle GameHandle Exact Creature handle after the attempt.
+---@field position TripointCoord Current absolute map-square position after the attempt.
+---@field overmap_terrain TripointCoord Absolute overmap terrain derived from the new position.
+
+---@class CcbCreatureTeleportResult: CcbResult
+---@field value? CcbCreatureTeleportValue
+---@field error? CcbPlatformResultError
+
+---Use the native teleport policy for a live Creature, including monsters.
+---@param creature GameHandle Exact live Creature handle.
+---@param position TripointCoord Absolute map-square destination.
+---@param options? CcbAvatarTeleportOptions
+---@return CcbCreatureTeleportResult result
+function CcbRelocationApi.teleport_creature(creature, position, options) end
+
+---Set a live Creature's absolute map-square position directly via native `setpos`.
+---@param creature GameHandle Exact live Creature handle.
+---@param position TripointCoord Absolute map-square destination.
+---@return CcbResult result `value` is the updated TripointCoord position.
+function CcbRelocationApi.set_position(creature, position) end
+
+---Move the deceased avatar during the final avatar_death callback before native death camera and corpse placement. Does not grant a live handle or change death state.
+---@param position TripointCoord Absolute map-square destination.
+---@param options? CcbAvatarTeleportOptions
+---@return boolean accepted Native teleport result.
+function CcbRelocationApi.teleport_deceased_avatar(position, options) end
+
+---@class CcbItemRelocationValue
+---@field accepted boolean Whether the destination accepted the copied item.
+---@field changed boolean Whether the source was moved or removed.
+---@field source_removed boolean Whether the original item was removed.
+---@field before TripointCoord Original absolute map-square position.
+---@field requested TripointCoord Requested absolute map-square destination.
+---@field after? TripointCoord Destination on acceptance; original position for a rejected item_at move, absent for a consumed rejected teleport.
+---@field handle? GameHandle Fresh destination identity when still in the active map; absent for remote placement or a consumed identity.
+---@field remote? boolean Whether acceptance used a detached destination map.
+---@field reason? string Native rejection reason.
+
+---Move one top-level loaded map item, including contents and linked-item offsets.
+---Preserves separate stacks and retains the source if placement is rejected.
+---@param item GameHandle Exact live top-level map Item handle.
+---@param position TripointCoord Explicit absolute map-square destination; distant destinations load a temporary map.
+---@return CcbResult result value is CcbItemRelocationValue.
+function CcbRelocationApi.item_at(item, position) end
+
+---Teleport one top-level loaded map item through native add_item_or_charges semantics.
+---Merges charge stacks and always removes the source after the placement attempt, including native destination rejection.
+---Contents and linked-item offsets move together. A remote result does not fabricate a live destination handle.
+---@param item GameHandle Exact live top-level map Item handle.
+---@param position TripointCoord Explicit absolute map-square destination.
+---@return CcbResult result value is CcbItemRelocationValue; inspect accepted and source_removed separately.
+function CcbRelocationApi.teleport_item(item, position) end
 
 ---@param entity GameHandle Exact live Monster, Avatar, NPC, or Vehicle GameHandle; generic Character and other unsupported subtypes return `unsupported`.
 ---@param target MapTileToken Exact token for the target map square; raw coordinates and implicit/fallback target lookup are unsupported.
@@ -8858,6 +14780,7 @@ function CcbRelocationApi.travel_to_dimension(dimension, options) end
 ---@field winter CcbWeatherSeasonModifiers
 
 ---@class CcbWeatherGeneratorSnapshot
+---@field climate_station string Station id, or an empty string when station-based climate is disabled.
 ---@field id GameId GameId<weather_generator>
 ---@field loaded boolean Whether the native generator was loaded.
 ---@field base_temperature_c number
@@ -8948,6 +14871,26 @@ function CcbWeatherApi.set_override(id) end
 ---@return CcbResult result `value` is a CcbWeatherCurrentSnapshot.
 function CcbWeatherApi.clear_override() end
 
+---Change the current weather sample and clear temperature caches. Normal weather refresh can replace the sample.
+---@param temperature UnitValue UnitValue<temperature>, within 0..1000 kelvin.
+---@return CcbResult result `value` is true after changing the sample.
+function CcbWeatherApi.set_current_temperature(temperature) end
+
+---Change the current weather humidity sample and clear temperature caches.
+---@param humidity number Finite humidity value within -1000..1000.
+---@return CcbResult result `value` is true after changing the sample.
+function CcbWeatherApi.set_humidity(humidity) end
+
+---Change the current weather pressure sample and clear temperature caches.
+---@param pressure number Finite pressure value within -10000..100000.
+---@return CcbResult result `value` is true after changing the sample.
+function CcbWeatherApi.set_pressure(pressure) end
+
+---Change the current weather sample windpower and clear temperature caches.
+---@param windpower number Finite windpower value within -1000..1000.
+---@return CcbResult result `value` is true after changing the sample.
+function CcbWeatherApi.set_windpower(windpower) end
+
 ---@param temperature UnitValue UnitValue<temperature>
 ---@return CcbResult result `value` is a CcbWeatherCurrentSnapshot.
 function CcbWeatherApi.set_temperature_override(temperature) end
@@ -8964,6 +14907,9 @@ function CcbWeatherApi.clear_overrides() end
 
 ---@return CcbResult result `value` is a CcbWeatherCurrentSnapshot.
 function CcbWeatherApi.refresh() end
+
+---Make the normal weather update due this turn without immediately recomputing weather.
+function CcbWeatherApi.request_update() end
 
 ---@return CcbResult result `value` is a CcbWeatherCurrentSnapshot.
 function CcbWeatherApi.activate_lightning() end
@@ -9384,6 +15330,8 @@ function CcbZonesApi.remove(token) end
 ---@field has_more boolean
 
 ---@class CcbHordesApi
+local CcbHordesApi = {}
+
 ---@return CcbHordeLimits
 function CcbHordesApi.limits() end
 
@@ -9465,6 +15413,8 @@ function CcbHordesApi.update_legacy_group(token, options) end
 ---@return CcbResult result `value` is a CcbHordeLegacyGroupRemoveResult; the token is stale after commit.
 function CcbHordesApi.remove_legacy_group(token) end
 
+end
+
 ---@class CcbPlatformServices
 ---@field lore CcbPlatformLoreApi
 ---@field native_events CcbPlatformNativeEventsApi
@@ -9530,6 +15480,9 @@ function CcbHordesApi.remove_legacy_group(token) end
 ---@field gameplay CcbPlatformGameplayApi
 ---@field equipment CcbEquipmentApi
 local CcbPlatformServices = {}
+---@class CcbPlatformActivitiesApi
+local CcbPlatformActivitiesApi = {}
+
 ---@param handle GameHandle
 ---@param job string Native NPC job. find_mount returns no_match when no mount is available and restores the NPC if it was performing a player activity.
 ---@return CcbResult
@@ -9611,6 +15564,9 @@ function CcbMapgenApi.limits() end
 ---@param descriptor table
 ---@return any
 function CcbMapgenApi.register_palette(descriptor) end
+---@class CcbPlatformModQueries
+local CcbPlatformModQueries = {}
+
 ---@param id string
 ---@return any
 function CcbPlatformModQueries.load_order(id) end
@@ -9715,6 +15671,7 @@ function CcbPlatformPresentation.notice_top(message) end
 ---@class CcbVehiclePartServiceResult
 ---@field status "cancelled"|"no_vehicle"|"no_value"|"no_output"|"payment_cancelled"|"invalidated"|"repairing"|"removing"|"installing" Immediate outcome of the service UI; a started activity has not yet completed.
 
+do
 ---@class CcbVehiclesApi
 local CcbVehiclesApi = {}
 
@@ -9811,6 +15768,27 @@ function CcbVehiclesApi.start_full_repair(vehicle, mechanic, repair_multiplier) 
 ---@return CcbResult result `value` is a CcbVehiclePartServiceResult.
 function CcbVehiclesApi.open_part_service(vehicle, mechanic, repair_multiplier, install_multiplier) end
 
+---@class CcbVehiclesLoadedOptions
+---@field center? TripointCoord Absolute map-square center; defaults to the avatar position.
+---@field radius? integer Non-negative Chebyshev distance radius around center.
+---@field z_min? integer Inclusive minimum z-level.
+---@field z_max? integer Inclusive maximum z-level.
+
+---@class CcbVehicleTeleportOptions
+---@field force? boolean Skip collision checks when teleporting.
+
+---List loaded vehicles matching optional spatial filters.
+---@param options? CcbVehiclesLoadedOptions
+---@return CcbResult
+function CcbVehiclesApi.loaded(options) end
+
+---Teleport a loaded live vehicle to an absolute map-square destination.
+---@param vehicle GameHandle Exact live Vehicle handle.
+---@param destination TripointCoord Absolute map-square destination.
+---@param options? CcbVehicleTeleportOptions
+---@return CcbResult
+function CcbVehiclesApi.teleport(vehicle, destination, options) end
+
 ---@class MissionToken
 ---@field uid integer Native mission instance id; not sufficient to resume after replacement.
 ---@field identity_generation integer Native mission-instance generation.
@@ -9858,7 +15836,7 @@ function CcbVehiclesApi.open_part_service(vehicle, mechanic, repair_multiplier, 
 ---@field limit integer Page size, bounded to 256.
 ---@field returned integer Number of snapshots in this page.
 ---@field has_more boolean Whether a later native-vector page exists; callers must continue while true to inspect every mission.
----@field owner GameHandle Exact avatar owner used for the query.
+---@field owner GameHandle Exact Character owner used for the query.
 
 ---@class CcbMissionMutation
 ---@field before? CcbMissionSnapshot
@@ -9884,7 +15862,7 @@ function CcbMissionsApi.definition(id) end
 ---@param options? CcbMissionQueryOptions `offset`, `limit`, and `status`.
 ---@return CcbMissionPage
 function CcbMissionsApi.list(owner, options) end
----@param owner GameHandle Exact avatar owner; results preserve native active-vector order.
+---@param owner GameHandle Exact live Character owner; results preserve native active-vector order.
 ---@param options? CcbMissionActiveOptions `offset` and `limit`; continue through `has_more` to inspect every instance.
 ---@return CcbMissionActivePage
 function CcbMissionsApi.active(owner, options) end
@@ -9894,7 +15872,7 @@ function CcbMissionsApi.get(token) end
 ---@param owner GameHandle Exact avatar owner; no ambient current mission is selected.
 ---@return CcbResult result `value` is the owner's selected mission snapshot.
 function CcbMissionsApi.selected(owner) end
----@param owner GameHandle Exact avatar owner.
+---@param owner GameHandle Exact live Avatar or NPC owner.
 ---@param id GameId GameId<mission>
 ---@return CcbResult result `value` is boolean.
 function CcbMissionsApi.has_active(owner, id) end
@@ -9911,7 +15889,7 @@ function CcbMissionsApi.reserve(id, npc_id) end
 ---@param npc_id? integer Mission giver id, or nil when there is no giver.
 ---@return CcbResult result `value` is a reserved CcbMissionSnapshot.
 function CcbMissionsApi.reserve_random(origin, position, npc_id) end
----@param owner GameHandle Exact avatar owner.
+---@param owner GameHandle Exact live Avatar or NPC owner.
 ---@param token MissionToken Exact mission-instance token.
 ---@return CcbResult result `value` is a CcbMissionSnapshot.
 function CcbMissionsApi.assign(owner, token) end
@@ -9919,6 +15897,11 @@ function CcbMissionsApi.assign(owner, token) end
 ---@param deadline? TimePoint
 ---@return CcbResult result `value` is a CcbMissionMutation.
 function CcbMissionsApi.set_deadline(token, deadline) end
+---@param owner GameHandle Exact Character holding the active mission.
+---@param token MissionToken Exact mission-instance token.
+---@param position TripointCoord Absolute overmap-terrain target.
+---@return CcbResult result `value` is the assigned target position.
+function CcbMissionsApi.set_target(owner, token, position) end
 ---@param owner GameHandle Exact avatar owner.
 ---@param token MissionToken Exact mission-instance token.
 ---@return CcbResult result `value` is a CcbMissionSnapshot.
@@ -9942,7 +15925,7 @@ function CcbMissionsApi.fail(owner, token) end
 ---@param force? boolean Explicit completion override.
 ---@return CcbResult result `value` is a CcbMissionMutation.
 function CcbMissionsApi.complete(owner, token, force) end
----@param owner GameHandle Exact avatar owner.
+---@param owner GameHandle Exact live Character owner.
 ---@param token MissionToken Exact active mission instance.
 ---@return CcbResult result `value` is a CcbMissionMutation; wraps up without querying goal completion, like native finish_mission success.
 function CcbMissionsApi.finish(owner, token) end
@@ -9997,6 +15980,92 @@ function CcbMissionsApi.abandon(owner, token) end
 ---@field returned integer
 ---@field has_more boolean
 
+end
+
+---@class CcbNeedsApi
+local CcbNeedsApi = {}
+
+---@param character GameHandle Exact live Character.
+---@return CcbResult result value is the detached native needs snapshot, including thirst, stamina/stamina_max, oxygen/oxygen_max and stored_kcal.
+function CcbNeedsApi.get(character) end
+
+---@class CcbNeedsSetOptions
+---@field hunger? integer Native signed-int hunger request.
+---@field thirst? integer Native signed-int thirst request.
+---@field sleepiness? integer Native signed-int sleepiness request.
+---@field sleep_deprivation? integer Native signed-int sleep-deprivation request.
+---@field stamina? integer Native signed-int stamina request.
+---@field focus? integer Effective focus request within -1000000..1000000; preserves the current fractional focus pool.
+---@field radiation? integer Native signed-int radiation request.
+---@field painkiller? integer Native signed-int painkiller request.
+---@field oxygen? integer Native signed-int oxygen request; clamped to zero through the Character's current maximum.
+---@field stimulant? integer Native signed-int stimulant request.
+
+---Assign the supplied fields through their native setters. At least one field is required; native clamps still apply.
+---@param character GameHandle Exact live Character.
+---@param values CcbNeedsSetOptions
+---@return CcbResult result value contains before and after needs snapshots.
+function CcbNeedsApi.set(character, values) end
+
+---Adjust one Character's vitamin level through native clamping and daily tracking.
+---@param character GameHandle Exact live Character handle.
+---@param id GameId GameId<vitamin>.
+---@param delta integer
+---@return CcbResult result `value` contains before and after vitamin levels.
+function CcbNeedsApi.modify_vitamin(character, id, delta) end
+
+---@param character GameHandle Exact live Character handle.
+---@param id GameId GameId<vitamin>.
+---@return CcbResult result `value` is the current vitamin amount.
+function CcbNeedsApi.get_vitamin(character, id) end
+
+---@param character GameHandle Exact live Character handle.
+---@param id GameId GameId<vitamin>.
+---@param amount integer Requested vitamin level before native clamping.
+---@return CcbResult result `value` contains before and after vitamin levels.
+function CcbNeedsApi.set_vitamin(character, id, amount) end
+
+---Adjust raw pain through the native setter, ignoring pain resistance.
+---@param character GameHandle Exact live Character handle.
+---@param delta integer Signed change to raw pain.
+---@return CcbResult result `value` is the updated raw pain.
+function CcbNeedsApi.modify_raw_pain(character, delta) end
+
+---@class CcbHealthDeltas
+---@field lifestyle? integer Native lifestyle delta within -200..200.
+---@field daily_health? integer Daily health delta within -200..200; requires daily_health_cap.
+---@field daily_health_cap? integer Native daily health cap within -200..200; requires daily_health.
+---@field health_tally? integer Native health tally delta within -1000000..1000000.
+
+---Apply the supplied health adjustments through native Character setters.
+---@param character GameHandle Exact live Character handle.
+---@param deltas CcbHealthDeltas At least one adjustment must be supplied.
+---@return CcbResult result `value` contains before and after health snapshots.
+function CcbNeedsApi.modify_health(character, deltas) end
+
+---Adjust stored calories through native calorie accounting.
+---@param character GameHandle Exact live Character handle.
+---@param delta integer Signed kilocalorie change whose multiplication by 1000 fits the native signed-int calorie unit.
+---@param ignore_weariness? boolean Skip the weariness adjustment when true.
+---@return CcbResult result `value` contains before and after needs snapshots and the applied delta.
+function CcbNeedsApi.modify_calories(character, delta, ignore_weariness) end
+
+---@param character GameHandle Exact live Character.
+---@param capacity_fraction number Target fraction of native stomach capacity.
+---@param calories_per_ml number Kilocalories added per additional milliliter.
+---@return CcbResult result value is the added volume in milliliters, or zero when already full enough.
+function CcbNeedsApi.fill_stomach(character, capacity_fraction, calories_per_ml) end
+
+---@param character GameHandle Exact live Character.
+---@return CcbResult
+function CcbNeedsApi.vomit(character) end
+
+---@param character GameHandle Exact live Character.
+---@param duration TimeDuration Native requested sleep duration.
+---@return CcbResult
+function CcbNeedsApi.fall_asleep(character, duration) end
+
+do
 ---@class CcbFactionsApi
 local CcbFactionsApi = {}
 
@@ -10037,6 +16106,11 @@ function CcbFactionsApi.set_known(id, known) end
 ---@param deltas table<string, integer> Typed `likes`, `respects`, and/or `trusts` deltas.
 ---@return CcbResult result
 function CcbFactionsApi.modify_reputation(id, deltas) end
+---Sets the supplied reputation fields to absolute values and preserves omitted fields.
+---@param id GameId GameId<faction>
+---@param values table<string, integer> Typed `likes`, `respects`, and/or `trusts` values.
+---@return CcbResult result
+function CcbFactionsApi.set_reputation(id, values) end
 ---@param id GameId GameId<faction>
 ---@param deltas table<string, integer> Typed `size`, `power`, and/or `wealth` deltas.
 ---@return CcbResult result
@@ -10212,6 +16286,15 @@ function CcbItemsApi.transfer(item_handle, source_holder, destination_holder, qu
 ---@param continuation? CcbItemPageContinuation Single-use cursor returned by the prior page; holder/options must match exactly.
 ---@return CcbResult result `value` is a CcbItemPageResult; no total is claimed unless `complete` is true.
 function CcbItemsApi.page(holder, options, continuation) end
+
+---Capture all top-level loaded map items in native map::points_in_radius and map-stack order.
+---Search is a same-z square clipped to the active map; the minimum exclusion uses native game distance.
+---Nested contents are part of their container item, not separate returned handles. No snapshot or page limit applies.
+---@param center TripointCoord Explicit absolute map-square search center.
+---@param minimum integer Non-negative native signed-int minimum game distance.
+---@param maximum integer Non-negative native signed-int square radius.
+---@return CcbResult result value is a dense GameHandle array captured before caller mutations.
+function CcbItemsApi.on_map(center, minimum, maximum) end
 ---@param handle GameHandle Exact live item handle.
 ---@param relation_limit? integer
 ---@return CcbResult result `value` is a detached bounded item snapshot, including optional effective `color_grading_mask` (CcbColorGradingMask).
@@ -10234,6 +16317,12 @@ function CcbItemsApi.possible_from_group(group, options) end
 ---@param updates CcbItemUpdateOptions
 ---@return CcbResult
 function CcbItemsApi.update(handle, updates) end
+
+---Change battery ammunition on an exact item, clamped between zero and its native battery capacity.
+---@param handle GameHandle Exact live item.
+---@param delta integer Signed native integer change.
+---@return CcbResult result value contains before and after charge counts.
+function CcbItemsApi.modify_battery_charges(handle, delta) end
 ---@param handle GameHandle Exact live item handle.
 ---@param damage_type? GameId GameId<damage_type>
 ---@return CcbResult
@@ -10372,6 +16461,43 @@ function CcbInventoryApi.choose_many_map(character, candidates, options) end
 ---@param quantity integer
 ---@return CcbResult
 function CcbInventoryApi.resources(character, item_type, quantity) end
+
+---Query ownership of this exact item instance, including nested, worn and wielded items.
+---@param character GameHandle Exact live Character.
+---@param item GameHandle Exact live Item; stale identities return the normal handle error.
+---@return CcbResult result value is the native Character::has_item result.
+function CcbInventoryApi.contains(character, item) end
+
+---Capture all exact matches in native carried-item order, including wielded, worn and nested items.
+---@param character GameHandle Exact live Character.
+---@param item_type GameId GameId<item>.
+---@param shuffle? boolean Shuffle the matches with the native shared game RNG inside a writable callback.
+---@return CcbResult result value is a dense array of live item handles.
+function CcbInventoryApi.items_of_type(character, item_type, shuffle) end
+
+---Return the Character's complete native inventory selection in traversal order.
+---Includes the physical wielded item, worn items, and their nested contents.
+---@param character GameHandle Exact live Character.
+---@return CcbResult result `value` is a dense array of exact item handles.
+function CcbInventoryApi.carried_items(character) end
+
+---Capture all carried items with the effective native flag, in native traversal order.
+---@param character GameHandle Exact live Character.
+---@param flag GameId GameId<json_flag>.
+---@return CcbResult result value is a dense array of live item handles.
+function CcbInventoryApi.items_with_flag(character, flag) end
+
+---Capture all directly worn items in native carried-item order.
+---@param character GameHandle Exact live Character.
+---@return CcbResult result value is a dense array of live item handles.
+function CcbInventoryApi.worn_items(character) end
+
+---Check for a carried instance or a positive native charge count of this item type.
+---@param character GameHandle Exact live Character handle.
+---@param item_type GameId GameId<item>.
+---@return CcbResult result value is true when the Character has the item type.
+function CcbInventoryApi.has_type(character, item_type) end
+
 ---@param character GameHandle Exact live Character handle.
 ---@param item_type GameId Valid GameId<item> queried with native u_has_items/npc_has_items count and charge rules.
 ---@param count integer Non-negative requested item count, at most 1000000000.
@@ -10422,7 +16548,7 @@ function CcbInventoryApi.category_count(character, category) end
 ---@return CcbResult
 function CcbInventoryApi.item_radiation(character, flag, aggregate) end
 ---@param character GameHandle Exact live Character handle.
----@param criterion GameId
+---@param criterion GameId A json_flag, weapon_category, skill, ammunition, or material. Material matches a positive native material portion.
 ---@return CcbResult
 function CcbInventoryApi.wielded_matches(character, criterion) end
 ---Search the holder's native inventory dump and test each item with
@@ -10448,6 +16574,25 @@ function CcbInventoryApi.give(character, item_type, quantity, options) end
 ---@param options? CcbInventoryGiveOptions
 ---@return CcbResult
 function CcbInventoryApi.give_group(character, group, options) end
+
+---@class CcbInventoryReceiptOptions
+---@field force_equip? boolean Use native wear/wield/inventory fallback; defaults to false. This native dispatch has no success return and counts as an accepted attempt after dispatch.
+---@field container? GameId For receive_item, create one container of this item type and attempt to fill it with the requested charges before delivery.
+
+---Deliver native-default items through native i_add_or_drop, including drop fallback.
+---Preserves default ammunition and PRESERVE_SPAWN_LOC; charge-counted items use quantity as their charges.
+---@param character GameHandle Exact live Character.
+---@param item_type GameId GameId<item>.
+---@param quantity integer Native signed-int quantity, including zero and negative values.
+---@param options? CcbInventoryReceiptOptions
+---@return CcbResult result value contains id, name, attempted_instances and accepted_instances. Name is the native display text of the prepared item or container.
+function CcbInventoryApi.receive_item(character, item_type, quantity, options) end
+
+---@param character GameHandle Exact live Character.
+---@param group GameId GameId<item_group>.
+---@param options? CcbInventoryReceiptOptions
+---@return CcbResult result value contains id, attempted_instances and accepted_instances. Uses native group generation and drop fallback.
+function CcbInventoryApi.receive_group(character, group, options) end
 ---@param character GameHandle Exact live Character handle.
 ---@param item_type GameId GameId<item>
 ---@param count? integer
@@ -10935,6 +17080,10 @@ function CcbNpcsApi.class(id) end
 ---@param options? CcbNpcQueryOptions
 ---@return CcbResult result `value` is a bounded list of exact NPC snapshots.
 function CcbNpcsApi.list(options) end
+---Complete loaded NPC snapshot in native scene iteration order, without ID sorting, visibility or allegiance filters.
+---Capture once before moving NPCs; later position changes do not change the copied selection.
+---@return CcbResult result `value` is a dense CcbNpcSnapshot[] with exact generation-bound handles.
+function CcbNpcsApi.loaded() end
 ---Loaded scene NPCs allied to the player and visible to the active player view.
 ---Preserves native scene iteration order; a complete snapshot, not the persistent follower roster.
 ---@return CcbResult result `value` is a dense CcbNpcSnapshot[] with exact live handles.
@@ -10966,6 +17115,11 @@ function CcbNpcsApi.rename(handle, name) end
 ---@param attitude string
 ---@return CcbResult
 function CcbNpcsApi.set_attitude(handle, attitude) end
+---Recruit an NPC through the native follower operation, including roster, faction, goals and cash transfer.
+---@param follower GameHandle Exact live NPC.
+---@param leader GameHandle Exact live Character leading the NPC.
+---@return CcbResult
+function CcbNpcsApi.follow(follower, leader) end
 ---@param handle GameHandle Exact NPC handle.
 ---@param deltas CcbNpcOpinion
 ---@return CcbResult
@@ -11394,22 +17548,22 @@ function CcbPlatformAchievementsApi.complete(id) end
 ---@class CcbPlatformActivityCancellation: CcbPlatformActivityMutation
 ---@field activity CcbPlatformCharacterActivitySnapshot Resulting current activity and backlog.
 
----@class CcbPlatformActivitiesApi
-local CcbPlatformActivitiesApi = {}
-
 ---Read a detached snapshot of one Character's current native activity.
 ---@param character GameHandle Character handle.
 ---@return CcbResult result `value` is a CcbPlatformCharacterActivitySnapshot.
 function CcbPlatformActivitiesApi.snapshot(character) end
 
+---@class CcbTimedActivityOptions
+---@field allow_auto_needs? boolean Permit an activity whose definition enables native automatic needs.
+
 ---Assign a plain time-based activity through native Character assignment rules.
----Native actors/handlers, EOC policies, multi-activity workflows, automatic-needs
----activities, and speed/neither budgets require dedicated Lua-native services.
+---Native actors/handlers, EOC policies, multi-activity workflows, and speed/neither budgets require dedicated services.
 ---@param character GameHandle Character handle.
 ---@param id GameId GameId<activity>
 ---@param duration TimeDuration Positive duration whose move budget fits the native integer range.
+---@param options? CcbTimedActivityOptions Authorizes automatic-needs handling when the activity opts into it.
 ---@return CcbResult result `value` is a CcbPlatformActivityMutation.
-function CcbPlatformActivitiesApi.assign_timed(character, id, duration) end
+function CcbPlatformActivitiesApi.assign_timed(character, id, duration, options) end
 
 ---Cancel the current activity through native cleanup, backlog, and resumption rules.
 ---@param character GameHandle Character handle.
@@ -11505,6 +17659,19 @@ function CcbPlatformWoundsApi.remove_all_direct(character, body_part, wound) end
 ---@field returned integer Number of returned ids.
 ---@field truncated boolean Whether additional ids were omitted.
 
+---@class CcbSkillState
+---@field practical integer Native practical skill level.
+---@field practical_effective integer Effective level including native modifiers.
+---@field practical_exercise_percent integer Practical exercise as a percentage.
+---@field practical_exercise_raw integer Native practical exercise points.
+---@field knowledge integer Native theoretical skill level.
+
+---@class CcbSkillSetOptions
+---@field practical? integer Requested practical level in 0..10.
+---@field knowledge? integer Requested theoretical level in 0..10, at least the practical level.
+---@field exercise_percent? integer Practical exercise percent in 0..99. Mutually exclusive with exercise_raw.
+---@field exercise_raw? integer Native signed-int practical exercise points. Applies native level rollover without training or focus modifiers.
+
 ---@class CcbSkillsApi
 local CcbSkillsApi = {}
 
@@ -11515,6 +17682,24 @@ local CcbSkillsApi = {}
 ---@param id string Raw skill ID text; empty, embedded NUL and long strings follow native ID lookup.
 ---@return CcbResult result `value` is the effective numeric level from Character:get_skill_level.
 function CcbSkillsApi.level(character, id) end
+
+---@param character GameHandle Exact live Character.
+---@param id GameId GameId<skill>.
+---@return CcbResult result value is a detached CcbSkillState.
+function CcbSkillsApi.get(character, id) end
+
+---@param character GameHandle Exact live Character.
+---@param id GameId GameId<skill>.
+---@param adjustments CcbSkillSetOptions
+---@return CcbResult result value contains before and after CcbSkillState snapshots.
+function CcbSkillsApi.set(character, id, adjustments) end
+
+---Assign through native Character::set_skill_level, including its practical/theory bookkeeping and native clamping.
+---@param character GameHandle Exact live Character.
+---@param id GameId GameId<skill>.
+---@param level integer Native signed-int level; no additional Platform level cap.
+---@return CcbResult result value is the resulting effective skill level.
+function CcbSkillsApi.set_level(character, id, level) end
 
 ---Skills the teacher can teach this student, using the student's knowledge level.
 ---@param teacher GameHandle Character handle.
@@ -11640,6 +17825,12 @@ function CcbVariablesApi.get(character, key) end
 ---@param options CcbVariableMutationOptions?
 ---@return CcbResult result `value` contains existed and after; before is present by default and omitted when include_before=false.
 function CcbVariablesApi.set(character, key, value, options) end
+
+---Store a native Character string and emit its variable-changed event during a writable callback.
+---@param character GameHandle Exact live Character.
+---@param key string Raw native storage key.
+---@param value string
+function CcbVariablesApi.set_string_notifying(character, key, value) end
 
 ---@param character GameHandle
 ---@param key string Native actor/item/vehicle storage key; callback-context key limits do not apply.
@@ -11846,6 +18037,13 @@ function CcbEffectsApi.add(creature, effect, duration, options) end
 ---@return CcbResult result `value` is boolean.
 function CcbEffectsApi.has(creature, effect, body_part, intensity) end
 
+---Inspect the effect for one exact body part. Omit the part for whole-body effects.
+---@param creature GameHandle Exact live Creature handle.
+---@param effect GameId GameId<effect>. Unknown effect IDs count as absent.
+---@param body_part? GameId GameId<body_part>.
+---@return CcbResult result `value` is native intensity or nil if absent.
+function CcbEffectsApi.exact_intensity(creature, effect, body_part) end
+
 ---Read a detached effect snapshot. Absence returns not_found; other failures must not be treated as absence.
 ---@param creature GameHandle Exact live Creature handle; Character or monster.
 ---@param effect GameId GameId<effect>.
@@ -11862,6 +18060,23 @@ function CcbEffectsApi.remove(creature, effect, body_part) end
 
 ---@class CcbProficienciesApi
 local CcbProficienciesApi = {}
+
+---@param id GameId GameId<proficiency>.
+---@return table Definition snapshot with time_to_learn as TimeDuration.
+function CcbProficienciesApi.definition(id) end
+
+---@param character GameHandle Exact live Character.
+---@param id GameId GameId<proficiency>.
+---@return CcbResult result The state snapshot in value includes practiced and remaining as TimeDuration.
+function CcbProficienciesApi.get(character, id) end
+
+---Write the native practiced time directly. A negative time removes the proficiency.
+---At or beyond the learning threshold, the engine clears partial progress and tries to learn it with native prerequisites.
+---@param character GameHandle Exact live Character.
+---@param id GameId GameId<proficiency>.
+---@param progress TimeDuration Native signed turn range.
+---@return CcbResult result The before and after proficiency snapshots are in value.
+function CcbProficienciesApi.set_practiced_time(character, id, progress) end
 
 ---Read whether an exact Character knows a proficiency using native ID-text lookup.
 ---Unknown IDs return false, matching Character::has_proficiency; no registry lookup is required.
@@ -11897,6 +18112,14 @@ function CcbMutationsApi.has(character, mutation) end
 ---@param id_text string Raw native mutation ID text; no GameId length or character validation is applied.
 ---@return CcbResult result `value` is boolean.
 function CcbMutationsApi.has_id_text(character, id_text) end
+
+---Count native mutation-category entries. With owned_only, count the Character's held mutations.
+---@param character GameHandle Exact avatar or NPC handle.
+---@param category GameId GameId<mutation_category>.
+---@param count_type? "POSITIVE"|"NEGATIVE"|"ALL" Defaults to ALL.
+---@param owned_only? boolean Count currently held mutations rather than all entries in the category; defaults to false.
+---@return CcbResult result `value` is the native mutation count.
+function CcbMutationsApi.category_count(character, category, count_type, owned_only) end
 
 ---Check a mutation's visibility to the explicit observer, including the native visibility threshold.
 ---@param observed GameHandle Character whose mutation is inspected.
@@ -12345,19 +18568,26 @@ function CcbPlatformProgressionApi.grant_random_missing(character, kind, ids) en
 ---@return integer
 function CcbPlatformRandomApi.int(minimum, maximum) end
 
----Draw through the native global game RNG. This advances the shared game random sequence.
+---Draw through the native global game RNG during a runtime or save-reconstruction enchantment callback.
 ---@param minimum integer Inclusive lower bound in native signed integer range -2147483648..2147483647.
 ---@param maximum integer Inclusive upper bound in native signed integer range -2147483648..2147483647.
 ---@return integer
 function CcbPlatformRandomApi.native_int(minimum, maximum) end
 
----Draw through native rng_float on the shared game RNG during an active world callback.
+---Draw through native rng_float during a runtime or save-reconstruction enchantment callback.
 ---Reversed bounds are swapped. Equal finite bounds still consume a native draw.
 ---A NaN or infinite bound emits a native diagnostic and returns zero without drawing.
 ---@param minimum number Native floating-point range endpoint.
 ---@param maximum number Native floating-point range endpoint.
 ---@return number
 function CcbPlatformRandomApi.native_float(minimum, maximum) end
+
+---Draw through native x_in_y using the shared game RNG, including in save-reconstruction enchantment callbacks.
+---Always consumes one native floating-point draw and compares it to numerator / denominator.
+---@param numerator number Native operand, passed through without clamping.
+---@param denominator number Native operand, passed through without clamping.
+---@return boolean
+function CcbPlatformRandomApi.native_probability(numerator, denominator) end
 
 ---Pick an original 1-based row using native weighted_int_list semantics and the shared game RNG.
 ---Rows with nonpositive weights are ignored. Dense rows are limited only by the
@@ -12406,18 +18636,12 @@ function CcbPlatformStringPredicates.any_equal(values) end
 ---@return boolean all_match
 function CcbPlatformStringPredicates.all_equal(values) end
 
----@class CcbPlatformModQueries
-local CcbPlatformModQueries = {}
-
 ---@param mod_id string
 ---@return boolean loaded Includes active Lua-first Platform Mods and the world's active Mod order.
 function CcbPlatformModQueries.is_loaded(mod_id) end
 ---@param mod_id string Bounded non-empty native Mod id; `dda` is treated as the `ccb` core alias.
 ---@return boolean True only when the canonical ID appears in the world's active Mod order.
 function CcbPlatformModQueries.is_active_in_world(mod_id) end
-
----@class CcbPlatformEnvironmentQueries
-local CcbPlatformEnvironmentQueries = {}
 
 ---@return string dimension_id Stable id of the currently active dimension.
 function CcbPlatformEnvironmentQueries.dimension() end
@@ -12429,6 +18653,14 @@ function CcbPlatformEnvironmentQueries.is_night() end
 ---@param position TripointCoord Absolute map-square coordinate; out-of-bounds positions return true, matching map::is_outside.
 ---@return boolean
 function CcbPlatformEnvironmentQueries.is_outside(position) end
+
+---@param position TripointCoord Absolute map-square coordinate.
+---@return boolean Native map passability, including furniture.
+function CcbPlatformEnvironmentQueries.is_passable(position) end
+
+---@param position TripointCoord Absolute map-square coordinate.
+---Apply native Marloss fungal spread at this tile, including its game RNG draws.
+function CcbPlatformEnvironmentQueries.marlossify(position) end
 
 ---@param from TripointCoord Absolute map-square coordinate; the source may be outside the active map.
 ---@param to TripointCoord Absolute map-square coordinate; map::sees returns false when the target is outside the active map.
@@ -12499,13 +18731,19 @@ function CcbPlatformEnvironmentQueries.add_field_area(position, field_id, option
 
 ---@param position TripointCoord Absolute map-square coordinate.
 ---@param field_id string Bounded non-empty field type id.
+---@param alive_only? boolean Defaults to true. Pass false to also inspect entries awaiting field cleanup.
 ---@return boolean
-function CcbPlatformEnvironmentQueries.field_exists(position, field_id) end
+function CcbPlatformEnvironmentQueries.field_exists(position, field_id, alive_only) end
 
 ---@param position TripointCoord Absolute map-square coordinate.
 ---@param flag string Bounded non-empty terrain flag id.
 ---@return boolean
 function CcbPlatformEnvironmentQueries.terrain_has_flag(position, flag) end
+
+---Check for swimmable deep water using the native map's terrain and furniture flags.
+---@param position TripointCoord Absolute map-square coordinate.
+---@return boolean
+function CcbPlatformEnvironmentQueries.is_divable(position) end
 
 ---@param position TripointCoord Absolute map-square coordinate; out-of-bounds
 --- returns false (mirroring the legacy map_is_outside handler).
@@ -12526,6 +18764,7 @@ local CcbPlatformGameplayApi = {}
 
 ---@class CcbCharacterSensesSnapshot
 ---@field can_see boolean Native Character visibility state: not blind and either awake or flagged SEESLEEP.
+---@field fine_detail_vision_legacy integer Native fine-detail vision modifier rounded up for activity visibility checks.
 
 ---@class CcbCharacterMovementSnapshot
 ---@field driving boolean Native absolute-position vehicle query converted to the Character's map square; true only when that vehicle is moving and the Character controls it.
@@ -12543,7 +18782,12 @@ local CcbPlatformGameplayApi = {}
 ---@class CcbCharacterTravelSnapshot
 ---@field has_path boolean Whether the native overmap travel path is non-empty.
 
+---@class CcbCharacterCombatSnapshot
+---@field dodge number Effective native dodge, including current bonuses and penalties.
+---@field artifact_resonance number Raw native cached artifact-resonance modifier; truncate toward zero for the Character's integer resonance.
+
 ---@class CcbCharacterSnapshot
+---@field combat CcbCharacterCombatSnapshot
 ---@field name string
 ---@field x integer
 ---@field y integer
@@ -12599,6 +18843,7 @@ local CcbPlatformGameplayApi = {}
 ---@class CcbCreatureSnapshot
 ---@field color_grading_mask? CcbColorGradingMask Detached effective type or instance mask.
 ---@field kind 'avatar'|'npc'|'monster'|'creature'
+---@field size 'tiny'|'small'|'medium'|'large'|'huge'|'unknown'
 ---@field name string
 ---@field display_name string
 ---@field position TripointCoord
@@ -12609,6 +18854,7 @@ local CcbPlatformGameplayApi = {}
 ---@field dead boolean
 ---@field hp integer
 ---@field hp_max integer
+---@field perceived_pain integer Native perceived pain after applicable pain relief.
 
 ---@class CcbCreaturesApi
 local CcbCreaturesApi = {}
@@ -12641,6 +18887,38 @@ function CcbCreaturesApi.get_color_grading_mask(handle) end
 ---@param mask? CcbColorGradingMask Nil restores the type default; an empty table installs an identity override.
 ---@return CcbResult result `value` is the effective CcbColorGradingMask or nil after the saved instance update.
 function CcbCreaturesApi.set_color_grading_mask(handle, mask) end
+
+---Use total volume, including carried and wielded items for Characters.
+---@param creature GameHandle Exact live Creature handle.
+---@return CcbResult result `value` is native volume in milliliters.
+function CcbCreaturesApi.volume_ml(creature) end
+
+---@param position TripointCoord Absolute map-square position.
+---@param allow_hallucination? boolean Include hallucinations. Defaults to true.
+---@return CcbResult result `value` is the live creature handle at the given position.
+function CcbCreaturesApi.at(position, allow_hallucination) end
+
+---@param creature GameHandle Exact live Creature handle.
+---@param flag GameId GameId<json_flag|monster_flag>. Monster flags apply to monsters only.
+---@return CcbResult result `value` is the native flag membership.
+function CcbCreaturesApi.has_flag(creature, flag) end
+
+---Query the native flag text without requiring a definition in one flag registry.
+---Character and Monster virtual flag routing, including Monster effect flags and unknown ids, is preserved.
+---@param creature GameHandle Exact live Creature handle.
+---@param flag string Raw native flag id.
+---@return CcbResult result value is the native flag membership.
+function CcbCreaturesApi.has_flag_text(creature, flag) end
+
+---@param creature GameHandle Exact live Creature handle.
+---@param species GameId GameId<species>.
+---@return CcbResult result `value` is the native species membership.
+function CcbCreaturesApi.has_species(creature, species) end
+
+---@param creature GameHandle Exact live Creature handle.
+---@param body_type string Native body type, such as human or blob.
+---@return CcbResult result `value` is the native body type match.
+function CcbCreaturesApi.has_body_type(creature, body_type) end
 
 ---@param observer GameHandle Exact live Character observer handle.
 ---@param options? CcbCreatureNearbyOptions Query limits and filters; results contain generation-safe handles and detached values.
@@ -12801,19 +19079,6 @@ function CcbPlatformServices.activity_snapshot(character, limit) end
 ---@return CcbResult result `value` is a detached bounded creature list.
 function CcbPlatformServices.nearby_creatures_snapshot(character, radius, limit) end
 
----@class CcbPlatformV1
----@field platform_version 1
----@field ModDefinition fun(options: ModDefinitionOptions): ModDefinition
----@field content CcbPlatformContent
----@field runtime CcbPlatformRuntime
----@field dialogue CcbPlatformDialogueApi
----@field state CcbPlatformState
----@field tasks CcbPlatformTasks
----@field presentation CcbPlatformPresentation
----@field services CcbPlatformServices
-local ccb = {}
-
-return ccb
 
 ---@class CcbVitaminDefinitionQuery
 ---@field offset? integer
@@ -12882,6 +19147,12 @@ function CcbRegistryApi.monster_default_faction(id) end
 
 ---@class CcbSpawnsApi
 local CcbSpawnsApi = {}
+
+---Select one monster using the native group weights and game RNG.
+---@param group GameId GameId<monster_group>.
+---@return GameId monster GameId<monster>.
+function CcbSpawnsApi.choose_monster_from_group(group) end
+
 ---@param monster_type GameId Monster definition ID.
 ---@param position TripointCoord Loaded absolute map-square coordinate.
 ---@param radius? integer Search radius 0..60, default 0; center first, then nearest available ring.
@@ -12889,9 +19160,1045 @@ local CcbSpawnsApi = {}
 ---@return CcbResult result Value contains handle, monster, position and hallucination; blocked when no position exists.
 function CcbSpawnsApi.monster(monster_type, position, radius, upgrade) end
 
+---@class CcbMonsterPopulationOptions
+---@field count? integer|fun():integer Real-monster attempts, 0..2147483647; defaults to one. A synchronous provider runs once after native prototype construction, before placement, and is never retained.
+---@field hallucinations? integer Hallucination attempts, 0..2147483647; defaults to zero. These run before real-monster attempts.
+---@field min_radius? integer Native placement radius, 0..60; defaults to one.
+---@field max_radius? integer Native placement radius, 0..60; defaults to ten and cannot be below min_radius.
+---@field outdoor_only? boolean Restrict native placement to outdoor tiles.
+---@field indoor_only? boolean Restrict native placement to indoor tiles; mutually exclusive with outdoor_only.
+---@field open_air_allowed? boolean Permit native open-air placement.
+---@field friendly? boolean Set permanent friendliness on successful spawns.
+---@field temporary_drop_items? boolean Allow temporary real monsters to leave native items/corpses; defaults to false.
+---@field lifespan? TimeDuration|{minimum:TimeDuration,maximum:TimeDuration} A constant or inclusive native integer range within 0 turns..10000 days. A range draws after each accepted placement, before hallucination creation or after real-monster creation; equal endpoints still draw. Zero uses the native non-temporary/default-hallucination policy. Positive real-monster lifetimes set native summon time and drop policy.
+
+---Place a population through native randomized nearby-position searches. The native Monster prototype is prepared before the attempts; no additional upgrade pass runs.
+---Counts/visibility follow the native loaded creature tracker, including hallucination tracking behavior. Blocked attempts are not errors and do not draw a lifespan.
+---@param monster_type GameId GameId<monster> for one prototype, or GameId<monster_group> to draw and prepare a new member before each placement attempt.
+---@param position TripointCoord Loaded absolute map-square center.
+---@param options? CcbMonsterPopulationOptions
+---@return CcbResult result value contains native tracked spawned and visible counts.
+function CcbSpawnsApi.population(monster_type, position, options) end
+
+---Choose a loaded hostile monster near the avatar and place a hallucination of its type near position.
+---One candidate uses no selection draw. Placement uses native randomized searches 1..10 tiles from position.
+---@param position TripointCoord Loaded absolute map-square center.
+---@param target_range integer Maximum native distance from the avatar when selecting candidates.
+---@param lifespan TimeDuration Native lifetime within 0 turns..10000 days; zero uses native defaults.
+---@return boolean spawned True when a hallucination was placed.
+function CcbSpawnsApi.hostile_hallucination(position, target_range, lifespan) end
+
+---@class CcbNpcSpawnOptions
+---@field min_radius? integer Native placement radius, 0..60; defaults to zero.
+---@field max_radius? integer Native placement radius, 0..60; defaults to zero and cannot be below min_radius.
+---@field outdoor_only? boolean Restrict native placement to outdoor tiles.
+---@field indoor_only? boolean Restrict native placement to indoor tiles; mutually exclusive with outdoor_only.
+---@field open_air_allowed? boolean Permit native open-air placement.
+---@field hallucination? boolean Add the native HALLUCINATION trait and clear unique_id.
+---@field unique_id? string Optional unique NPC ID, at most 256 bytes and without embedded NUL.
+---@field traits? GameId[] Dense GameId<mutation> array, at most 128 entries.
+---@field lifespan? TimeDuration|{minimum:TimeDuration,maximum:TimeDuration} A positive constant up to 10000 days, or an inclusive native integer range within 0 turns..10000 days. Range endpoints must be ordered. A range draws only after a valid placement is found, before native NPC creation; equal endpoints still draw. A zero draw uses the native default lifetime.
+
+---Spawn one native NPC from its template. Compose loops in Lua to create groups.
+---@param template GameId GameId<npc_template>.
+---@param position TripointCoord Loaded absolute map-square placement center.
+---@param options? CcbNpcSpawnOptions
+---@return CcbResult result Value contains handle, template, id, unique_id, position and hallucination. tracked/visible follow the native default creature tracker and active Avatar vision. Expected placement failures use blocked, spawn_rejected or spawn_unavailable.
+function CcbSpawnsApi.npc(template, position, options) end
+
 ---@class CcbMonstersApi
 local CcbMonstersApi = {}
+
+---@class CcbNearbyMonstersResult: CcbResult
+---@field value? GameHandle[]
+
+---Return live monsters on the origin's z-level in native tracker order.
+---@param origin TripointCoord Absolute map-square center.
+---@param radius integer Native game distance in 0..1000.
+---@param ids? GameId[] Dense array of at most 256 registered GameId<monster> values. Nil or empty matches all.
+---@return CcbNearbyMonstersResult result
+function CcbMonstersApi.nearby(origin, radius, ids) end
+
+---Read a flag from the registered monster type, including after the individual monster's death.
+---@param monster_type GameId GameId<monster>.
+---@param flag GameId GameId<monster_flag>.
+---@return boolean
+function CcbMonstersApi.type_has_flag(monster_type, flag) end
+
+---Cast a native fake spell from a live monster. With no target, use the caster's tile.
+---@param monster GameHandle Exact live Monster.
+---@param spell GameId GameId<spell>.
+---@param options? CcbCharacterCastSpellOptions
+---@return CcbResult
+function CcbMonstersApi.cast_spell(monster, spell, options) end
+
+---Assign raw aggregate monster HP through the native setter, without clamping or running healing effects.
+---@param monster GameHandle Exact live Monster.
+---@param hp integer Native signed integer.
+---@return CcbResult result The assigned HP.
+function CcbMonstersApi.set_hp(monster, hp) end
+
+---@class CcbNearbyMonsterCountOptions
+---@field radius? integer Native game distance in 0..1000; defaults to 1000.
+---@field attitude? 'hostile'|'friendly'|'both' Native monster attitude relative to the active player; defaults to hostile.
+
+---Count the complete native creature selection without pagination. Nil/empty IDs match every monster type.
+---@param origin TripointCoord Absolute map-square center.
+---@param ids? GameId[] Dense array of at most 256 registered GameId<monster> values.
+---@param options? CcbNearbyMonsterCountOptions
+---@return CcbResult result value is the native selected count.
+function CcbMonstersApi.count_nearby(origin, ids, options) end
+
+---@class CcbMonsterDeathOptions
+---@field remove_corpse? boolean Native death_drops policy; true disables native death drops. Omission preserves the Monster's existing policy.
+---@field suppress_message? boolean Native quiet_death policy. Omission preserves the existing policy.
+
+---Enter native Monster death, including its native death callbacks and events. Storage is retained until the detached result is produced, even if a death callback removes it from the scene.
+---@param monster GameHandle Exact live Monster belonging to the active native scene.
+---@param options? CcbMonsterDeathOptions
+---@return CcbResult result value contains dead, changed and the explicitly requested flags; no removed Monster handle is fabricated.
+function CcbMonstersApi.die(monster, options) end
+
+---Return same-z monsters that can see the tile, in native creature iteration order.
+---@param position TripointCoord Absolute map-square position.
+---@param radius integer Native distance, 0 through 1000.
+---@return GameHandle[] monsters
+function CcbMonstersApi.seeing_position(position, radius) end
+
 ---@param monster GameHandle Exact live monster.
 ---@param friendly boolean True sets permanent friendliness (-1); false sets 0.
 ---@return CcbResult result
 function CcbMonstersApi.set_friendly(monster, friendly) end
+
+---@class CcbMonsterDispositionOptions
+---@field anger? integer Native anger value.
+---@field morale? integer Native morale value.
+---@field friendly? integer Native friendliness counter; zero is unfriendly, negative is permanent.
+
+---@param monster GameHandle Exact live monster.
+---@param values CcbMonsterDispositionOptions
+---@return CcbResult
+function CcbMonstersApi.set_disposition(monster, values) end
+
+---@class CcbMonsterDefinitionDeathPayload
+---@field monster_type_id string Native id of the dying monster.
+---@field monster GameHandle Identity of the dying monster. Live-creature services still reject it.
+---@field killer? GameHandle Native killer identity, when supplied.
+---@field position CcbPlatformAbsoluteMapSquarePayload Position of the dying monster.
+---@field killer_position? TripointCoord Killer's absolute map-square position, when supplied.
+---@field get_number fun(key: string): number? Read a number from the dying monster's native variables during this callback. A missing value returns nil.
+
+---Bind an existing monster's Lua death callback without redefining its native stats, attacks, or corpse rules.
+---@param monster_id string Native or same-transaction Monster id.
+---@param handler_id string Named handler receiving a CcbMonsterDefinitionDeathPayload.
+function CcbPlatformContent.bind_monster_death(monster_id, handler_id) end
+
+---Add a spell or replace a definition from the same or an earlier source in Mod load order.
+---@param definition SpellDefinition
+function CcbPlatformContent.upsert_spell(definition) end
+
+---Practice a proficiency with native prerequisites, focus and learning rules.
+---@param character GameHandle Exact live Character.
+---@param id GameId GameId<proficiency>.
+---@param amount TimeDuration Positive practice duration.
+---@return CcbResult
+function CcbProficienciesApi.practice(character, id, amount) end
+
+---@class CcbSpellCastingAdjustmentOptions
+---@field spell? GameId Match a single GameId<spell>.
+---@field school? GameId Match a GameId<mutation> spell class.
+---@field mod? GameId Match a GameId<mod>.
+---@field flag_whitelist? string Restrict matches to spells with this flag.
+---@field flag_blacklist? string Exclude matches with this flag.
+
+---Add a temporary adjustment to matching known spells.
+---@param character GameHandle Exact live Character.
+---@param property 'caster_level'|'casting_time'|'damage'|'cost'|'aoe'|'range'|'duration'|'difficulty'|'somatic_difficulty'|'sound'|'concentration'
+---@param amount number Finite native adjustment.
+---@param options? CcbSpellCastingAdjustmentOptions
+---@return CcbResult
+function CcbSpellsApi.adjust_casting(character, property, amount, options) end
+
+---@class StaticSpellEnergy
+---@field source string
+---@field vitamin? string
+---@field color? string
+
+---@class StaticSpellChannel
+---@field turns integer
+---@field spell string
+---@field end_spell string
+---@field interrupt_spell? string
+---@field uses_energy? boolean
+
+---@class StaticSpellFollowup
+---@field spell string
+---@field self? boolean
+---@field min_level? integer
+---@field max_level? integer
+---@field once_in? integer
+---@field message? string|LocalizedText
+---@field npc_message? string|LocalizedText
+
+---@class StaticSpellLearned
+---@field spell string
+---@field level integer
+
+---@class OrderedSpellStat
+---@field handler string Named runtime handler evaluated with the spell's dialogue participants.
+---@field fallback number Value available before world callbacks are ready or if the handler fails.
+
+---@class StaticSpellOptions
+---@field id? string Provide either id or abstract.
+---@field abstract? string Base definition available for inheritance.
+---@field copy_from? string Parent loaded by the native spell registry.
+---@field name? string|LocalizedText
+---@field description? string|LocalizedText
+---@field message? string|LocalizedText
+---@field sound_description? string|LocalizedText
+---@field caster_condition_fail_message? string|LocalizedText
+---@field target_condition_fail_message? string|LocalizedText
+---@field skill? string
+---@field components? string
+---@field sound_type? string
+---@field sound_id? string
+---@field sound_variant? string
+---@field shape? string
+---@field effect? string
+---@field impact_handler? string Named runtime handler for each valid spell impact.
+---@field caster_when? string Named caster predicate evaluated when checking the spell.
+---@field target_when? string Named target predicate evaluated when checking the spell.
+---@field effect_data? string
+---@field explosion_light? string
+---@field field? string
+---@field spell_class? string
+---@field damage_type? string
+---@field magic_type? string
+---@field get_level_formula? string
+---@field exp_for_level_formula? string
+---@field teachable? boolean
+---@field sound_ambient? boolean
+---@field max_book_level? integer
+---@field valid_targets? string[]
+---@field targeted_monsters? string[]
+---@field targeted_species? string[]
+---@field ignored_species? string[]
+---@field affected_bodyparts? string[]
+---@field extend_flags? string[]
+---@field flags? string|string[]
+---@field energy_source? string|StaticSpellEnergy
+---@field channel? StaticSpellChannel
+---@field extra_spells? StaticSpellFollowup[]
+---@field learned_spells? StaticSpellLearned[]
+---@field field_chance? number|OrderedSpellStat
+---@field min_field_intensity? number|OrderedSpellStat
+---@field field_intensity_increment? number|OrderedSpellStat
+---@field max_field_intensity? number|OrderedSpellStat
+---@field field_intensity_variance? number|OrderedSpellStat
+---@field min_accuracy? number|OrderedSpellStat
+---@field accuracy_increment? number|OrderedSpellStat
+---@field max_accuracy? number|OrderedSpellStat
+---@field min_damage? number|OrderedSpellStat
+---@field damage_increment? number|OrderedSpellStat
+---@field max_damage? number|OrderedSpellStat
+---@field min_range? number|OrderedSpellStat
+---@field range_increment? number|OrderedSpellStat
+---@field max_range? number|OrderedSpellStat
+---@field min_aoe? number|OrderedSpellStat
+---@field aoe_increment? number|OrderedSpellStat
+---@field max_aoe? number|OrderedSpellStat
+---@field min_dot? number|OrderedSpellStat
+---@field dot_increment? number|OrderedSpellStat
+---@field max_dot? number|OrderedSpellStat
+---@field min_duration? number|OrderedSpellStat
+---@field duration_increment? number|OrderedSpellStat
+---@field max_duration? number|OrderedSpellStat
+---@field min_pierce? number|OrderedSpellStat
+---@field pierce_increment? number|OrderedSpellStat
+---@field max_pierce? number|OrderedSpellStat
+---@field min_bash_scaling? number|OrderedSpellStat
+---@field bash_scaling_increment? number|OrderedSpellStat
+---@field max_bash_scaling? number|OrderedSpellStat
+---@field base_energy_cost? number|OrderedSpellStat
+---@field final_energy_cost? number|OrderedSpellStat
+---@field energy_increment? number|OrderedSpellStat
+---@field difficulty? number|OrderedSpellStat
+---@field multiple_projectiles? number|OrderedSpellStat
+---@field max_level? number|OrderedSpellStat
+---@field base_casting_time? number|OrderedSpellStat
+---@field final_casting_time? number|OrderedSpellStat
+---@field casting_time_increment? number|OrderedSpellStat
+
+---Define a spell with a native effect at its ordered position during content loading.
+---@param options StaticSpellOptions
+function CcbPlatformContent.define_spell(options) end
+
+---@class StaticTechniqueSkill
+---@field id string Native skill ID.
+---@field level integer Minimum skill level.
+
+---@class StaticTechniqueWeaponDamage
+---@field type string Native damage type.
+---@field minimum integer Minimum damage of this type on the weapon.
+
+---@class StaticTechniqueBonus
+---@field stat string Native affected stat, such as hit, damage or movecost.
+---@field scale number Native flat or multiplicative scale.
+---@field damage_type? string Damage type when the affected stat is damage.
+---@field scaling_stat? string Native attribute or skill used to scale the bonus.
+
+---@class CcbTechniqueCombatContext
+---@field attacker GameHandle Attacking Character.
+---@field target GameHandle Target Creature.
+---@field attacker_size integer Native creature size ordinal.
+---@field target_size integer Native creature size ordinal.
+---@field attacker_strength integer Current attacker's strength.
+---@field target_grab_strength integer Monster grab strength, or zero for a Character.
+
+---@class CcbTechniqueApplicationContext
+---@field technique_id string
+---@field attacker GameHandle Attacking Character.
+---@field target GameHandle Target Creature.
+---@field repeat_index integer One-based repetition currently being applied.
+---@field repeat_count integer Total repetitions.
+---@field total_damage? number Adjusted damage before applying it to the target.
+---@field weapon_id? string Current weapon type if present.
+
+---@class StaticTechniqueEffect
+---@field id string Native effect ID.
+---@field duration_turns? integer Duration in game turns.
+---@field chance? integer Native percentage chance.
+---@field permanent? boolean
+---@field on_damage? boolean
+---@field required_flag? string Native Character flag for the effect.
+---@field message? string|LocalizedText Singular native effect message without context.
+---@field when? string Named handler receiving CcbTechniqueCombatContext and returning a boolean after the native chance and damage checks.
+
+---@class StaticTechniqueOptions
+---@field id? string Stable technique ID.
+---@field abstract? string Abstract definition ID, in place of id.
+---@field copy_from? string Parent technique loaded before this definition.
+---@field name? string|LocalizedText Technique name, required without inheritance.
+---@field description? string|LocalizedText
+---@field messages? (string|LocalizedText)[] Avatar and NPC messages in that order.
+---@field when? string Named handler receiving CcbTechniqueCombatContext and returning a boolean when this technique is evaluated against a target.
+---@field condition_description? string|LocalizedText Singular description of the technique condition.
+---@field on_apply? string Named handler receiving CcbTechniqueApplicationContext after each repetition's native effects.
+---@field crit_tec? boolean
+---@field crit_ok? boolean
+---@field wall_adjacent? boolean
+---@field reach_tec? boolean
+---@field reach_ok? boolean
+---@field manual_activation? boolean
+---@field needs_ammo? boolean
+---@field defensive? boolean
+---@field disarms? boolean
+---@field take_weapon? boolean
+---@field side_switch? boolean
+---@field dummy? boolean
+---@field dodge_counter? boolean
+---@field block_counter? boolean
+---@field miss_recovery? boolean
+---@field grab_break? boolean
+---@field knockback_follow? boolean
+---@field unarmed_allowed? boolean
+---@field melee_allowed? boolean
+---@field strictly_unarmed? boolean
+---@field weighting? integer Native selection weight, including negative weights.
+---@field repeat_min? integer
+---@field repeat_max? integer
+---@field down_dur? integer
+---@field stun_dur? integer
+---@field knockback_dist? integer
+---@field knockback_spread? number
+---@field aoe? string Native shape ID.
+---@field cooldown? string Duration with a native unit.
+---@field grapple_action? "hold"|"drag"|"throw"
+---@field grapple_power? integer
+---@field grapple_stamina? integer
+---@field grapple_cooldown? string Duration with a native unit.
+---@field attack_vectors? string[]
+---@field flags? string[]
+---@field weapon_categories? string[]
+---@field required_buffs_all? string[]
+---@field required_buffs_any? string[]
+---@field forbidden_buffs_all? string[]
+---@field forbidden_buffs_any? string[]
+---@field required_weapon_flags? string[]
+---@field required_char_flags? string[]
+---@field required_char_flags_all? string[]
+---@field forbidden_char_flags? string[]
+---@field skills? StaticTechniqueSkill[]
+---@field weapon_damage? StaticTechniqueWeaponDamage[]
+---@field flat_bonuses? StaticTechniqueBonus[]
+---@field mult_bonuses? StaticTechniqueBonus[]
+---@field effects? StaticTechniqueEffect[]
+
+---Load a martial technique with native rules at this definition's position in Mod data order.
+---@param options StaticTechniqueOptions
+function CcbPlatformContent.define_technique(options) end
+
+---@class StaticMartialArtAutolearnSkill
+---@field skill? string
+---@field id? string
+---@field level? integer
+---@field [1]? string
+---@field [2]? integer
+
+---@class StaticMartialArtBonus
+---@field stat string
+---@field scale number
+---@field type? string
+---@field damage_type? string
+---@field scaling_stat? string
+
+---@class StaticMartialArtSkillRequirement
+---@field name? string
+---@field id? string
+---@field level integer
+
+---@class StaticMartialArtWeaponDamageRequirement
+---@field type string
+---@field min? integer
+---@field minimum? integer
+
+---@class StaticMartialArtBuff
+---@field id string
+---@field name string|LocalizedText
+---@field description string|LocalizedText
+---@field buff_duration? integer|string
+---@field max_stacks? integer
+---@field persists? boolean
+---@field bonus_dodges? integer
+---@field free_dodges? integer
+---@field bonus_blocks? integer
+---@field quiet? boolean
+---@field stealthy? boolean
+---@field melee_bash_damage_cap_bonus? boolean
+---@field unarmed_allowed? boolean
+---@field melee_allowed? boolean
+---@field strictly_unarmed? boolean
+---@field wall_adjacent? boolean
+---@field weapon_categories_allowed? string|string[]
+---@field flags? string[]
+---@field required_buffs_all? string[]
+---@field required_buffs_any? string[]
+---@field forbidden_buffs_all? string[]
+---@field forbidden_buffs_any? string[]
+---@field req_flags? string[]
+---@field required_char_flags? string[]
+---@field required_char_flags_all? string[]
+---@field forbidden_char_flags? string[]
+---@field skill_requirements? StaticMartialArtSkillRequirement[]
+---@field weapon_damage_requirements? StaticMartialArtWeaponDamageRequirement[]
+---@field flat_bonuses? StaticMartialArtBonus[]
+---@field mult_bonuses? StaticMartialArtBonus[]
+
+---@class StaticMartialArtModifySet
+---@field weapons? string[]
+---@field techniques? string[]
+---@field weapon_category? string[]
+
+---@class StaticMartialArtOptions
+---@field id string
+---@field copy_from? string
+---@field name? string|LocalizedText
+---@field description? string|LocalizedText
+---@field initiate? (string|LocalizedText)[]
+---@field autolearn? ([string, integer]|StaticMartialArtAutolearnSkill)[]
+---@field priority? integer
+---@field primary_skill? string
+---@field learn_difficulty? integer
+---@field teachable? boolean
+---@field strictly_melee? boolean
+---@field strictly_unarmed? boolean
+---@field allow_all_weapons? boolean
+---@field force_unarmed? boolean
+---@field prevent_weapon_blocking? boolean
+---@field leg_block? integer
+---@field arm_block? integer
+---@field nonstandard_block? integer
+---@field arm_block_with_bio_armor_arms? boolean
+---@field leg_block_with_bio_armor_legs? boolean
+---@field techniques? string[]
+---@field weapons? string[]
+---@field weapon_category? string[]
+---@field static_buffs? StaticMartialArtBuff[]
+---@field onmove_buffs? StaticMartialArtBuff[]
+---@field onpause_buffs? StaticMartialArtBuff[]
+---@field onhit_buffs? StaticMartialArtBuff[]
+---@field onattack_buffs? StaticMartialArtBuff[]
+---@field ondodge_buffs? StaticMartialArtBuff[]
+---@field onblock_buffs? StaticMartialArtBuff[]
+---@field ongethit_buffs? StaticMartialArtBuff[]
+---@field onmiss_buffs? StaticMartialArtBuff[]
+---@field oncrit_buffs? StaticMartialArtBuff[]
+---@field onkill_buffs? StaticMartialArtBuff[]
+---@field extend? StaticMartialArtModifySet
+---@field delete? StaticMartialArtModifySet
+
+---Load a martial art style in file order during ordered data loading.
+---@param options StaticMartialArtOptions
+function CcbPlatformContent.define_martial_art(options) end
+
+---@class StaticAchievementTarget
+---@field type string Native event statistic value type, e.g. 'trait_id'.
+---@field value string Serialized value of that type.
+
+---@class StaticAchievementRequirement
+---@field statistic string Event statistic ID.
+---@field comparison '=='|'<='|'>='|'anything'
+---@field target? integer|boolean|StaticAchievementTarget Required for comparisons other than 'anything'.
+---@field visibility? 'always'|'never'|'when_requirement_completed'|'when_achievement_completed'
+---@field description? string|LocalizedText
+
+---@class StaticAchievementTimeLimit
+---@field since 'cataclysm'|'game_start'
+---@field comparison '=='|'<='|'>='
+---@field duration string Native duration such as '1 day'.
+
+---@class StaticAchievementOptions
+---@field id? string Stable achievement or conduct ID.
+---@field abstract? string Abstract ID in place of id.
+---@field copy_from? string Base definition to inherit.
+---@field name? string|LocalizedText Required without inheritance.
+---@field description? string|LocalizedText
+---@field hidden_by? string[]
+---@field manual? boolean Award through gameplay code instead of automatic tracking.
+---@field time_limit? StaticAchievementTimeLimit
+---@field requirements? StaticAchievementRequirement[] Required without inheritance, including an empty list for manually granted achievements.
+
+---Load a tracked achievement at its position in Mod data order.
+---@param options StaticAchievementOptions
+function CcbPlatformContent.define_achievement(options) end
+
+---Load a tracked conduct at its position in Mod data order.
+---@param options StaticAchievementOptions
+function CcbPlatformContent.define_conduct(options) end
+
+---Set one lifecycle callback on an already loaded style from an ordered data file.
+---After native effects for the phase, invoke the named handler from this Mod's runtime.
+---@param id string Stable style ID.
+---@param phase CcbMartialArtPhase
+---@param handler_id string Named handler receiving CcbMartialArtPhaseContext.
+function CcbPlatformContent.set_martial_art_handler(id, phase, handler_id) end
+
+---@class StaticOrderedTool
+---@field max_charges? integer
+---@field initial_charges? integer
+---@field charges_per_use? integer
+---@field charge_factor? integer
+---@field turns_per_charge? integer
+---@field fuel_efficiency? number
+---@field power_draw? string Power with a native unit.
+---@field crafting_subtype? string Native equivalent crafting tool ID.
+---@field transfer_rate? string Electronic transfer rate with a native unit.
+---@field ammo_types? string|string[]
+---@field revert_message? string|LocalizedText
+---@field consumption_per_use? StaticItemFiringRequirement[]
+
+---@class StaticOrderedPetArmor
+---@field thickness? number
+---@field environmental_protection? integer
+---@field protection_with_filter? integer
+---@field max_pet_volume? string
+---@field min_pet_volume? string
+---@field body_type? string
+---@field power_armor? boolean
+
+---@class StaticOrderedSeedStage
+---@field stage string Native growth stage flag.
+---@field duration string Duration with a native unit.
+
+---@class StaticOrderedCropClimate
+---@field base_c number
+---@field optimum_c number
+---@field min_c number
+---@field max_c number
+---@field degree_days number
+---@field water_mm number
+---@field growing_days integer
+---@field water_peak? number
+---@field vernalization_days? integer
+---@field root_zone_water_mm? number
+---@field harvest_yield_g_per_m2? number
+---@field photoperiod_sensitivity? number
+
+---@class StaticOrderedSeed
+---@field plant_name? string|LocalizedText
+---@field fruit? string
+---@field growth_temperature? string
+---@field required_terrain_flag? string
+---@field drop_seeds? boolean
+---@field water_consumption? integer
+---@field byproducts? string[]
+---@field growth_stages? StaticOrderedSeedStage[]
+---@field climate? StaticOrderedCropClimate
+
+---@class StaticOrderedMilling
+---@field result? string
+---@field recipe? string
+
+---@class StaticOrderedBionicItem
+---@field difficulty? integer
+---@field upgrade? boolean
+---@field installation? string Native installation-data ID.
+
+---@class StaticOrderedWheel
+---@field diameter? integer Native wheel diameter in inches.
+---@field width? integer Native wheel width in inches.
+
+---@class StaticOrderedNamedAction
+---@field kind 'native'
+---@field id string Native item action ID.
+---@field ammo_scale integer Native ammunition use multiplier.
+
+---@class StaticItemTransformation
+---@field target? string
+---@field target_group? string
+---@field variant_kind? string
+---@field container? string
+---@field target_ammo? string
+---@field target_timer? string|integer
+---@field target_charges? integer
+---@field random_charges? integer[]
+---@field sealed? boolean
+
+---@class StaticOrderedTransformOptions: StaticItemTransformation
+---@field ammo_scale? integer
+---@field sound_volume? integer
+---@field moves? integer
+---@field chance? integer
+---@field need_fire? integer
+---@field need_charges? integer
+---@field set_timer? boolean
+---@field need_worn? boolean
+---@field need_wielding? boolean
+---@field need_empty? boolean
+---@field qualities? table<string, integer>
+---@field message? string|LocalizedText
+---@field menu_text? string|LocalizedText
+---@field damage_failure? string|LocalizedText
+---@field need_charges_message? string|LocalizedText
+---@field need_fire_message? string|LocalizedText
+
+---@class StaticOrderedTransformAction: StaticOrderedTransformOptions
+---@field kind "transform"
+
+---@class StaticItemShrapnel
+---@field casing_mass integer
+---@field fragment_mass? number
+---@field recovery? integer
+---@field drop? string
+
+---@class StaticItemBlast
+---@field power number
+---@field distance_factor? number
+---@field max_noise? integer
+---@field fire? boolean
+---@field light_effect? string
+---@field shrapnel? integer|StaticItemShrapnel
+
+---@class StaticOrderedExplosionAction
+---@field kind "explosion"
+---@field ammo_scale? integer
+---@field blast? StaticItemBlast
+---@field ammo_effects? string[]
+---@field field? string Field type, required when field_radius is positive.
+---@field field_radius? integer
+---@field field_minimum? integer
+---@field field_maximum? integer
+---@field flash? boolean
+---@field flash_immune? boolean
+---@field draw_radius? integer
+---@field draw_color? string
+---@field emp_radius? integer
+---@field scrambler_radius? integer
+
+---@class StaticHealingByproduct
+---@field id string
+---@field quantity? integer
+---@field charges? integer
+---@field flags? string[]
+
+---@class StaticOrderedHealingAction
+---@field kind "heal"
+---@field ammo_scale? integer
+---@field moves integer
+---@field limb_power? number
+---@field head_power? number
+---@field torso_power? number
+---@field limb_scaling? number
+---@field head_scaling? number
+---@field torso_scaling? number
+---@field bandages_power? number
+---@field bandages_scaling? number
+---@field disinfectant_power? number
+---@field disinfectant_scaling? number
+---@field bleed? integer
+---@field bite? number
+---@field infect? number
+---@field effects? StaticOrderedDrugEffect[]
+---@field byproduct? string|StaticHealingByproduct
+
+---@class StaticOrderedInstrumentAction
+---@field kind "musical_instrument"
+---@field ammo_scale? integer
+---@field volume integer
+---@field fun integer
+---@field fun_bonus? integer
+---@field speed_penalty? integer
+---@field description_interval integer|string Turns or a native duration.
+---@field player_messages? (string|LocalizedText)[]
+---@field npc_messages? (string|LocalizedText)[]
+
+---@class StaticOrderedPlayInstrumentAction
+---@field kind "play_instrument"
+---@field ammo_scale? integer
+
+---@class StaticOrderedManualSoundAction
+---@field kind "manualnoise"
+---@field ammo_scale? integer
+---@field volume? integer
+---@field moves? integer
+---@field sound_id? string
+---@field sound_variant? string
+---@field message? string|LocalizedText
+---@field sound_message? string|LocalizedText
+
+---@class StaticOrderedRepairAction
+---@field kind "repair_item"
+---@field ammo_scale? integer
+---@field id string
+---@field materials string[]
+---@field cost_scaling number
+---@field skill? string
+---@field tool_quality? integer
+---@field move_cost? integer
+---@field trains_skill_to? integer
+
+---@class StaticOrderedPlaceMonsterAction
+---@field kind "place_monster"
+---@field ammo_scale? integer
+---@field monster string
+---@field skills? string[]
+---@field friendly_message? string|LocalizedText
+---@field hostile_message? string|LocalizedText
+---@field difficulty? integer
+---@field moves? integer
+---@field need_charges? integer
+---@field place_randomly? boolean
+---@field is_pet? boolean
+
+---@class StaticOrderedFirestarterAction
+---@field kind "firestarter"
+---@field ammo_scale? integer
+---@field moves? integer
+---@field slow_moves? integer
+---@field need_sunlight? boolean
+---@field qualities? table<string, integer>
+
+---@class StaticOrderedMusicPlayerAction
+---@field kind "mp3"
+---@field ammo_scale? integer
+---@field target string
+---@field activate boolean
+---@field message string|LocalizedText
+
+---@class StaticOrderedSoundAction
+---@field kind "sound"
+---@field ammo_scale? integer
+---@field menu_text? string|LocalizedText
+---@field message? string|LocalizedText
+---@field volume? integer
+---@field sound_id? string
+---@field sound_variant? string
+---@field sound_type? string
+
+---@class StaticOrderedInscribeAction
+---@field kind "inscribe"
+---@field ammo_scale? integer
+---@field verb? string|LocalizedText
+---@field gerund? string|LocalizedText
+---@field cost? integer
+---@field on_items? boolean
+---@field on_terrain? boolean
+---@field material_restricted? boolean
+---@field materials? string[]
+
+---@class StaticOrderedCableAction
+---@field kind "link_up"
+---@field ammo_scale? integer
+---@field cable_length? integer
+---@field charge_rate? string
+---@field efficiency? number
+---@field move_cost? integer
+---@field menu_text? string|LocalizedText
+---@field targets? string[]
+---@field can_extend? string[]
+
+---@class StaticOrderedEmitAction
+---@field kind "emit_actor"
+---@field ammo_scale? integer
+---@field emissions? string[]
+---@field scale_quantity? boolean
+
+---@class StaticOrderedDelayedTransformAction: StaticOrderedTransformOptions
+---@field kind "delayed_transform"
+---@field age integer Minimum age in turns.
+---@field not_ready_message string|LocalizedText
+
+---@class StaticOrderedDrugVitamin
+---@field id string
+---@field minimum integer
+---@field maximum? integer Defaults to minimum.
+
+---@class StaticOrderedDrugEffect
+---@field id string
+---@field duration? string|integer
+---@field bodypart? string
+---@field permanent? boolean
+---@field intensity? integer
+
+---@class StaticOrderedDrugAction
+---@field kind 'consume_drug'
+---@field ammo_scale? integer
+---@field message? string|LocalizedText
+---@field moves? integer
+---@field used_up_item? string
+---@field charges_needed? table<string, integer>
+---@field tools_needed? table<string, integer>
+---@field fields_produced? table<string, integer>
+---@field stat_adjustments? table<string, integer>
+---@field vitamins? StaticOrderedDrugVitamin[]
+---@field effects? StaticOrderedDrugEffect[]
+
+---@class StaticOrderedHolsterAction
+---@field kind 'holster'
+---@field ammo_scale? integer
+---@field prompt? string|LocalizedText
+---@field message? string|LocalizedText
+
+---@class StaticOrderedMessageAction
+---@field kind 'message'
+---@field ammo_scale? integer
+---@field menu_text? string|LocalizedText
+---@field message? string|LocalizedText
+
+---@class StaticOrderedMolleAttachAction
+---@field kind 'attach_molle'
+---@field ammo_scale? integer
+---@field size integer
+---@field moves? integer
+
+---@class StaticOrderedMolleDetachAction
+---@field kind 'detach_molle'
+---@field ammo_scale? integer
+---@field moves? integer
+
+---@class StaticOrderedCastSpellAction
+---@field kind 'cast_spell'
+---@field ammo_scale? integer
+---@field spell string
+---@field level integer
+---@field no_fail boolean
+---@field need_worn? boolean
+---@field need_wielding? boolean
+---@field mundane? boolean
+
+---@class StaticOrderedDeployTentAction
+---@field kind 'deploy_tent'
+---@field ammo_scale? integer
+---@field radius? integer
+---@field broken_type? string
+---@field wall? string
+---@field floor? string
+---@field floor_center? string
+---@field door_opened? string
+---@field door_closed? string
+
+---@class StaticOrderedDeployApplianceAction
+---@field kind 'deploy_appliance'
+---@field ammo_scale? integer
+---@field base? string
+
+---@class StaticOrderedDeployFurnAction
+---@field kind 'deploy_furn'
+---@field ammo_scale? integer
+---@field furn_type? string
+
+---@class StaticOrderedPlaceTrapAction
+---@field kind 'place_trap'
+---@field ammo_scale? integer
+---@field trap? string
+---@field moves? integer
+---@field practice? integer
+---@field done_message? string|LocalizedText
+
+---@class StaticOrderedWeighSelfAction
+---@field kind 'weigh_self'
+---@field ammo_scale? integer
+---@field max_weight? string
+
+---@class StaticOrderedChangeScentAction
+---@field kind 'change_scent'
+---@field ammo_scale? integer
+---@field scent_typeid? string
+---@field duration? string|integer
+---@field moves? integer
+---@field charges_to_use? integer
+---@field effects? StaticOrderedDrugEffect[]
+
+---@class StaticOrderedFireweaponOffAction
+---@field kind 'fireweapon_off'
+---@field ammo_scale? integer
+---@field target_id? string
+---@field moves? integer
+---@field noise? integer
+---@field success_message? string|LocalizedText
+
+---@class StaticOrderedFireweaponOnAction
+---@field kind 'fireweapon_on'
+---@field ammo_scale? integer
+---@field noise_chance? integer
+---@field noise_message? string|LocalizedText
+---@field charges_extinguish_message? string|LocalizedText
+---@field water_extinguish_message? string|LocalizedText
+
+---@class StaticOrderedLearnSpellAction
+---@field kind 'learn_spell'
+---@field ammo_scale? integer
+---@field spells? string[]
+
+---@class StaticOrderedPlaceNpcAction
+---@field kind 'place_npc'
+---@field ammo_scale? integer
+---@field npc_class_id? string
+---@field moves? integer
+---@field place_randomly? boolean
+---@field summon_msg? string|LocalizedText
+
+---@class StaticOrderedSewAdvancedAction
+---@field kind 'sew_advanced'
+---@field ammo_scale? integer
+---@field skill? string
+---@field materials? string[]
+---@field clothing_mods? string[]
+
+---@class StaticOrderedPaintVehicleAction
+---@field kind 'paint_vehicle'
+---@field ammo_scale? integer
+
+---@alias StaticOrderedItemAction string|StaticOrderedNamedAction|StaticOrderedTransformAction|StaticOrderedDrugAction|StaticOrderedHolsterAction|StaticOrderedMessageAction|StaticOrderedMolleAttachAction|StaticOrderedMolleDetachAction|StaticOrderedCastSpellAction|StaticOrderedDelayedTransformAction|StaticOrderedRepairAction|StaticOrderedPlaceMonsterAction|StaticOrderedFirestarterAction|StaticOrderedMusicPlayerAction|StaticOrderedSoundAction|StaticOrderedInscribeAction|StaticOrderedCableAction|StaticOrderedEmitAction|StaticOrderedExplosionAction|StaticOrderedHealingAction|StaticOrderedInstrumentAction|StaticOrderedPlayInstrumentAction|StaticOrderedManualSoundAction|StaticOrderedDeployTentAction|StaticOrderedDeployApplianceAction|StaticOrderedDeployFurnAction|StaticOrderedPlaceTrapAction|StaticOrderedWeighSelfAction|StaticOrderedChangeScentAction|StaticOrderedFireweaponOffAction|StaticOrderedFireweaponOnAction|StaticOrderedLearnSpellAction|StaticOrderedPlaceNpcAction|StaticOrderedSewAdvancedAction|StaticOrderedPaintVehicleAction
+
+---@class StaticOrderedCountedId
+---@field id string
+---@field count integer
+
+---@class StaticOrderedMagazineAdapter
+---@field ammo_type string Native ammunition type used by the host item.
+---@field magazines string[] Compatible magazine item IDs.
+
+---@class StaticOrderedAttachment
+---@field ammo_types? string[] Replaces the host's ammunition types.
+---@field compatible_ammo? string[] Restricts which ammunition types the host may accept before modification.
+---@field capacity_multiplier? number
+---@field magazine_adapters? StaticOrderedMagazineAdapter[]
+---@field added_pockets? StaticItemPocket[]
+
+---@class StaticOrderedGunmod: StaticOrderedAttachment
+---@field install_time? string Duration with a native unit.
+---@field location? string|LocalizedText Native installation location.
+---@field targets? (string|LocalizedText)[] Native firearm types. Localized text uses the gun_type_type context.
+---@field barrel_length? string Length with a native unit. Shared with the gun subtype.
+---@field energy_drain_modifier? string Energy with a native unit.
+---@field loudness_modifier? integer
+---@field loudness_multiplier? number
+---@field to_hit_modifier? integer
+---@field dispersion_modifier? integer
+---@field field_of_view? integer
+---@field sight_dispersion? integer
+---@field aim_speed? integer
+---@field aim_speed_modifier? number
+---@field handling_modifier? integer
+---@field range_modifier? integer
+---@field range_multiplier? number
+---@field consume_chance? integer
+---@field consume_divisor? integer
+---@field ammo_per_shot_modifier? integer
+---@field ammo_per_shot_multiplier? number
+---@field min_cycle_recoil? integer
+---@field reload_modifier? integer
+---@field strength_modifier? integer
+---@field prone_strength_modifier? integer
+---@field shot_spread_modifier? number
+---@field energy_drain_multiplier? number
+---@field weight_multiplier? number
+---@field overheat_threshold_modifier? number
+---@field overheat_threshold_multiplier? number
+---@field cooling_modifier? number
+---@field cooling_multiplier? number
+---@field heat_per_shot_modifier? number
+---@field heat_per_shot_multiplier? number
+---@field bayonet? boolean
+---@field visible_when_installed? boolean
+---@field effects? string[] Ammunition effects shared with the gun subtype.
+---@field hidden_modes? string[]
+---@field incompatible_mods? string[]
+---@field incompatible_slots? string[]
+---@field added_slots? StaticOrderedCountedId[]
+---@field damage_modifier? StaticItemDamage
+---@field modes? StaticItemGunMode[]
+
+---@class StaticOrderedArtifactCharge
+---@field charges? integer
+---@field charges_per_use? integer
+---@field max_charges? integer
+---@field regenerate_ammo? boolean
+---@field recharge_type? string Native recharge rule.
+---@field recharge_condition? string Native condition for accumulating charges.
+---@field interval? string Duration with a native unit.
+
+---@class StaticOrderedArtifactEnchantment
+---@field id string
+---@field has? string
+---@field condition? string
+
+---@class StaticOrderedArtifact
+---@field enchantments? (string|StaticOrderedArtifactEnchantment)[] Native enchantment IDs or conditioned entries resolved during item finalization.
+---@field charge? StaticOrderedArtifactCharge
+
+---@class StaticOrderedMountedCharge
+---@field max_steps integer
+---@field damage_type string
+---@field multiplier_per_step number
+---@field max_multiplier number
+
+---Apply a signed pain change through native Character rules, including pain resistance.
+---@param character GameHandle Exact live Character.
+---@param delta integer Native signed-int pain change.
+---@return CcbResult
+function CcbNeedsApi.modify_pain(character, delta) end
+
+---Count recorded consumption events in the native history window. Item matching includes eats_like aliases.
+---@param character GameHandle Exact live Character.
+---@param item? GameId GameId<item>. Omit to count all items.
+---@param window? TimeDuration Defaults to 48 hours.
+---@return CcbResult result value is the number of matching events.
+function CcbCharactersApi.consumption_count(character, item, window) end
+
+end
+
+---@class CcbPlatformV1
+---@field platform_version 1
+---@field ModDefinition fun(options: ModDefinitionOptions): ModDefinition
+---@field content CcbPlatformContent
+---@field runtime CcbPlatformRuntime
+---@field dialogue CcbPlatformDialogueApi
+---@field state CcbPlatformState
+---@field tasks CcbPlatformTasks
+---@field presentation CcbPlatformPresentation
+---@field services CcbPlatformServices
+local ccb = {}
+
+return ccb

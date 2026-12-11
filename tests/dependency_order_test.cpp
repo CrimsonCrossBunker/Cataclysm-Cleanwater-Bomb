@@ -2,8 +2,8 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "dependency_tree.h"
-#include "type_id.h"
+#include "domains/systems/dependency_tree.h"
+#include "domains/systems/type_id.h"
 
 static const mod_id MOD_INFORMATION_sync_addon_a( "sync_addon_a" );
 static const mod_id MOD_INFORMATION_sync_addon_b( "sync_addon_b" );

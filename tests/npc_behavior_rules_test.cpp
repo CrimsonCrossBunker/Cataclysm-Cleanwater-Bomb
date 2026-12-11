@@ -4,25 +4,29 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "character.h"
-#include "coordinates.h"
-#include "enums.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
 #include "game.h"
-#include "gates.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_iterator.h"
+#include "domains/map/gates.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_iterator.h"
 #include "mapgen_helpers.h"
-#include "memory_fast.h"
-#include "npc.h"
-#include "npctalk.h"
-#include "overmapbuffer.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/npc/npc.h"
+#include "domains/npc/npctalk.h"
+#include "domains/systems/overmapbuffer.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "string_formatter.h"
-#include "type_id.h"
-#include "units.h"
-#include "vehicle.h"
+#include "domains/map/point.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const furn_str_id furn_f_chair( "f_chair" );
 
@@ -126,7 +130,7 @@ TEST_CASE( "NPC-rules-close-doors", "[npc_rules]" )
         }
     }
     here.set_outside_cache_dirty( door_unlock_position.z() );
-    here.build_outside_cache( door_unlock_position.z() );
+    ccb::domains::maps::build_outside_cache( here,  door_unlock_position.z() );
     REQUIRE( !here.is_outside( door_unlock_position ) );
 
     tripoint_bub_ms chair_target = test_subject->pos_bub();
@@ -150,7 +154,7 @@ TEST_CASE( "NPC-rules-close-doors", "[npc_rules]" )
     int turns_taken = 0;
     while( turns_taken++ < 100 && test_subject->pos_bub() != chair_target ) {
         test_subject->set_moves( 100 );
-        test_subject->process_activity();
+        ccb::domains::character::process_activity( *(test_subject) );
         test_subject->move();
     }
 
@@ -197,7 +201,7 @@ TEST_CASE( "NPC-rules-avoid-locks", "[npc_rules]" )
     tripoint_bub_ms door_unlock_position = door_position + point::south;
     tripoint_bub_ms past_the_door = door_position + point::north;
     here.set_outside_cache_dirty( door_position.z() );
-    here.build_outside_cache( door_position.z() );
+    ccb::domains::maps::build_outside_cache( here,  door_position.z() );
     REQUIRE( !here.is_outside( door_unlock_position ) );
 
     test_subject->update_path( door_unlock_position, true, true );
@@ -238,7 +242,7 @@ TEST_CASE( "NPC-rules-avoid-locks", "[npc_rules]" )
 
 
     test_subject->setpos( here, car_door_unlock_pos );
-    here.board_vehicle( car_door_unlock_pos, &*test_subject );
+    ccb::domains::maps::board_vehicle( here,  car_door_unlock_pos, &*test_subject );
 
     CHECK( doors::can_unlock_door( here, *test_subject, car_door_pos ) );
 

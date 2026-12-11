@@ -1,16 +1,18 @@
 #include <array>
+#include "legacy_frontends/legacy_world_globals.h"
 #include <functional>
 #include <cstddef>
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "options.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/worldgen/climate_seasons.h"
+#include "domains/systems/options.h"
 #include "options_helpers.h"
-#include "string_formatter.h"
+#include "domains/systems/string_formatter.h"
 
 TEST_CASE( "time_duration_to_string", "[calendar][nogame]" )
 {
@@ -150,6 +152,7 @@ TEST_CASE( "months_and_days_over_time", "[calendar]" )
 
 TEST_CASE( "seasons_over_time", "[calendar]" )
 {
+    regional_climate::set_calendar_location( std::nullopt );
     int season_length_days = GENERATE( 91, 73 );
     on_out_of_scope restore_season_length( []() {
         calendar::set_season_length( 91 );
@@ -188,6 +191,7 @@ TEST_CASE( "seasons_over_time", "[calendar]" )
 
 TEST_CASE( "time_point_to_string", "[calendar]" )
 {
+    regional_climate::set_calendar_location( std::nullopt );
     REQUIRE( calendar::year_length() == 364_days );
     REQUIRE( get_option<bool>( "SHOW_MONTHS" ) );
 

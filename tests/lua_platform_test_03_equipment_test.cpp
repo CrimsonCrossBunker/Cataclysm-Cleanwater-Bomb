@@ -1,36 +1,44 @@
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_crafting_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "ret_val.h"
-#include "visitable.h"
-#include <avatar.h>
-#include <calendar.h>
-#include <character.h>
-#include <character_id.h>
-#include <faction.h>
-#include <inventory.h>
+#include "domains/systems/ret_val.h"
+#include "domains/items/visitable.h"
+#include "legacy_frontends/avatar.h"
+#include "domains/systems/calendar.h"
+#include "domains/character/character.h"
+#include "domains/character/character_id.h"
+#include "domains/npc/faction.h"
+#include "domains/items/inventory.h"
 #include <item.h>
-#include <item_location.h>
-#include <item_uid.h>
-#include <lua_platform_handle.h>
-#include <lua_platform_items.h>
-#include <pimpl.h>
-#include <talker_character.h>
-#include <type_id.h>
-#include <units.h>
+#include "domains/items/item_location.h"
+#include "domains/items/item_uid.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_items.h"
+#include "scripting/lua_platform/lua_platform_npcs.h"
+#include "domains/character/pimpl.h"
+#include "domains/dialogue/talker_character.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <list>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "bionics.h"
+#include "domains/character/bionics.h"
 #include "cata_catch.h"
-#include "lua_platform_sol.h"
-#include "npc.h"
+#include "game.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/npc/npc.h"
 
 static const bionic_id bio_blade( "bio_blade" );
 static const bionic_id bio_power_storage( "bio_power_storage" );
@@ -54,7 +62,8 @@ struct platform_equipment_fixture {
         active_runtime( runtime ),
         active_world_generation( world_number ) {
         actor.normalize();
-        actor.setID( character_id( actor_number ), true );
+    actor.bind_world( &g->runtime() );
+        ccb::domains::character::setID( actor,  character_id( actor_number ), true );
         actor_handle = cata::lua_platform::game_handle::from_creature(
                            actor,
         { "avatar", actor.getID().get_value(), 0, 0, 0, {} },
@@ -81,6 +90,9 @@ struct platform_equipment_fixture {
         []() {},
         [this]() {
             write_called = true;
+        },
+        []() {
+            return calendar::turn;
         } );
     }
 
@@ -94,13 +106,15 @@ struct platform_equipment_fixture {
     }
 
     item *add_item( const itype_id &id ) {
-        item value( id, calendar::turn_zero );
-        return &actor.inv->add_item(
+        item value( id, calendar::turn_zero, item::default_charges_tag{},
+                    g != nullptr ? &g->runtime() : nullptr );
+        return &actor.inventory_state().inv->add_item(
                    std::move( value ), false, false, false );
     }
 
     item *add_worn_item( const itype_id &id ) {
-        item value( id, calendar::turn_zero );
+        item value( id, calendar::turn_zero, item::default_charges_tag{},
+                    g != nullptr ? &g->runtime() : nullptr );
         const auto worn = actor.wear_item(
                               value, false, false, true, true );
         if( !worn ) {
@@ -219,10 +233,10 @@ TEST_CASE( "lua_platform_equipment_stow_current_weapon_bionic_branch",
     fixture.actor.add_bionic( bio_power_storage );
     fixture.actor.set_power_level( fixture.actor.get_max_power_level() );
     fixture.actor.add_bionic( bio_blade );
-    bionic &weapon_bionic = fixture.actor.bionic_at_index(
-                                fixture.actor.get_bionics().size() - 1 );
+    bionic &weapon_bionic = ccb::domains::character::bionic_at_index( fixture.actor, 
+                                ccb::domains::character::get_bionics( fixture.actor ).size() - 1 );
     REQUIRE( fixture.actor.activate_bionic( weapon_bionic ) );
-    REQUIRE( fixture.actor.is_using_bionic_weapon() );
+    REQUIRE( ccb::domains::character::is_using_bionic_weapon( fixture.actor ) );
 
     const sol::protected_function stow_current_weapon =
         fixture.services["equipment"]["stow_current_weapon"];
@@ -236,7 +250,7 @@ TEST_CASE( "lua_platform_equipment_stow_current_weapon_bionic_branch",
     CHECK( value["path"].get<std::string>() == "weapon_bionic" );
     CHECK( value["bionic_deactivated"].get<bool>() );
     CHECK_FALSE( fixture.actor.has_weapon() );
-    CHECK_FALSE( fixture.actor.is_using_bionic_weapon() );
+    CHECK_FALSE( ccb::domains::character::is_using_bionic_weapon( fixture.actor ) );
 }
 
 TEST_CASE( "lua_platform_equipment_stow_current_weapon_failed_bionic_no_fallback",
@@ -247,8 +261,8 @@ TEST_CASE( "lua_platform_equipment_stow_current_weapon_failed_bionic_no_fallback
     fixture.actor.add_bionic( bio_power_storage );
     fixture.actor.set_power_level( fixture.actor.get_max_power_level() );
     fixture.actor.add_bionic( bio_blade );
-    bionic &weapon_bionic = fixture.actor.bionic_at_index(
-                                fixture.actor.get_bionics().size() - 1 );
+    bionic &weapon_bionic = ccb::domains::character::bionic_at_index( fixture.actor, 
+                                ccb::domains::character::get_bionics( fixture.actor ).size() - 1 );
     REQUIRE( fixture.actor.activate_bionic( weapon_bionic ) );
     weapon_bionic.incapacitated_time = 1_turns;
 
@@ -264,7 +278,7 @@ TEST_CASE( "lua_platform_equipment_stow_current_weapon_failed_bionic_no_fallback
     CHECK( value["path"].get<std::string>() == "weapon_bionic" );
     CHECK_FALSE( value["bionic_deactivated"].get<bool>() );
     CHECK( fixture.actor.has_weapon() );
-    CHECK( fixture.actor.is_using_bionic_weapon() );
+    CHECK( ccb::domains::character::is_using_bionic_weapon( fixture.actor ) );
 }
 
 TEST_CASE( "lua_platform_inventory_has_stolen_from_matches_native_condition",
@@ -272,8 +286,9 @@ TEST_CASE( "lua_platform_inventory_has_stolen_from_matches_native_condition",
 {
     platform_equipment_fixture fixture( 211, 1, 6211 );
     npc owner;
+    owner.bind_world( fixture.actor.world() );
     owner.normalize();
-    owner.setID( character_id( 6212 ), true );
+    ccb::domains::character::setID( owner,  character_id( 6212 ), true );
     owner.set_fac( faction_your_followers );
     REQUIRE( owner.get_faction() != nullptr );
     REQUIRE( owner.inv_dump().empty() );
@@ -311,11 +326,11 @@ TEST_CASE( "lua_platform_inventory_has_stolen_from_matches_native_condition",
     // With available_to_take=true, the native predicate treats an item with
     // no old-owner faction as a match.
     check_native_match( true );
-    held_item->set_old_owner( owner.get_faction()->id );
+    ccb::domains::items::set_old_owner( *(held_item),  owner.get_faction()->id );
     check_native_match( true );
-    REQUIRE( faction_robofac.is_valid() );
+    REQUIRE( npc_factions::is_valid( faction_robofac ) );
     REQUIRE( faction_robofac != owner.get_faction()->id );
-    held_item->set_old_owner( faction_robofac );
+    ccb::domains::items::set_old_owner( *(held_item),  faction_robofac );
     check_native_match( false );
 }
 
@@ -489,7 +504,7 @@ TEST_CASE( "lua_platform_equipment_conflict_destination_rollback",
            "[lua][platform][equipment]" )
 {
     platform_equipment_fixture fixture( 206, 1, 6206 );
-    const int maximum_worn = item( itype_backpack_hiking ).max_worn();
+    const int maximum_worn = ccb::domains::items::max_worn( item( itype_backpack_hiking ) );
     REQUIRE( maximum_worn > 0 );
     item *existing = nullptr;
     for( int index = 0; index < maximum_worn; ++index ) {
@@ -572,9 +587,12 @@ TEST_CASE( "lua_platform_equipment_wrong_owner",
 {
     platform_equipment_fixture fixture( 208, 1, 6208 );
     avatar owner;
+    if( g != nullptr ) {
+        owner.bind_world( &g->runtime() );
+    }
     owner.normalize();
-    owner.setID( character_id( 7208 ), true );
-    item *foreign_item = &owner.inv->add_item(
+    ccb::domains::character::setID( owner,  character_id( 7208 ), true );
+    item *foreign_item = &owner.inventory_state().inv->add_item(
                              item( itype_rock, calendar::turn_zero ),
                              false, false, false );
     REQUIRE( foreign_item != nullptr );
@@ -606,10 +624,13 @@ TEST_CASE( "lua_platform_equipment_participant_death",
 {
     platform_equipment_fixture fixture( 209, 1, 6209 );
     npc dying;
+    if( g != nullptr ) {
+        dying.bind_world( &g->runtime() );
+    }
     dying.normalize();
-    dying.setID( character_id( 7209 ), true );
+    ccb::domains::character::setID( dying,  character_id( 7209 ), true );
     cata::lua_platform::register_npc_handle_identity( dying );
-    item *source_item = &dying.inv->add_item(
+    item *source_item = &dying.inventory_state().inv->add_item(
                             item( itype_rock, calendar::turn_zero ),
                             false, false, false );
     REQUIRE( source_item != nullptr );
@@ -638,6 +659,43 @@ TEST_CASE( "lua_platform_equipment_participant_death",
     CHECK( fixture.write_called );
     CHECK( envelope["error"].get<sol::table>()["code"].get<std::string>() ==
            "stale_identity" );
+}
+
+TEST_CASE( "lua_platform_equipment_public_surface_has_no_legacy_helpers",
+           "[lua][platform][equipment][contract]" )
+{
+    platform_equipment_fixture fixture( 210, 1, 6210 );
+    const sol::table equipment = fixture.services["equipment"];
+    REQUIRE( equipment.valid() );
+    const std::set<std::string> expected = { "stow_current_weapon", "unequip", "wear", "wield" };
+    std::set<std::string> exposed;
+    for( const auto &entry : equipment ) {
+        REQUIRE( entry.first.is<std::string>() );
+        exposed.insert( entry.first.as<std::string>() );
+    }
+    CHECK( exposed == expected );
+    CHECK( equipment["wield"].valid() );
+    CHECK( equipment["wear"].valid() );
+    CHECK( equipment["unequip"].valid() );
+    CHECK( equipment["stow_current_weapon"].valid() );
+
+    const sol::table inventory = fixture.services["inventory"];
+    CHECK_FALSE( inventory["remove"].valid() );
+    CHECK_FALSE( inventory["wield"].valid() );
+    CHECK_FALSE( inventory["wear"].valid() );
+
+    cata::lua_platform::install_npc_api(
+        fixture.services,
+    [fixture_ptr = &fixture]() {
+        return fixture_ptr->active_runtime;
+    },
+    [fixture_ptr = &fixture]() {
+        return fixture_ptr->active_world_generation;
+    },
+    []() {}, []() {}, []() {} );
+    const sol::table npcs = fixture.services["npcs"];
+    REQUIRE( npcs.valid() );
+    CHECK_FALSE( npcs["equipment"].valid() );
 }
 
 } // namespace

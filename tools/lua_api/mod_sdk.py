@@ -50,6 +50,7 @@ def write_editor_files(target: Path, declarations: Path) -> None:
         "runtime.path": ["?.lua", "?/init.lua"],
         "workspace.library": [SDK_DIRECTORY],
         "workspace.ignoreDir": [SDK_DIRECTORY],
+        "workspace.preloadFileSize": 5000,
         "workspace.checkThirdParty": False,
         "diagnostics.libraryFiles": "Disable",
     }

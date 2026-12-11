@@ -3,21 +3,24 @@
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "character_attire.h"
-#include "coordinates.h"
+#include "domains/character/character.h"
+#include "domains/character/character_attire.h"
+#include "domains/systems/coordinates.h"
 #include "item.h"
-#include "item_location.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/items/item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
 #include "player_helpers.h"
-#include "recipe.h"
-#include "recipe_dictionary.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/crafting/recipe.h"
+#include "domains/crafting/recipe_dictionary.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const itype_id itype_boltcutters( "boltcutters" );
 static const itype_id itype_cable( "cable" );
@@ -56,7 +59,7 @@ static Character &setup_uncraft_character()
     clear_map_without_vision();
     set_time( midday );
     // Backpack for storage, and multi-tool for qualities
-    they.worn.wear_item( they, item( itype_debug_backpack ), false, false );
+    they.inventory_state().worn.wear_item( they, item( itype_debug_backpack ), false, false );
     they.i_add( item( itype_test_multitool ) );
     return they;
 }
@@ -79,14 +82,14 @@ static std::map<itype_id, int> repeat_uncraft( Character &they, const itype_id &
         if( damage > 0 ) {
             it->set_damage( damage );
         }
-        it_dis_loc = they.create_in_progress_disassembly( it );
+        it_dis_loc = ccb::domains::character::create_in_progress_disassembly( they,  it );
 
         // Clear away bits
         clear_map_without_vision();
         // Get lit
         set_time( midday );
         // Disassemble it
-        they.complete_disassemble( it_dis_loc, dis_recip );
+        ccb::domains::character::complete_disassemble( they,  it_dis_loc, dis_recip );
 
         // Count how many of each type of item are here
         for( item &it : get_map().i_at( they.pos_bub() ) ) {
@@ -106,12 +109,12 @@ TEST_CASE( "completed_disassembly_delivers_materials_and_consumes_the_workpiece"
 {
     Character &they = setup_uncraft_character();
     item_location original = they.i_add( item( itype_test_rag_bundle ) );
-    item_location workpiece = they.create_in_progress_disassembly( original );
+    item_location workpiece = ccb::domains::character::create_in_progress_disassembly( they,  original );
     REQUIRE( workpiece );
     workpiece->item_counter = 10000000;
-    const recipe &rec = workpiece->get_making();
+    const recipe &rec = ccb::domains::items::get_making( *(workpiece) );
     REQUIRE( rec.difficulty == 0 );
-    they.complete_disassemble( workpiece, rec );
+    ccb::domains::character::complete_disassemble( they,  workpiece, rec );
     CHECK_FALSE( workpiece );
     int cotton = 0;
     for( const item &value : get_map().i_at( they.pos_bub() ) ) {

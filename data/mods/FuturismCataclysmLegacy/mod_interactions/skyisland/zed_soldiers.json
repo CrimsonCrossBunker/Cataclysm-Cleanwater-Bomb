@@ -1,7 +1,0 @@
-[
-  {
-    "id": "mon_zombie_bio_op",
-    "copy-from": "fcl_abstract_zombie_bio_op",
-    "type": "MONSTER"
-  }
-]

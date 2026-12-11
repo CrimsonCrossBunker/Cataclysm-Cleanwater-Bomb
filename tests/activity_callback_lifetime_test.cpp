@@ -2,22 +2,24 @@
 #include <memory>
 #include <string>
 
-#include "activity_actor.h"
+#include "activities/activity_actor.h"
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character_action_guard.h"
-#include "coordinates.h"
-#include "event.h"
-#include "event_bus.h"
-#include "event_subscriber.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_action_guard.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/event.h"
+#include "domains/systems/event_bus.h"
+#include "domains/systems/event_subscriber.h"
 #include "game.h"
-#include "json.h"
-#include "map_helpers.h"
-#include "npc.h"
-#include "player_activity.h"
+#include "domains/systems/json.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map_helpers.h"
+#include "domains/npc/npc.h"
+#include "activities/player_activity.h"
 #include "player_helpers.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace
 {
@@ -100,8 +102,8 @@ TEST_CASE( "activity_callbacks_preserve_replacement_activity", "[activity_callba
         who.cancel_activity();
         CHECK( counter.starts == 2 );
     }
-    CHECK( who.activity.id() == activity_wait );
-    CHECK( who.activity.moves_left == 733 );
+    CHECK( who.mind().activity.id() == activity_wait );
+    CHECK( who.mind().activity.moves_left == 733 );
 }
 
 TEST_CASE( "cancel_callback_can_clear_itself_without_skipping_backlog_cleanup",
@@ -114,13 +116,13 @@ TEST_CASE( "cancel_callback_can_clear_itself_without_skipping_backlog_cleanup",
     } );
     callback_activity_actor actor;
     actor.on_cancel = []( Character & target ) {
-        target.activity.set_to_null();
+        target.mind().activity.set_to_null();
     };
     who.assign_activity( actor );
-    who.backlog.push_back( player_activity( activity_wait, 733 ) );
+    who.mind().backlog.push_back( player_activity( activity_wait, 733 ) );
     who.cancel_activity();
-    CHECK_FALSE( who.activity );
-    CHECK( who.backlog.empty() );
+    CHECK_FALSE( who.mind().activity );
+    CHECK( who.mind().backlog.empty() );
 }
 
 TEST_CASE( "activity_callbacks_stop_after_npc_unload_or_removal", "[activity_callback_lifetime]" )
@@ -184,8 +186,11 @@ TEST_CASE( "proficiency_callback_can_destroy_its_character", "[activity_callback
             }
         }
     } observer;
+    if( g != nullptr ) {
+        observer.character->bind_world( &g->runtime() );
+    }
     observer.character->normalize();
-    observer.character->setID( character_id( 13370 ), true );
+    ccb::domains::character::setID( *(observer.character),  character_id( 13370 ), true );
     get_event_bus().subscribe( &observer );
     REQUIRE( observer.character->practice_proficiency( proficiency_id( "prof_knapping" ), 365_days ) );
     CHECK_FALSE( observer.character );
@@ -193,7 +198,7 @@ TEST_CASE( "proficiency_callback_can_destroy_its_character", "[activity_callback
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include "lua_platform_test_support.h"
-#include "lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
 
 TEST_CASE( "lua_activity_callbacks_respect_character_and_activity_lifetime",
            "[activity_callback_lifetime][lua][platform]" )
@@ -278,8 +283,8 @@ ccb.content.add(ccb.content.ActivityType {
     player.assign_activity( player_activity( original, 1000 ) );
     player.cancel_activity();
     CHECK( lua["replacement_ok"].get<bool>() );
-    CHECK( player.activity.id() == activity_id( "ACT_TEST_CALLBACK_REPLACEMENT" ) );
-    CHECK( player.activity.moves_left == to_moves<int>( 17_seconds ) );
+    CHECK( player.mind().activity.id() == activity_id( "ACT_TEST_CALLBACK_REPLACEMENT" ) );
+    CHECK( player.mind().activity.moves_left == to_moves<int>( 17_seconds ) );
 
     // NPC death does not necessarily destroy the C++ object. Assignment must
     // still stop before setting the dead NPC's mission/activity state.
@@ -290,9 +295,9 @@ ccb.content.add(ccb.content.ActivityType {
     CHECK( first.is_dead() );
     CHECK( first.current_activity_id != original );
     CHECK_FALSE( character_action_guard( first ) );
-    const auto dead_activity = first.activity.identity_generation();
+    const auto dead_activity = first.mind().activity.identity_generation();
     first.assign_activity( player_activity( activity_id( "ACT_TEST_CALLBACK_REPLACEMENT" ), 333 ) );
-    CHECK( first.activity.identity_generation() == dead_activity );
+    CHECK( first.mind().activity.identity_generation() == dead_activity );
 
     // A policy's return table must not be applied after it kills its actor,
     // and that turn must not run the completion policy.
@@ -301,10 +306,10 @@ ccb.content.add(ccb.content.ActivityType {
     npc &second = spawn_npc( point_bub_ms( 66, 65 ), "test_talker" );
     second.assign_activity( player_activity( original, 100 ) );
     second.set_moves( 100 );
-    second.activity.do_turn( second );
+    second.mind().activity.do_turn( second );
     CHECK( lua["killed"].get<bool>() );
     CHECK( second.is_dead() );
-    CHECK( second.activity.moves_left != 987654 );
+    CHECK( second.mind().activity.moves_left != 987654 );
     CHECK( lua["finished"].get<int>() == 0 );
     CHECK( lua["starts"].get<int>() == 3 );
 }

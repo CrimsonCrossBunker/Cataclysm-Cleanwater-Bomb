@@ -1,21 +1,22 @@
 #if defined(TILES)
 #include <cstddef>
+#include "legacy_frontends/legacy_world_globals.h"
 #include <cstdint>
 #include <initializer_list>
 #include <memory>
 #include <optional>
 #include <string>
 
-#include "atlas_bake_plan.h"
+#include "legacy_frontends/sdl/atlas_bake_plan.h"
 #include "cata_catch.h"
-#include "cata_shader.h"
-#include "cata_tiles.h"
-#include "options.h"
+#include "legacy_frontends/sdl/cata_shader.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
+#include "domains/systems/options.h"
 #include "options_helpers.h"
-#include "point.h"
-#include "sdl_renderer_recovery.h"
-#include "sdl_wrappers.h"
-#include "sdltiles.h"
+#include "domains/map/point.h"
+#include "legacy_frontends/sdl/sdl_renderer_recovery.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
+#include "legacy_frontends/sdl/sdltiles.h"
 
 TEST_CASE( "atlas_bake_plan_full_when_shaders_unavailable", "[tiles][gpu]" )
 {

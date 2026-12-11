@@ -1,14 +1,17 @@
 #include <set>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "item.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_scale_constants.h"
-#include "point.h"
-#include "type_id.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const itype_id itype_firecracker_act( "firecracker_act" );
 
@@ -33,14 +36,14 @@ TEST_CASE( "place_active_item_at_various_coordinates", "[item]" )
             REQUIRE( here.get_submaps_with_active_items().find( abs_loc ) ==
                      here.get_submaps_with_active_items().end() );
             item &item_ref = here.add_item( tripoint_bub_ms( x, y, z ), active );
-            here.update_submaps_with_active_items();
+            ccb::domains::maps::update_submaps_with_active_items( here );
             REQUIRE( item_ref.active );
             REQUIRE_FALSE( here.get_submaps_with_active_items().empty() );
             REQUIRE( here.get_submaps_with_active_items().find( abs_loc ) !=
                      here.get_submaps_with_active_items().end() );
             REQUIRE_FALSE( here.i_at( tripoint_bub_ms{ x, y, z } ).empty() );
             here.i_clear( tripoint_bub_ms{ x, y, z } );
-            here.process_items();
+            ccb::domains::maps::process_items( here );
         }
     }
 }

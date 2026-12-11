@@ -1,37 +1,37 @@
-#include <build_reqs.h>
-#include <character_id.h>
-#include <debug.h>
-#include <dialogue.h>
-#include <dialogue_chatbin.h>
-#include <enums.h>
-#include <item_location.h>
-#include <item_uid.h>
+#include "domains/crafting/build_reqs.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_chatbin.h"
+#include "domains/systems/enums.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_uid.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 extern "C" {
 #include <lua.h>
 }
 #endif
-#include <map_iterator.h>
-#include <memory_fast.h>
-#include <monster_uid.h>
-#include <npc_opinion.h>
-#include <overmap.h>
-#include <overmap_ui.h>
-#include <pimpl.h>
-#include <player_activity.h>
+#include "domains/map/map_iterator.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/creatures/monster_uid.h"
+#include "domains/npc/npc_opinion.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/worldgen/overmap_ui.h"
+#include "domains/character/pimpl.h"
+#include "activities/player_activity.h"
 #include <plf/list.h>
-#include <pocket_type.h>
-#include <point.h>
-#include <recipe.h>
-#include <ret_val.h>
-#include <stomach.h>
-#include <type_id.h>
-#include <units.h>
-#include <vehicle_uid.h>
-#include <visitable.h>
-#include <vpart_position.h>
-#include <weather.h>
-#include <weather_gen.h>
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/crafting/recipe.h"
+#include "domains/systems/ret_val.h"
+#include "domains/character/stomach.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/vehicle_uid.h"
+#include "domains/items/visitable.h"
+#include "domains/vehicles/vpart_position.h"
+#include "domains/worldgen/weather.h"
+#include "domains/worldgen/weather_gen.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -50,78 +50,79 @@ extern "C" {
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
 
-#include "activity_actor_definitions.h"
+#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
-#include "basecamp.h"
-#include "bodypart.h"
-#include "calendar.h"
+#include "domains/camp/basecamp.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character.h"
-#include "clzones.h"
-#include "coordinates.h"
-#include "creature_tracker.h"
-#include "faction.h"
-#include "field_type.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
+#include "domains/map/clzones.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/npc/faction.h"
+#include "domains/map/field_type.h"
 // IWYU pragma: no_include <flexbuffer_json.h>
-#include "flexbuffer_json.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "game.h"
-#include "inventory.h"
+#include "domains/items/inventory.h"
 #include "item.h"
-#include "item_category.h"
-#include "json.h"
-#include "json_loader.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_bindings_enums.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_camps.h"
-#include "lua_platform_content.h"
-#include "lua_platform_dialogue.h"
-#include "lua_platform_factions.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_hordes.h"
-#include "lua_platform_identity.h"
-#include "lua_platform_items.h"
-#include "lua_platform_loader.h"
-#include "lua_platform_mapgen.h"
-#include "lua_platform_missions.h"
-#include "lua_platform_npcs.h"
-#include "lua_platform_overmap.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_sol.h"
-#include "lua_platform_trade.h"
-#include "lua_platform_vehicles.h"
-#include "lua_platform_weather.h"
-#include "lua_platform_world.h"
-#include "lua_platform_world_content.h"
-#include "lua_platform_world_services.h"
-#include "lua_platform_zones.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_scale_constants.h"
-#include "mapbuffer.h"
-#include "mapgen_functions.h"
-#include "mapgendata.h"
-#include "mission.h"
-#include "monster.h"
-#include "npc.h"
-#include "npctalk.h"
-#include "npctrade.h"
-#include "overmapbuffer.h"
+#include "domains/items/item_category.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_enums.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_camps.h"
+#include "scripting/lua_platform/lua_platform_content.h"
+#include "scripting/lua_platform/lua_platform_dialogue.h"
+#include "scripting/lua_platform/lua_platform_factions.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_hooks.h"
+#include "scripting/lua_platform/lua_platform_hordes.h"
+#include "scripting/lua_platform/lua_platform_identity.h"
+#include "scripting/lua_platform/lua_platform_items.h"
+#include "scripting/lua_platform/lua_platform_loader.h"
+#include "scripting/lua_platform/lua_platform_mapgen.h"
+#include "scripting/lua_platform/lua_platform_missions.h"
+#include "scripting/lua_platform/lua_platform_npcs.h"
+#include "scripting/lua_platform/lua_platform_overmap.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_trade.h"
+#include "scripting/lua_platform/lua_platform_vehicles.h"
+#include "scripting/lua_platform/lua_platform_weather.h"
+#include "scripting/lua_platform/lua_platform_world.h"
+#include "scripting/lua_platform/lua_platform_world_content.h"
+#include "scripting/lua_platform/lua_platform_world_services.h"
+#include "scripting/lua_platform/lua_platform_zones.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/mapbuffer.h"
+#include "domains/worldgen/mapgen_functions.h"
+#include "domains/systems/mapgendata.h"
+#include "domains/missions/mission.h"
+#include "domains/creatures/monster.h"
+#include "domains/npc/npc.h"
+#include "domains/npc/npctalk.h"
+#include "domains/npc/npctrade.h"
+#include "domains/systems/overmapbuffer.h"
 #include "player_helpers.h"
-#include "submap.h"
-#include "talker.h"
-#include "talker_monster.h"
-#include "talker_npc.h"
-#include "talker_topic.h"
-#include "veh_type.h"
-#include "vehicle.h"
+#include "domains/map/submap.h"
+#include "domains/dialogue/talker.h"
+#include "domains/dialogue/talker_monster.h"
+#include "domains/dialogue/talker_npc.h"
+#include "domains/dialogue/talker_topic.h"
+#include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle.h"
 
 namespace cata::lua_platform
 {
@@ -138,10 +139,29 @@ struct registrar_graph_entry {
     std::string copy_from;
 };
 
+template<typename Type, typename = void>
+struct has_legacy_dialogue_quote_trade_item : std::false_type {
+};
+
+template<typename Type>
+struct has_legacy_dialogue_quote_trade_item<Type, std::void_t<
+decltype( &Type::quote_trade_item )>> : std::true_type {
+};
+
+template<typename Type, typename = void>
+struct has_legacy_dialogue_buy_quoted_item : std::false_type {
+};
+
+template<typename Type>
+struct has_legacy_dialogue_buy_quoted_item<Type, std::void_t<
+decltype( &Type::buy_quoted_item )>> : std::true_type {
+};
+
 } // namespace
 
 TEST_CASE( "lua_platform_exposes_one_runtime_contract", "[lua][platform]" )
 {
+    cata::lua_platform::shutdown();
     CHECK( cata::lua_platform::platform_version == 1 );
     CHECK( cata::lua_platform::loaded_mod_ids().empty() );
 }

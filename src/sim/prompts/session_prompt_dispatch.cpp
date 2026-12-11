@@ -1,0 +1,511 @@
+#include "sim/prompts/session_prompt_port.h"
+
+#include <utility>
+
+#include "sim/prompts/prompt_port_registry.h"
+
+namespace ccb::sim::prompts
+{
+
+bool handle_player_turn_action()
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return false;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        return port->handle_player_turn_action();
+    }
+    return false;
+}
+
+action_id display_keybindings_menu( const bool permit_execute_action )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return static_cast<action_id>( 0 );
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        return port->display_keybindings_menu( permit_execute_action );
+    }
+    return static_cast<action_id>( 0 );
+}
+
+void run_computer_terminal_ui(
+    const std::function<void( int width, int height )> &run_body,
+    const std::function<void()> &on_redraw )
+{
+    if( !run_body ) {
+        return;
+    }
+    if( active_scripted_prompt_driver() == nullptr ) {
+        if( ISessionPromptPort *const port = session_prompt_port() ) {
+            port->run_computer_terminal_ui( run_body, on_redraw );
+            return;
+        }
+    }
+    run_body( 78, 22 );
+}
+
+void inv_map_splice_item_into(
+    const std::function<bool( const item & )> &filter,
+    const std::string &title,
+    const int radius,
+    const std::string &none_message,
+    item_location &out_selected )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->inv_map_splice_item_into( filter, title, radius, none_message, out_selected );
+    }
+}
+
+void inv_map_splice_loc_into(
+    const std::function<bool( const item_location & )> &filter,
+    const std::string &title,
+    const int radius,
+    const std::string &none_message,
+    item_location &out_selected )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->inv_map_splice_loc_into( filter, title, radius, none_message, out_selected );
+    }
+}
+
+void reload_item_menu()
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->reload_item_menu();
+    }
+}
+
+void item_action_menu_default()
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->item_action_menu_default();
+    }
+}
+
+void item_action_menu_for( const item_location &loc )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->item_action_menu_for( loc );
+    }
+}
+
+std::vector<ccb::protocol::world_coord> run_target_ui( const TargetUiRequest &req )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return {};
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        return port->run_target_ui( req );
+    }
+    return {};
+}
+
+std::optional<ccb::protocol::world_coord> look_around_simple()
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return std::nullopt;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        return port->look_around_simple();
+    }
+    return std::nullopt;
+}
+
+void look_around_ext_into(
+    LookAroundRequest &req,
+    LookAroundResponse &out_res,
+    std::optional<view_action> *const out_selection )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        ( void )out_selection;
+        out_res = LookAroundResponse{};
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->look_around_ext_into( req, out_res, out_selection );
+        return;
+    }
+    ( void )out_selection;
+    out_res = LookAroundResponse{};
+}
+
+void run_dialogue_conversation_loop(
+    dialogue &d, const DialogueSessionUiConfig &cfg )
+{
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->run_dialogue_conversation_loop( d, cfg );
+    }
+}
+
+spell *select_known_spell_ptr( known_magic &km, Character &guy )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return nullptr;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        return port->select_known_spell_ptr( km, guy );
+    }
+    return nullptr;
+}
+
+std::optional<MartialStyleChoiceDto> query_martial_style_choice_dto(
+    const Character &who, const std::optional<unsigned int> activating_bionic )
+{
+    if( IScriptedPromptDriver *const driver = active_scripted_prompt_driver() ) {
+        ScriptedPromptCall call;
+        call.kind = ScriptedPromptKind::choose_option;
+        call.source = "session::martial_style";
+        call.allow_cancel = true;
+        const ScriptedPromptDecision dec = driver->handle_prompt( call );
+        if( dec.handled ) {
+            if( dec.cancelled ) {
+                return std::nullopt;
+            }
+            if( !dec.selected_id.empty() ) {
+                return MartialStyleChoiceDto{ 0, dec.selected_id };
+            }
+            if( dec.selected_retval >= 1 && dec.selected_retval <= 3 ) {
+                return MartialStyleChoiceDto{ dec.selected_retval, {} };
+            }
+            return std::nullopt;
+        }
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        return port->query_martial_style_choice_dto( who, activating_bionic );
+    }
+    return std::nullopt;
+}
+
+std::optional<ccb::protocol::world_coord> choose_teleport_location(
+    const std::vector<std::pair<ccb::protocol::world_coord, std::string>> &known_teleporters )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return std::nullopt;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        return port->choose_teleport_location( known_teleporters );
+    }
+    return std::nullopt;
+}
+
+bool play_videogame_ui(
+    const std::string &function_name,
+    std::map<std::string, std::string> &game_data,
+    int &score )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return false;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        return port->play_videogame_ui( function_name, game_data, score );
+    }
+    return false;
+}
+
+void show_character_info( Character &who, const bool customize_character )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->show_character_info( who, customize_character );
+    }
+}
+
+bool show_medical_menu( Character &who )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return false;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        return port->show_medical_menu( who );
+    }
+    return false;
+}
+
+void show_power_bionics( Character &who )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->show_power_bionics( who );
+    }
+}
+
+void show_power_mutations( Character &who )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->show_power_mutations( who );
+    }
+}
+
+void show_missions_list()
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->show_missions_list();
+    }
+}
+
+void show_morale_ui(
+    player_morale &morale,
+    const int focus_eq,
+    const int pain_penalty,
+    const int sleepiness_penalty )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->show_morale_ui( morale, focus_eq, pain_penalty, sleepiness_penalty );
+    }
+}
+
+void show_factions_ui( const faction_manager &mgr )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->show_factions_ui( mgr );
+    }
+}
+
+void show_diary_ui( diary *const d )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->show_diary_ui( d );
+    }
+}
+
+void show_help_ui( const help &h )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->show_help_ui( h );
+    }
+}
+
+void show_scores_ui()
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->show_scores_ui();
+    }
+}
+
+std::string show_end_screen_ui( end_screen_data &es, const bool actually_dead )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return {};
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        return port->show_end_screen_ui( es, actually_dead );
+    }
+    return {};
+}
+
+void poll_activity_interrupt_ui( const int timeout_ms )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->poll_activity_interrupt_ui( timeout_ms );
+    }
+}
+
+void show_bodygraph( const Character &u, const std::string &bg_id )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->show_bodygraph( u, bg_id );
+    }
+}
+
+void show_follower_rules_ui( npc *const guy )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->show_follower_rules_ui( guy );
+    }
+}
+
+void show_safemode_ui( safemode &sm )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->show_safemode_ui( sm );
+    }
+}
+
+void show_safemode_custom_ui(
+    safemode &sm, const std::string &custom_name, const bool is_safemode )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->show_safemode_custom_ui( sm, custom_name, is_safemode );
+    }
+}
+
+void show_auto_pickup_player_ui()
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->show_auto_pickup_player_ui();
+    }
+}
+
+void show_auto_pickup_npc_ui(
+    auto_pickup::npc_settings &settings, const std::string &name )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->show_auto_pickup_npc_ui( settings, name );
+    }
+}
+
+void show_auto_note_ui()
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->show_auto_note_ui();
+    }
+}
+
+void show_color_manager_ui( color_manager &cm )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->show_color_manager_ui( cm );
+    }
+}
+
+void show_distraction_manager_ui()
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->show_distraction_manager_ui();
+    }
+}
+
+void show_panel_adm_ui()
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->show_panel_adm_ui();
+    }
+}
+
+std::string show_options_ui(
+    const bool ingame,
+    const bool world_options_only,
+    const bool with_tabs )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return {};
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        return port->show_options_ui( ingame, world_options_only, with_tabs );
+    }
+    return {};
+}
+
+void show_active_world_mods_ui( const std::vector<std::string> &mod_ids )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->show_active_world_mods_ui( mod_ids );
+    }
+}
+
+void show_debug_menu()
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->show_debug_menu();
+    }
+}
+
+void open_mp_chat()
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->open_mp_chat();
+    }
+}
+
+void open_mp_session_menu()
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        port->open_mp_session_menu();
+    }
+}
+
+bool prompt_worldgen_setup( WorldgenPromptData &data )
+{
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        return port->prompt_worldgen_setup( data );
+    }
+    return false;
+}
+
+} // namespace ccb::sim::prompts

@@ -1,0 +1,186 @@
+local ccb = require("ccb")
+
+-- In the future, it would be nice if these guys could be resistant to fall damage.
+ccb.content.define_monster {
+    id = "mon_zombie_winged",
+    name = ccb.content.plural_text("batwing zombie", "batwing zombies"),
+    description = ccb.content.text("This zombie's arms have stretched far beyond human limits, the skin lengthened into a gruesome, fleshy membrane.  The mutation does not suit it well: it moves clumsily, even compared to other zombies, but can occasionally leap a significant distance."),
+    copy_from = "mon_zombie_base",
+    species = { "ZOMBIE" },
+    mass = "65200 g",
+    hp = 64,
+    color = "light_green",
+    scents_tracked = { "sc_human", "sc_fetid" },
+    melee_skill = 2,
+    melee_sides = 2,
+    bleed_rate = 50,
+    weakpoints = {
+        {
+            id = "arm",
+            name = ccb.content.text("the wing"),
+            critical_multiplier = { all = 0.75 },
+            difficulty = { ranged = 2, melee = 1 },
+            attack_coverage = { point = 0.25 },
+            effects = {
+                {
+                    effect = "staggered",
+                    chance = 15,
+                    message = ccb.content.text("The %s is knocked off-balance!"),
+                    damage_percent = { 10, 100 },
+                },
+            },
+            coverage = 12,
+        },
+    },
+    grab_strength = 15,
+    attacks = {
+        { id = "bite_humanoid", cooldown = 5 },
+        { id = "grab", cooldown = 12 },
+        { id = "scratch_humanoid" },
+        { cooldown = 10, maximum_range = 5, kind = "leap" },
+    },
+    burn_into = "mon_zombie_scorched_lasher",
+    upgrade = { half_life = 140, monster = "mon_zombie_brute_winged" },
+    inheritance = { add = { families = { "prof_wp_flying" }, flags = { "SMELLS" } } },
+}
+
+-- Slow at actual movement, made up for by its rapid leaps.  This should work to simulate its clumsy form.  When charge attacks are possible it should get one, and that will be its main damaging ability.
+ccb.content.define_monster {
+    id = "mon_zombie_brute_winged",
+    name = ccb.content.plural_text("garghoul", "garghouls"),
+    description = ccb.content.text("This zombie's arms have stretched far beyond human limits, the skin lengthened into a gruesome, fleshy membrane.  The rest has become emaciated, with thin, rope-like muscles ripping through taut flesh.  While it doesn't appear to be able to fly, it uses its mutated arms to make shockingly fast leaps through the air."),
+    copy_from = "mon_zombie_base",
+    species = { "ZOMBIE" },
+    difficulty_adjustment = 2,
+    volume = "52 L",
+    mass = "41 kg",
+    hp = 70,
+    speed = 65,
+    color = "white",
+    scents_tracked = { "sc_human", "sc_fetid" },
+    melee_dice = 3,
+    melee_sides = 6,
+    melee_damage = { { type = "cut", amount = 3 } },
+    bleed_rate = 0,
+    vision_night = 7,
+    weakpoints = {
+        {
+            id = "arm",
+            name = ccb.content.text("the wing"),
+            critical_multiplier = { all = 0.75 },
+            difficulty = { ranged = 2, melee = 1 },
+            attack_coverage = { point = 0.25 },
+            effects = {
+                {
+                    effect = "staggered",
+                    chance = 15,
+                    message = ccb.content.text("The %s is knocked off-balance!"),
+                    damage_percent = { 10, 100 },
+                },
+            },
+            coverage = 12,
+        },
+    },
+    grab_strength = 15,
+    attacks = {
+        {
+            id = "bite_humanoid",
+            damage = { { type = "stab", amount = 12, armor_multiplier = 0.7 } },
+        },
+        { id = "grab", cooldown = 12 },
+        { id = "scratch_humanoid" },
+        { cooldown = 2, maximum_range = 8, kind = "leap" },
+    },
+    burn_into = "mon_zombie_scorched_lasher",
+    upgrade = false,
+    armor = { bash = 2, cut = 2, bullet = 2, electric = 1 },
+    inheritance = { add = { families = { "prof_wp_flying" }, flags = { "SMELLS" } } },
+}
+
+ccb.content.define_monster {
+    id = "mon_spawn_raptor",
+    name = ccb.content.plural_text("flesh-raptor", "flesh-raptors"),
+    description = ccb.content.text("This small, winged predator darts through the air on three thinly-haired wings that look like stretched human hands.  A sheer, jagged spike juts out from the point where the wings meet.  It looks like nothing you've seen on Earth, and yet strangely like it is made of human parts."),
+    species = { "GHOUL" },
+    default_faction = "zombie",
+    difficulty_adjustment = 1,
+    volume = "4 L",
+    mass = "6 kg",
+    hp = 20,
+    speed = 140,
+    materials = { "flesh" },
+    symbol = "z",
+    color = "white",
+    scents_tracked = { "sc_human", "sc_fetid" },
+    aggression = 100,
+    morale = 100,
+    melee_skill = 8,
+    melee_dice = 2,
+    melee_sides = 3,
+    melee_damage = { { type = "cut", amount = 4 } },
+    dodge = 3,
+    weakpoint_sets = { "wps_arthropod_hymenoptera", "wps_arthropod_flying" },
+    families = { "prof_gross_anatomy", "prof_intro_biology", "prof_physiology", "prof_wp_flying" },
+    vision_night = 5,
+    harvest = "zombie_animal",
+    decay = "zombie_decay_bone",
+    attacks = { { id = "impale", damage = { { type = "stab", amount = 15, armor_multiplier = 0.6 } } } },
+    upgrade = { half_life = 168, monster_group = "GROUP_ZOMBIE_RAPTOR_UPGRADES" },
+    fungalize_into = "mon_spawn_raptor_dusted",
+    flags = {
+        "SEES", "HEARS", "SMELLS", "STUMBLES", "WARM", "POISON", "BASHES", "GROUP_BASH", "FILTHY",
+        "HIT_AND_RUN", "SWARMS", "FLIES",
+    },
+}
+
+ccb.content.define_monster {
+    id = "mon_spawn_raptor_shady",
+    name = ccb.content.plural_text("shadow raptor", "shadow raptors"),
+    copy_from = "mon_spawn_raptor",
+    color = "light_gray",
+    description = ccb.content.text("An uncanny shadow envelops this creature.  You can make out the outline of three flapping wings connected to a jagged, pointed object."),
+    upgrade = false,
+    vision_day = 10,
+    vision_night = 25,
+    harvest = "zombie_animal_shadow",
+    inheritance = { add = { flags = { "NIGHT_INVISIBILITY" } } },
+}
+
+ccb.content.define_monster {
+    id = "mon_spawn_raptor_unstable",
+    name = ccb.content.plural_text("unstable flesh-raptor", "unstable flesh-raptor"),
+    copy_from = "mon_spawn_raptor",
+    speed = 100,
+    color = "red",
+    description = ccb.content.text("This small, winged predator darts through the air on three thinly-haired wings that look like stretched human hands.  A jagged spike juts out from the point where the wings meet, and a bloated, fleshy belly hangs beneath.  A sharp smell of rotten eggs hangs around it."),
+    attacks = {
+        { reference = "SUICIDE", cooldown = 20 },
+        { id = "impale", damage = { { type = "stab", amount = 15, armor_multiplier = 0.6 } } },
+    },
+    upgrade = false,
+    death = {
+        drops = "explode_innards_small",
+        outcome = {
+            spell = { id = "death_explosion_mon_spawn_raptor_unstable", hit_self = true },
+            corpse = "NO_CORPSE",
+            message = ccb.content.text("The %s explodes!"),
+        },
+    },
+}
+
+ccb.content.define_monster {
+    id = "mon_spawn_raptor_electric",
+    name = ccb.content.plural_text("zaptor", "zaptors"),
+    copy_from = "mon_spawn_raptor",
+    harvest = "zombie_animal_electric",
+    color = "light_cyan",
+    difficulty_adjustment = 10,
+    description = ccb.content.text("This small, winged predator darts through the air on three thinly-haired wings that look like stretched human hands.  A jagged spike with a pulsing electrical glow juts out from the point where the wings meet."),
+    melee_damage = { { type = "electric", amount = 8 } },
+    luminance = 8,
+    families = { "prof_gross_anatomy", "prof_intro_biology", "prof_physiology", "prof_wp_zombie" },
+    attacks = { { id = "impale", damage = { { type = "stab", amount = 15, armor_multiplier = 0.6 } } } },
+    defense = { id = "ZAPBACK", chance = 100 },
+    upgrade = false,
+    inheritance = { add = { flags = { "ELECTRIC" } } },
+}

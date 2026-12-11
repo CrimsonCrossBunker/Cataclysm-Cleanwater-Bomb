@@ -101,7 +101,7 @@ jobs:
           mv formatter_suggestions.diff suggestions/diff.txt
           echo ${{ github.event.pull_request.number }} > suggestions/pr_number
           echo ${{ github.event.pull_request.head.sha }} > suggestions/commit_sha
-          echo '[JSON & C++ formatters](https://github.com/CleverRaven/Cataclysm-DDA/blob/master/doc/c++/DEVELOPER_TOOLING.md)' > suggestions/comment.txt
+          echo '[JSON & C++ formatters](https://crimsoncrossbunker.github.io/CCB-Docs/validation/quickstart/)' > suggestions/comment.txt
         fi
     - name: Upload pr comment artifacts
       if: ${{ failure() }}

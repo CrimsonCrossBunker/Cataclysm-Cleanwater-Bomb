@@ -7,11 +7,13 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "json.h"
-#include "json_loader.h"
-#include "npc.h"
-#include "rng.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/rng.h"
+#include "domains/character/char_combat_ops.h"
 
 namespace
 {
@@ -51,11 +53,11 @@ void check_character_storage_defaults( const unsigned char fill )
     storage.fill( fill );
     const std::unique_ptr<TestType, decltype( &destroy_character<TestType> )> who(
         ::new( storage.data() ) TestType(), destroy_character<TestType> );
-    CHECK( who->get_free_dodges_left() == 0 );
-    CHECK( who->avg_nat_bpm == 80 );
+    CHECK( ccb::domains::character::get_free_dodges_left( *who ) == 0 );
+    CHECK( who->body_state().avg_nat_bpm == 80 );
     who->normalize();
-    CHECK( who->get_free_dodges_left() == 0 );
-    CHECK( who->avg_nat_bpm == 80 );
+    CHECK( ccb::domains::character::get_free_dodges_left( *who ) == 0 );
+    CHECK( who->body_state().avg_nat_bpm == 80 );
 }
 } // namespace
 
@@ -78,8 +80,8 @@ TEST_CASE( "character_save_defaults_and_explicit_values_roundtrip",
     original.normalize();
     const int saved_bpm = GENERATE( 0, 73 );
     const int saved_dodges = GENERATE( 0, 2 );
-    original.avg_nat_bpm = saved_bpm;
-    original.set_free_dodges_left( saved_dodges );
+    original.body_state().avg_nat_bpm = saved_bpm;
+    ccb::domains::character::set_free_dodges_left( original,  saved_dodges );
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     const auto before_load = rng_get_engine();
     std::optional<cata_default_random_engine> after_explicit_load;
@@ -102,11 +104,11 @@ TEST_CASE( "character_save_defaults_and_explicit_values_roundtrip",
         } else {
             after_explicit_load = rng_get_engine();
         }
-        CHECK( restored.avg_nat_bpm == ( legacy_missing_fields ? 80 : saved_bpm ) );
-        CHECK( restored.get_free_dodges_left() == ( legacy_missing_fields ? 0 : saved_dodges ) );
+        CHECK( restored.body_state().avg_nat_bpm == ( legacy_missing_fields ? 80 : saved_bpm ) );
+        CHECK( ccb::domains::character::get_free_dodges_left( restored ) == ( legacy_missing_fields ? 0 : saved_dodges ) );
         const JsonObject serialized = json_loader::from_string( save_npc( restored ) ).get_object();
         serialized.allow_omitted_members();
-        CHECK( serialized.get_int( "avg_nat_bpm" ) == restored.avg_nat_bpm );
-        CHECK( serialized.get_int( "free_dodges_left" ) == restored.get_free_dodges_left() );
+        CHECK( serialized.get_int( "avg_nat_bpm" ) == restored.body_state().avg_nat_bpm );
+        CHECK( serialized.get_int( "free_dodges_left" ) == ccb::domains::character::get_free_dodges_left( restored ) );
     }
 }

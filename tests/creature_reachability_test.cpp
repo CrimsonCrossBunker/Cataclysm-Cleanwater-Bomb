@@ -1,7 +1,7 @@
-#include <coordinates.h>
-#include <creature.h>
-#include <map_scale_constants.h>
-#include <point.h>
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/point.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -18,21 +18,24 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "creature_reachability_filter.h"
-#include "creature_tracker.h"
-#include "flexbuffer_json.h"
-#include "flood_fill.h"
-#include "json.h"
-#include "json_loader.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/creatures/creature_reachability_filter.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "game.h"
+#include "domains/map/flood_fill.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "memory_fast.h"
-#include "monster.h"
-#include "npc.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/creatures/monster.h"
+#include "domains/npc/npc.h"
 #include "player_helpers.h"
-#include "rng.h"
-#include "type_id.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/type_id.h"
+#include "domains/map/map_vision_ops.h"
 
 static const mtype_id mon_dog( "mon_dog" );
 static const mtype_id mon_zombie( "mon_zombie" );
@@ -71,7 +74,7 @@ std::vector<Creature *> reachable_from( const Creature &origin )
     map &here = get_map();
     for( int z = -1; z <= 1; ++z ) {
         here.invalidate_map_cache( z );
-        here.build_map_cache( z );
+        ccb::domains::maps::build_map_cache( here,  z );
     }
     creature_tracker &tracker = get_creature_tracker();
     tracker.invalidate_reachability_cache();
@@ -245,7 +248,7 @@ TEST_CASE( "creature_reachability_subclasses_keep_dynamic_classification",
     map &here = get_map();
     creature_tracker &tracker = get_creature_tracker();
     monster &origin = spawn_test_monster( "mon_zombie", { 50, 50, 0 } );
-    auto custom = make_shared_fast<mutable_classification_monster>( mon_dog,
+    auto custom = make_shared_fast<mutable_classification_monster>( here, mon_dog,
         tripoint_bub_ms::zero );
     custom->spawn( here.get_abs( tripoint_bub_ms{ 54, 52, 0 } ) );
     REQUIRE( tracker.add( custom ) );
@@ -352,7 +355,7 @@ BENCHMARK_TEST_CASE( "creature_reachability_zone_collection_benchmark", "[reacha
     REQUIRE( creatures.size() == 759 );
     for( int z = -1; z <= 1; ++z ) {
         here.invalidate_map_cache( z );
-        here.build_map_cache( z );
+        ccb::domains::maps::build_map_cache( here,  z );
     }
     creature_tracker &tracker = get_creature_tracker();
     BENCHMARK( fragmented ? "759 creatures in small isolated zones" :
@@ -373,9 +376,10 @@ TEST_CASE( "creature_registration_filter_survives_moves_swaps_and_repeated_rebui
            "[monster][reachability][registration]" )
 {
     creature_tracker tracker;
+    tracker.bind_world( &g->runtime() );
     std::vector<shared_ptr_fast<monster>> members;
     const auto add_at = [&]( const tripoint_abs_ms & pos ) {
-        auto who = make_shared_fast<monster>( mon_zombie, tripoint_bub_ms::zero );
+        auto who = make_shared_fast<monster>( get_map(), mon_zombie, tripoint_bub_ms::zero );
         who->spawn( pos );
         REQUIRE( tracker.add( who ) );
         members.push_back( who );
@@ -424,6 +428,7 @@ TEST_CASE( "creature_registration_filter_survives_moves_swaps_and_repeated_rebui
     JsonOut json( out );
     tracker.serialize( json );
     creature_tracker restored;
+    restored.bind_world( &g->runtime() );
     restored.deserialize( json_loader::from_string( out.str() ).get_array() );
     REQUIRE( restored.size() == members.size() );
     for( const auto &who : members ) {
@@ -443,9 +448,10 @@ TEST_CASE( "creature_registration_filter_collisions_preserve_authoritative_looku
            "[monster][reachability][registration]" )
 {
     creature_tracker tracker;
+    tracker.bind_world( &g->runtime() );
     std::vector<shared_ptr_fast<monster>> members;
     for( int i = 0; i < 80; ++i ) {
-        auto who = make_shared_fast<monster>( mon_zombie, tripoint_bub_ms::zero );
+        auto who = make_shared_fast<monster>( get_map(), mon_zombie, tripoint_bub_ms::zero );
         who->spawn( tripoint_abs_ms{ 10000 + i, 20000, 0 } );
         REQUIRE( tracker.add( who ) );
         members.push_back( who );
@@ -461,7 +467,7 @@ TEST_CASE( "creature_registration_filter_collisions_preserve_authoritative_looku
     }
     REQUIRE( hash( collision ) % 8192 == bucket );
     REQUIRE_FALSE( tracker.find( collision ) );
-    auto other = make_shared_fast<monster>( mon_zombie, tripoint_bub_ms::zero );
+    auto other = make_shared_fast<monster>( get_map(), mon_zombie, tripoint_bub_ms::zero );
     other->spawn( collision );
     REQUIRE( tracker.add( other ) );
     CHECK( tracker.find( collision ) == other );

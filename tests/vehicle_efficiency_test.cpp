@@ -9,26 +9,30 @@
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "coordinates.h"
-#include "enums.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
 #include "item.h"
-#include "itype.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/items/itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "point.h"
-#include "test_data.h"
+#include "domains/map/point.h"
+#include "domains/systems/test_data.h"
 #include "test_statistics.h"
-#include "type_id.h"
-#include "units.h"
-#include "value_ptr.h"
-#include "veh_type.h"
-#include "vehicle.h"
-#include "vpart_position.h"
-#include "vpart_range.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/systems/value_ptr.h"
+#include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vpart_position.h"
+#include "domains/vehicles/vpart_range.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
 
 using efficiency_stat = statistics<int>;
 
@@ -64,7 +68,7 @@ static void clear_game( const ter_id &terrain )
 
     Character &player_character = get_player_character();
     // Move player somewhere safe
-    REQUIRE_FALSE( player_character.in_vehicle );
+    REQUIRE_FALSE( player_character.body_state().in_vehicle );
     player_character.setpos( here, tripoint_bub_ms::zero );
     // Blind the player to avoid needless drawing-related overhead
     player_character.add_effect( effect_blind, 1_turns, true );
@@ -208,7 +212,7 @@ static int test_efficiency( const vproto_id &veh_id, int &expected_mass,
         vp.part().ammo_consume( vp.part().ammo_remaining( ), &here, vp.pos_bub( here ) );
     }
     for( const vpart_reference &vp : veh.get_avail_parts( "OPENABLE" ) ) {
-        veh.close( here, vp.part_index() );
+        ccb::domains::vehicles::interaction::close( veh,  here, vp.part_index() );
     }
 
     veh.refresh_insides();
@@ -217,7 +221,7 @@ static int test_efficiency( const vproto_id &veh_id, int &expected_mass,
         CHECK( to_gram( veh.total_mass( here ) ) == expected_mass );
     }
     expected_mass = to_gram( veh.total_mass( here ) );
-    veh.check_falling_or_floating();
+    ccb::domains::vehicles::kinematics::check_falling_or_floating( veh );
     REQUIRE( !veh.is_in_water() );
     const auto &starting_fuel = set_vehicle_fuel( veh, fuel_level );
     // This is ugly, but improves accuracy: compare the result of fuel approx function
@@ -230,7 +234,7 @@ static int test_efficiency( const vproto_id &veh_id, int &expected_mass,
     veh.engine_on = true;
 
     const int sign = in_reverse ? -1 : 1;
-    const int target_velocity = sign * std::min( 50 * 100, veh.safe_ground_velocity( here, false ) );
+    const int target_velocity = sign * std::min( 50 * 100, ccb::domains::vehicles::kinematics::safe_ground_velocity( veh,  here, false ) );
     veh.cruise_velocity = target_velocity;
     // If we aren't testing repeated cold starts, start the vehicle at cruising velocity.
     // Otherwise changing the amount of fuel in the tank perturbs the test results.
@@ -244,8 +248,8 @@ static int test_efficiency( const vproto_id &veh_id, int &expected_mass,
     CHECK( veh.safe_velocity( here ) > 0 );
     while( veh.engine_on && veh.safe_velocity( here ) > 0 && cycles_left > 0 ) {
         cycles_left--;
-        here.vehmove();
-        veh.idle( here, true );
+        ccb::domains::maps::vehmove( here );
+        ccb::domains::vehicles::kinematics::idle( veh,  here, true );
         // If the vehicle starts skidding, the effects become random and test is RUINED
         REQUIRE( !veh.skidding );
         for( const tripoint_abs_ms &pos : veh.get_points() ) {
@@ -255,7 +259,7 @@ static int test_efficiency( const vproto_id &veh_id, int &expected_mass,
         tiles_travelled += square_dist( starting_point, veh.pos_bub( here ) );
         // Bring it back to starting point to prevent it from leaving the map
         const tripoint_rel_ms displacement = starting_point - veh.pos_bub( here );
-        here.displace_vehicle( veh, displacement );
+        ccb::domains::maps::displace_vehicle( here,  veh, displacement );
         if( reset_velocity_turn < 0 ) {
             continue;
         }
