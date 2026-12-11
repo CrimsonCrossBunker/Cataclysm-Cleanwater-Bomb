@@ -1008,7 +1008,6 @@
     <ClInclude Include="..\src\lua\lundump.h" />
     <ClInclude Include="..\src\lua\lvm.h" />
     <ClInclude Include="..\src\lua\lzio.h" />
-    <ClInclude Include="..\src\prefix.h" />
     <ClInclude Include="..\src\protocol\command.h" />
     <ClInclude Include="..\src\protocol\command_json_detail.h" />
     <ClInclude Include="..\src\protocol\commands.h" />
@@ -1094,7 +1093,6 @@
     <ClInclude Include="..\src\sol\config.hpp" />
     <ClInclude Include="..\src\sol\forward.hpp" />
     <ClInclude Include="..\src\sol\sol.hpp" />
-    <ClInclude Include="..\src\version.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\src\core\cata_allocator_c.c">

@@ -98,9 +98,8 @@ def collect_msvc_inventory(root: Path) -> dict[str, list[str]]:
         )
         if p not in LIBAL_EXCLUDED_HDR
     ]
-    for root_hdr in ("src/item.h", "src/prefix.h", "src/version.h"):
-        if (root / root_hdr).is_file():
-            libal_hdr.append(root_hdr)
+    if (root / "src/item.h").is_file():
+        libal_hdr.append("src/item.h")
     libal_hdr = sorted(set(libal_hdr))
 
     libmz_cpp = [
