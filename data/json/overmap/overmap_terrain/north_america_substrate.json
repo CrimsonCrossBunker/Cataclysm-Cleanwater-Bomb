@@ -7,11 +7,7 @@
     "name": "black spruce bog",
     "sym": "F",
     "color": "cyan",
-    "mapgen": [
-      {
-        "builtin": "forest"
-      }
-    ]
+    "mapgen": [ { "builtin": "forest" } ]
   },
   {
     "type": "overmap_terrain",
@@ -21,11 +17,7 @@
     "name": "tamarack and sedge fen",
     "sym": "F",
     "color": "cyan",
-    "mapgen": [
-      {
-        "builtin": "forest"
-      }
-    ]
+    "mapgen": [ { "builtin": "forest" } ]
   },
   {
     "type": "overmap_terrain",
@@ -35,11 +27,7 @@
     "name": "Shield wooded swamp",
     "sym": "F",
     "color": "cyan",
-    "mapgen": [
-      {
-        "builtin": "forest"
-      }
-    ]
+    "mapgen": [ { "builtin": "forest" } ]
   },
   {
     "type": "overmap_terrain",
@@ -49,11 +37,7 @@
     "name": "Shield sedge marsh",
     "sym": "F",
     "color": "cyan",
-    "mapgen": [
-      {
-        "builtin": "forest"
-      }
-    ]
+    "mapgen": [ { "builtin": "forest" } ]
   },
   {
     "type": "overmap_terrain",
@@ -63,11 +47,7 @@
     "name": "Taiga Shield lichen woodland",
     "sym": "F",
     "color": "green",
-    "mapgen": [
-      {
-        "builtin": "forest"
-      }
-    ]
+    "mapgen": [ { "builtin": "forest" } ]
   },
   {
     "type": "overmap_terrain",
@@ -77,11 +57,7 @@
     "name": "Shield jack pine rock woodland",
     "sym": "F",
     "color": "green",
-    "mapgen": [
-      {
-        "builtin": "forest"
-      }
-    ]
+    "mapgen": [ { "builtin": "forest" } ]
   },
   {
     "type": "overmap_terrain",

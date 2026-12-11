@@ -342,8 +342,10 @@ const habitat *habitat_at( point_abs_omt pos, std::string_view region, bool wet 
             if( !substrate ) {
                 substrate = mapped_ground_at( center );
             }
-            if( ( !entry.deposits.empty() && entry.deposits.find( substrate->deposit ) == std::string::npos ) ||
-                ( !entry.wetlands.empty() && entry.wetlands.find( substrate->wetland ) == std::string::npos ) ||
+            if( ( !entry.deposits.empty() &&
+                  entry.deposits.find( substrate->deposit ) == std::string::npos ) ||
+                ( !entry.wetlands.empty() &&
+                  entry.wetlands.find( substrate->wetland ) == std::string::npos ) ||
                 ( entry.maximum_bedrock_depth_m >= 0 &&
                   ( substrate->bedrock_depth_m < 0 ||
                     substrate->bedrock_depth_m > entry.maximum_bedrock_depth_m ) ) ||

@@ -101,7 +101,8 @@ soil_atlas load_grid( const char *file )
             for( size_t i = 0; i < runs.size(); i += 2 ) {
                 const int count = runs.get_int( i );
                 const std::string cell = runs.get_string( i + 1 );
-                if( count <= 0 || cell.size() != 1 || count > width - static_cast<int>( decoded.size() ) ) {
+                if( count <= 0 || cell.size() != 1 ||
+                    count > width - static_cast<int>( decoded.size() ) ) {
                     runs.throw_error( "Invalid ground atlas run" );
                 }
                 decoded.append( count, cell.front() );

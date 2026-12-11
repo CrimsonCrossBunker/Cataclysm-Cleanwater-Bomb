@@ -2,7 +2,7 @@
 """Bake Canadian substrate/wetlands and North American agricultural cover.
 
 Inputs and pinned GIS dependencies are documented in
-data/raw/north_america_substrate.md. No network access is required by this tool.
+data/raw/north_america_substrate.md. This tool requires no network access.
 """
 
 import argparse
@@ -55,10 +55,11 @@ def build(source):
         encoding="utf-8"))["features"]
     # R = exposed rock, V = thin cover, T = till, L = lake/marine fines,
     # O = organic deposits, S = sand/gravel, X = other mapped land.
-    units = {"R": 1, "V": 1, "Tv": 2, "Cv": 2, "GMv": 2,
+    units = {"R": 1, "Tv": 2, "Cv": 2, "GMv": 2,
              "Tb": 3, "Th": 3, "Tm": 3,
              "GLo": 4, "GMo": 4, "Lo": 4, "Mo": 4,
-             "O": 5, "GFc": 6, "GFp": 6, "E": 6}
+             "O": 5, "GFc": 6, "GFp": 6, "E": 6,
+             "GLn": 6, "GMn": 6, "Ln": 6, "Mn": 6}
     shapes = [(f["geometry"], units.get(f["properties"]["label"], 7))
               for f in features if f["geometry"] and
               f["properties"]["label"] != "I"]
@@ -80,13 +81,16 @@ def build(source):
     # GALF fractions are 0..1; class 15 supplies an independent
     # observation, including perennial cropland absent from the arable map.
     fraction = np.where(cover == 15, np.maximum(fraction, 50), fraction)
-    fraction = np.where((cover > 0) & (cover <= 19) & (fraction < 0), 0, fraction)
+    fraction = np.where((cover > 0) & (cover <= 19) & (fraction < 0),
+                        0, fraction)
     # GSC R denotes >75% exposed rock; veneer units are thin/discontinuous.
     # Keep the finer depth model in observed crop and wetland pockets rather
-    # than extending the generalized outcrop polygon through agricultural islands.
+    # than extending generalized outcrops through agricultural islands.
     dry_uncultivated = (fraction < 0.1) & (wet == 0)
-    depth = np.where((geology == 1) & dry_uncultivated, np.minimum(depth, 1), depth)
-    depth = np.where((geology == 2) & dry_uncultivated, np.minimum(depth, 2), depth)
+    depth = np.where((geology == 1) & dry_uncultivated,
+                     np.minimum(depth, 1), depth)
+    depth = np.where((geology == 2) & dry_uncultivated,
+                     np.minimum(depth, 2), depth)
     # Round UP: a coarse depth cell must not prematurely erase deep deposits.
     bins = np.where(valid, np.searchsorted(DEPTHS, depth, side="left") + 1, 0)
     yield "north_america.bedrock", encode(bins, ".ABCDEFGHI")

@@ -30,18 +30,9 @@
         " ##  ##  ##  ##  ##  ## ",
         " ##  ##  ##  ##  ##  ## "
       ],
-      "terrain": {
-        "#": "t_dirtmound"
-      },
+      "terrain": { "#": "t_dirtmound" },
       "sealed_item": {
-        "#": {
-          "item": {
-            "item": "seed_corn"
-          },
-          "furniture": "f_plant_seedling",
-          "chance": 70,
-          "regional_crop": true
-        }
+        "#": { "item": { "item": "seed_corn" }, "furniture": "f_plant_seedling", "chance": 70, "regional_crop": true }
       }
     }
   }
