@@ -60,6 +60,8 @@ static const efftype_id effect_xe_hydrating_gout( "xe_hydrating_gout" );
 static const trait_id trait_HOMULLUS_EXPANDED_MUTATIONS( "HOMULLUS_EXPANDED_MUTATIONS" );
 static const trait_id trait_HOMULLUS_NO_DOLL_MUTATIONS( "HOMULLUS_NO_DOLL_MUTATIONS" );
 
+// Hidden ([.]): All tests in this file require --mods=xedra_evolved (and --mods=xedra_evolved,skyisland
+// for [skyisland] cases); those mods are not loaded in the default test world.
 TEST_CASE( "xedra_weakness_messages_follow_native_mutation_events",
            "[.][mods][xedra_evolved]" )
 {

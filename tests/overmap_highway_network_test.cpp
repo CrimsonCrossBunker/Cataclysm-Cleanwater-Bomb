@@ -348,6 +348,7 @@ TEST_CASE( "railroad_stations_join_the_network", "[.][overmap][railroads]" )
     }
 }
 
+// Hidden ([.]): Requires --mods=railroads; the Mod is not loaded in the default test world.
 TEST_CASE( "railroad_special_connection_skips_unreachable_track", "[.][overmap][railroads]" )
 {
     REQUIRE( overmap_connection_local_railroad.is_valid() );
@@ -564,6 +565,7 @@ TEST_CASE( "overmap_mod_source_can_be_hidden_at_every_elevation", "[overmap][mod
 namespace merged_overmap_noise_test
 {
 
+// Hidden ([.]): Manual debug overmap-noise exporters with zero assertions; write .pgm files to CWD.
 TEST_CASE( "om_noise_layer_forest_export", "[.]" )
 {
     const om_noise::om_noise_layer_forest f( point_abs_omt(), 1920237457 );

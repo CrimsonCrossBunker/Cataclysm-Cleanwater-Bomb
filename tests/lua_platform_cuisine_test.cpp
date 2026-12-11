@@ -663,10 +663,12 @@ ccb.content.add(ccb.content.Enchantment {
     if( g != nullptr ) {
         observer.bind_world( &g->runtime() );
     }
+    observer.normalize();
     npc target;
     if( g != nullptr ) {
         target.bind_world( &g->runtime() );
     }
+    target.normalize();
     map &here = get_map();
     observer.setpos( here, tripoint_bub_ms( 60, 60, 0 ), false );
     target.setpos( here, tripoint_bub_ms( 62, 60, 0 ), false );
