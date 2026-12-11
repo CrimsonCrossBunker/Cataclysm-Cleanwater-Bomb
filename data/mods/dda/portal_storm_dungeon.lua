@@ -19,8 +19,8 @@ ccb.runtime.handler("portal_dungeon_final_death", function(payload)
 end)
 ccb.runtime.on("avatar_death", "portal_dungeon_final_death")
 
-local function teleport(character, position)
-    return state.checked(services.relocation.teleport_character(character, position)).handle
+local function teleport(character, position, options)
+    return state.checked(services.relocation.teleport_character(character, position, options)).handle
 end
 
 local function snippet(character, category)
@@ -30,28 +30,48 @@ local function snippet(character, category)
     services.messages.add(text, "neutral")
 end
 
+local function has_return_location()
+    return state.checked(services.variables.get_global_tripoint("portal_dungeon_original_loc")).value ~= nil
+end
+
 ccb.runtime.handler("portal_dungeon_return_transport", function(character)
-    local result = state.checked(services.relocation.travel_to_dimension("default",
-        { npc_travel_radius = 0, npc_travel_filter = "none", item_travel_radius = -1 }))
+    local target = "default"
+    local options = { npc_travel_radius = 0, npc_travel_filter = "none", item_travel_radius = -1 }
+    local success_text = "The shifting halls warp and fold on themselves and turn inside out, revealing the shape of the world you know."
+    if services.gameplay.mods.is_loaded("skyisland") then
+        local away = state.checked(services.mutations.has_id_text(character, "awayfromhome"))
+        if away then
+            target = state.checked(services.variables.get_global_string("sky_island_target_region_settings")).value or ""
+            options = nil
+            success_text = "The shifting halls warp and fold on themselves and turn inside out, revealing the world below."
+        else
+            success_text = "The shifting halls warp and fold on themselves and turn inside out, revealing your island in the sky."
+        end
+    end
+    local result = state.checked(services.relocation.travel_to_dimension(target, options))
     state.message(character, result.accepted
-        and services.translate("The shifting halls warp and fold on themselves and turn inside out, revealing the shape of the world you know.")
+        and services.translate(success_text)
         or services.translate("You feel a prickle at the edge of your senses."))
 end)
 
 function M.return_to_world(character)
-    if state.checked(services.monsters.count_nearby(state.position(character), nil,
-        { radius = 8, attitude = "hostile" })) ~= 0 then
+    if environment.dimension() ~= "portal_storm_dungeon_dimension"
+        or not has_return_location()
+        or state.checked(services.monsters.count_nearby(state.position(character), nil,
+            { radius = 8, attitude = "hostile" })) ~= 0 then
         state.message(character, services.translate("You feel a prickle at the edge of your senses."), "bad")
         return
     end
     state.add_effect(character, "blind", 0)
     state.add_effect(character, "effect_temporary_levitation", 0)
-    character = teleport(character, state.point("portal_dungeon_original_loc"))
     ccb.runtime.call_character("portal_dungeon_return_transport", character)
-    environment.clear_saved_dimension("portal_storm_dungeon_dimension")
-    state.checked(services.inventory.remove_type(character, id("item", "item_portal_storm_dimension_returner")))
-    state.set("portal_dungeon_level", 0)
-    state.checked(services.world.reschedule_events("portal_dungeon", services.time.duration(0, "turn")))
+    if environment.dimension() ~= "portal_storm_dungeon_dimension" then
+        character = teleport(character, state.point("portal_dungeon_original_loc"), { force_safe = true })
+        environment.clear_saved_dimension("portal_storm_dungeon_dimension")
+        state.checked(services.inventory.remove_type(character, id("item", "item_portal_storm_dimension_returner")))
+        state.set("portal_dungeon_level", 0)
+        state.checked(services.world.reschedule_events("portal_dungeon", services.time.duration(0, "turn")))
+    end
 end
 
 ccb.runtime.handler("portal_dungeon_return_item", function(payload)

@@ -122,7 +122,7 @@ void calc_driving_offset( ccb::sim::WorldRuntime &wr, vehicle *veh )
     // The maximal offset will leave at least this many tiles
     // between the PC and the edge of the main window.
     static const int border_range = 2;
-    const ccb::sim::prompts::ScreenDims2D td = ccb::sim::prompts::gameplay_terrain_window_dims();
+    const auto td = ccb::sim::prompts::gameplay_terrain_window_dims();
     const point terrain_dims( td.width, td.height );
     point_rel_ms max_offset( ( terrain_dims.x + 1 ) / 2 - border_range - 1,
                              ( terrain_dims.y + 1 ) / 2 - border_range - 1 );

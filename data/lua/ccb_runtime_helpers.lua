@@ -17,6 +17,7 @@ function M.attach(H, E)
         ["EOC_CONDITION_XE_YOU_ARE_FAIR_FOLK"] = true,
         ["EOC_DEFENSE_MODE_BANDIT_ATTACK"] = true,
         ["EOC_DEFENSE_MODE_RANDOM_NPC_ROBBER"] = true,
+        ["EOC_FACTION_SUCCESSION_CHANGE_REINIT"] = true,
         ["EOC_FEAR_PARALYZE"] = true,
         ["EOC_GIVE_NIGHTMARES"] = true,
         ["EOC_NETHER_ATTENTION_NIGHTMARES"] = true,
@@ -1279,11 +1280,11 @@ function M.attach(H, E)
         local vars = sub.vars
         if H.CROSS_MOD_EOCS and H.CROSS_MOD_EOCS[eid]
            and type(ccb.runtime.call_eoc) == "function"
-           and not has_proxy_hooks(ctx)
-           and (u == nil or H.creature_snap(u) ~= nil)
-           and (npc == nil or H.creature_snap(npc) ~= nil) then
+           and not has_proxy_hooks(ctx) then
+            local u_c = (u and H.creature_snap(u)) and u or nil
+            local npc_c = (npc and H.creature_snap(npc)) and npc or nil
             local flat_vars = serialize_eoc_vars(vars)
-            local ok = pcall(ccb.runtime.call_eoc, "eoc:" .. tostring(eid), { u = u, npc = npc, vars = flat_vars })
+            local ok = pcall(ccb.runtime.call_eoc, "eoc:" .. tostring(eid), { u = u_c, npc = npc_c, vars = flat_vars })
             if ok then
                 if vars_ovr == nil and ctx and ctx.vars then
                     for k, v in pairs(flat_vars) do ctx.vars[k] = v end

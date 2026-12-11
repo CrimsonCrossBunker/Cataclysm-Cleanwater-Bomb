@@ -9,6 +9,11 @@ ccb.runtime.handler("test_heavy_debug_backpack_use", function(context)
     return 0
 end)
 
+-- Override dda's game_avatar_new succession mission init in test_data worlds (mirrors TEST_DATA/missions.json on master).
+ccb.runtime.handler("eoc:EOC_FACTION_SUCCESSION_CHANGE_REINIT", function()
+    return true
+end)
+
 do
     local backpack = content.Item {
         id = "test_heavy_debug_backpack",
