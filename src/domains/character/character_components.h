@@ -57,7 +57,7 @@ class faction;
 class inventory;
 class known_magic;
 class mission;
-class pathfinding_settings;
+struct pathfinding_settings;
 enum class creature_size : int;
 class player_morale;
 class profession;

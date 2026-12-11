@@ -89,7 +89,7 @@ struct dynamic_tile_context;
 struct sprite_draw_command;
 struct sprite_geometry_input;
 struct vehicle_part_sprite;
-class explosion_light;
+struct explosion_light;
 
 namespace catacurses
 {
@@ -1088,7 +1088,7 @@ class cata_tiles
         // int, angle, bool represents part_mod, veh_dir, and highlight respectively
         // point represents the mount direction
         std::map<tripoint_bub_ms, std::tuple<vpart_id, int, units::angle, bool, point_rel_ms>>
-        vpart_override;
+                vpart_override;
         // int represents spawn count
         std::map<tripoint_bub_ms, std::tuple<mtype_id, int, bool, Creature::Attitude>> monster_override;
 

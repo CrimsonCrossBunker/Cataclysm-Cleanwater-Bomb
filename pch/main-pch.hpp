@@ -3,11 +3,11 @@
 // when compiling with _GLIBCXX_DEBUG
 // see https://gcc.gnu.org/bugzilla/show_bug.cgi?id=85828
 #if defined(_GLIBCXX_DEBUG) && defined(__GNUC__) && (__GNUC__ < 11)
-#include <debug/macros.h>
-#undef __glibcxx_check_self_move_assign
-#define __glibcxx_check_self_move_assign(x)
-#ifdef __glibcxx_check_self_move_assign // suppress unused macro warning
-#endif
+    #include <debug/macros.h>
+    #undef __glibcxx_check_self_move_assign
+    #define __glibcxx_check_self_move_assign(x)
+    #ifdef __glibcxx_check_self_move_assign // suppress unused macro warning
+    #endif
 #endif
 
 // Common to all build targets
@@ -87,9 +87,5 @@
 #include <fmt/printf.h>
 
 #if defined(_MSC_VER)
-#   include "domains/systems/platform_win.h"
-#endif
-
-#if defined(TILES)
-#   include "legacy_frontends/sdl/sdl_wrappers.h"
+    #include "domains/systems/platform_win.h"
 #endif

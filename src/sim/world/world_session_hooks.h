@@ -18,7 +18,7 @@
 class Character;
 class JsonObject;
 class aim_activity_actor;
-class bionic;
+struct bionic;
 class item;
 class item_location;
 class map;
@@ -27,7 +27,7 @@ class npc;
 class player_activity;
 class scent_map;
 class talker;
-class vehicle_part;
+struct vehicle_part;
 
 struct arc_furnace_dummy;
 struct bionic_activation_choices;

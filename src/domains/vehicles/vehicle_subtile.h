@@ -18,7 +18,7 @@ class vehicle;
 class vpart_info;
 struct vehicle_part;
 struct vehicle_part_sprite;
-struct vpart_display;
+class vpart_display;
 
 namespace ccb::domains::vehicles::subtile
 {
@@ -74,7 +74,7 @@ bool has_subtile_side_cover( const vehicle &self, const vehicle_part &vp,
 bool is_subtile_structure_connected( const vehicle &self, const vehicle_part &to,
                                      const vehicle_part &from, const vehicle_part &excluded );
 std::vector<std::vector<int>> find_subtile_split_components( const vehicle &self,
-        const std::set<int> &exclude );
+                           const std::set<int> &exclude );
 
 } // namespace ccb::domains::vehicles::subtile
 

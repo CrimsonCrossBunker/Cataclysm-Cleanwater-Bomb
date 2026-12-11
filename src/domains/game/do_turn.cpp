@@ -76,6 +76,7 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/systems/input_enums.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
 
 class Creature;
@@ -332,8 +333,8 @@ void process_npc_sounds( ccb::sim::WorldRuntime &wr, Character &host )
         const tripoint_abs_sm actor_sm = actor.pos_abs_sm();
         map *const terrain = regional
                              ? hooks->loaded_map_at_sm(
-                                   wr, primary,
-                                   protocol::world_coord{ actor_sm.x(), actor_sm.y(), actor_sm.z() } )
+                                 wr, primary,
+                                 protocol::world_coord{ actor_sm.x(), actor_sm.y(), actor_sm.z() } )
                              : &primary;
         if( !terrain ) {
             continue;

@@ -1,15 +1,21 @@
 #include "domains/items/item_category.h"
 
-#include "domains/systems/translation.h"
-#include "domains/systems/type_id.h"
 #include <algorithm>
+#include <map>
+#include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
-#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/flat_set.h"
 #include "domains/systems/generic_factory.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/type_id.h"
 #include "item.h"
 #include "sim/scripting/domain_content_registries.h"
+
+class JsonObject;
 
 namespace
 {

@@ -26,5 +26,8 @@
     { symbol: ["uint8_t", "private", "<cstdint>", "public"] },
     { symbol: ["uint32_t", "private", "<cstdint>", "public"] },
     { symbol: ["uint64_t", "private", "<cstdint>", "public"] },
+    { symbol: ["abs", "private", "<cstdlib>", "public"] },
+    { symbol: ["std::abs", "private", "<cstdlib>", "public"] },
+    { symbol: ["std::abs", "private", "<cmath>", "public"] },
     { symbol: ["std::tuple", "private", "<tuple>", "public"] },
 ]

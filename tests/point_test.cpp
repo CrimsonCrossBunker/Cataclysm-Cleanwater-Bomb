@@ -1,7 +1,9 @@
+#include <algorithm>
 #include <clocale>
 #include <functional>
-#include <locale>
+#include <iterator>
 #include <limits>
+#include <locale>
 #include <stdexcept>
 #include <string>
 #include <vector>

@@ -247,6 +247,9 @@ ifeq ($(TESTS), 1)
   endif
 endif
 
+ifeq ($(UNIVERSAL_BINARY), 1)
+  override PCH = 0
+endif
 ifndef PCH
   PCH = 1
 endif
@@ -1262,8 +1265,10 @@ $(CCB_HEADLESS_TARGET): $(CCB_HEADLESS_OBJS) $(LUA_PLATFORM_LINK_MODE_STAMP)
 	+$(LD) $(W32FLAGS) -o $@ $(CCB_HEADLESS_OBJS) $(CCB_HEADLESS_LDFLAGS)
 -include $(CCB_HEADLESS_MAIN_OBJ:.o=.d)
 
+ifneq ($(PCH_P),)
 $(PCH_P): $(PCH_H)
 	-$(COMPILE.cc) $(OUTPUT_OPTION) -MMD -MP -Wno-error $<
+endif
 
 $(BUILD_PREFIX)$(TARGET_NAME).a: $(OBJS) $(LUA_PLATFORM_LINK_MODE_STAMP)
 	$(RM) $@

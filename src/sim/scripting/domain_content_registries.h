@@ -97,7 +97,7 @@ std::vector<std::pair<std::string, std::string>> oter_migration_snapshot();
 
 } // namespace ccb::domains::registries
 
-#include "sim/scripting/domain_content_registries_a.h"
-#include "sim/scripting/domain_content_registries_b.h"
+#include "sim/scripting/domain_content_registries_a.h" // IWYU pragma: export
+#include "sim/scripting/domain_content_registries_b.h" // IWYU pragma: export
 
 #endif // CATA_SRC_SIM_SCRIPTING_DOMAIN_CONTENT_REGISTRIES_H

@@ -31,7 +31,7 @@ class item_components;
 class item_location;
 class npc;
 class recipe;
-class requirement_data;
+struct requirement_data;
 class temp_crafting_inventory;
 class translation;
 
@@ -188,8 +188,8 @@ pf::simple_path<tripoint_abs_omt> om_companion_path(
     const tripoint_abs_omt &start, int range_start = 90, bool bounce = true,
     const ccb::sim::WorldRuntime *world = nullptr );
 std::vector<std::pair<std::string, tripoint_abs_omt>> om_building_region(
-    const ccb::sim::WorldRuntime *world, const tripoint_abs_omt &omt_pos, int range = 1,
-    bool purge = true );
+            const ccb::sim::WorldRuntime *world, const tripoint_abs_omt &omt_pos, int range = 1,
+            bool purge = true );
 time_duration companion_travel_time_calc(
     const pf::simple_path<tripoint_abs_omt> &journey, int trips = 1 );
 int om_carry_weight_to_trips( const units::mass &total_mass,

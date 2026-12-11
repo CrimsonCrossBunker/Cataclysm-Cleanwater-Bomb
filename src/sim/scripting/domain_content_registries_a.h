@@ -2,6 +2,8 @@
 #ifndef CATA_SRC_SIM_SCRIPTING_DOMAIN_CONTENT_REGISTRIES_A_H
 #define CATA_SRC_SIM_SCRIPTING_DOMAIN_CONTENT_REGISTRIES_A_H
 
+// IWYU pragma: private, include "sim/scripting/domain_content_registries.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -45,7 +47,7 @@ class json_flag;
 class ma_technique;
 class magic_type;
 class map_extra;
-class map_extra_collection;
+struct map_extra_collection;
 class martialart;
 class material_type;
 class monfaction;
@@ -308,7 +310,8 @@ generic_factory<enchantment> &enchantment_registry();
 generic_factory<event_statistic> &event_statistic_registry();
 generic_factory<event_transformation> &event_transformation_registry();
 event_statistic make_event_statistic( const EventStatisticNativeDefinition &definition );
-event_transformation make_event_transformation( const EventTransformationNativeDefinition &definition );
+event_transformation make_event_transformation( const EventTransformationNativeDefinition
+        &definition );
 std::shared_ptr<EventTransformationSnapshot> snapshot_event_transformation( const std::string &id );
 void register_event_transformation( const EventTransformationNativeDefinition &definition,
                                     const std::string &owner );

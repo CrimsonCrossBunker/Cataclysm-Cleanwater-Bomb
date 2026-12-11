@@ -11,7 +11,7 @@ class Character;
 class Creature;
 class map;
 class vehicle;
-class vehicle_part;
+struct vehicle_part;
 struct repair_tool_source;
 
 namespace repair_activity_detail

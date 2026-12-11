@@ -10,7 +10,7 @@
 #include "domains/items/item_components.h"
 
 class basecamp;
-class mapgen_arguments;
+struct mapgen_arguments;
 class recipe;
 
 class basecamp_action_components

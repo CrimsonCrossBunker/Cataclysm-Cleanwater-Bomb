@@ -2,6 +2,8 @@
 #ifndef CATA_SRC_SIM_SCRIPTING_DOMAIN_CONTENT_REGISTRIES_B_H
 #define CATA_SRC_SIM_SCRIPTING_DOMAIN_CONTENT_REGISTRIES_B_H
 
+// IWYU pragma: private, include "sim/scripting/domain_content_registries.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -33,7 +35,7 @@ class overmap_special;
 class pp_generator;
 class profession;
 class proficiency;
-class proficiency_category;
+struct proficiency_category;
 class scenario;
 class scent_type;
 class score;
@@ -73,7 +75,7 @@ struct region_settings_ravine;
 struct region_settings_river;
 struct region_settings_terrain_furniture;
 struct region_terrain_furniture;
-struct relic_procgen_data;
+class relic_procgen_data;
 struct scen_blacklist;
 struct shopkeeper_blacklist;
 struct shopkeeper_cons_rates;
@@ -299,7 +301,7 @@ void rotatable_symbol_registry_restore(
     const std::vector<RotatableSymbolNativeEntry> &snapshot );
 
 void insert_platform_scenario_blacklist( const PlatformBlacklistData &value,
-                                         const std::string &source, bool replace );
+        const std::string &source, bool replace );
 std::size_t platform_scenario_blacklist_count();
 void truncate_platform_scenario_blacklist( std::size_t count );
 scen_blacklist scenario_blacklist_snapshot();

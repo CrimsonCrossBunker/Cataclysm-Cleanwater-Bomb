@@ -15,7 +15,7 @@ class Character;
 class field_entry;
 class map;
 class monster;
-class scent_block;
+struct scent_block;
 struct field_type;
 
 struct field_proc_data {
@@ -29,15 +29,21 @@ struct field_proc_data {
 
 void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_proc_data &pd );
 void field_processor_spread_gas( const tripoint_bub_ms &p, field_entry &cur, field_proc_data &pd );
-void field_processor_wandering_field( const tripoint_bub_ms &p, field_entry &cur, field_proc_data &pd );
-void field_processor_fd_fire_vent( const tripoint_bub_ms &p, field_entry &cur, field_proc_data &pd );
-void field_processor_fd_flame_burst( const tripoint_bub_ms &p, field_entry &cur, field_proc_data &pd );
-void field_processor_monster_spawn( const tripoint_bub_ms &p, field_entry &cur, field_proc_data &pd );
-void field_processor_fd_incendiary( const tripoint_bub_ms &p, field_entry &cur, field_proc_data &pd );
+void field_processor_wandering_field( const tripoint_bub_ms &p, field_entry &cur,
+                                      field_proc_data &pd );
+void field_processor_fd_fire_vent( const tripoint_bub_ms &p, field_entry &cur,
+                                   field_proc_data &pd );
+void field_processor_fd_flame_burst( const tripoint_bub_ms &p, field_entry &cur,
+                                     field_proc_data &pd );
+void field_processor_monster_spawn( const tripoint_bub_ms &p, field_entry &cur,
+                                    field_proc_data &pd );
+void field_processor_fd_incendiary( const tripoint_bub_ms &p, field_entry &cur,
+                                    field_proc_data &pd );
 
 namespace map_field_processing
 {
-void field_processor_fd_electricity_impl( const tripoint_bub_ms &p, field_entry &cur, field_proc_data &pd );
+void field_processor_fd_electricity_impl( const tripoint_bub_ms &p, field_entry &cur,
+        field_proc_data &pd );
 
 struct char_field_contact_ctx {
     map &here;
