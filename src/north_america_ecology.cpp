@@ -323,13 +323,37 @@ double habitat_horizontal_weight( const habitat &entry, regional_climate::coordi
     return weight;
 }
 
+bool has_mapped_ground( const habitat &entry )
+{
+    return !entry.deposits.empty() || !entry.wetlands.empty() ||
+           entry.maximum_bedrock_depth_m >= 0;
+}
+
+double mapped_habitat_weight( const habitat &entry,
+                             const std::array<ground_sample, 4> &samples )
+{
+    double weight = 0;
+    for( const ground_sample &sample : samples ) {
+        const ground_profile &ground = sample.ground;
+        if( ( entry.deposits.empty() || entry.deposits.find( ground.deposit ) != std::string::npos ) &&
+            ( entry.wetlands.empty() || entry.wetlands.find( ground.wetland ) != std::string::npos ) &&
+            ( entry.maximum_bedrock_depth_m < 0 ||
+              ( ground.bedrock_depth_m >= 0 &&
+                ground.bedrock_depth_m <= entry.maximum_bedrock_depth_m ) ) ) {
+            weight += sample.weight;
+        }
+    }
+    return weight;
+}
+
 const habitat *habitat_at( point_abs_omt pos, std::string_view region, bool wet )
 {
     const point_abs_ms center = project_to<coords::ms>( pos ) + point( SEEX, SEEY );
     const regional_climate::coordinates geo = location( center );
     std::optional<double> height;
-    std::optional<ground_profile> substrate;
+    std::optional<std::array<ground_sample, 4>> substrate;
     double treeline_height = 0;
+    double roll = habitat_roll( pos );
     for( const habitat &entry : get_habitats().habitats ) {
         if( ( entry.wet_only && !wet ) ||
             ( wet && entry.base.str() != "forest_water" && entry.deposits.empty() ) ||
@@ -337,19 +361,13 @@ const habitat *habitat_at( point_abs_omt pos, std::string_view region, bool wet 
             !matches_region( entry.regions, region ) ) {
             continue;
         }
-        if( !entry.deposits.empty() || !entry.wetlands.empty() ||
-            entry.maximum_bedrock_depth_m >= 0 ) {
+        double ground_weight = 1;
+        if( has_mapped_ground( entry ) ) {
             if( !substrate ) {
-                substrate = mapped_ground_at( center );
+                substrate = mapped_ground_samples_at( center );
             }
-            if( ( !entry.deposits.empty() &&
-                  entry.deposits.find( substrate->deposit ) == std::string::npos ) ||
-                ( !entry.wetlands.empty() &&
-                  entry.wetlands.find( substrate->wetland ) == std::string::npos ) ||
-                ( entry.maximum_bedrock_depth_m >= 0 &&
-                  ( substrate->bedrock_depth_m < 0 ||
-                    substrate->bedrock_depth_m > entry.maximum_bedrock_depth_m ) ) ||
-                cropland_coverage_at( center ) > 0 ) {
+            ground_weight = mapped_habitat_weight( entry, *substrate );
+            if( ground_weight <= 0 || cropland_coverage_at( center ) > 0 ) {
                 continue;
             }
         }
@@ -361,12 +379,12 @@ const habitat *habitat_at( point_abs_omt pos, std::string_view region, bool wet 
         const double margin = std::min( { *height - entry.minimum_m, entry.maximum_m - *height,
                                           above_treeline - entry.treeline_minimum_m,
                                           entry.treeline_maximum_m - above_treeline } );
-        const double weight = std::clamp( margin / entry.transition_m, 0.0, 1.0 ) *
+        const double weight = ground_weight * std::clamp( margin / entry.transition_m, 0.0, 1.0 ) *
                               habitat_horizontal_weight( entry, geo );
-        if( habitat_roll( pos ) >= weight ) {
-            continue;
+        if( roll < weight ) {
+            return &entry;
         }
-        return &entry;
+        roll -= weight;
     }
     return nullptr;
 }
@@ -402,11 +420,16 @@ void draw_habitat_cover( mapgendata &dat, const habitat &entry, habitat_surface 
         }
     }
     const point_abs_ms origin = project_to<coords::ms>( dat.pos().xy() );
+    const double blend = has_mapped_ground( entry ) ? mapped_habitat_weight( entry,
+                         mapped_ground_samples_at( origin + point( SEEX, SEEY ) ) ) : 1;
     for( int y = 0; y < 2 * SEEY; ++y ) {
         for( int x = 0; x < 2 * SEEX; ++x ) {
             const point_bub_ms pos( x, y );
             const ter_id original_id = dat.m.ter( pos );
             const ter_t &original = *original_id;
+            if( blend < 1 && !x_in_y( blend, 1.0 ) ) {
+                continue;
+            }
             if( surface != habitat_surface::wilderness ) {
                 const ter_id soil = canonical_soil( original_id );
                 if( soil != ter_t_dirt && soil != ter_t_grass && soil != ter_t_grass_tall &&
@@ -986,10 +1009,23 @@ oter_id wilderness_terrain( point_abs_omt pos, const oter_id &original )
     }
     if( type != "forest_water" ) {
         const int crops = cropland_coverage_at( project_to<coords::ms>( pos ) + point( SEEX, SEEY ) );
-        const point patch = divide_xy_round_to_minus_infinity( pos.raw(), 8 );
-        if( crops >= 12 && habitat_roll( point_abs_omt( patch ), 0x63726f70 ) < crops / 100.0 ) {
-            static const oter_str_id cropland( "na_cropland" );
-            return cropland.id();
+        const point parcel( divide_round_to_minus_infinity( pos.x(), 3 ),
+                            divide_round_to_minus_infinity( pos.y(), 4 ) );
+        const point offset = pos.raw() - point( parcel.x * 3, parcel.y * 4 );
+        if( crops >= 12 && habitat_roll( point_abs_omt( parcel ), 0x63726f70 ) < crops / 100.0 ) {
+            // Use the same field tile arrangement as Farm Mutable.
+            static const std::array<std::array<oter_str_id, 3>, 4> fields = {{
+                    { oter_str_id( "farmland_turn_north" ), oter_str_id( "farmland_straight_east" ),
+                        oter_str_id( "farmland_turn_east" ) },
+                    { oter_str_id( "farmland_straight_north" ), oter_str_id( "farmland_U_north" ),
+                        oter_str_id( "farmland_straight_north" ) },
+                    { oter_str_id( "farmland_straight_north" ), oter_str_id( "farmland_U_south" ),
+                        oter_str_id( "farmland_straight_north" ) },
+                    { oter_str_id( "farmland_turn_west" ), oter_str_id( "farmland_straight_east" ),
+                        oter_str_id( "farmland_turn_south" ) }
+                }};
+            const oter_str_id &field = fields[offset.y][offset.x];
+            return field.is_valid() ? field.id() : original;
         }
     }
     const ecology_profile *profile = profile_at( pos );
@@ -1023,13 +1059,12 @@ void place_native_vegetation( mapgendata &dat )
         return;
     }
     if( const habitat *local = habitat_by_terrain( dat.terrain_type() ) ) {
+        mapgendata base( dat, local->base.id() );
+        place_native_vegetation( base );
         draw_habitat_cover( dat, *local, habitat_surface::wilderness );
         return;
     }
     const std::string &terrain = dat.terrain_type()->get_type_id().str();
-    if( terrain == "na_cropland" ) {
-        return;
-    }
     const bool field = terrain == "field";
     const bool forest = terrain == "forest" || terrain == "forest_thick" ||
                         terrain == "forest_water";

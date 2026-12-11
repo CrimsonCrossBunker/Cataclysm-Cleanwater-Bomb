@@ -108,6 +108,7 @@ static const oter_str_id oter_subway_isolated( "subway_isolated" );
 static const oter_str_id oter_underground_sub_station( "underground_sub_station" );
 
 static const oter_type_str_id oter_type_atlas_raised_bridge_deck( "atlas_raised_bridge_deck" );
+static const oter_type_str_id oter_type_atlas_road_bridge( "atlas_road_bridge" );
 static const oter_type_str_id oter_type_bridge( "bridge" );
 static const oter_type_str_id oter_type_bridge_road( "bridge_road" );
 static const oter_type_str_id oter_type_bridgehead_ground( "bridgehead_ground" );
@@ -2646,21 +2647,27 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                     ( links & ~tile.mapped_wide_connections ) == 0 ) {
                     continue;
                 }
-                const bool ns = links == om_lines::set_segment(
-                                    om_lines::set_segment( 0, om_direction::type::north ), om_direction::type::south );
-                const bool ew = links == om_lines::set_segment(
-                                    om_lines::set_segment( 0, om_direction::type::east ), om_direction::type::west );
-                const om_direction::type axis = om_lines::has_segment( links, om_direction::type::north ) ||
-                                                om_lines::has_segment( links, om_direction::type::south ) ?
-                                                om_direction::type::north : om_direction::type::east;
-                const oter_id support = oter_type_bridge->get_rotated( axis );
-                ter_set( p, support );
-                for( tripoint_om_omt below = p + tripoint::below;
-                     inbounds( below ) && ter( below )->is_water(); below += tripoint::below ) {
-                    ter_set( below, support );
+                if( tile.mapped_narrow_connections != 0 && tile.mapped_wide_connections == 0 &&
+                    !has_grade_separation( p ) && !covered_by_wide_span( p ) ) {
+                    ter_set( p, oter_type_atlas_road_bridge->get_linear( links ) );
+                } else {
+                    const bool ns = links == om_lines::set_segment( om_lines::set_segment( 0,
+                                        om_direction::type::north ), om_direction::type::south );
+                    const bool ew = links == om_lines::set_segment( om_lines::set_segment( 0,
+                                        om_direction::type::east ), om_direction::type::west );
+                    const om_direction::type axis = om_lines::has_segment( links,
+                                                    om_direction::type::north ) ||
+                                                    om_lines::has_segment( links, om_direction::type::south ) ?
+                                                    om_direction::type::north : om_direction::type::east;
+                    const oter_id support = oter_type_bridge->get_rotated( axis );
+                    ter_set( p, support );
+                    for( tripoint_om_omt below = p + tripoint::below;
+                         inbounds( below ) && ter( below )->is_water(); below += tripoint::below ) {
+                        ter_set( below, support );
+                    }
+                    ter_set( p + tripoint::above, ns || ew ? oter_type_bridge_road->get_rotated( axis ) :
+                             oter_type_atlas_raised_bridge_deck->get_linear( links ) );
                 }
-                ter_set( p + tripoint::above, ns || ew ? oter_type_bridge_road->get_rotated( axis ) :
-                         oter_type_atlas_raised_bridge_deck->get_linear( links ) );
             } else if( links || can_build_street( p ) || viaduct_underpass( p ) ) {
                 std::optional<om_direction::type> bridge_direction;
                 for( const auto direction : om_direction::all ) {
@@ -2675,6 +2682,10 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                                                         network[water_nbr.y() * OMAPX + water_nbr.x()].mapped_connections,
                                                         om_direction::opposite( direction ) ) ) );
                         if( has_bridge ) {
+                            // Narrow mapped crossings keep every arm, including bends on the bank.
+                            if( !wide_link && !span_nbr && tile.mapped_narrow_connections != 0 ) {
+                                continue;
+                            }
                             bridge_direction = direction;
                             break;
                         }

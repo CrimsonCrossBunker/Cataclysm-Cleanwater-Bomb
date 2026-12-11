@@ -60,12 +60,13 @@
     "mapgen": [ { "builtin": "forest" } ]
   },
   {
-    "type": "overmap_terrain",
-    "id": "na_cropland",
-    "copy-from": "generic_rural_field",
-    "looks_like": "farm_5",
-    "name": "cropland",
-    "travel_cost_type": "crop_field",
-    "land_use_code": "cropland"
+    "type": "oter_id_migration",
+    "oter_ids": {
+      "na_cropland": "farmland_straight_north",
+      "na_cropland_north": "farmland_straight_north",
+      "na_cropland_east": "farmland_straight_east",
+      "na_cropland_south": "farmland_straight_south",
+      "na_cropland_west": "farmland_straight_west"
+    }
   }
 ]

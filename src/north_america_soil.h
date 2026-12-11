@@ -2,6 +2,8 @@
 #ifndef CATA_SRC_NORTH_AMERICA_SOIL_H
 #define CATA_SRC_NORTH_AMERICA_SOIL_H
 
+#include <array>
+
 #include "coordinates.h"
 #include "type_id.h"
 
@@ -19,6 +21,12 @@ struct ground_profile {
 };
 
 ground_profile mapped_ground_at( point_abs_ms position );
+struct ground_sample {
+    ground_profile ground;
+    double weight = 0;
+};
+
+std::array<ground_sample, 4> mapped_ground_samples_at( point_abs_ms position );
 // -1 means outside the agricultural atlas, zero is an observed non-crop cell.
 int cropland_coverage_at( point_abs_ms position );
 void place_native_soil( mapgendata &dat );

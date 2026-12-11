@@ -28,6 +28,11 @@ classes select different vegetation and wetness. Thin rocky cells select jack
 pine rock woodland or northern lichen woodland. Existing tree/shrub species and
 `looks_like` fallbacks supply their sprites. These are simplified habitat
 palettes, not measurements of individual trees or exact canopy percentages.
+Habitat eligibility blends the four surrounding geographic cell centres with
+the same smooth interpolation used by the ecological atlas. A weighted choice
+mixes adjacent habitat classes instead of cutting at raster cell edges. Local
+vegetation starts from the regional native palette and gradually mixes in the
+mapped habitat cover at its margins.
 
 The existing NSIDC extent atlas now affects solid earth as well as solid rock,
 throughout generated underground levels. Continuous permafrost is always
@@ -50,14 +55,23 @@ species-specific orchard or cadastral parcel boundaries in these layers.
 available. Cold, rocky non-crop areas therefore do not receive random crop
 farms or orchards; observed northern agricultural pockets remain eligible.
 Additional crop fields fill only unclaimed natural terrain **after** special
-and town placement, in deterministic 192-metre patches scaled to the regional
-crop fraction. No farm occurrence quota or building selection weight is raised.
+and town placement, in deterministic parcels scaled to the regional crop
+fraction. The fields reuse Farm Mutable's three-by-four arrangement of existing
+straight, turning and U-shaped farmland tiles and their existing mapgen/palettes.
+No separate crop-row template is added. The withdrawn `na_cropland` IDs migrate
+to existing farmland. No farm occurrence quota or building selection weight is raised.
 Mapped cropland excludes the new rocky/wetland habitat overrides. Regional crop
 selection uses the existing `regional_crop` mapgen contract.
 
 Mapped road arms are retained during procedural street-stub cleanup. The atlas
 reserves mapped corridors against incompatible fixed and mutable special
 footprints and blob spill. Explicit road connection locations remain eligible.
+Ordinary mapped crossings retain their full linear connection masks and use
+the existing ground-level road-bridge generator, including bends on either
+bank. They do not replace a bend with a straight bridgehead. Water-level and
+bank grades provide the physical deck height; planned wide highway spans and
+grade-separated crossings keep their raised decks. Shore trimming may remove
+procedural street stubs but must not erase mapped narrow-road pavement.
 
 ## Sources and licences
 

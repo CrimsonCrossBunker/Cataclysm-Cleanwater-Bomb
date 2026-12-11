@@ -56,14 +56,48 @@ struct soil_atlas {
     std::vector<ter_str_id> types;
     std::vector<std::string> rows;
 
+    char cell( int x, int y ) const {
+        return y >= 0 && y < static_cast<int>( rows.size() ) &&
+               x >= 0 && x < static_cast<int>( rows[y].size() ) ? rows[y][x] : '.';
+    }
+
     char sample( regional_climate::coordinates location ) const {
         if( rows.empty() || step <= 0 ) {
             return '.';
         }
         const int y = static_cast<int>( std::floor( ( north - location.latitude ) / step ) );
         const int x = static_cast<int>( std::floor( ( location.longitude - west ) / step ) );
-        return y >= 0 && y < static_cast<int>( rows.size() ) &&
-               x >= 0 && x < static_cast<int>( rows[y].size() ) ? rows[y][x] : '.';
+        return cell( x, y );
+    }
+
+    struct sample_point {
+        regional_climate::coordinates location;
+        double weight;
+    };
+
+    std::array<sample_point, 4> samples_at( regional_climate::coordinates geo ) const {
+        std::array<sample_point, 4> result{};
+        if( rows.empty() || step <= 0 ) {
+            return result;
+        }
+        const double gx = ( geo.longitude - west ) / step - 0.5;
+        const double gy = ( north - geo.latitude ) / step - 0.5;
+        const int x0 = static_cast<int>( std::floor( gx ) );
+        const int y0 = static_cast<int>( std::floor( gy ) );
+        const auto smooth = []( double t ) {
+            return t * t * ( 3 - 2 * t );
+        };
+        const double tx = smooth( gx - x0 );
+        const double ty = smooth( gy - y0 );
+        for( int y = 0; y < 2; ++y ) {
+            for( int x = 0; x < 2; ++x ) {
+                result[y * 2 + x] = {
+                    { north - ( y0 + y + 0.5 ) * step, west + ( x0 + x + 0.5 ) * step },
+                    ( x ? tx : 1 - tx ) * ( y ? ty : 1 - ty )
+                };
+            }
+        }
+        return result;
     }
 };
 
@@ -116,6 +150,25 @@ soil_atlas load_grid( const char *file )
     return result;
 }
 
+struct ground_atlas {
+    soil_atlas depths = load_grid( "north_america.bedrock" );
+    soil_atlas deposits = load_grid( "north_america.surficial" );
+    soil_atlas wetlands = load_grid( "north_america.wetlands" );
+
+    ground_profile sample( regional_climate::coordinates geo ) const {
+        static constexpr std::array<int, 9> depth_m = { 1, 2, 4, 8, 16, 32, 64, 128, 100000 };
+        const int depth = depths.sample( geo ) - 'A';
+        return { depth >= 0 && depth < static_cast<int>( depth_m.size() ) ? depth_m[depth] : -1,
+                 deposits.sample( geo ), wetlands.sample( geo ) };
+    }
+};
+
+const ground_atlas &get_ground_atlas()
+{
+    static const ground_atlas atlas;
+    return atlas;
+}
+
 } // namespace
 
 ter_str_id mapped_soil_at( point_abs_ms position )
@@ -139,14 +192,19 @@ ter_str_id mapped_soil_at( point_abs_ms position )
 
 ground_profile mapped_ground_at( point_abs_ms position )
 {
-    static const soil_atlas depths = load_grid( "north_america.bedrock" );
-    static const soil_atlas deposits = load_grid( "north_america.surficial" );
-    static const soil_atlas wetlands = load_grid( "north_america.wetlands" );
-    const auto geo = location( position );
-    static constexpr std::array<int, 9> depth_m = { 1, 2, 4, 8, 16, 32, 64, 128, 100000 };
-    const int depth = depths.sample( geo ) - 'A';
-    return { depth >= 0 && depth < static_cast<int>( depth_m.size() ) ? depth_m[depth] : -1,
-             deposits.sample( geo ), wetlands.sample( geo ) };
+    return get_ground_atlas().sample( location( position ) );
+}
+
+std::array<ground_sample, 4> mapped_ground_samples_at( point_abs_ms position )
+{
+    const ground_atlas &atlas = get_ground_atlas();
+    std::array<ground_sample, 4> result{};
+    const auto samples = atlas.deposits.samples_at( location( position ) );
+    for( size_t i = 0; i < samples.size(); ++i ) {
+        const auto &sample = samples[i];
+        result[i] = { atlas.sample( sample.location ), sample.weight };
+    }
+    return result;
 }
 
 int cropland_coverage_at( point_abs_ms position )
