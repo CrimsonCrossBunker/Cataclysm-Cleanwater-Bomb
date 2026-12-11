@@ -6,7 +6,7 @@ local H = E.H
 local EOC = E.run
 local COND = E.cond
 EOC["EOC_ACTIVATE_MAP"] = function(ctx)
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if H.npc(ctx) and H.u(ctx) and _p then services.items.activate(H.npc(ctx), H.u(ctx), "reveal_map", { target = _p }) end end
+    H.activate_item_action(H.npc(ctx), H.u(ctx), "reveal_map")
     return true
 end
 ccb.runtime.handler("eoc:EOC_ACTIVATE_MAP", function(payload)

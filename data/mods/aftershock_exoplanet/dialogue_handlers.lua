@@ -143,11 +143,11 @@ ccb.runtime.handler("dlg_cond_thi_control_manual_ready_ship_can_travel_2", funct
 end)
 
 ccb.runtime.handler("dlg_cond_thi_control_plot_known", function(ctx)
-    return (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "high_orbit_salus_4tp", 2) end)()))
+    return (not (H.char_near_om_loc(H.u(ctx), "high_orbit_salus_4tp", 2)))
 end)
 
 ccb.runtime.handler("dlg_cond_thi_control_plot_known_2", function(ctx)
-    return (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "afs_shuttlepad_salvors_a2_2", 5) end)()))
+    return (not (H.char_near_om_loc(H.u(ctx), "afs_shuttlepad_salvors_a2_2", 5)))
 end)
 
 ccb.runtime.handler("dlg_act_mercurial_doctor_aid_mercurial_doctor_aid_done_2", function(ctx)

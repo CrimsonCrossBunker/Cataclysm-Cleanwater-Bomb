@@ -37,7 +37,7 @@ return function(E, H)
 
     EOC["EOC_PHOTOKINETIC_STERILIZE_FOODS_PREP"] = function(ctx)
     H.set_var("actor", H.u(ctx), ctx, "photokinetic_sterilize_item_weight_in_grams", (H.var_num(H.u(ctx), "photokinetic_sterilize_item_weight_in_grams")) + (H.creature_weight(H.npc(ctx)) / 1000))
-    do local _g = H.safe_id('json_flag', "PHOTOKIN_IRRADIATION_READY"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, true) end end
+    H.set_item_flag(H.npc(ctx), "PHOTOKIN_IRRADIATION_READY", true)
     return true
     end
 
@@ -50,9 +50,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 7)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "photokinetic_blinding_glare"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "photokinetic_blinding_glare", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_blinding_glare") * 11) + 59) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_blinding_glare") * 47) + 178) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PHOTOKIN_BLINDING_GLARE_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_blinding_glare") * 11) + 59) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_blinding_glare") * 47) + 178) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_BLINDING_GLARE_DRAIN")
         return true
     else
         return false
@@ -73,12 +73,12 @@ return function(E, H)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
         if H.char_spell_level(H.u(ctx), "photokinetic_camouflage") >= 1 then
-            do local _a, _sp = H.u(ctx), "photokinetic_camouflage"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "photokinetic_camouflage", H._jm_psionic_power_experience_formula(ctx), "+=")
         else
-            do local _a, _sp = H.u(ctx), "photokinetic_camouflage_knack"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "photokinetic_camouflage_knack", H._jm_psionic_power_experience_formula(ctx), "+=")
         end
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "photokinetic_camouflage") + H.char_spell_level(H.u(ctx), "photokinetic_camouflage_knack")) * 48) + 690) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "photokinetic_camouflage") + H.char_spell_level(H.u(ctx), "photokinetic_camouflage_knack")) * 113) + 1430) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PHOTOKIN_CAMOUFLAGE_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "photokinetic_camouflage") + H.char_spell_level(H.u(ctx), "photokinetic_camouflage_knack")) * 48) + 690) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "photokinetic_camouflage") + H.char_spell_level(H.u(ctx), "photokinetic_camouflage_knack")) * 113) + 1430) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_CAMOUFLAGE_DRAIN")
         return true
     else
         return false
@@ -113,12 +113,12 @@ return function(E, H)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
         if H.char_spell_level(H.u(ctx), "photokinetic_hide_ugly") >= 1 then
-            do local _a, _sp = H.u(ctx), "photokinetic_hide_ugly"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "photokinetic_hide_ugly", H._jm_psionic_power_experience_formula(ctx), "+=")
         else
-            do local _a, _sp = H.u(ctx), "photokinetic_hide_ugly_knack"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "photokinetic_hide_ugly_knack", H._jm_psionic_power_experience_formula(ctx), "+=")
         end
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "photokinetic_hide_ugly") + H.char_spell_level(H.u(ctx), "photokinetic_hide_ugly_knack")) * 22) + 450) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "photokinetic_hide_ugly") + H.char_spell_level(H.u(ctx), "photokinetic_hide_ugly_knack")) * 55) + 890) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PHOTOKIN_HIDE_UGLY_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "photokinetic_hide_ugly") + H.char_spell_level(H.u(ctx), "photokinetic_hide_ugly_knack")) * 22) + 450) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "photokinetic_hide_ugly") + H.char_spell_level(H.u(ctx), "photokinetic_hide_ugly_knack")) * 55) + 890) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_HIDE_UGLY_DRAIN")
         return true
     else
         return false
@@ -158,7 +158,7 @@ return function(E, H)
     EOC["EOC_PHOTOKIN_INVISIBILITY_CANCEL_RUN"] = function(ctx)
     if (H.char_has_trait(H.u(ctx), "PHOTOKINETIC") == 1) and (H.has_effect(H.u(ctx), "effect_photokin_invisibility")) and ("run" == (H.var_str("context", nil, ctx, "movement_mode", ""))) and services.random.native_probability((math.max((80 - (H.char_spell_level(H.u(ctx), "photokinetic_invisibility") * 3)), 30)), (1000)) then
         services.messages.add(ctx:expand_text(services.translate("As you run, a shower of light outlines your path, revealing your position!")), "bad")
-        do local _eg = H.safe_id('effect', "effect_photokin_invisibility"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_photokin_invisibility")
         return true
     end
     return false
@@ -171,7 +171,7 @@ return function(E, H)
     EOC["EOC_PHOTOKIN_INVISIBILITY_CANCEL_WALK"] = function(ctx)
     if (H.char_has_trait(H.u(ctx), "PHOTOKINETIC") == 1) and (H.has_effect(H.u(ctx), "effect_photokin_invisibility")) and (("walk" == (H.var_str("context", nil, ctx, "movement_mode", ""))) or ("crouch" == (H.var_str("context", nil, ctx, "movement_mode", ""))) or ("prone" == (H.var_str("context", nil, ctx, "movement_mode", "")))) and services.random.native_probability((math.max((20 - H.char_spell_level(H.u(ctx), "photokinetic_invisibility")), 4)), (1000)) then
         services.messages.add(ctx:expand_text(services.translate("As you move, light scatters around you in coruscating shards, revealing your position!")), "bad")
-        do local _eg = H.safe_id('effect', "effect_photokin_invisibility"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_photokin_invisibility")
         return true
     end
     return false
@@ -186,9 +186,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 6)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "photokinetic_invisibility"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "photokinetic_invisibility", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_invisibility") * 6) + 16) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_invisibility") * 23) + 42) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PHOTOKIN_INVISIBILITY_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_invisibility") * 6) + 16) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_invisibility") * 23) + 42) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_INVISIBILITY_DRAIN")
         return true
     else
         return false
@@ -201,12 +201,12 @@ return function(E, H)
 
     EOC["EOC_PHOTOKIN_LIGHT_ARMY_CONTINUING_CHECK"] = function(ctx)
     if H.mons_nearby(H.u(ctx), { "mon_photokin_army_image" }, 1000, nil) >= 1 then
-        do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PHOTOKIN_LIGHT_ARMY_CONTINUING_CHECK", nil) end end
+        H.schedule_eoc(1, "eoc:EOC_PHOTOKIN_LIGHT_ARMY_CONTINUING_CHECK")
         return true
     else
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_photokin_light_army"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_photokin_light_army")
         return false
     end
     end
@@ -232,9 +232,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 9)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "photokinetic_light_army"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "photokinetic_light_army", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_light_army") * 4.5) + 37.4) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_light_army") * 11) + 96.5) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PHOTOKIN_LIGHT_ARMY_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_light_army") * 4.5) + 37.4) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_light_army") * 11) + 96.5) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_LIGHT_ARMY_DRAIN")
         return true
     else
         return false
@@ -250,9 +250,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 2)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "photokinetic_light_dodge"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "photokinetic_light_dodge", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_light_dodge") * 13) + 28) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_light_dodge") * 27) + 125) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PHOTOKIN_LIGHT_DODGE_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_light_dodge") * 13) + 28) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_light_dodge") * 27) + 125) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_LIGHT_DODGE_DRAIN")
         return true
     else
         return false
@@ -268,9 +268,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 1)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "photokinetic_light_local"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "photokinetic_light_local", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_light_local") * 260) + 1560) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_light_local") * 870) + 3420) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PHOTOKIN_LIGHT_LOCAL_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_light_local") * 260) + 1560) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_light_local") * 870) + 3420) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_LIGHT_LOCAL_DRAIN")
         return true
     else
         return false
@@ -291,8 +291,8 @@ return function(E, H)
 
     eoc_photokin_radiation_sterilization_cost = function(ctx)
     if H.has_effect(H.u(ctx), "effect_photokin_sterilization") then
-        do local _a = H.u(ctx); if _a then if "-=" == '=' then services.needs.set_calories(_a, math.floor((services.random.native_int(0, H.round_half_away(2)) + 1) + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = (services.random.native_int(0, H.round_half_away(2)) + 1); local _d = ("-=" == '+=') and _nxt or (("-=" == '-=') and -_nxt or (("-=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), false) end end end
-        do local _t = math.max(1, H.rand_int(10, 15)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PHOTOKIN_RADIATION_STERILIZATION_COST", nil) end end
+        H.adjust_calories(H.u(ctx), (services.random.native_int(0, H.round_half_away(2)) + 1), "-=", false)
+        H.schedule_eoc(H.rand_int(10, 15), "eoc:EOC_PHOTOKIN_RADIATION_STERILIZATION_COST")
         return true
     end
     return false
@@ -313,12 +313,12 @@ return function(E, H)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
         if H.char_spell_level(H.u(ctx), "photokinetic_radio") >= 1 then
-            do local _a, _sp = H.u(ctx), "photokinetic_radio"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "photokinetic_radio", H._jm_psionic_power_experience_formula(ctx), "+=")
         else
-            do local _a, _sp = H.u(ctx), "photokinetic_radio_knack"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "photokinetic_radio_knack", H._jm_psionic_power_experience_formula(ctx), "+=")
         end
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "photokinetic_radio") + H.char_spell_level(H.u(ctx), "photokinetic_radio_knack")) * 126) + 1456) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "photokinetic_radio") + H.char_spell_level(H.u(ctx), "photokinetic_radio_knack")) * 772) + 5220) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PHOTOKIN_RADIO_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "photokinetic_radio") + H.char_spell_level(H.u(ctx), "photokinetic_radio_knack")) * 126) + 1456) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "photokinetic_radio") + H.char_spell_level(H.u(ctx), "photokinetic_radio_knack")) * 772) + 5220) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_RADIO_DRAIN")
         return true
     else
         return false
@@ -334,9 +334,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 3)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "photokinetic_rad_immunity"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "photokinetic_rad_immunity", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_rad_immunity") * 18) + 370) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_rad_immunity") * 182) + 810) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PHOTOKIN_RAD_IMMUNITY_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_rad_immunity") * 18) + 370) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_rad_immunity") * 182) + 810) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_RAD_IMMUNITY_DRAIN")
         return true
     else
         return false
@@ -350,7 +350,7 @@ return function(E, H)
     eoc_photokin_remove_blinding_glare = function(ctx)
     if H.has_effect(H.u(ctx), "effect_photokin_blinding_glare") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_photokin_blinding_glare"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_photokin_blinding_glare")
         return true
     end
     return false
@@ -363,7 +363,7 @@ return function(E, H)
 
     eoc_photokin_remove_camouflage = function(ctx)
     if H.has_effect(H.u(ctx), "effect_photokin_camouflage") then
-        do local _eg = H.safe_id('effect', "effect_photokin_camouflage"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_photokin_camouflage")
         H.lose_trait(H.u(ctx), "PHOTOKINETIC_CAMOUFLAGE_1")
         H.lose_trait(H.u(ctx), "PHOTOKINETIC_CAMOUFLAGE_2")
         H.lose_trait(H.u(ctx), "PHOTOKINETIC_CAMOUFLAGE_3")
@@ -384,7 +384,7 @@ return function(E, H)
     eoc_photokin_remove_invisibility = function(ctx)
     if H.has_effect(H.u(ctx), "effect_photokin_invisibility") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_photokin_invisibility"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_photokin_invisibility")
         return true
     end
     return false
@@ -397,7 +397,7 @@ return function(E, H)
 
     EOC["EOC_PHOTOKIN_REMOVE_INVISIBILITY_MELEE_CHARACTER"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_photokin_invisibility") then
-        do local _eg = H.safe_id('effect', "effect_photokin_invisibility"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_photokin_invisibility")
         return true
     end
     return false
@@ -409,7 +409,7 @@ return function(E, H)
 
     EOC["EOC_PHOTOKIN_REMOVE_INVISIBILITY_MELEE_MONSTER"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_photokin_invisibility") then
-        do local _eg = H.safe_id('effect', "effect_photokin_invisibility"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_photokin_invisibility")
         return true
     end
     return false
@@ -423,7 +423,7 @@ return function(E, H)
     if H.has_effect(H.u(ctx), "effect_photokin_light_army") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_photokin_light_army"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_photokin_light_army")
         H.eoc_cast_spell(H.u(ctx), "photokinetic_light_army_remove", false, { message = ctx:expand_text(services.translate("The remaining light duplicates disappear.")) })
         return true
     end
@@ -438,7 +438,7 @@ return function(E, H)
     eoc_photokin_remove_light_dodge = function(ctx)
     if H.has_effect(H.u(ctx), "effect_photokin_dodge") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_photokin_dodge"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_photokin_dodge")
         return true
     end
     return false
@@ -452,7 +452,7 @@ return function(E, H)
     eoc_photokin_remove_light_local = function(ctx)
     if H.has_effect(H.u(ctx), "effect_photokin_light_local") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_photokin_light_local"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_photokin_light_local")
         return true
     end
     return false
@@ -466,9 +466,9 @@ return function(E, H)
     eoc_photokin_remove_radio = function(ctx)
     if H.has_effect(H.u(ctx), "effect_photokinetic_radio") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local g = H.safe_id('item', "item_photokinetic_radio"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "item_photokinetic_radio_on"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local _eg = H.safe_id('effect', "effect_photokinetic_radio"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_item(H.u(ctx), "item_photokinetic_radio")
+        H.remove_item(H.u(ctx), "item_photokinetic_radio_on")
+        H.remove_effect(H.u(ctx), "effect_photokinetic_radio")
         return true
     end
     return false
@@ -481,7 +481,7 @@ return function(E, H)
 
     eoc_photokin_remove_rad_immunity = function(ctx)
     if H.has_effect(H.u(ctx), "effect_photokin_light_barrier") then
-        do local _eg = H.safe_id('effect', "effect_photokin_light_barrier"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_photokin_light_barrier")
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
         return true
     end
@@ -490,11 +490,11 @@ return function(E, H)
     EOC["EOC_PHOTOKIN_REMOVE_RAD_IMMUNITY"] = eoc_photokin_remove_rad_immunity
 
     COND["EOC_PHOTO_MATRIX_BOOST"] = function(ctx)
-        return (((H.char_has_trait(H.u(ctx), "PHOTOKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and ((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_PHOTOKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)())) == true
+        return (((H.char_has_trait(H.u(ctx), "PHOTOKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_PHOTOKINESIS"))) == true
     end
 
     EOC["EOC_PHOTO_MATRIX_BOOST"] = function(ctx)
-    if ((H.char_has_trait(H.u(ctx), "PHOTOKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and ((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_PHOTOKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) then
+    if ((H.char_has_trait(H.u(ctx), "PHOTOKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_PHOTOKINESIS")) then
         H.set_spell_adj(H.u(ctx), "caster_level", "PHOTOKINETIC", "", "", 6, "=")
         H.set_spell_adj(H.u(ctx), "caster_level", "", "photokinetic_camouflage_knack", "", 6, "=")
         H.set_spell_adj(H.u(ctx), "caster_level", "", "photokinetic_hide_ugly_knack", "", 6, "=")
@@ -505,11 +505,11 @@ return function(E, H)
     end
 
     COND["EOC_POWERS_IN_NETHER_CHECK_PHOTOKINESIS_2"] = function(ctx)
-        return ((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_PHOTOKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) == true
+        return (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_PHOTOKINESIS")) == true
     end
 
     eoc_powers_in_nether_check_photokinesis_2 = function(ctx)
-    if (function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_PHOTOKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)() then
+    if H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_PHOTOKINESIS") then
         H.run_eoc("EOC_POWERS_IN_NETHER_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
         H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
         return true
@@ -544,7 +544,7 @@ return function(E, H)
     eoc_photokin_remove_hide_ugly = function(ctx)
     if H.has_effect(H.u(ctx), "effect_photokin_hide_ugly") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_photokin_hide_ugly"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_photokin_hide_ugly")
         H.lose_trait(H.u(ctx), "PHOTOKIN_HIDE_UGLY_01")
         H.lose_trait(H.u(ctx), "PHOTOKIN_HIDE_UGLY_02")
         H.lose_trait(H.u(ctx), "PHOTOKIN_HIDE_UGLY_03")
@@ -577,7 +577,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("You begin glowing as brightly as the sun!")), "good")
         H.eoc_add_effect(H.u(ctx), "effect_photokin_blinding_glare", -1, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_blinding_glare") * 11) + 59) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_blinding_glare") * 47) + 178) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PHOTOKIN_BLINDING_GLARE_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_blinding_glare") * 11) + 59) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_blinding_glare") * 47) + 178) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_BLINDING_GLARE_DRAIN")
         return true
     else
         eoc_photokin_remove_blinding_glare(H.sub_ctx(ctx))
@@ -594,7 +594,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("You twist nearby light to help conceal you from distant observers.")), "good")
         H.eoc_add_effect(H.u(ctx), "effect_photokin_camouflage", -1, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "photokinetic_camouflage") + H.char_spell_level(H.u(ctx), "photokinetic_camouflage_knack")) * 48) + 690) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "photokinetic_camouflage") + H.char_spell_level(H.u(ctx), "photokinetic_camouflage_knack")) * 113) + 1430) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PHOTOKIN_CAMOUFLAGE_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "photokinetic_camouflage") + H.char_spell_level(H.u(ctx), "photokinetic_camouflage_knack")) * 48) + 690) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "photokinetic_camouflage") + H.char_spell_level(H.u(ctx), "photokinetic_camouflage_knack")) * 113) + 1430) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_CAMOUFLAGE_DRAIN")
         return true
     else
         eoc_photokin_remove_camouflage(H.sub_ctx(ctx))
@@ -611,7 +611,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("Suddenly, the world around you seems like it's on the other side of the surface of water.")), "good")
         H.eoc_add_effect(H.u(ctx), "effect_photokin_invisibility", -1, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_invisibility") * 6) + 16) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_invisibility") * 23) + 42) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PHOTOKIN_INVISIBILITY_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_invisibility") * 6) + 16) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_invisibility") * 23) + 42) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_INVISIBILITY_DRAIN")
         return true
     else
         eoc_photokin_remove_invisibility(H.sub_ctx(ctx))
@@ -637,8 +637,8 @@ return function(E, H)
         end end
         do local _cs = H.creature_snap(H.u(ctx)); local _mg = H.safe_id('monster', "mon_photokin_army_image") or H.safe_id('monster_group', "mon_photokin_army_image"); if _cs and _mg then local _sr = services.spawns.population(_mg, _cs.position, { count = math.floor(((function() local _a, _b = ((ctx:get_number("real_count_low") or 0) / 2.5), ((ctx:get_number("real_count_high") or 0) / 2.5); if _a > _b then _a, _b = _b, _a end; return services.random.native_float(_a, _b) end)())), min_radius = 25, max_radius = 40, lifespan = services.time.duration_from_turns(900) }); 
         end end
-        do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PHOTOKIN_LIGHT_ARMY_CONTINUING_CHECK", nil) end end
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_light_army") * 4.5) + 37.4) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_light_army") * 11) + 96.5) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PHOTOKIN_LIGHT_ARMY_DRAIN", nil) end end
+        H.schedule_eoc(1, "eoc:EOC_PHOTOKIN_LIGHT_ARMY_CONTINUING_CHECK")
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_light_army") * 4.5) + 37.4) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_light_army") * 11) + 96.5) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_LIGHT_ARMY_DRAIN")
         return true
     else
         eoc_photokin_remove_light_army(H.sub_ctx(ctx))
@@ -667,7 +667,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("You are surrounded by shifting illusions.")), "good")
         H.eoc_add_effect(H.u(ctx), "effect_photokin_dodge", -1, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_light_dodge") * 13) + 28) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_light_dodge") * 27) + 125) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PHOTOKIN_LIGHT_DODGE_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_light_dodge") * 13) + 28) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_light_dodge") * 27) + 125) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_LIGHT_DODGE_DRAIN")
         return true
     else
         eoc_photokin_remove_light_dodge(H.sub_ctx(ctx))
@@ -684,7 +684,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("A soft glow springs up around you.")), "good")
         H.eoc_add_effect(H.u(ctx), "effect_photokin_light_local", -1, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_light_local") * 260) + 1560) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_light_local") * 870) + 3420) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PHOTOKIN_LIGHT_LOCAL_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_light_local") * 260) + 1560) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_light_local") * 870) + 3420) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_LIGHT_LOCAL_DRAIN")
         return true
     else
         eoc_photokin_remove_light_local(H.sub_ctx(ctx))
@@ -702,7 +702,7 @@ return function(E, H)
         H.eoc_add_effect(H.u(ctx), "effect_photokinetic_radio", -1, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_spawn_item(H.u(ctx), "item_photokinetic_radio_on", 1, false, true, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "photokinetic_radio") + H.char_spell_level(H.u(ctx), "photokinetic_radio_knack")) * 126) + 1456) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "photokinetic_radio") + H.char_spell_level(H.u(ctx), "photokinetic_radio_knack")) * 772) + 5220) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PHOTOKIN_RADIO_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "photokinetic_radio") + H.char_spell_level(H.u(ctx), "photokinetic_radio_knack")) * 126) + 1456) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "photokinetic_radio") + H.char_spell_level(H.u(ctx), "photokinetic_radio_knack")) * 772) + 5220) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_RADIO_DRAIN")
         return true
     else
         eoc_photokin_remove_radio(H.sub_ctx(ctx))
@@ -719,7 +719,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("The air around you shimmers as an invisible barrier of light forms around you.")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_photokin_light_barrier", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_rad_immunity") * 18) + 370) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_rad_immunity") * 182) + 810) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PHOTOKIN_RAD_IMMUNITY_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_rad_immunity") * 18) + 370) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_rad_immunity") * 182) + 810) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_RAD_IMMUNITY_DRAIN")
         return true
     else
         eoc_photokin_remove_rad_immunity(H.sub_ctx(ctx))
@@ -749,7 +749,7 @@ return function(E, H)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         eoc_photokin_hide_ugly_remove_godco_vars(H.sub_ctx(ctx))
         H.eoc_add_effect(H.u(ctx), "effect_photokin_hide_ugly", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "photokinetic_hide_ugly") + H.char_spell_level(H.u(ctx), "photokinetic_hide_ugly_knack")) * 22) + 450) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "photokinetic_hide_ugly") + H.char_spell_level(H.u(ctx), "photokinetic_hide_ugly_knack")) * 55) + 890) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PHOTOKIN_HIDE_UGLY_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "photokinetic_hide_ugly") + H.char_spell_level(H.u(ctx), "photokinetic_hide_ugly_knack")) * 22) + 450) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "photokinetic_hide_ugly") + H.char_spell_level(H.u(ctx), "photokinetic_hide_ugly_knack")) * 55) + 890) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_HIDE_UGLY_DRAIN")
         return true
     else
         eoc_photokin_remove_hide_ugly(H.sub_ctx(ctx))

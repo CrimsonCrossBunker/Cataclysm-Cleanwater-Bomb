@@ -147,157 +147,157 @@ end)
 
 ccb.runtime.handler("dlg_act_cut_your_hair_reset_all_hair_types_morale_morale_haircut_15", function(ctx)
     H.run_eoc("reset_all_hair_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_haircut"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_haircut", 3, 5, 1800, 1800)
     H.run_eoc("reset_natural_hair_color", ctx, { ["trait_id"] = "hair_buzzcut" }, nil, nil)
 end)
 
 ccb.runtime.handler("dlg_act_cut_your_hair_reset_all_hair_types_morale_morale_haircut_12", function(ctx)
     H.run_eoc("reset_all_hair_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_haircut"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_haircut", 3, 5, 1800, 1800)
     H.run_eoc("reset_natural_hair_color", ctx, { ["trait_id"] = "hair_crewcut" }, nil, nil)
 end)
 
 ccb.runtime.handler("dlg_act_cut_your_hair_reset_all_hair_types_morale_morale_haircut_14", function(ctx)
     H.run_eoc("reset_all_hair_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_haircut"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_haircut", 3, 5, 1800, 1800)
     H.run_eoc("reset_natural_hair_color", ctx, { ["trait_id"] = "hair_short" }, nil, nil)
 end)
 
 ccb.runtime.handler("dlg_act_cut_your_hair_reset_all_hair_types_morale_morale_haircut_3", function(ctx)
     H.run_eoc("reset_all_hair_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_haircut"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_haircut", 3, 5, 1800, 1800)
     H.run_eoc("reset_natural_hair_color", ctx, { ["trait_id"] = "hair_short_no_fringe" }, nil, nil)
 end)
 
 ccb.runtime.handler("dlg_act_cut_your_hair_reset_all_hair_types_morale_morale_haircut_5", function(ctx)
     H.run_eoc("reset_all_hair_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_haircut"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_haircut", 3, 5, 1800, 1800)
     H.run_eoc("reset_natural_hair_color", ctx, { ["trait_id"] = "hair_short_over_eye" }, nil, nil)
 end)
 
 ccb.runtime.handler("dlg_act_cut_your_hair_reset_all_hair_types_morale_morale_haircut_8", function(ctx)
     H.run_eoc("reset_all_hair_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_haircut"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_haircut", 3, 5, 1800, 1800)
     H.run_eoc("reset_natural_hair_color", ctx, { ["trait_id"] = "hair_modern" }, nil, nil)
 end)
 
 ccb.runtime.handler("dlg_act_cut_your_hair_reset_all_hair_types_morale_morale_haircut_4", function(ctx)
     H.run_eoc("reset_all_hair_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_haircut"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_haircut", 3, 5, 1800, 1800)
     H.run_eoc("reset_natural_hair_color", ctx, { ["trait_id"] = "hair_detective" }, nil, nil)
 end)
 
 ccb.runtime.handler("dlg_act_cut_your_hair_reset_all_hair_types_morale_morale_haircut_10", function(ctx)
     H.run_eoc("reset_all_hair_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_haircut"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_haircut", 3, 5, 1800, 1800)
     H.run_eoc("reset_natural_hair_color", ctx, { ["trait_id"] = "hair_medium" }, nil, nil)
 end)
 
 ccb.runtime.handler("dlg_act_cut_your_hair_reset_all_hair_types_morale_morale_haircut_18", function(ctx)
     H.run_eoc("reset_all_hair_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_haircut"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_haircut", 3, 5, 1800, 1800)
     H.run_eoc("reset_natural_hair_color", ctx, { ["trait_id"] = "hair_puff" }, nil, nil)
 end)
 
 ccb.runtime.handler("dlg_act_cut_your_hair_reset_all_hair_types_morale_morale_haircut_13", function(ctx)
     H.run_eoc("reset_all_hair_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_haircut"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_haircut", 3, 5, 1800, 1800)
     H.run_eoc("reset_natural_hair_color", ctx, { ["trait_id"] = "hair_mohawk" }, nil, nil)
 end)
 
 ccb.runtime.handler("dlg_act_cut_your_hair_reset_all_hair_types_morale_morale_haircut_23", function(ctx)
     H.run_eoc("reset_all_hair_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_haircut"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_haircut", 3, 5, 1800, 1800)
     H.run_eoc("reset_natural_hair_color", ctx, { ["trait_id"] = "hair_beaded" }, nil, nil)
 end)
 
 ccb.runtime.handler("dlg_act_cut_your_hair_reset_all_hair_types_morale_morale_haircut_19", function(ctx)
     H.run_eoc("reset_all_hair_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_haircut"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_haircut", 3, 5, 1800, 1800)
     H.run_eoc("reset_natural_hair_color", ctx, { ["trait_id"] = "hair_curls" }, nil, nil)
 end)
 
 ccb.runtime.handler("dlg_act_cut_your_hair_reset_all_hair_types_morale_morale_haircut_9", function(ctx)
     H.run_eoc("reset_all_hair_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_haircut"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_haircut", 3, 5, 1800, 1800)
     H.run_eoc("reset_natural_hair_color", ctx, { ["trait_id"] = "hair_super_princess" }, nil, nil)
 end)
 
 ccb.runtime.handler("dlg_act_cut_your_hair_reset_all_hair_types_morale_morale_haircut_17", function(ctx)
     H.run_eoc("reset_all_hair_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_haircut"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_haircut", 3, 5, 1800, 1800)
     H.run_eoc("reset_natural_hair_color", ctx, { ["trait_id"] = "hair_long_mohawk" }, nil, nil)
 end)
 
 ccb.runtime.handler("dlg_act_cut_your_hair_reset_all_hair_types_morale_morale_haircut_6", function(ctx)
     H.run_eoc("reset_all_hair_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_haircut"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_haircut", 3, 5, 1800, 1800)
     H.run_eoc("reset_natural_hair_color", ctx, { ["trait_id"] = "hair_long" }, nil, nil)
 end)
 
 ccb.runtime.handler("dlg_act_cut_your_hair_reset_all_hair_types_morale_morale_haircut_24", function(ctx)
     H.run_eoc("reset_all_hair_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_haircut"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_haircut", 3, 5, 1800, 1800)
     H.run_eoc("reset_natural_hair_color", ctx, { ["trait_id"] = "hair_long_over_eye" }, nil, nil)
 end)
 
 ccb.runtime.handler("dlg_act_cut_your_hair_reset_all_hair_types_morale_morale_haircut_16", function(ctx)
     H.run_eoc("reset_all_hair_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_haircut"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_haircut", 3, 5, 1800, 1800)
     H.run_eoc("reset_natural_hair_color", ctx, { ["trait_id"] = "hair_mullet" }, nil, nil)
 end)
 
 ccb.runtime.handler("dlg_act_cut_your_hair_reset_all_hair_types_morale_morale_haircut_22", function(ctx)
     H.run_eoc("reset_all_hair_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_haircut"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_haircut", 3, 5, 1800, 1800)
     H.run_eoc("reset_natural_hair_color", ctx, { ["trait_id"] = "hair_bun" }, nil, nil)
 end)
 
 ccb.runtime.handler("dlg_act_cut_your_hair_reset_all_hair_types_morale_morale_haircut_25", function(ctx)
     H.run_eoc("reset_all_hair_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_haircut"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_haircut", 3, 5, 1800, 1800)
     H.run_eoc("reset_natural_hair_color", ctx, { ["trait_id"] = "hair_messy" }, nil, nil)
 end)
 
 ccb.runtime.handler("dlg_act_cut_your_hair_reset_all_hair_types_morale_morale_haircut", function(ctx)
     H.run_eoc("reset_all_hair_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_haircut"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_haircut", 3, 5, 1800, 1800)
     H.run_eoc("reset_natural_hair_color", ctx, { ["trait_id"] = "hair_punk_long" }, nil, nil)
 end)
 
 ccb.runtime.handler("dlg_act_cut_your_hair_reset_all_hair_types_morale_morale_haircut_7", function(ctx)
     H.run_eoc("reset_all_hair_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_haircut"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_haircut", 3, 5, 1800, 1800)
     H.run_eoc("reset_natural_hair_color", ctx, { ["trait_id"] = "hair_very_long" }, nil, nil)
 end)
 
 ccb.runtime.handler("dlg_act_cut_your_hair_reset_all_hair_types_morale_morale_haircut_21", function(ctx)
     H.run_eoc("reset_all_hair_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_haircut"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_haircut", 3, 5, 1800, 1800)
     H.run_eoc("reset_natural_hair_color", ctx, { ["trait_id"] = "hair_twintails" }, nil, nil)
 end)
 
 ccb.runtime.handler("dlg_act_cut_your_hair_reset_all_hair_types_morale_morale_haircut_2", function(ctx)
     H.run_eoc("reset_all_hair_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_haircut"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_haircut", 3, 5, 1800, 1800)
     H.run_eoc("reset_natural_hair_color", ctx, { ["trait_id"] = "hair_braid" }, nil, nil)
 end)
 
 ccb.runtime.handler("dlg_act_cut_your_hair_reset_all_hair_types_morale_morale_haircut_11", function(ctx)
     H.run_eoc("reset_all_hair_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_haircut"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_haircut", 3, 5, 1800, 1800)
     H.run_eoc("reset_natural_hair_color", ctx, { ["trait_id"] = "hair_extremely_long" }, nil, nil)
 end)
 
 ccb.runtime.handler("dlg_act_cut_your_hair_reset_all_hair_types_morale_morale_haircut_20", function(ctx)
     H.run_eoc("reset_all_hair_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_haircut"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_haircut", 3, 5, 1800, 1800)
     H.run_eoc("reset_natural_hair_color", ctx, { ["trait_id"] = "hair_body_length" }, nil, nil)
 end)
 
 ccb.runtime.handler("dlg_act_cut_your_beard_reset_all_beard_types_morale_morale_shave", function(ctx)
     H.run_eoc("reset_all_beard_types", ctx, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_shave"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 5, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_shave", 3, 5, 1800, 1800)
 end)
 
 ccb.runtime.handler("dlg_act_vitrified_bookcase_talk_main_swap_glass_book_for_eyes", function(ctx)
@@ -317,9 +317,9 @@ ccb.runtime.handler("dlg_act_vitrified_doll_talk_main_repair_imperfect_doll", fu
 end)
 
 ccb.runtime.handler("dlg_act_xedra_merc_haunting_timer_haunting_spawn", function(ctx)
-    do local _t = math.max(1, H.rand_int(20, 30)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_HAUNTING", nil) end end
+    H.schedule_eoc(H.rand_int(20, 30), "eoc:EOC_HAUNTING")
     H.run_eoc("EOC_HAUNTING_SPAWN", ctx, nil, nil, nil)
-    do local _p, _g = (H.creature_snap(H.u(ctx)) or {}).position, H.safe_id('terrain_furniture_transform', "merc_spike_transform"); if _p and _g then services.world.transform_radius(_p, 5, _g, nil) end end
+    H.transform_pos_radius(H.creature_pos(H.u(ctx)), 5, "merc_spike_transform")
 end)
 
 ccb.runtime.handler("dlg_act_msu14_unit_access_capture_generic_nre_anomaly", function(ctx)

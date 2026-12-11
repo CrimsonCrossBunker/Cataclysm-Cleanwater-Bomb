@@ -65,11 +65,11 @@ return function(E, H)
     end
 
     COND["EOC_POWERS_IN_NETHER_CHECK_PYROKINESIS_2"] = function(ctx)
-        return ((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_PYROKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) == true
+        return (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_PYROKINESIS")) == true
     end
 
     eoc_powers_in_nether_check_pyrokinesis_2 = function(ctx)
-    if (function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_PYROKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)() then
+    if H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_PYROKINESIS") then
         H.run_eoc("EOC_POWERS_IN_NETHER_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
         H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
         return true
@@ -110,14 +110,14 @@ return function(E, H)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
         if H.char_spell_level(H.u(ctx), "pyrokinetic_aura") >= 1 then
-            do local _a, _sp = H.u(ctx), "pyrokinetic_aura"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "pyrokinetic_aura", H._jm_psionic_power_experience_formula(ctx), "+=")
         else
-            do local _a, _sp = H.u(ctx), "pyrokinetic_aura_knack"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "pyrokinetic_aura_knack", H._jm_psionic_power_experience_formula(ctx), "+=")
         end
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "pyrokinetic_aura") + H.char_spell_level(H.u(ctx), "pyrokinetic_aura_knack")) * 7) + 45) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "pyrokinetic_aura") + H.char_spell_level(H.u(ctx), "pyrokinetic_aura_knack")) * 19) + 180) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PYROKIN_BLAZING_AURA_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "pyrokinetic_aura") + H.char_spell_level(H.u(ctx), "pyrokinetic_aura_knack")) * 7) + 45) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "pyrokinetic_aura") + H.char_spell_level(H.u(ctx), "pyrokinetic_aura_knack")) * 19) + 180) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PYROKIN_BLAZING_AURA_DRAIN")
         return true
     else
         return false
@@ -138,12 +138,12 @@ return function(E, H)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
         if H.char_spell_level(H.u(ctx), "pyrokinetic_call_flames") >= 1 then
-            do local _a, _sp = H.u(ctx), "pyrokinetic_call_flames"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "pyrokinetic_call_flames", H._jm_psionic_power_experience_formula(ctx), "+=")
         else
-            do local _a, _sp = H.u(ctx), "pyrokinetic_call_flames_knack"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "pyrokinetic_call_flames_knack", H._jm_psionic_power_experience_formula(ctx), "+=")
         end
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "pyrokinetic_call_flames") + H.char_spell_level(H.u(ctx), "pyrokinetic_call_flames_knack")) * 50) + 500) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "pyrokinetic_call_flames") + H.char_spell_level(H.u(ctx), "pyrokinetic_call_flames_knack")) * 160) + 1800) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PYROKIN_CALL_FLAME_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "pyrokinetic_call_flames") + H.char_spell_level(H.u(ctx), "pyrokinetic_call_flames_knack")) * 50) + 500) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "pyrokinetic_call_flames") + H.char_spell_level(H.u(ctx), "pyrokinetic_call_flames_knack")) * 160) + 1800) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PYROKIN_CALL_FLAME_DRAIN")
         return true
     else
         return false
@@ -276,9 +276,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 7)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "pyrokinetic_flame_immunity"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "pyrokinetic_flame_immunity", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "pyrokinetic_flame_immunity") * 11) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "pyrokinetic_flame_immunity") * 47) + 570) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PYROKIN_FLAME_IMMUNITY_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "pyrokinetic_flame_immunity") * 11) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "pyrokinetic_flame_immunity") * 47) + 570) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PYROKIN_FLAME_IMMUNITY_DRAIN")
         return true
     else
         return false
@@ -287,7 +287,7 @@ return function(E, H)
 
     EOC["EOC_PYROKIN_INTENSIFY_FLAMES"] = function(ctx)
     services.messages.add(ctx:expand_text(services.translate("Choose target.")), "neutral")
-    if (function() local p = H.get_tripoint_var("context", nil, ctx, "pyrokin_intensify_flames_target"); local fg = H.safe_id('field', "fd_fire"); return p ~= nil and fg ~= nil and services.gameplay.environment.field_exists(p, "fd_fire", true) end)() then
+    if H.pos_in_field(H.get_tripoint_var("context", nil, ctx, "pyrokin_intensify_flames_target"), "fd_fire") then
         do local _p, _g = H.get_tripoint_var("context", nil, ctx, "pyrokin_intensify_flames_target"), H.safe_id('field', "fd_fire"); if _p and _g then services.gameplay.environment.add_field_area(_p, "fd_fire", { radius = 0, intensity = 1 }) end end
     end
     H.eoc_cast_spell(H.u(ctx), "pyrokinetic_intensify_flames_target_creature", false, { target = H.get_tripoint_var("context", nil, ctx, "pyrokin_intensify_flames_target") })
@@ -301,7 +301,7 @@ return function(E, H)
     eoc_pyrokin_remove_blazing_aura = function(ctx)
     if H.has_effect(H.u(ctx), "effect_pyrokinetic_aura") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_pyrokinetic_aura"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_pyrokinetic_aura")
         return true
     end
     return false
@@ -315,7 +315,7 @@ return function(E, H)
     eoc_pyrokin_remove_flame_immunity = function(ctx)
     if H.has_effect(H.u(ctx), "effect_pyrokinetic_flame_immunity") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_pyrokinetic_flame_immunity"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_pyrokinetic_flame_immunity")
         return true
     end
     return false
@@ -331,9 +331,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 5)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "pyrokinetic_lance"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "pyrokinetic_lance", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "pyrokinetic_lance") * 114) + 205) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "pyrokinetic_lance") * 492) + 2460) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PYROKIN_TORCH_WELD_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "pyrokinetic_lance") * 114) + 205) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "pyrokinetic_lance") * 492) + 2460) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PYROKIN_TORCH_WELD_DRAIN")
         return true
     else
         return false
@@ -354,12 +354,12 @@ return function(E, H)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
         if H.char_spell_level(H.u(ctx), "pyrokinetic_cloak") >= 1 then
-            do local _a, _sp = H.u(ctx), "pyrokinetic_cloak"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "pyrokinetic_cloak", H._jm_psionic_power_experience_formula(ctx), "+=")
         else
-            do local _a, _sp = H.u(ctx), "pyrokinetic_cloak_knack"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "pyrokinetic_cloak_knack", H._jm_psionic_power_experience_formula(ctx), "+=")
         end
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "pyrokinetic_cloak") + H.char_spell_level(H.u(ctx), "pyrokinetic_cloak_knack")) * 29) + 180) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "pyrokinetic_cloak") + H.char_spell_level(H.u(ctx), "pyrokinetic_cloak_knack")) * 192) + 1440) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PYROKIN_WARMTH_CLOAK_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "pyrokinetic_cloak") + H.char_spell_level(H.u(ctx), "pyrokinetic_cloak_knack")) * 29) + 180) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "pyrokinetic_cloak") + H.char_spell_level(H.u(ctx), "pyrokinetic_cloak_knack")) * 192) + 1440) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PYROKIN_WARMTH_CLOAK_DRAIN")
         return true
     else
         return false
@@ -367,11 +367,11 @@ return function(E, H)
     end
 
     COND["EOC_PYRO_MATRIX_BOOST"] = function(ctx)
-        return (((H.char_has_trait(H.u(ctx), "PYROKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and ((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_PYROKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)())) == true
+        return (((H.char_has_trait(H.u(ctx), "PYROKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_PYROKINESIS"))) == true
     end
 
     EOC["EOC_PYRO_MATRIX_BOOST"] = function(ctx)
-    if ((H.char_has_trait(H.u(ctx), "PYROKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and ((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_PYROKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) then
+    if ((H.char_has_trait(H.u(ctx), "PYROKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_PYROKINESIS")) then
         H.set_spell_adj(H.u(ctx), "caster_level", "PYROKINETIC", "", "", 6, "=")
         H.set_spell_adj(H.u(ctx), "caster_level", "", "pyrokinetic_flash_knack", "", 6, "=")
         H.set_spell_adj(H.u(ctx), "caster_level", "", "pyrokinetic_intensify_flames_knack", "", 6, "=")
@@ -394,11 +394,11 @@ return function(E, H)
     if H.has_effect(H.u(ctx), "effect_pyrokinetic_fire_tool") then
         services.messages.add(ctx:expand_text(services.translate("The flames over your hand gutter and die out.")), "bad")
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local g = H.safe_id('item', "pyrokinetic_fire_tool"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "pyrokinetic_fire_tool_four_arms"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "pyrokinetic_fire_tool_six_arms"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "pyrokinetic_fire_tool_eight_arms"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local _eg = H.safe_id('effect', "effect_pyrokinetic_fire_tool"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_item(H.u(ctx), "pyrokinetic_fire_tool")
+        H.remove_item(H.u(ctx), "pyrokinetic_fire_tool_four_arms")
+        H.remove_item(H.u(ctx), "pyrokinetic_fire_tool_six_arms")
+        H.remove_item(H.u(ctx), "pyrokinetic_fire_tool_eight_arms")
+        H.remove_effect(H.u(ctx), "effect_pyrokinetic_fire_tool")
         return true
     end
     return false
@@ -413,8 +413,8 @@ return function(E, H)
     if H.has_effect(H.u(ctx), "effect_pyrokinetic_torch_weld") then
         services.messages.add(ctx:expand_text(services.translate("The line of fire vanishes in an instant.")), "bad")
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local g = H.safe_id('item', "pyrokinetic_torch_weld"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local _eg = H.safe_id('effect', "effect_pyrokinetic_torch_weld"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_item(H.u(ctx), "pyrokinetic_torch_weld")
+        H.remove_effect(H.u(ctx), "effect_pyrokinetic_torch_weld")
         return true
     end
     return false
@@ -428,7 +428,7 @@ return function(E, H)
     eoc_pyro_remove_warmth_cloak = function(ctx)
     if H.has_effect(H.u(ctx), "effect_pyrokinetic_cloak") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_pyrokinetic_cloak"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_pyrokinetic_cloak")
         return true
     end
     return false
@@ -573,7 +573,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("You set the air around yourself ablaze.")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_pyrokinetic_aura", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "pyrokinetic_aura") + H.char_spell_level(H.u(ctx), "pyrokinetic_aura_knack")) * 7) + 45) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "pyrokinetic_aura") + H.char_spell_level(H.u(ctx), "pyrokinetic_aura_knack")) * 19) + 180) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PYROKIN_BLAZING_AURA_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "pyrokinetic_aura") + H.char_spell_level(H.u(ctx), "pyrokinetic_aura_knack")) * 7) + 45) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "pyrokinetic_aura") + H.char_spell_level(H.u(ctx), "pyrokinetic_aura_knack")) * 19) + 180) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PYROKIN_BLAZING_AURA_DRAIN")
         return true
     else
         eoc_pyrokin_remove_blazing_aura(H.sub_ctx(ctx))
@@ -590,7 +590,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("The nearby air loses any heat.")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_pyrokinetic_flame_immunity", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "pyrokinetic_flame_immunity") * 11) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "pyrokinetic_flame_immunity") * 47) + 570) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PYROKIN_FLAME_IMMUNITY_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "pyrokinetic_flame_immunity") * 11) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "pyrokinetic_flame_immunity") * 47) + 570) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PYROKIN_FLAME_IMMUNITY_DRAIN")
         return true
     else
         eoc_pyrokin_remove_flame_immunity(H.sub_ctx(ctx))
@@ -608,7 +608,7 @@ return function(E, H)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_pyrokinetic_torch_weld", -1, nil, nil, nil)
         H.eoc_spawn_item(H.u(ctx), "pyrokinetic_torch_weld", 1, false, true, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "pyrokinetic_lance") * 114) + 205) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "pyrokinetic_lance") * 492) + 2460) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PYROKIN_TORCH_WELD_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "pyrokinetic_lance") * 114) + 205) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "pyrokinetic_lance") * 492) + 2460) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PYROKIN_TORCH_WELD_DRAIN")
         return true
     else
         eoc_pyro_remove_torch_weld(H.sub_ctx(ctx))
@@ -625,7 +625,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("You heat the nearby air to a comfortable temperature.")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_pyrokinetic_cloak", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "pyrokinetic_cloak") + H.char_spell_level(H.u(ctx), "pyrokinetic_cloak_knack")) * 29) + 180) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "pyrokinetic_cloak") + H.char_spell_level(H.u(ctx), "pyrokinetic_cloak_knack")) * 192) + 1440) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PYROKIN_WARMTH_CLOAK_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "pyrokinetic_cloak") + H.char_spell_level(H.u(ctx), "pyrokinetic_cloak_knack")) * 29) + 180) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "pyrokinetic_cloak") + H.char_spell_level(H.u(ctx), "pyrokinetic_cloak_knack")) * 192) + 1440) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PYROKIN_WARMTH_CLOAK_DRAIN")
         return true
     else
         eoc_pyro_remove_warmth_cloak(H.sub_ctx(ctx))
@@ -636,12 +636,12 @@ return function(E, H)
     EOC["EOC_SPELL_PYROKIN_THERMOGENESIS_SELECTOR"] = function(ctx)
     do
         local _choices, _targets = {}, {}
-        do local _en = (E.cond["EOC_SPELL_PYROKIN_SUMMON_HEAT_1"] == nil or E.cond["EOC_SPELL_PYROKIN_SUMMON_HEAT_1"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Minor thermogenesis")), description = ctx:expand_text(services.translate("Raise the temperature a few degrees.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_SPELL_PYROKIN_SUMMON_HEAT_1" end end
-        do local _en = (E.cond["EOC_SPELL_PYROKIN_SUMMON_HEAT_2"] == nil or E.cond["EOC_SPELL_PYROKIN_SUMMON_HEAT_2"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Lesser thermogenesis")), description = ctx:expand_text(services.translate("Raise the temperature from a summer night to a summer day.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_SPELL_PYROKIN_SUMMON_HEAT_2" end end
-        do local _en = (E.cond["EOC_SPELL_PYROKIN_SUMMON_HEAT_3"] == nil or E.cond["EOC_SPELL_PYROKIN_SUMMON_HEAT_3"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(3), label = ctx:expand_text(services.translate("Greater thermogenesis")), description = ctx:expand_text(services.translate("Raise the temperature from winter to early fall.")), enabled = _en, hotkey = "3" }); _targets[tostring(3)] = "EOC_SPELL_PYROKIN_SUMMON_HEAT_3" end end
-        do local _en = (E.cond["EOC_SPELL_PYROKIN_SUMMON_HEAT_4"] == nil or E.cond["EOC_SPELL_PYROKIN_SUMMON_HEAT_4"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(4), label = ctx:expand_text(services.translate("Major thermogenesis")), description = ctx:expand_text(services.translate("Raise the temperature from winter to summer.")), enabled = _en, hotkey = "4" }); _targets[tostring(4)] = "EOC_SPELL_PYROKIN_SUMMON_HEAT_4" end end
-        do local _en = (E.cond["EOC_SPELL_PYROKIN_BANISH_HEAT"] == nil or E.cond["EOC_SPELL_PYROKIN_BANISH_HEAT"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(5), label = ctx:expand_text(services.translate("Banish all thermogenesis nodes")), description = ctx:expand_text(services.translate("Stop all current thermogenesis.")), enabled = _en, hotkey = "5" }); _targets[tostring(5)] = "EOC_SPELL_PYROKIN_BANISH_HEAT" end end
-        do local _en = (E.cond["EOC_MOM_NO_EFFECT"] == nil or E.cond["EOC_MOM_NO_EFFECT"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(6), label = ctx:expand_text(services.translate("Nevermind")), description = ctx:expand_text(services.translate("Do nothing for now.")), enabled = _en, hotkey = "6" }); _targets[tostring(6)] = "EOC_MOM_NO_EFFECT" end end
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_SPELL_PYROKIN_SUMMON_HEAT_1", label = ctx:expand_text(services.translate("Minor thermogenesis")), description = ctx:expand_text(services.translate("Raise the temperature a few degrees.")), hotkey = "1", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_SPELL_PYROKIN_SUMMON_HEAT_2", label = ctx:expand_text(services.translate("Lesser thermogenesis")), description = ctx:expand_text(services.translate("Raise the temperature from a summer night to a summer day.")), hotkey = "2", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 3, eoc = "EOC_SPELL_PYROKIN_SUMMON_HEAT_3", label = ctx:expand_text(services.translate("Greater thermogenesis")), description = ctx:expand_text(services.translate("Raise the temperature from winter to early fall.")), hotkey = "3", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 4, eoc = "EOC_SPELL_PYROKIN_SUMMON_HEAT_4", label = ctx:expand_text(services.translate("Major thermogenesis")), description = ctx:expand_text(services.translate("Raise the temperature from winter to summer.")), hotkey = "4", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 5, eoc = "EOC_SPELL_PYROKIN_BANISH_HEAT", label = ctx:expand_text(services.translate("Banish all thermogenesis nodes")), description = ctx:expand_text(services.translate("Stop all current thermogenesis.")), hotkey = "5", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 6, eoc = "EOC_MOM_NO_EFFECT", label = ctx:expand_text(services.translate("Nevermind")), description = ctx:expand_text(services.translate("Do nothing for now.")), hotkey = "6", show_disabled = true })
         if #_choices > 0 then
             local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = false })
             if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -675,11 +675,11 @@ return function(E, H)
     if (H.char_has_trait(H.u(ctx), "PROF_MED") == 1) or (services.proficiencies.has_id_text(H.u(ctx), "prof_burn_care").value == true) or ((services.random.native_int(1, 10) + (H.char_skill(H.u(ctx), "firstaid"))) > (7)) then
         services.messages.add(ctx:expand_text(services.translate("There is a moment of searing pain, and when you look at the wound, The bleeding has stopped.")), "good")
         H.eoc_add_effect(H.u(ctx), "effect_psi_post_cauterize", (services.random.native_int(0, H.round_half_away(10800)) + 3600), "head", (H.creature_effect_intensity(H.u(ctx), "effect_psi_post_cauterize", "head") + 1), nil)
-        do local _eg = H.safe_id('effect', "bleed"); local _bp = ("head" ~= nil) and H.safe_id('body_part', "head") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "bleed", "head")
         H.set_char_hp(H.u(ctx), "head", 1, "-=")
         local _a41 = H.u(ctx)
         if _a41 then services.characters.adjust(_a41, { pain = math.floor(services.random.native_float(1, 4)) }) end
-        do local _t = math.max(1, H.rand_int(21600, 86400)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PYROKIN_CAUTERIZE_HEAD_INFECTION_CHECK", nil) end end
+        H.schedule_eoc(H.rand_int(21600, 86400), "eoc:EOC_PYROKIN_CAUTERIZE_HEAD_INFECTION_CHECK")
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("There is a moment of searing pain, but when you look at the wound, you're still bleeding.  You'll have to try again.")), "bad")
@@ -687,7 +687,7 @@ return function(E, H)
         H.set_char_hp(H.u(ctx), "head", 3, "-=")
         local _a42 = H.u(ctx)
         if _a42 then services.characters.adjust(_a42, { pain = math.floor(services.random.native_float(2, 6)) }) end
-        do local _t = math.max(1, H.rand_int(21600, 86400)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PYROKIN_CAUTERIZE_HEAD_INFECTION_CHECK", nil) end end
+        H.schedule_eoc(H.rand_int(21600, 86400), "eoc:EOC_PYROKIN_CAUTERIZE_HEAD_INFECTION_CHECK")
         return false
     end
     end
@@ -701,11 +701,11 @@ return function(E, H)
     if (H.char_has_trait(H.u(ctx), "PROF_MED") == 1) or (services.proficiencies.has_id_text(H.u(ctx), "prof_burn_care").value == true) or ((services.random.native_int(1, 10) + (H.char_skill(H.u(ctx), "firstaid"))) > (7)) then
         services.messages.add(ctx:expand_text(services.translate("There is a moment of searing pain, and when you look at the wound, The bleeding has stopped.")), "good")
         H.eoc_add_effect(H.u(ctx), "effect_psi_post_cauterize", (services.random.native_int(0, H.round_half_away(10800)) + 3600), "arm_l", (H.creature_effect_intensity(H.u(ctx), "effect_psi_post_cauterize", "arm_l") + 1), nil)
-        do local _eg = H.safe_id('effect', "bleed"); local _bp = ("arm_l" ~= nil) and H.safe_id('body_part', "arm_l") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "bleed", "arm_l")
         H.set_char_hp(H.u(ctx), "arm_l", 1, "-=")
         local _a37 = H.u(ctx)
         if _a37 then services.characters.adjust(_a37, { pain = math.floor(services.random.native_float(1, 2)) }) end
-        do local _t = math.max(1, H.rand_int(21600, 86400)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PYROKIN_CAUTERIZE_LEFT_ARM_INFECTION_CHECK", nil) end end
+        H.schedule_eoc(H.rand_int(21600, 86400), "eoc:EOC_PYROKIN_CAUTERIZE_LEFT_ARM_INFECTION_CHECK")
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("There is a moment of searing pain, but when you look at the wound, you're still bleeding.  You'll have to try again.")), "bad")
@@ -713,7 +713,7 @@ return function(E, H)
         H.set_char_hp(H.u(ctx), "arm_l", 3, "-=")
         local _a38 = H.u(ctx)
         if _a38 then services.characters.adjust(_a38, { pain = math.floor(services.random.native_float(1, 3)) }) end
-        do local _t = math.max(1, H.rand_int(21600, 86400)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PYROKIN_CAUTERIZE_LEFT_ARM_INFECTION_CHECK", nil) end end
+        H.schedule_eoc(H.rand_int(21600, 86400), "eoc:EOC_PYROKIN_CAUTERIZE_LEFT_ARM_INFECTION_CHECK")
         return false
     end
     end
@@ -727,11 +727,11 @@ return function(E, H)
     if (H.char_has_trait(H.u(ctx), "PROF_MED") == 1) or (services.proficiencies.has_id_text(H.u(ctx), "prof_burn_care").value == true) or ((services.random.native_int(1, 10) + (H.char_skill(H.u(ctx), "firstaid"))) > (7)) then
         services.messages.add(ctx:expand_text(services.translate("There is a moment of searing pain, and when you look at the wound, The bleeding has stopped.")), "good")
         H.eoc_add_effect(H.u(ctx), "effect_psi_post_cauterize", (services.random.native_int(0, H.round_half_away(10800)) + 3600), "leg_l", (H.creature_effect_intensity(H.u(ctx), "effect_psi_post_cauterize", "leg_r") + 1), nil)
-        do local _eg = H.safe_id('effect', "bleed"); local _bp = ("leg_l" ~= nil) and H.safe_id('body_part', "leg_l") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "bleed", "leg_l")
         H.set_char_hp(H.u(ctx), "leg_l", 1, "-=")
         local _a43 = H.u(ctx)
         if _a43 then services.characters.adjust(_a43, { pain = math.floor(services.random.native_float(1, 2)) }) end
-        do local _t = math.max(1, H.rand_int(21600, 86400)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PYROKIN_CAUTERIZE_LEFT_LEG_INFECTION_CHECK", nil) end end
+        H.schedule_eoc(H.rand_int(21600, 86400), "eoc:EOC_PYROKIN_CAUTERIZE_LEFT_LEG_INFECTION_CHECK")
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("There is a moment of searing pain, but when you look at the wound, you're still bleeding.  You'll have to try again.")), "bad")
@@ -739,7 +739,7 @@ return function(E, H)
         H.set_char_hp(H.u(ctx), "leg_l", 3, "-=")
         local _a44 = H.u(ctx)
         if _a44 then services.characters.adjust(_a44, { pain = math.floor(services.random.native_float(1, 3)) }) end
-        do local _t = math.max(1, H.rand_int(21600, 86400)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PYROKIN_CAUTERIZE_LEFT_LEG_INFECTION_CHECK", nil) end end
+        H.schedule_eoc(H.rand_int(21600, 86400), "eoc:EOC_PYROKIN_CAUTERIZE_LEFT_LEG_INFECTION_CHECK")
         return false
     end
     end
@@ -753,11 +753,11 @@ return function(E, H)
     if (H.char_has_trait(H.u(ctx), "PROF_MED") == 1) or (services.proficiencies.has_id_text(H.u(ctx), "prof_burn_care").value == true) or ((services.random.native_int(1, 10) + (H.char_skill(H.u(ctx), "firstaid"))) > (7)) then
         services.messages.add(ctx:expand_text(services.translate("There is a moment of searing pain, and when you look at the wound, The bleeding has stopped.")), "good")
         H.eoc_add_effect(H.u(ctx), "effect_psi_post_cauterize", (services.random.native_int(0, H.round_half_away(10800)) + 3600), "arm_r", (H.creature_effect_intensity(H.u(ctx), "effect_psi_post_cauterize", "arm_r") + 1), nil)
-        do local _eg = H.safe_id('effect', "bleed"); local _bp = ("arm_r" ~= nil) and H.safe_id('body_part', "arm_r") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "bleed", "arm_r")
         H.set_char_hp(H.u(ctx), "arm_r", 1, "-=")
         local _a39 = H.u(ctx)
         if _a39 then services.characters.adjust(_a39, { pain = math.floor(services.random.native_float(1, 2)) }) end
-        do local _t = math.max(1, H.rand_int(21600, 86400)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PYROKIN_CAUTERIZE_RIGHT_ARM_INFECTION_CHECK", nil) end end
+        H.schedule_eoc(H.rand_int(21600, 86400), "eoc:EOC_PYROKIN_CAUTERIZE_RIGHT_ARM_INFECTION_CHECK")
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("There is a moment of searing pain, but when you look at the wound, you're still bleeding.  You'll have to try again.")), "bad")
@@ -765,7 +765,7 @@ return function(E, H)
         H.set_char_hp(H.u(ctx), "arm_r", 3, "-=")
         local _a40 = H.u(ctx)
         if _a40 then services.characters.adjust(_a40, { pain = math.floor(services.random.native_float(1, 3)) }) end
-        do local _t = math.max(1, H.rand_int(21600, 86400)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PYROKIN_CAUTERIZE_RIGHT_ARM_INFECTION_CHECK", nil) end end
+        H.schedule_eoc(H.rand_int(21600, 86400), "eoc:EOC_PYROKIN_CAUTERIZE_RIGHT_ARM_INFECTION_CHECK")
         return false
     end
     end
@@ -779,11 +779,11 @@ return function(E, H)
     if (H.char_has_trait(H.u(ctx), "PROF_MED") == 1) or (services.proficiencies.has_id_text(H.u(ctx), "prof_burn_care").value == true) or ((services.random.native_int(1, 10) + (H.char_skill(H.u(ctx), "firstaid"))) > (7)) then
         services.messages.add(ctx:expand_text(services.translate("There is a moment of searing pain, and when you look at the wound, The bleeding has stopped.")), "good")
         H.eoc_add_effect(H.u(ctx), "effect_psi_post_cauterize", (services.random.native_int(0, H.round_half_away(10800)) + 3600), "leg_r", (H.creature_effect_intensity(H.u(ctx), "effect_psi_post_cauterize", "leg_r") + 1), nil)
-        do local _eg = H.safe_id('effect', "bleed"); local _bp = ("leg_r" ~= nil) and H.safe_id('body_part', "leg_r") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "bleed", "leg_r")
         H.set_char_hp(H.u(ctx), "leg_r", 1, "-=")
         local _a45 = H.u(ctx)
         if _a45 then services.characters.adjust(_a45, { pain = math.floor(services.random.native_float(1, 2)) }) end
-        do local _t = math.max(1, H.rand_int(21600, 86400)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PYROKIN_CAUTERIZE_RIGHT_LEG_INFECTION_CHECK", nil) end end
+        H.schedule_eoc(H.rand_int(21600, 86400), "eoc:EOC_PYROKIN_CAUTERIZE_RIGHT_LEG_INFECTION_CHECK")
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("There is a moment of searing pain, but when you look at the wound, you're still bleeding.  You'll have to try again.")), "bad")
@@ -791,7 +791,7 @@ return function(E, H)
         H.set_char_hp(H.u(ctx), "leg_r", 3, "-=")
         local _a46 = H.u(ctx)
         if _a46 then services.characters.adjust(_a46, { pain = math.floor(services.random.native_float(1, 3)) }) end
-        do local _t = math.max(1, H.rand_int(21600, 86400)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PYROKIN_CAUTERIZE_RIGHT_LEG_INFECTION_CHECK", nil) end end
+        H.schedule_eoc(H.rand_int(21600, 86400), "eoc:EOC_PYROKIN_CAUTERIZE_RIGHT_LEG_INFECTION_CHECK")
         return false
     end
     end
@@ -805,11 +805,11 @@ return function(E, H)
     if (H.char_has_trait(H.u(ctx), "PROF_MED") == 1) or (services.proficiencies.has_id_text(H.u(ctx), "prof_burn_care").value == true) or ((services.random.native_int(1, 10) + (H.char_skill(H.u(ctx), "firstaid"))) > (7)) then
         services.messages.add(ctx:expand_text(services.translate("There is a moment of searing pain, and when you look at the wound, The bleeding has stopped.")), "good")
         H.eoc_add_effect(H.u(ctx), "effect_psi_post_cauterize", (services.random.native_int(0, H.round_half_away(10800)) + 3600), "torso", (H.creature_effect_intensity(H.u(ctx), "effect_psi_post_cauterize", "torso") + 1), nil)
-        do local _eg = H.safe_id('effect', "bleed"); local _bp = ("torso" ~= nil) and H.safe_id('body_part', "torso") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "bleed", "torso")
         H.set_char_hp(H.u(ctx), "torso", 1, "-=")
         local _a47 = H.u(ctx)
         if _a47 then services.characters.adjust(_a47, { pain = math.floor(services.random.native_float(1, 3)) }) end
-        do local _t = math.max(1, H.rand_int(21600, 86400)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PYROKIN_CAUTERIZE_TORSO_INFECTION_CHECK", nil) end end
+        H.schedule_eoc(H.rand_int(21600, 86400), "eoc:EOC_PYROKIN_CAUTERIZE_TORSO_INFECTION_CHECK")
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("There is a moment of searing pain, but when you look at the wound, you're still bleeding.  You'll have to try again.")), "bad")
@@ -817,7 +817,7 @@ return function(E, H)
         H.set_char_hp(H.u(ctx), "torso", 3, "-=")
         local _a48 = H.u(ctx)
         if _a48 then services.characters.adjust(_a48, { pain = math.floor(services.random.native_float(1, 3)) }) end
-        do local _t = math.max(1, H.rand_int(21600, 86400)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PYROKIN_CAUTERIZE_TORSO_INFECTION_CHECK", nil) end end
+        H.schedule_eoc(H.rand_int(21600, 86400), "eoc:EOC_PYROKIN_CAUTERIZE_TORSO_INFECTION_CHECK")
         return false
     end
     end
@@ -833,7 +833,7 @@ return function(E, H)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         eoc_pyrokin_call_flame_grant_item(H.sub_ctx(ctx))
         H.eoc_add_effect(H.u(ctx), "effect_pyrokinetic_fire_tool", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "pyrokinetic_call_flames") + H.char_spell_level(H.u(ctx), "pyrokinetic_call_flames_knack")) * 50) + 500) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "pyrokinetic_call_flames") + H.char_spell_level(H.u(ctx), "pyrokinetic_call_flames_knack")) * 160) + 1800) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PYROKIN_CALL_FLAME_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "pyrokinetic_call_flames") + H.char_spell_level(H.u(ctx), "pyrokinetic_call_flames_knack")) * 50) + 500) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "pyrokinetic_call_flames") + H.char_spell_level(H.u(ctx), "pyrokinetic_call_flames_knack")) * 160) + 1800) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PYROKIN_CALL_FLAME_DRAIN")
         return true
     else
         eoc_pyro_remove_fire_tool(H.sub_ctx(ctx))
@@ -928,13 +928,13 @@ return function(E, H)
     EOC["EOC_PYROKIN_CAUTERIZE_SELECTOR"] = function(ctx)
     do
         local _choices, _targets = {}, {}
-        do local _en = (E.cond["EOC_PYROKIN_CAUTERIZE_LEFT_ARM"] == nil or E.cond["EOC_PYROKIN_CAUTERIZE_LEFT_ARM"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Left Arm")), description = ctx:expand_text(services.translate("Cauterize wounds on the left arm.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_PYROKIN_CAUTERIZE_LEFT_ARM" end end
-        do local _en = (E.cond["EOC_PYROKIN_CAUTERIZE_RIGHT_ARM"] == nil or E.cond["EOC_PYROKIN_CAUTERIZE_RIGHT_ARM"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Right Arm")), description = ctx:expand_text(services.translate("Cauterize wounds on the right arm.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_PYROKIN_CAUTERIZE_RIGHT_ARM" end end
-        do local _en = (E.cond["EOC_PYROKIN_CAUTERIZE_HEAD"] == nil or E.cond["EOC_PYROKIN_CAUTERIZE_HEAD"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(3), label = ctx:expand_text(services.translate("Head")), description = ctx:expand_text(services.translate("Cauterize wounds on the head.")), enabled = _en, hotkey = "3" }); _targets[tostring(3)] = "EOC_PYROKIN_CAUTERIZE_HEAD" end end
-        do local _en = (E.cond["EOC_PYROKIN_CAUTERIZE_LEFT_LEG"] == nil or E.cond["EOC_PYROKIN_CAUTERIZE_LEFT_LEG"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(4), label = ctx:expand_text(services.translate("Left Leg")), description = ctx:expand_text(services.translate("Cauterize wounds on the left leg.")), enabled = _en, hotkey = "4" }); _targets[tostring(4)] = "EOC_PYROKIN_CAUTERIZE_LEFT_LEG" end end
-        do local _en = (E.cond["EOC_PYROKIN_CAUTERIZE_RIGHT_LEG"] == nil or E.cond["EOC_PYROKIN_CAUTERIZE_RIGHT_LEG"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(5), label = ctx:expand_text(services.translate("Right Leg")), description = ctx:expand_text(services.translate("Cauterize wounds on the right leg.")), enabled = _en, hotkey = "5" }); _targets[tostring(5)] = "EOC_PYROKIN_CAUTERIZE_RIGHT_LEG" end end
-        do local _en = (E.cond["EOC_PYROKIN_CAUTERIZE_BODY"] == nil or E.cond["EOC_PYROKIN_CAUTERIZE_BODY"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(6), label = ctx:expand_text(services.translate("Torso")), description = ctx:expand_text(services.translate("Cauterize wounds on the torso.")), enabled = _en, hotkey = "6" }); _targets[tostring(6)] = "EOC_PYROKIN_CAUTERIZE_BODY" end end
-        do local _en = (E.cond["EOC_MOM_NO_EFFECT"] == nil or E.cond["EOC_MOM_NO_EFFECT"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(7), label = ctx:expand_text(services.translate("Nevermind.")), description = ctx:expand_text(services.translate("Do nothing for now.")), enabled = _en, hotkey = "7" }); _targets[tostring(7)] = "EOC_MOM_NO_EFFECT" end end
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_PYROKIN_CAUTERIZE_LEFT_ARM", label = ctx:expand_text(services.translate("Left Arm")), description = ctx:expand_text(services.translate("Cauterize wounds on the left arm.")), hotkey = "1", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_PYROKIN_CAUTERIZE_RIGHT_ARM", label = ctx:expand_text(services.translate("Right Arm")), description = ctx:expand_text(services.translate("Cauterize wounds on the right arm.")), hotkey = "2", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 3, eoc = "EOC_PYROKIN_CAUTERIZE_HEAD", label = ctx:expand_text(services.translate("Head")), description = ctx:expand_text(services.translate("Cauterize wounds on the head.")), hotkey = "3", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 4, eoc = "EOC_PYROKIN_CAUTERIZE_LEFT_LEG", label = ctx:expand_text(services.translate("Left Leg")), description = ctx:expand_text(services.translate("Cauterize wounds on the left leg.")), hotkey = "4", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 5, eoc = "EOC_PYROKIN_CAUTERIZE_RIGHT_LEG", label = ctx:expand_text(services.translate("Right Leg")), description = ctx:expand_text(services.translate("Cauterize wounds on the right leg.")), hotkey = "5", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 6, eoc = "EOC_PYROKIN_CAUTERIZE_BODY", label = ctx:expand_text(services.translate("Torso")), description = ctx:expand_text(services.translate("Cauterize wounds on the torso.")), hotkey = "6", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 7, eoc = "EOC_MOM_NO_EFFECT", label = ctx:expand_text(services.translate("Nevermind.")), description = ctx:expand_text(services.translate("Do nothing for now.")), hotkey = "7", show_disabled = true })
         if #_choices > 0 then
             local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = false })
             if _res and _res.accepted and _res.id and _targets[_res.id] then

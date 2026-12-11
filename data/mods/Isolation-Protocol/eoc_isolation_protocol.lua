@@ -110,7 +110,7 @@ return function(E, H)
     if H.has_effect(H.u(ctx), "effect_iso_eldritch_damage_shield") then
         H.set_var("actor", H.u(ctx), ctx, "iso_eldritch_damage_shield_counter", (H.var_num(H.u(ctx), "iso_eldritch_damage_shield_counter")) + (1))
         if H.var_num(H.u(ctx), "iso_eldritch_damage_shield_counter") > ((H.char_spell_level(H.u(ctx), "iso_eldritch_damage_shield") / 4) + 1) then
-            do local _eg = H.safe_id('effect', "effect_iso_eldritch_damage_shield"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+            H.remove_effect(H.u(ctx), "effect_iso_eldritch_damage_shield")
         end
         return true
     end
@@ -123,7 +123,7 @@ return function(E, H)
 
     EOC["EOC_ISO_ELDRITCH_MASS_AOE_ZOMBIE_DESTRUCTION_TAKE_DAMAGE"] = function(ctx)
     if (H.has_effect(H.u(ctx), "effect_iso_eldritch_mass_aoe_zombie_destruction")) and services.random.native_probability(((((H.char_snap(H.u(ctx)) or {}).creature or {}).pain or 0) / 2), (100)) then
-        do local _eg = H.safe_id('effect', "effect_iso_eldritch_mass_aoe_zombie_destruction"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_iso_eldritch_mass_aoe_zombie_destruction")
         return true
     end
     return false
@@ -193,7 +193,7 @@ return function(E, H)
     end
 
     EOC["EOC_ISO_LAST_SCION_DESTROY_GUN_WHEN_PICK_UP_GUN"] = function(ctx)
-    do local t = H.npc(ctx); if t then local cs = H.creature_snap(t); if cs and cs.kind == 'monster' then services.monsters.die(t) else services.characters.die(t) end end end
+    H.kill_creature(H.npc(ctx))
     return true
     end
 
@@ -391,11 +391,11 @@ return function(E, H)
     EOC["EOC_ISO_LAST_SCION_STORE_SPELL_LEVELS"] = eoc_iso_last_scion_store_spell_levels
 
     COND["EOC_ISO_NOT_WIELDING_STAFF_MAKES_SORCERY_HARDER"] = function(ctx)
-        return not ((function() local fg = H.safe_id('json_flag', "MAGIC_FOCUS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)())
+        return not (H.wielded_has_flag(H.u(ctx), "MAGIC_FOCUS"))
     end
 
     EOC["EOC_ISO_NOT_WIELDING_STAFF_MAKES_SORCERY_HARDER"] = function(ctx)
-    if not ((function() local fg = H.safe_id('json_flag', "MAGIC_FOCUS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) then
+    if not (H.wielded_has_flag(H.u(ctx), "MAGIC_FOCUS")) then
         H.set_spell_adj(H.u(ctx), "cost", "iso_eldritch_sorcery", "", "", 0.5, "=")
         H.set_spell_adj(H.u(ctx), "casting_time", "iso_eldritch_sorcery", "", "", 1, "=")
         return true
@@ -508,7 +508,7 @@ return function(E, H)
         H.set_char_hp(H.u(ctx), "leg_r", 2, "+=")
         local _a1 = H.u(ctx)
         if _a1 then services.characters.adjust(_a1, { pain = math.floor(-(4)) }) end
-        do local _eg = H.safe_id('effect', "bleed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "bleed")
         if H.char_has_trait(H.u(ctx), "iso_eldritch_sorcery") == 1 then
             local _a2 = H.u(ctx)
             if _a2 then services.spells.set_mana_raw(_a2, math.floor((H.char_mana(_a2, "current")) + (25))) end
@@ -547,56 +547,56 @@ return function(E, H)
     end
 
     eoc_healextras = function(ctx)
-    do local _a = H.u(ctx); if _a then if "=" == '=' then services.needs.set_calories(_a, math.floor(math.max((((H.char_snap(H.u(ctx)) or {}).needs or {}).stored_kcal or 0), 9000) + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = math.max((((H.char_snap(H.u(ctx)) or {}).needs or {}).stored_kcal or 0), 9000); local _d = ("=" == '+=') and _nxt or (("=" == '-=') and -_nxt or (("=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), false) end end end
+    H.adjust_calories(H.u(ctx), math.max((((H.char_snap(H.u(ctx)) or {}).needs or {}).stored_kcal or 0), 9000), "=", false)
     H.set_char_val_extra(H.u(ctx), "thirst", math.min((((H.char_snap(H.u(ctx)) or {}).needs or {}).thirst or 0), 800), "=")
-    do local _a, _v = H.u(ctx), "redcells"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "bad_food"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "blood"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "instability"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+    H.adjust_vitamin(H.u(ctx), "redcells", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "bad_food", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "blood", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "instability", 0, "=")
     local _a4 = H.u(ctx)
     if _a4 then services.characters.adjust(_a4, { pain = math.floor((0) - (H.char_pain(_a4))) }) end
     H.set_char_val_extra(H.u(ctx), "rad", 0, "=")
     H.set_char_val_extra(H.u(ctx), "pkill", 0, "=")
     H.eoc_add_effect(H.u(ctx), "panacea", 30, nil, 1, nil)
-    do local _eg = H.safe_id('effect', "corroding"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "onfire"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "dazed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "stunned"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "venom_blind"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "formication"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "blisters"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "frostbite"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "frostbite_recovery"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "wet"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "slimed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "migo_atmosphere"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "fetid_goop"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "sap"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "nausea"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "bleed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "fungus"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "dermatik"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "bloodworms"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "paincysts"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "brainworms"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "tapeworm"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "blind"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "poison"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "venom_dmg"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "venom_weaken"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "stung"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "badpoison"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "foodpoison"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "paralyzepoison"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "tetanus"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "rat_bite_fever"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "infected"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "asthma"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "common_cold"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "flu"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "pre_flu"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "pre_common_cold"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "VITRIFYING"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+    H.remove_effect(H.u(ctx), "corroding")
+    H.remove_effect(H.u(ctx), "onfire")
+    H.remove_effect(H.u(ctx), "dazed")
+    H.remove_effect(H.u(ctx), "stunned")
+    H.remove_effect(H.u(ctx), "venom_blind")
+    H.remove_effect(H.u(ctx), "formication")
+    H.remove_effect(H.u(ctx), "blisters")
+    H.remove_effect(H.u(ctx), "frostbite")
+    H.remove_effect(H.u(ctx), "frostbite_recovery")
+    H.remove_effect(H.u(ctx), "wet")
+    H.remove_effect(H.u(ctx), "slimed")
+    H.remove_effect(H.u(ctx), "migo_atmosphere")
+    H.remove_effect(H.u(ctx), "fetid_goop")
+    H.remove_effect(H.u(ctx), "sap")
+    H.remove_effect(H.u(ctx), "nausea")
+    H.remove_effect(H.u(ctx), "bleed")
+    H.remove_effect(H.u(ctx), "fungus")
+    H.remove_effect(H.u(ctx), "dermatik")
+    H.remove_effect(H.u(ctx), "bloodworms")
+    H.remove_effect(H.u(ctx), "paincysts")
+    H.remove_effect(H.u(ctx), "brainworms")
+    H.remove_effect(H.u(ctx), "tapeworm")
+    H.remove_effect(H.u(ctx), "blind")
+    H.remove_effect(H.u(ctx), "poison")
+    H.remove_effect(H.u(ctx), "venom_dmg")
+    H.remove_effect(H.u(ctx), "venom_weaken")
+    H.remove_effect(H.u(ctx), "stung")
+    H.remove_effect(H.u(ctx), "badpoison")
+    H.remove_effect(H.u(ctx), "foodpoison")
+    H.remove_effect(H.u(ctx), "paralyzepoison")
+    H.remove_effect(H.u(ctx), "tetanus")
+    H.remove_effect(H.u(ctx), "rat_bite_fever")
+    H.remove_effect(H.u(ctx), "infected")
+    H.remove_effect(H.u(ctx), "asthma")
+    H.remove_effect(H.u(ctx), "common_cold")
+    H.remove_effect(H.u(ctx), "flu")
+    H.remove_effect(H.u(ctx), "pre_flu")
+    H.remove_effect(H.u(ctx), "pre_common_cold")
+    H.remove_effect(H.u(ctx), "VITRIFYING")
     services.time.reschedule("vitrified_farm_escape_key", services.time.duration_from_turns(0))
     eoc_fix_magiclysm_problems(H.sub_ctx(ctx))
     eoc_fix_mind_over_matter_problems(H.sub_ctx(ctx))
@@ -608,12 +608,12 @@ return function(E, H)
     eoc_iso_last_scion_spell_gaining_choose_slot = function(ctx)
     do
         local _choices, _targets = {}, {}
-        do local _en = (E.cond["EOC_ISO_LAST_SCION_SPELL_GAINING_CHOOSE_SLOT_1"] == nil or E.cond["EOC_ISO_LAST_SCION_SPELL_GAINING_CHOOSE_SLOT_1"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Add <global_val:new_last_scion_spell_name> to Slot 1: <u_val:last_scion_spell_name_slot_one>")), description = nil, enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_ISO_LAST_SCION_SPELL_GAINING_CHOOSE_SLOT_1" end end
-        do local _en = (E.cond["EOC_ISO_LAST_SCION_SPELL_GAINING_CHOOSE_SLOT_2"] == nil or E.cond["EOC_ISO_LAST_SCION_SPELL_GAINING_CHOOSE_SLOT_2"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Add <global_val:new_last_scion_spell_name> to Slot 2: <u_val:last_scion_spell_name_slot_two>")), description = nil, enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_ISO_LAST_SCION_SPELL_GAINING_CHOOSE_SLOT_2" end end
-        do local _en = (E.cond["EOC_ISO_LAST_SCION_SPELL_GAINING_CHOOSE_SLOT_3"] == nil or E.cond["EOC_ISO_LAST_SCION_SPELL_GAINING_CHOOSE_SLOT_3"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(3), label = ctx:expand_text(services.translate("Add <global_val:new_last_scion_spell_name> to Slot 3: <u_val:last_scion_spell_name_slot_three>")), description = nil, enabled = _en, hotkey = "3" }); _targets[tostring(3)] = "EOC_ISO_LAST_SCION_SPELL_GAINING_CHOOSE_SLOT_3" end end
-        do local _en = (E.cond["EOC_ISO_LAST_SCION_SPELL_GAINING_CHOOSE_SLOT_4"] == nil or E.cond["EOC_ISO_LAST_SCION_SPELL_GAINING_CHOOSE_SLOT_4"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(4), label = ctx:expand_text(services.translate("Add <global_val:new_last_scion_spell_name> to Slot 4: <u_val:last_scion_spell_name_slot_four>")), description = nil, enabled = _en, hotkey = "4" }); _targets[tostring(4)] = "EOC_ISO_LAST_SCION_SPELL_GAINING_CHOOSE_SLOT_4" end end
-        do local _en = (E.cond["EOC_ISO_LAST_SCION_SPELL_GAINING_CHOOSE_SLOT_5"] == nil or E.cond["EOC_ISO_LAST_SCION_SPELL_GAINING_CHOOSE_SLOT_5"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(5), label = ctx:expand_text(services.translate("Add <global_val:new_last_scion_spell_name> to Slot 5: <u_val:last_scion_spell_name_slot_five>")), description = nil, enabled = _en, hotkey = "5" }); _targets[tostring(5)] = "EOC_ISO_LAST_SCION_SPELL_GAINING_CHOOSE_SLOT_5" end end
-        do local _en = (E.cond["EOC_ISO_LAST_SCION_SPELL_GAINING_CHOOSE_SLOT_6"] == nil or E.cond["EOC_ISO_LAST_SCION_SPELL_GAINING_CHOOSE_SLOT_6"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(6), label = ctx:expand_text(services.translate("Add <global_val:new_last_scion_spell_name> to Slot 6: <u_val:last_scion_spell_name_slot_six>")), description = nil, enabled = _en, hotkey = "6" }); _targets[tostring(6)] = "EOC_ISO_LAST_SCION_SPELL_GAINING_CHOOSE_SLOT_6" end end
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_ISO_LAST_SCION_SPELL_GAINING_CHOOSE_SLOT_1", label = ctx:expand_text(services.translate("Add <global_val:new_last_scion_spell_name> to Slot 1: <u_val:last_scion_spell_name_slot_one>")), hotkey = "1" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_ISO_LAST_SCION_SPELL_GAINING_CHOOSE_SLOT_2", label = ctx:expand_text(services.translate("Add <global_val:new_last_scion_spell_name> to Slot 2: <u_val:last_scion_spell_name_slot_two>")), hotkey = "2" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 3, eoc = "EOC_ISO_LAST_SCION_SPELL_GAINING_CHOOSE_SLOT_3", label = ctx:expand_text(services.translate("Add <global_val:new_last_scion_spell_name> to Slot 3: <u_val:last_scion_spell_name_slot_three>")), hotkey = "3" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 4, eoc = "EOC_ISO_LAST_SCION_SPELL_GAINING_CHOOSE_SLOT_4", label = ctx:expand_text(services.translate("Add <global_val:new_last_scion_spell_name> to Slot 4: <u_val:last_scion_spell_name_slot_four>")), hotkey = "4" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 5, eoc = "EOC_ISO_LAST_SCION_SPELL_GAINING_CHOOSE_SLOT_5", label = ctx:expand_text(services.translate("Add <global_val:new_last_scion_spell_name> to Slot 5: <u_val:last_scion_spell_name_slot_five>")), hotkey = "5" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 6, eoc = "EOC_ISO_LAST_SCION_SPELL_GAINING_CHOOSE_SLOT_6", label = ctx:expand_text(services.translate("Add <global_val:new_last_scion_spell_name> to Slot 6: <u_val:last_scion_spell_name_slot_six>")), hotkey = "6" })
         if #_choices > 0 then
             local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = false })
             if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -642,9 +642,9 @@ return function(E, H)
     H.set_var("global", nil, ctx, "iso_balthazar_aid_value", (H.global_var_num("iso_balthazar_aid_value")) - (25))
     if H.global_var_num("bossfight_active") == 1 then
         services.messages.add(ctx:expand_text(services.translate("<BALTHAZAR_COMBAT_TARGET_BOSS>")), "neutral")
-        do local _t = math.max(1, 120); if services.characters then ccb.tasks.after(_t, "eoc:EOC_blackfire_execute", nil) end end
+        H.schedule_eoc(120, "eoc:EOC_blackfire_execute")
     else
-        do local _t = math.max(1, 2); if services.characters then ccb.tasks.after(_t, "eoc:EOC_blackfire_execute", nil) end end
+        H.schedule_eoc(2, "eoc:EOC_blackfire_execute")
     end
     return true
     end
@@ -653,7 +653,7 @@ return function(E, H)
     services.messages.add(ctx:expand_text(services.translate("<BALTHAZAR_CONTROL_PLAYER>")), "neutral")
     H.set_var("global", nil, ctx, "iso_balthazar_aid_value", (H.global_var_num("iso_balthazar_aid_value")) - (12))
     H.set_var("global", nil, ctx, "balthazar_control", 1)
-    do local _t = math.max(1, 120); if services.characters then ccb.tasks.after(_t, "eoc:EOC_end_bcontrol", nil) end end
+    H.schedule_eoc(120, "eoc:EOC_end_bcontrol")
     return true
     end
 
@@ -705,140 +705,140 @@ return function(E, H)
     end
 
     COND["EOC_ISO_LAST_SCION_SPELL_GAINING_WHEN_PICK_UP_GUN"] = function(ctx)
-        return ((((function() local sg = H.safe_id('skill', "pistol"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)()) or ((function() local sg = H.safe_id('skill', "rifle"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)()) or ((function() local sg = H.safe_id('skill', "shotgun"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)()) or ((function() local sg = H.safe_id('skill', "smg"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)()) or ((function() local sg = H.safe_id('skill', "launcher"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)()) or ((function() local sg = H.safe_id('skill', "gun"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)())) and (H.char_has_trait(H.u(ctx), "iso_eldritch_sorcery") == 1)) == true
+        return (((H.wielded_has_skill(H.u(ctx), "pistol")) or (H.wielded_has_skill(H.u(ctx), "rifle")) or (H.wielded_has_skill(H.u(ctx), "shotgun")) or (H.wielded_has_skill(H.u(ctx), "smg")) or (H.wielded_has_skill(H.u(ctx), "launcher")) or (H.wielded_has_skill(H.u(ctx), "gun"))) and (H.char_has_trait(H.u(ctx), "iso_eldritch_sorcery") == 1)) == true
     end
 
     EOC["EOC_ISO_LAST_SCION_SPELL_GAINING_WHEN_PICK_UP_GUN"] = function(ctx)
-    if (((function() local sg = H.safe_id('skill', "pistol"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)()) or ((function() local sg = H.safe_id('skill', "rifle"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)()) or ((function() local sg = H.safe_id('skill', "shotgun"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)()) or ((function() local sg = H.safe_id('skill', "smg"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)()) or ((function() local sg = H.safe_id('skill', "launcher"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)()) or ((function() local sg = H.safe_id('skill', "gun"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)())) and (H.char_has_trait(H.u(ctx), "iso_eldritch_sorcery") == 1) then
-        if (function() local ag = H.safe_id('ammunition', "9mm"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)() then
-            if ((function() local sg = H.safe_id('skill', "pistol"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)()) and (H.char_spell_level(H.u(ctx), "iso_eldritch_stun_blind_deaf") == (-1)) then
+    if ((H.wielded_has_skill(H.u(ctx), "pistol")) or (H.wielded_has_skill(H.u(ctx), "rifle")) or (H.wielded_has_skill(H.u(ctx), "shotgun")) or (H.wielded_has_skill(H.u(ctx), "smg")) or (H.wielded_has_skill(H.u(ctx), "launcher")) or (H.wielded_has_skill(H.u(ctx), "gun"))) and (H.char_has_trait(H.u(ctx), "iso_eldritch_sorcery") == 1) then
+        if H.wielded_has_ammo(H.u(ctx), "9mm") then
+            if (H.wielded_has_skill(H.u(ctx), "pistol")) and (H.char_spell_level(H.u(ctx), "iso_eldritch_stun_blind_deaf") == (-1)) then
                 H.set_var("global", nil, ctx, "new_last_scion_spell_id", "iso_eldritch_stun_blind_deaf")
                 H.set_var("global", nil, ctx, "new_last_scion_spell_name", "Inescapable Tesseract of Thought")
                 H.set_var("global", nil, ctx, "new_last_scion_spell_level", H.var_num(H.u(ctx), "iso_eldritch_stun_blind_deaf_stored_level"))
                 eoc_iso_last_scion_spell_gaining_choose_slot(H.sub_ctx(ctx))
             end
-            if ((function() local sg = H.safe_id('skill', "smg"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)()) and (H.char_spell_level(H.u(ctx), "iso_eldritch_summon_hindering_darkness") == (-1)) then
+            if (H.wielded_has_skill(H.u(ctx), "smg")) and (H.char_spell_level(H.u(ctx), "iso_eldritch_summon_hindering_darkness") == (-1)) then
                 H.set_var("global", nil, ctx, "new_last_scion_spell_id", "iso_eldritch_summon_hindering_darkness")
                 H.set_var("global", nil, ctx, "new_last_scion_spell_name", "The Crawling Tendrils of Utternight")
                 H.set_var("global", nil, ctx, "new_last_scion_spell_level", H.var_num(H.u(ctx), "iso_eldritch_summon_hindering_darkness_stored_level"))
                 eoc_iso_last_scion_spell_gaining_choose_slot(H.sub_ctx(ctx))
             end
-            if ((function() local sg = H.safe_id('skill', "rifle"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)()) and (H.char_spell_level(H.u(ctx), "iso_eldritch_stun_blind_deaf") == (-1)) then
+            if (H.wielded_has_skill(H.u(ctx), "rifle")) and (H.char_spell_level(H.u(ctx), "iso_eldritch_stun_blind_deaf") == (-1)) then
                 H.set_var("global", nil, ctx, "new_last_scion_spell_id", "iso_eldritch_stun_blind_deaf")
                 H.set_var("global", nil, ctx, "new_last_scion_spell_name", "Inescapable Tesseract of Thought")
                 H.set_var("global", nil, ctx, "new_last_scion_spell_level", H.var_num(H.u(ctx), "iso_eldritch_stun_blind_deaf_stored_level"))
                 eoc_iso_last_scion_spell_gaining_choose_slot(H.sub_ctx(ctx))
             end
         end
-        if (function() local ag = H.safe_id('ammunition', "22"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)() then
-            if ((function() local sg = H.safe_id('skill', "pistol"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)()) and (H.char_spell_level(H.u(ctx), "iso_eldritch_blink") == (-1)) then
+        if H.wielded_has_ammo(H.u(ctx), "22") then
+            if (H.wielded_has_skill(H.u(ctx), "pistol")) and (H.char_spell_level(H.u(ctx), "iso_eldritch_blink") == (-1)) then
                 H.set_var("global", nil, ctx, "new_last_scion_spell_id", "iso_eldritch_blink")
                 H.set_var("global", nil, ctx, "new_last_scion_spell_name", "The Transportations of Immenar")
                 H.set_var("global", nil, ctx, "new_last_scion_spell_level", H.var_num(H.u(ctx), "iso_eldritch_blink_stored_level"))
                 eoc_iso_last_scion_spell_gaining_choose_slot(H.sub_ctx(ctx))
             end
-            if ((function() local sg = H.safe_id('skill', "rifle"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)()) and (H.char_spell_level(H.u(ctx), "iso_eldritch_damage_shield") == (-1)) then
+            if (H.wielded_has_skill(H.u(ctx), "rifle")) and (H.char_spell_level(H.u(ctx), "iso_eldritch_damage_shield") == (-1)) then
                 H.set_var("global", nil, ctx, "new_last_scion_spell_id", "iso_eldritch_damage_shield")
                 H.set_var("global", nil, ctx, "new_last_scion_spell_name", "Impenetrable Coruscating Scales of Vishkan")
                 H.set_var("global", nil, ctx, "new_last_scion_spell_level", H.var_num(H.u(ctx), "iso_eldritch_damage_shield_stored_level"))
                 eoc_iso_last_scion_spell_gaining_choose_slot(H.sub_ctx(ctx))
             end
         end
-        if ((function() local ag = H.safe_id('ammunition', "223"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)()) and (H.char_spell_level(H.u(ctx), "iso_eldritch_line_biting_acid") == (-1)) then
+        if (H.wielded_has_ammo(H.u(ctx), "223")) and (H.char_spell_level(H.u(ctx), "iso_eldritch_line_biting_acid") == (-1)) then
             H.set_var("global", nil, ctx, "new_last_scion_spell_id", "iso_eldritch_line_biting_acid")
             H.set_var("global", nil, ctx, "new_last_scion_spell_name", "The Thousandfold Maws of the Black Goat")
             H.set_var("global", nil, ctx, "new_last_scion_spell_level", H.var_num(H.u(ctx), "iso_eldritch_line_biting_acid_stored_level"))
             eoc_iso_last_scion_spell_gaining_choose_slot(H.sub_ctx(ctx))
         end
-        if ((function() local ag = H.safe_id('ammunition', "45"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)()) and (H.char_spell_level(H.u(ctx), "iso_eldritch_cone_lightning") == (-1)) then
+        if (H.wielded_has_ammo(H.u(ctx), "45")) and (H.char_spell_level(H.u(ctx), "iso_eldritch_cone_lightning") == (-1)) then
             H.set_var("global", nil, ctx, "new_last_scion_spell_id", "iso_eldritch_cone_lightning")
             H.set_var("global", nil, ctx, "new_last_scion_spell_name", "Stormtenders' Fulminating Fury")
             H.set_var("global", nil, ctx, "new_last_scion_spell_level", H.var_num(H.u(ctx), "iso_eldritch_cone_lightning_stored_level"))
             eoc_iso_last_scion_spell_gaining_choose_slot(H.sub_ctx(ctx))
         end
-        if ((function() local ag = H.safe_id('ammunition', "380"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)()) and (H.char_spell_level(H.u(ctx), "iso_eldritch_cold_damage_over_time") == (-1)) then
+        if (H.wielded_has_ammo(H.u(ctx), "380")) and (H.char_spell_level(H.u(ctx), "iso_eldritch_cold_damage_over_time") == (-1)) then
             H.set_var("global", nil, ctx, "new_last_scion_spell_id", "iso_eldritch_cold_damage_over_time")
             H.set_var("global", nil, ctx, "new_last_scion_spell_name", "Ebon Bands of Ynthyr")
             H.set_var("global", nil, ctx, "new_last_scion_spell_level", H.var_num(H.u(ctx), "iso_eldritch_cold_damage_over_time_stored_level"))
             eoc_iso_last_scion_spell_gaining_choose_slot(H.sub_ctx(ctx))
         end
-        if (function() local ag = H.safe_id('ammunition', "40"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)() then
+        if H.wielded_has_ammo(H.u(ctx), "40") then
         end
-        if ((function() local ag = H.safe_id('ammunition', "762"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)()) and (H.char_spell_level(H.u(ctx), "iso_eldritch_cold_damage_blast") == (-1)) then
+        if (H.wielded_has_ammo(H.u(ctx), "762")) and (H.char_spell_level(H.u(ctx), "iso_eldritch_cold_damage_blast") == (-1)) then
             H.set_var("global", nil, ctx, "new_last_scion_spell_id", "iso_eldritch_cold_damage_blast")
             H.set_var("global", nil, ctx, "new_last_scion_spell_name", "The Frozen Heart of R'shothai")
             H.set_var("global", nil, ctx, "new_last_scion_spell_level", H.var_num(H.u(ctx), "iso_eldritch_cold_damage_blast_stored_level"))
             eoc_iso_last_scion_spell_gaining_choose_slot(H.sub_ctx(ctx))
         end
-        if (function() local ag = H.safe_id('ammunition', "357mag"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)() then
+        if H.wielded_has_ammo(H.u(ctx), "357mag") then
         end
-        if (function() local ag = H.safe_id('ammunition', "shot"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)() then
+        if H.wielded_has_ammo(H.u(ctx), "shot") then
         end
-        if ((function() local ag = H.safe_id('ammunition', "308"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)()) and (H.char_spell_level(H.u(ctx), "iso_eldritch_invisibile_and_intangible") == (-1)) then
+        if (H.wielded_has_ammo(H.u(ctx), "308")) and (H.char_spell_level(H.u(ctx), "iso_eldritch_invisibile_and_intangible") == (-1)) then
             H.set_var("global", nil, ctx, "new_last_scion_spell_id", "iso_eldritch_invisibile_and_intangible")
             H.set_var("global", nil, ctx, "new_last_scion_spell_name", "The Umbral Transfiguration")
             H.set_var("global", nil, ctx, "new_last_scion_spell_level", H.var_num(H.u(ctx), "iso_eldritch_invisibile_and_intangible_stored_level"))
             eoc_iso_last_scion_spell_gaining_choose_slot(H.sub_ctx(ctx))
         end
-        if (function() local ag = H.safe_id('ammunition', "38"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)() then
+        if H.wielded_has_ammo(H.u(ctx), "38") then
         end
-        if ((function() local ag = H.safe_id('ammunition', "44"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)()) and (H.char_spell_level(H.u(ctx), "iso_eldritch_cure_poison_disease_gas") == (-1)) then
+        if (H.wielded_has_ammo(H.u(ctx), "44")) and (H.char_spell_level(H.u(ctx), "iso_eldritch_cure_poison_disease_gas") == (-1)) then
             H.set_var("global", nil, ctx, "new_last_scion_spell_id", "iso_eldritch_cure_poison_disease_gas")
             H.set_var("global", nil, ctx, "new_last_scion_spell_name", "To Walk Amidst the Fens")
             H.set_var("global", nil, ctx, "new_last_scion_spell_level", H.var_num(H.u(ctx), "iso_eldritch_cure_poison_disease_gas_stored_level"))
             eoc_iso_last_scion_spell_gaining_choose_slot(H.sub_ctx(ctx))
         end
-        if ((function() local ag = H.safe_id('ammunition', "3006"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)()) and (H.char_spell_level(H.u(ctx), "iso_eldritch_polymorph") == (-1)) then
+        if (H.wielded_has_ammo(H.u(ctx), "3006")) and (H.char_spell_level(H.u(ctx), "iso_eldritch_polymorph") == (-1)) then
             H.set_var("global", nil, ctx, "new_last_scion_spell_id", "iso_eldritch_polymorph")
             H.set_var("global", nil, ctx, "new_last_scion_spell_name", "Tsath's Horrific Metamorphosis")
             H.set_var("global", nil, ctx, "new_last_scion_spell_level", H.var_num(H.u(ctx), "iso_eldritch_polymorph_stored_level"))
             eoc_iso_last_scion_spell_gaining_choose_slot(H.sub_ctx(ctx))
         end
-        if ((function() local ag = H.safe_id('ammunition', "45colt"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)()) and (H.char_spell_level(H.u(ctx), "iso_eldritch_destroy_nether") == (-1)) then
+        if (H.wielded_has_ammo(H.u(ctx), "45colt")) and (H.char_spell_level(H.u(ctx), "iso_eldritch_destroy_nether") == (-1)) then
             H.set_var("global", nil, ctx, "new_last_scion_spell_id", "iso_eldritch_destroy_nether")
             H.set_var("global", nil, ctx, "new_last_scion_spell_name", "Thricefold Abjuration of the Outside")
             H.set_var("global", nil, ctx, "new_last_scion_spell_level", H.var_num(H.u(ctx), "iso_eldritch_destroy_nether_stored_level"))
             eoc_iso_last_scion_spell_gaining_choose_slot(H.sub_ctx(ctx))
         end
-        if ((function() local ag = H.safe_id('ammunition', "762R"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)()) and (H.char_spell_level(H.u(ctx), "iso_eldritch_imprisonment") == (-1)) then
+        if (H.wielded_has_ammo(H.u(ctx), "762R")) and (H.char_spell_level(H.u(ctx), "iso_eldritch_imprisonment") == (-1)) then
             H.set_var("global", nil, ctx, "new_last_scion_spell_id", "iso_eldritch_imprisonment")
             H.set_var("global", nil, ctx, "new_last_scion_spell_name", "The Adamantine Gaol of Emthys")
             H.set_var("global", nil, ctx, "new_last_scion_spell_level", H.var_num(H.u(ctx), "iso_eldritch_imprisonment_stored_level"))
             eoc_iso_last_scion_spell_gaining_choose_slot(H.sub_ctx(ctx))
         end
-        if (function() local ag = H.safe_id('ammunition', "10mm"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)() then
+        if H.wielded_has_ammo(H.u(ctx), "10mm") then
         end
-        if ((function() local ag = H.safe_id('ammunition', "270win"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)()) and (H.char_spell_level(H.u(ctx), "iso_eldritch_summon_shadows") == (-1)) then
+        if (H.wielded_has_ammo(H.u(ctx), "270win")) and (H.char_spell_level(H.u(ctx), "iso_eldritch_summon_shadows") == (-1)) then
             H.set_var("global", nil, ctx, "new_last_scion_spell_id", "iso_eldritch_summon_shadows")
             H.set_var("global", nil, ctx, "new_last_scion_spell_name", "The Adamantine Gaol of Emthys")
             H.set_var("global", nil, ctx, "new_last_scion_spell_level", H.var_num(H.u(ctx), "iso_eldritch_summon_shadows_stored_level"))
             eoc_iso_last_scion_spell_gaining_choose_slot(H.sub_ctx(ctx))
         end
-        if (function() local ag = H.safe_id('ammunition', "410shot"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)() then
+        if H.wielded_has_ammo(H.u(ctx), "410shot") then
         end
-        if (function() local ag = H.safe_id('ammunition', "123ln"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)() then
+        if H.wielded_has_ammo(H.u(ctx), "123ln") then
         end
-        if (function() local ag = H.safe_id('ammunition', "300"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)() then
+        if H.wielded_has_ammo(H.u(ctx), "300") then
         end
-        if (function() local ag = H.safe_id('ammunition', "303"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)() then
+        if H.wielded_has_ammo(H.u(ctx), "303") then
         end
-        if (function() local ag = H.safe_id('ammunition', "30carbine"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)() then
+        if H.wielded_has_ammo(H.u(ctx), "30carbine") then
         end
-        if (function() local ag = H.safe_id('ammunition', "32"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)() then
+        if H.wielded_has_ammo(H.u(ctx), "32") then
         end
-        if (function() local ag = H.safe_id('ammunition', "338lapua"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)() then
+        if H.wielded_has_ammo(H.u(ctx), "338lapua") then
         end
-        if (function() local ag = H.safe_id('ammunition', "357sig"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)() then
+        if H.wielded_has_ammo(H.u(ctx), "357sig") then
         end
-        if (function() local ag = H.safe_id('ammunition', "50"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)() then
+        if H.wielded_has_ammo(H.u(ctx), "50") then
         end
-        if ((function() local ag = H.safe_id('ammunition', "40x46mm"); return H.u(ctx) ~= nil and ag ~= nil and services.inventory.wielded_matches(H.u(ctx), ag).value == true end)()) and (H.char_spell_level(H.u(ctx), "iso_eldritch_mass_aoe_zombie_destruction") == (-1)) then
+        if (H.wielded_has_ammo(H.u(ctx), "40x46mm")) and (H.char_spell_level(H.u(ctx), "iso_eldritch_mass_aoe_zombie_destruction") == (-1)) then
             H.set_var("global", nil, ctx, "new_last_scion_spell_id", "iso_eldritch_mass_aoe_zombie_destruction")
             H.set_var("global", nil, ctx, "new_last_scion_spell_name", "The Most Excellent Obliteration of Blasphemies")
             H.set_var("global", nil, ctx, "new_last_scion_spell_level", H.var_num(H.u(ctx), "iso_eldritch_mass_aoe_zombie_destruction_stored_level"))
             eoc_iso_last_scion_spell_gaining_choose_slot(H.sub_ctx(ctx))
         end
-        do local _t = math.max(1, 0); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ISO_LAST_SCION_SPELL_GAINING_WHEN_PICK_UP_GUN_REMOVE_GUN", nil) end end
+        H.schedule_eoc(0, "eoc:EOC_ISO_LAST_SCION_SPELL_GAINING_WHEN_PICK_UP_GUN_REMOVE_GUN")
         return true
     end
     return false

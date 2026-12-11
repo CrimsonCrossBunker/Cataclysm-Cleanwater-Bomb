@@ -749,7 +749,7 @@ ccb.runtime.handler("dlg_cond_test_compare_int_5", function(ctx)
 end)
 
 ccb.runtime.handler("dlg_cond_test_compare_int_29", function(ctx)
-    return (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == (-3))
+    return ((H.creature_z(H.u(ctx))) == (-3))
 end)
 
 ccb.runtime.handler("dlg_cond_test_compare_int_33", function(ctx)
@@ -877,39 +877,39 @@ ccb.runtime.handler("dlg_act_test_compare_int", function(ctx)
 end)
 
 ccb.runtime.handler("dlg_act_test_arithmetic_17", function(ctx)
-    do local _cur = services.turn(); local _nxt = (services.time.calendar().start_of_cataclysm.turn + 1); local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.time.set_now(services.time.point(math.floor(_val + 0.5))) end
+    do local _cur = services.turn(); local _nxt = (services.time.calendar().start_of_cataclysm.turn + 1); local _val = _nxt; services.time.set_now(services.time.point(math.floor(_val + 0.5))) end
 end)
 
 ccb.runtime.handler("dlg_act_test_arithmetic", function(ctx)
-    do local _cur = H.weather_val('temperature'); local _nxt = ((((2) - 32) * 5 / 9) + 273.15); local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.weather.set_current_temperature(services.units.new('temperature', _val, 'kelvin')) end
+    do local _cur = H.weather_val('temperature'); local _nxt = ((((2) - 32) * 5 / 9) + 273.15); local _val = _nxt; services.weather.set_current_temperature(services.units.new('temperature', _val, 'kelvin')) end
 end)
 
 ccb.runtime.handler("dlg_act_test_arithmetic_12", function(ctx)
-    do local _cur = H.weather_val('windpower'); local _nxt = 3; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.weather.set_windpower(_val) end
+    do local _cur = H.weather_val('windpower'); local _nxt = 3; local _val = _nxt; services.weather.set_windpower(_val) end
 end)
 
 ccb.runtime.handler("dlg_act_test_arithmetic_5", function(ctx)
-    do local _cur = H.weather_val('humidity'); local _nxt = 4; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.weather.set_humidity(_val) end
+    do local _cur = H.weather_val('humidity'); local _nxt = 4; local _val = _nxt; services.weather.set_humidity(_val) end
 end)
 
 ccb.runtime.handler("dlg_act_test_arithmetic_9", function(ctx)
-    do local _cur = H.weather_val('pressure'); local _nxt = 5; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.weather.set_pressure(_val) end
+    do local _cur = H.weather_val('pressure'); local _nxt = 5; local _val = _nxt; services.weather.set_pressure(_val) end
 end)
 
 ccb.runtime.handler("dlg_act_test_arithmetic_strength_base", function(ctx)
-    do local _a = H.u(ctx); if _a then local _cur = H.char_stat(_a, "strength_base"); local _nxt = 6; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.characters.set_attributes(_a, { strength_base = math.modf(_val) }) end end
+    do local _a = H.u(ctx); if _a then local _cur = H.char_stat(_a, "strength_base"); local _nxt = 6; local _val = _nxt; services.characters.set_attributes(_a, { strength_base = math.modf(_val) }) end end
 end)
 
 ccb.runtime.handler("dlg_act_test_arithmetic_dexterity_base", function(ctx)
-    do local _a = H.u(ctx); if _a then local _cur = H.char_stat(_a, "dexterity_base"); local _nxt = 7; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.characters.set_attributes(_a, { dexterity_base = math.modf(_val) }) end end
+    do local _a = H.u(ctx); if _a then local _cur = H.char_stat(_a, "dexterity_base"); local _nxt = 7; local _val = _nxt; services.characters.set_attributes(_a, { dexterity_base = math.modf(_val) }) end end
 end)
 
 ccb.runtime.handler("dlg_act_test_arithmetic_intelligence_base", function(ctx)
-    do local _a = H.u(ctx); if _a then local _cur = H.char_stat(_a, "intelligence_base"); local _nxt = 8; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.characters.set_attributes(_a, { intelligence_base = math.modf(_val) }) end end
+    do local _a = H.u(ctx); if _a then local _cur = H.char_stat(_a, "intelligence_base"); local _nxt = 8; local _val = _nxt; services.characters.set_attributes(_a, { intelligence_base = math.modf(_val) }) end end
 end)
 
 ccb.runtime.handler("dlg_act_test_arithmetic_perception_base", function(ctx)
-    do local _a = H.u(ctx); if _a then local _cur = H.char_stat(_a, "perception_base"); local _nxt = 9; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.characters.set_attributes(_a, { perception_base = math.modf(_val) }) end end
+    do local _a = H.u(ctx); if _a then local _cur = H.char_stat(_a, "perception_base"); local _nxt = 9; local _val = _nxt; services.characters.set_attributes(_a, { perception_base = math.modf(_val) }) end end
 end)
 
 ccb.runtime.handler("dlg_act_test_arithmetic_16", function(ctx)
@@ -917,7 +917,7 @@ ccb.runtime.handler("dlg_act_test_arithmetic_16", function(ctx)
 end)
 
 ccb.runtime.handler("dlg_act_test_arithmetic_owed", function(ctx)
-    do local _a = H.npc(ctx); if _a then local _cur = H.npc_opinion(_a, 'owed'); local _nxt = 12; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.npcs.add_debt(_a, math.modf(_val) - math.modf(_cur)) end end
+    do local _a = H.npc(ctx); if _a then local _cur = H.npc_opinion(_a, 'owed'); local _nxt = 12; local _val = _nxt; services.npcs.add_debt(_a, math.modf(_val) - math.modf(_cur)) end end
 end)
 
 ccb.runtime.handler("dlg_act_test_arithmetic_skill_driving", function(ctx)
@@ -932,15 +932,15 @@ ccb.runtime.handler("dlg_act_test_arithmetic_skill_driving", function(ctx)
 end)
 
 ccb.runtime.handler("dlg_act_test_arithmetic_20", function(ctx)
-    do local _a = H.u(ctx); local _cs = H.creature_snap(_a); local _p = _cs and _cs.position; if _a and _p then local _cur = _p.x; local _nxt = (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.x or 0 end)()) - 1); local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); local _iv = math.modf(_val); services.relocation.set_position(_a, services.coords.tripoint_abs_ms(_iv, _p.y, _p.z)) end end
+    do local _a = H.u(ctx); local _cs = H.creature_snap(_a); local _p = _cs and _cs.position; if _a and _p then local _cur = _p.x; local _nxt = (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.x or 0 end)()) - 1); local _val = _nxt; local _iv = math.modf(_val); services.relocation.set_position(_a, services.coords.tripoint_abs_ms(_iv, _p.y, _p.z)) end end
 end)
 
 ccb.runtime.handler("dlg_act_test_arithmetic_15", function(ctx)
-    do local _a = H.u(ctx); local _cs = H.creature_snap(_a); local _p = _cs and _cs.position; if _a and _p then local _cur = _p.y; local _nxt = (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.y or 0 end)()) + 2); local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); local _iv = math.modf(_val); services.relocation.set_position(_a, services.coords.tripoint_abs_ms(_p.x, _iv, _p.z)) end end
+    do local _a = H.u(ctx); local _cs = H.creature_snap(_a); local _p = _cs and _cs.position; if _a and _p then local _cur = _p.y; local _nxt = (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.y or 0 end)()) + 2); local _val = _nxt; local _iv = math.modf(_val); services.relocation.set_position(_a, services.coords.tripoint_abs_ms(_p.x, _iv, _p.z)) end end
 end)
 
 ccb.runtime.handler("dlg_act_test_arithmetic_3", function(ctx)
-    do local _a = H.u(ctx); local _cs = H.creature_snap(_a); local _p = _cs and _cs.position; if _a and _p then local _cur = _p.z; local _nxt = (-3); local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); local _iv = math.modf(_val); services.relocation.set_position(_a, services.coords.tripoint_abs_ms(_p.x, _p.y, _iv)) end end
+    do local _a = H.u(ctx); local _cs = H.creature_snap(_a); local _p = _cs and _cs.position; if _a and _p then local _cur = _p.z; local _nxt = (-3); local _val = _nxt; local _iv = math.modf(_val); services.relocation.set_position(_a, services.coords.tripoint_abs_ms(_p.x, _p.y, _iv)) end end
 end)
 
 ccb.runtime.handler("dlg_act_test_arithmetic_19", function(ctx)
@@ -953,7 +953,7 @@ ccb.runtime.handler("dlg_act_test_arithmetic_10", function(ctx)
 end)
 
 ccb.runtime.handler("dlg_act_test_arithmetic_18", function(ctx)
-    do local _a = H.u(ctx); if _a then local _cur = H.char_bionic_power(_a, 'power_percentage'); local _nxt = 20; local _pct = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); local _tv = math.modf((H.char_bionic_power(_a, 'power_max') * _pct) / 100); H.set_bionic_power(_a, _tv, '=') end end
+    do local _a = H.u(ctx); if _a then local _cur = H.char_bionic_power(_a, 'power_percentage'); local _nxt = 20; local _pct = _nxt; local _tv = math.modf((H.char_bionic_power(_a, 'power_max') * _pct) / 100); H.set_bionic_power(_a, _tv, '=') end end
 end)
 
 ccb.runtime.handler("dlg_act_test_arithmetic_4", function(ctx)
@@ -966,7 +966,7 @@ ccb.runtime.handler("dlg_act_test_arithmetic_8", function(ctx)
 end)
 
 ccb.runtime.handler("dlg_act_test_arithmetic_14", function(ctx)
-    do local _a = H.u(ctx); if _a then local _mx = H.char_mana(_a, 'maximum'); local _cur = (_mx == 0) and 0 or (H.char_mana(_a, 'current') * 100.0 / _mx); local _nxt = 25; local _pct = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); local _tv = math.modf((_mx * _pct) / 100); services.spells.set_mana_raw(_a, _tv) end end
+    do local _a = H.u(ctx); if _a then local _mx = H.char_mana(_a, 'maximum'); local _cur = (_mx == 0) and 0 or (H.char_mana(_a, 'current') * 100.0 / _mx); local _nxt = 25; local _pct = _nxt; local _tv = math.modf((_mx * _pct) / 100); services.spells.set_mana_raw(_a, _tv) end end
 end)
 
 ccb.runtime.handler("dlg_act_test_arithmetic_11", function(ctx)
@@ -974,7 +974,7 @@ ccb.runtime.handler("dlg_act_test_arithmetic_11", function(ctx)
 end)
 
 ccb.runtime.handler("dlg_act_test_arithmetic_13", function(ctx)
-    do local _a = H.u(ctx); if _a then if "=" == '=' then services.needs.set_calories(_a, math.floor(23 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 23; local _d = ("=" == '+=') and _nxt or (("=" == '-=') and -_nxt or (("=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), false) end end end
+    H.adjust_calories(H.u(ctx), 23, "=", false)
 end)
 
 ccb.runtime.handler("dlg_act_test_arithmetic_spell_4", function(ctx)
@@ -992,11 +992,11 @@ ccb.runtime.handler("dlg_act_test_arithmetic_spell_2", function(ctx)
 end)
 
 ccb.runtime.handler("dlg_act_test_arithmetic_spell", function(ctx)
-    do local _a, _sp = H.u(ctx), "test_spell_pew"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = (-1); local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+    H.adjust_spell_exp(H.u(ctx), "test_spell_pew", (-1), "=")
 end)
 
 ccb.runtime.handler("dlg_act_test_arithmetic_spell_3", function(ctx)
-    do local _a, _sp = H.u(ctx), "test_spell_pew"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = 11006; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+    H.adjust_spell_exp(H.u(ctx), "test_spell_pew", 11006, "=")
 end)
 
 ccb.runtime.handler("dlg_act_test_arithmetic_6", function(ctx)

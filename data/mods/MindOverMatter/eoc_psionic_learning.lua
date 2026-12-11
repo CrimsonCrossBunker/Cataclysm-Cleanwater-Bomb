@@ -122,10 +122,10 @@ return function(E, H)
     if (H.has_effect(H.u(ctx), "effect_black_nether_water_nightmares")) and services.random.native_probability((1), (4)) then
         services.messages.add((services.snippets.native_random("black_nether_water_nightmares") or ''), "bad")
         do local _g = H.safe_id('morale', "morale_nightmare"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(services.random.native_int(-30, -15)), -30, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
-        do local _eg = H.safe_id('effect', "effect_black_nether_water_nightmares"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_black_nether_water_nightmares")
         return true
     else
-        do local _eg = H.safe_id('effect', "effect_black_nether_water_nightmares"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_black_nether_water_nightmares")
         return false
     end
     end
@@ -194,7 +194,7 @@ return function(E, H)
 
     EOC["EOC_MINDOVERMATTER_PRE_COLD_TO_COLD"] = function(ctx)
     if H.has_effect(H.u(ctx), "pre_cold") then
-        do local _eg = H.safe_id('effect', "pre_cold"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "pre_cold")
         H.eoc_add_effect(H.u(ctx), "cold", services.random.native_float(86400, 1209600), nil, nil, nil)
         return true
     end
@@ -207,8 +207,8 @@ return function(E, H)
 
     EOC["EOC_MINDOVERMATTER_PRE_CONJUNCTIVITIS_BACTERIAL_TO_CONJUNCTIVITIS_BACTERIAL"] = function(ctx)
     if H.has_effect(H.u(ctx), "pre_conjunctivitis_bacterial") then
-        do local _eg = H.safe_id('effect', "pre_conjunctivitis_viral"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "pre_conjunctivitis_bacterial"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "pre_conjunctivitis_viral")
+        H.remove_effect(H.u(ctx), "pre_conjunctivitis_bacterial")
         H.eoc_add_effect(H.u(ctx), "conjunctivitis_bacterial", (services.random.native_int(0, H.round_half_away(259200)) + 432000), "eyes", nil, nil)
         return true
     end
@@ -221,8 +221,8 @@ return function(E, H)
 
     EOC["EOC_MINDOVERMATTER_PRE_CONJUNCTIVITIS_VIRAL_TO_CONJUNCTIVITIS_VIRAL"] = function(ctx)
     if H.has_effect(H.u(ctx), "pre_conjunctivitis_viral") then
-        do local _eg = H.safe_id('effect', "pre_conjunctivitis_viral"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "pre_conjunctivitis_bacterial"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "pre_conjunctivitis_viral")
+        H.remove_effect(H.u(ctx), "pre_conjunctivitis_bacterial")
         H.eoc_add_effect(H.u(ctx), "conjunctivitis_viral", (services.random.native_int(0, H.round_half_away(259200)) + 432000), "eyes", nil, nil)
         return true
     end
@@ -235,7 +235,7 @@ return function(E, H)
 
     EOC["EOC_MINDOVERMATTER_PRE_FLU_TO_FLU"] = function(ctx)
     if H.has_effect(H.u(ctx), "pre_flu") then
-        do local _eg = H.safe_id('effect', "pre_flu"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "pre_flu")
         H.eoc_add_effect(H.u(ctx), "flu", services.random.native_float(259200, 864000), nil, nil, nil)
         return true
     end
@@ -249,10 +249,10 @@ return function(E, H)
     eoc_mom_dimensional_anchor_will_cancel_powers_escalating_checker = function(ctx)
     if (H.u(ctx) ~= nil and H.safe_id('json_flag', "DIMENSIONAL_ANCHOR") ~= nil and services.inventory.has_worn_flag(H.u(ctx), H.safe_id('json_flag', "DIMENSIONAL_ANCHOR")).value == true) and (H.has_effect(H.u(ctx), "effect_mom_dimensionally_anchored_eventually_cancel_concentration")) then
         if services.random.native_probability((H.creature_effect_intensity(H.u(ctx), "effect_mom_dimensionally_anchored_eventually_cancel_concentration")), (100)) then
-            do local _eg = H.safe_id('effect', "effect_mom_dimensionally_anchored_eventually_cancel_concentration"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+            H.remove_effect(H.u(ctx), "effect_mom_dimensionally_anchored_eventually_cancel_concentration")
             H.run_eoc("EOC_END_PSI_POWERS", ctx, nil, nil, nil)
         else
-            do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_MOM_DIMENSIONAL_ANCHOR_WILL_CANCEL_POWERS_ESCALATING_CHECKER", nil) end end
+            H.schedule_eoc(1, "eoc:EOC_MOM_DIMENSIONAL_ANCHOR_WILL_CANCEL_POWERS_ESCALATING_CHECKER")
         end
         return true
     end
@@ -283,18 +283,18 @@ return function(E, H)
         H.eoc_add_effect(H.npc(ctx), "effect_mom_tindalos_hounds_corrupted_stride", 300, nil, nil, nil)
         return true
     else
-        do local _eg = H.safe_id('effect', "effect_hound_extended_speed_bonus"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "effect_mom_tindalos_hounds_corrupted_stride"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.npc(ctx) and _eg then services.effects.remove(H.npc(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_hound_extended_speed_bonus")
+        H.remove_effect(H.npc(ctx), "effect_mom_tindalos_hounds_corrupted_stride")
         return false
     end
     end
 
     COND["EOC_MOM_PREMONITION_QUIET_FARMSTEAD_WARNING"] = function(ctx)
-        return ((H.has_effect(H.u(ctx), "effect_clair_premonition")) and (not (H.has_effect(H.u(ctx), "effect_premonition_quiet_farm_limiter"))) and (not (H.char_has_trait(H.u(ctx), "NOT_GLASS") == 1)) and (((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "unvitrified_farm_1", 2) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "unvitrified_farm_0", 2) end)()))) == true
+        return ((H.has_effect(H.u(ctx), "effect_clair_premonition")) and (not (H.has_effect(H.u(ctx), "effect_premonition_quiet_farm_limiter"))) and (not (H.char_has_trait(H.u(ctx), "NOT_GLASS") == 1)) and ((H.char_near_om_loc(H.u(ctx), "unvitrified_farm_1", 2)) or (H.char_near_om_loc(H.u(ctx), "unvitrified_farm_0", 2)))) == true
     end
 
     EOC["EOC_MOM_PREMONITION_QUIET_FARMSTEAD_WARNING"] = function(ctx)
-    if (H.has_effect(H.u(ctx), "effect_clair_premonition")) and (not (H.has_effect(H.u(ctx), "effect_premonition_quiet_farm_limiter"))) and (not (H.char_has_trait(H.u(ctx), "NOT_GLASS") == 1)) and (((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "unvitrified_farm_1", 2) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "unvitrified_farm_0", 2) end)())) then
+    if (H.has_effect(H.u(ctx), "effect_clair_premonition")) and (not (H.has_effect(H.u(ctx), "effect_premonition_quiet_farm_limiter"))) and (not (H.char_has_trait(H.u(ctx), "NOT_GLASS") == 1)) and ((H.char_near_om_loc(H.u(ctx), "unvitrified_farm_1", 2)) or (H.char_near_om_loc(H.u(ctx), "unvitrified_farm_0", 2))) then
         ccb.presentation.notice(ctx:expand_text(services.translate("As you approach the farmhouse the hair rises on the back of your neck.  Despite the calm appearance you have a distinct sense of danger here.  Things are not as they seem.")))
         H.eoc_add_effect(H.u(ctx), "effect_premonition_quiet_farm_limiter", 86400, nil, nil, nil)
         return true
@@ -378,7 +378,7 @@ return function(E, H)
     end
 
     EOC["EOC_MoM_AEA_INTENSIFY_NEARBY_FLAMES"] = function(ctx)
-    do local _o = (H.char_snap(H.u(ctx)) or {}).creature.position; if _o then local _pg = services.world.points_nearby(_o, { max_radius = math.floor((5 + services.random.native_int(0, H.round_half_away(10)))) }); for _, _pt in ipairs((_pg and _pg.items) or {}) do local _p = _pt.position; H.set_var("context", nil, ctx, "MoM_AEA_val", _p); if (function() local p = H.get_tripoint_var("context", nil, ctx, "MoM_AEA_val"); local fg = H.safe_id('field', "fd_fire"); return p ~= nil and fg ~= nil and services.gameplay.environment.field_exists(p, "fd_fire", true) end)() then for _, _eid in ipairs({ "EOC_MoM_AEA_INTENSIFY_NEARBY_FLAMES_ACTION" }) do H.run_eoc(_eid, ctx) end; if false then break end end end end end
+    do local _o = (H.char_snap(H.u(ctx)) or {}).creature.position; if _o then local _pg = services.world.points_nearby(_o, { max_radius = math.floor((5 + services.random.native_int(0, H.round_half_away(10)))) }); for _, _pt in ipairs((_pg and _pg.items) or {}) do local _p = _pt.position; H.set_var("context", nil, ctx, "MoM_AEA_val", _p); if H.pos_in_field(H.get_tripoint_var("context", nil, ctx, "MoM_AEA_val"), "fd_fire") then for _, _eid in ipairs({ "EOC_MoM_AEA_INTENSIFY_NEARBY_FLAMES_ACTION" }) do H.run_eoc(_eid, ctx) end; if false then break end end end end end
     return true
     end
 
@@ -438,10 +438,10 @@ return function(E, H)
 
     eoc_powers_in_nether_location_checker_in_nether_3 = function(ctx)
     if H.var_num(H.u(ctx), "using_appropriate_matrix_crystal_for_dissipation") ~= 1 then
-        do local _a, _v = H.u(ctx), "vitamin_psionic_drain"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = (services.random.native_int(0, H.round_half_away(7)) + 1); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "vitamin_psionic_drain", (services.random.native_int(0, H.round_half_away(7)) + 1), "+=")
         return true
     else
-        do local _a, _v = H.u(ctx), "vitamin_psionic_drain"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_int(0, H.round_half_away(2)); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "vitamin_psionic_drain", services.random.native_int(0, H.round_half_away(2)), "+=")
         return false
     end
     end
@@ -453,10 +453,10 @@ return function(E, H)
 
     eoc_powers_in_nether_location_checker_near_nether_3 = function(ctx)
     if H.var_num(H.u(ctx), "using_appropriate_matrix_crystal_for_dissipation") ~= 1 then
-        do local _a, _v = H.u(ctx), "vitamin_psionic_drain"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_int(0, H.round_half_away(4)); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "vitamin_psionic_drain", services.random.native_int(0, H.round_half_away(4)), "+=")
         return true
     else
-        do local _a, _v = H.u(ctx), "vitamin_psionic_drain"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_int(0, H.round_half_away(1)); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "vitamin_psionic_drain", services.random.native_int(0, H.round_half_away(1)), "+=")
         return false
     end
     end
@@ -503,7 +503,7 @@ return function(E, H)
     end
 
     EOC["EOC_REMOVE_REFUGEE_CENTER_TRAITOR_BANISHED"] = function(ctx)
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "evac_center_19"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "remove_refugee_center_traitor_because_banished" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+    H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "remove_refugee_center_traitor_because_banished" }, "evac_center_19")
     return true
     end
 
@@ -583,7 +583,7 @@ return function(E, H)
 
     EOC["pigeon_aura"] = function(ctx)
     if H.u(ctx) ~= nil then
-        do local _a, _v = H.u(ctx), "passenger_pigeon_aura"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = (400 + services.random.native_int(0, H.round_half_away(100))); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "passenger_pigeon_aura", (400 + services.random.native_int(0, H.round_half_away(100))), "+=")
         return true
     end
     return false
@@ -596,7 +596,7 @@ return function(E, H)
     eoc_defense_mode_wave_control_premenition = function(ctx)
     if H.char_spell_level(H.u(ctx), "clair_danger_sense") >= 1 then
         ccb.presentation.notice(ctx:expand_text(services.translate("You feel a multitude of foes coming for you, bleary-eyed and full of bloodlust.  Steel yourself, for the horde is coming.")))
-        do local _t = math.max(1, math.floor(((H.char_spell_level(H.u(ctx), "clair_danger_sense") * 4) + 5))); if services.characters then ccb.tasks.after(_t, "eoc:DEFENSE_MODE_WAVE_CONTROL_ACTUAL", nil) end end
+        H.schedule_eoc(math.floor(((H.char_spell_level(H.u(ctx), "clair_danger_sense") * 4) + 5)), "eoc:DEFENSE_MODE_WAVE_CONTROL_ACTUAL")
         return true
     else
         eoc_defense_mode_wave_control_actual(H.sub_ctx(ctx))
@@ -613,12 +613,12 @@ return function(E, H)
     if H.creature_has_effect(H.u(ctx), "effect_clair_premonition") or H.creature_has_effect(H.u(ctx), "effect_clair_sense_hostile_creatures") then
         ccb.presentation.notice(ctx:expand_text(services.translate("You feel hostile eyes watching you and rapidly getting closer.  Someone has it in for you.")))
         if (H.has_effect(H.u(ctx), "effect_clair_premonition")) and (H.has_effect(H.u(ctx), "effect_clair_sense_hostile_creatures")) then
-            do local _t = math.max(1, math.floor(((((H.char_spell_level(H.u(ctx), "clair_danger_sense") + H.char_spell_level(H.u(ctx), "clair_danger_sense_knack")) * 4) + (H.char_spell_level(H.u(ctx), "clair_sense_hostile_creatures") * 8)) + 5))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BANDIT_ASSASSIN_1_ACTUAL_FAR", nil) end end
+            H.schedule_eoc(math.floor(((((H.char_spell_level(H.u(ctx), "clair_danger_sense") + H.char_spell_level(H.u(ctx), "clair_danger_sense_knack")) * 4) + (H.char_spell_level(H.u(ctx), "clair_sense_hostile_creatures") * 8)) + 5)), "eoc:EOC_BANDIT_ASSASSIN_1_ACTUAL_FAR")
         end
         if H.has_effect(H.u(ctx), "effect_clair_premonition") then
-            do local _t = math.max(1, math.floor((((H.char_spell_level(H.u(ctx), "clair_danger_sense") + H.char_spell_level(H.u(ctx), "clair_danger_sense_knack")) * 4) + 5))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BANDIT_ASSASSIN_1_ACTUAL_FAR", nil) end end
+            H.schedule_eoc(math.floor((((H.char_spell_level(H.u(ctx), "clair_danger_sense") + H.char_spell_level(H.u(ctx), "clair_danger_sense_knack")) * 4) + 5)), "eoc:EOC_BANDIT_ASSASSIN_1_ACTUAL_FAR")
         else
-            do local _t = math.max(1, math.floor(((H.char_spell_level(H.u(ctx), "clair_sense_hostile_creatures") * 8) + 5))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BANDIT_ASSASSIN_1_ACTUAL_FAR", nil) end end
+            H.schedule_eoc(math.floor(((H.char_spell_level(H.u(ctx), "clair_sense_hostile_creatures") * 8) + 5)), "eoc:EOC_BANDIT_ASSASSIN_1_ACTUAL_FAR")
         end
         return true
     else
@@ -636,12 +636,12 @@ return function(E, H)
     if H.creature_has_effect(H.u(ctx), "effect_clair_premonition") or H.creature_has_effect(H.u(ctx), "effect_clair_sense_hostile_creatures") then
         ccb.presentation.notice(ctx:expand_text(services.translate("You feel hostile eyes watching you and rapidly getting closer.  Someone has it in for you.")))
         if (H.has_effect(H.u(ctx), "effect_clair_premonition")) and (H.has_effect(H.u(ctx), "effect_clair_sense_hostile_creatures")) then
-            do local _t = math.max(1, math.floor(((((H.char_spell_level(H.u(ctx), "clair_danger_sense") + H.char_spell_level(H.u(ctx), "clair_danger_sense_knack")) * 4) + (H.char_spell_level(H.u(ctx), "clair_sense_hostile_creatures") * 8)) + 5))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BANDIT_ASSASSIN_2_ACTUAL_FAR", nil) end end
+            H.schedule_eoc(math.floor(((((H.char_spell_level(H.u(ctx), "clair_danger_sense") + H.char_spell_level(H.u(ctx), "clair_danger_sense_knack")) * 4) + (H.char_spell_level(H.u(ctx), "clair_sense_hostile_creatures") * 8)) + 5)), "eoc:EOC_BANDIT_ASSASSIN_2_ACTUAL_FAR")
         end
         if H.has_effect(H.u(ctx), "effect_clair_premonition") then
-            do local _t = math.max(1, math.floor((((H.char_spell_level(H.u(ctx), "clair_danger_sense") + H.char_spell_level(H.u(ctx), "clair_danger_sense_knack")) * 4) + 5))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BANDIT_ASSASSIN_2_ACTUAL_FAR", nil) end end
+            H.schedule_eoc(math.floor((((H.char_spell_level(H.u(ctx), "clair_danger_sense") + H.char_spell_level(H.u(ctx), "clair_danger_sense_knack")) * 4) + 5)), "eoc:EOC_BANDIT_ASSASSIN_2_ACTUAL_FAR")
         else
-            do local _t = math.max(1, math.floor(((H.char_spell_level(H.u(ctx), "clair_sense_hostile_creatures") * 8) + 5))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BANDIT_ASSASSIN_2_ACTUAL_FAR", nil) end end
+            H.schedule_eoc(math.floor(((H.char_spell_level(H.u(ctx), "clair_sense_hostile_creatures") * 8) + 5)), "eoc:EOC_BANDIT_ASSASSIN_2_ACTUAL_FAR")
         end
         return true
     else
@@ -659,12 +659,12 @@ return function(E, H)
     if H.creature_has_effect(H.u(ctx), "effect_clair_premonition") or H.creature_has_effect(H.u(ctx), "effect_clair_sense_hostile_creatures") then
         ccb.presentation.notice(ctx:expand_text(services.translate("You feel several sets of hostile eyes watching you and rapidly getting closer.  Someone has it in for you.")))
         if (H.has_effect(H.u(ctx), "effect_clair_premonition")) and (H.has_effect(H.u(ctx), "effect_clair_sense_hostile_creatures")) then
-            do local _t = math.max(1, math.floor(((((H.char_spell_level(H.u(ctx), "clair_danger_sense") + H.char_spell_level(H.u(ctx), "clair_danger_sense_knack")) * 4) + (H.char_spell_level(H.u(ctx), "clair_sense_hostile_creatures") * 8)) + 5))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BANDIT_ASSASSIN_3_ACTUAL_FAR", nil) end end
+            H.schedule_eoc(math.floor(((((H.char_spell_level(H.u(ctx), "clair_danger_sense") + H.char_spell_level(H.u(ctx), "clair_danger_sense_knack")) * 4) + (H.char_spell_level(H.u(ctx), "clair_sense_hostile_creatures") * 8)) + 5)), "eoc:EOC_BANDIT_ASSASSIN_3_ACTUAL_FAR")
         end
         if H.has_effect(H.u(ctx), "effect_clair_premonition") then
-            do local _t = math.max(1, math.floor((((H.char_spell_level(H.u(ctx), "clair_danger_sense") + H.char_spell_level(H.u(ctx), "clair_danger_sense_knack")) * 4) + 5))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BANDIT_ASSASSIN_3_ACTUAL_FAR", nil) end end
+            H.schedule_eoc(math.floor((((H.char_spell_level(H.u(ctx), "clair_danger_sense") + H.char_spell_level(H.u(ctx), "clair_danger_sense_knack")) * 4) + 5)), "eoc:EOC_BANDIT_ASSASSIN_3_ACTUAL_FAR")
         else
-            do local _t = math.max(1, math.floor(((H.char_spell_level(H.u(ctx), "clair_sense_hostile_creatures") * 8) + 5))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BANDIT_ASSASSIN_3_ACTUAL_FAR", nil) end end
+            H.schedule_eoc(math.floor(((H.char_spell_level(H.u(ctx), "clair_sense_hostile_creatures") * 8) + 5)), "eoc:EOC_BANDIT_ASSASSIN_3_ACTUAL_FAR")
         end
         return true
     else
@@ -681,7 +681,7 @@ return function(E, H)
     EOC["EOC_DEFENSE_MODE_BANDIT_ATTACK"] = function(ctx)
     if H.char_spell_level(H.u(ctx), "clair_danger_sense") >= 1 then
         ccb.presentation.notice(ctx:expand_text(services.translate("You feel a multitude of hostile eyes watching you and rapidly getting closer.  The masses have it in for you.")))
-        do local _t = math.max(1, math.floor(((H.char_spell_level(H.u(ctx), "clair_danger_sense") * 4) + 5))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_DEFENSE_MODE_BANDIT_ATTACK_ACTUAL", nil) end end
+        H.schedule_eoc(math.floor(((H.char_spell_level(H.u(ctx), "clair_danger_sense") * 4) + 5)), "eoc:EOC_DEFENSE_MODE_BANDIT_ATTACK_ACTUAL")
         return true
     end
     return false
@@ -694,7 +694,7 @@ return function(E, H)
     EOC["EOC_DEFENSE_MODE_RANDOM_NPC_ROBBER"] = function(ctx)
     if H.char_spell_level(H.u(ctx), "clair_danger_sense") >= 1 then
         ccb.presentation.notice(ctx:expand_text(services.translate("You feel greedy, insidious eyes watching you and rapidly getting closer.  Someone has it out for your stuff.")))
-        do local _t = math.max(1, math.floor(((H.char_spell_level(H.u(ctx), "clair_danger_sense") * 4) + 5))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_DEFENSE_MODE_RANDOM_NPC_ROBBER_ACTUAL", nil) end end
+        H.schedule_eoc(math.floor(((H.char_spell_level(H.u(ctx), "clair_danger_sense") * 4) + 5)), "eoc:EOC_DEFENSE_MODE_RANDOM_NPC_ROBBER_ACTUAL")
         return true
     end
     return false
@@ -747,12 +747,12 @@ return function(E, H)
     if H.creature_has_effect(H.u(ctx), "effect_clair_premonition") or H.creature_has_effect(H.u(ctx), "effect_clair_sense_hostile_creatures") then
         ccb.presentation.notice(ctx:expand_text(services.translate("You feel several sets of hostile eyes watching you and rapidly getting closer.  Someone has it in for you.")))
         if (H.has_effect(H.u(ctx), "effect_clair_premonition")) and (H.has_effect(H.u(ctx), "effect_clair_sense_hostile_creatures")) then
-            do local _t = math.max(1, math.floor(((((H.char_spell_level(H.u(ctx), "clair_danger_sense") + H.char_spell_level(H.u(ctx), "clair_danger_sense_knack")) * 4) + (H.char_spell_level(H.u(ctx), "clair_sense_hostile_creatures") * 8)) + 5))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_OLD_GUARD_ASSASSIN_ACTUAL_FAR", nil) end end
+            H.schedule_eoc(math.floor(((((H.char_spell_level(H.u(ctx), "clair_danger_sense") + H.char_spell_level(H.u(ctx), "clair_danger_sense_knack")) * 4) + (H.char_spell_level(H.u(ctx), "clair_sense_hostile_creatures") * 8)) + 5)), "eoc:EOC_OLD_GUARD_ASSASSIN_ACTUAL_FAR")
         end
         if H.has_effect(H.u(ctx), "effect_clair_premonition") then
-            do local _t = math.max(1, math.floor((((H.char_spell_level(H.u(ctx), "clair_danger_sense") + H.char_spell_level(H.u(ctx), "clair_danger_sense_knack")) * 4) + 5))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_OLD_GUARD_ASSASSIN_ACTUAL_FAR", nil) end end
+            H.schedule_eoc(math.floor((((H.char_spell_level(H.u(ctx), "clair_danger_sense") + H.char_spell_level(H.u(ctx), "clair_danger_sense_knack")) * 4) + 5)), "eoc:EOC_OLD_GUARD_ASSASSIN_ACTUAL_FAR")
         else
-            do local _t = math.max(1, math.floor(((H.char_spell_level(H.u(ctx), "clair_sense_hostile_creatures") * 8) + 5))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_OLD_GUARD_ASSASSIN_ACTUAL_FAR", nil) end end
+            H.schedule_eoc(math.floor(((H.char_spell_level(H.u(ctx), "clair_sense_hostile_creatures") * 8) + 5)), "eoc:EOC_OLD_GUARD_ASSASSIN_ACTUAL_FAR")
         end
         return true
     else
@@ -815,11 +815,11 @@ return function(E, H)
     end
 
     COND["EOC_BANDIT_ASSASSIN"] = function(ctx)
-        return (((function() local g = H.safe_id('faction', "hells_raiders"); local r = g and services.factions.get(g); return (r and r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0 end)()) < (-40)) and (((function() local g = H.safe_id('faction', "hells_raiders"); local r = g and services.factions.get(g); return (r and r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0 end)()) > (-60)) and (H.var_num(H.u(ctx), "bandit_assassins_sent") <= 10) and ((services.time.calendar().now.turns_since_cataclysm / 86400) >= 9) and (not ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm")) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "godco_enter", 8) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "evac_center_18", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "pagan_cult_enter", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "lumbermill_0_0_ocu", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "smallscrapyard_ocu", 4) end)()))
+        return ((H.faction_rep("hells_raiders", "likes")) < (-40)) and ((H.faction_rep("hells_raiders", "likes")) > (-60)) and (H.var_num(H.u(ctx), "bandit_assassins_sent") <= 10) and ((services.time.calendar().now.turns_since_cataclysm / 86400) >= 9) and (not ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm")) and (not (H.char_near_om_loc(H.u(ctx), "godco_enter", 8))) and (not (H.char_near_om_loc(H.u(ctx), "evac_center_18", 4))) and (not (H.char_near_om_loc(H.u(ctx), "pagan_cult_enter", 4))) and (not (H.char_near_om_loc(H.u(ctx), "lumbermill_0_0_ocu", 4))) and (not (H.char_near_om_loc(H.u(ctx), "smallscrapyard_ocu", 4)))
     end
 
     EOC["EOC_BANDIT_ASSASSIN"] = function(ctx)
-    if (((function() local g = H.safe_id('faction', "hells_raiders"); local r = g and services.factions.get(g); return (r and r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0 end)()) < (-40)) and (((function() local g = H.safe_id('faction', "hells_raiders"); local r = g and services.factions.get(g); return (r and r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0 end)()) > (-60)) and (H.var_num(H.u(ctx), "bandit_assassins_sent") <= 10) and ((services.time.calendar().now.turns_since_cataclysm / 86400) >= 9) and (not ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm")) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "godco_enter", 8) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "evac_center_18", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "pagan_cult_enter", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "lumbermill_0_0_ocu", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "smallscrapyard_ocu", 4) end)())) then
+    if ((H.faction_rep("hells_raiders", "likes")) < (-40)) and ((H.faction_rep("hells_raiders", "likes")) > (-60)) and (H.var_num(H.u(ctx), "bandit_assassins_sent") <= 10) and ((services.time.calendar().now.turns_since_cataclysm / 86400) >= 9) and (not ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm")) and (not (H.char_near_om_loc(H.u(ctx), "godco_enter", 8))) and (not (H.char_near_om_loc(H.u(ctx), "evac_center_18", 4))) and (not (H.char_near_om_loc(H.u(ctx), "pagan_cult_enter", 4))) and (not (H.char_near_om_loc(H.u(ctx), "lumbermill_0_0_ocu", 4))) and (not (H.char_near_om_loc(H.u(ctx), "smallscrapyard_ocu", 4))) then
         eoc_bandit_assassin_1_premonition(H.sub_ctx(ctx))
         return true
     end
@@ -827,11 +827,11 @@ return function(E, H)
     end
 
     COND["EOC_BANDIT_ASSASSIN_2"] = function(ctx)
-        return (((function() local g = H.safe_id('faction', "hells_raiders"); local r = g and services.factions.get(g); return (r and r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0 end)()) < (-60)) and (((function() local g = H.safe_id('faction', "hells_raiders"); local r = g and services.factions.get(g); return (r and r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0 end)()) > (-90)) and (H.var_num(H.u(ctx), "bandit_assassins_sent") <= 10) and ((services.time.calendar().now.turns_since_cataclysm / 86400) >= 15) and (not ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm")) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "godco_enter", 8) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "evac_center_18", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "pagan_cult_enter", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "lumbermill_0_0_ocu", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "smallscrapyard_ocu", 4) end)()))
+        return ((H.faction_rep("hells_raiders", "likes")) < (-60)) and ((H.faction_rep("hells_raiders", "likes")) > (-90)) and (H.var_num(H.u(ctx), "bandit_assassins_sent") <= 10) and ((services.time.calendar().now.turns_since_cataclysm / 86400) >= 15) and (not ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm")) and (not (H.char_near_om_loc(H.u(ctx), "godco_enter", 8))) and (not (H.char_near_om_loc(H.u(ctx), "evac_center_18", 4))) and (not (H.char_near_om_loc(H.u(ctx), "pagan_cult_enter", 4))) and (not (H.char_near_om_loc(H.u(ctx), "lumbermill_0_0_ocu", 4))) and (not (H.char_near_om_loc(H.u(ctx), "smallscrapyard_ocu", 4)))
     end
 
     EOC["EOC_BANDIT_ASSASSIN_2"] = function(ctx)
-    if (((function() local g = H.safe_id('faction', "hells_raiders"); local r = g and services.factions.get(g); return (r and r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0 end)()) < (-60)) and (((function() local g = H.safe_id('faction', "hells_raiders"); local r = g and services.factions.get(g); return (r and r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0 end)()) > (-90)) and (H.var_num(H.u(ctx), "bandit_assassins_sent") <= 10) and ((services.time.calendar().now.turns_since_cataclysm / 86400) >= 15) and (not ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm")) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "godco_enter", 8) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "evac_center_18", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "pagan_cult_enter", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "lumbermill_0_0_ocu", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "smallscrapyard_ocu", 4) end)())) then
+    if ((H.faction_rep("hells_raiders", "likes")) < (-60)) and ((H.faction_rep("hells_raiders", "likes")) > (-90)) and (H.var_num(H.u(ctx), "bandit_assassins_sent") <= 10) and ((services.time.calendar().now.turns_since_cataclysm / 86400) >= 15) and (not ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm")) and (not (H.char_near_om_loc(H.u(ctx), "godco_enter", 8))) and (not (H.char_near_om_loc(H.u(ctx), "evac_center_18", 4))) and (not (H.char_near_om_loc(H.u(ctx), "pagan_cult_enter", 4))) and (not (H.char_near_om_loc(H.u(ctx), "lumbermill_0_0_ocu", 4))) and (not (H.char_near_om_loc(H.u(ctx), "smallscrapyard_ocu", 4))) then
         eoc_bandit_assassin_2_premonition(H.sub_ctx(ctx))
         return true
     end
@@ -839,11 +839,11 @@ return function(E, H)
     end
 
     COND["EOC_BANDIT_ASSASSIN_3"] = function(ctx)
-        return (((function() local g = H.safe_id('faction', "hells_raiders"); local r = g and services.factions.get(g); return (r and r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0 end)()) < (-90)) and (H.var_num(H.u(ctx), "bandit_assassins_sent") <= 10) and ((services.time.calendar().now.turns_since_cataclysm / 86400) >= 21) and (not ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm")) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "godco_enter", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "evac_center_18", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "pagan_cult_enter", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "lumbermill_0_0_ocu", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "smallscrapyard_ocu", 4) end)()))
+        return ((H.faction_rep("hells_raiders", "likes")) < (-90)) and (H.var_num(H.u(ctx), "bandit_assassins_sent") <= 10) and ((services.time.calendar().now.turns_since_cataclysm / 86400) >= 21) and (not ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm")) and (not (H.char_near_om_loc(H.u(ctx), "godco_enter", 4))) and (not (H.char_near_om_loc(H.u(ctx), "evac_center_18", 4))) and (not (H.char_near_om_loc(H.u(ctx), "pagan_cult_enter", 4))) and (not (H.char_near_om_loc(H.u(ctx), "lumbermill_0_0_ocu", 4))) and (not (H.char_near_om_loc(H.u(ctx), "smallscrapyard_ocu", 4)))
     end
 
     EOC["EOC_BANDIT_ASSASSIN_3"] = function(ctx)
-    if (((function() local g = H.safe_id('faction', "hells_raiders"); local r = g and services.factions.get(g); return (r and r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0 end)()) < (-90)) and (H.var_num(H.u(ctx), "bandit_assassins_sent") <= 10) and ((services.time.calendar().now.turns_since_cataclysm / 86400) >= 21) and (not ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm")) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "godco_enter", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "evac_center_18", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "pagan_cult_enter", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "lumbermill_0_0_ocu", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "smallscrapyard_ocu", 4) end)())) then
+    if ((H.faction_rep("hells_raiders", "likes")) < (-90)) and (H.var_num(H.u(ctx), "bandit_assassins_sent") <= 10) and ((services.time.calendar().now.turns_since_cataclysm / 86400) >= 21) and (not ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm")) and (not (H.char_near_om_loc(H.u(ctx), "godco_enter", 4))) and (not (H.char_near_om_loc(H.u(ctx), "evac_center_18", 4))) and (not (H.char_near_om_loc(H.u(ctx), "pagan_cult_enter", 4))) and (not (H.char_near_om_loc(H.u(ctx), "lumbermill_0_0_ocu", 4))) and (not (H.char_near_om_loc(H.u(ctx), "smallscrapyard_ocu", 4))) then
         eoc_bandit_assassin_3_premonition(H.sub_ctx(ctx))
         return true
     end
@@ -851,11 +851,11 @@ return function(E, H)
     end
 
     COND["EOC_OLD_GUARD_ASSASSIN"] = function(ctx)
-        return (((function() local g = H.safe_id('faction', "old_guard"); local r = g and services.factions.get(g); return (r and r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0 end)()) < (-45)) and (H.var_num(H.u(ctx), "government_assassins_sent") <= 6) and ((services.time.calendar().now.turns_since_cataclysm / 86400) >= 9) and (not ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm")) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "godco_enter", 8) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "evac_center_18", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "pagan_cult_enter", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "lumbermill_0_0_ocu", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "smallscrapyard_ocu", 4) end)()))
+        return ((H.faction_rep("old_guard", "likes")) < (-45)) and (H.var_num(H.u(ctx), "government_assassins_sent") <= 6) and ((services.time.calendar().now.turns_since_cataclysm / 86400) >= 9) and (not ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm")) and (not (H.char_near_om_loc(H.u(ctx), "godco_enter", 8))) and (not (H.char_near_om_loc(H.u(ctx), "evac_center_18", 4))) and (not (H.char_near_om_loc(H.u(ctx), "pagan_cult_enter", 4))) and (not (H.char_near_om_loc(H.u(ctx), "lumbermill_0_0_ocu", 4))) and (not (H.char_near_om_loc(H.u(ctx), "smallscrapyard_ocu", 4)))
     end
 
     EOC["EOC_OLD_GUARD_ASSASSIN"] = function(ctx)
-    if (((function() local g = H.safe_id('faction', "old_guard"); local r = g and services.factions.get(g); return (r and r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0 end)()) < (-45)) and (H.var_num(H.u(ctx), "government_assassins_sent") <= 6) and ((services.time.calendar().now.turns_since_cataclysm / 86400) >= 9) and (not ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm")) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "godco_enter", 8) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "evac_center_18", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "pagan_cult_enter", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "lumbermill_0_0_ocu", 4) end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "smallscrapyard_ocu", 4) end)())) then
+    if ((H.faction_rep("old_guard", "likes")) < (-45)) and (H.var_num(H.u(ctx), "government_assassins_sent") <= 6) and ((services.time.calendar().now.turns_since_cataclysm / 86400) >= 9) and (not ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm")) and (not (H.char_near_om_loc(H.u(ctx), "godco_enter", 8))) and (not (H.char_near_om_loc(H.u(ctx), "evac_center_18", 4))) and (not (H.char_near_om_loc(H.u(ctx), "pagan_cult_enter", 4))) and (not (H.char_near_om_loc(H.u(ctx), "lumbermill_0_0_ocu", 4))) and (not (H.char_near_om_loc(H.u(ctx), "smallscrapyard_ocu", 4))) then
         eoc_old_guard_assassin_premonition(H.sub_ctx(ctx))
         return true
     end

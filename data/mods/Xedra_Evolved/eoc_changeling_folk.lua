@@ -74,11 +74,11 @@ return function(E, H)
     EOC["EOC_ARVORE_LOSE_PACT_OF_GREEN_IF_ATTACKING_TRIFFID_2"] = eoc_arvore_lose_pact_of_green_if_attacking_triffid_2
 
     COND["EOC_ARVORE_OVERGROWTH_2"] = function(ctx)
-        return ((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 0
+        return (H.creature_z(H.u(ctx))) == 0
     end
 
     eoc_arvore_overgrowth_2 = function(ctx)
-    if ((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 0 then
+    if (H.creature_z(H.u(ctx))) == 0 then
         do local _p, _g = (H.creature_snap(H.u(ctx)) or {}).position, H.safe_id('terrain_furniture_transform', "ter_arvore_overgrowth"); if _p and _g then services.world.transform_radius(_p, math.floor((((((H.char_spell_count(H.u(ctx), "ARVORE") / 2) + H.char_skill(H.u(ctx), "gramarye")) * services.random.native_float(0.8, 1.2)) + services.random.native_float(1.5, 4)) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))), _g, nil) end end
         return true
     else
@@ -95,8 +95,8 @@ return function(E, H)
     end
 
     EOC["EOC_ARVORE_SUMMON_FLORAL_BOAT_CHECK"] = function(ctx)
-    do local _o = (H.char_snap(H.u(ctx)) or {}).creature.position; if _o then local _pg = services.world.points_nearby(_o, { max_radius = 1 }); for _, _pt in ipairs((_pg and _pg.items) or {}) do local _p = _pt.position; H.set_var("context", nil, ctx, "arvore_floral_boat_tree", _p); if (function() local p = H.get_tripoint_var("context", nil, ctx, "arvore_floral_boat_tree"); local fg = H.safe_id('json_flag', "TREE"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, "TREE") end)() then for _, _eid in ipairs({ "EOC_ARVORE_SUMMON_FLORAL_BOAT_ACTION" }) do H.run_eoc(_eid, ctx) end; if true then break end end end end end
-    do local _p, _g = H.get_tripoint_var("context", nil, ctx, "arvore_floral_boat_tree"), H.safe_id('terrain_furniture_transform', "ter_arvore_tree_to_grass"); if _p and _g then services.world.transform_radius(_p, 0, _g, nil) end end
+    do local _o = (H.char_snap(H.u(ctx)) or {}).creature.position; if _o then local _pg = services.world.points_nearby(_o, { max_radius = 1 }); for _, _pt in ipairs((_pg and _pg.items) or {}) do local _p = _pt.position; H.set_var("context", nil, ctx, "arvore_floral_boat_tree", _p); if H.pos_terrain_has_flag(H.get_tripoint_var("context", nil, ctx, "arvore_floral_boat_tree"), "TREE") then for _, _eid in ipairs({ "EOC_ARVORE_SUMMON_FLORAL_BOAT_ACTION" }) do H.run_eoc(_eid, ctx) end; if true then break end end end end end
+    H.transform_pos_radius(H.get_tripoint_var("context", nil, ctx, "arvore_floral_boat_tree"), 0, "ter_arvore_tree_to_grass")
     return true
     end
 
@@ -107,10 +107,10 @@ return function(E, H)
     EOC["EOC_ARVORE_SUN_FOODS_ON_KCAL"] = function(ctx)
     if (H.char_has_trait(H.u(ctx), "ARVORE_SUN_FOODS") == 1) and (not services.gameplay.environment.is_night()) and (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) then
         if ((((H.char_snap(H.u(ctx)) or {}).needs or {}).stored_kcal or 0) <= 179999) and ((((H.char_snap(H.u(ctx)) or {}).needs or {}).stored_kcal or 0) >= 75000) then
-            do local _a = H.u(ctx); if _a then if "+=" == '=' then services.needs.set_calories(_a, math.floor(7 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 7; local _d = ("+=" == '+=') and _nxt or (("+=" == '-=') and -_nxt or (("+=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+            H.adjust_calories(H.u(ctx), 7, "+=", ((H.global_var_num("true")) ~= 0))
         else
             if (((H.char_snap(H.u(ctx)) or {}).needs or {}).stored_kcal or 0) <= 74999 then
-                do local _a = H.u(ctx); if _a then if "+=" == '=' then services.needs.set_calories(_a, math.floor(12 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 12; local _d = ("+=" == '+=') and _nxt or (("+=" == '-=') and -_nxt or (("+=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), false) end end end
+                H.adjust_calories(H.u(ctx), 12, "+=", false)
             end
         end
         return true
@@ -140,17 +140,17 @@ return function(E, H)
     EOC["EOC_ARVORE_TREE_SINGING"] = function(ctx)
     services.messages.add(ctx:expand_text(services.translate("Select nearby tree")), "neutral")
     if H.truthy((H.var_exists("context", nil, ctx, "arvore_treesung_location") and 1 or 0)) then
-        do local _g = H.safe_id('activity', "ACT_ARVORE_TREESINGING"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 2700))) end end
+        H.assign_activity(H.u(ctx), "ACT_ARVORE_TREESINGING", 2700)
     end
     return true
     end
 
     COND["EOC_ARVORE_TREE_SINGING_LEARN_RECIPES"] = function(ctx)
-        return ((H.char_has_trait(H.u(ctx), "ARVORE") == 1) and (H.char_spell_level(H.u(ctx), "arvore_tree_singing_spell") >= 1) and ((not (H.char_know_recipe(H.u(ctx), "create_chair_wood_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_wardrobe_wood_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_table_wood_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_bedframe_wood_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_verdant_helm"))) or (not (H.char_know_recipe(H.u(ctx), "create_verdant_cuirass"))) or (not (H.char_know_recipe(H.u(ctx), "create_verdant_gauntlets"))) or (not (H.char_know_recipe(H.u(ctx), "create_verdant_leg_guards"))) or (not (H.char_know_recipe(H.u(ctx), "create_verdant_boots"))) or (not (H.char_know_recipe(H.u(ctx), "create_verdant_cloak"))) or (not (H.char_know_recipe(H.u(ctx), "create_shortbow_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_greatbow_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_arrow_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_spear_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_pike_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_mace_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_q_staff_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_naginata_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_baselard_treesung")))) and (((((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and (not (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) <= (-1))) and ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "forest", 2) end)()) and (not (H.char_at_om_location(H.u(ctx), "field")))) or ((((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and (not (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) <= (-1))) and ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "forest_thick", 2) end)()) and (not (H.char_at_om_location(H.u(ctx), "field")))) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_barkfloor" end)()) or H.test_eoc("EOC_CONDITION_CHECK_ARVORE_IN_THE_FOREST", ctx))) == true
+        return ((H.char_has_trait(H.u(ctx), "ARVORE") == 1) and (H.char_spell_level(H.u(ctx), "arvore_tree_singing_spell") >= 1) and ((not (H.char_know_recipe(H.u(ctx), "create_chair_wood_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_wardrobe_wood_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_table_wood_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_bedframe_wood_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_verdant_helm"))) or (not (H.char_know_recipe(H.u(ctx), "create_verdant_cuirass"))) or (not (H.char_know_recipe(H.u(ctx), "create_verdant_gauntlets"))) or (not (H.char_know_recipe(H.u(ctx), "create_verdant_leg_guards"))) or (not (H.char_know_recipe(H.u(ctx), "create_verdant_boots"))) or (not (H.char_know_recipe(H.u(ctx), "create_verdant_cloak"))) or (not (H.char_know_recipe(H.u(ctx), "create_shortbow_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_greatbow_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_arrow_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_spear_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_pike_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_mace_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_q_staff_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_naginata_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_baselard_treesung")))) and (((((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and (not ((H.creature_z(H.u(ctx))) <= (-1))) and (H.char_near_om_loc(H.u(ctx), "forest", 2)) and (not (H.char_at_om_location(H.u(ctx), "field")))) or ((((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and (not ((H.creature_z(H.u(ctx))) <= (-1))) and (H.char_near_om_loc(H.u(ctx), "forest_thick", 2)) and (not (H.char_at_om_location(H.u(ctx), "field")))) or (H.char_terrain_id(H.u(ctx)) == "t_barkfloor") or H.test_eoc("EOC_CONDITION_CHECK_ARVORE_IN_THE_FOREST", ctx))) == true
     end
 
     EOC["EOC_ARVORE_TREE_SINGING_LEARN_RECIPES"] = function(ctx)
-    if (H.char_has_trait(H.u(ctx), "ARVORE") == 1) and (H.char_spell_level(H.u(ctx), "arvore_tree_singing_spell") >= 1) and ((not (H.char_know_recipe(H.u(ctx), "create_chair_wood_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_wardrobe_wood_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_table_wood_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_bedframe_wood_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_verdant_helm"))) or (not (H.char_know_recipe(H.u(ctx), "create_verdant_cuirass"))) or (not (H.char_know_recipe(H.u(ctx), "create_verdant_gauntlets"))) or (not (H.char_know_recipe(H.u(ctx), "create_verdant_leg_guards"))) or (not (H.char_know_recipe(H.u(ctx), "create_verdant_boots"))) or (not (H.char_know_recipe(H.u(ctx), "create_verdant_cloak"))) or (not (H.char_know_recipe(H.u(ctx), "create_shortbow_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_greatbow_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_arrow_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_spear_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_pike_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_mace_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_q_staff_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_naginata_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_baselard_treesung")))) and (((((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and (not (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) <= (-1))) and ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "forest", 2) end)()) and (not (H.char_at_om_location(H.u(ctx), "field")))) or ((((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and (not (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) <= (-1))) and ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "forest_thick", 2) end)()) and (not (H.char_at_om_location(H.u(ctx), "field")))) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_barkfloor" end)()) or H.test_eoc("EOC_CONDITION_CHECK_ARVORE_IN_THE_FOREST", ctx)) then
+    if (H.char_has_trait(H.u(ctx), "ARVORE") == 1) and (H.char_spell_level(H.u(ctx), "arvore_tree_singing_spell") >= 1) and ((not (H.char_know_recipe(H.u(ctx), "create_chair_wood_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_wardrobe_wood_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_table_wood_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_bedframe_wood_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_verdant_helm"))) or (not (H.char_know_recipe(H.u(ctx), "create_verdant_cuirass"))) or (not (H.char_know_recipe(H.u(ctx), "create_verdant_gauntlets"))) or (not (H.char_know_recipe(H.u(ctx), "create_verdant_leg_guards"))) or (not (H.char_know_recipe(H.u(ctx), "create_verdant_boots"))) or (not (H.char_know_recipe(H.u(ctx), "create_verdant_cloak"))) or (not (H.char_know_recipe(H.u(ctx), "create_shortbow_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_greatbow_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_arrow_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_spear_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_pike_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_mace_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_q_staff_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_naginata_treesung"))) or (not (H.char_know_recipe(H.u(ctx), "create_baselard_treesung")))) and (((((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and (not ((H.creature_z(H.u(ctx))) <= (-1))) and (H.char_near_om_loc(H.u(ctx), "forest", 2)) and (not (H.char_at_om_location(H.u(ctx), "field")))) or ((((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and (not ((H.creature_z(H.u(ctx))) <= (-1))) and (H.char_near_om_loc(H.u(ctx), "forest_thick", 2)) and (not (H.char_at_om_location(H.u(ctx), "field")))) or (H.char_terrain_id(H.u(ctx)) == "t_barkfloor") or H.test_eoc("EOC_CONDITION_CHECK_ARVORE_IN_THE_FOREST", ctx)) then
         do local _ok = false; local _ids = {}; for _, s in ipairs({ "create_chair_wood_treesung", "create_wardrobe_wood_treesung", "create_table_wood_treesung", "create_bedframe_wood_treesung", "create_verdant_helm", "create_verdant_cuirass", "create_verdant_gauntlets", "create_verdant_leg_guards", "create_verdant_boots", "create_verdant_cloak", "create_shortbow_treesung", "create_greatbow_treesung", "create_arrow_treesung", "create_spear_treesung", "create_pike_treesung", "create_mace_treesung", "create_q_staff_treesung", "create_naginata_treesung", "create_baselard_treesung" }) do local g = H.safe_id("recipe", s); if g then table.insert(_ids, g) end end; if H.u(ctx) and #_ids > 0 then local r = services.progression.grant_random_missing(H.u(ctx), "recipe", _ids); _ok = (r.ok and r.value and r.value.granted ~= nil) end; 
         end
         services.messages.add(ctx:expand_text(services.translate("The trees whisper their knowledge of a recipe to you")), "good")
@@ -188,19 +188,19 @@ return function(E, H)
     end
 
     EOC["EOC_ARVORE_VERDANT_IMPRISONMENT_DELETE_NPC_ITEMS"] = function(ctx)
-    do local t = H.npc(ctx); if t then local cs = H.creature_snap(t); if cs and cs.kind == 'monster' then services.monsters.die(t) else services.characters.die(t) end end end
+    H.kill_creature(H.npc(ctx))
     return true
     end
 
     EOC["EOC_ARVORE_VERDANT_IMPRISONMENT_SUCCESS"] = function(ctx)
-    do local _p, _g = H.get_tripoint_var("global", nil, ctx, "arvore_tree_transform_target"), H.safe_id('terrain_furniture_transform', "ter_arvore_verdant_tree_transform"); if _p and _g then services.world.transform_radius(_p, 0, _g, nil) end end
+    H.transform_pos_radius(H.get_tripoint_var("global", nil, ctx, "arvore_tree_transform_target"), 0, "ter_arvore_verdant_tree_transform")
     return true
     end
 
     EOC["EOC_ARVORE_WALK_WILDS_TELEPORT_ACTION"] = function(ctx)
     services.messages.add(ctx:expand_text(services.translate("Select tree to step to.")), "neutral")
     if H.truthy((H.var_exists("context", nil, ctx, "arvore_walk_wilds_location") and 1 or 0)) then
-        if ((function() local p = H.get_tripoint_var("context", nil, ctx, "arvore_walk_wilds_location"); local fg = H.safe_id('json_flag', "TREE"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, "TREE") end)()) or ((function() local p = H.get_tripoint_var("context", nil, ctx, "arvore_walk_wilds_location"); local fg = H.safe_id('json_flag', "YOUNG"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, "YOUNG") end)()) then
+        if (H.pos_terrain_has_flag(H.get_tripoint_var("context", nil, ctx, "arvore_walk_wilds_location"), "TREE")) or (H.pos_terrain_has_flag(H.get_tripoint_var("context", nil, ctx, "arvore_walk_wilds_location"), "YOUNG")) then
             H.teleport_to_var(ctx, "context", nil, "arvore_walk_wilds_location", { force = true })
             services.messages.add(ctx:expand_text(services.translate("You step into the tree and step out of another one nearby.")), "neutral")
         else
@@ -214,7 +214,7 @@ return function(E, H)
     end
 
     EOC["EOC_ARVORE_WALK_WILDS_TELEPORT_CHECK"] = function(ctx)
-    do local _o = (H.char_snap(H.u(ctx)) or {}).creature.position; if _o then local _pg = services.world.points_nearby(_o, { max_radius = 1 }); for _, _pt in ipairs((_pg and _pg.items) or {}) do local _p = _pt.position; H.set_var("context", nil, ctx, "arvore_walk_wilds_origin", _p); if (function() local p = H.get_tripoint_var("context", nil, ctx, "arvore_walk_wilds_origin"); local fg = H.safe_id('json_flag', "TREE"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, "TREE") end)() then for _, _eid in ipairs({ "EOC_ARVORE_WALK_WILDS_TELEPORT_ACTION" }) do H.run_eoc(_eid, ctx) end; if true then break end end end end end
+    do local _o = (H.char_snap(H.u(ctx)) or {}).creature.position; if _o then local _pg = services.world.points_nearby(_o, { max_radius = 1 }); for _, _pt in ipairs((_pg and _pg.items) or {}) do local _p = _pt.position; H.set_var("context", nil, ctx, "arvore_walk_wilds_origin", _p); if H.pos_terrain_has_flag(H.get_tripoint_var("context", nil, ctx, "arvore_walk_wilds_origin"), "TREE") then for _, _eid in ipairs({ "EOC_ARVORE_WALK_WILDS_TELEPORT_ACTION" }) do H.run_eoc(_eid, ctx) end; if true then break end end end end end
     return true
     end
 
@@ -263,7 +263,7 @@ return function(E, H)
         H.eoc_loc_var(H.npc(ctx), ctx, "context", "Boann_teleport", { terrain = "forest", match = "CONTAINS" }, { z = 0, search_range = 1200, min_distance = 250, random = true }, nil, nil, nil, false, true, {  }, {  })
         ccb.presentation.notice(ctx:expand_text(services.translate("Boann waves her hands as you strike her, and you are enveloped by a swirl of multicolored lights.")))
         H.eoc_cast_spell(H.u(ctx), "boann_heal", false, nil)
-        do local _eg = H.safe_id('effect', "hit_by_player"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "hit_by_player")
         H.eoc_add_effect(H.u(ctx), "effect_goblin_fruit_nobleed", 2, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "panacea", 2, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "cureall", 2, nil, nil, nil)
@@ -293,11 +293,11 @@ return function(E, H)
     end
 
     COND["EOC_BROWNIE_HOME_TELEPORT_ACTUAL_TELEPORT"] = function(ctx)
-        return ((not (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true)) and (((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_white_frame" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_frame" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_lab_frame" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_red_frame" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_green_frame" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_gray_frame" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_mdoor_lab_frame" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_mdoor_frame" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_bar_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_lab_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_green_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_gray_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_red_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_white_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_glass_gray_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_glass_green_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_glass_red_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_glass_lab_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_glass_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_metal_lab_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_metal_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_glass_white_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_secretdoor_concrete_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_secretdoor_metal_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_screen_door_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_metal_bulkhead_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_glass_frosted_lab_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_glass_frosted_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_laminated_door_glass_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_rdoor_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_ballistic_door_glass_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_metal_corrugated_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_reinforced_door_glass_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_reinforced_door_glass_lab_o" end)()))) == true
+        return ((not (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true)) and ((H.char_terrain_id(H.u(ctx)) == "t_door_white_frame") or (H.char_terrain_id(H.u(ctx)) == "t_door_frame") or (H.char_terrain_id(H.u(ctx)) == "t_door_lab_frame") or (H.char_terrain_id(H.u(ctx)) == "t_door_red_frame") or (H.char_terrain_id(H.u(ctx)) == "t_door_green_frame") or (H.char_terrain_id(H.u(ctx)) == "t_door_gray_frame") or (H.char_terrain_id(H.u(ctx)) == "t_mdoor_lab_frame") or (H.char_terrain_id(H.u(ctx)) == "t_mdoor_frame") or (H.char_terrain_id(H.u(ctx)) == "t_door_bar_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_lab_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_green_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_gray_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_red_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_white_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_glass_gray_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_glass_green_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_glass_red_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_glass_lab_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_glass_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_metal_lab_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_metal_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_glass_white_o") or (H.char_terrain_id(H.u(ctx)) == "t_secretdoor_concrete_o") or (H.char_terrain_id(H.u(ctx)) == "t_secretdoor_metal_o") or (H.char_terrain_id(H.u(ctx)) == "t_screen_door_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_metal_bulkhead_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_glass_frosted_lab_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_glass_frosted_o") or (H.char_terrain_id(H.u(ctx)) == "t_laminated_door_glass_o") or (H.char_terrain_id(H.u(ctx)) == "t_rdoor_o") or (H.char_terrain_id(H.u(ctx)) == "t_ballistic_door_glass_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_metal_corrugated_o") or (H.char_terrain_id(H.u(ctx)) == "t_reinforced_door_glass_o") or (H.char_terrain_id(H.u(ctx)) == "t_reinforced_door_glass_lab_o"))) == true
     end
 
     EOC["EOC_BROWNIE_HOME_TELEPORT_ACTUAL_TELEPORT"] = function(ctx)
-    if (not (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true)) and (((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_white_frame" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_frame" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_lab_frame" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_red_frame" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_green_frame" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_gray_frame" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_mdoor_lab_frame" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_mdoor_frame" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_bar_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_lab_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_green_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_gray_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_red_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_white_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_glass_gray_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_glass_green_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_glass_red_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_glass_lab_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_glass_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_metal_lab_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_metal_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_glass_white_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_secretdoor_concrete_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_secretdoor_metal_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_screen_door_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_metal_bulkhead_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_glass_frosted_lab_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_glass_frosted_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_laminated_door_glass_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_rdoor_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_ballistic_door_glass_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_door_metal_corrugated_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_reinforced_door_glass_o" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_reinforced_door_glass_lab_o" end)())) then
+    if (not (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true)) and ((H.char_terrain_id(H.u(ctx)) == "t_door_white_frame") or (H.char_terrain_id(H.u(ctx)) == "t_door_frame") or (H.char_terrain_id(H.u(ctx)) == "t_door_lab_frame") or (H.char_terrain_id(H.u(ctx)) == "t_door_red_frame") or (H.char_terrain_id(H.u(ctx)) == "t_door_green_frame") or (H.char_terrain_id(H.u(ctx)) == "t_door_gray_frame") or (H.char_terrain_id(H.u(ctx)) == "t_mdoor_lab_frame") or (H.char_terrain_id(H.u(ctx)) == "t_mdoor_frame") or (H.char_terrain_id(H.u(ctx)) == "t_door_bar_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_lab_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_green_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_gray_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_red_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_white_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_glass_gray_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_glass_green_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_glass_red_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_glass_lab_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_glass_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_metal_lab_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_metal_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_glass_white_o") or (H.char_terrain_id(H.u(ctx)) == "t_secretdoor_concrete_o") or (H.char_terrain_id(H.u(ctx)) == "t_secretdoor_metal_o") or (H.char_terrain_id(H.u(ctx)) == "t_screen_door_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_metal_bulkhead_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_glass_frosted_lab_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_glass_frosted_o") or (H.char_terrain_id(H.u(ctx)) == "t_laminated_door_glass_o") or (H.char_terrain_id(H.u(ctx)) == "t_rdoor_o") or (H.char_terrain_id(H.u(ctx)) == "t_ballistic_door_glass_o") or (H.char_terrain_id(H.u(ctx)) == "t_door_metal_corrugated_o") or (H.char_terrain_id(H.u(ctx)) == "t_reinforced_door_glass_o") or (H.char_terrain_id(H.u(ctx)) == "t_reinforced_door_glass_lab_o")) then
         H.set_var("global", nil, ctx, "brownie_home_teleport", 0)
         do local _cs = H.creature_snap(H.u(ctx)); if _cs then local _mr = services.monsters.nearby(_cs.position, 45, nil); for _, _m in ipairs((_mr.ok and _mr.value) or {}) do for _, _eid in ipairs({ "EOC_BROWNIE_HOME_TELEPORT_SIGHT_CHECK_MONSTER" }) do H.run_eoc(_eid, ctx, nil, _m, ctx.u) end end end end
         do local _r = services.npcs.loaded(); for _, _n in ipairs((_r and _r.items) or {}) do for _, _eid in ipairs({ "EOC_BROWNIE_HOME_TELEPORT_SIGHT_CHECK_NPC" }) do H.run_eoc(_eid, ctx, nil, _n.handle or _n, ctx.u) end end end
@@ -461,9 +461,9 @@ return function(E, H)
     end
 
     EOC["EOC_GROWING_WOOD_WALLS_WALL"] = function(ctx)
-    do local _p, _g = H.get_tripoint_var("context", nil, ctx, "spell_location"), H.safe_id('terrain_furniture_transform', "ter_arvore_wood_wall"); if _p and _g then services.world.transform_radius(_p, 0, _g, nil) end end
+    H.transform_pos_radius(H.get_tripoint_var("context", nil, ctx, "spell_location"), 0, "ter_arvore_wood_wall")
     do local tp = H.get_tripoint_var("context", nil, ctx, "spell_location"); if tp then local nt = services.coords.tripoint_abs_ms((tp.x or 0) + 0 * 1, (tp.y or 0) + 0 * 1, (tp.z or 0) + 1); H.set_var("context", nil, ctx, "spell_location", nt) end end
-    do local _p, _g = H.get_tripoint_var("context", nil, ctx, "spell_location"), H.safe_id('terrain_furniture_transform', "ter_arvore_wood_wall_top"); if _p and _g then services.world.transform_radius(_p, 0, _g, nil) end end
+    H.transform_pos_radius(H.get_tripoint_var("context", nil, ctx, "spell_location"), 0, "ter_arvore_wood_wall_top")
     return true
     end
 
@@ -483,13 +483,13 @@ return function(E, H)
         H.eoc_add_effect(H.u(ctx), "arvore_perennial_rebirth_cooldown", 2419200, nil, nil, nil)
         local _a30 = H.u(ctx)
         if _a30 then services.characters.adjust(_a30, { pain = math.floor((0) - (H.char_pain(_a30))) }) end
-        do local _a = H.u(ctx); if _a then if "=" == '=' then services.needs.set_calories(_a, math.floor(65000 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 65000; local _d = ("=" == '+=') and _nxt or (("=" == '-=') and -_nxt or (("=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), false) end end end
+        H.adjust_calories(H.u(ctx), 65000, "=", false)
         H.set_char_val_extra(H.u(ctx), "thirst", 0, "=")
         do
             local _arr = {}; local _pg = services.registry.list("vitamin", { limit = 5000 }); if _pg and _pg.items then for _, e in ipairs(_pg.items) do table.insert(_arr, e.id and e.id.value or tostring(e)) end end
             for _, _v in ipairs(_arr) do
                 H.set_var("context", nil, ctx, "id", _v)
-                do local _a, _v = H.u(ctx), H.var_str("context", nil, ctx, "id", ""); local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+                H.adjust_vitamin(H.u(ctx), H.var_str("context", nil, ctx, "id", ""), 0, "=")
             end
         end
         return true
@@ -500,38 +500,38 @@ return function(E, H)
     eoc_perennial_rebirth_heal = function(ctx)
     H.set_char_hp(H.u(ctx), "ALL", 999, "=")
     H.set_char_hp(H.u(ctx), "ALL_MAJOR", 45, "=")
-    do local _a = H.u(ctx); if _a then if "=" == '=' then services.needs.set_calories(_a, math.floor(70000 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 70000; local _d = ("=" == '+=') and _nxt or (("=" == '-=') and -_nxt or (("=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), false) end end end
+    H.adjust_calories(H.u(ctx), 70000, "=", false)
     H.set_char_val_extra(H.u(ctx), "thirst", 0, "=")
-    do local _a, _v = H.u(ctx), "redcells"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "bad_food"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "blood"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "instability"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+    H.adjust_vitamin(H.u(ctx), "redcells", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "bad_food", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "blood", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "instability", 0, "=")
     local _a29 = H.u(ctx)
     if _a29 then services.characters.adjust(_a29, { pain = math.floor((0) - (H.char_pain(_a29))) }) end
     H.set_char_val_extra(H.u(ctx), "rad", 0, "=")
-    do local _eg = H.safe_id('effect', "corroding"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "onfire"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "dazed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "stunned"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "venom_blind"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "formication"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "blisters"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "frostbite"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "frostbite_recovery"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "wet"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "slimed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "migo_atmosphere"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "fetid_goop"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "sap"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "nausea"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "bleed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+    H.remove_effect(H.u(ctx), "corroding")
+    H.remove_effect(H.u(ctx), "onfire")
+    H.remove_effect(H.u(ctx), "dazed")
+    H.remove_effect(H.u(ctx), "stunned")
+    H.remove_effect(H.u(ctx), "venom_blind")
+    H.remove_effect(H.u(ctx), "formication")
+    H.remove_effect(H.u(ctx), "blisters")
+    H.remove_effect(H.u(ctx), "frostbite")
+    H.remove_effect(H.u(ctx), "frostbite_recovery")
+    H.remove_effect(H.u(ctx), "wet")
+    H.remove_effect(H.u(ctx), "slimed")
+    H.remove_effect(H.u(ctx), "migo_atmosphere")
+    H.remove_effect(H.u(ctx), "fetid_goop")
+    H.remove_effect(H.u(ctx), "sap")
+    H.remove_effect(H.u(ctx), "nausea")
+    H.remove_effect(H.u(ctx), "bleed")
     return true
     end
     EOC["EOC_PERENNIAL_REBIRTH_HEAL"] = eoc_perennial_rebirth_heal
 
     eoc_perennial_rebirth_initial = function(ctx)
     H.eoc_loc_var(H.u(ctx), ctx, "actor", "arvore_perennial_rebirth_teleport", nil, nil, nil, { min_radius = 0, max_radius = 0 }, nil, false, true, {  }, {  })
-    do local _g = H.safe_id('mutation', "ARVORE_PERENNIAL_REBIRTH_CASTED"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+    H.grant_mutation(H.u(ctx), "ARVORE_PERENNIAL_REBIRTH_CASTED")
     services.messages.add(ctx:expand_text(services.translate("You bind your soul to the abundance of nature around you.")), "good")
     return true
     end
@@ -552,32 +552,32 @@ return function(E, H)
     end
 
     EOC["EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_BAT"] = function(ctx)
-    do local _g = H.safe_id('mutation', "POOKA_SHAPESHIFT_FULL_BAT"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+    H.grant_mutation(H.u(ctx), "POOKA_SHAPESHIFT_FULL_BAT")
     return true
     end
 
     EOC["EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_BEAR"] = function(ctx)
-    do local _g = H.safe_id('mutation', "POOKA_SHAPESHIFT_FULL_BEAR"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+    H.grant_mutation(H.u(ctx), "POOKA_SHAPESHIFT_FULL_BEAR")
     return true
     end
 
     EOC["EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_COUGAR"] = function(ctx)
-    do local _g = H.safe_id('mutation', "POOKA_SHAPESHIFT_FULL_COUGAR"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+    H.grant_mutation(H.u(ctx), "POOKA_SHAPESHIFT_FULL_COUGAR")
     return true
     end
 
     EOC["EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_DEER"] = function(ctx)
-    do local _g = H.safe_id('mutation', "POOKA_SHAPESHIFT_FULL_DEER"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+    H.grant_mutation(H.u(ctx), "POOKA_SHAPESHIFT_FULL_DEER")
     return true
     end
 
     EOC["EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_RAVEN"] = function(ctx)
-    do local _g = H.safe_id('mutation', "POOKA_SHAPESHIFT_FULL_RAVEN"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+    H.grant_mutation(H.u(ctx), "POOKA_SHAPESHIFT_FULL_RAVEN")
     return true
     end
 
     EOC["EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_WOLF"] = function(ctx)
-    do local _g = H.safe_id('mutation', "POOKA_SHAPESHIFT_FULL_WOLF"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+    H.grant_mutation(H.u(ctx), "POOKA_SHAPESHIFT_FULL_WOLF")
     return true
     end
 
@@ -588,8 +588,8 @@ return function(E, H)
     EOC["EOC_SELKIE_CHANGE_WEATHER_DENSE_FOG_REMOVE"] = function(ctx)
     if H.global_var_num("magic_weather_dense_fog") == 1 then
         services.messages.add(ctx:expand_text(services.translate("The thick fog begins to disperse.")), "neutral")
-        do local _eg = H.safe_id('effect', "effect_controlling_weather_fog"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _t = math.max(1, H.rand_int(15, 45)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_CALL_NEXT_WEATHER", nil) end end
+        H.remove_effect(H.u(ctx), "effect_controlling_weather_fog")
+        H.schedule_eoc(H.rand_int(15, 45), "eoc:EOC_CALL_NEXT_WEATHER")
         H.set_var("global", nil, ctx, "magic_weather_dense_fog", 0)
         return true
     end
@@ -603,8 +603,8 @@ return function(E, H)
     EOC["EOC_SELKIE_CHANGE_WEATHER_LIGHTNINGSTORM_END"] = function(ctx)
     if H.global_var_num("magic_weather_lightning") == 1 then
         H.set_var("actor", H.u(ctx), ctx, "weather_change_limit", 0)
-        do local _eg = H.safe_id('effect', "effect_controlling_weather"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "effect_controlling_weather_lightningstorm"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_controlling_weather")
+        H.remove_effect(H.u(ctx), "effect_controlling_weather_lightningstorm")
         return true
     end
     return false
@@ -644,13 +644,13 @@ return function(E, H)
 
     EOC["EOC_SELKIE_CHANGE_WEATHER_RAINSTORM_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_controlling_weather_lightningstorm")) then
-        do local _eg = H.safe_id('effect', "effect_controlling_weather"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_controlling_weather")
         H.set_var("actor", H.u(ctx), ctx, "weather_change_limit", 4)
         H.set_var("actor", H.u(ctx), ctx, "weather_stage_up_lower_bound", 60)
         H.set_var("actor", H.u(ctx), ctx, "weather_stage_up_upper_bound", 180)
         H.eoc_add_effect(H.u(ctx), "effect_controlling_weather_rainstorm", 21600, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_controlling_weather", services.random.native_float(((((H.char_sum_traits_cat(H.u(ctx), "FAIR_FOLK_COMMONER_SELKIE", "ALL") * 17.15) + (H.char_skill(H.u(ctx), "gramarye") * 60.43)) + 355.43) * H._jm_selkie_has_weather_mastery(ctx)), ((H.char_sum_traits_cat(H.u(ctx), "FAIR_FOLK_COMMONER_SELKIE", "ALL") * 42.26) + (((H.char_skill(H.u(ctx), "gramarye") * 179.81) + 1233.79) * H._jm_selkie_has_weather_mastery(ctx)))), nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(H.var_num(H.u(ctx), "weather_stage_up_lower_bound"), H.var_num(H.u(ctx), "weather_stage_up_upper_bound"))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_WEATHER_CONTROL_INITIATE", nil) end end
+        H.schedule_eoc(H.rand_int(H.var_num(H.u(ctx), "weather_stage_up_lower_bound"), H.var_num(H.u(ctx), "weather_stage_up_upper_bound")), "eoc:EOC_WEATHER_CONTROL_INITIATE")
         return true
     end
     return false
@@ -662,13 +662,13 @@ return function(E, H)
 
     EOC["EOC_SELKIE_CHANGE_WEATHER_RAINS_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_controlling_weather_lightningstorm")) then
-        do local _eg = H.safe_id('effect', "effect_controlling_weather"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_controlling_weather")
         H.set_var("actor", H.u(ctx), ctx, "weather_change_limit", 3)
         H.set_var("actor", H.u(ctx), ctx, "weather_stage_up_lower_bound", 60)
         H.set_var("actor", H.u(ctx), ctx, "weather_stage_up_upper_bound", 180)
         H.eoc_add_effect(H.u(ctx), "effect_controlling_weather_rains", 21600, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_controlling_weather", services.random.native_float(((((H.char_sum_traits_cat(H.u(ctx), "FAIR_FOLK_COMMONER_SELKIE", "ALL") * 17.15) + (H.char_skill(H.u(ctx), "gramarye") * 60.43)) + 355.43) * H._jm_selkie_has_weather_mastery(ctx)), ((H.char_sum_traits_cat(H.u(ctx), "FAIR_FOLK_COMMONER_SELKIE", "ALL") * 42.26) + (((H.char_skill(H.u(ctx), "gramarye") * 179.81) + 1233.79) * H._jm_selkie_has_weather_mastery(ctx)))), nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(H.var_num(H.u(ctx), "weather_stage_up_lower_bound"), H.var_num(H.u(ctx), "weather_stage_up_upper_bound"))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_WEATHER_CONTROL_INITIATE", nil) end end
+        H.schedule_eoc(H.rand_int(H.var_num(H.u(ctx), "weather_stage_up_lower_bound"), H.var_num(H.u(ctx), "weather_stage_up_upper_bound")), "eoc:EOC_WEATHER_CONTROL_INITIATE")
         return true
     end
     return false
@@ -683,17 +683,17 @@ return function(E, H)
         H.eoc_add_effect(H.u(ctx), "effect_selkie_fog_cloak", services.random.native_float((((H.char_sum_traits_cat(H.u(ctx), "FAIR_FOLK_COMMONER_SELKIE", "ALL") * 5.6) + (H.char_skill(H.u(ctx), "gramarye") * 51.2)) + 135.4), (((H.char_sum_traits_cat(H.u(ctx), "FAIR_FOLK_COMMONER_SELKIE", "ALL") * 13.8) + (H.char_skill(H.u(ctx), "gramarye") * 123.05)) + 498.5)), nil, nil, nil)
         return true
     else
-        do local _eg = H.safe_id('effect', "effect_selkie_fog_cloak"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_selkie_fog_cloak")
         return false
     end
     end
 
     COND["EOC_SELKIE_GOBLIN_FRUIT"] = function(ctx)
-        return (((((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and (((services.weather.current().weather and services.weather.current().weather.value) == "magic_weather_light_drizzle") or ((services.weather.current().weather and services.weather.current().weather.value) == "magic_weather_drizzle") or ((services.weather.current().weather and services.weather.current().weather.value) == "magic_weather_rain") or ((services.weather.current().weather and services.weather.current().weather.value) == "magic_weather_rainstorm") or ((services.weather.current().weather and services.weather.current().weather.value) == "magic_weather_thunder") or ((services.weather.current().weather and services.weather.current().weather.value) == "magic_weather_lightning") or ((services.weather.current().weather and services.weather.current().weather.value) == "weather_light_drizzle") or ((services.weather.current().weather and services.weather.current().weather.value) == "weather_drizzle") or ((services.weather.current().weather and services.weather.current().weather.value) == "weather_rain") or ((services.weather.current().weather and services.weather.current().weather.value) == "weather_rainstorm") or ((services.weather.current().weather and services.weather.current().weather.value) == "weather_thunder") or ((services.weather.current().weather and services.weather.current().weather.value) == "weather_lightning"))) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "generic_river_bank", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "generic_river", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "river_center", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "river", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "river_c_not_ne", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "river_c_not_nw", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "river_c_not_se", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "river_c_not_sw", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "lake_shore", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "lake_surface", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "ocean", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "ocean_shore", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "ocean_surface", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "ocean_bed", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "ocean_water_cube", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "ocean_surface", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "pond_field", 1) end)()) or H.char_at_om_location(H.u(ctx), "fishing_pond_0_0") or H.char_at_om_location(H.u(ctx), "fishing_pond_1_0") or H.char_at_om_location(H.u(ctx), "fishing_pond_0_1") or H.char_at_om_location(H.u(ctx), "fishing_pond_1_1") or H.char_at_om_location(H.u(ctx), "forest_water") or H.char_at_om_location(H.u(ctx), "undine_genius_loci_NW") or H.char_at_om_location(H.u(ctx), "undine_genius_loci_NE") or H.char_at_om_location(H.u(ctx), "undine_genius_loci_SW") or H.char_at_om_location(H.u(ctx), "undine_genius_loci_SE")) == true
+        return (((((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and (((services.weather.current().weather and services.weather.current().weather.value) == "magic_weather_light_drizzle") or ((services.weather.current().weather and services.weather.current().weather.value) == "magic_weather_drizzle") or ((services.weather.current().weather and services.weather.current().weather.value) == "magic_weather_rain") or ((services.weather.current().weather and services.weather.current().weather.value) == "magic_weather_rainstorm") or ((services.weather.current().weather and services.weather.current().weather.value) == "magic_weather_thunder") or ((services.weather.current().weather and services.weather.current().weather.value) == "magic_weather_lightning") or ((services.weather.current().weather and services.weather.current().weather.value) == "weather_light_drizzle") or ((services.weather.current().weather and services.weather.current().weather.value) == "weather_drizzle") or ((services.weather.current().weather and services.weather.current().weather.value) == "weather_rain") or ((services.weather.current().weather and services.weather.current().weather.value) == "weather_rainstorm") or ((services.weather.current().weather and services.weather.current().weather.value) == "weather_thunder") or ((services.weather.current().weather and services.weather.current().weather.value) == "weather_lightning"))) or (H.char_near_om_loc(H.u(ctx), "generic_river_bank", 1)) or (H.char_near_om_loc(H.u(ctx), "generic_river", 1)) or (H.char_near_om_loc(H.u(ctx), "river_center", 1)) or (H.char_near_om_loc(H.u(ctx), "river", 1)) or (H.char_near_om_loc(H.u(ctx), "river_c_not_ne", 1)) or (H.char_near_om_loc(H.u(ctx), "river_c_not_nw", 1)) or (H.char_near_om_loc(H.u(ctx), "river_c_not_se", 1)) or (H.char_near_om_loc(H.u(ctx), "river_c_not_sw", 1)) or (H.char_near_om_loc(H.u(ctx), "lake_shore", 1)) or (H.char_near_om_loc(H.u(ctx), "lake_surface", 1)) or (H.char_near_om_loc(H.u(ctx), "ocean", 1)) or (H.char_near_om_loc(H.u(ctx), "ocean_shore", 1)) or (H.char_near_om_loc(H.u(ctx), "ocean_surface", 1)) or (H.char_near_om_loc(H.u(ctx), "ocean_bed", 1)) or (H.char_near_om_loc(H.u(ctx), "ocean_water_cube", 1)) or (H.char_near_om_loc(H.u(ctx), "ocean_surface", 1)) or (H.char_near_om_loc(H.u(ctx), "pond_field", 1)) or H.char_at_om_location(H.u(ctx), "fishing_pond_0_0") or H.char_at_om_location(H.u(ctx), "fishing_pond_1_0") or H.char_at_om_location(H.u(ctx), "fishing_pond_0_1") or H.char_at_om_location(H.u(ctx), "fishing_pond_1_1") or H.char_at_om_location(H.u(ctx), "forest_water") or H.char_at_om_location(H.u(ctx), "undine_genius_loci_NW") or H.char_at_om_location(H.u(ctx), "undine_genius_loci_NE") or H.char_at_om_location(H.u(ctx), "undine_genius_loci_SW") or H.char_at_om_location(H.u(ctx), "undine_genius_loci_SE")) == true
     end
 
     EOC["EOC_SELKIE_GOBLIN_FRUIT"] = function(ctx)
-    if ((((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and (((services.weather.current().weather and services.weather.current().weather.value) == "magic_weather_light_drizzle") or ((services.weather.current().weather and services.weather.current().weather.value) == "magic_weather_drizzle") or ((services.weather.current().weather and services.weather.current().weather.value) == "magic_weather_rain") or ((services.weather.current().weather and services.weather.current().weather.value) == "magic_weather_rainstorm") or ((services.weather.current().weather and services.weather.current().weather.value) == "magic_weather_thunder") or ((services.weather.current().weather and services.weather.current().weather.value) == "magic_weather_lightning") or ((services.weather.current().weather and services.weather.current().weather.value) == "weather_light_drizzle") or ((services.weather.current().weather and services.weather.current().weather.value) == "weather_drizzle") or ((services.weather.current().weather and services.weather.current().weather.value) == "weather_rain") or ((services.weather.current().weather and services.weather.current().weather.value) == "weather_rainstorm") or ((services.weather.current().weather and services.weather.current().weather.value) == "weather_thunder") or ((services.weather.current().weather and services.weather.current().weather.value) == "weather_lightning"))) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "generic_river_bank", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "generic_river", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "river_center", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "river", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "river_c_not_ne", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "river_c_not_nw", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "river_c_not_se", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "river_c_not_sw", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "lake_shore", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "lake_surface", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "ocean", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "ocean_shore", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "ocean_surface", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "ocean_bed", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "ocean_water_cube", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "ocean_surface", 1) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "pond_field", 1) end)()) or H.char_at_om_location(H.u(ctx), "fishing_pond_0_0") or H.char_at_om_location(H.u(ctx), "fishing_pond_1_0") or H.char_at_om_location(H.u(ctx), "fishing_pond_0_1") or H.char_at_om_location(H.u(ctx), "fishing_pond_1_1") or H.char_at_om_location(H.u(ctx), "forest_water") or H.char_at_om_location(H.u(ctx), "undine_genius_loci_NW") or H.char_at_om_location(H.u(ctx), "undine_genius_loci_NE") or H.char_at_om_location(H.u(ctx), "undine_genius_loci_SW") or H.char_at_om_location(H.u(ctx), "undine_genius_loci_SE") then
+    if ((((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and (((services.weather.current().weather and services.weather.current().weather.value) == "magic_weather_light_drizzle") or ((services.weather.current().weather and services.weather.current().weather.value) == "magic_weather_drizzle") or ((services.weather.current().weather and services.weather.current().weather.value) == "magic_weather_rain") or ((services.weather.current().weather and services.weather.current().weather.value) == "magic_weather_rainstorm") or ((services.weather.current().weather and services.weather.current().weather.value) == "magic_weather_thunder") or ((services.weather.current().weather and services.weather.current().weather.value) == "magic_weather_lightning") or ((services.weather.current().weather and services.weather.current().weather.value) == "weather_light_drizzle") or ((services.weather.current().weather and services.weather.current().weather.value) == "weather_drizzle") or ((services.weather.current().weather and services.weather.current().weather.value) == "weather_rain") or ((services.weather.current().weather and services.weather.current().weather.value) == "weather_rainstorm") or ((services.weather.current().weather and services.weather.current().weather.value) == "weather_thunder") or ((services.weather.current().weather and services.weather.current().weather.value) == "weather_lightning"))) or (H.char_near_om_loc(H.u(ctx), "generic_river_bank", 1)) or (H.char_near_om_loc(H.u(ctx), "generic_river", 1)) or (H.char_near_om_loc(H.u(ctx), "river_center", 1)) or (H.char_near_om_loc(H.u(ctx), "river", 1)) or (H.char_near_om_loc(H.u(ctx), "river_c_not_ne", 1)) or (H.char_near_om_loc(H.u(ctx), "river_c_not_nw", 1)) or (H.char_near_om_loc(H.u(ctx), "river_c_not_se", 1)) or (H.char_near_om_loc(H.u(ctx), "river_c_not_sw", 1)) or (H.char_near_om_loc(H.u(ctx), "lake_shore", 1)) or (H.char_near_om_loc(H.u(ctx), "lake_surface", 1)) or (H.char_near_om_loc(H.u(ctx), "ocean", 1)) or (H.char_near_om_loc(H.u(ctx), "ocean_shore", 1)) or (H.char_near_om_loc(H.u(ctx), "ocean_surface", 1)) or (H.char_near_om_loc(H.u(ctx), "ocean_bed", 1)) or (H.char_near_om_loc(H.u(ctx), "ocean_water_cube", 1)) or (H.char_near_om_loc(H.u(ctx), "ocean_surface", 1)) or (H.char_near_om_loc(H.u(ctx), "pond_field", 1)) or H.char_at_om_location(H.u(ctx), "fishing_pond_0_0") or H.char_at_om_location(H.u(ctx), "fishing_pond_1_0") or H.char_at_om_location(H.u(ctx), "fishing_pond_0_1") or H.char_at_om_location(H.u(ctx), "fishing_pond_1_1") or H.char_at_om_location(H.u(ctx), "forest_water") or H.char_at_om_location(H.u(ctx), "undine_genius_loci_NW") or H.char_at_om_location(H.u(ctx), "undine_genius_loci_NE") or H.char_at_om_location(H.u(ctx), "undine_genius_loci_SW") or H.char_at_om_location(H.u(ctx), "undine_genius_loci_SE") then
         H.eoc_spawn_item(H.u(ctx), "spell_spawned_goblin_fruit_selkie", 1, true, false, nil)
         return true
     else
@@ -708,18 +708,18 @@ return function(E, H)
 
     EOC["EOC_TROW_END_MINING"] = function(ctx)
     if (H.char_has_trait(H.u(ctx), "TROW_WHILE_MINING_NO_EATING_OR_SLEEP") == 1) and (("ACT_MULTIPLE_MINE" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_PICKAXE" == (H.var_str("context", nil, ctx, "activity", "")))) then
-        do local _eg = H.safe_id('effect', "effect_trow_no_eating_or_sleep"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_trow_no_eating_or_sleep")
         return true
     end
     return false
     end
 
     COND["EOC_TROW_GOBLIN_FRUIT"] = function(ctx)
-        return (not (not services.gameplay.environment.is_night())) or (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) <= (-1))
+        return (not (not services.gameplay.environment.is_night())) or ((H.creature_z(H.u(ctx))) <= (-1))
     end
 
     EOC["EOC_TROW_GOBLIN_FRUIT"] = function(ctx)
-    if (not (not services.gameplay.environment.is_night())) or (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) <= (-1)) then
+    if (not (not services.gameplay.environment.is_night())) or ((H.creature_z(H.u(ctx))) <= (-1)) then
         H.eoc_spawn_item(H.u(ctx), "spell_spawned_goblin_fruit_trow", 1, true, false, nil)
         return true
     else
@@ -747,7 +747,7 @@ return function(E, H)
 
     EOC["EOC_TROW_WHILE_MINING"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_trow_no_eating_or_sleep") then
-        do local _a = H.u(ctx); if _a then if "=" == '=' then services.needs.set_calories(_a, math.floor(H.var_num(H.u(ctx), "calories_pre_mining") + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = H.var_num(H.u(ctx), "calories_pre_mining"); local _d = ("=" == '+=') and _nxt or (("=" == '-=') and -_nxt or (("=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+        H.adjust_calories(H.u(ctx), H.var_num(H.u(ctx), "calories_pre_mining"), "=", ((H.global_var_num("true")) ~= 0))
         return true
     end
     return false
@@ -766,11 +766,11 @@ return function(E, H)
     end
 
     COND["EOC_XE_BROWNIE_IN_YOUR_FACTION_BASE_SUCCESS"] = function(ctx)
-        return not ((function() local p = H.get_tripoint_var("context", nil, ctx, "brownie_spawn_location"); return p ~= nil and services.gameplay.environment.is_outside(p) == true end)())
+        return not (H.pos_is_outside(H.get_tripoint_var("context", nil, ctx, "brownie_spawn_location")))
     end
 
     EOC["EOC_XE_BROWNIE_IN_YOUR_FACTION_BASE_SUCCESS"] = function(ctx)
-    if not ((function() local p = H.get_tripoint_var("context", nil, ctx, "brownie_spawn_location"); return p ~= nil and services.gameplay.environment.is_outside(p) == true end)()) then
+    if not (H.pos_is_outside(H.get_tripoint_var("context", nil, ctx, "brownie_spawn_location"))) then
         do local _cs = H.creature_snap(H.u(ctx)); local _mg = H.safe_id('monster', "mon_xe_strange_event_brownie") or H.safe_id('monster_group', "mon_xe_strange_event_brownie"); if _cs and _mg then local _sr = services.spawns.population(_mg, _cs.position, { count = 1, indoor_only = true, lifespan = services.time.duration_from_turns(150) }); 
             if _sr.ok and _sr.value and (_sr.value.spawned or 0) > 0 then services.messages.add(ctx:expand_text(services.translate("A wizened, hairy creature suddenly appears out of thin air!")), 'warning') end
         end end
@@ -789,7 +789,7 @@ return function(E, H)
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("The strange creature sees you and starts before spinning around and vanishing into thin air.")), "mixed")
-        do local _g = H.safe_id('mutation', "XE_FACTION_CAMP_BROWNIE_BLESSING"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+        H.grant_mutation(H.u(ctx), "XE_FACTION_CAMP_BROWNIE_BLESSING")
         do local t = H.npc(ctx); if t then local cs = H.creature_snap(t); if cs and cs.kind == 'monster' then services.monsters.die(t, { remove_corpse = true, suppress_message = true }) else services.characters.die(t, { remove_corpse = true, suppress_message = true }) end end end
         return false
     end
@@ -855,7 +855,7 @@ return function(E, H)
     EOC["HYDRATING_GOUT_SYMPTOMS_START"] = function(ctx)
     if H.has_effect(H.u(ctx), "xe_hydrating_gout_incubation") then
         H.eoc_add_effect(H.u(ctx), "xe_hydrating_gout", (8400 + services.random.native_int(0, H.round_half_away(8400))), nil, nil, nil)
-        do local _eg = H.safe_id('effect', "xe_hydrating_gout_incubation"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "xe_hydrating_gout_incubation")
         return true
     end
     return false
@@ -889,9 +889,9 @@ return function(E, H)
     EOC["EOC_ARVORE_BRIARS_SELECTOR"] = function(ctx)
     do
         local _choices, _targets = {}, {}
-        do local _en = (E.cond["EOC_ARVORE_BRIARS_SELECTOR_ARC"] == nil or E.cond["EOC_ARVORE_BRIARS_SELECTOR_ARC"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Thorny Arc")), description = ctx:expand_text(services.translate("Summon a spray of brambles to entrap an enemy.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_ARVORE_BRIARS_SELECTOR_ARC" end end
-        do local _en = (E.cond["EOC_ARVORE_BRIARS_SELECTOR_LINE"] == nil or E.cond["EOC_ARVORE_BRIARS_SELECTOR_LINE"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Wall of Brambles")), description = ctx:expand_text(services.translate("Summon a wall of thorns to fortify a location.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_ARVORE_BRIARS_SELECTOR_LINE" end end
-        do local _en = (E.cond["EOC_NONE"] == nil or E.cond["EOC_NONE"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(3), label = ctx:expand_text(services.translate("Do nothing")), description = ctx:expand_text(services.translate("Do nothing.")), enabled = _en, hotkey = "3" }); _targets[tostring(3)] = "EOC_NONE" end end
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_ARVORE_BRIARS_SELECTOR_ARC", label = ctx:expand_text(services.translate("Thorny Arc")), description = ctx:expand_text(services.translate("Summon a spray of brambles to entrap an enemy.")), hotkey = "1", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_ARVORE_BRIARS_SELECTOR_LINE", label = ctx:expand_text(services.translate("Wall of Brambles")), description = ctx:expand_text(services.translate("Summon a wall of thorns to fortify a location.")), hotkey = "2", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 3, eoc = "EOC_NONE", label = ctx:expand_text(services.translate("Do nothing")), description = ctx:expand_text(services.translate("Do nothing.")), hotkey = "3", show_disabled = true })
         if #_choices > 0 then
             local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = false })
             if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -948,7 +948,7 @@ return function(E, H)
     EOC["EOC_ATTEMPT_HORSE_FAMILIAR"] = function(ctx)
     if H.char_vitamin(H.u(ctx), "human_blood_vitamin") >= 2400 then
         H.eoc_cast_spell(H.u(ctx), "dhampir_horse_familiar_spell", false, nil)
-        do local _a, _v = H.u(ctx), "human_blood_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 2000; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "human_blood_vitamin", 2000, "-=")
         services.messages.add(ctx:expand_text(services.translate("You feed your blood and will into this once docile horse, transforming it into a familiar worthy of a hunter of monsters and men.")), "info")
         return true
     else
@@ -964,11 +964,11 @@ return function(E, H)
     EOC["EOC_BOANN_RETALIATION_NON_PLAYER"] = eoc_boann_retaliation_non_player
 
     COND["EOC_BROWNIE_INDOOR_BLINK_SUCCESS"] = function(ctx)
-        return not ((function() local p = H.get_tripoint_var("context", nil, ctx, "brownie_teleport"); return p ~= nil and services.gameplay.environment.is_outside(p) == true end)())
+        return not (H.pos_is_outside(H.get_tripoint_var("context", nil, ctx, "brownie_teleport")))
     end
 
     EOC["EOC_BROWNIE_INDOOR_BLINK_SUCCESS"] = function(ctx)
-    if not ((function() local p = H.get_tripoint_var("context", nil, ctx, "brownie_teleport"); return p ~= nil and services.gameplay.environment.is_outside(p) == true end)()) then
+    if not (H.pos_is_outside(H.get_tripoint_var("context", nil, ctx, "brownie_teleport"))) then
         H.teleport_to_var(ctx, "context", nil, "brownie_teleport")
         services.messages.add(ctx:expand_text(services.translate("You carefully slip through the cracks.")), "good")
         return true
@@ -986,7 +986,7 @@ return function(E, H)
     if (H.mons_nearby(H.u(ctx), { "mon_beneficial_polymorph_arion" }, 1000, nil) > 0) and (H.char_has_trait(H.u(ctx), "DHAMPIR_BLACKEN_SOUL_ARION") == 1) then
         ccb.presentation.notice(ctx:expand_text(services.translate("It's time to feed the beast that was your horse before it goes feral with hunger.")))
         H.eoc_add_effect(H.u(ctx), "effect_feed_the_black_horse", 259200, nil, nil, nil)
-        do local _t = math.max(1, 345600); if services.characters then ccb.tasks.after(_t, "eoc:EOC_CHECKING_THE_BLACK_HORSE", nil) end end
+        H.schedule_eoc(345600, "eoc:EOC_CHECKING_THE_BLACK_HORSE")
         return true
     end
     return false
@@ -1012,7 +1012,7 @@ return function(E, H)
     EOC["EOC_FEED_HORSE_FAMILIAR"] = function(ctx)
     if H.char_vitamin(H.u(ctx), "human_blood_vitamin") >= 1800 then
         H.eoc_cast_spell(H.u(ctx), "dhampir_horse_familiar_spell", false, nil)
-        do local _a, _v = H.u(ctx), "human_blood_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 1000; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "human_blood_vitamin", 1000, "-=")
         services.messages.add(ctx:expand_text(services.translate("You feed your blood to this monstrous nightmare horse and it swallows the blood like an addict with their vice of choice after a forced avoidance.")), "info")
         return true
     else
@@ -1024,11 +1024,11 @@ return function(E, H)
     EOC["EOC_GROWING_WOOD_WALLS_SELECTOR"] = function(ctx)
     do
         local _choices, _targets = {}, {}
-        do local _en = (E.cond["EOC_GROWING_WOOD_WALLS"] == nil or E.cond["EOC_GROWING_WOOD_WALLS"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Grow Wooden Wall")), description = ctx:expand_text(services.translate("Grow a wall of solid wood from the earth, grow or remove bark from a wall, or turn one of your wooden floors into a bark wall.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_GROWING_WOOD_WALLS" end end
-        do local _en = (E.cond["EOC_GROWING_WOOD_FLOORS"] == nil or E.cond["EOC_GROWING_WOOD_FLOORS"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Grow Wooden Floor")), description = ctx:expand_text(services.translate("Grow a floor of bark from the earth, roof over a bark floor, or turn one of your wooden walls into a bark floor.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_GROWING_WOOD_FLOORS" end end
-        do local _en = (E.cond["EOC_GROWING_WOOD_DOORS"] == nil or E.cond["EOC_GROWING_WOOD_DOORS"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(3), label = ctx:expand_text(services.translate("Grow Wooden Door")), description = ctx:expand_text(services.translate("Grow a bramble door from a wooden wall or return the wall to solid wood.")), enabled = _en, hotkey = "3" }); _targets[tostring(3)] = "EOC_GROWING_WOOD_DOORS" end end
-        do local _en = (E.cond["EOC_GROWING_WOOD_BRANCHES"] == nil or E.cond["EOC_GROWING_WOOD_BRANCHES"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(4), label = ctx:expand_text(services.translate("Grow Leafy Branch")), description = ctx:expand_text(services.translate("Grow a leafy branch.  It won't provide shelter but it helps it feel like home.")), enabled = _en, hotkey = "4" }); _targets[tostring(4)] = "EOC_GROWING_WOOD_BRANCHES" end end
-        do local _en = (E.cond["EOC_NONE"] == nil or E.cond["EOC_NONE"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(5), label = ctx:expand_text(services.translate("Do nothing")), description = ctx:expand_text(services.translate("Do nothing.")), enabled = _en, hotkey = "5" }); _targets[tostring(5)] = "EOC_NONE" end end
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_GROWING_WOOD_WALLS", label = ctx:expand_text(services.translate("Grow Wooden Wall")), description = ctx:expand_text(services.translate("Grow a wall of solid wood from the earth, grow or remove bark from a wall, or turn one of your wooden floors into a bark wall.")), hotkey = "1", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_GROWING_WOOD_FLOORS", label = ctx:expand_text(services.translate("Grow Wooden Floor")), description = ctx:expand_text(services.translate("Grow a floor of bark from the earth, roof over a bark floor, or turn one of your wooden walls into a bark floor.")), hotkey = "2", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 3, eoc = "EOC_GROWING_WOOD_DOORS", label = ctx:expand_text(services.translate("Grow Wooden Door")), description = ctx:expand_text(services.translate("Grow a bramble door from a wooden wall or return the wall to solid wood.")), hotkey = "3", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 4, eoc = "EOC_GROWING_WOOD_BRANCHES", label = ctx:expand_text(services.translate("Grow Leafy Branch")), description = ctx:expand_text(services.translate("Grow a leafy branch.  It won't provide shelter but it helps it feel like home.")), hotkey = "4", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 5, eoc = "EOC_NONE", label = ctx:expand_text(services.translate("Do nothing")), description = ctx:expand_text(services.translate("Do nothing.")), hotkey = "5", show_disabled = true })
         if #_choices > 0 then
             local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = false })
             if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -1046,8 +1046,8 @@ return function(E, H)
     EOC["EOC_GAIN_COMMUNE_OAKS"] = function(ctx)
     if not (H.char_has_trait(H.u(ctx), "TREE_COMMUNION") == 1) then
         services.messages.add(ctx:expand_text(services.translate("The trees whisper their secrets to you.  [Check mutations to activate]")), "good")
-        do local _g = H.safe_id('mutation', "TREE_COMMUNION"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
-        do local _t = math.max(1, H.rand_int(60, 60)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_LOSE_COMMUNE_OAKS", nil) end end
+        H.grant_mutation(H.u(ctx), "TREE_COMMUNION")
+        H.schedule_eoc(H.rand_int(60, 60), "eoc:EOC_LOSE_COMMUNE_OAKS")
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("You are already in tune with the rhythms of the forest.  Further magic cannot deepen your bond.")), "good")
@@ -1060,7 +1060,7 @@ return function(E, H)
     H.eoc_add_effect(H.u(ctx), "downed", 1, nil, nil, nil)
     eoc_perennial_rebirth_heal(H.sub_ctx(ctx))
     H.eoc_spawn_item(H.u(ctx), "corpse_painful", 1, false, false, nil)
-    do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PERENNIAL_REBIRTH_FINALIZE", nil) end end
+    H.schedule_eoc(1, "eoc:EOC_PERENNIAL_REBIRTH_FINALIZE")
     return true
     end
     EOC["EOC_PERENNIAL_REBIRTH_START"] = eoc_perennial_rebirth_start
@@ -1088,12 +1088,12 @@ return function(E, H)
     if "POOKA_SHAPESHIFT_FULL_SELECTOR" == (H.var_str("context", nil, ctx, "trait", "")) then
         do
             local _choices, _targets = {}, {}
-            do local _en = (E.cond["EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_BAT"] == nil or E.cond["EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_BAT"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Bat")), description = ctx:expand_text(services.translate("You will be able to assume the form of a bat.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_BAT" end end
-            do local _en = (E.cond["EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_RAVEN"] == nil or E.cond["EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_RAVEN"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Raven")), description = ctx:expand_text(services.translate("You will be able to assume the form of a raven.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_RAVEN" end end
-            do local _en = (E.cond["EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_BEAR"] == nil or E.cond["EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_BEAR"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(3), label = ctx:expand_text(services.translate("Bear")), description = ctx:expand_text(services.translate("You will be able to assume the form of a bear.")), enabled = _en, hotkey = "3" }); _targets[tostring(3)] = "EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_BEAR" end end
-            do local _en = (E.cond["EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_DEER"] == nil or E.cond["EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_DEER"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(4), label = ctx:expand_text(services.translate("Deer")), description = ctx:expand_text(services.translate("You will be able to assume the form of a deer.")), enabled = _en, hotkey = "4" }); _targets[tostring(4)] = "EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_DEER" end end
-            do local _en = (E.cond["EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_WOLF"] == nil or E.cond["EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_WOLF"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(5), label = ctx:expand_text(services.translate("Wolf")), description = ctx:expand_text(services.translate("You will be able to assume the form of a wolf.")), enabled = _en, hotkey = "5" }); _targets[tostring(5)] = "EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_WOLF" end end
-            do local _en = (E.cond["EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_COUGAR"] == nil or E.cond["EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_COUGAR"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(6), label = ctx:expand_text(services.translate("Cougar")), description = ctx:expand_text(services.translate("You will be able to assume the form of a cougar.")), enabled = _en, hotkey = "6" }); _targets[tostring(6)] = "EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_COUGAR" end end
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_BAT", label = ctx:expand_text(services.translate("Bat")), description = ctx:expand_text(services.translate("You will be able to assume the form of a bat.")), hotkey = "1", show_disabled = true })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_RAVEN", label = ctx:expand_text(services.translate("Raven")), description = ctx:expand_text(services.translate("You will be able to assume the form of a raven.")), hotkey = "2", show_disabled = true })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 3, eoc = "EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_BEAR", label = ctx:expand_text(services.translate("Bear")), description = ctx:expand_text(services.translate("You will be able to assume the form of a bear.")), hotkey = "3", show_disabled = true })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 4, eoc = "EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_DEER", label = ctx:expand_text(services.translate("Deer")), description = ctx:expand_text(services.translate("You will be able to assume the form of a deer.")), hotkey = "4", show_disabled = true })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 5, eoc = "EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_WOLF", label = ctx:expand_text(services.translate("Wolf")), description = ctx:expand_text(services.translate("You will be able to assume the form of a wolf.")), hotkey = "5", show_disabled = true })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 6, eoc = "EOC_POOKIE_GAIN_PINNACLE_OF_FORMS_TRAIT_COUGAR", label = ctx:expand_text(services.translate("Cougar")), description = ctx:expand_text(services.translate("You will be able to assume the form of a cougar.")), hotkey = "6", show_disabled = true })
             if #_choices > 0 then
                 local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("What form will you be able to assume?")), allow_cancel = false })
                 if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -1115,14 +1115,14 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("A thick fog begins to rise.")), "neutral")
         H.set_var("global", nil, ctx, "magic_weather_dense_fog", 1)
         H.eoc_add_effect(H.u(ctx), "effect_controlling_weather_fog", 21600, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(15, 45)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_CALL_NEXT_WEATHER", nil) end end
-        do local _t = math.max(1, H.rand_int((((H.char_sum_traits_cat(H.u(ctx), "FAIR_FOLK_COMMONER_SELKIE", "ALL") * 9.8) + (H.char_skill(H.u(ctx), "gramarye") * 34.53)) + 203.1) * H._jm_selkie_has_weather_mastery(ctx), (((H.char_sum_traits_cat(H.u(ctx), "FAIR_FOLK_COMMONER_SELKIE", "ALL") * 24.15) + (H.char_skill(H.u(ctx), "gramarye") * 102.75)) + 747.75) * H._jm_selkie_has_weather_mastery(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_SELKIE_CHANGE_WEATHER_DENSE_FOG_REMOVE", nil) end end
+        H.schedule_eoc(H.rand_int(15, 45), "eoc:EOC_CALL_NEXT_WEATHER")
+        H.schedule_eoc(H.rand_int((((H.char_sum_traits_cat(H.u(ctx), "FAIR_FOLK_COMMONER_SELKIE", "ALL") * 9.8) + (H.char_skill(H.u(ctx), "gramarye") * 34.53)) + 203.1) * H._jm_selkie_has_weather_mastery(ctx), (((H.char_sum_traits_cat(H.u(ctx), "FAIR_FOLK_COMMONER_SELKIE", "ALL") * 24.15) + (H.char_skill(H.u(ctx), "gramarye") * 102.75)) + 747.75) * H._jm_selkie_has_weather_mastery(ctx)), "eoc:EOC_SELKIE_CHANGE_WEATHER_DENSE_FOG_REMOVE")
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("You release your command over the fog and it begins to disperse.")), "neutral")
         H.set_var("global", nil, ctx, "magic_weather_dense_fog", 0)
-        do local _eg = H.safe_id('effect', "effect_controlling_weather_fog"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _t = math.max(1, H.rand_int(15, 45)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_CALL_NEXT_WEATHER", nil) end end
+        H.remove_effect(H.u(ctx), "effect_controlling_weather_fog")
+        H.schedule_eoc(H.rand_int(15, 45), "eoc:EOC_CALL_NEXT_WEATHER")
         return false
     end
     end
@@ -1140,7 +1140,7 @@ return function(E, H)
         H.eoc_add_effect(H.u(ctx), "effect_controlling_weather", 1800, nil, nil, nil)
         H.run_eoc("EOC_CALL_NEXT_WEATHER", ctx, nil, nil, nil)
         services.messages.add(ctx:expand_text(services.translate("The sky explodes in a frenzy of lightning!")), "mixed")
-        do local _t = math.max(1, H.rand_int(600, 1800)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_SELKIE_CHANGE_WEATHER_LIGHTNINGSTORM_END", nil) end end
+        H.schedule_eoc(H.rand_int(600, 1800), "eoc:EOC_SELKIE_CHANGE_WEATHER_LIGHTNINGSTORM_END")
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("You need a heavy rainstorm to agitate it into lightning.")), "bad")
@@ -1170,7 +1170,7 @@ return function(E, H)
 
     EOC["HYDRATING_GOUT_SYMPTOMS_INCUBATION"] = function(ctx)
     if "xe_hydrating_gout_incubation" == (H.var_str("context", nil, ctx, "effect", "")) then
-        do local _t = math.max(1, H.rand_int(3600, 7200)); if services.characters then ccb.tasks.after(_t, "eoc:HYDRATING_GOUT_SYMPTOMS_START", nil) end end
+        H.schedule_eoc(H.rand_int(3600, 7200), "eoc:HYDRATING_GOUT_SYMPTOMS_START")
         return true
     end
     return false

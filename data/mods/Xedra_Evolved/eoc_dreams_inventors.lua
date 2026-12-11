@@ -108,7 +108,7 @@ return function(E, H)
         do local _g = H.safe_id('morale', "morale_sweet_dreams"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(services.random.native_int(15, 40)), 40, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
         H.set_var("global", nil, ctx, "dream_counter", 1)
         H.eoc_cast_spell(H.u(ctx), "dream_mana_gain", false, nil)
-        do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_RESET_DREAM_COUNTER", nil) end end
+        H.schedule_eoc(1, "eoc:EOC_RESET_DREAM_COUNTER")
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("You have a bad dream.")), "neutral")
@@ -116,7 +116,7 @@ return function(E, H)
         do local _g = H.safe_id('morale', "morale_nightmare"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(services.random.native_int(-40, -15)), -40, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
         H.set_var("global", nil, ctx, "dream_counter", 1)
         H.eoc_cast_spell(H.u(ctx), "nightmare_mana_gain", false, nil)
-        do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_RESET_DREAM_COUNTER", nil) end end
+        H.schedule_eoc(1, "eoc:EOC_RESET_DREAM_COUNTER")
         return false
     end
     end
@@ -132,14 +132,14 @@ return function(E, H)
         services.messages.add((services.snippets.native_random("XE_SWEET_DREAMS") or ''), "good")
         do local _g = H.safe_id('morale', "morale_sweet_dreams"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(services.random.native_int(15, 40)), 40, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
         H.set_var("global", nil, ctx, "dream_counter", 1)
-        do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_RESET_DREAM_COUNTER", nil) end end
+        H.schedule_eoc(1, "eoc:EOC_RESET_DREAM_COUNTER")
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("You have a bad dream.")), "neutral")
         services.messages.add((services.snippets.native_random("XE_BAD_DREAMS") or ''), "bad")
         do local _g = H.safe_id('morale', "morale_nightmare"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(services.random.native_int(-40, -15)), -40, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
         H.set_var("global", nil, ctx, "dream_counter", 1)
-        do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_RESET_DREAM_COUNTER", nil) end end
+        H.schedule_eoc(1, "eoc:EOC_RESET_DREAM_COUNTER")
         return false
     end
     end
@@ -152,24 +152,24 @@ return function(E, H)
     EOC["EOC_EATER_CHECK"] = function(ctx)
     if (H.char_spell_count(H.u(ctx), "EATER") >= 6) and (not (H.char_has_trait(H.u(ctx), "EATER_SIXTH_SENSE") == 1)) then
         services.messages.add(ctx:expand_text(services.translate("You suddenly realize that your ability to sense the unnatural has expanded to a level beyond those of the normal five senses.")), "good")
-        do local _g = H.safe_id('mutation', "EATER_SIXTH_SENSE"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+        H.grant_mutation(H.u(ctx), "EATER_SIXTH_SENSE")
         return true
     end
     return false
     end
 
     EOC["EOC_EATER_DROSS_FUN_1"] = function(ctx)
-    do local _g = H.safe_id('morale', "morale_ate_dross"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 1, 200, { duration = services.time.duration_from_turns(7200), decay_start = services.time.duration_from_turns(3600) }) end end
+    H.add_morale(H.u(ctx), "morale_ate_dross", 1, 200, 7200, 3600)
     return true
     end
 
     EOC["EOC_EATER_DROSS_FUN_2"] = function(ctx)
-    do local _g = H.safe_id('morale', "morale_ate_dross"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 10, 200, { duration = services.time.duration_from_turns(72000), decay_start = services.time.duration_from_turns(36000) }) end end
+    H.add_morale(H.u(ctx), "morale_ate_dross", 10, 200, 72000, 36000)
     return true
     end
 
     EOC["EOC_EATER_DROSS_FUN_3"] = function(ctx)
-    do local _g = H.safe_id('morale', "morale_ate_dross"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 100, 200, { duration = services.time.duration_from_turns(432000), decay_start = services.time.duration_from_turns(216000) }) end end
+    H.add_morale(H.u(ctx), "morale_ate_dross", 100, 200, 432000, 216000)
     return true
     end
 
@@ -187,11 +187,11 @@ return function(E, H)
         local _a95 = H.u(ctx)
         if _a95 then services.spells.set_mana_raw(_a95, math.floor((H.char_mana(_a95, "current")) - (200))) end
         services.messages.add(ctx:expand_text(services.translate("The grayscale starts to recede from your vision before it quickly reverts.")), "good")
-        do local _t = math.max(1, math.floor(((H.char_spell_level(H.u(ctx), "xedra_dreamer_generate_accelerated_time") + 1) * 750))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_GENERATE_ACCELERATED_TIME_CONTINUE", nil) end end
-        do local _a, _sp = H.u(ctx), "xedra_dreamer_generate_accelerated_time"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = ((((function() local _g = H.safe_id('spell', "xedra_dreamer_generate_accelerated_time"); return (_g and services.spells.experience_for_level(_g, math.floor((H.char_spell_level(H.u(ctx), "xedra_dreamer_generate_accelerated_time") + 1)))) or 0 end)()) - ((function() local _g = H.safe_id('spell', "xedra_dreamer_generate_accelerated_time"); return (_g and services.spells.experience_for_level(_g, math.floor(H.char_spell_level(H.u(ctx), "xedra_dreamer_generate_accelerated_time")))) or 0 end)())) / H._jm_spell_train_factor(ctx, 200)); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.schedule_eoc(math.floor(((H.char_spell_level(H.u(ctx), "xedra_dreamer_generate_accelerated_time") + 1) * 750)), "eoc:EOC_GENERATE_ACCELERATED_TIME_CONTINUE")
+        H.adjust_spell_exp(H.u(ctx), "xedra_dreamer_generate_accelerated_time", (((H.spell_exp_for_level("xedra_dreamer_generate_accelerated_time", (H.char_spell_level(H.u(ctx), "xedra_dreamer_generate_accelerated_time") + 1))) - (H.spell_exp_for_level("xedra_dreamer_generate_accelerated_time", H.char_spell_level(H.u(ctx), "xedra_dreamer_generate_accelerated_time")))) / H._jm_spell_train_factor(ctx, 200)), "+=")
         return true
     else
-        do local _eg = H.safe_id('effect', "effect_xedra_dreamer_generate_accelerated_time"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_xedra_dreamer_generate_accelerated_time")
         services.messages.add(ctx:expand_text(services.translate("The world regains color as it speeds up.")), "neutral")
         return false
     end
@@ -255,7 +255,7 @@ return function(E, H)
     EOC["EOC_INVENTOR_SLEEP_GAMING"] = function(ctx)
     if H.char_has_item(H.u(ctx), "inventor_gaming_rig_on") then
         H.set_var("global", nil, ctx, "morale_game_inventor", ((3 * H.char_skill(H.u(ctx), "deduction")) + 3))
-        do local _g = H.safe_id('morale', "morale_game_inventor"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(H.global_var_num("morale_game_inventor")), math.floor(H.global_var_num("morale_game_inventor")), { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(900) }) end end
+        H.add_morale(H.u(ctx), "morale_game_inventor", math.floor(H.global_var_num("morale_game_inventor")), math.floor(H.global_var_num("morale_game_inventor")), 1800, 900)
         return true
     end
     return false
@@ -273,12 +273,12 @@ return function(E, H)
         H.set_char_hp(H.u(ctx), "ALL", H.var_num(H.u(ctx), "hp_before_lucid"), "=")
         local _a100 = H.u(ctx)
         if _a100 then services.characters.adjust(_a100, { pain = math.floor((H.var_num(H.u(ctx), "pain_before_lucid")) - (H.char_pain(_a100))) }) end
-        do local _a = H.u(ctx); if _a then if "=" == '=' then services.needs.set_calories(_a, math.floor(H.var_num(H.u(ctx), "kcal_before_lucid") + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = H.var_num(H.u(ctx), "kcal_before_lucid"); local _d = ("=" == '+=') and _nxt or (("=" == '-=') and -_nxt or (("=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+        H.adjust_calories(H.u(ctx), H.var_num(H.u(ctx), "kcal_before_lucid"), "=", ((H.global_var_num("true")) ~= 0))
         H.set_char_val_extra(H.u(ctx), "thirst", H.var_num(H.u(ctx), "thirst_before_lucid"), "=")
-        do local _a, _v = H.u(ctx), "blood"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = H.var_num(H.u(ctx), "blood_before_lucid"); local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "redcells"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = H.var_num(H.u(ctx), "redcells_before_lucid"); local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "blood", H.var_num(H.u(ctx), "blood_before_lucid"), "=")
+        H.adjust_vitamin(H.u(ctx), "redcells", H.var_num(H.u(ctx), "redcells_before_lucid"), "=")
         H.set_char_val_extra(H.u(ctx), "rad", H.var_num(H.u(ctx), "rad_before_lucid"), "=")
-        do local _eg = H.safe_id('effect', "bleed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "bleed")
         H.lose_trait(H.u(ctx), "LUCID_DREAM")
         return true
     end
@@ -286,7 +286,7 @@ return function(E, H)
     end
 
     eoc_lucid_dream_force_end = function(ctx)
-    do local _eg = H.safe_id('effect', "effect_lucid_dream"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+    H.remove_effect(H.u(ctx), "effect_lucid_dream")
     return true
     end
     EOC["EOC_LUCID_DREAM_FORCE_END"] = eoc_lucid_dream_force_end
@@ -310,7 +310,7 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "blood_before_lucid", H.char_vitamin(H.u(ctx), "blood"))
         H.set_var("actor", H.u(ctx), ctx, "redcells_before_lucid", H.char_vitamin(H.u(ctx), "redcells"))
         H.set_var("actor", H.u(ctx), ctx, "rad_before_lucid", (((services.needs.get(H.u(ctx)) or {}).value or {}).radiation or 0))
-        do local _g = H.safe_id('mutation', "LUCID_DREAM"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+        H.grant_mutation(H.u(ctx), "LUCID_DREAM")
         return true
     end
     return false
@@ -332,7 +332,7 @@ return function(E, H)
 
     EOC["EOC_PERK_ABSIT_INVIDIA_HOLY_SYMBOL"] = function(ctx)
     if (H.char_has_trait(H.u(ctx), "perk_absit_invidia") == 1) and ("effect_evil_eye" == (H.var_str("context", nil, ctx, "effect", ""))) and (H.u(ctx) ~= nil and H.safe_id('json_flag', "ANTI_EVIL_EYE_GEAR") ~= nil and services.inventory.has_worn_flag(H.u(ctx), H.safe_id('json_flag', "ANTI_EVIL_EYE_GEAR")).value == true) then
-        do local _eg = H.safe_id('effect', "effect_evil_eye"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_evil_eye")
         return true
     end
     return false
@@ -378,10 +378,10 @@ return function(E, H)
     end
 
     eoc_summon_dream_drainer_2 = function(ctx)
-    do local _a = H.npc(ctx); if _a then local cs = H.creature_snap(_a); H.eoc_cast_spell(_a, "dream_drainer_maker_real", (cs and cs.kind == 'monster'), { target = H.get_tripoint_var("context", nil, ctx, "loc"), min_level = 1 }) end end
-    do local g = H.safe_id('item', "dream_drainer_catalyst"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-    do local _mid = "MISSION_KILL_DREAM_DRAINER"; if H.u(ctx) then local _pg = services.missions.active(H.u(ctx), { limit = 64 }); for _, _m in ipairs((_pg and _pg.items) or {}) do if _m.id and _m.id.value == _mid and _m.token then services.missions.abandon(H.u(ctx), _m.token); break end end end end
-    do local _g = H.safe_id('mission', "MISSION_KILL_DREAM_DRAINER"); if H.u(ctx) and _g then local _res = services.missions.reserve(_g); if _res.ok and _res.value and _res.value.token then services.missions.assign(H.u(ctx), _res.value.token) end end end
+    H.creature_cast_spell(H.npc(ctx), "dream_drainer_maker_real", { target = H.get_tripoint_var("context", nil, ctx, "loc"), min_level = 1 })
+    H.remove_item(H.u(ctx), "dream_drainer_catalyst")
+    H.abandon_mission(H.u(ctx), "MISSION_KILL_DREAM_DRAINER")
+    H.assign_mission(H.u(ctx), "MISSION_KILL_DREAM_DRAINER")
     services.messages.add(ctx:expand_text(services.translate("The mosquito consumes the catalyst and suddenly starts filling with air as it reshapes itself.")), "mixed")
     return true
     end
@@ -495,12 +495,12 @@ return function(E, H)
 
     EOC["EOC_bio_inventor_book_burn_boost_start"] = function(ctx)
     H.set_var("actor", H.u(ctx), ctx, "amount_of_burned_books", (H.var_num(H.u(ctx), "amount_of_burned_books")) + (1))
-    do local t = H.npc(ctx); if t then local cs = H.creature_snap(t); if cs and cs.kind == 'monster' then services.monsters.die(t) else services.characters.die(t) end end end
+    H.kill_creature(H.npc(ctx))
     return true
     end
 
     EOC["EOC_bio_inventor_book_burn_boost_vitamin_drain"] = function(ctx)
-    do local _a, _v = H.u(ctx), "burned_books"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 1; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+    H.adjust_vitamin(H.u(ctx), "burned_books", 1, "-=")
     return true
     end
 
@@ -510,7 +510,7 @@ return function(E, H)
 
     eoc_bio_inventor_book_burn_boost_vitamin_gain = function(ctx)
     if H.var_num(H.u(ctx), "amount_of_burned_books") > 0 then
-        do local _a, _v = H.u(ctx), "burned_books"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = H.var_num(H.u(ctx), "amount_of_burned_books"); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "burned_books", H.var_num(H.u(ctx), "amount_of_burned_books"), "+=")
         services.messages.add(ctx:expand_text(services.translate("Your mind fills with information as the books burn!")), "good")
         return true
     end
@@ -524,8 +524,8 @@ return function(E, H)
     end
 
     EOC["EOC_bio_inventor_calorie_storage_deactivated"] = function(ctx)
-    do local _a, _v = H.u(ctx), "stored_calories"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _eg = H.safe_id('effect', "effect_bio_inventor_calorie_storage"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+    H.adjust_vitamin(H.u(ctx), "stored_calories", 0, "=")
+    H.remove_effect(H.u(ctx), "effect_bio_inventor_calorie_storage")
     return true
     end
 
@@ -537,19 +537,19 @@ return function(E, H)
     if H.has_effect(H.u(ctx), "effect_bio_inventor_calorie_storage") then
         if (((H.char_snap(H.u(ctx)) or {}).needs or {}).stored_kcal or 0) <= H.var_num(H.u(ctx), "calories_needed") then
             if H.char_vitamin(H.u(ctx), "stored_calories") >= 100 then
-                do local _a = H.u(ctx); if _a then if "+=" == '=' then services.needs.set_calories(_a, math.floor(100 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 100; local _d = ("+=" == '+=') and _nxt or (("+=" == '-=') and -_nxt or (("+=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
-                do local _a, _v = H.u(ctx), "stored_calories"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 100; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+                H.adjust_calories(H.u(ctx), 100, "+=", ((H.global_var_num("true")) ~= 0))
+                H.adjust_vitamin(H.u(ctx), "stored_calories", 100, "-=")
             else
                 if (H.char_vitamin(H.u(ctx), "stored_calories") < 100) and (H.char_vitamin(H.u(ctx), "stored_calories") > 0) then
-                    do local _a = H.u(ctx); if _a then if "+=" == '=' then services.needs.set_calories(_a, math.floor(H.char_vitamin(H.u(ctx), "stored_calories") + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = H.char_vitamin(H.u(ctx), "stored_calories"); local _d = ("+=" == '+=') and _nxt or (("+=" == '-=') and -_nxt or (("+=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
-                    do local _a, _v = H.u(ctx), "stored_calories"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = H.char_vitamin(H.u(ctx), "stored_calories"); local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+                    H.adjust_calories(H.u(ctx), H.char_vitamin(H.u(ctx), "stored_calories"), "+=", ((H.global_var_num("true")) ~= 0))
+                    H.adjust_vitamin(H.u(ctx), "stored_calories", H.char_vitamin(H.u(ctx), "stored_calories"), "-=")
                     services.messages.add(ctx:expand_text(services.translate("The last of your orbiting calories settle inside your body.")), "mixed")
                 end
             end
         else
             if (((H.char_snap(H.u(ctx)) or {}).needs or {}).stored_kcal or 0) >= (H.var_num(H.u(ctx), "calories_needed") * 1.05) then
-                do local _a = H.u(ctx); if _a then if "-=" == '=' then services.needs.set_calories(_a, math.floor(100 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 100; local _d = ("-=" == '+=') and _nxt or (("-=" == '-=') and -_nxt or (("-=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
-                do local _a, _v = H.u(ctx), "stored_calories"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 75; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+                H.adjust_calories(H.u(ctx), 100, "-=", ((H.global_var_num("true")) ~= 0))
+                H.adjust_vitamin(H.u(ctx), "stored_calories", 75, "+=")
             end
         end
         return true
@@ -579,7 +579,7 @@ return function(E, H)
 
     EOC["EOC_inventor_creative_fuel"] = function(ctx)
     if H.char_vitamin(H.u(ctx), "creative_spark") > 0 then
-        do local _a, _v = H.u(ctx), "creative_spark"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 1; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "creative_spark", 1, "-=")
         H.set_bionic_power(H.u(ctx), services.random.native_float(900000000, 1100000000), "+=")
         services.messages.add(ctx:expand_text(services.translate("Some of your brillance is converted into electricity.")), "info")
         return true
@@ -603,11 +603,11 @@ return function(E, H)
     end
 
     COND["EOC_BLESSED_WEAPON_ATTACKS"] = function(ctx)
-        return (((function() local fg = H.safe_id('json_flag', "BLESSED_WEAPON"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) and ((ctx:get_number("hits") or 0) ~= H.global_var_num("false"))) == true
+        return ((H.wielded_has_flag(H.u(ctx), "BLESSED_WEAPON")) and ((ctx:get_number("hits") or 0) ~= H.global_var_num("false"))) == true
     end
 
     EOC["EOC_BLESSED_WEAPON_ATTACKS"] = function(ctx)
-    if ((function() local fg = H.safe_id('json_flag', "BLESSED_WEAPON"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) and ((ctx:get_number("hits") or 0) ~= H.global_var_num("false")) then
+    if (H.wielded_has_flag(H.u(ctx), "BLESSED_WEAPON")) and ((ctx:get_number("hits") or 0) ~= H.global_var_num("false")) then
         eoc_blessed_weapon_attacks_2(H.sub_ctx(ctx))
         return true
     end
@@ -621,7 +621,7 @@ return function(E, H)
     EOC["EOC_DREAMER_ARTIFACT_SPAWN"] = function(ctx)
     if H.char_vitamin(H.u(ctx), "dreamer_vit") >= 600 then
         H.eoc_spawn_item(H.u(ctx), "dreamer_artifact", 1, true, false, nil)
-        do local _a, _v = H.u(ctx), "dreamer_vit"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 600; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "dreamer_vit", 600, "-=")
         services.messages.add(ctx:expand_text(services.translate("You pull your power into this world, and something outside of it places an object in your hand.")), "info")
         return true
     else
@@ -653,10 +653,10 @@ return function(E, H)
     if not (H.has_effect(H.u(ctx), "effect_xedra_dreamer_generate_accelerated_time")) then
         services.messages.add(ctx:expand_text(services.translate("<color_light_gray>Grey</color> fields of time start seeping from your body.")), "good")
         H.eoc_add_effect(H.u(ctx), "effect_xedra_dreamer_generate_accelerated_time", -1, nil, nil, nil)
-        do local _t = math.max(1, math.floor(((H.char_spell_level(H.u(ctx), "xedra_dreamer_generate_accelerated_time") + 1) * 750))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_GENERATE_ACCELERATED_TIME_CONTINUE", nil) end end
+        H.schedule_eoc(math.floor(((H.char_spell_level(H.u(ctx), "xedra_dreamer_generate_accelerated_time") + 1) * 750)), "eoc:EOC_GENERATE_ACCELERATED_TIME_CONTINUE")
         return true
     else
-        do local _eg = H.safe_id('effect', "effect_xedra_dreamer_generate_accelerated_time"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_xedra_dreamer_generate_accelerated_time")
         services.messages.add(ctx:expand_text(services.translate("The world regains color as it speeds up.")), "neutral")
         return false
     end
@@ -680,7 +680,7 @@ return function(E, H)
 
     EOC["EOC_LUCID_REBIRTH"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_lucid_dream") then
-        do local _a, _v = H.u(ctx), "blood"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = H.var_num(H.u(ctx), "blood_before_lucid"); local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "blood", H.var_num(H.u(ctx), "blood_before_lucid"), "=")
         if H.u(ctx) then services.characters.prevent_death(H.u(ctx)); if ctx.prevent_death_fn then ctx.prevent_death_fn() end end
         H.set_char_hp(H.u(ctx), "ALL", 1, "=")
         eoc_lucid_dream_force_end(H.sub_ctx(ctx))
@@ -712,10 +712,10 @@ return function(E, H)
     eoc_xe_give_spell_selector = function(ctx)
     do
         local _choices, _targets = {}, {}
-        do local _en = (E.cond["EOC_XE_GIVE_SPELL_1"] == nil or E.cond["EOC_XE_GIVE_SPELL_1"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("<spell_name:<context_val:xe_spell_1>>")), description = ctx:expand_text(services.translate("<spell_description:<context_val:xe_spell_1>>")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_XE_GIVE_SPELL_1" end end
-        do local _en = (E.cond["EOC_XE_GIVE_SPELL_2"] == nil or E.cond["EOC_XE_GIVE_SPELL_2"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("<spell_name:<context_val:xe_spell_2>>")), description = ctx:expand_text(services.translate("<spell_description:<context_val:xe_spell_2>>")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_XE_GIVE_SPELL_2" end end
-        do local _en = (E.cond["EOC_XE_GIVE_SPELL_3"] == nil or E.cond["EOC_XE_GIVE_SPELL_3"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(3), label = ctx:expand_text(services.translate("<spell_name:<context_val:xe_spell_3>>")), description = ctx:expand_text(services.translate("<spell_description:<context_val:xe_spell_3>>")), enabled = _en, hotkey = "3" }); _targets[tostring(3)] = "EOC_XE_GIVE_SPELL_3" end end
-        do local _en = (E.cond["EOC_XE_GIVE_SPELL_4"] == nil or E.cond["EOC_XE_GIVE_SPELL_4"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(4), label = ctx:expand_text(services.translate("<spell_name:<context_val:xe_spell_4>>")), description = ctx:expand_text(services.translate("<spell_description:<context_val:xe_spell_4>>")), enabled = _en, hotkey = "4" }); _targets[tostring(4)] = "EOC_XE_GIVE_SPELL_4" end end
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_XE_GIVE_SPELL_1", label = ctx:expand_text(services.translate("<spell_name:<context_val:xe_spell_1>>")), description = ctx:expand_text(services.translate("<spell_description:<context_val:xe_spell_1>>")), hotkey = "1", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_XE_GIVE_SPELL_2", label = ctx:expand_text(services.translate("<spell_name:<context_val:xe_spell_2>>")), description = ctx:expand_text(services.translate("<spell_description:<context_val:xe_spell_2>>")), hotkey = "2", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 3, eoc = "EOC_XE_GIVE_SPELL_3", label = ctx:expand_text(services.translate("<spell_name:<context_val:xe_spell_3>>")), description = ctx:expand_text(services.translate("<spell_description:<context_val:xe_spell_3>>")), hotkey = "3", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 4, eoc = "EOC_XE_GIVE_SPELL_4", label = ctx:expand_text(services.translate("<spell_name:<context_val:xe_spell_4>>")), description = ctx:expand_text(services.translate("<spell_description:<context_val:xe_spell_4>>")), hotkey = "4", show_disabled = true })
         if #_choices > 0 then
             local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Choose your Destiny")), allow_cancel = false })
             if _res and _res.accepted and _res.id and _targets[_res.id] then

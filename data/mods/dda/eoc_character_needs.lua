@@ -124,8 +124,8 @@ return function(E, H)
 
     EOC["EOC_asocial1_bonus"] = function(ctx)
     if H.char_has_flag(H.u(ctx), "ASOCIAL1") and (not (H.has_effect(H.u(ctx), "took_prozac"))) and (H.chars_nearby(H.u(ctx), 30, "any") == 0) and (not (H.has_effect(H.u(ctx), "narcosis"))) then
-        do local _eg = H.safe_id('effect', "asocial_dissatisfied"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "asocial_satisfied"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "asocial_dissatisfied")
+        H.remove_effect(H.u(ctx), "asocial_satisfied")
         H.eoc_add_effect(H.u(ctx), "asocial_satisfied", 7200, nil, nil, nil)
         return true
     end
@@ -138,7 +138,7 @@ return function(E, H)
 
     EOC["EOC_asocial2_bonus"] = function(ctx)
     if H.char_has_flag(H.u(ctx), "ASOCIAL2") and (not (H.has_effect(H.u(ctx), "valium"))) and (not (H.has_effect(H.u(ctx), "took_xanax"))) and (not (H.has_effect(H.u(ctx), "took_prozac"))) and (not (H.has_effect(H.u(ctx), "narcosis"))) and (not (H.has_effect(H.u(ctx), "sleep"))) and (not (H.has_effect(H.u(ctx), "drunk"))) and (H.chars_nearby(H.u(ctx), 30, "any") == 0) then
-        do local _eg = H.safe_id('effect', "asocial_dissatisfied"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "asocial_dissatisfied")
         H.eoc_add_effect(H.u(ctx), "asocial_satisfied", 21600, nil, nil, nil)
         return true
     end
@@ -151,7 +151,7 @@ return function(E, H)
 
     EOC["EOC_asocial2_penalty"] = function(ctx)
     if H.char_has_flag(H.u(ctx), "ASOCIAL2") and (not (H.has_effect(H.u(ctx), "took_prozac"))) and (not (H.has_effect(H.u(ctx), "valium"))) and (not (H.has_effect(H.u(ctx), "took_xanax"))) and (not (H.has_effect(H.u(ctx), "narcosis"))) and ((((H.has_effect(H.u(ctx), "sleep")) or (H.has_effect(H.u(ctx), "drunk"))) and (H.chars_nearby(H.u(ctx), 1, "any") > 0)) or ((not ((H.has_effect(H.u(ctx), "sleep")) or (H.has_effect(H.u(ctx), "drunk")))) and (H.chars_nearby(H.u(ctx), 30, "any") > 0))) then
-        do local _eg = H.safe_id('effect', "asocial_satisfied"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "asocial_satisfied")
         H.eoc_add_effect(H.u(ctx), "asocial_dissatisfied", -1, nil, (H.creature_effect_intensity(H.u(ctx), "asocial_dissatisfied") + 1), nil)
         services.messages.add(ctx:expand_text(services.translate("You'd really rather be by yourself.")), "bad")
         return true
@@ -165,7 +165,7 @@ return function(E, H)
 
     EOC["EOC_asocial2_penalty_reset"] = function(ctx)
     if H.char_has_flag(H.u(ctx), "ASOCIAL2") and ((H.has_effect(H.u(ctx), "took_prozac")) or (H.has_effect(H.u(ctx), "valium")) or (H.has_effect(H.u(ctx), "took_xanax")) or (H.has_effect(H.u(ctx), "narcosis")) or (((H.has_effect(H.u(ctx), "sleep")) or (H.has_effect(H.u(ctx), "drunk"))) and (H.chars_nearby(H.u(ctx), 1, "any") == 0)) or ((not ((H.has_effect(H.u(ctx), "sleep")) or (H.has_effect(H.u(ctx), "drunk")))) and (H.chars_nearby(H.u(ctx), 30, "any") == 0))) then
-        do local _eg = H.safe_id('effect', "asocial_dissatisfied"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "asocial_dissatisfied")
         return true
     end
     return false
@@ -210,7 +210,7 @@ return function(E, H)
         if H.var_num(H.u(ctx), "madness") >= 10 then
             H.eoc_add_effect(H.u(ctx), "nightmares", 64800, nil, nil, nil)
             H.eoc_add_effect(H.u(ctx), "disrupted_sleep", 64800, nil, nil, nil)
-            do local _g = H.safe_id('morale', "morale_impossible_shape"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -20, -60, { duration = services.time.duration_from_turns(129600), decay_start = services.time.duration_from_turns(86400) }) end end
+            H.add_morale(H.u(ctx), "morale_impossible_shape", -20, -60, 129600, 86400)
             local _a26 = H.u(ctx)
             if _a26 then services.characters.adjust(_a26, { pain = 3 }) end
             H.set_var("actor", H.u(ctx), ctx, "madness", 0)
@@ -256,8 +256,8 @@ return function(E, H)
 
     EOC["EOC_social1_bonus"] = function(ctx)
     if H.char_has_flag(H.u(ctx), "SOCIAL1") and (not (H.char_has_flag(H.u(ctx), "PSYCHOPATH"))) and (not (H.has_effect(H.u(ctx), "took_prozac"))) and (H.chars_nearby(H.u(ctx), 30, "any") > 0) and (not (H.has_effect(H.u(ctx), "narcosis"))) then
-        do local _eg = H.safe_id('effect', "social_dissatisfied"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "social_satisfied"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "social_dissatisfied")
+        H.remove_effect(H.u(ctx), "social_satisfied")
         H.eoc_add_effect(H.u(ctx), "social_satisfied", 7200, nil, nil, nil)
         return true
     end
@@ -270,8 +270,8 @@ return function(E, H)
 
     EOC["EOC_social2_bonus"] = function(ctx)
     if H.char_has_flag(H.u(ctx), "SOCIAL2") and (not (H.char_has_flag(H.u(ctx), "PSYCHOPATH"))) and (not (H.has_effect(H.u(ctx), "took_prozac"))) and (H.chars_nearby(H.u(ctx), 30, "allies") > 0) and (not (H.has_effect(H.u(ctx), "narcosis"))) then
-        do local _eg = H.safe_id('effect', "social_dissatisfied"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "social_satisfied"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "social_dissatisfied")
+        H.remove_effect(H.u(ctx), "social_satisfied")
         H.eoc_add_effect(H.u(ctx), "social_satisfied", 21600, nil, nil, nil)
         return true
     end
@@ -284,7 +284,7 @@ return function(E, H)
 
     EOC["EOC_social2_penalty"] = function(ctx)
     if H.char_has_flag(H.u(ctx), "SOCIAL2") and (H.chars_nearby(H.u(ctx), 30, "allies") == 0) and (not (H.has_effect(H.u(ctx), "took_prozac"))) and (not (H.has_effect(H.u(ctx), "valium"))) and (not (H.has_effect(H.u(ctx), "took_xanax"))) and (not (H.has_effect(H.u(ctx), "drunk"))) and (not (H.has_effect(H.u(ctx), "narcosis"))) then
-        do local _eg = H.safe_id('effect', "social_satisfied"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "social_satisfied")
         H.eoc_add_effect(H.u(ctx), "social_dissatisfied", -1, nil, (H.creature_effect_intensity(H.u(ctx), "social_dissatisfied") + 1), nil)
         services.messages.add(ctx:expand_text(services.translate("You could use some friendly company.")), "bad")
         return true
@@ -298,8 +298,8 @@ return function(E, H)
 
     EOC["EOC_social_reset_drugs"] = function(ctx)
     if ((H.has_effect(H.u(ctx), "valium")) or (H.has_effect(H.u(ctx), "took_xanax"))) and ((H.has_effect(H.u(ctx), "social_dissatisfied")) or (H.has_effect(H.u(ctx), "social_dissatisfied"))) then
-        do local _eg = H.safe_id('effect', "asocial_dissatisfied"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "social_dissatisfied"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "asocial_dissatisfied")
+        H.remove_effect(H.u(ctx), "social_dissatisfied")
         return true
     end
     return false
@@ -311,8 +311,8 @@ return function(E, H)
 
     EOC["EOC_social_reset_sleep"] = function(ctx)
     if ((H.has_effect(H.u(ctx), "narcosis")) or (H.has_effect(H.u(ctx), "sleep"))) and ((H.has_effect(H.u(ctx), "social_dissatisfied")) or (H.has_effect(H.u(ctx), "social_dissatisfied"))) then
-        do local _eg = H.safe_id('effect', "asocial_dissatisfied"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "social_dissatisfied"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "asocial_dissatisfied")
+        H.remove_effect(H.u(ctx), "social_dissatisfied")
         return true
     end
     return false
@@ -398,10 +398,10 @@ return function(E, H)
 
     EOC["bad_food_mood_debuff"] = function(ctx)
     if H.has_effect(H.u(ctx), "bad_food_ennui") then
-        do local _g = H.safe_id('morale', "morale_bad_protein_bar"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor((H.char_vitamin(H.u(ctx), "bad_food") / (-10))), math.floor((H.char_vitamin(H.u(ctx), "bad_food") / (-4))), { duration = services.time.duration_from_turns(86400), decay_start = services.time.duration_from_turns(86400) }) end end
+        H.add_morale(H.u(ctx), "morale_bad_protein_bar", math.floor((H.char_vitamin(H.u(ctx), "bad_food") / (-10))), math.floor((H.char_vitamin(H.u(ctx), "bad_food") / (-4))), 86400, 86400)
         return true
     else
-        do local _g = H.safe_id('morale', "morale_bad_protein_bar"); if H.u(ctx) and _g then services.morale.remove(H.u(ctx), _g) end end
+        H.remove_morale(H.u(ctx), "morale_bad_protein_bar")
         return false
     end
     end
@@ -450,10 +450,10 @@ return function(E, H)
 
     EOC["eoc_asocial_dissatisfied"] = function(ctx)
     if H.has_effect(H.u(ctx), "asocial_dissatisfied") then
-        do local _g = H.safe_id('morale', "morale_social"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor((H.creature_effect_intensity(H.u(ctx), "asocial_dissatisfied") * (-7))), -21, { duration = services.time.duration_from_turns(86400), decay_start = services.time.duration_from_turns(86400) }) end end
+        H.add_morale(H.u(ctx), "morale_social", math.floor((H.creature_effect_intensity(H.u(ctx), "asocial_dissatisfied") * (-7))), -21, 86400, 86400)
         return true
     else
-        do local _g = H.safe_id('morale', "morale_asocial_dissatisfied"); if H.u(ctx) and _g then services.morale.remove(H.u(ctx), _g) end end
+        H.remove_morale(H.u(ctx), "morale_asocial_dissatisfied")
         return false
     end
     end
@@ -464,10 +464,10 @@ return function(E, H)
 
     EOC["eoc_asocial_satisfied"] = function(ctx)
     if H.has_effect(H.u(ctx), "asocial_satisfied") then
-        do local _g = H.safe_id('morale', "morale_asocial"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 10, 10, { duration = services.time.duration_from_turns(86400), decay_start = services.time.duration_from_turns(86400) }) end end
+        H.add_morale(H.u(ctx), "morale_asocial", 10, 10, 86400, 86400)
         return true
     else
-        do local _g = H.safe_id('morale', "morale_asocial"); if H.u(ctx) and _g then services.morale.remove(H.u(ctx), _g) end end
+        H.remove_morale(H.u(ctx), "morale_asocial")
         return false
     end
     end
@@ -479,7 +479,7 @@ return function(E, H)
     EOC["eoc_boomered_apply_conjunctivitis"] = function(ctx)
     if ("boomered" == (H.var_str("context", nil, ctx, "effect", ""))) and ("eyes" == (H.var_str("context", nil, ctx, "bodypart", ""))) and (not (H.char_has_trait(H.u(ctx), "COMPOUND_EYES") == 1)) and (not (H.char_has_trait(H.u(ctx), "SEESLEEP") == 1)) and (not (H.char_has_bionic(H.u(ctx), "armor_bio_eyes"))) and (H.char_coverage(H.u(ctx), "eyes") < services.random.native_int(0, H.round_half_away(100))) and services.random.native_probability((2), (3)) then
         if H.has_effect(H.u(ctx), "conjunctivitis", "eyes") then
-            do local _eg = H.safe_id('effect', "conjunctivitis"); local _bp = ("eyes" ~= nil) and H.safe_id('body_part', "eyes") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+            H.remove_effect(H.u(ctx), "conjunctivitis", "eyes")
         end
         H.eoc_add_effect(H.u(ctx), "conjunctivitis", (((1 - (H.char_coverage(H.u(ctx), "eyes") / 100)) * services.random.native_int(0, H.round_half_away(345600))) + 86400), "eyes", nil, nil)
         return true
@@ -509,10 +509,10 @@ return function(E, H)
 
     EOC["eoc_social_dissatisfied"] = function(ctx)
     if H.has_effect(H.u(ctx), "social_dissatisfied") then
-        do local _g = H.safe_id('morale', "morale_asocial"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor((H.creature_effect_intensity(H.u(ctx), "social_dissatisfied") * (-7))), -21, { duration = services.time.duration_from_turns(86400), decay_start = services.time.duration_from_turns(86400) }) end end
+        H.add_morale(H.u(ctx), "morale_asocial", math.floor((H.creature_effect_intensity(H.u(ctx), "social_dissatisfied") * (-7))), -21, 86400, 86400)
         return true
     else
-        do local _g = H.safe_id('morale', "morale_social_dissatisfied"); if H.u(ctx) and _g then services.morale.remove(H.u(ctx), _g) end end
+        H.remove_morale(H.u(ctx), "morale_social_dissatisfied")
         return false
     end
     end
@@ -523,10 +523,10 @@ return function(E, H)
 
     EOC["eoc_social_satisfied"] = function(ctx)
     if (H.char_has_trait(H.u(ctx), "CANNIBAL") == 1) and (H.char_has_trait(H.u(ctx), "PSYCHOPATH") == 1) then
-        do local _g = H.safe_id('morale', "morale_social"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 6, 6, { duration = services.time.duration_from_turns(86400), decay_start = services.time.duration_from_turns(86400) }) end end
+        H.add_morale(H.u(ctx), "morale_social", 6, 6, 86400, 86400)
         return true
     else
-        do local _g = H.safe_id('morale', "morale_social"); if H.u(ctx) and _g then services.morale.remove(H.u(ctx), _g) end end
+        H.remove_morale(H.u(ctx), "morale_social")
         return false
     end
     end
@@ -563,7 +563,7 @@ return function(E, H)
 
     EOC["grandiose"] = function(ctx)
     services.messages.add((services.snippets.native_random("schizo_delusion_grandiose") or ''), "neutral")
-    do local _g = H.safe_id('morale', "morale_feeling_good"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 20, 100, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_feeling_good", 20, 100, 1800, 1800)
     return true
     end
 
@@ -662,7 +662,7 @@ return function(E, H)
 
     EOC["paranoid"] = function(ctx)
     services.messages.add((services.snippets.native_random("schizo_delusion_paranoid") or ''), "neutral")
-    do local _g = H.safe_id('morale', "morale_feeling_bad"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -20, -100, { duration = services.time.duration_from_turns(1800), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.u(ctx), "morale_feeling_bad", -20, -100, 1800, 1800)
     return true
     end
 
@@ -717,7 +717,7 @@ return function(E, H)
     if (H.has_effect(H.u(ctx), "hay_fever")) and (not (H.has_effect(H.u(ctx), "took_antihistamine"))) and (not (H.has_effect(H.u(ctx), "narcosis"))) then
         services.messages.add(ctx:expand_text(services.translate("You sneeze!")), "bad")
         H.eoc_add_effect(H.u(ctx), "sneezing", 1, nil, nil, nil)
-        do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then services.sound.emit(_p, 10, "speech", ctx:expand_text(services.translate("a sneeze!")), false) end end
+        H.emit_sound_at(H.creature_pos(H.u(ctx)), 10, "speech", ctx:expand_text(services.translate("a sneeze!")), false)
         return true
     end
     return false
@@ -759,19 +759,19 @@ return function(E, H)
         if ((services.weather.current().weather and services.weather.current().weather.value) == "sunny") or ((services.weather.current().weather and services.weather.current().weather.value) == "clear") then
             if (H.char_has_trait(H.u(ctx), "SPIRITUAL") == 1) and services.random.native_probability((1), (2)) then
                 services.messages.add(ctx:expand_text(services.translate("As you gaze upon the sunrise, you feel enraptured by its ethereal beauty.")), "good")
-                do local _g = H.safe_id('morale', "morale_sunrise"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 15, 15, { duration = services.time.duration_from_turns(7200), decay_start = services.time.duration_from_turns(3600) }) end end
+                H.add_morale(H.u(ctx), "morale_sunrise", 15, 15, 7200, 3600)
             else
                 if services.random.native_probability((1), (5)) then
                     services.messages.add(ctx:expand_text(services.translate("The sunrise is especially beautiful today.")), "good")
-                    do local _g = H.safe_id('morale', "morale_sunrise"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 15, 15, { duration = services.time.duration_from_turns(7200), decay_start = services.time.duration_from_turns(3600) }) end end
+                    H.add_morale(H.u(ctx), "morale_sunrise", 15, 15, 7200, 3600)
                 else
                     services.messages.add(ctx:expand_text(services.translate("The sunrise always makes you a feel a little bit better.")), "good")
-                    do local _g = H.safe_id('morale', "morale_sunrise"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 10, 10, { duration = services.time.duration_from_turns(7200), decay_start = services.time.duration_from_turns(3600) }) end end
+                    H.add_morale(H.u(ctx), "morale_sunrise", 10, 10, 7200, 3600)
                 end
             end
         else
             services.messages.add(ctx:expand_text(services.translate("The sunrise is hidden behind clouds, but it is still a bright, new day.")), "good")
-            do local _g = H.safe_id('morale', "morale_sunrise"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 5, 5, { duration = services.time.duration_from_turns(3600), decay_start = services.time.duration_from_turns(1800) }) end end
+            H.add_morale(H.u(ctx), "morale_sunrise", 5, 5, 3600, 1800)
         end
         return true
     end
@@ -787,19 +787,19 @@ return function(E, H)
         if ((services.weather.current().weather and services.weather.current().weather.value) == "sunny") or ((services.weather.current().weather and services.weather.current().weather.value) == "clear") then
             if (H.char_has_trait(H.u(ctx), "SPIRITUAL") == 1) and services.random.native_probability((1), (2)) then
                 services.messages.add(ctx:expand_text(services.translate("As you gaze upon the sunset, you feel enraptured by its ethereal beauty.")), "good")
-                do local _g = H.safe_id('morale', "morale_sunset"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 15, 15, { duration = services.time.duration_from_turns(7200), decay_start = services.time.duration_from_turns(3600) }) end end
+                H.add_morale(H.u(ctx), "morale_sunset", 15, 15, 7200, 3600)
             else
                 if services.random.native_probability((1), (5)) then
                     services.messages.add(ctx:expand_text(services.translate("The sunset is especially beautiful today.")), "good")
-                    do local _g = H.safe_id('morale', "morale_sunset"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 15, 15, { duration = services.time.duration_from_turns(7200), decay_start = services.time.duration_from_turns(3600) }) end end
+                    H.add_morale(H.u(ctx), "morale_sunset", 15, 15, 7200, 3600)
                 else
                     services.messages.add(ctx:expand_text(services.translate("The sunset always makes you a feel a little bit better.")), "good")
-                    do local _g = H.safe_id('morale', "morale_sunset"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 10, 10, { duration = services.time.duration_from_turns(7200), decay_start = services.time.duration_from_turns(3600) }) end end
+                    H.add_morale(H.u(ctx), "morale_sunset", 10, 10, 7200, 3600)
                 end
             end
         else
             services.messages.add(ctx:expand_text(services.translate("The sunset is hidden behind clouds, but you can still see the pretty amber hue.")), "good")
-            do local _g = H.safe_id('morale', "morale_sunset"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 5, 5, { duration = services.time.duration_from_turns(3600), decay_start = services.time.duration_from_turns(1800) }) end end
+            H.add_morale(H.u(ctx), "morale_sunset", 5, 5, 3600, 1800)
         end
         return true
     end
@@ -831,7 +831,7 @@ return function(E, H)
             end
         end
         H.set_var("global", nil, ctx, "dream_counter", 1)
-        do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_RESET_DREAM_COUNTER", nil) end end
+        H.schedule_eoc(1, "eoc:EOC_RESET_DREAM_COUNTER")
         return true
     end
     return false
@@ -846,7 +846,7 @@ return function(E, H)
         services.messages.add((services.snippets.native_random("nightmares") or ''), "bad")
         do local _g = H.safe_id('morale', "morale_nightmare"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(services.random.native_int(-30, -15)), -30, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
         H.set_var("global", nil, ctx, "dream_counter", 1)
-        do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_RESET_DREAM_COUNTER", nil) end end
+        H.schedule_eoc(1, "eoc:EOC_RESET_DREAM_COUNTER")
         return true
     end
     return false

@@ -14,17 +14,17 @@ return function(E, H)
     local eoc_ship_auto_control
 
     COND["EOC_AFS_AUGUSTMOON_SHUTTLE_RECALL"] = function(ctx)
-        return not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "afs_landed_shuttle", 4) end)())
+        return not (H.char_near_om_loc(H.u(ctx), "afs_landed_shuttle", 4))
     end
 
     EOC["EOC_AFS_AUGUSTMOON_SHUTTLE_RECALL"] = function(ctx)
-    if not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "afs_landed_shuttle", 4) end)()) then
+    if not (H.char_near_om_loc(H.u(ctx), "afs_landed_shuttle", 4)) then
         H.set_var("global", nil, ctx, "augustmoon_shuttle_inprogress", 0)
-        do local _mid = "MISSION_REACH_AUGUSTMOON_SHUTTLE"; if H.u(ctx) then local _pg = services.missions.active(H.u(ctx), { limit = 64 }); for _, _m in ipairs((_pg and _pg.items) or {}) do if _m.id and _m.id.value == _mid and _m.token then services.missions.abandon(H.u(ctx), _m.token); break end end end end
-        do local _p = H.get_tripoint_var("global", nil, ctx, "landing_site"); if _p then local _omt = _p:project_to('omt'); local _om = nil; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "augustmoon_shuttle_ground_left" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+        H.abandon_mission(H.u(ctx), "MISSION_REACH_AUGUSTMOON_SHUTTLE")
+        H.run_mapgen_update(H.get_tripoint_var("global", nil, ctx, "landing_site"), { "augustmoon_shuttle_ground_left" })
         return true
     else
-        do local _t = math.max(1, 10); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_AUGUSTMOON_SHUTTLE_RECALL", nil) end end
+        H.schedule_eoc(10, "eoc:EOC_AFS_AUGUSTMOON_SHUTTLE_RECALL")
         return false
     end
     end
@@ -112,18 +112,18 @@ return function(E, H)
     end
 
     EOC["EOC_SHIP_CLEANUP"] = function(ctx)
-    do local _p, _g = H.get_tripoint_var("global", nil, ctx, "ship_new"), H.safe_id('terrain_furniture_transform', "your_ship_stairs_up"); if _p and _g then services.world.transform_radius(_p, 20, _g, nil) end end
+    H.transform_pos_radius(H.get_tripoint_var("global", nil, ctx, "ship_new"), 20, "your_ship_stairs_up")
     H.set_var("global", nil, ctx, "your_ship_stairs_up", 1)
     H.coord_set("global", nil, ctx, "ship_new", "z", 1, "-=")
-    do local _p = H.get_tripoint_var("global", nil, ctx, "ship_new"); if _p then local _omt = _p:project_to('omt'); local _om = nil; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "your_ship_gear" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+    H.run_mapgen_update(H.get_tripoint_var("global", nil, ctx, "ship_new"), { "your_ship_gear" })
     H.coord_set("global", nil, ctx, "ship_new", "z", 2, "+=")
-    do local _p = H.get_tripoint_var("global", nil, ctx, "ship_new"); if _p then local _omt = _p:project_to('omt'); local _om = nil; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "your_ship_roof" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
-    do local _p = H.get_tripoint_var("global", nil, ctx, "ship"); if _p then local _omt = _p:project_to('omt'); local _om = nil; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "your_ship_left" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+    H.run_mapgen_update(H.get_tripoint_var("global", nil, ctx, "ship_new"), { "your_ship_roof" })
+    H.run_mapgen_update(H.get_tripoint_var("global", nil, ctx, "ship"), { "your_ship_left" })
     H.coord_set("global", nil, ctx, "ship", "z", 1, "-=")
-    do local _p = H.get_tripoint_var("global", nil, ctx, "ship"); if _p then local _omt = _p:project_to('omt'); local _om = nil; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "your_ship_landing_left" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
-    do local _p = H.get_tripoint_var("global", nil, ctx, "ship"); if _p then local _omt = _p:project_to('omt'); local _om = nil; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "your_ship_stairs_retract" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+    H.run_mapgen_update(H.get_tripoint_var("global", nil, ctx, "ship"), { "your_ship_landing_left" })
+    H.run_mapgen_update(H.get_tripoint_var("global", nil, ctx, "ship"), { "your_ship_stairs_retract" })
     H.coord_set("global", nil, ctx, "ship", "z", 2, "+=")
-    do local _p = H.get_tripoint_var("global", nil, ctx, "ship"); if _p then local _omt = _p:project_to('omt'); local _om = nil; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "your_ship_left" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+    H.run_mapgen_update(H.get_tripoint_var("global", nil, ctx, "ship"), { "your_ship_left" })
     H.set_var("actor", H.u(ctx), ctx, "ship_new", nil)
     H.set_var("actor", H.u(ctx), ctx, "ship", nil)
     return true
@@ -133,20 +133,20 @@ return function(E, H)
     if not (H.char_at_om_location(H.u(ctx), "high_orbit_salus_4tp")) then
         if H.global_var_num("your_ship_ramp_up") == 1 then
             H.eoc_loc_var(H.u(ctx), ctx, "context", "ramp", nil, nil, nil, nil, nil, false, true, {  }, {  })
-            do local _p, _g = H.get_tripoint_var("context", nil, ctx, "ramp"), H.safe_id('terrain_furniture_transform', "your_ship_ramp_down"); if _p and _g then services.world.transform_radius(_p, 20, _g, nil) end end
+            H.transform_pos_radius(H.get_tripoint_var("context", nil, ctx, "ramp"), 20, "your_ship_ramp_down")
             do local tp = H.get_tripoint_var("context", nil, ctx, "ramp"); if tp then local nt = services.coords.tripoint_abs_ms((tp.x or 0) + 0 * 1, (tp.y or 0) + 0 * 1, (tp.z or 0) + -1); H.set_var("context", nil, ctx, "ramp", nt) end end
-            do local _p = H.get_tripoint_var("context", nil, ctx, "ramp"); if _p then local _omt = _p:project_to('omt'); local _om = nil; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "your_ship_ramp_deployed" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+            H.run_mapgen_update(H.get_tripoint_var("context", nil, ctx, "ramp"), { "your_ship_ramp_deployed" })
             services.messages.add(ctx:expand_text(services.translate("The bay ramp hydraulics whine as the ramp extends downwards.")), "neutral")
             H.set_var("global", nil, ctx, "your_ship_ramp_up", 0)
         else
             H.eoc_loc_var(H.u(ctx), ctx, "context", "ramp", nil, nil, nil, nil, nil, false, true, {  }, {  })
-            do local _p = H.get_tripoint_var("context", nil, ctx, "ramp"); if _p then local _omt = _p:project_to('omt'); local _om = nil; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "your_ship_ramp_closed" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+            H.run_mapgen_update(H.get_tripoint_var("context", nil, ctx, "ramp"), { "your_ship_ramp_closed" })
             H.eoc_loc_var(H.u(ctx), ctx, "context", "find_open", nil, nil, { kind = "terrain", id = H.safe_id("terrain", "t_open_air_bay") }, { target_max_radius = 24 }, nil, false, true, {  }, {  })
             if H.truthy((H.var_exists("context", nil, ctx, "find_open") and 1 or 0)) then
                 services.messages.add(ctx:expand_text(services.translate("You must clear all vehicles near the ramp before raising it")), "neutral")
             else
                 do local tp = H.get_tripoint_var("context", nil, ctx, "ramp"); if tp then local nt = services.coords.tripoint_abs_ms((tp.x or 0) + 0 * 1, (tp.y or 0) + 0 * 1, (tp.z or 0) + -1); H.set_var("context", nil, ctx, "ramp", nt) end end
-                do local _p = H.get_tripoint_var("context", nil, ctx, "ramp"); if _p then local _omt = _p:project_to('omt'); local _om = nil; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "your_ship_ramp_retract" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+                H.run_mapgen_update(H.get_tripoint_var("context", nil, ctx, "ramp"), { "your_ship_ramp_retract" })
                 services.messages.add(ctx:expand_text(services.translate("The ramp rises into position, sealing the bay.")), "neutral")
                 H.set_var("global", nil, ctx, "your_ship_ramp_up", 1)
             end
@@ -249,8 +249,8 @@ return function(E, H)
     EOC["EOC_VALIDATE_PORT_AUGUSTMOON"] = eoc_validate_port_augustmoon
 
     EOC["EOC_augustmoon_reroll_vending_machine"] = function(ctx)
-    do local _p = H.get_tripoint_var("global", nil, ctx, "augustmoon_main_concourse1"); if _p then local _omt = _p:project_to('omt'); local _om = "augustmoon_main_concourse1"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "augustmoon_concourse_vending1" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
-    do local _p = H.get_tripoint_var("global", nil, ctx, "augustmoon_main_concourse2"); if _p then local _omt = _p:project_to('omt'); local _om = "augustmoon_main_concourse2"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "augustmoon_concourse_vending2" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+    H.run_mapgen_update(H.get_tripoint_var("global", nil, ctx, "augustmoon_main_concourse1"), { "augustmoon_concourse_vending1" }, "augustmoon_main_concourse1")
+    H.run_mapgen_update(H.get_tripoint_var("global", nil, ctx, "augustmoon_main_concourse2"), { "augustmoon_concourse_vending2" }, "augustmoon_main_concourse2")
     return true
     end
 
@@ -265,7 +265,7 @@ return function(E, H)
 
     EOC["afs_spot_spaceport"] = function(ctx)
     if services.random.native_probability(1, (2)) and (not (H.truthy((H.var_exists("global", nil, ctx, "know_spaceport") and 1 or 0)))) and (not (H.char_has_mission(H.u(ctx), "MISSION_REACH_SPACEPORT"))) and (not (not services.gameplay.environment.is_night())) and (((H.char_snap(H.u(ctx)) or {}).senses or {}).can_see ~= false) and ((services.weather.current().weather and services.weather.current().weather.value) == "clear") and (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) then
-        do local _g = H.safe_id('mission', "MISSION_REACH_SPACEPORT"); if H.u(ctx) and _g then local _res = services.missions.reserve(_g); if _res.ok and _res.value and _res.value.token then services.missions.assign(H.u(ctx), _res.value.token) end end end
+        H.assign_mission(H.u(ctx), "MISSION_REACH_SPACEPORT")
         services.messages.add(ctx:expand_text(services.translate("You notice the rocket plumes of three ascending ships in the distance.  There must be a large space port in that direction.")), "neutral")
         return true
     end
@@ -280,12 +280,12 @@ return function(E, H)
     if ((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true then
         H.eoc_loc_var(H.u(ctx), ctx, "global", "landing_site", { terrain = "afs_landed_shuttle" }, { z = 0, search_range = 10, min_distance = 4, random = true }, nil, nil, nil, false, true, {  }, {  })
         ccb.presentation.notice(ctx:expand_text(services.translate("You see the engine plume of your landing drone shuttle in the distance.  You'll have about four hours to reach it before it leaves.")))
-        do local _g = H.safe_id('mission', "MISSION_REACH_AUGUSTMOON_SHUTTLE"); if H.u(ctx) and _g then local _res = services.missions.reserve(_g); if _res.ok and _res.value and _res.value.token then services.missions.assign(H.u(ctx), _res.value.token) end end end
-        do local _p = H.get_tripoint_var("global", nil, ctx, "landing_site"); if _p then local _omt = _p:project_to('omt'); local _om = nil; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "augustmoon_shuttle_ground" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
-        do local _t = math.max(1, 14400); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_AUGUSTMOON_SHUTTLE_RECALL", nil) end end
+        H.assign_mission(H.u(ctx), "MISSION_REACH_AUGUSTMOON_SHUTTLE")
+        H.run_mapgen_update(H.get_tripoint_var("global", nil, ctx, "landing_site"), { "augustmoon_shuttle_ground" })
+        H.schedule_eoc(14400, "eoc:EOC_AFS_AUGUSTMOON_SHUTTLE_RECALL")
         return true
     else
-        do local _t = math.max(1, 10); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_LAND_AUGUSTMOON_SHUTTLE", nil) end end
+        H.schedule_eoc(10, "eoc:EOC_AFS_LAND_AUGUSTMOON_SHUTTLE")
         return false
     end
     end
@@ -296,8 +296,8 @@ return function(E, H)
     eoc_ship_mon(H.sub_ctx(ctx))
     eoc_ship_zone(H.sub_ctx(ctx))
     eoc_ship_tp(H.sub_ctx(ctx))
-    do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_SHIP_CLEANUP", nil) end end
-    do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_SHIP_VER", nil) end end
+    H.schedule_eoc(1, "eoc:EOC_SHIP_CLEANUP")
+    H.schedule_eoc(1, "eoc:EOC_SHIP_VER")
     return true
     end
 
@@ -314,7 +314,7 @@ return function(E, H)
     EOC["EOC_AFS_AUGUSTMOON_SPACEPORT_TP"] = function(ctx)
     H.set_var("global", nil, ctx, "augustmoon_shuttle_inprogress", 0)
     eoc_validate_port_augustmoon(H.sub_ctx(ctx))
-    do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_augustmoon_reroll_vending_machine", nil) end end
+    H.schedule_eoc(1, "eoc:EOC_augustmoon_reroll_vending_machine")
     H.eoc_loc_var(H.u(ctx), ctx, "context", "crate_loc", nil, nil, { kind = "terrain", id = H.safe_id("terrain", "t_intermodal_crate_scripted_source") }, { target_max_radius = 24 }, nil, false, true, {  }, {  })
     H.eoc_map_run_item_eocs(H.u(ctx), ctx, "all", H.get_tripoint_var("context", nil, ctx, "crate_loc"), 0, 0, nil, nil, { "_EOC_AFS_AUGUSTMOON_CARGO_TP" })
     do local _r = services.npcs.loaded(); for _, _n in ipairs((_r and _r.items) or {}) do for _, _eid in ipairs({ "EOC_AFS_TEST_AUGUSTMOON_TP" }) do H.run_eoc(_eid, ctx, nil, _n.handle or _n, ctx.u) end end end
@@ -331,7 +331,7 @@ return function(E, H)
     if H.global_var_num("augustmoon_shuttle_inprogress") ~= 1 then
         H.consume_item(H.u(ctx), "afs_shuttle_radiobeacon", 1, 0)
         ccb.presentation.notice(ctx:expand_text(services.translate("Order Received: Shuttle inbound to your location.")))
-        do local _t = math.max(1, 1800); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_LAND_AUGUSTMOON_SHUTTLE", nil) end end
+        H.schedule_eoc(1800, "eoc:EOC_AFS_LAND_AUGUSTMOON_SHUTTLE")
         H.set_var("global", nil, ctx, "augustmoon_shuttle_inprogress", 1)
         return true
     else
@@ -346,11 +346,11 @@ return function(E, H)
     H.eoc_add_effect(H.u(ctx), "blind_no_msg", 3, nil, nil, nil)
     H.eoc_loc_var(H.u(ctx), ctx, "global", "ship", nil, nil, nil, nil, nil, false, true, {  }, {  })
     if H.truthy((H.var_exists("global", nil, ctx, "ship_new") and 1 or 0)) then
-        do local _mid = "MISSION_thi_location"; if H.u(ctx) then local _pg = services.missions.active(H.u(ctx), { limit = 64 }); for _, _m in ipairs((_pg and _pg.items) or {}) do if _m.id and _m.id.value == _mid and _m.token then services.missions.abandon(H.u(ctx), _m.token); break end end end end
-        do local _g = H.safe_id('mission', "MISSION_thi_location"); if H.u(ctx) and _g then local _res = services.missions.reserve(_g); if _res.ok and _res.value and _res.value.token then services.missions.assign(H.u(ctx), _res.value.token) end end end
+        H.abandon_mission(H.u(ctx), "MISSION_thi_location")
+        H.assign_mission(H.u(ctx), "MISSION_thi_location")
         do local _s, _d = H.get_tripoint_var("global", nil, ctx, "ship"), H.get_tripoint_var("global", nil, ctx, "ship_new"); if _s and _d then services.world.schedule_location_copy(_s, _d, services.time.infinite_duration(), "tp_key") end end
         services.time.reschedule("tp_key", services.time.duration_from_turns(0))
-        do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_SHIP_TELEPORTS", nil) end end
+        H.schedule_eoc(1, "eoc:EOC_SHIP_TELEPORTS")
     else
         services.messages.add(ctx:expand_text(services.translate("You can only plot a course to an empty field at least 5 map tiles away.")), "warning")
     end
@@ -362,12 +362,12 @@ return function(E, H)
     local _u7 = H.u(ctx)
     if _u7 then services.characters.adjust(_u7, { moves = -math.floor((4) * 100) }) end
     H.eoc_add_effect(H.u(ctx), "blind_no_msg", 3, nil, nil, nil)
-    do local _mid = "MISSION_thi_location"; if H.u(ctx) then local _pg = services.missions.active(H.u(ctx), { limit = 64 }); for _, _m in ipairs((_pg and _pg.items) or {}) do if _m.id and _m.id.value == _mid and _m.token then services.missions.abandon(H.u(ctx), _m.token); break end end end end
-    do local _g = H.safe_id('mission', "MISSION_thi_location"); if H.u(ctx) and _g then local _res = services.missions.reserve(_g); if _res.ok and _res.value and _res.value.token then services.missions.assign(H.u(ctx), _res.value.token) end end end
+    H.abandon_mission(H.u(ctx), "MISSION_thi_location")
+    H.assign_mission(H.u(ctx), "MISSION_thi_location")
     H.coord_set("global", nil, ctx, "ship_new", "z", 1, "=")
     do local _s, _d = H.get_tripoint_var("global", nil, ctx, "ship"), H.get_tripoint_var("global", nil, ctx, "ship_new"); if _s and _d then services.world.schedule_location_copy(_s, _d, services.time.infinite_duration(), "tp_key") end end
     services.time.reschedule("tp_key", services.time.duration_from_turns(0))
-    do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_SHIP_TELEPORTS", nil) end end
+    H.schedule_eoc(1, "eoc:EOC_SHIP_TELEPORTS")
     return true
     end
 

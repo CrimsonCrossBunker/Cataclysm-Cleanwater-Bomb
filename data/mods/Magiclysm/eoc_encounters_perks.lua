@@ -37,10 +37,10 @@ return function(E, H)
 
     EOC["EOC_BIO_GET_MORE_BLOOD"] = function(ctx)
     if H.char_vitamin(H.u(ctx), "blood") < 0 then
-        do local _a, _v = H.u(ctx), "blood"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = (300 + (H.char_spell_level(H.u(ctx), "biomancer_get_more_blood") * 150)); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "blood", (300 + (H.char_spell_level(H.u(ctx), "biomancer_get_more_blood") * 150)), "+=")
     end
     if H.char_vitamin(H.u(ctx), "redcells") < 0 then
-        do local _a, _v = H.u(ctx), "redcells"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = (300 + (H.char_spell_level(H.u(ctx), "biomancer_get_more_blood") * 150)); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "redcells", (300 + (H.char_spell_level(H.u(ctx), "biomancer_get_more_blood") * 150)), "+=")
     end
     return true
     end
@@ -66,12 +66,12 @@ return function(E, H)
     EOC["EOC_CATOBLEPAS_GAZE_2"] = eoc_catoblepas_gaze_2
 
     EOC["EOC_CLASSLESS_CLEAN_CLOTHING_AND_SELF"] = function(ctx)
-    do local _eg = H.safe_id('effect', "bile_irritant"); local _bp = ("ALL" ~= nil) and H.safe_id('body_part', "ALL") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "bile_stink"); local _bp = ("ALL" ~= nil) and H.safe_id('body_part', "ALL") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "boomered"); local _bp = ("ALL" ~= nil) and H.safe_id('body_part', "ALL") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "skunk_spray"); local _bp = ("ALL" ~= nil) and H.safe_id('body_part', "ALL") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "wet"); local _bp = ("ALL" ~= nil) and H.safe_id('body_part', "ALL") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _g = H.safe_id('morale', "morale_bile"); if H.u(ctx) and _g then services.morale.remove(H.u(ctx), _g) end end
+    H.remove_effect(H.u(ctx), "bile_irritant", "ALL")
+    H.remove_effect(H.u(ctx), "bile_stink", "ALL")
+    H.remove_effect(H.u(ctx), "boomered", "ALL")
+    H.remove_effect(H.u(ctx), "skunk_spray", "ALL")
+    H.remove_effect(H.u(ctx), "wet", "ALL")
+    H.remove_morale(H.u(ctx), "morale_bile")
     H.eoc_run_inv_eocs(H.u(ctx), ctx, "all", nil, { { worn_only = true }, {  } }, { "EOC_CLASSLESS_CLEAN_CLOTHING_AND_SELF_ITEMS" }, {  })
     return true
     end
@@ -85,7 +85,7 @@ return function(E, H)
         H.eoc_add_effect(H.u(ctx), "effect_classless_magic_light", (((H.char_spell_level(H.u(ctx), "create_atomic_light") * 450) + 1000) * H._jm_summoning_proficiency_modifier(ctx)), nil, nil, nil)
         return true
     else
-        do local _eg = H.safe_id('effect', "effect_classless_magic_light"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_classless_magic_light")
         return false
     end
     end
@@ -105,11 +105,11 @@ return function(E, H)
     end
 
     COND["EOC_CLOAK_OF_ELVENKIND_TURN_OFF"] = function(ctx)
-        return (H.char_has_trait(H.u(ctx), "FOREST_STEALTH") == 1) and ((not (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true)) or (not (H.has_effect(H.u(ctx), "effect_elven_cloak_effect"))) or ((not ((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SHRUB"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, "SHRUB") end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_tree_young" end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_bamboo_tall" end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_grass_long" end)())) and (not (H.char_at_om_location(H.u(ctx), "forest"))) and (not (H.char_at_om_location(H.u(ctx), "forest_thick")))))
+        return (H.char_has_trait(H.u(ctx), "FOREST_STEALTH") == 1) and ((not (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true)) or (not (H.has_effect(H.u(ctx), "effect_elven_cloak_effect"))) or ((not (H.char_terrain_has_flag(H.u(ctx), "SHRUB"))) and (not (H.char_terrain_id(H.u(ctx)) == "t_tree_young")) and (not (H.char_terrain_id(H.u(ctx)) == "t_bamboo_tall")) and (not (H.char_terrain_id(H.u(ctx)) == "t_grass_long")) and (not (H.char_at_om_location(H.u(ctx), "forest"))) and (not (H.char_at_om_location(H.u(ctx), "forest_thick")))))
     end
 
     EOC["EOC_CLOAK_OF_ELVENKIND_TURN_OFF"] = function(ctx)
-    if (H.char_has_trait(H.u(ctx), "FOREST_STEALTH") == 1) and ((not (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true)) or (not (H.has_effect(H.u(ctx), "effect_elven_cloak_effect"))) or ((not ((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SHRUB"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, "SHRUB") end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_tree_young" end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_bamboo_tall" end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_grass_long" end)())) and (not (H.char_at_om_location(H.u(ctx), "forest"))) and (not (H.char_at_om_location(H.u(ctx), "forest_thick"))))) then
+    if (H.char_has_trait(H.u(ctx), "FOREST_STEALTH") == 1) and ((not (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true)) or (not (H.has_effect(H.u(ctx), "effect_elven_cloak_effect"))) or ((not (H.char_terrain_has_flag(H.u(ctx), "SHRUB"))) and (not (H.char_terrain_id(H.u(ctx)) == "t_tree_young")) and (not (H.char_terrain_id(H.u(ctx)) == "t_bamboo_tall")) and (not (H.char_terrain_id(H.u(ctx)) == "t_grass_long")) and (not (H.char_at_om_location(H.u(ctx), "forest"))) and (not (H.char_at_om_location(H.u(ctx), "forest_thick"))))) then
         H.lose_trait(H.u(ctx), "FOREST_STEALTH")
         return true
     end
@@ -117,23 +117,23 @@ return function(E, H)
     end
 
     COND["EOC_CLOAK_OF_ELVENKIND_TURN_ON"] = function(ctx)
-        return ((((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and (not (H.char_has_trait(H.u(ctx), "FOREST_STEALTH") == 1)) and (H.has_effect(H.u(ctx), "effect_elven_cloak_effect")) and (((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SHRUB"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, "SHRUB") end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_tree_young" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_bamboo_tall" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_grass_long" end)()) or H.char_at_om_location(H.u(ctx), "forest") or H.char_at_om_location(H.u(ctx), "forest_thick"))) == true
+        return ((((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and (not (H.char_has_trait(H.u(ctx), "FOREST_STEALTH") == 1)) and (H.has_effect(H.u(ctx), "effect_elven_cloak_effect")) and ((H.char_terrain_has_flag(H.u(ctx), "SHRUB")) or (H.char_terrain_id(H.u(ctx)) == "t_tree_young") or (H.char_terrain_id(H.u(ctx)) == "t_bamboo_tall") or (H.char_terrain_id(H.u(ctx)) == "t_grass_long") or H.char_at_om_location(H.u(ctx), "forest") or H.char_at_om_location(H.u(ctx), "forest_thick"))) == true
     end
 
     EOC["EOC_CLOAK_OF_ELVENKIND_TURN_ON"] = function(ctx)
-    if (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and (not (H.char_has_trait(H.u(ctx), "FOREST_STEALTH") == 1)) and (H.has_effect(H.u(ctx), "effect_elven_cloak_effect")) and (((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SHRUB"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, "SHRUB") end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_tree_young" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_bamboo_tall" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_grass_long" end)()) or H.char_at_om_location(H.u(ctx), "forest") or H.char_at_om_location(H.u(ctx), "forest_thick")) then
-        do local _g = H.safe_id('mutation', "FOREST_STEALTH"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+    if (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and (not (H.char_has_trait(H.u(ctx), "FOREST_STEALTH") == 1)) and (H.has_effect(H.u(ctx), "effect_elven_cloak_effect")) and ((H.char_terrain_has_flag(H.u(ctx), "SHRUB")) or (H.char_terrain_id(H.u(ctx)) == "t_tree_young") or (H.char_terrain_id(H.u(ctx)) == "t_bamboo_tall") or (H.char_terrain_id(H.u(ctx)) == "t_grass_long") or H.char_at_om_location(H.u(ctx), "forest") or H.char_at_om_location(H.u(ctx), "forest_thick")) then
+        H.grant_mutation(H.u(ctx), "FOREST_STEALTH")
         return true
     end
     return false
     end
 
     COND["EOC_CONDITION_CHECK_ELF_IN_THE_WILD_ON_OMT_ENTER_2"] = function(ctx)
-        return (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "road", 3) end)()))
+        return (not (H.char_near_om_loc(H.u(ctx), "road", 3)))
     end
 
     eoc_condition_check_elf_in_the_wild_on_omt_enter_2 = function(ctx)
-    if not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "road", 3) end)()) then
+    if not (H.char_near_om_loc(H.u(ctx), "road", 3)) then
         H.set_var("actor", H.u(ctx), ctx, "magiclysm_elf_is_in_wilderness", 1)
         return true
     else
@@ -144,11 +144,11 @@ return function(E, H)
     EOC["EOC_CONDITION_CHECK_ELF_IN_THE_WILD_ON_OMT_ENTER_2"] = eoc_condition_check_elf_in_the_wild_on_omt_enter_2
 
     COND["EOC_CONDITION_MAGICLYSM_ELF_WILDERNESS_EQUIVALENTS"] = function(ctx)
-        return (((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_barkfloor" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_barkfloor_noroof" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_heartwood_floor" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_floor_primitive" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_dirtfloor_thatchroof" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_dirtfloor" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_dirtfloor_no_roof" end)()) or H.char_on_furniture(H.u(ctx), "f_large_groundsheet") or H.char_on_furniture(H.u(ctx), "f_fema_groundsheet") or H.char_on_furniture(H.u(ctx), "f_center_groundsheet") or H.char_at_om_location(H.u(ctx), "park") or H.char_at_om_location(H.u(ctx), "park_5") or H.char_at_om_location(H.u(ctx), "park_7")) == true
+        return ((H.char_terrain_id(H.u(ctx)) == "t_barkfloor") or (H.char_terrain_id(H.u(ctx)) == "t_barkfloor_noroof") or (H.char_terrain_id(H.u(ctx)) == "t_heartwood_floor") or (H.char_terrain_id(H.u(ctx)) == "t_floor_primitive") or (H.char_terrain_id(H.u(ctx)) == "t_dirtfloor_thatchroof") or (H.char_terrain_id(H.u(ctx)) == "t_dirtfloor") or (H.char_terrain_id(H.u(ctx)) == "t_dirtfloor_no_roof") or H.char_on_furniture(H.u(ctx), "f_large_groundsheet") or H.char_on_furniture(H.u(ctx), "f_fema_groundsheet") or H.char_on_furniture(H.u(ctx), "f_center_groundsheet") or H.char_at_om_location(H.u(ctx), "park") or H.char_at_om_location(H.u(ctx), "park_5") or H.char_at_om_location(H.u(ctx), "park_7")) == true
     end
 
     EOC["EOC_CONDITION_MAGICLYSM_ELF_WILDERNESS_EQUIVALENTS"] = function(ctx)
-    if ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_barkfloor" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_barkfloor_noroof" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_heartwood_floor" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_floor_primitive" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_dirtfloor_thatchroof" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_dirtfloor" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_dirtfloor_no_roof" end)()) or H.char_on_furniture(H.u(ctx), "f_large_groundsheet") or H.char_on_furniture(H.u(ctx), "f_fema_groundsheet") or H.char_on_furniture(H.u(ctx), "f_center_groundsheet") or H.char_at_om_location(H.u(ctx), "park") or H.char_at_om_location(H.u(ctx), "park_5") or H.char_at_om_location(H.u(ctx), "park_7") then
+    if (H.char_terrain_id(H.u(ctx)) == "t_barkfloor") or (H.char_terrain_id(H.u(ctx)) == "t_barkfloor_noroof") or (H.char_terrain_id(H.u(ctx)) == "t_heartwood_floor") or (H.char_terrain_id(H.u(ctx)) == "t_floor_primitive") or (H.char_terrain_id(H.u(ctx)) == "t_dirtfloor_thatchroof") or (H.char_terrain_id(H.u(ctx)) == "t_dirtfloor") or (H.char_terrain_id(H.u(ctx)) == "t_dirtfloor_no_roof") or H.char_on_furniture(H.u(ctx), "f_large_groundsheet") or H.char_on_furniture(H.u(ctx), "f_fema_groundsheet") or H.char_on_furniture(H.u(ctx), "f_center_groundsheet") or H.char_at_om_location(H.u(ctx), "park") or H.char_at_om_location(H.u(ctx), "park_5") or H.char_at_om_location(H.u(ctx), "park_7") then
         return true
     end
     return false
@@ -159,13 +159,13 @@ return function(E, H)
     do
         local switch_val = H.var_num(H.u(ctx), "preshift_size")
         if switch_val == 1 then
-            do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(12 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 12; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+            H.adjust_calories(H.u(ctx), 12, "/=", ((H.global_var_num("true")) ~= 0))
         elseif switch_val == 2 then
-            do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(6 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 6; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+            H.adjust_calories(H.u(ctx), 6, "/=", ((H.global_var_num("true")) ~= 0))
         elseif switch_val == 3 then
-            do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(2 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 2; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+            H.adjust_calories(H.u(ctx), 2, "/=", ((H.global_var_num("true")) ~= 0))
         elseif switch_val == 4 then
-            do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(1.5 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 1.5; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+            H.adjust_calories(H.u(ctx), 1.5, "/=", ((H.global_var_num("true")) ~= 0))
         elseif switch_val == 5 then
         end
     end
@@ -175,7 +175,7 @@ return function(E, H)
     EOC["EOC_DUST_REBORN_INITIAL"] = function(ctx)
     H.eoc_loc_var(H.u(ctx), ctx, "actor", "dust_reborn_teleport", nil, nil, nil, { min_radius = 0, max_radius = 0 }, nil, false, true, {  }, {  })
     H.eoc_add_effect(H.u(ctx), "effect_dust_reborn", 2592000, nil, nil, nil)
-    do local _g = H.safe_id('mutation', "DUST_REBORN"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+    H.grant_mutation(H.u(ctx), "DUST_REBORN")
     services.messages.add(ctx:expand_text(services.translate("Part of your body and soul were divorced.")), "neutral")
     return true
     end
@@ -198,24 +198,24 @@ return function(E, H)
     if H.char_has_any_trait(H.u(ctx), { "ELVEN_BUILD", "DWARVEN_BUILD", "GOBLIN_BUILD", "LIZARDFOLK_BUILD", "RAVENFOLK_BUILD" }) then
         H.set_var("actor", H.u(ctx), ctx, "purifying_level", H.char_vitamin(H.u(ctx), "mutagen_human"))
         if H.char_has_trait(H.u(ctx), "ELVEN_BUILD") == 1 then
-            do local _a, _v = H.u(ctx), "mutagen_human"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = H.var_num(H.u(ctx), "purifying_level"); local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-            do local _a, _v = H.u(ctx), "mutagen_species_elf"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = H.var_num(H.u(ctx), "purifying_level"); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+            H.adjust_vitamin(H.u(ctx), "mutagen_human", H.var_num(H.u(ctx), "purifying_level"), "-=")
+            H.adjust_vitamin(H.u(ctx), "mutagen_species_elf", H.var_num(H.u(ctx), "purifying_level"), "+=")
         end
         if H.char_has_trait(H.u(ctx), "DWARVEN_BUILD") == 1 then
-            do local _a, _v = H.u(ctx), "mutagen_human"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = H.var_num(H.u(ctx), "purifying_level"); local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-            do local _a, _v = H.u(ctx), "mutagen_species_dwarf"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = H.var_num(H.u(ctx), "purifying_level"); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+            H.adjust_vitamin(H.u(ctx), "mutagen_human", H.var_num(H.u(ctx), "purifying_level"), "-=")
+            H.adjust_vitamin(H.u(ctx), "mutagen_species_dwarf", H.var_num(H.u(ctx), "purifying_level"), "+=")
         end
         if H.char_has_trait(H.u(ctx), "GOBLIN_BUILD") == 1 then
-            do local _a, _v = H.u(ctx), "mutagen_human"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = H.var_num(H.u(ctx), "purifying_level"); local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-            do local _a, _v = H.u(ctx), "mutagen_species_goblin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = H.var_num(H.u(ctx), "purifying_level"); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+            H.adjust_vitamin(H.u(ctx), "mutagen_human", H.var_num(H.u(ctx), "purifying_level"), "-=")
+            H.adjust_vitamin(H.u(ctx), "mutagen_species_goblin", H.var_num(H.u(ctx), "purifying_level"), "+=")
         end
         if H.char_has_trait(H.u(ctx), "LIZARDFOLK_BUILD") == 1 then
-            do local _a, _v = H.u(ctx), "mutagen_human"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = H.var_num(H.u(ctx), "purifying_level"); local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-            do local _a, _v = H.u(ctx), "mutagen_species_lizardfolk"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = H.var_num(H.u(ctx), "purifying_level"); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+            H.adjust_vitamin(H.u(ctx), "mutagen_human", H.var_num(H.u(ctx), "purifying_level"), "-=")
+            H.adjust_vitamin(H.u(ctx), "mutagen_species_lizardfolk", H.var_num(H.u(ctx), "purifying_level"), "+=")
         end
         if H.char_has_trait(H.u(ctx), "RAVENFOLK_BUILD") == 1 then
-            do local _a, _v = H.u(ctx), "mutagen_human"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = H.var_num(H.u(ctx), "purifying_level"); local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-            do local _a, _v = H.u(ctx), "mutagen_species_ravenfolk"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = H.var_num(H.u(ctx), "purifying_level"); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+            H.adjust_vitamin(H.u(ctx), "mutagen_human", H.var_num(H.u(ctx), "purifying_level"), "-=")
+            H.adjust_vitamin(H.u(ctx), "mutagen_species_ravenfolk", H.var_num(H.u(ctx), "purifying_level"), "+=")
         end
         return true
     end
@@ -238,13 +238,13 @@ return function(E, H)
         do
             local switch_val = H.var_num(H.u(ctx), "preshift_size")
             if switch_val == 1 then
-                do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(12 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 12; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 12, "/=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 2 then
-                do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(6 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 6; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 6, "/=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 3 then
-                do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(2 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 2; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 2, "/=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 4 then
-                do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(1.5 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 1.5; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 1.5, "/=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 5 then
             end
         end
@@ -287,9 +287,9 @@ return function(E, H)
 
     EOC["EOC_MAGICLYSM_MELEE_CHARACTER_REMOVE_INVISIBILITY_EFFECTS"] = function(ctx)
     if (H.has_effect(H.u(ctx), "effect_shape_of_dust")) or (H.has_effect(H.u(ctx), "effect_technomancer_invisibility")) or (H.has_effect(H.u(ctx), "telepathic_ignorance_self")) then
-        do local _eg = H.safe_id('effect', "effect_shape_of_dust"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "effect_technomancer_invisibility"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "telepathic_ignorance"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.npc(ctx) and _eg then services.effects.remove(H.npc(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_shape_of_dust")
+        H.remove_effect(H.u(ctx), "effect_technomancer_invisibility")
+        H.remove_effect(H.npc(ctx), "telepathic_ignorance")
         return true
     end
     return false
@@ -301,9 +301,9 @@ return function(E, H)
 
     EOC["EOC_MAGICLYSM_MELEE_MONSTER_REMOVE_INVISIBILITY_EFFECTS"] = function(ctx)
     if (H.has_effect(H.u(ctx), "effect_shape_of_dust")) or (H.has_effect(H.u(ctx), "effect_technomancer_invisibility")) or (H.has_effect(H.u(ctx), "telepathic_ignorance_self")) then
-        do local _eg = H.safe_id('effect', "effect_shape_of_dust"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "effect_technomancer_invisibility"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "telepathic_ignorance"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.npc(ctx) and _eg then services.effects.remove(H.npc(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_shape_of_dust")
+        H.remove_effect(H.u(ctx), "effect_technomancer_invisibility")
+        H.remove_effect(H.npc(ctx), "telepathic_ignorance")
         return true
     end
     return false
@@ -315,7 +315,7 @@ return function(E, H)
 
     EOC["EOC_MAGICLYSM_ORB_OF_LIGHT_CLASSLESS_REMOVED_ON_DAMAGE"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_classless_magic_light") then
-        do local _eg = H.safe_id('effect', "effect_classless_magic_light"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_classless_magic_light")
         return true
     end
     return false
@@ -327,7 +327,7 @@ return function(E, H)
 
     EOC["EOC_MAGICLYSM_RAVENFOLK_HOARDER_UPDATE"] = function(ctx)
     if (H.char_has_trait(H.u(ctx), "RAVENFOLK_BUILD") == 1) and (H.var_num(H.u(ctx), "has_ravenfolk_loves_gold_update") ~= 1) then
-        do local _g = H.safe_id('mutation', "LOVES_SHINY_OBJECTS"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+        H.grant_mutation(H.u(ctx), "LOVES_SHINY_OBJECTS")
         H.lose_trait(H.u(ctx), "HOARDER")
         H.set_var("actor", H.u(ctx), ctx, "has_ravenfolk_loves_gold_update", 1)
         services.messages.add(ctx:expand_text(services.translate("Your ravenfolk traits have been updated.")), "mixed")
@@ -337,7 +337,7 @@ return function(E, H)
     end
 
     EOC["EOC_MAGICLYSM_SI_PRE_TELEPORT_LOCATION_CHECKING"] = function(ctx)
-    if ((H.char_at_om_location(H.u(ctx), "open_air") or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "sky_island_subcore", 1) end)())) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 6)) or (((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "sky_island_core", 1) end)()) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 7)) or (H.char_at_om_location(H.u(ctx), "open_air") and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 8)) or (H.char_at_om_location(H.u(ctx), "open_air") and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 9)) then
+    if ((H.char_at_om_location(H.u(ctx), "open_air") or (H.char_near_om_loc(H.u(ctx), "sky_island_subcore", 1))) and ((H.creature_z(H.u(ctx))) == 6)) or ((H.char_near_om_loc(H.u(ctx), "sky_island_core", 1)) and ((H.creature_z(H.u(ctx))) == 7)) or (H.char_at_om_location(H.u(ctx), "open_air") and ((H.creature_z(H.u(ctx))) == 8)) or (H.char_at_om_location(H.u(ctx), "open_air") and ((H.creature_z(H.u(ctx))) == 9)) then
         H.eoc_loc_var(H.u(ctx), ctx, "actor", "magiclysm_si_on_sky_island_location", nil, nil, nil, nil, nil, false, true, {  }, {  })
         H.set_var("actor", H.u(ctx), ctx, "started_teleport_on_island", 1)
     else
@@ -350,7 +350,7 @@ return function(E, H)
     EOC["EOC_MAGICLYSM_SI_PRE_TELEPORT_POST_TELEPORT_FOLLOWUP"] = function(ctx)
     H.teleport_to_var(ctx, "global", nil, "OM_HQ_origin", { force = true })
     ccb.presentation.notice(ctx:expand_text(services.translate("With an internal twist, you're suddenly back on the island.")))
-    do local _eg = H.safe_id('effect', "warpsickness"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+    H.remove_effect(H.u(ctx), "warpsickness")
     return true
     end
 
@@ -361,8 +361,8 @@ return function(E, H)
     EOC["EOC_MAGICLYSM_WILL_O_THE_WISP_DRAINING_ATTACK"] = function(ctx)
     if H.u(ctx) ~= nil then
         H.set_var("context", nil, ctx, "attack_value", (100 + services.random.native_int(0, H.round_half_away(100))))
-        do local _a = H.u(ctx); if _a then if "-=" == '=' then services.needs.set_calories(_a, math.floor((ctx:get_number("attack_value") or 0) + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = (ctx:get_number("attack_value") or 0); local _d = ("-=" == '+=') and _nxt or (("-=" == '-=') and -_nxt or (("-=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), false) end end end
-        do local _a = H.u(ctx); if _a then if "+=" == '=' then services.needs.set_calories(_a, math.floor((ctx:get_number("attack_value") or 0) + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = (ctx:get_number("attack_value") or 0); local _d = ("+=" == '+=') and _nxt or (("+=" == '-=') and -_nxt or (("+=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+        H.adjust_calories(H.u(ctx), (ctx:get_number("attack_value") or 0), "-=", false)
+        H.adjust_calories(H.u(ctx), (ctx:get_number("attack_value") or 0), "+=", ((H.global_var_num("true")) ~= 0))
         return true
     else
         H.eoc_add_effect(H.u(ctx), "effect_will_o_wisp_draining_monsters", H.rand_int(7200, 360000), nil, nil, nil)
@@ -393,13 +393,13 @@ return function(E, H)
         do
             local switch_val = H.var_num(H.u(ctx), "preshift_size")
             if switch_val == 1 then
-                do local _a = H.u(ctx); if _a then if "*=" == '=' then services.needs.set_calories(_a, math.floor(12 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 12; local _d = ("*=" == '+=') and _nxt or (("*=" == '-=') and -_nxt or (("*=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 12, "*=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 2 then
-                do local _a = H.u(ctx); if _a then if "*=" == '=' then services.needs.set_calories(_a, math.floor(6 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 6; local _d = ("*=" == '+=') and _nxt or (("*=" == '-=') and -_nxt or (("*=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 6, "*=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 3 then
-                do local _a = H.u(ctx); if _a then if "*=" == '=' then services.needs.set_calories(_a, math.floor(2 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 2; local _d = ("*=" == '+=') and _nxt or (("*=" == '-=') and -_nxt or (("*=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 2, "*=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 4 then
-                do local _a = H.u(ctx); if _a then if "*=" == '=' then services.needs.set_calories(_a, math.floor(1.5 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 1.5; local _d = ("*=" == '+=') and _nxt or (("*=" == '-=') and -_nxt or (("*=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 1.5, "*=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 5 then
             end
         end
@@ -417,13 +417,13 @@ return function(E, H)
         do
             local switch_val = H.var_num(H.u(ctx), "preshift_size")
             if switch_val == 1 then
-                do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(12 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 12; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 12, "/=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 2 then
-                do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(6 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 6; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 6, "/=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 3 then
-                do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(2 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 2; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 2, "/=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 4 then
-                do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(1.5 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 1.5; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 1.5, "/=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 5 then
             end
         end
@@ -442,14 +442,14 @@ return function(E, H)
         do
             local switch_val = H.var_num(H.u(ctx), "preshift_size")
             if switch_val == 1 then
-                do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(4 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 4; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 4, "/=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 2 then
-                do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(2 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 2; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 2, "/=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 3 then
             elseif switch_val == 4 then
-                do local _a = H.u(ctx); if _a then if "*=" == '=' then services.needs.set_calories(_a, math.floor(1.5 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 1.5; local _d = ("*=" == '+=') and _nxt or (("*=" == '-=') and -_nxt or (("*=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 1.5, "*=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 5 then
-                do local _a = H.u(ctx); if _a then if "*=" == '=' then services.needs.set_calories(_a, math.floor(3 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 3; local _d = ("*=" == '+=') and _nxt or (("*=" == '-=') and -_nxt or (("*=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 3, "*=", ((H.global_var_num("true")) ~= 0))
             end
         end
         return true
@@ -466,14 +466,14 @@ return function(E, H)
         do
             local switch_val = H.var_num(H.u(ctx), "preshift_size")
             if switch_val == 1 then
-                do local _a = H.u(ctx); if _a then if "*=" == '=' then services.needs.set_calories(_a, math.floor(4 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 4; local _d = ("*=" == '+=') and _nxt or (("*=" == '-=') and -_nxt or (("*=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 4, "*=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 2 then
-                do local _a = H.u(ctx); if _a then if "*=" == '=' then services.needs.set_calories(_a, math.floor(2 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 2; local _d = ("*=" == '+=') and _nxt or (("*=" == '-=') and -_nxt or (("*=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 2, "*=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 3 then
             elseif switch_val == 4 then
-                do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(1.5 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 1.5; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 1.5, "/=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 5 then
-                do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(3 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 3; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 3, "/=", ((H.global_var_num("true")) ~= 0))
             end
         end
         return true
@@ -492,13 +492,13 @@ return function(E, H)
             local switch_val = H.var_num(H.u(ctx), "preshift_size")
             if switch_val == 1 then
             elseif switch_val == 2 then
-                do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(2 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 2; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 2, "/=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 3 then
-                do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(4 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 4; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 4, "/=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 4 then
-                do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(6 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 6; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 6, "/=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 5 then
-                do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(10 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 10; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 10, "/=", ((H.global_var_num("true")) ~= 0))
             end
         end
         return true
@@ -516,13 +516,13 @@ return function(E, H)
             local switch_val = H.var_num(H.u(ctx), "preshift_size")
             if switch_val == 1 then
             elseif switch_val == 2 then
-                do local _a = H.u(ctx); if _a then if "*=" == '=' then services.needs.set_calories(_a, math.floor(2 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 2; local _d = ("*=" == '+=') and _nxt or (("*=" == '-=') and -_nxt or (("*=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 2, "*=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 3 then
-                do local _a = H.u(ctx); if _a then if "*=" == '=' then services.needs.set_calories(_a, math.floor(4 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 4; local _d = ("*=" == '+=') and _nxt or (("*=" == '-=') and -_nxt or (("*=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 4, "*=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 4 then
-                do local _a = H.u(ctx); if _a then if "*=" == '=' then services.needs.set_calories(_a, math.floor(6 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 6; local _d = ("*=" == '+=') and _nxt or (("*=" == '-=') and -_nxt or (("*=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 6, "*=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 5 then
-                do local _a = H.u(ctx); if _a then if "*=" == '=' then services.needs.set_calories(_a, math.floor(10 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 10; local _d = ("*=" == '+=') and _nxt or (("*=" == '-=') and -_nxt or (("*=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 10, "*=", ((H.global_var_num("true")) ~= 0))
             end
         end
         return true
@@ -531,7 +531,7 @@ return function(E, H)
     end
 
     EOC["EOC_ROCK_TROLL_TURN_TO_STONE"] = function(ctx)
-    do local _p, _g = (H.creature_snap(H.npc(ctx)) or {}).position, H.safe_id('terrain_furniture_transform', "ter_rock_troll_death"); if _p and _g then services.world.transform_radius(_p, 0, _g, nil) end end
+    H.transform_pos_radius(H.creature_pos(H.npc(ctx)), 0, "ter_rock_troll_death")
     return true
     end
 
@@ -566,7 +566,7 @@ return function(E, H)
 
     EOC["EOC_RUST_MONSTER_RUSTING_TRUE"] = function(ctx)
     services.messages.add(ctx:expand_text(services.translate("Your <npc_name> rusts away to dust!")), "bad")
-    do local t = H.npc(ctx); if t then local cs = H.creature_snap(t); if cs and cs.kind == 'monster' then services.monsters.die(t) else services.characters.die(t) end end end
+    H.kill_creature(H.npc(ctx))
     return true
     end
 
@@ -582,21 +582,21 @@ return function(E, H)
 
     EOC["EOC_SHAPESHIFTING_ARMOR_CHECK_SUBSUME_INTO_FORM_APPLY_FLAGS"] = function(ctx)
     if (not (H.char_has_flag(H.npc(ctx), "SEMITANGIBLE"))) and (not (H.char_has_flag(H.npc(ctx), "UNRESTRICTED"))) and (not (H.char_has_flag(H.npc(ctx), "INTEGRATED"))) then
-        do local _g = H.safe_id('json_flag', "SHAPESHIFTED_ARMOR"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, true) end end
-        do local _g = H.safe_id('json_flag', "SEMITANGIBLE"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, true) end end
-        do local _g = H.safe_id('json_flag', "UNRESTRICTED"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, true) end end
-        do local _g = H.safe_id('json_flag', "INTANGIBLE_ARMOR"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, true) end end
-        do local _g = H.safe_id('json_flag', "UNBREAKABLE"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, true) end end
+        H.set_item_flag(H.npc(ctx), "SHAPESHIFTED_ARMOR", true)
+        H.set_item_flag(H.npc(ctx), "SEMITANGIBLE", true)
+        H.set_item_flag(H.npc(ctx), "UNRESTRICTED", true)
+        H.set_item_flag(H.npc(ctx), "INTANGIBLE_ARMOR", true)
+        H.set_item_flag(H.npc(ctx), "UNBREAKABLE", true)
     end
     return true
     end
 
     EOC["EOC_SHAPESHIFTING_ARMOR_CHECK_SUBSUME_INTO_FORM_REMOVE_FLAGS"] = function(ctx)
-    do local _g = H.safe_id('json_flag', "SEMITANGIBLE"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, false) end end
-    do local _g = H.safe_id('json_flag', "INTANGIBLE_ARMOR"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, false) end end
-    do local _g = H.safe_id('json_flag', "UNRESTRICTED"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, false) end end
-    do local _g = H.safe_id('json_flag', "SHAPESHIFTED_ARMOR"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, false) end end
-    do local _g = H.safe_id('json_flag', "UNBREAKABLE"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, false) end end
+    H.set_item_flag(H.npc(ctx), "SEMITANGIBLE", false)
+    H.set_item_flag(H.npc(ctx), "INTANGIBLE_ARMOR", false)
+    H.set_item_flag(H.npc(ctx), "UNRESTRICTED", false)
+    H.set_item_flag(H.npc(ctx), "SHAPESHIFTED_ARMOR", false)
+    H.set_item_flag(H.npc(ctx), "UNBREAKABLE", false)
     return true
     end
 
@@ -690,23 +690,23 @@ return function(E, H)
         do
             local switch_val = H.var_num(H.u(ctx), "preshift_size")
             if switch_val == 1 then
-                do local _a = H.u(ctx); if _a then if "*=" == '=' then services.needs.set_calories(_a, math.floor(12 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 12; local _d = ("*=" == '+=') and _nxt or (("*=" == '-=') and -_nxt or (("*=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 12, "*=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 2 then
-                do local _a = H.u(ctx); if _a then if "*=" == '=' then services.needs.set_calories(_a, math.floor(6 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 6; local _d = ("*=" == '+=') and _nxt or (("*=" == '-=') and -_nxt or (("*=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 6, "*=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 3 then
-                do local _a = H.u(ctx); if _a then if "*=" == '=' then services.needs.set_calories(_a, math.floor(2 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 2; local _d = ("*=" == '+=') and _nxt or (("*=" == '-=') and -_nxt or (("*=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 2, "*=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 4 then
-                do local _a = H.u(ctx); if _a then if "*=" == '=' then services.needs.set_calories(_a, math.floor(1.5 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 1.5; local _d = ("*=" == '+=') and _nxt or (("*=" == '-=') and -_nxt or (("*=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 1.5, "*=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 5 then
             end
         end
         H.eoc_cast_spell(H.u(ctx), "demonic_possession_real", false, nil)
-        do local _t = math.max(1, math.floor(((H.char_spell_level(H.u(ctx), "demonic_possession") * 309) + 3600))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_DEMON_POSSESSION_REMOVE", nil) end end
+        H.schedule_eoc(math.floor(((H.char_spell_level(H.u(ctx), "demonic_possession") * 309) + 3600)), "eoc:EOC_DEMON_POSSESSION_REMOVE")
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("Your body fills with demonic power!")), "good")
         H.eoc_cast_spell(H.u(ctx), "demonic_possession_real", false, nil)
-        do local _t = math.max(1, math.floor(((H.char_spell_level(H.u(ctx), "demonic_possession") * 309) + 3600))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_DEMON_POSSESSION_REMOVE", nil) end end
+        H.schedule_eoc(math.floor(((H.char_spell_level(H.u(ctx), "demonic_possession") * 309) + 3600)), "eoc:EOC_DEMON_POSSESSION_REMOVE")
         return false
     end
     end
@@ -746,18 +746,18 @@ return function(E, H)
         do
             local switch_val = H.var_num(H.u(ctx), "preshift_size")
             if switch_val == 1 then
-                do local _a = H.u(ctx); if _a then if "*=" == '=' then services.needs.set_calories(_a, math.floor(12 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 12; local _d = ("*=" == '+=') and _nxt or (("*=" == '-=') and -_nxt or (("*=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 12, "*=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 2 then
-                do local _a = H.u(ctx); if _a then if "*=" == '=' then services.needs.set_calories(_a, math.floor(6 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 6; local _d = ("*=" == '+=') and _nxt or (("*=" == '-=') and -_nxt or (("*=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 6, "*=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 3 then
-                do local _a = H.u(ctx); if _a then if "*=" == '=' then services.needs.set_calories(_a, math.floor(2 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 2; local _d = ("*=" == '+=') and _nxt or (("*=" == '-=') and -_nxt or (("*=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 2, "*=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 4 then
-                do local _a = H.u(ctx); if _a then if "*=" == '=' then services.needs.set_calories(_a, math.floor(1.5 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 1.5; local _d = ("*=" == '+=') and _nxt or (("*=" == '-=') and -_nxt or (("*=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 1.5, "*=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 5 then
             end
         end
-        do local _g = H.safe_id('mutation', "BIO_GIANT_GROWTH"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
-        do local _t = math.max(1, math.floor((((H.char_spell_level(H.u(ctx), "biomancer_giant_growth") * 40) + 300) * H._jm_transformation_proficiency_modifier(ctx)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_GIANT_GROWTH_MUTATION_REMOVE", nil) end end
+        H.grant_mutation(H.u(ctx), "BIO_GIANT_GROWTH")
+        H.schedule_eoc(math.floor((((H.char_spell_level(H.u(ctx), "biomancer_giant_growth") * 40) + 300) * H._jm_transformation_proficiency_modifier(ctx))), "eoc:EOC_GIANT_GROWTH_MUTATION_REMOVE")
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("You are already enormous--the spell cannot make you any larger!")), "neutral")
@@ -771,10 +771,10 @@ return function(E, H)
 
     EOC["EOC_GAIN_CLOAK_OF_FROG_MUTATIONS"] = function(ctx)
     if not (H.char_has_trait(H.u(ctx), "THRESH_BATRACHIAN") == 1) then
-        do local _g = H.safe_id('mutation', "FRESHWATEROSMOSIS"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
-        do local _g = H.safe_id('mutation', "PHEROMONE_AMPHIBIAN"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
-        do local _g = H.safe_id('mutation', "AMPHIBIAN"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "stormshaper_cloak_of_frog") * 3750) + 15000) * H._jm_transformation_proficiency_modifier(ctx), ((H.char_spell_level(H.u(ctx), "stormshaper_cloak_of_frog") * 3750) + 15000) * H._jm_transformation_proficiency_modifier(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_LOSE_CLOAK_OF_FROG_MUTATIONS", nil) end end
+        H.grant_mutation(H.u(ctx), "FRESHWATEROSMOSIS")
+        H.grant_mutation(H.u(ctx), "PHEROMONE_AMPHIBIAN")
+        H.grant_mutation(H.u(ctx), "AMPHIBIAN")
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "stormshaper_cloak_of_frog") * 3750) + 15000) * H._jm_transformation_proficiency_modifier(ctx), ((H.char_spell_level(H.u(ctx), "stormshaper_cloak_of_frog") * 3750) + 15000) * H._jm_transformation_proficiency_modifier(ctx)), "eoc:EOC_LOSE_CLOAK_OF_FROG_MUTATIONS")
         return true
     else
         return false
@@ -782,11 +782,11 @@ return function(E, H)
     end
 
     COND["EOC_MAGICLYSM_SI_POST_TELEPORT_FOLLOWUP"] = function(ctx)
-        return ((H.var_num(H.u(ctx), "started_teleport_on_island") == 0) and (((H.char_at_om_location(H.u(ctx), "open_air") or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "sky_island_subcore", 1) end)())) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 6)) or (((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "sky_island_core", 1) end)()) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 7)) or (H.char_at_om_location(H.u(ctx), "open_air") and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 8)) or (H.char_at_om_location(H.u(ctx), "open_air") and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 9)))) == true
+        return ((H.var_num(H.u(ctx), "started_teleport_on_island") == 0) and (((H.char_at_om_location(H.u(ctx), "open_air") or (H.char_near_om_loc(H.u(ctx), "sky_island_subcore", 1))) and ((H.creature_z(H.u(ctx))) == 6)) or ((H.char_near_om_loc(H.u(ctx), "sky_island_core", 1)) and ((H.creature_z(H.u(ctx))) == 7)) or (H.char_at_om_location(H.u(ctx), "open_air") and ((H.creature_z(H.u(ctx))) == 8)) or (H.char_at_om_location(H.u(ctx), "open_air") and ((H.creature_z(H.u(ctx))) == 9)))) == true
     end
 
     EOC["EOC_MAGICLYSM_SI_POST_TELEPORT_FOLLOWUP"] = function(ctx)
-    if (H.var_num(H.u(ctx), "started_teleport_on_island") == 0) and (((H.char_at_om_location(H.u(ctx), "open_air") or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "sky_island_subcore", 1) end)())) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 6)) or (((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "sky_island_core", 1) end)()) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 7)) or (H.char_at_om_location(H.u(ctx), "open_air") and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 8)) or (H.char_at_om_location(H.u(ctx), "open_air") and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 9))) then
+    if (H.var_num(H.u(ctx), "started_teleport_on_island") == 0) and (((H.char_at_om_location(H.u(ctx), "open_air") or (H.char_near_om_loc(H.u(ctx), "sky_island_subcore", 1))) and ((H.creature_z(H.u(ctx))) == 6)) or ((H.char_near_om_loc(H.u(ctx), "sky_island_core", 1)) and ((H.creature_z(H.u(ctx))) == 7)) or (H.char_at_om_location(H.u(ctx), "open_air") and ((H.creature_z(H.u(ctx))) == 8)) or (H.char_at_om_location(H.u(ctx), "open_air") and ((H.creature_z(H.u(ctx))) == 9))) then
         if H.char_has_trait(H.u(ctx), "awayfromhome") == 1 then
             H.teleport_to_var(ctx, "actor", H.u(ctx), "magiclysm_si_on_ground_location", { force = true })
             ccb.presentation.notice(ctx:expand_text(services.translate("You briefly see the familiar sights of the floating island before you feel a wrenching sensation and you're suddenly back on the surface.  Whatever powers have put you in this situation must not be happy with you trying to circumvent the rules.")))
@@ -794,10 +794,10 @@ return function(E, H)
         end
         return true
     else
-        if (H.var_num(H.u(ctx), "started_teleport_on_island") == 1) and (not (((H.char_at_om_location(H.u(ctx), "open_air") or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "sky_island_subcore", 1) end)())) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 6)) or (((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "sky_island_core", 1) end)()) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 7)) or (H.char_at_om_location(H.u(ctx), "open_air") and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 8)) or (H.char_at_om_location(H.u(ctx), "open_air") and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 9)))) then
+        if (H.var_num(H.u(ctx), "started_teleport_on_island") == 1) and (not (((H.char_at_om_location(H.u(ctx), "open_air") or (H.char_near_om_loc(H.u(ctx), "sky_island_subcore", 1))) and ((H.creature_z(H.u(ctx))) == 6)) or ((H.char_near_om_loc(H.u(ctx), "sky_island_core", 1)) and ((H.creature_z(H.u(ctx))) == 7)) or (H.char_at_om_location(H.u(ctx), "open_air") and ((H.creature_z(H.u(ctx))) == 8)) or (H.char_at_om_location(H.u(ctx), "open_air") and ((H.creature_z(H.u(ctx))) == 9)))) then
             ccb.presentation.notice(ctx:expand_text(services.translate("As you come out of the darkness and the cold and see the surface, you feel a sudden wrenching sensation.  Pain washes over your entire body as your vision goes red, and the air burns as you take in a ragged breath.  The powers behind your situation are not happy at your attempt to circumvent their rules.")))
             H.eoc_add_effect(H.u(ctx), "warpsickness", -1, nil, 3, nil)
-            do local _t = math.max(1, math.floor((180 * ((H.global_var_num("bonuspulses") > 0) and (H.global_var_num("bonuspulses") * 60) or (1))))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_MAGICLYSM_SI_PRE_TELEPORT_POST_TELEPORT_FOLLOWUP", nil) end end
+            H.schedule_eoc(math.floor((180 * ((H.global_var_num("bonuspulses") > 0) and (H.global_var_num("bonuspulses") * 60) or (1)))), "eoc:EOC_MAGICLYSM_SI_PRE_TELEPORT_POST_TELEPORT_FOLLOWUP")
         end
         return false
     end
@@ -828,7 +828,7 @@ return function(E, H)
 
     EOC["EOC_MAGICLYSM_SI_PRE_TELEPORT_POWER_CHECKING"] = function(ctx)
     if ("translocate_self" == (H.var_str("context", nil, ctx, "spell", ""))) or ("magus_word_of_recall" == (H.var_str("context", nil, ctx, "spell", ""))) then
-        do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_MAGICLYSM_SI_POST_TELEPORT_FOLLOWUP", nil) end end
+        H.schedule_eoc(1, "eoc:EOC_MAGICLYSM_SI_POST_TELEPORT_FOLLOWUP")
         return true
     end
     return false

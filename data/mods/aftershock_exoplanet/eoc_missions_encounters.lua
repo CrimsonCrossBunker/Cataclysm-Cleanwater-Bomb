@@ -24,7 +24,7 @@ return function(E, H)
 
     EOC["EOC_AFS_UPGRADE_ESPERS_ON_LOAD"] = function(ctx)
     if (H.char_has_trait(H.u(ctx), "ESPER") == 1) and (not (H.char_has_any_trait(H.u(ctx), { "ESPER_ADVANCEMENT_OKAY", "ESPER_STARTER_ADVANCEMENT_OKAY" }))) and (H.var_num(H.u(ctx), "afs_esper_heritage_updated") ~= 1) then
-        do local _g = H.safe_id('mutation', "ESPER_STARTER_ADVANCEMENT_OKAY"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+        H.grant_mutation(H.u(ctx), "ESPER_STARTER_ADVANCEMENT_OKAY")
         H.set_var("actor", H.u(ctx), ctx, "afs_esper_heritage_updated", 1)
         return true
     end
@@ -37,16 +37,16 @@ return function(E, H)
 
     EOC["EOC_COMPUTER_GENERIC_SALVAGE_FAIL"] = function(ctx)
     ccb.presentation.notice(ctx:expand_text(services.translate("The computer shuts down for a final time.")))
-    do local _p, _g = (H.creature_snap(H.u(ctx)) or {}).position, H.safe_id('terrain_furniture_transform', "afs_computer_off"); if _p and _g then services.world.transform_radius(_p, 1, _g, nil) end end
+    H.transform_pos_radius(H.creature_pos(H.u(ctx)), 1, "afs_computer_off")
     return true
     end
 
     COND["EOC_CONDITION_CAN_DATA_SALVAGE"] = function(ctx)
-        return (((function() local ig = H.safe_id('item', "software_archiving"); if not ig or not H.u(ctx) then return false end; local dg = ("afs_wrist_computer" ~= nil) and H.safe_id('item', "afs_wrist_computer") or nil; local r = services.inventory.has_software(H.u(ctx), ig, 5, dg); return r.ok and r.value == true end)()) or ((function() local ig = H.safe_id('item', "software_archiving"); if not ig or not H.u(ctx) then return false end; local dg = ("afs_bio_deck_jack" ~= nil) and H.safe_id('item', "afs_bio_deck_jack") or nil; local r = services.inventory.has_software(H.u(ctx), ig, 5, dg); return r.ok and r.value == true end)()) or ((function() local ig = H.safe_id('item', "software_archiving"); if not ig or not H.u(ctx) then return false end; local dg = ("afs_wrist_computer" ~= nil) and H.safe_id('item', "afs_wrist_computer") or nil; local r = services.inventory.has_software(H.u(ctx), ig, 5, dg); return r.ok and r.value == true end)())) == true
+        return ((H.has_software(H.u(ctx), "software_archiving", 5, "afs_wrist_computer")) or (H.has_software(H.u(ctx), "software_archiving", 5, "afs_bio_deck_jack")) or (H.has_software(H.u(ctx), "software_archiving", 5, "afs_wrist_computer"))) == true
     end
 
     EOC["EOC_CONDITION_CAN_DATA_SALVAGE"] = function(ctx)
-    if ((function() local ig = H.safe_id('item', "software_archiving"); if not ig or not H.u(ctx) then return false end; local dg = ("afs_wrist_computer" ~= nil) and H.safe_id('item', "afs_wrist_computer") or nil; local r = services.inventory.has_software(H.u(ctx), ig, 5, dg); return r.ok and r.value == true end)()) or ((function() local ig = H.safe_id('item', "software_archiving"); if not ig or not H.u(ctx) then return false end; local dg = ("afs_bio_deck_jack" ~= nil) and H.safe_id('item', "afs_bio_deck_jack") or nil; local r = services.inventory.has_software(H.u(ctx), ig, 5, dg); return r.ok and r.value == true end)()) or ((function() local ig = H.safe_id('item', "software_archiving"); if not ig or not H.u(ctx) then return false end; local dg = ("afs_wrist_computer" ~= nil) and H.safe_id('item', "afs_wrist_computer") or nil; local r = services.inventory.has_software(H.u(ctx), ig, 5, dg); return r.ok and r.value == true end)()) then
+    if (H.has_software(H.u(ctx), "software_archiving", 5, "afs_wrist_computer")) or (H.has_software(H.u(ctx), "software_archiving", 5, "afs_bio_deck_jack")) or (H.has_software(H.u(ctx), "software_archiving", 5, "afs_wrist_computer")) then
         return true
     end
     return false
@@ -80,7 +80,7 @@ return function(E, H)
 
     EOC["EOC_UICA_VEHICLE_BUY"] = function(ctx)
     H.set_var("actor", H.npc(ctx), ctx, "player_has_bought_car", "yes")
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "afs_shuttlepad_salvors_a1_1"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "afs_shuttlepad_salvors_garage_open_and_remove_lynx", "afs_shuttlepad_salvors_garage_place_lynx" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+    H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "afs_shuttlepad_salvors_garage_open_and_remove_lynx", "afs_shuttlepad_salvors_garage_place_lynx" }, "afs_shuttlepad_salvors_a1_1")
     return true
     end
 

@@ -19,7 +19,7 @@ return function(E, H)
 
     EOC["ECO_TELEPORTER_CANCELLING_ATTUNING_CANCELS_ATTUNE"] = function(ctx)
     if ("ACT_PSI_TELEPORTER_ATTUNING" == (H.var_str("context", nil, ctx, "activity", ""))) and (H.has_effect(H.u(ctx), "effect_teleporter_attuning_to_area")) then
-        do local _eg = H.safe_id('effect', "effect_teleporter_attuning_to_area"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_teleporter_attuning_to_area")
         return true
     end
     return false
@@ -48,14 +48,14 @@ return function(E, H)
 
     EOC["EOC_FERAL_TELEPORTER_TELEPORTION_TOUCH"] = function(ctx)
     if (not (H.u(ctx) ~= nil and H.safe_id('json_flag', "DIMENSIONAL_ANCHOR") ~= nil and services.inventory.has_worn_flag(H.u(ctx), H.safe_id('json_flag', "DIMENSIONAL_ANCHOR")).value == true)) and (not (H.char_has_flag(H.u(ctx), "TELESTOP"))) then
-        do local _a = H.npc(ctx); if _a then local cs = H.creature_snap(_a); H.eoc_cast_spell(_a, "teleport_blink_monster", (cs and cs.kind == 'monster'), { min_level = 5 }) end end
+        H.creature_cast_spell(H.npc(ctx), "teleport_blink_monster", { min_level = 5 })
         return true
     end
     return false
     end
 
     EOC["EOC_MOM_SI_PRE_TELEPORT_LOCATION_CHECKING"] = function(ctx)
-    if ((H.char_at_om_location(H.u(ctx), "open_air") or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "sky_island_subcore", 1) end)())) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 6)) or (((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "sky_island_core", 1) end)()) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 7)) or (H.char_at_om_location(H.u(ctx), "open_air") and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 8)) or (H.char_at_om_location(H.u(ctx), "open_air") and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 9)) then
+    if ((H.char_at_om_location(H.u(ctx), "open_air") or (H.char_near_om_loc(H.u(ctx), "sky_island_subcore", 1))) and ((H.creature_z(H.u(ctx))) == 6)) or ((H.char_near_om_loc(H.u(ctx), "sky_island_core", 1)) and ((H.creature_z(H.u(ctx))) == 7)) or (H.char_at_om_location(H.u(ctx), "open_air") and ((H.creature_z(H.u(ctx))) == 8)) or (H.char_at_om_location(H.u(ctx), "open_air") and ((H.creature_z(H.u(ctx))) == 9)) then
         H.eoc_loc_var(H.u(ctx), ctx, "actor", "mom_si_on_sky_island_location", nil, nil, nil, nil, nil, false, true, {  }, {  })
         H.set_var("actor", H.u(ctx), ctx, "started_teleport_on_island", 1)
     else
@@ -68,7 +68,7 @@ return function(E, H)
     EOC["EOC_MOM_SI_PRE_TELEPORT_POST_TELEPORT_FOLLOWUP"] = function(ctx)
     H.teleport_to_var(ctx, "global", nil, "OM_HQ_origin", { force = true })
     ccb.presentation.notice(ctx:expand_text(services.translate("With an internal twist, you're suddenly back on the island.")))
-    do local _eg = H.safe_id('effect', "warpsickness"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+    H.remove_effect(H.u(ctx), "warpsickness")
     return true
     end
 
@@ -90,11 +90,11 @@ return function(E, H)
     end
 
     COND["EOC_POWERS_IN_NETHER_CHECK_TELEPORTATION_2"] = function(ctx)
-        return ((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_TELEPORTATION"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) == true
+        return (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_TELEPORTATION")) == true
     end
 
     eoc_powers_in_nether_check_teleportation_2 = function(ctx)
-    if (function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_TELEPORTATION"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)() then
+    if H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_TELEPORTATION") then
         H.run_eoc("EOC_POWERS_IN_NETHER_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
         H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
         return true
@@ -190,9 +190,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 6)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "teleport_ephemeral_walk"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "teleport_ephemeral_walk", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_ephemeral_walk") * 10) + 30) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_ephemeral_walk") * 30) + 300) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPORT_EPHEMERAL_WALK_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_ephemeral_walk") * 10) + 30) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_ephemeral_walk") * 30) + 300) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPORT_EPHEMERAL_WALK_DRAIN")
         return true
     else
         return false
@@ -218,7 +218,7 @@ return function(E, H)
     EOC["EOC_TELEPORT_ITEM_APPORT_ITEM_QUALIFIES"] = function(ctx)
     services.messages.add(ctx:expand_text(services.translate("Select apport location.")), "neutral")
     if H.truthy((H.var_exists("context", nil, ctx, "teleporter_item_apport_location") and 1 or 0)) then
-        if ((function() local p = H.get_tripoint_var("context", nil, ctx, "teleporter_item_apport_location"); local fg = H.safe_id('json_flag', "WALL"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, "WALL") end)()) or ((function() local p = H.get_tripoint_var("context", nil, ctx, "teleporter_item_apport_location"); local fg = H.safe_id('json_flag', "DOOR"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, "DOOR") end)()) then
+        if (H.pos_terrain_has_flag(H.get_tripoint_var("context", nil, ctx, "teleporter_item_apport_location"), "WALL")) or (H.pos_terrain_has_flag(H.get_tripoint_var("context", nil, ctx, "teleporter_item_apport_location"), "DOOR")) then
             services.messages.add(ctx:expand_text(services.translate("You cannot apport an item inside a solid object.")), "bad")
         else
             if H.npc(ctx) then H.teleport_to_var(ctx, "context", nil, "teleporter_item_apport_location", nil, H.npc(ctx)) end
@@ -239,9 +239,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 6)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "teleport_loci_establishment"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "teleport_loci_establishment", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_loci_establishment") * 2) + 20) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_loci_establishment") * 4) + 200) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPORT_LOCI_ESTABLISHMENT_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_loci_establishment") * 2) + 20) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_loci_establishment") * 4) + 200) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPORT_LOCI_ESTABLISHMENT_DRAIN")
         return true
     else
         return false
@@ -249,11 +249,11 @@ return function(E, H)
     end
 
     COND["EOC_TELEPORT_MATRIX_BOOST"] = function(ctx)
-        return ((H.char_has_trait(H.u(ctx), "TELEPORTER") == 1) and ((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_TELEPORTATION"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)())) == true
+        return ((H.char_has_trait(H.u(ctx), "TELEPORTER") == 1) and (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_TELEPORTATION"))) == true
     end
 
     EOC["EOC_TELEPORT_MATRIX_BOOST"] = function(ctx)
-    if (H.char_has_trait(H.u(ctx), "TELEPORTER") == 1) and ((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_TELEPORTATION"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) then
+    if (H.char_has_trait(H.u(ctx), "TELEPORTER") == 1) and (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_TELEPORTATION")) then
         H.set_spell_adj(H.u(ctx), "caster_level", "TELEPORTER", "", "", 6, "=")
         return true
     end
@@ -269,9 +269,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 5)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "teleport_reactive_displacement"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "teleport_reactive_displacement", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_reactive_displacement") * 2) + 20) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_reactive_displacement") * 4) + 200) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPORT_REACTIVE_DISPLACEMENT_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_reactive_displacement") * 2) + 20) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_reactive_displacement") * 4) + 200) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPORT_REACTIVE_DISPLACEMENT_DRAIN")
         return true
     else
         return false
@@ -285,7 +285,7 @@ return function(E, H)
     eoc_teleport_remove_ephemeral_walk = function(ctx)
     if H.has_effect(H.u(ctx), "effect_teleport_ephemeral_walk") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_teleport_ephemeral_walk"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_teleport_ephemeral_walk")
         return true
     end
     return false
@@ -299,7 +299,7 @@ return function(E, H)
     eoc_teleport_remove_loci_establishment = function(ctx)
     if H.has_effect(H.u(ctx), "effect_teleport_loci_establishment") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_teleport_loci_establishment"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_teleport_loci_establishment")
         return true
     end
     return false
@@ -313,7 +313,7 @@ return function(E, H)
     eoc_teleport_remove_reactive_displacement = function(ctx)
     if H.has_effect(H.u(ctx), "effect_teleport_reactive_displacement") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_teleport_reactive_displacement"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_teleport_reactive_displacement")
         return true
     end
     return false
@@ -327,7 +327,7 @@ return function(E, H)
     eoc_teleport_remove_stride = function(ctx)
     if H.has_effect(H.u(ctx), "effect_teleport_stride") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_teleport_stride"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_teleport_stride")
         return true
     end
     return false
@@ -341,7 +341,7 @@ return function(E, H)
     eoc_teleport_remove_warped_strikes = function(ctx)
     if H.has_effect(H.u(ctx), "effect_teleport_warped_strikes") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_teleport_warped_strikes"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_teleport_warped_strikes")
         return true
     end
     return false
@@ -356,7 +356,7 @@ return function(E, H)
     if H.has_effect(H.u(ctx), "effect_teleport_warper_combat") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_teleport_warper_combat"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_teleport_warper_combat")
         return true
     end
     return false
@@ -414,9 +414,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 3)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "teleport_stride"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "teleport_stride", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_stride") * 3) + 30) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_stride") * 4) + 300) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPORT_STRIDE_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_stride") * 3) + 30) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_stride") * 4) + 300) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPORT_STRIDE_DRAIN")
         return true
     else
         return false
@@ -444,9 +444,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "teleport_warped_strikes", false))
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "teleport_warped_strikes"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "teleport_warped_strikes", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_warped_strikes") * 10) + 30) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_warped_strikes") * 30) + 300) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPORT_WARPED_STRIKES_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_warped_strikes") * 10) + 30) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_warped_strikes") * 30) + 300) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPORT_WARPED_STRIKES_DRAIN")
         return true
     end
     return false
@@ -461,9 +461,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 9)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "teleport_warper_combat"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "teleport_warper_combat", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_warper_combat") * 3.5) + 23) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_warper_combat") * 8.5) + 97) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPORT_WARPER_COMBAT_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_warper_combat") * 3.5) + 23) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_warper_combat") * 8.5) + 97) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPORT_WARPER_COMBAT_DRAIN")
         return true
     else
         return false
@@ -471,11 +471,11 @@ return function(E, H)
     end
 
     COND["EOC_MOM_SI_POST_TELEPORT_FOLLOWUP"] = function(ctx)
-        return ((H.var_num(H.u(ctx), "started_teleport_on_island") == 0) and (((H.char_at_om_location(H.u(ctx), "open_air") or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "sky_island_subcore", 1) end)())) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 6)) or (((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "sky_island_core", 1) end)()) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 7)) or (H.char_at_om_location(H.u(ctx), "open_air") and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 8)) or (H.char_at_om_location(H.u(ctx), "open_air") and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 9)))) == true
+        return ((H.var_num(H.u(ctx), "started_teleport_on_island") == 0) and (((H.char_at_om_location(H.u(ctx), "open_air") or (H.char_near_om_loc(H.u(ctx), "sky_island_subcore", 1))) and ((H.creature_z(H.u(ctx))) == 6)) or ((H.char_near_om_loc(H.u(ctx), "sky_island_core", 1)) and ((H.creature_z(H.u(ctx))) == 7)) or (H.char_at_om_location(H.u(ctx), "open_air") and ((H.creature_z(H.u(ctx))) == 8)) or (H.char_at_om_location(H.u(ctx), "open_air") and ((H.creature_z(H.u(ctx))) == 9)))) == true
     end
 
     EOC["EOC_MOM_SI_POST_TELEPORT_FOLLOWUP"] = function(ctx)
-    if (H.var_num(H.u(ctx), "started_teleport_on_island") == 0) and (((H.char_at_om_location(H.u(ctx), "open_air") or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "sky_island_subcore", 1) end)())) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 6)) or (((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "sky_island_core", 1) end)()) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 7)) or (H.char_at_om_location(H.u(ctx), "open_air") and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 8)) or (H.char_at_om_location(H.u(ctx), "open_air") and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 9))) then
+    if (H.var_num(H.u(ctx), "started_teleport_on_island") == 0) and (((H.char_at_om_location(H.u(ctx), "open_air") or (H.char_near_om_loc(H.u(ctx), "sky_island_subcore", 1))) and ((H.creature_z(H.u(ctx))) == 6)) or ((H.char_near_om_loc(H.u(ctx), "sky_island_core", 1)) and ((H.creature_z(H.u(ctx))) == 7)) or (H.char_at_om_location(H.u(ctx), "open_air") and ((H.creature_z(H.u(ctx))) == 8)) or (H.char_at_om_location(H.u(ctx), "open_air") and ((H.creature_z(H.u(ctx))) == 9))) then
         if H.char_has_trait(H.u(ctx), "awayfromhome") == 1 then
             H.teleport_to_var(ctx, "actor", H.u(ctx), "mom_si_on_ground_location", { force = true })
             ccb.presentation.notice(ctx:expand_text(services.translate("You briefly see the familiar sights of the floating island before you feel a wrenching sensation and you're suddenly back on the surface.  Whatever powers have put you in this situation must not be happy with you trying to circumvent the rules.")))
@@ -483,10 +483,10 @@ return function(E, H)
         end
         return true
     else
-        if (H.var_num(H.u(ctx), "started_teleport_on_island") == 1) and (not (((H.char_at_om_location(H.u(ctx), "open_air") or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "sky_island_subcore", 1) end)())) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 6)) or (((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "sky_island_core", 1) end)()) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 7)) or (H.char_at_om_location(H.u(ctx), "open_air") and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 8)) or (H.char_at_om_location(H.u(ctx), "open_air") and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 9)))) then
+        if (H.var_num(H.u(ctx), "started_teleport_on_island") == 1) and (not (((H.char_at_om_location(H.u(ctx), "open_air") or (H.char_near_om_loc(H.u(ctx), "sky_island_subcore", 1))) and ((H.creature_z(H.u(ctx))) == 6)) or ((H.char_near_om_loc(H.u(ctx), "sky_island_core", 1)) and ((H.creature_z(H.u(ctx))) == 7)) or (H.char_at_om_location(H.u(ctx), "open_air") and ((H.creature_z(H.u(ctx))) == 8)) or (H.char_at_om_location(H.u(ctx), "open_air") and ((H.creature_z(H.u(ctx))) == 9)))) then
             ccb.presentation.notice(ctx:expand_text(services.translate("As you come out of the darkness and the cold and see the surface, you feel a sudden wrenching sensation.  Pain washes over your entire body as your vision goes red, and the air burns as you take in a ragged breath.  The powers behind your situation are not happy at your attempt to circumvent their rules.")))
             H.eoc_add_effect(H.u(ctx), "warpsickness", -1, nil, 3, nil)
-            do local _t = math.max(1, math.floor((180 * ((H.global_var_num("bonuspulses") > 0) and (H.global_var_num("bonuspulses") * 60) or (1))))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_MOM_SI_PRE_TELEPORT_POST_TELEPORT_FOLLOWUP", nil) end end
+            H.schedule_eoc(math.floor((180 * ((H.global_var_num("bonuspulses") > 0) and (H.global_var_num("bonuspulses") * 60) or (1)))), "eoc:EOC_MOM_SI_PRE_TELEPORT_POST_TELEPORT_FOLLOWUP")
         end
         return false
     end
@@ -523,7 +523,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("You feel a strange coolness as matter around you feels somehow less solid.")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_teleport_ephemeral_walk", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_ephemeral_walk") * 10) + 30) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_ephemeral_walk") * 30) + 300) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPORT_EPHEMERAL_WALK_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_ephemeral_walk") * 10) + 30) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_ephemeral_walk") * 30) + 300) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPORT_EPHEMERAL_WALK_DRAIN")
         return true
     else
         eoc_teleport_remove_ephemeral_walk(H.sub_ctx(ctx))
@@ -541,7 +541,7 @@ return function(E, H)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_loc_var(H.u(ctx), ctx, "actor", "teleporter_loci_establishment_loc", nil, nil, nil, { min_radius = 0, max_radius = 0 }, nil, false, true, {  }, {  })
         H.eoc_add_effect(H.u(ctx), "effect_teleport_loci_establishment", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_loci_establishment") * 1) + 20) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_loci_establishment") * 4) + 200) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPORT_LOCI_ESTABLISHMENT_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_loci_establishment") * 1) + 20) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_loci_establishment") * 4) + 200) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPORT_LOCI_ESTABLISHMENT_DRAIN")
         return true
     else
         eoc_teleport_remove_loci_establishment(H.sub_ctx(ctx))
@@ -558,7 +558,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("You are prepared to displace your attackers.")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_teleport_reactive_displacement", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_reactive_displacement") * 1) + 20) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_reactive_displacement") * 4) + 200) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPORT_REACTIVE_DISPLACEMENT_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_reactive_displacement") * 1) + 20) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_reactive_displacement") * 4) + 200) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPORT_REACTIVE_DISPLACEMENT_DRAIN")
         return true
     else
         eoc_teleport_remove_reactive_displacement(H.sub_ctx(ctx))
@@ -666,7 +666,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("Your steps are taking you further than your eyes tell you they should.")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_teleport_stride", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_stride") * 3) + 30) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_stride") * 4) + 300) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPORT_STRIDE_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_stride") * 3) + 30) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_stride") * 4) + 300) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPORT_STRIDE_DRAIN")
         return true
     else
         eoc_teleport_remove_stride(H.sub_ctx(ctx))
@@ -683,7 +683,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("You are ready to momentarily warp space to coincide with your attacks.")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_teleport_warped_strikes", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_warped_strikes") * 10) + 30) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_warped_strikes") * 30) + 300) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPORT_WARPED_STRIKES_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_warped_strikes") * 10) + 30) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_warped_strikes") * 30) + 300) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPORT_WARPED_STRIKES_DRAIN")
         return true
     else
         eoc_teleport_remove_warped_strikes(H.sub_ctx(ctx))
@@ -701,7 +701,7 @@ return function(E, H)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_teleport_warper_combat", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_warper_combat") * 3.5) + 23) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_warper_combat") * 8.5) + 97) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPORT_WARPER_COMBAT_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_warper_combat") * 3.5) + 23) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_warper_combat") * 8.5) + 97) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPORT_WARPER_COMBAT_DRAIN")
         return true
     else
         eoc_teleport_remove_warper_combat(H.sub_ctx(ctx))
@@ -715,7 +715,7 @@ return function(E, H)
 
     EOC["EOC_MOM_SI_PRE_TELEPORT_POWER_CHECKING"] = function(ctx)
     if ("teleport_farstep" == (H.var_str("context", nil, ctx, "spell", ""))) or ("teleport_loci_technique" == (H.var_str("context", nil, ctx, "spell", ""))) or ("teleport_gateway" == (H.var_str("context", nil, ctx, "spell", ""))) or ("teleport_dilated_gateway" == (H.var_str("context", nil, ctx, "spell", ""))) then
-        do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_MOM_SI_POST_TELEPORT_FOLLOWUP", nil) end end
+        H.schedule_eoc(1, "eoc:EOC_MOM_SI_POST_TELEPORT_FOLLOWUP")
         return true
     end
     return false

@@ -175,7 +175,7 @@ return function(E, H)
 
     EOC["EOC_map_item_test2"] = function(ctx)
     H.eoc_loc_var(H.u(ctx), ctx, "context", "loc", nil, nil, nil, nil, { dy = 1 }, false, true, {  }, {  })
-    do local _p = H.get_tripoint_var("context", nil, ctx, "loc"); local _g = H.safe_id('item', "bottle_plastic"); if _p and _g then services.world.spawn_item(_p, _g, 1) end end
+    H.spawn_world_item(H.get_tripoint_var("context", nil, ctx, "loc"), "bottle_plastic", 1)
     return true
     end
 
@@ -213,9 +213,9 @@ return function(E, H)
         if H.npc(ctx) ~= nil and H.u(ctx) ~= nil and services.items.has_ammo(H.npc(ctx), H.u(ctx)).value == true then
             local _u9 = H.u(ctx)
             if _u9 then services.characters.adjust(_u9, { moves = -math.floor((ctx:get_number("turn_cost") or 0) * 100) }) end
-            do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then services.sound.emit(_p, math.floor((ctx:get_number("volume") or 0)), "combat", H.var_str("context", nil, ctx, "success_message", ""), false) end end
+            H.emit_sound_at(H.creature_pos(H.u(ctx)), math.floor((ctx:get_number("volume") or 0)), "combat", H.var_str("context", nil, ctx, "success_message", ""), false)
             services.messages.add(H.var_str("context", nil, ctx, "success_message", ""), "neutral")
-            do local _g = H.safe_id('item', H.var_str("context", nil, ctx, "transform_target", "")); if H.npc(ctx) and _g then services.items.transform(H.npc(ctx), _g, { active = true }) end end
+            H.transform_item(H.npc(ctx), H.var_str("context", nil, ctx, "transform_target", ""), { active = true })
         else
             services.messages.add(H.var_str("context", nil, ctx, "failure_message", ""), "neutral")
         end
@@ -302,8 +302,8 @@ return function(E, H)
     EOC["EOC_item_transporter_test"] = function(ctx)
     do
         local _choices, _targets = {}, {}
-        do local _en = (E.cond["EOC_item_transporter_test_1"] == nil or E.cond["EOC_item_transporter_test_1"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Set coordinates")), description = ctx:expand_text(services.translate("Target current coordinates.")), enabled = _en, hotkey = "a" }); _targets[tostring(1)] = "EOC_item_transporter_test_1" end end
-        do local _en = (E.cond["EOC_item_transporter_test_2"] == nil or E.cond["EOC_item_transporter_test_2"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Execute transport")), description = ctx:expand_text(services.translate("Transport items to target coordinates")), enabled = _en, hotkey = "b" }); _targets[tostring(2)] = "EOC_item_transporter_test_2" end end
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_item_transporter_test_1", label = ctx:expand_text(services.translate("Set coordinates")), description = ctx:expand_text(services.translate("Target current coordinates.")), hotkey = "a", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_item_transporter_test_2", label = ctx:expand_text(services.translate("Execute transport")), description = ctx:expand_text(services.translate("Transport items to target coordinates")), hotkey = "b", show_disabled = true })
         if #_choices > 0 then
             local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = false })
             if _res and _res.accepted and _res.id and _targets[_res.id] then

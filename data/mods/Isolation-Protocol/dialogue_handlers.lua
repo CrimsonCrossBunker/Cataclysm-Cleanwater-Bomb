@@ -22,7 +22,7 @@ ccb.runtime.handler("dlg_act_iso_balthazar", function(ctx)
 end)
 
 ccb.runtime.handler("dlg_act_iso_balthazar_timer_talk_balthazar_finish_integration", function(ctx)
-    do local _t = math.max(1, 602); if services.characters then ccb.tasks.after(_t, "eoc:EOC_talk_balthazar_finish_integration", nil) end end
+    H.schedule_eoc(602, "eoc:EOC_talk_balthazar_finish_integration")
 end)
 
 ccb.runtime.handler("dlg_act_iso_balthazar_combat_assistance_start_bcontrol", function(ctx)

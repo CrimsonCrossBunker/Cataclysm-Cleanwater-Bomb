@@ -22,7 +22,7 @@ return function(E, H)
     end
 
     EOC["EOC_CLASSLESS_CLEAN_CLOTHING_AND_SELF_ITEMS"] = function(ctx)
-    do local _g = H.safe_id('json_flag', "FILTHY"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, false) end end
+    H.set_item_flag(H.npc(ctx), "FILTHY", false)
     return true
     end
 
@@ -71,12 +71,12 @@ return function(E, H)
     end
 
     EOC["EOC_CONJURE_UPS_REMOVER"] = function(ctx)
-    do local g = H.safe_id('item', "technomancer_summoned_ups"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-    do local g = H.safe_id('item', "technomancer_summoned_ups_2"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-    do local g = H.safe_id('item', "technomancer_summoned_ups_3"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-    do local g = H.safe_id('item', "technomancer_summoned_ups_4"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-    do local g = H.safe_id('item', "technomancer_summoned_ups_5"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-    do local g = H.safe_id('item', "technomancer_summoned_ups_6"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
+    H.remove_item(H.u(ctx), "technomancer_summoned_ups")
+    H.remove_item(H.u(ctx), "technomancer_summoned_ups_2")
+    H.remove_item(H.u(ctx), "technomancer_summoned_ups_3")
+    H.remove_item(H.u(ctx), "technomancer_summoned_ups_4")
+    H.remove_item(H.u(ctx), "technomancer_summoned_ups_5")
+    H.remove_item(H.u(ctx), "technomancer_summoned_ups_6")
     return true
     end
 
@@ -86,71 +86,71 @@ return function(E, H)
 
     EOC["EOC_DISJUNCTION_REMOVE_ITEMS"] = function(ctx)
     if "effect_disjunction" == (H.var_str("context", nil, ctx, "effect", "")) then
-        do local g = H.safe_id('item', "decaying_boneclub"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "tentacle_whip"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "fleshpouch"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "aura_caustic"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "item_biomancer_scalpel_fingers"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
+        H.remove_item(H.u(ctx), "decaying_boneclub")
+        H.remove_item(H.u(ctx), "tentacle_whip")
+        H.remove_item(H.u(ctx), "fleshpouch")
+        H.remove_item(H.u(ctx), "aura_caustic")
+        H.remove_item(H.u(ctx), "item_biomancer_scalpel_fingers")
         H.lose_trait(H.u(ctx), "BIO_LASHING_TENTACLES")
         H.lose_trait(H.u(ctx), "BIOMANCER_EAT_TONS_OF_FOOD_01")
         H.lose_trait(H.u(ctx), "BIOMANCER_EAT_TONS_OF_FOOD_02")
         H.lose_trait(H.u(ctx), "BIOMANCER_EAT_TONS_OF_FOOD_03")
         H.lose_trait(H.u(ctx), "BIOMANCER_EAT_TONS_OF_FOOD_04")
         H.lose_trait(H.u(ctx), "BIOMANCER_EAT_TONS_OF_FOOD_05")
-        do local g = H.safe_id('item', "druid_recurve"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "druid_naturearrows1"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "druid_quiver"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "druid_quiver_plus"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "aura_feral"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "aura_feral_plus"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "druid_bandages"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "arrow_druid"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "aura_bearmantle"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "druid_bramble_spear_item"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "aura_druid_breathing_water"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "aura_druid_waterwalk"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "stonefist"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "aura_stoneskin"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "eshaper_hammer"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "eshaper_pickaxe"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "eshaper_ax"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "eshaper_knife"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "eshaper_shovel"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "finger_firelighter"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "ice_gliders"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "item_kelvinist_frozen_heart"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "shield_ice"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "armor_frost"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "flamesword"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "jar_3l_force"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "impactsling"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "stormhammer"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "stormglove"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "electric_lighter"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "flask_ethereal_rebreather"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "item_armor_magus_mage_conjured_armor"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "magic_lamp"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "technomancer_summoned_radio"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "technomancer_welder"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "technomancer_far_sight_lens"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "druid_thorn_skin_item"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "bonespear"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "longsword_holy"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "technomancer_summoned_ups"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "alchemist_bomb"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "alchemist_mine"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "artificer_toolkit"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "demon_possession_aura"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "aura_auroral_guard"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "holy_shield"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "longsword_judgement"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "flarewhip"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "force_magical_armor"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "subzero_talons"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "aura_cold_energy"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "pocket_sun"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "thought_shield_item"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "thought_shield_plus_item"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
+        H.remove_item(H.u(ctx), "druid_recurve")
+        H.remove_item(H.u(ctx), "druid_naturearrows1")
+        H.remove_item(H.u(ctx), "druid_quiver")
+        H.remove_item(H.u(ctx), "druid_quiver_plus")
+        H.remove_item(H.u(ctx), "aura_feral")
+        H.remove_item(H.u(ctx), "aura_feral_plus")
+        H.remove_item(H.u(ctx), "druid_bandages")
+        H.remove_item(H.u(ctx), "arrow_druid")
+        H.remove_item(H.u(ctx), "aura_bearmantle")
+        H.remove_item(H.u(ctx), "druid_bramble_spear_item")
+        H.remove_item(H.u(ctx), "aura_druid_breathing_water")
+        H.remove_item(H.u(ctx), "aura_druid_waterwalk")
+        H.remove_item(H.u(ctx), "stonefist")
+        H.remove_item(H.u(ctx), "aura_stoneskin")
+        H.remove_item(H.u(ctx), "eshaper_hammer")
+        H.remove_item(H.u(ctx), "eshaper_pickaxe")
+        H.remove_item(H.u(ctx), "eshaper_ax")
+        H.remove_item(H.u(ctx), "eshaper_knife")
+        H.remove_item(H.u(ctx), "eshaper_shovel")
+        H.remove_item(H.u(ctx), "finger_firelighter")
+        H.remove_item(H.u(ctx), "ice_gliders")
+        H.remove_item(H.u(ctx), "item_kelvinist_frozen_heart")
+        H.remove_item(H.u(ctx), "shield_ice")
+        H.remove_item(H.u(ctx), "armor_frost")
+        H.remove_item(H.u(ctx), "flamesword")
+        H.remove_item(H.u(ctx), "jar_3l_force")
+        H.remove_item(H.u(ctx), "impactsling")
+        H.remove_item(H.u(ctx), "stormhammer")
+        H.remove_item(H.u(ctx), "stormglove")
+        H.remove_item(H.u(ctx), "electric_lighter")
+        H.remove_item(H.u(ctx), "flask_ethereal_rebreather")
+        H.remove_item(H.u(ctx), "item_armor_magus_mage_conjured_armor")
+        H.remove_item(H.u(ctx), "magic_lamp")
+        H.remove_item(H.u(ctx), "technomancer_summoned_radio")
+        H.remove_item(H.u(ctx), "technomancer_welder")
+        H.remove_item(H.u(ctx), "technomancer_far_sight_lens")
+        H.remove_item(H.u(ctx), "druid_thorn_skin_item")
+        H.remove_item(H.u(ctx), "bonespear")
+        H.remove_item(H.u(ctx), "longsword_holy")
+        H.remove_item(H.u(ctx), "technomancer_summoned_ups")
+        H.remove_item(H.u(ctx), "alchemist_bomb")
+        H.remove_item(H.u(ctx), "alchemist_mine")
+        H.remove_item(H.u(ctx), "artificer_toolkit")
+        H.remove_item(H.u(ctx), "demon_possession_aura")
+        H.remove_item(H.u(ctx), "aura_auroral_guard")
+        H.remove_item(H.u(ctx), "holy_shield")
+        H.remove_item(H.u(ctx), "longsword_judgement")
+        H.remove_item(H.u(ctx), "flarewhip")
+        H.remove_item(H.u(ctx), "force_magical_armor")
+        H.remove_item(H.u(ctx), "subzero_talons")
+        H.remove_item(H.u(ctx), "aura_cold_energy")
+        H.remove_item(H.u(ctx), "pocket_sun")
+        H.remove_item(H.u(ctx), "thought_shield_item")
+        H.remove_item(H.u(ctx), "thought_shield_plus_item")
         return true
     end
     return false
@@ -162,54 +162,54 @@ return function(E, H)
 
     EOC["EOC_DISPEL_MAGIC_REMOVE_ITEMS"] = function(ctx)
     if "effect_dispel_magic" == (H.var_str("context", nil, ctx, "effect", "")) then
-        do local g = H.safe_id('item', "decaying_boneclub"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "tentacle_whip"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "fleshpouch"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "aura_caustic"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "item_biomancer_scalpel_fingers"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
+        H.remove_item(H.u(ctx), "decaying_boneclub")
+        H.remove_item(H.u(ctx), "tentacle_whip")
+        H.remove_item(H.u(ctx), "fleshpouch")
+        H.remove_item(H.u(ctx), "aura_caustic")
+        H.remove_item(H.u(ctx), "item_biomancer_scalpel_fingers")
         H.lose_trait(H.u(ctx), "BIO_LASHING_TENTACLES")
         H.lose_trait(H.u(ctx), "BIOMANCER_EAT_TONS_OF_FOOD_01")
         H.lose_trait(H.u(ctx), "BIOMANCER_EAT_TONS_OF_FOOD_02")
         H.lose_trait(H.u(ctx), "BIOMANCER_EAT_TONS_OF_FOOD_03")
         H.lose_trait(H.u(ctx), "BIOMANCER_EAT_TONS_OF_FOOD_04")
         H.lose_trait(H.u(ctx), "BIOMANCER_EAT_TONS_OF_FOOD_05")
-        do local g = H.safe_id('item', "druid_recurve"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "druid_naturearrows1"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "druid_quiver"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "druid_quiver_plus"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "aura_feral"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "aura_feral_plus"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "druid_bandages"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "arrow_druid"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "aura_bearmantle"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "druid_bramble_spear_item"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "aura_druid_breathing_water"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "aura_druid_waterwalk"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "stonefist"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "aura_stoneskin"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "eshaper_hammer"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "eshaper_pickaxe"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "eshaper_ax"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "eshaper_knife"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "eshaper_shovel"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "finger_firelighter"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "ice_gliders"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "shield_ice"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "armor_frost"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "flamesword"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "jar_3l_force"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "impactsling"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "stormhammer"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "stormglove"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "electric_lighter"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "flask_ethereal_rebreather"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "item_armor_magus_mage_conjured_armor"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "item_armor_magus_mage_conjured_armor"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "magic_lamp"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "technomancer_summoned_radio"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "technomancer_welder"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "technomancer_far_sight_lens"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "thought_shield_item"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
+        H.remove_item(H.u(ctx), "druid_recurve")
+        H.remove_item(H.u(ctx), "druid_naturearrows1")
+        H.remove_item(H.u(ctx), "druid_quiver")
+        H.remove_item(H.u(ctx), "druid_quiver_plus")
+        H.remove_item(H.u(ctx), "aura_feral")
+        H.remove_item(H.u(ctx), "aura_feral_plus")
+        H.remove_item(H.u(ctx), "druid_bandages")
+        H.remove_item(H.u(ctx), "arrow_druid")
+        H.remove_item(H.u(ctx), "aura_bearmantle")
+        H.remove_item(H.u(ctx), "druid_bramble_spear_item")
+        H.remove_item(H.u(ctx), "aura_druid_breathing_water")
+        H.remove_item(H.u(ctx), "aura_druid_waterwalk")
+        H.remove_item(H.u(ctx), "stonefist")
+        H.remove_item(H.u(ctx), "aura_stoneskin")
+        H.remove_item(H.u(ctx), "eshaper_hammer")
+        H.remove_item(H.u(ctx), "eshaper_pickaxe")
+        H.remove_item(H.u(ctx), "eshaper_ax")
+        H.remove_item(H.u(ctx), "eshaper_knife")
+        H.remove_item(H.u(ctx), "eshaper_shovel")
+        H.remove_item(H.u(ctx), "finger_firelighter")
+        H.remove_item(H.u(ctx), "ice_gliders")
+        H.remove_item(H.u(ctx), "shield_ice")
+        H.remove_item(H.u(ctx), "armor_frost")
+        H.remove_item(H.u(ctx), "flamesword")
+        H.remove_item(H.u(ctx), "jar_3l_force")
+        H.remove_item(H.u(ctx), "impactsling")
+        H.remove_item(H.u(ctx), "stormhammer")
+        H.remove_item(H.u(ctx), "stormglove")
+        H.remove_item(H.u(ctx), "electric_lighter")
+        H.remove_item(H.u(ctx), "flask_ethereal_rebreather")
+        H.remove_item(H.u(ctx), "item_armor_magus_mage_conjured_armor")
+        H.remove_item(H.u(ctx), "item_armor_magus_mage_conjured_armor")
+        H.remove_item(H.u(ctx), "magic_lamp")
+        H.remove_item(H.u(ctx), "technomancer_summoned_radio")
+        H.remove_item(H.u(ctx), "technomancer_welder")
+        H.remove_item(H.u(ctx), "technomancer_far_sight_lens")
+        H.remove_item(H.u(ctx), "thought_shield_item")
         return true
     end
     return false
@@ -227,42 +227,42 @@ return function(E, H)
         if _a11 then services.characters.adjust(_a11, { pain = math.floor((0) - (H.char_pain(_a11))) }) end
         H.set_char_val_extra(H.u(ctx), "thirst", 0, "=")
         H.set_char_val_extra(H.u(ctx), "rad", 0, "=")
-        do local _a, _v = H.u(ctx), "bad_food"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "blood"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "calcium"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "instability"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "iron"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_alpha"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_batrachian"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_beast"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_bird"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_cattle"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_cephalopod"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_chelator"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_chimera"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_elfa"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_feline"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_fish"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_gastropod"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_human"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_insect"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_lizard"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_lupine"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_medical"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_mouse"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_plant"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_rabbit"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_raptor"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_rat"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_slime"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_spider"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_troglobite"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen_ursine"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagenic_slurry"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutant_toxin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "redcells"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "vitC"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "bad_food", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "blood", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "calcium", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "instability", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "iron", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_alpha", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_batrachian", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_beast", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_bird", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_cattle", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_cephalopod", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_chelator", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_chimera", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_elfa", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_feline", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_fish", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_gastropod", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_human", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_insect", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_lizard", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_lupine", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_medical", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_mouse", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_plant", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_rabbit", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_raptor", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_rat", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_slime", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_spider", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_troglobite", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagen_ursine", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutagenic_slurry", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "mutant_toxin", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "redcells", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "vitC", 0, "=")
         return true
     end
     return false
@@ -274,7 +274,7 @@ return function(E, H)
 
     EOC["EOC_FORGE_LOCKDOWN"] = function(ctx)
     if not (H.char_has_trait(H.u(ctx), "VAULT_DEFENDER") == 1) then
-        do local _g = H.safe_id('mutation', "MARK_FOR_DEATH_VALZAIN"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+        H.grant_mutation(H.u(ctx), "MARK_FOR_DEATH_VALZAIN")
         return true
     end
     return false
@@ -297,7 +297,7 @@ return function(E, H)
     end
 
     EOC["EOC_IRON_ALLERGY_WEARING_IRON_RESULT_FALSE"] = function(ctx)
-    do local _eg = H.safe_id('effect', "effect_iron_allergy_wearing_iron"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+    H.remove_effect(H.u(ctx), "effect_iron_allergy_wearing_iron")
     return true
     end
 
@@ -307,7 +307,7 @@ return function(E, H)
     end
 
     EOC["EOC_IRON_ALLERGY_WEARING_STEEL_RESULT_FALSE"] = function(ctx)
-    do local _eg = H.safe_id('effect', "effect_iron_allergy_wearing_steel"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+    H.remove_effect(H.u(ctx), "effect_iron_allergy_wearing_steel")
     return true
     end
 
@@ -324,7 +324,7 @@ return function(E, H)
 
     eoc_loves_shiny_objects_followup = function(ctx)
     H.set_var("actor", H.u(ctx), ctx, "shiny_count", 0)
-    do local _g = H.safe_id('morale', "morale_need_shiny_objects"); if H.u(ctx) and _g then services.morale.remove(H.u(ctx), _g) end end
+    H.remove_morale(H.u(ctx), "morale_need_shiny_objects")
     H.eoc_run_inv_eocs(H.u(ctx), ctx, "all", nil, { { worn_only = true }, { worn_only = true } }, { "EOC_LOVES_SHINY_OBJECTS_FOLLOWUP_TRUE" }, {  })
     services.messages.add(ctx:expand_text(services.translate("You have <u_val:shiny_count> shiny objects.")), "debug")
     if H.var_num(H.u(ctx), "shiny_count") < 6 then
@@ -335,14 +335,14 @@ return function(E, H)
     EOC["EOC_LOVES_SHINY_OBJECTS_FOLLOWUP"] = eoc_loves_shiny_objects_followup
 
     EOC["EOC_MAGICLYSM_WEARING_RING_OF_SUSTENANCE_FOLLOW_UP_FALSE"] = function(ctx)
-    do local _eg = H.safe_id('effect', "effect_mring_sustenance"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+    H.remove_effect(H.u(ctx), "effect_mring_sustenance")
     return true
     end
 
     EOC["EOC_MAGUS_DIAMOND_IMBUEMENT_ITEM"] = function(ctx)
-    do local _g = H.safe_id('json_flag', "DIAMOND"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, true) end end
-    do local _g = H.safe_id('json_flag', "DURABLE_MELEE"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, true) end end
-    do local _g = H.safe_id('json_flag', "NO_REPAIR"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, true) end end
+    H.set_item_flag(H.npc(ctx), "DIAMOND", true)
+    H.set_item_flag(H.npc(ctx), "DURABLE_MELEE", true)
+    H.set_item_flag(H.npc(ctx), "NO_REPAIR", true)
     return true
     end
 
@@ -420,7 +420,7 @@ return function(E, H)
     end
 
     EOC["EOC_TECHNOMANCER_POWER_LINKAGE_ITEM"] = function(ctx)
-    do local _g = H.safe_id('json_flag', "USE_UPS"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, true) end end
+    H.set_item_flag(H.npc(ctx), "USE_UPS", true)
     return true
     end
 
@@ -445,8 +445,8 @@ return function(E, H)
 
     EOC["EOC_WARG_FOOD_ISNT_REAL"] = function(ctx)
     if (not (H.char_has_trait(H.u(ctx), "THRESH_SPECIES_GOBLIN") == 1)) and H.char_has_item(H.u(ctx), "warg_food") then
-        do local g = H.safe_id('item', "warg_food"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "warg_food"); if g and H.npc(ctx) then services.inventory.remove_type(H.npc(ctx), g) end end
+        H.remove_item(H.u(ctx), "warg_food")
+        H.remove_item(H.npc(ctx), "warg_food")
         H.eoc_spawn_item(H.u(ctx), "meat", 1, false, false, nil)
         return true
     end
@@ -462,9 +462,9 @@ return function(E, H)
         H.eoc_add_effect(H.u(ctx), "incorporeal", 1, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "downed", 1, nil, nil, nil)
         H.set_char_hp(H.u(ctx), "ALL", 999, "=")
-        do local _a = H.u(ctx); if _a then if "=" == '=' then services.needs.set_calories(_a, math.floor(70000 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 70000; local _d = ("=" == '+=') and _nxt or (("=" == '-=') and -_nxt or (("=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), false) end end end
+        H.adjust_calories(H.u(ctx), 70000, "=", false)
         H.eoc_spawn_item(H.u(ctx), "corpse_painful", 1, false, false, nil)
-        do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_DUST_REBORN_2", nil) end end
+        H.schedule_eoc(1, "eoc:EOC_DUST_REBORN_2")
         services.messages.add(ctx:expand_text(services.translate("You feel an insane pain, as your soul is pulled off, out of your body.  Second later, your mind were pulled somewhere else, in the place you visit before.")), "neutral")
         return true
     end
@@ -489,7 +489,7 @@ return function(E, H)
 
     EOC["EOC_LOVES_SHINY_OBJECTS_UNWEARING"] = function(ctx)
     if H.char_has_trait(H.u(ctx), "LOVES_SHINY_OBJECTS") == 1 then
-        do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_LOVES_SHINY_OBJECTS_FOLLOWUP", nil) end end
+        H.schedule_eoc(1, "eoc:EOC_LOVES_SHINY_OBJECTS_FOLLOWUP")
         return true
     end
     return false
@@ -530,12 +530,12 @@ return function(E, H)
     end
 
     EOC["EOC_CALL_STAG_BEETLE"] = function(ctx)
-    do local _g = H.safe_id('mutation', "MAG_STAG_BEETLE_BOND"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
-    do local _g = H.safe_id('mutation', "MAG_STAG_BEETLE_BOND"); if H.u(ctx) and _g then services.mutations.invoke_activation(H.u(ctx), _g, true) end end
+    H.grant_mutation(H.u(ctx), "MAG_STAG_BEETLE_BOND")
+    H.activate_mutation(H.u(ctx), "MAG_STAG_BEETLE_BOND")
     services.messages.add(ctx:expand_text(services.translate("The wildwood beetle makes its call.  You feel something large coming, and it is coming fast.")), "good")
-    do local _t = math.max(1, H.rand_int(5, 50)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_SUMMON_STAG_BEETLE", nil) end end
-    do local _t = math.max(1, 28800); if services.characters then ccb.tasks.after(_t, "eoc:EOC_LOSE_STAG_BEETLE_BOND", nil) end end
-    do local _t = math.max(1, H.rand_int(25, 50)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_SUMMON_MUSHROOMS", nil) end end
+    H.schedule_eoc(H.rand_int(5, 50), "eoc:EOC_SUMMON_STAG_BEETLE")
+    H.schedule_eoc(28800, "eoc:EOC_LOSE_STAG_BEETLE_BOND")
+    H.schedule_eoc(H.rand_int(25, 50), "eoc:EOC_SUMMON_MUSHROOMS")
     services.messages.add(ctx:expand_text(services.translate("The wildwood beetle makes its call, but only some small beetles respond.  They'll bring you a small gift.")), "good")
     return true
     end
@@ -565,8 +565,8 @@ return function(E, H)
 
     EOC["EOC_IRON_ALLERGY_UNWEARING_IRON_OR_STEEL"] = function(ctx)
     if H.char_has_trait(H.u(ctx), "IRON_ALLERGY") == 1 then
-        do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_IRON_ALLERGY_WEARING_IRON_FOLLOWUP", nil) end end
-        do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_IRON_ALLERGY_WEARING_STEEL_FOLLOWUP", nil) end end
+        H.schedule_eoc(1, "eoc:EOC_IRON_ALLERGY_WEARING_IRON_FOLLOWUP")
+        H.schedule_eoc(1, "eoc:EOC_IRON_ALLERGY_WEARING_STEEL_FOLLOWUP")
         return true
     end
     return false
@@ -605,7 +605,7 @@ return function(E, H)
     EOC["EOC_MAGICLYSM_WEARING_RING_OF_SUSTENANCE"] = function(ctx)
     if "mring_sustenance" == (H.var_str("context", nil, ctx, "itype", "")) then
         H.eoc_add_effect(H.u(ctx), "effect_mring_sustenance", -1, nil, nil, nil)
-        do local _t = math.max(1, 60); if services.characters then ccb.tasks.after(_t, "eoc:EOC_MAGICLYSM_WEARING_RING_OF_SUSTENANCE_FOLLOW_UP", nil) end end
+        H.schedule_eoc(60, "eoc:EOC_MAGICLYSM_WEARING_RING_OF_SUSTENANCE_FOLLOW_UP")
         return true
     end
     return false
@@ -618,15 +618,15 @@ return function(E, H)
     EOC["EOC_MAGICLYSM_WEARING_RING_OF_SUSTENANCE_FOLLOW_UP_TRUE"] = function(ctx)
     if H.creature_effect_intensity(H.u(ctx), "effect_mring_sustenance") >= 25 then
         if (((H.char_snap(H.u(ctx)) or {}).needs or {}).kcal_percent or 0) <= 60 then
-            do local _a = H.u(ctx); if _a then if "+=" == '=' then services.needs.set_calories(_a, math.floor(5 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 5; local _d = ("+=" == '+=') and _nxt or (("+=" == '-=') and -_nxt or (("+=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), false) end end end
+            H.adjust_calories(H.u(ctx), 5, "+=", false)
         end
         if (((H.char_snap(H.u(ctx)) or {}).needs or {}).kcal_percent or 0) <= 94.4 then
-            do local _a = H.u(ctx); if _a then if "+=" == '=' then services.needs.set_calories(_a, math.floor(7 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 7; local _d = ("+=" == '+=') and _nxt or (("+=" == '-=') and -_nxt or (("+=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), false) end end end
+            H.adjust_calories(H.u(ctx), 7, "+=", false)
         end
-        do local _t = math.max(1, 60); if services.characters then ccb.tasks.after(_t, "eoc:EOC_MAGICLYSM_WEARING_RING_OF_SUSTENANCE_FOLLOW_UP", nil) end end
+        H.schedule_eoc(60, "eoc:EOC_MAGICLYSM_WEARING_RING_OF_SUSTENANCE_FOLLOW_UP")
         return true
     else
-        do local _t = math.max(1, 60); if services.characters then ccb.tasks.after(_t, "eoc:EOC_MAGICLYSM_WEARING_RING_OF_SUSTENANCE_FOLLOW_UP", nil) end end
+        H.schedule_eoc(60, "eoc:EOC_MAGICLYSM_WEARING_RING_OF_SUSTENANCE_FOLLOW_UP")
         return false
     end
     end
@@ -634,8 +634,8 @@ return function(E, H)
     EOC["EOC_STAG_BEETLE_SELECTOR"] = function(ctx)
     do
         local _choices, _targets = {}, {}
-        do local _en = (E.cond["EOC_CALL_STAG_BEETLE"] == nil or E.cond["EOC_CALL_STAG_BEETLE"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Call stag beetle for riding")), description = ctx:expand_text(services.translate("Call a stag beetle for riding.  Will respond if you haven't called for one in awhile.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_CALL_STAG_BEETLE" end end
-        do local _en = (E.cond["EOC_CALL_FORAGING_BEETLES"] == nil or E.cond["EOC_CALL_FORAGING_BEETLES"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Call beetles for foraging")), description = ctx:expand_text(services.translate("Call local beetles to forage hidden areas around you.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_CALL_FORAGING_BEETLES" end end
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_CALL_STAG_BEETLE", label = ctx:expand_text(services.translate("Call stag beetle for riding")), description = ctx:expand_text(services.translate("Call a stag beetle for riding.  Will respond if you haven't called for one in awhile.")), hotkey = "1", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_CALL_FORAGING_BEETLES", label = ctx:expand_text(services.translate("Call beetles for foraging")), description = ctx:expand_text(services.translate("Call local beetles to forage hidden areas around you.")), hotkey = "2", show_disabled = true })
         if #_choices > 0 then
             local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = false })
             if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -669,7 +669,7 @@ return function(E, H)
 
     eoc_conjure_ups_effect_begin = function(ctx)
     if H.char_has_item(H.u(ctx), "technomancer_summoned_ups") then
-        do local _t = math.max(1, 60); if services.characters then ccb.tasks.after(_t, "eoc:EOC_CONJURE_UPS_EFFECT_BEGIN", nil) end end
+        H.schedule_eoc(60, "eoc:EOC_CONJURE_UPS_EFFECT_BEGIN")
         H.set_var("actor", H.u(ctx), ctx, "technomancer_conjure_ups_powering", ((H.char_spell_level(H.u(ctx), "technomancer_conjure_ups") / 3) + 1))
         eoc_conjure_ups_effect(H.sub_ctx(ctx))
         return true
@@ -693,7 +693,7 @@ return function(E, H)
     EOC["EOC_CONJURE_UPS_EFFECT_POWER_ITEMS"] = eoc_conjure_ups_effect_power_items
 
     EOC["EOC_CONJURE_UPS_INITIATE"] = function(ctx)
-    do local _t = math.max(1, math.floor((((H.char_spell_level(H.u(ctx), "technomancer_conjure_ups") * 100) + 1000) * H._jm_summoning_proficiency_modifier(ctx)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_CONJURE_UPS_REMOVER", nil) end end
+    H.schedule_eoc(math.floor((((H.char_spell_level(H.u(ctx), "technomancer_conjure_ups") * 100) + 1000) * H._jm_summoning_proficiency_modifier(ctx))), "eoc:EOC_CONJURE_UPS_REMOVER")
     H.eoc_spawn_item(H.u(ctx), "technomancer_summoned_ups", 1, false, false, nil)
     eoc_conjure_ups_effect_begin(H.sub_ctx(ctx))
     return true

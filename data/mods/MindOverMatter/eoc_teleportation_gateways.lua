@@ -18,7 +18,7 @@ return function(E, H)
 
     EOC["EOC_CHANNEL_TELEPORTER_POWERS_WHILE_THE_HOUNDS_ARE_WATCHING"] = function(ctx)
     if ("TELEPORTER" == (H.var_str("context", nil, ctx, "school", ""))) and (H.has_effect(H.u(ctx), "effect_teleport_mishap_tindrift_warning")) then
-        do local _eg = H.safe_id('effect', "effect_teleport_mishap_tindrift_warning"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_teleport_mishap_tindrift_warning")
         services.messages.add(ctx:expand_text(services.translate("…but it's because the hunters have found you.")), "bad")
         H.eoc_add_effect(H.u(ctx), "tindrift", 86400, nil, nil, nil)
         do local _cs = H.creature_snap(H.u(ctx)); local _mg = H.safe_id('monster', "mon_hound_tindalos") or H.safe_id('monster_group', "mon_hound_tindalos"); if _cs and _mg then local _sr = services.spawns.population(_mg, _cs.position, { count = math.floor((services.random.native_int(0, H.round_half_away(3)) + 2)), min_radius = 2, max_radius = 8 }); 
@@ -144,8 +144,8 @@ return function(E, H)
     EOC["EOC_PSI_TRANSPORTER_REMOTE_TELEPORT_BEEP"] = function(ctx)
     if H.char_has_items(H.u(ctx), "psionic_transporter_remote_on", 1, 0) then
         services.messages.add(ctx:expand_text(services.translate("The transporter remote emits a small beep.")), "neutral")
-        do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then services.sound.emit(_p, 2, "music", ctx:expand_text(services.translate("a small beep")), false) end end
-        do local _t = math.max(1, H.rand_int(15, 45)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PSI_TRANSPORTER_REMOTE_TELEPORT_BEEP", nil) end end
+        H.emit_sound_at(H.creature_pos(H.u(ctx)), 2, "music", ctx:expand_text(services.translate("a small beep")), false)
+        H.schedule_eoc(H.rand_int(15, 45), "eoc:EOC_PSI_TRANSPORTER_REMOTE_TELEPORT_BEEP")
         return true
     end
     return false
@@ -165,7 +165,7 @@ return function(E, H)
     end
 
     EOC["EOC_PSI_TRANSPORTER_REMOTE_TELEPORT_TRANSPORT_NO_2"] = function(ctx)
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if H.npc(ctx) and H.u(ctx) and _p then services.items.activate(H.npc(ctx), H.u(ctx), "transform", { target = _p }) end end
+    H.activate_item_action(H.npc(ctx), H.u(ctx), "transform")
     return true
     end
 
@@ -641,7 +641,7 @@ return function(E, H)
         H.eoc_add_effect(H.u(ctx), "blind", 1, nil, nil, nil)
         if services.random.native_probability(((((H.clamp_num(((H.char_vitamin(H.u(ctx), "vitamin_psionic_drain") - 190) * 2), 0, 60) + H.clamp_num(((H.char_vitamin(H.u(ctx), "vitamin_psionic_drain") - 220) * 4), 0, 375)) + H._jm_nether_attune_difficulty_scaler(ctx, H.var_num(H.u(ctx), "latest_channeled_power_difficulty"))) + 30) + H._jm_nether_attune_torrential_channeling_influence(ctx)), (1000)) then
             eoc_nether_effect_apply_teleport_misjump(H.sub_ctx(ctx))
-            do local _t = math.max(1, 0); if services.characters then ccb.tasks.after(_t, "eoc:EOC_NETHER_EFFECT_CHECK_TELEPORT_MISJUMP_APPLY_HOUNDS", nil) end end
+            H.schedule_eoc(0, "eoc:EOC_NETHER_EFFECT_CHECK_TELEPORT_MISJUMP_APPLY_HOUNDS")
         end
         return true
     else
@@ -859,7 +859,7 @@ return function(E, H)
 
     EOC["EOC_TELEPORTER_THE_HOUNDS_FOLLOW_GATEWAY"] = function(ctx)
     if (H.char_has_trait(H.u(ctx), "TELEPORTER") == 1) and (("teleport_gateway" == (H.var_str("context", nil, ctx, "spell", ""))) or ("teleport_dilated_gateway" == (H.var_str("context", nil, ctx, "spell", "")))) and (H.mons_nearby(H.u(ctx), { "mon_hound_tindalos" }, 50, nil) > 0) and (not (H.char_has_flag(H.u(ctx), "TEEPSHIELD"))) then
-        do local _t = math.max(1, 0); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPORTER_THE_HOUNDS_FOLLOW_GATEWAY_2", nil) end end
+        H.schedule_eoc(0, "eoc:EOC_TELEPORTER_THE_HOUNDS_FOLLOW_GATEWAY_2")
         return true
     end
     return false
@@ -868,80 +868,80 @@ return function(E, H)
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_01"] = function(ctx)
     H.run_eoc("EOC_TELEPORTER_ATTUNING_MESSAGE", ctx, nil, nil, nil)
     H.eoc_add_effect(H.u(ctx), "effect_teleporter_attuning_to_area", 28800, nil, nil, nil)
-    do local _g = H.safe_id('activity', "ACT_PSI_TELEPORTER_ATTUNING"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 28800))) end end
-    do local _t = math.max(1, math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_01_SUCCESS", nil) end end
+    H.assign_activity(H.u(ctx), "ACT_PSI_TELEPORTER_ATTUNING", 28800)
+    H.schedule_eoc(math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000))), "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_01_SUCCESS")
     return true
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_02"] = function(ctx)
     H.run_eoc("EOC_TELEPORTER_ATTUNING_MESSAGE", ctx, nil, nil, nil)
     H.eoc_add_effect(H.u(ctx), "effect_teleporter_attuning_to_area", 28800, nil, nil, nil)
-    do local _g = H.safe_id('activity', "ACT_PSI_TELEPORTER_ATTUNING"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 28800))) end end
-    do local _t = math.max(1, math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_02_SUCCESS", nil) end end
+    H.assign_activity(H.u(ctx), "ACT_PSI_TELEPORTER_ATTUNING", 28800)
+    H.schedule_eoc(math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000))), "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_02_SUCCESS")
     return true
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_03"] = function(ctx)
     H.run_eoc("EOC_TELEPORTER_ATTUNING_MESSAGE", ctx, nil, nil, nil)
     H.eoc_add_effect(H.u(ctx), "effect_teleporter_attuning_to_area", 28800, nil, nil, nil)
-    do local _g = H.safe_id('activity', "ACT_PSI_TELEPORTER_ATTUNING"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 28800))) end end
-    do local _t = math.max(1, math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_03_SUCCESS", nil) end end
+    H.assign_activity(H.u(ctx), "ACT_PSI_TELEPORTER_ATTUNING", 28800)
+    H.schedule_eoc(math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000))), "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_03_SUCCESS")
     return true
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_04"] = function(ctx)
     H.run_eoc("EOC_TELEPORTER_ATTUNING_MESSAGE", ctx, nil, nil, nil)
     H.eoc_add_effect(H.u(ctx), "effect_teleporter_attuning_to_area", 28800, nil, nil, nil)
-    do local _g = H.safe_id('activity', "ACT_PSI_TELEPORTER_ATTUNING"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 28800))) end end
-    do local _t = math.max(1, math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_04_SUCCESS", nil) end end
+    H.assign_activity(H.u(ctx), "ACT_PSI_TELEPORTER_ATTUNING", 28800)
+    H.schedule_eoc(math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000))), "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_04_SUCCESS")
     return true
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_05"] = function(ctx)
     H.run_eoc("EOC_TELEPORTER_ATTUNING_MESSAGE", ctx, nil, nil, nil)
     H.eoc_add_effect(H.u(ctx), "effect_teleporter_attuning_to_area", 28800, nil, nil, nil)
-    do local _g = H.safe_id('activity', "ACT_PSI_TELEPORTER_ATTUNING"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 28800))) end end
-    do local _t = math.max(1, math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_05_SUCCESS", nil) end end
+    H.assign_activity(H.u(ctx), "ACT_PSI_TELEPORTER_ATTUNING", 28800)
+    H.schedule_eoc(math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000))), "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_05_SUCCESS")
     return true
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_06"] = function(ctx)
     H.run_eoc("EOC_TELEPORTER_ATTUNING_MESSAGE", ctx, nil, nil, nil)
     H.eoc_add_effect(H.u(ctx), "effect_teleporter_attuning_to_area", 28800, nil, nil, nil)
-    do local _g = H.safe_id('activity', "ACT_PSI_TELEPORTER_ATTUNING"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 28800))) end end
-    do local _t = math.max(1, math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_06_SUCCESS", nil) end end
+    H.assign_activity(H.u(ctx), "ACT_PSI_TELEPORTER_ATTUNING", 28800)
+    H.schedule_eoc(math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000))), "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_06_SUCCESS")
     return true
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_07"] = function(ctx)
     H.run_eoc("EOC_TELEPORTER_ATTUNING_MESSAGE", ctx, nil, nil, nil)
     H.eoc_add_effect(H.u(ctx), "effect_teleporter_attuning_to_area", 28800, nil, nil, nil)
-    do local _g = H.safe_id('activity', "ACT_PSI_TELEPORTER_ATTUNING"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 28800))) end end
-    do local _t = math.max(1, math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_07_SUCCESS", nil) end end
+    H.assign_activity(H.u(ctx), "ACT_PSI_TELEPORTER_ATTUNING", 28800)
+    H.schedule_eoc(math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000))), "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_07_SUCCESS")
     return true
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_08"] = function(ctx)
     H.run_eoc("EOC_TELEPORTER_ATTUNING_MESSAGE", ctx, nil, nil, nil)
     H.eoc_add_effect(H.u(ctx), "effect_teleporter_attuning_to_area", 28800, nil, nil, nil)
-    do local _g = H.safe_id('activity', "ACT_PSI_TELEPORTER_ATTUNING"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 28800))) end end
-    do local _t = math.max(1, math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_08_SUCCESS", nil) end end
+    H.assign_activity(H.u(ctx), "ACT_PSI_TELEPORTER_ATTUNING", 28800)
+    H.schedule_eoc(math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000))), "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_08_SUCCESS")
     return true
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_09"] = function(ctx)
     H.run_eoc("EOC_TELEPORTER_ATTUNING_MESSAGE", ctx, nil, nil, nil)
     H.eoc_add_effect(H.u(ctx), "effect_teleporter_attuning_to_area", 28800, nil, nil, nil)
-    do local _g = H.safe_id('activity', "ACT_PSI_TELEPORTER_ATTUNING"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 28800))) end end
-    do local _t = math.max(1, math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_09_SUCCESS", nil) end end
+    H.assign_activity(H.u(ctx), "ACT_PSI_TELEPORTER_ATTUNING", 28800)
+    H.schedule_eoc(math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000))), "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_09_SUCCESS")
     return true
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_10"] = function(ctx)
     H.run_eoc("EOC_TELEPORTER_ATTUNING_MESSAGE", ctx, nil, nil, nil)
     H.eoc_add_effect(H.u(ctx), "effect_teleporter_attuning_to_area", 28800, nil, nil, nil)
-    do local _g = H.safe_id('activity', "ACT_PSI_TELEPORTER_ATTUNING"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 28800))) end end
-    do local _t = math.max(1, math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_10_SUCCESS", nil) end end
+    H.assign_activity(H.u(ctx), "ACT_PSI_TELEPORTER_ATTUNING", 28800)
+    H.schedule_eoc(math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000))), "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_10_SUCCESS")
     return true
     end
 
@@ -1073,16 +1073,16 @@ return function(E, H)
     EOC["EOC_TELEPORT_dilated_gateway_SELECTOR"] = function(ctx)
     do
         local _choices, _targets = {}, {}
-        do local _en = (E.cond["EOC_TELEPORT_dilated_gateway_SELECT_01"] == nil or E.cond["EOC_TELEPORT_dilated_gateway_SELECT_01"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Dilated Gateway: <u_val:gateway_destination_name_1>")), description = ctx:expand_text(services.translate("Teleport target to a destination.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_TELEPORT_dilated_gateway_SELECT_01" end end
-        do local _en = (E.cond["EOC_TELEPORT_dilated_gateway_SELECT_02"] == nil or E.cond["EOC_TELEPORT_dilated_gateway_SELECT_02"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Dilated Gateway: <u_val:gateway_destination_name_2>")), description = ctx:expand_text(services.translate("Teleport target to a destination.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_TELEPORT_dilated_gateway_SELECT_02" end end
-        do local _en = (E.cond["EOC_TELEPORT_dilated_gateway_SELECT_03"] == nil or E.cond["EOC_TELEPORT_dilated_gateway_SELECT_03"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(3), label = ctx:expand_text(services.translate("Dilated Gateway: <u_val:gateway_destination_name_3>")), description = ctx:expand_text(services.translate("Teleport target to a destination.")), enabled = _en, hotkey = "3" }); _targets[tostring(3)] = "EOC_TELEPORT_dilated_gateway_SELECT_03" end end
-        do local _en = (E.cond["EOC_TELEPORT_dilated_gateway_SELECT_04"] == nil or E.cond["EOC_TELEPORT_dilated_gateway_SELECT_04"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(4), label = ctx:expand_text(services.translate("Dilated Gateway: <u_val:gateway_destination_name_4>")), description = ctx:expand_text(services.translate("Teleport target to a destination.")), enabled = _en, hotkey = "4" }); _targets[tostring(4)] = "EOC_TELEPORT_dilated_gateway_SELECT_04" end end
-        do local _en = (E.cond["EOC_TELEPORT_dilated_gateway_SELECT_05"] == nil or E.cond["EOC_TELEPORT_dilated_gateway_SELECT_05"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(5), label = ctx:expand_text(services.translate("Dilated Gateway: <u_val:gateway_destination_name_5>")), description = ctx:expand_text(services.translate("Teleport target to a destination.")), enabled = _en, hotkey = "5" }); _targets[tostring(5)] = "EOC_TELEPORT_dilated_gateway_SELECT_05" end end
-        do local _en = (E.cond["EOC_TELEPORT_dilated_gateway_SELECT_06"] == nil or E.cond["EOC_TELEPORT_dilated_gateway_SELECT_06"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(6), label = ctx:expand_text(services.translate("Dilated Gateway: <u_val:gateway_destination_name_6>")), description = ctx:expand_text(services.translate("Teleport target to a destination.")), enabled = _en, hotkey = "6" }); _targets[tostring(6)] = "EOC_TELEPORT_dilated_gateway_SELECT_06" end end
-        do local _en = (E.cond["EOC_TELEPORT_dilated_gateway_SELECT_07"] == nil or E.cond["EOC_TELEPORT_dilated_gateway_SELECT_07"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(7), label = ctx:expand_text(services.translate("Dilated Gateway: <u_val:gateway_destination_name_7>")), description = ctx:expand_text(services.translate("Teleport target to a destination.")), enabled = _en, hotkey = "7" }); _targets[tostring(7)] = "EOC_TELEPORT_dilated_gateway_SELECT_07" end end
-        do local _en = (E.cond["EOC_TELEPORT_dilated_gateway_SELECT_08"] == nil or E.cond["EOC_TELEPORT_dilated_gateway_SELECT_08"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(8), label = ctx:expand_text(services.translate("Dilated Gateway: <u_val:gateway_destination_name_8>")), description = ctx:expand_text(services.translate("Teleport target to a destination.")), enabled = _en, hotkey = "8" }); _targets[tostring(8)] = "EOC_TELEPORT_dilated_gateway_SELECT_08" end end
-        do local _en = (E.cond["EOC_TELEPORT_dilated_gateway_SELECT_09"] == nil or E.cond["EOC_TELEPORT_dilated_gateway_SELECT_09"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(9), label = ctx:expand_text(services.translate("Dilated Gateway: <u_val:gateway_destination_name_9>")), description = ctx:expand_text(services.translate("Teleport target to a destination.")), enabled = _en, hotkey = "9" }); _targets[tostring(9)] = "EOC_TELEPORT_dilated_gateway_SELECT_09" end end
-        do local _en = (E.cond["EOC_TELEPORT_dilated_gateway_SELECT_10"] == nil or E.cond["EOC_TELEPORT_dilated_gateway_SELECT_10"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(10), label = ctx:expand_text(services.translate("Dilated Gateway: <u_val:gateway_destination_name_10>")), description = ctx:expand_text(services.translate("Teleport target to a destination.")), enabled = _en, hotkey = "0" }); _targets[tostring(10)] = "EOC_TELEPORT_dilated_gateway_SELECT_10" end end
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_TELEPORT_dilated_gateway_SELECT_01", label = ctx:expand_text(services.translate("Dilated Gateway: <u_val:gateway_destination_name_1>")), description = ctx:expand_text(services.translate("Teleport target to a destination.")), hotkey = "1" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_TELEPORT_dilated_gateway_SELECT_02", label = ctx:expand_text(services.translate("Dilated Gateway: <u_val:gateway_destination_name_2>")), description = ctx:expand_text(services.translate("Teleport target to a destination.")), hotkey = "2" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 3, eoc = "EOC_TELEPORT_dilated_gateway_SELECT_03", label = ctx:expand_text(services.translate("Dilated Gateway: <u_val:gateway_destination_name_3>")), description = ctx:expand_text(services.translate("Teleport target to a destination.")), hotkey = "3" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 4, eoc = "EOC_TELEPORT_dilated_gateway_SELECT_04", label = ctx:expand_text(services.translate("Dilated Gateway: <u_val:gateway_destination_name_4>")), description = ctx:expand_text(services.translate("Teleport target to a destination.")), hotkey = "4" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 5, eoc = "EOC_TELEPORT_dilated_gateway_SELECT_05", label = ctx:expand_text(services.translate("Dilated Gateway: <u_val:gateway_destination_name_5>")), description = ctx:expand_text(services.translate("Teleport target to a destination.")), hotkey = "5" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 6, eoc = "EOC_TELEPORT_dilated_gateway_SELECT_06", label = ctx:expand_text(services.translate("Dilated Gateway: <u_val:gateway_destination_name_6>")), description = ctx:expand_text(services.translate("Teleport target to a destination.")), hotkey = "6" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 7, eoc = "EOC_TELEPORT_dilated_gateway_SELECT_07", label = ctx:expand_text(services.translate("Dilated Gateway: <u_val:gateway_destination_name_7>")), description = ctx:expand_text(services.translate("Teleport target to a destination.")), hotkey = "7" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 8, eoc = "EOC_TELEPORT_dilated_gateway_SELECT_08", label = ctx:expand_text(services.translate("Dilated Gateway: <u_val:gateway_destination_name_8>")), description = ctx:expand_text(services.translate("Teleport target to a destination.")), hotkey = "8" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 9, eoc = "EOC_TELEPORT_dilated_gateway_SELECT_09", label = ctx:expand_text(services.translate("Dilated Gateway: <u_val:gateway_destination_name_9>")), description = ctx:expand_text(services.translate("Teleport target to a destination.")), hotkey = "9" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 10, eoc = "EOC_TELEPORT_dilated_gateway_SELECT_10", label = ctx:expand_text(services.translate("Dilated Gateway: <u_val:gateway_destination_name_10>")), description = ctx:expand_text(services.translate("Teleport target to a destination.")), hotkey = "0" })
         if #_choices > 0 then
             local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = true })
             if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -1110,8 +1110,8 @@ return function(E, H)
     EOC["EOC_TELEPORT_GATEWAY_SELECTOR_01"] = function(ctx)
     do
         local _choices, _targets = {}, {}
-        do local _en = (E.cond["EOC_TELEPORT_GATEWAY_TELEPORT_01"] == nil or E.cond["EOC_TELEPORT_GATEWAY_TELEPORT_01"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Destination: <u_val:gateway_destination_name_1>")), description = ctx:expand_text(services.translate("Teleport to <u_val:gateway_destination_name_1>.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_TELEPORT_GATEWAY_TELEPORT_01" end end
-        do local _en = (E.cond["EOC_TELEPORT_GATEWAY_ATTUNE_01"] == nil or E.cond["EOC_TELEPORT_GATEWAY_ATTUNE_01"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Attune to Area")), description = ctx:expand_text(services.translate("Attune to a new destination.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_TELEPORT_GATEWAY_ATTUNE_01" end end
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_TELEPORT_GATEWAY_TELEPORT_01", label = ctx:expand_text(services.translate("Destination: <u_val:gateway_destination_name_1>")), description = ctx:expand_text(services.translate("Teleport to <u_val:gateway_destination_name_1>.")), hotkey = "1" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_TELEPORT_GATEWAY_ATTUNE_01", label = ctx:expand_text(services.translate("Attune to Area")), description = ctx:expand_text(services.translate("Attune to a new destination.")), hotkey = "2" })
         if #_choices > 0 then
             local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = true })
             if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -1130,8 +1130,8 @@ return function(E, H)
     if (((H.char_spell_level(H.u(ctx), "teleport_gateway") * (1 + (H.char_has_trait(H.u(ctx), "GOODMEMORY") * 0.2))) / (1 + (H.char_has_trait(H.u(ctx), "FORGETFUL") * 0.33))) / 3) >= 1 then
         do
             local _choices, _targets = {}, {}
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_TELEPORT_02"] == nil or E.cond["EOC_TELEPORT_GATEWAY_TELEPORT_02"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Destination: <u_val:gateway_destination_name_2>")), description = ctx:expand_text(services.translate("Teleport to <u_val:gateway_destination_name_2>.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_TELEPORT_GATEWAY_TELEPORT_02" end end
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_ATTUNE_02"] == nil or E.cond["EOC_TELEPORT_GATEWAY_ATTUNE_02"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Attune to Area")), description = ctx:expand_text(services.translate("Attune to a new destination.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_TELEPORT_GATEWAY_ATTUNE_02" end end
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_TELEPORT_GATEWAY_TELEPORT_02", label = ctx:expand_text(services.translate("Destination: <u_val:gateway_destination_name_2>")), description = ctx:expand_text(services.translate("Teleport to <u_val:gateway_destination_name_2>.")), hotkey = "1" })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_TELEPORT_GATEWAY_ATTUNE_02", label = ctx:expand_text(services.translate("Attune to Area")), description = ctx:expand_text(services.translate("Attune to a new destination.")), hotkey = "2" })
             if #_choices > 0 then
                 local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = true })
                 if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -1152,8 +1152,8 @@ return function(E, H)
     if (((H.char_spell_level(H.u(ctx), "teleport_gateway") * (1 + (H.char_has_trait(H.u(ctx), "GOODMEMORY") * 0.2))) / (1 + (H.char_has_trait(H.u(ctx), "FORGETFUL") * 0.33))) / 3) >= 2 then
         do
             local _choices, _targets = {}, {}
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_TELEPORT_03"] == nil or E.cond["EOC_TELEPORT_GATEWAY_TELEPORT_03"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Destination: <u_val:gateway_destination_name_3>")), description = ctx:expand_text(services.translate("Teleport to <u_val:gateway_destination_name_3>.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_TELEPORT_GATEWAY_TELEPORT_03" end end
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_ATTUNE_03"] == nil or E.cond["EOC_TELEPORT_GATEWAY_ATTUNE_03"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Attune to Area")), description = ctx:expand_text(services.translate("Attune to a new destination.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_TELEPORT_GATEWAY_ATTUNE_03" end end
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_TELEPORT_GATEWAY_TELEPORT_03", label = ctx:expand_text(services.translate("Destination: <u_val:gateway_destination_name_3>")), description = ctx:expand_text(services.translate("Teleport to <u_val:gateway_destination_name_3>.")), hotkey = "1" })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_TELEPORT_GATEWAY_ATTUNE_03", label = ctx:expand_text(services.translate("Attune to Area")), description = ctx:expand_text(services.translate("Attune to a new destination.")), hotkey = "2" })
             if #_choices > 0 then
                 local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = true })
                 if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -1174,8 +1174,8 @@ return function(E, H)
     if (((H.char_spell_level(H.u(ctx), "teleport_gateway") * (1 + (H.char_has_trait(H.u(ctx), "GOODMEMORY") * 0.2))) / (1 + (H.char_has_trait(H.u(ctx), "FORGETFUL") * 0.33))) / 3) >= 3 then
         do
             local _choices, _targets = {}, {}
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_TELEPORT_04"] == nil or E.cond["EOC_TELEPORT_GATEWAY_TELEPORT_04"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Destination: <u_val:gateway_destination_name_4>")), description = ctx:expand_text(services.translate("Teleport to <u_val:gateway_destination_name_4>.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_TELEPORT_GATEWAY_TELEPORT_04" end end
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_ATTUNE_04"] == nil or E.cond["EOC_TELEPORT_GATEWAY_ATTUNE_04"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Attune to Area")), description = ctx:expand_text(services.translate("Attune to a new destination.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_TELEPORT_GATEWAY_ATTUNE_04" end end
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_TELEPORT_GATEWAY_TELEPORT_04", label = ctx:expand_text(services.translate("Destination: <u_val:gateway_destination_name_4>")), description = ctx:expand_text(services.translate("Teleport to <u_val:gateway_destination_name_4>.")), hotkey = "1" })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_TELEPORT_GATEWAY_ATTUNE_04", label = ctx:expand_text(services.translate("Attune to Area")), description = ctx:expand_text(services.translate("Attune to a new destination.")), hotkey = "2" })
             if #_choices > 0 then
                 local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = true })
                 if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -1196,8 +1196,8 @@ return function(E, H)
     if (((H.char_spell_level(H.u(ctx), "teleport_gateway") * (1 + (H.char_has_trait(H.u(ctx), "GOODMEMORY") * 0.2))) / (1 + (H.char_has_trait(H.u(ctx), "FORGETFUL") * 0.33))) / 3) >= 4 then
         do
             local _choices, _targets = {}, {}
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_TELEPORT_05"] == nil or E.cond["EOC_TELEPORT_GATEWAY_TELEPORT_05"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Destination: <u_val:gateway_destination_name_5>")), description = ctx:expand_text(services.translate("Teleport to <u_val:gateway_destination_name_5>.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_TELEPORT_GATEWAY_TELEPORT_05" end end
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_ATTUNE_05"] == nil or E.cond["EOC_TELEPORT_GATEWAY_ATTUNE_05"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Attune to Area")), description = ctx:expand_text(services.translate("Attune to a new destination.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_TELEPORT_GATEWAY_ATTUNE_05" end end
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_TELEPORT_GATEWAY_TELEPORT_05", label = ctx:expand_text(services.translate("Destination: <u_val:gateway_destination_name_5>")), description = ctx:expand_text(services.translate("Teleport to <u_val:gateway_destination_name_5>.")), hotkey = "1" })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_TELEPORT_GATEWAY_ATTUNE_05", label = ctx:expand_text(services.translate("Attune to Area")), description = ctx:expand_text(services.translate("Attune to a new destination.")), hotkey = "2" })
             if #_choices > 0 then
                 local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = true })
                 if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -1218,8 +1218,8 @@ return function(E, H)
     if (((H.char_spell_level(H.u(ctx), "teleport_gateway") * (1 + (H.char_has_trait(H.u(ctx), "GOODMEMORY") * 0.2))) / (1 + (H.char_has_trait(H.u(ctx), "FORGETFUL") * 0.33))) / 3) >= 5 then
         do
             local _choices, _targets = {}, {}
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_TELEPORT_06"] == nil or E.cond["EOC_TELEPORT_GATEWAY_TELEPORT_06"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Destination: <u_val:gateway_destination_name_6>")), description = ctx:expand_text(services.translate("Teleport to <u_val:gateway_destination_name_6>.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_TELEPORT_GATEWAY_TELEPORT_06" end end
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_ATTUNE_06"] == nil or E.cond["EOC_TELEPORT_GATEWAY_ATTUNE_06"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Attune to Area")), description = ctx:expand_text(services.translate("Attune to a new destination.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_TELEPORT_GATEWAY_ATTUNE_06" end end
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_TELEPORT_GATEWAY_TELEPORT_06", label = ctx:expand_text(services.translate("Destination: <u_val:gateway_destination_name_6>")), description = ctx:expand_text(services.translate("Teleport to <u_val:gateway_destination_name_6>.")), hotkey = "1" })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_TELEPORT_GATEWAY_ATTUNE_06", label = ctx:expand_text(services.translate("Attune to Area")), description = ctx:expand_text(services.translate("Attune to a new destination.")), hotkey = "2" })
             if #_choices > 0 then
                 local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = true })
                 if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -1240,8 +1240,8 @@ return function(E, H)
     if (((H.char_spell_level(H.u(ctx), "teleport_gateway") * (1 + (H.char_has_trait(H.u(ctx), "GOODMEMORY") * 0.2))) / (1 + (H.char_has_trait(H.u(ctx), "FORGETFUL") * 0.33))) / 3) >= 6 then
         do
             local _choices, _targets = {}, {}
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_TELEPORT_07"] == nil or E.cond["EOC_TELEPORT_GATEWAY_TELEPORT_07"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Destination: <u_val:gateway_destination_name_7>")), description = ctx:expand_text(services.translate("Teleport to <u_val:gateway_destination_name_7>.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_TELEPORT_GATEWAY_TELEPORT_07" end end
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_ATTUNE_07"] == nil or E.cond["EOC_TELEPORT_GATEWAY_ATTUNE_07"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Attune to Area")), description = ctx:expand_text(services.translate("Attune to a new destination.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_TELEPORT_GATEWAY_ATTUNE_07" end end
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_TELEPORT_GATEWAY_TELEPORT_07", label = ctx:expand_text(services.translate("Destination: <u_val:gateway_destination_name_7>")), description = ctx:expand_text(services.translate("Teleport to <u_val:gateway_destination_name_7>.")), hotkey = "1" })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_TELEPORT_GATEWAY_ATTUNE_07", label = ctx:expand_text(services.translate("Attune to Area")), description = ctx:expand_text(services.translate("Attune to a new destination.")), hotkey = "2" })
             if #_choices > 0 then
                 local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = true })
                 if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -1262,8 +1262,8 @@ return function(E, H)
     if (((H.char_spell_level(H.u(ctx), "teleport_gateway") * (1 + (H.char_has_trait(H.u(ctx), "GOODMEMORY") * 0.2))) / (1 + (H.char_has_trait(H.u(ctx), "FORGETFUL") * 0.33))) / 3) >= 7 then
         do
             local _choices, _targets = {}, {}
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_TELEPORT_08"] == nil or E.cond["EOC_TELEPORT_GATEWAY_TELEPORT_08"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Destination: <u_val:gateway_destination_name_8>")), description = ctx:expand_text(services.translate("Teleport to <u_val:gateway_destination_name_8>.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_TELEPORT_GATEWAY_TELEPORT_08" end end
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_ATTUNE_08"] == nil or E.cond["EOC_TELEPORT_GATEWAY_ATTUNE_08"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Attune to Area")), description = ctx:expand_text(services.translate("Attune to a new destination.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_TELEPORT_GATEWAY_ATTUNE_08" end end
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_TELEPORT_GATEWAY_TELEPORT_08", label = ctx:expand_text(services.translate("Destination: <u_val:gateway_destination_name_8>")), description = ctx:expand_text(services.translate("Teleport to <u_val:gateway_destination_name_8>.")), hotkey = "1" })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_TELEPORT_GATEWAY_ATTUNE_08", label = ctx:expand_text(services.translate("Attune to Area")), description = ctx:expand_text(services.translate("Attune to a new destination.")), hotkey = "2" })
             if #_choices > 0 then
                 local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = true })
                 if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -1284,8 +1284,8 @@ return function(E, H)
     if (((H.char_spell_level(H.u(ctx), "teleport_gateway") * (1 + (H.char_has_trait(H.u(ctx), "GOODMEMORY") * 0.2))) / (1 + (H.char_has_trait(H.u(ctx), "FORGETFUL") * 0.33))) / 3) >= 8 then
         do
             local _choices, _targets = {}, {}
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_TELEPORT_09"] == nil or E.cond["EOC_TELEPORT_GATEWAY_TELEPORT_09"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Destination: <u_val:gateway_destination_name_9>")), description = ctx:expand_text(services.translate("Teleport to <u_val:gateway_destination_name_9>.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_TELEPORT_GATEWAY_TELEPORT_09" end end
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_ATTUNE_09"] == nil or E.cond["EOC_TELEPORT_GATEWAY_ATTUNE_09"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Attune to Area")), description = ctx:expand_text(services.translate("Attune to a new destination.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_TELEPORT_GATEWAY_ATTUNE_09" end end
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_TELEPORT_GATEWAY_TELEPORT_09", label = ctx:expand_text(services.translate("Destination: <u_val:gateway_destination_name_9>")), description = ctx:expand_text(services.translate("Teleport to <u_val:gateway_destination_name_9>.")), hotkey = "1" })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_TELEPORT_GATEWAY_ATTUNE_09", label = ctx:expand_text(services.translate("Attune to Area")), description = ctx:expand_text(services.translate("Attune to a new destination.")), hotkey = "2" })
             if #_choices > 0 then
                 local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = true })
                 if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -1306,8 +1306,8 @@ return function(E, H)
     if (((H.char_spell_level(H.u(ctx), "teleport_gateway") * (1 + (H.char_has_trait(H.u(ctx), "GOODMEMORY") * 0.2))) / (1 + (H.char_has_trait(H.u(ctx), "FORGETFUL") * 0.33))) / 3) >= 9 then
         do
             local _choices, _targets = {}, {}
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_TELEPORT_10"] == nil or E.cond["EOC_TELEPORT_GATEWAY_TELEPORT_10"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Destination: <u_val:gateway_destination_name_10>")), description = ctx:expand_text(services.translate("Teleport to <u_val:gateway_destination_name_10>.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_TELEPORT_GATEWAY_TELEPORT_10" end end
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_ATTUNE_10"] == nil or E.cond["EOC_TELEPORT_GATEWAY_ATTUNE_10"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Attune to Area")), description = ctx:expand_text(services.translate("Attune to a new destination.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_TELEPORT_GATEWAY_ATTUNE_10" end end
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_TELEPORT_GATEWAY_TELEPORT_10", label = ctx:expand_text(services.translate("Destination: <u_val:gateway_destination_name_10>")), description = ctx:expand_text(services.translate("Teleport to <u_val:gateway_destination_name_10>.")), hotkey = "1" })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_TELEPORT_GATEWAY_ATTUNE_10", label = ctx:expand_text(services.translate("Attune to Area")), description = ctx:expand_text(services.translate("Attune to a new destination.")), hotkey = "2" })
             if #_choices > 0 then
                 local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = true })
                 if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -1323,16 +1323,16 @@ return function(E, H)
     EOC["EOC_TELEPORT_RELOCATION_SELECTOR"] = function(ctx)
     do
         local _choices, _targets = {}, {}
-        do local _en = (E.cond["EOC_TELEPORT_RELOCATION_SELECT_01"] == nil or E.cond["EOC_TELEPORT_RELOCATION_SELECT_01"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Item Portal: <u_val:gateway_destination_name_1>")), description = ctx:expand_text(services.translate("Teleport items to a destination.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_TELEPORT_RELOCATION_SELECT_01" end end
-        do local _en = (E.cond["EOC_TELEPORT_RELOCATION_SELECT_02"] == nil or E.cond["EOC_TELEPORT_RELOCATION_SELECT_02"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Item Portal: <u_val:gateway_destination_name_2>")), description = ctx:expand_text(services.translate("Teleport items to a destination.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_TELEPORT_RELOCATION_SELECT_02" end end
-        do local _en = (E.cond["EOC_TELEPORT_RELOCATION_SELECT_03"] == nil or E.cond["EOC_TELEPORT_RELOCATION_SELECT_03"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(3), label = ctx:expand_text(services.translate("Item Portal: <u_val:gateway_destination_name_3>")), description = ctx:expand_text(services.translate("Teleport items to a destination.")), enabled = _en, hotkey = "3" }); _targets[tostring(3)] = "EOC_TELEPORT_RELOCATION_SELECT_03" end end
-        do local _en = (E.cond["EOC_TELEPORT_RELOCATION_SELECT_04"] == nil or E.cond["EOC_TELEPORT_RELOCATION_SELECT_04"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(4), label = ctx:expand_text(services.translate("Item Portal: <u_val:gateway_destination_name_4>")), description = ctx:expand_text(services.translate("Teleport items to a destination.")), enabled = _en, hotkey = "4" }); _targets[tostring(4)] = "EOC_TELEPORT_RELOCATION_SELECT_04" end end
-        do local _en = (E.cond["EOC_TELEPORT_RELOCATION_SELECT_05"] == nil or E.cond["EOC_TELEPORT_RELOCATION_SELECT_05"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(5), label = ctx:expand_text(services.translate("Item Portal: <u_val:gateway_destination_name_5>")), description = ctx:expand_text(services.translate("Teleport items to a destination.")), enabled = _en, hotkey = "5" }); _targets[tostring(5)] = "EOC_TELEPORT_RELOCATION_SELECT_05" end end
-        do local _en = (E.cond["EOC_TELEPORT_RELOCATION_SELECT_06"] == nil or E.cond["EOC_TELEPORT_RELOCATION_SELECT_06"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(6), label = ctx:expand_text(services.translate("Item Portal: <u_val:gateway_destination_name_6>")), description = ctx:expand_text(services.translate("Teleport items to a destination.")), enabled = _en, hotkey = "6" }); _targets[tostring(6)] = "EOC_TELEPORT_RELOCATION_SELECT_06" end end
-        do local _en = (E.cond["EOC_TELEPORT_RELOCATION_SELECT_07"] == nil or E.cond["EOC_TELEPORT_RELOCATION_SELECT_07"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(7), label = ctx:expand_text(services.translate("Item Portal: <u_val:gateway_destination_name_7>")), description = ctx:expand_text(services.translate("Teleport items to a destination.")), enabled = _en, hotkey = "7" }); _targets[tostring(7)] = "EOC_TELEPORT_RELOCATION_SELECT_07" end end
-        do local _en = (E.cond["EOC_TELEPORT_RELOCATION_SELECT_08"] == nil or E.cond["EOC_TELEPORT_RELOCATION_SELECT_08"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(8), label = ctx:expand_text(services.translate("Item Portal: <u_val:gateway_destination_name_8>")), description = ctx:expand_text(services.translate("Teleport items to a destination.")), enabled = _en, hotkey = "8" }); _targets[tostring(8)] = "EOC_TELEPORT_RELOCATION_SELECT_08" end end
-        do local _en = (E.cond["EOC_TELEPORT_RELOCATION_SELECT_09"] == nil or E.cond["EOC_TELEPORT_RELOCATION_SELECT_09"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(9), label = ctx:expand_text(services.translate("Item Portal: <u_val:gateway_destination_name_9>")), description = ctx:expand_text(services.translate("Teleport items to a destination.")), enabled = _en, hotkey = "9" }); _targets[tostring(9)] = "EOC_TELEPORT_RELOCATION_SELECT_09" end end
-        do local _en = (E.cond["EOC_TELEPORT_RELOCATION_SELECT_10"] == nil or E.cond["EOC_TELEPORT_RELOCATION_SELECT_10"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(10), label = ctx:expand_text(services.translate("Item Portal: <u_val:gateway_destination_name_10>")), description = ctx:expand_text(services.translate("Teleport items to a destination.")), enabled = _en, hotkey = "0" }); _targets[tostring(10)] = "EOC_TELEPORT_RELOCATION_SELECT_10" end end
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_TELEPORT_RELOCATION_SELECT_01", label = ctx:expand_text(services.translate("Item Portal: <u_val:gateway_destination_name_1>")), description = ctx:expand_text(services.translate("Teleport items to a destination.")), hotkey = "1" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_TELEPORT_RELOCATION_SELECT_02", label = ctx:expand_text(services.translate("Item Portal: <u_val:gateway_destination_name_2>")), description = ctx:expand_text(services.translate("Teleport items to a destination.")), hotkey = "2" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 3, eoc = "EOC_TELEPORT_RELOCATION_SELECT_03", label = ctx:expand_text(services.translate("Item Portal: <u_val:gateway_destination_name_3>")), description = ctx:expand_text(services.translate("Teleport items to a destination.")), hotkey = "3" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 4, eoc = "EOC_TELEPORT_RELOCATION_SELECT_04", label = ctx:expand_text(services.translate("Item Portal: <u_val:gateway_destination_name_4>")), description = ctx:expand_text(services.translate("Teleport items to a destination.")), hotkey = "4" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 5, eoc = "EOC_TELEPORT_RELOCATION_SELECT_05", label = ctx:expand_text(services.translate("Item Portal: <u_val:gateway_destination_name_5>")), description = ctx:expand_text(services.translate("Teleport items to a destination.")), hotkey = "5" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 6, eoc = "EOC_TELEPORT_RELOCATION_SELECT_06", label = ctx:expand_text(services.translate("Item Portal: <u_val:gateway_destination_name_6>")), description = ctx:expand_text(services.translate("Teleport items to a destination.")), hotkey = "6" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 7, eoc = "EOC_TELEPORT_RELOCATION_SELECT_07", label = ctx:expand_text(services.translate("Item Portal: <u_val:gateway_destination_name_7>")), description = ctx:expand_text(services.translate("Teleport items to a destination.")), hotkey = "7" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 8, eoc = "EOC_TELEPORT_RELOCATION_SELECT_08", label = ctx:expand_text(services.translate("Item Portal: <u_val:gateway_destination_name_8>")), description = ctx:expand_text(services.translate("Teleport items to a destination.")), hotkey = "8" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 9, eoc = "EOC_TELEPORT_RELOCATION_SELECT_09", label = ctx:expand_text(services.translate("Item Portal: <u_val:gateway_destination_name_9>")), description = ctx:expand_text(services.translate("Teleport items to a destination.")), hotkey = "9" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 10, eoc = "EOC_TELEPORT_RELOCATION_SELECT_10", label = ctx:expand_text(services.translate("Item Portal: <u_val:gateway_destination_name_10>")), description = ctx:expand_text(services.translate("Teleport items to a destination.")), hotkey = "0" })
         if #_choices > 0 then
             local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = true })
             if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -1351,8 +1351,8 @@ return function(E, H)
     if H.char_has_items(H.u(ctx), "psionic_transporter_remote_on", 1, 0) then
         do
             local _choices, _targets = {}, {}
-            do local _en = (E.cond["EOC_PSI_TRANSPORTER_REMOTE_TELEPORT_TRANSPORT_YES"] == nil or E.cond["EOC_PSI_TRANSPORTER_REMOTE_TELEPORT_TRANSPORT_YES"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Confirm the Coordinates")), description = ctx:expand_text(services.translate("Activate the remote and transport yourself to your destination.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_PSI_TRANSPORTER_REMOTE_TELEPORT_TRANSPORT_YES" end end
-            do local _en = (E.cond["EOC_PSI_TRANSPORTER_REMOTE_TELEPORT_TRANSPORT_NO"] == nil or E.cond["EOC_PSI_TRANSPORTER_REMOTE_TELEPORT_TRANSPORT_NO"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Turn the remove off")), description = ctx:expand_text(services.translate("Turn the remote off for now.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_PSI_TRANSPORTER_REMOTE_TELEPORT_TRANSPORT_NO" end end
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_PSI_TRANSPORTER_REMOTE_TELEPORT_TRANSPORT_YES", label = ctx:expand_text(services.translate("Confirm the Coordinates")), description = ctx:expand_text(services.translate("Activate the remote and transport yourself to your destination.")), hotkey = "1", show_disabled = true })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_PSI_TRANSPORTER_REMOTE_TELEPORT_TRANSPORT_NO", label = ctx:expand_text(services.translate("Turn the remove off")), description = ctx:expand_text(services.translate("Turn the remote off for now.")), hotkey = "2", show_disabled = true })
             if #_choices > 0 then
                 local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = false })
                 if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -1379,16 +1379,16 @@ return function(E, H)
         end
         do
             local _choices, _targets = {}, {}
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_SELECTOR_01"] == nil or E.cond["EOC_TELEPORT_GATEWAY_SELECTOR_01"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Gateway: <u_val:gateway_destination_name_1>")), description = ctx:expand_text(services.translate("Teleport/Attune to a destination.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_TELEPORT_GATEWAY_SELECTOR_01" end end
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_SELECTOR_02"] == nil or E.cond["EOC_TELEPORT_GATEWAY_SELECTOR_02"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Gateway: <u_val:gateway_destination_name_2>")), description = ctx:expand_text(services.translate("Teleport/Attune to a destination.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_TELEPORT_GATEWAY_SELECTOR_02" end end
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_SELECTOR_03"] == nil or E.cond["EOC_TELEPORT_GATEWAY_SELECTOR_03"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(3), label = ctx:expand_text(services.translate("Gateway: <u_val:gateway_destination_name_3>")), description = ctx:expand_text(services.translate("Teleport/Attune to a destination.")), enabled = _en, hotkey = "3" }); _targets[tostring(3)] = "EOC_TELEPORT_GATEWAY_SELECTOR_03" end end
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_SELECTOR_04"] == nil or E.cond["EOC_TELEPORT_GATEWAY_SELECTOR_04"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(4), label = ctx:expand_text(services.translate("Gateway: <u_val:gateway_destination_name_4>")), description = ctx:expand_text(services.translate("Teleport/Attune to a destination.")), enabled = _en, hotkey = "4" }); _targets[tostring(4)] = "EOC_TELEPORT_GATEWAY_SELECTOR_04" end end
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_SELECTOR_05"] == nil or E.cond["EOC_TELEPORT_GATEWAY_SELECTOR_05"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(5), label = ctx:expand_text(services.translate("Gateway: <u_val:gateway_destination_name_5>")), description = ctx:expand_text(services.translate("Teleport/Attune to a destination.")), enabled = _en, hotkey = "5" }); _targets[tostring(5)] = "EOC_TELEPORT_GATEWAY_SELECTOR_05" end end
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_SELECTOR_06"] == nil or E.cond["EOC_TELEPORT_GATEWAY_SELECTOR_06"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(6), label = ctx:expand_text(services.translate("Gateway: <u_val:gateway_destination_name_6>")), description = ctx:expand_text(services.translate("Teleport/Attune to a destination.")), enabled = _en, hotkey = "6" }); _targets[tostring(6)] = "EOC_TELEPORT_GATEWAY_SELECTOR_06" end end
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_SELECTOR_07"] == nil or E.cond["EOC_TELEPORT_GATEWAY_SELECTOR_07"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(7), label = ctx:expand_text(services.translate("Gateway: <u_val:gateway_destination_name_7>")), description = ctx:expand_text(services.translate("Teleport/Attune to a destination.")), enabled = _en, hotkey = "7" }); _targets[tostring(7)] = "EOC_TELEPORT_GATEWAY_SELECTOR_07" end end
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_SELECTOR_08"] == nil or E.cond["EOC_TELEPORT_GATEWAY_SELECTOR_08"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(8), label = ctx:expand_text(services.translate("Gateway: <u_val:gateway_destination_name_8>")), description = ctx:expand_text(services.translate("Teleport/Attune to a destination.")), enabled = _en, hotkey = "8" }); _targets[tostring(8)] = "EOC_TELEPORT_GATEWAY_SELECTOR_08" end end
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_SELECTOR_09"] == nil or E.cond["EOC_TELEPORT_GATEWAY_SELECTOR_09"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(9), label = ctx:expand_text(services.translate("Gateway: <u_val:gateway_destination_name_9>")), description = ctx:expand_text(services.translate("Teleport/Attune to a destination.")), enabled = _en, hotkey = "9" }); _targets[tostring(9)] = "EOC_TELEPORT_GATEWAY_SELECTOR_09" end end
-            do local _en = (E.cond["EOC_TELEPORT_GATEWAY_SELECTOR_10"] == nil or E.cond["EOC_TELEPORT_GATEWAY_SELECTOR_10"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(10), label = ctx:expand_text(services.translate("Gateway: <u_val:gateway_destination_name_10>")), description = ctx:expand_text(services.translate("Teleport/Attune to a destination.")), enabled = _en, hotkey = "0" }); _targets[tostring(10)] = "EOC_TELEPORT_GATEWAY_SELECTOR_10" end end
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_TELEPORT_GATEWAY_SELECTOR_01", label = ctx:expand_text(services.translate("Gateway: <u_val:gateway_destination_name_1>")), description = ctx:expand_text(services.translate("Teleport/Attune to a destination.")), hotkey = "1" })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_TELEPORT_GATEWAY_SELECTOR_02", label = ctx:expand_text(services.translate("Gateway: <u_val:gateway_destination_name_2>")), description = ctx:expand_text(services.translate("Teleport/Attune to a destination.")), hotkey = "2" })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 3, eoc = "EOC_TELEPORT_GATEWAY_SELECTOR_03", label = ctx:expand_text(services.translate("Gateway: <u_val:gateway_destination_name_3>")), description = ctx:expand_text(services.translate("Teleport/Attune to a destination.")), hotkey = "3" })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 4, eoc = "EOC_TELEPORT_GATEWAY_SELECTOR_04", label = ctx:expand_text(services.translate("Gateway: <u_val:gateway_destination_name_4>")), description = ctx:expand_text(services.translate("Teleport/Attune to a destination.")), hotkey = "4" })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 5, eoc = "EOC_TELEPORT_GATEWAY_SELECTOR_05", label = ctx:expand_text(services.translate("Gateway: <u_val:gateway_destination_name_5>")), description = ctx:expand_text(services.translate("Teleport/Attune to a destination.")), hotkey = "5" })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 6, eoc = "EOC_TELEPORT_GATEWAY_SELECTOR_06", label = ctx:expand_text(services.translate("Gateway: <u_val:gateway_destination_name_6>")), description = ctx:expand_text(services.translate("Teleport/Attune to a destination.")), hotkey = "6" })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 7, eoc = "EOC_TELEPORT_GATEWAY_SELECTOR_07", label = ctx:expand_text(services.translate("Gateway: <u_val:gateway_destination_name_7>")), description = ctx:expand_text(services.translate("Teleport/Attune to a destination.")), hotkey = "7" })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 8, eoc = "EOC_TELEPORT_GATEWAY_SELECTOR_08", label = ctx:expand_text(services.translate("Gateway: <u_val:gateway_destination_name_8>")), description = ctx:expand_text(services.translate("Teleport/Attune to a destination.")), hotkey = "8" })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 9, eoc = "EOC_TELEPORT_GATEWAY_SELECTOR_09", label = ctx:expand_text(services.translate("Gateway: <u_val:gateway_destination_name_9>")), description = ctx:expand_text(services.translate("Teleport/Attune to a destination.")), hotkey = "9" })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 10, eoc = "EOC_TELEPORT_GATEWAY_SELECTOR_10", label = ctx:expand_text(services.translate("Gateway: <u_val:gateway_destination_name_10>")), description = ctx:expand_text(services.translate("Teleport/Attune to a destination.")), hotkey = "0" })
             if #_choices > 0 then
                 local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = true })
                 if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -1409,8 +1409,8 @@ return function(E, H)
 
     EOC["EOC_PSI_TRANSPORTER_REMOTE_TELEPORT"] = function(ctx)
     if H.char_has_items(H.u(ctx), "psionic_transporter_remote_on", 1, 0) then
-        do local _t = math.max(1, H.rand_int(15, 45)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PSI_TRANSPORTER_REMOTE_TELEPORT_BEEP", nil) end end
-        do local _t = math.max(1, H.rand_int(240, 420)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_PSI_TRANSPORTER_REMOTE_TELEPORT_TRANSPORT", nil) end end
+        H.schedule_eoc(H.rand_int(15, 45), "eoc:EOC_PSI_TRANSPORTER_REMOTE_TELEPORT_BEEP")
+        H.schedule_eoc(H.rand_int(240, 420), "eoc:EOC_PSI_TRANSPORTER_REMOTE_TELEPORT_TRANSPORT")
         return true
     end
     return false

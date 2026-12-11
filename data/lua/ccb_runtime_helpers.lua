@@ -1686,6 +1686,7 @@ function M.attach(H, E)
         return 0
     end
     end
+    require("ccb_lua_idioms").attach(H, E)
     return H
 end
 

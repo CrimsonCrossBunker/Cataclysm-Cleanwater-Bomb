@@ -436,7 +436,7 @@ ccb.runtime.handler("spell_stat_salamander_fire_fly_base_casting_time", function
 end)
 ccb.runtime.handler("spell_cast_salamander_fire_fly_field_fd_fire", function(payload)
     local ctx = E.H.ctx_new(payload and payload.has_speaker and payload.speaker or nil, payload and payload.has_interlocutor and payload.interlocutor or nil, {})
-    return ((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('field', "fd_fire"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.field_exists(s.creature.position, "fd_fire", true) end)()) == true
+    return (H.char_in_field(H.u(ctx), "fd_fire")) == true
 end)
 ccb.runtime.handler("spell_impact_salamander_fire_fly", function(payload)
     local ctx = E.H.ctx_new(payload and payload.caster or nil, payload and payload.target_creature or nil, { spell_level = payload and payload.level or 0 })
@@ -560,7 +560,7 @@ ccb.runtime.handler("spell_stat_bloodthorne_druid_heal_from_spilled_blood_spell_
 end)
 ccb.runtime.handler("spell_cast_bloodthorne_druid_heal_from_spilled_blood_spell_json_flag", function(payload)
     local ctx = E.H.ctx_new(payload and payload.has_speaker and payload.speaker or nil, payload and payload.has_interlocutor and payload.interlocutor or nil, {})
-    return (((function() local s = H.creature_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "PLOWABLE"); if not s or not s.position or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.position, "PLOWABLE") end)()) or ((function() local s = H.creature_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SHRUB"); if not s or not s.position or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.position, "SHRUB") end)()) or ((function() local s = H.creature_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "YOUNG"); if not s or not s.position or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.position, "YOUNG") end)())) == true
+    return ((H.creature_terrain_has_flag(H.u(ctx), "PLOWABLE")) or (H.creature_terrain_has_flag(H.u(ctx), "SHRUB")) or (H.creature_terrain_has_flag(H.u(ctx), "YOUNG"))) == true
 end)
 ccb.runtime.handler("spell_impact_bloodthorne_druid_heal_from_spilled_blood_spell", function(payload)
     local ctx = E.H.ctx_new(payload and payload.caster or nil, payload and payload.target_creature or nil, { spell_level = payload and payload.level or 0 })
@@ -568,7 +568,7 @@ ccb.runtime.handler("spell_impact_bloodthorne_druid_heal_from_spilled_blood_spel
 end)
 ccb.runtime.handler("spell_target_bloodthorne_druid_create_thorn_prison_spell_json_flag", function(payload)
     local ctx = E.H.ctx_new(payload and payload.has_speaker and payload.speaker or nil, payload and payload.has_interlocutor and payload.interlocutor or nil, {})
-    return (((function() local s = H.creature_snap(H.npc(ctx)); local fg = H.safe_id('json_flag', "DIGGABLE"); if not s or not s.position or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.position, "DIGGABLE") end)()) or ((function() local s = H.creature_snap(H.npc(ctx)); local fg = H.safe_id('json_flag', "YOUNG"); if not s or not s.position or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.position, "YOUNG") end)()) or ((function() local s = H.creature_snap(H.npc(ctx)); local fg = H.safe_id('json_flag', "SHRUB"); if not s or not s.position or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.position, "SHRUB") end)())) == true
+    return ((H.creature_terrain_has_flag(H.npc(ctx), "DIGGABLE")) or (H.creature_terrain_has_flag(H.npc(ctx), "YOUNG")) or (H.creature_terrain_has_flag(H.npc(ctx), "SHRUB"))) == true
 end)
 ccb.runtime.handler("spell_impact_bloodthorne_druid_create_thorn_prison_spell", function(payload)
     local ctx = E.H.ctx_new(payload and payload.caster or nil, payload and payload.target_creature or nil, { spell_level = payload and payload.level or 0 })
@@ -1308,7 +1308,7 @@ ccb.runtime.handler("spell_impact_eat_dreamdross_fun_3_eater_dross_fun_3", funct
 end)
 ccb.runtime.handler("spell_cast_hedge_make_plants_grow", function(payload)
     local ctx = E.H.ctx_new(payload and payload.has_speaker and payload.speaker or nil, payload and payload.has_interlocutor and payload.interlocutor or nil, {})
-    return (((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_dirt" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_dirtmound" end)())) == true
+    return ((H.char_terrain_id(H.u(ctx)) == "t_dirt") or (H.char_terrain_id(H.u(ctx)) == "t_dirtmound")) == true
 end)
 ccb.runtime.handler("spell_impact_hedge_make_plants_grow", function(payload)
     local ctx = E.H.ctx_new(payload and payload.caster or nil, payload and payload.target_creature or nil, { spell_level = payload and payload.level or 0 })

@@ -74,7 +74,7 @@ ccb.runtime.handler("mon_die_yrax_quadraphract_leg_outcome_quadraphract_hurt", f
 end)
 ccb.runtime.handler("revive_zombie_revive_forms_fungal_mound_json_flag_fungus", function(payload)
     local ctx = E.H.ctx_new(nil, nil, { pos = payload and payload.position or nil, corpse_damage = payload and payload.corpse_damage or 0 })
-    return ((function() local p = H.get_tripoint_var("context", nil, ctx, "loc"); local fg = H.safe_id('json_flag', "FUNGUS"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, "FUNGUS") end)()) == true
+    return (H.pos_terrain_has_flag(H.get_tripoint_var("context", nil, ctx, "loc"), "FUNGUS")) == true
 end)
 ccb.runtime.handler("mon_when_devourer_attacks_grab_2", function(payload)
     local ctx = E.H.ctx_new(payload and payload.attacker or nil, payload and payload.target or nil, {})

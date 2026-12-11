@@ -324,51 +324,51 @@ ccb.runtime.handler("dlg_cond_evac_guard3_dead_trial_2", function(ctx)
 end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing_timer_mindovermatter_pre_cold_to", function(ctx)
-    do local _t = math.max(1, H.rand_int(64800, 129600)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_MINDOVERMATTER_PRE_COLD_TO_COLD", nil) end end
+    H.schedule_eoc(H.rand_int(64800, 129600), "eoc:EOC_MINDOVERMATTER_PRE_COLD_TO_COLD")
     ccb.presentation.notice(ctx:expand_text(services.translate("You touch <npc_name> and reach out with your powers, looking for the illness within them.  You soon find it, a shadow over their lungs, and draw it into yourself.")))
-    do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 600))) end end
+    H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS", 600)
 end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing_activity_act_vitakin_banish_7", function(ctx)
     H.eoc_add_effect(H.u(ctx), "common_cold", services.random.native_float(86400, 1209600), nil, nil, nil)
     ccb.presentation.notice(ctx:expand_text(services.translate("You touch <npc_name> and reach out with your powers, looking for the illness within them.  You soon find it, a shadow over their lungs, and draw it into yourself.")))
-    do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 600))) end end
+    H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS", 600)
 end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing_timer_mindovermatter_pre_flu_to_flu", function(ctx)
-    do local _t = math.max(1, H.rand_int(64800, 129600)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_MINDOVERMATTER_PRE_FLU_TO_FLU", nil) end end
+    H.schedule_eoc(H.rand_int(64800, 129600), "eoc:EOC_MINDOVERMATTER_PRE_FLU_TO_FLU")
     ccb.presentation.notice(ctx:expand_text(services.translate("You touch <npc_name> and reach out with your powers, looking for the illness within them.  You soon find it, a shadow over their lungs, and draw it into yourself.")))
-    do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 600))) end end
+    H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS", 600)
 end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing_activity_act_vitakin_banish_11", function(ctx)
     H.eoc_add_effect(H.u(ctx), "flu", services.random.native_float(259200, 864000), nil, nil, nil)
     ccb.presentation.notice(ctx:expand_text(services.translate("You touch <npc_name> and reach out with your powers, looking for the illness within them.  You soon find it, a shadow over their lungs, and draw it into yourself.")))
-    do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 600))) end end
+    H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS", 600)
 end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing_timer_mindovermatter_pre_2", function(ctx)
-    do local _t = math.max(1, H.rand_int(86400, 259200)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_MINDOVERMATTER_PRE_CONJUNCTIVITIS_VIRAL_TO_CONJUNCTIVITIS_VIRAL", nil) end end
+    H.schedule_eoc(H.rand_int(86400, 259200), "eoc:EOC_MINDOVERMATTER_PRE_CONJUNCTIVITIS_VIRAL_TO_CONJUNCTIVITIS_VIRAL")
     ccb.presentation.notice(ctx:expand_text(services.translate("You touch <npc_name> and reach out with your powers, looking for the illness within them.  You soon find it, a shadow over their eyes, and draw it into yourself.")))
-    do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 600))) end end
+    H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS", 600)
 end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing_activity_act_vitakin_banish_4", function(ctx)
     H.eoc_add_effect(H.u(ctx), "conjunctivitis_viral", (services.random.native_int(0, H.round_half_away(259200)) + 432000), nil, nil, nil)
     ccb.presentation.notice(ctx:expand_text(services.translate("You touch <npc_name> and reach out with your powers, looking for the illness within them.  You soon find it, a shadow over their eyes, and draw it into yourself.")))
-    do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 600))) end end
+    H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS", 600)
 end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing_timer_mindovermatter_pre", function(ctx)
-    do local _t = math.max(1, H.rand_int(86400, 259200)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_MINDOVERMATTER_PRE_CONJUNCTIVITIS_BACTERIAL_TO_CONJUNCTIVITIS_BACTERIAL", nil) end end
+    H.schedule_eoc(H.rand_int(86400, 259200), "eoc:EOC_MINDOVERMATTER_PRE_CONJUNCTIVITIS_BACTERIAL_TO_CONJUNCTIVITIS_BACTERIAL")
     ccb.presentation.notice(ctx:expand_text(services.translate("You touch <npc_name> and reach out with your powers, looking for the illness within them.  You soon find it, a shadow over their eyes, and draw it into yourself.")))
-    do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 600))) end end
+    H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS", 600)
 end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing_activity_act_vitakin_banish_6", function(ctx)
     H.eoc_add_effect(H.u(ctx), "conjunctivitis_bacterial", (services.random.native_int(0, H.round_half_away(259200)) + 432000), nil, nil, nil)
     ccb.presentation.notice(ctx:expand_text(services.translate("You touch <npc_name> and reach out with your powers, looking for the illness within them.  You soon find it, a shadow over their eyes, and draw it into yourself.")))
-    do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 600))) end end
+    H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS", 600)
 end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing_8", function(ctx)
@@ -377,12 +377,12 @@ end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing_activity_act_vitakin_banish_8", function(ctx)
     ccb.presentation.notice(ctx:expand_text(services.translate("You touch <npc_name> and reach out with your powers, looking for the illness within them.  You soon find it, a shadow over their lungs, and draw it into yourself.")))
-    do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 600))) end end
+    H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS", 600)
 end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing_activity_act_vitakin_banish_follower", function(ctx)
     ccb.presentation.notice(ctx:expand_text(services.translate("You touch <npc_name> and reach out with your powers, looking for the illness within them.  You soon find it, a shadow over their lungs, and draw it into yourself.  It tries to find purchase in your lungs, but it can't; plastic and steel are immune to the weaknesses of the flesh.  Denied purchase there, it settles into the surrounding tissue.")))
-    do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 600))) end end
+    H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS", 600)
 end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing_3", function(ctx)
@@ -391,7 +391,7 @@ end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing_activity_act_vitakin_banish_13", function(ctx)
     ccb.presentation.notice(ctx:expand_text(services.translate("You touch <npc_name> and reach out with your powers, looking for the illness within them.  You soon find it, a shadow over their mind, and draw it into yourself.")))
-    do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 900))) end end
+    H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS", 900)
 end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing_6", function(ctx)
@@ -400,7 +400,7 @@ end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing_activity_act_vitakin_banish_9", function(ctx)
     ccb.presentation.notice(ctx:expand_text(services.translate("You touch <npc_name> and reach out with your powers, looking for the illness within them.  You soon find it, a shadow over their mind, and draw it into yourself.")))
-    do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 1800))) end end
+    H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS", 1800)
 end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing_4", function(ctx)
@@ -409,7 +409,7 @@ end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing_activity_act_vitakin_banish_10", function(ctx)
     ccb.presentation.notice(ctx:expand_text(services.translate("You touch <npc_name> and reach out with your powers, looking for the illness within them.  You soon find it, a shadow over their limbs, and draw it into yourself.")))
-    do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 900))) end end
+    H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS", 900)
 end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing_2", function(ctx)
@@ -418,7 +418,7 @@ end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing_activity_act_vitakin_banish_2", function(ctx)
     ccb.presentation.notice(ctx:expand_text(services.translate("You touch <npc_name> and reach out with your powers, looking for the illness within them.  You soon find it, a shadow over their mind, and draw it into yourself.")))
-    do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 1200))) end end
+    H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS", 1200)
 end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing_5", function(ctx)
@@ -427,7 +427,7 @@ end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing_activity_act_vitakin_banish_5", function(ctx)
     ccb.presentation.notice(ctx:expand_text(services.translate("You touch <npc_name> and reach out with your powers, looking for the illness within them.  You soon find it, a shadow over their entire body, and draw it into yourself.")))
-    do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 1200))) end end
+    H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS", 1200)
 end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing_7", function(ctx)
@@ -436,7 +436,7 @@ end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing_activity_act_vitakin_banish_3", function(ctx)
     ccb.presentation.notice(ctx:expand_text(services.translate("You touch <npc_name> and reach out with your powers, looking for the illness within them.  You soon find it, a shadow over their mind, and draw it into yourself.")))
-    do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 600))) end end
+    H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS", 600)
 end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing_9", function(ctx)
@@ -445,7 +445,7 @@ end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing_activity_act_vitakin_banish_12", function(ctx)
     ccb.presentation.notice(ctx:expand_text(services.translate("You touch <npc_name> and reach out with your powers, looking for the illness within them.  You soon find it, a shadow over their head and lungs, and draw it into yourself.")))
-    do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 600))) end end
+    H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_FOLLOWER_ILLNESS", 600)
 end)
 
 ccb.runtime.handler("dlg_act_accept_vitakinetic_healing", function(ctx)
@@ -493,16 +493,16 @@ ccb.runtime.handler("dlg_act_evac_guard3_dead_success", function(ctx)
 end)
 
 ccb.runtime.handler("dlg_act_evac_guard3_dead_success_item_spear_knife_proper_spear_pipe", function(ctx)
-    do local g = H.safe_id('item', "spear_knife_proper"); if g and H.npc(ctx) then services.inventory.remove_type(H.npc(ctx), g) end end
-    do local g = H.safe_id('item', "spear_pipe"); if g and H.npc(ctx) then services.inventory.remove_type(H.npc(ctx), g) end end
-    do local g = H.safe_id('item', "spear_homemade_halfpike"); if g and H.npc(ctx) then services.inventory.remove_type(H.npc(ctx), g) end end
-    do local g = H.safe_id('item', "makeshift_glaive"); if g and H.npc(ctx) then services.inventory.remove_type(H.npc(ctx), g) end end
-    do local g = H.safe_id('item', "modular_m4_carbine"); if g and H.npc(ctx) then services.inventory.remove_type(H.npc(ctx), g) end end
-    do local g = H.safe_id('item', "aksemi"); if g and H.npc(ctx) then services.inventory.remove_type(H.npc(ctx), g) end end
-    do local g = H.safe_id('item', "ar15_50short"); if g and H.npc(ctx) then services.inventory.remove_type(H.npc(ctx), g) end end
-    do local g = H.safe_id('item', "ar15_223short"); if g and H.npc(ctx) then services.inventory.remove_type(H.npc(ctx), g) end end
-    do local g = H.safe_id('item', "mp40"); if g and H.npc(ctx) then services.inventory.remove_type(H.npc(ctx), g) end end
-    do local g = H.safe_id('item', "modular_m16a4"); if g and H.npc(ctx) then services.inventory.remove_type(H.npc(ctx), g) end end
+    H.remove_item(H.npc(ctx), "spear_knife_proper")
+    H.remove_item(H.npc(ctx), "spear_pipe")
+    H.remove_item(H.npc(ctx), "spear_homemade_halfpike")
+    H.remove_item(H.npc(ctx), "makeshift_glaive")
+    H.remove_item(H.npc(ctx), "modular_m4_carbine")
+    H.remove_item(H.npc(ctx), "aksemi")
+    H.remove_item(H.npc(ctx), "ar15_50short")
+    H.remove_item(H.npc(ctx), "ar15_223short")
+    H.remove_item(H.npc(ctx), "mp40")
+    H.remove_item(H.npc(ctx), "modular_m16a4")
 end)
 
 ccb.runtime.handler("dlg_act_evac_guard3_dead_failure_2", function(ctx)
@@ -510,7 +510,7 @@ ccb.runtime.handler("dlg_act_evac_guard3_dead_failure_2", function(ctx)
 end)
 
 ccb.runtime.handler("dlg_act_evac_guard3_dead_success_timer_remove_refugee_center_traitor", function(ctx)
-    do local _t = math.max(1, 0); if services.characters then ccb.tasks.after(_t, "eoc:EOC_REMOVE_REFUGEE_CENTER_TRAITOR_BANISHED", nil) end end
+    H.schedule_eoc(0, "eoc:EOC_REMOVE_REFUGEE_CENTER_TRAITOR_BANISHED")
 end)
 
 ccb.runtime.handler("dlg_act_evac_guard3_dead_success_achievement_mom_oublietted_refugee", function(ctx)
@@ -524,7 +524,7 @@ ccb.runtime.handler("dlg_act_evac_guard3_dead_failure", function(ctx)
 end)
 
 ccb.runtime.handler("dlg_act_evac_guard3_success_tele_timer_remove_refugee_center_traitor", function(ctx)
-    do local _t = math.max(1, 4); if services.characters then ccb.tasks.after(_t, "eoc:EOC_REMOVE_REFUGEE_CENTER_TRAITOR_BANISHED", nil) end end
+    H.schedule_eoc(4, "eoc:EOC_REMOVE_REFUGEE_CENTER_TRAITOR_BANISHED")
 end)
 
 ccb.runtime.handler("dlg_act_evac_guard3_success_telekin_leave_faction_hells_raiders", function(ctx)

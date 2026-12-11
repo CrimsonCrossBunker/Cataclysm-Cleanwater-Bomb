@@ -146,7 +146,7 @@ ccb.runtime.handler("eoc_test:EOC_MIGO_BIO_TECH_SLEEPINESS", function(payload)
     return COND["EOC_MIGO_BIO_TECH_SLEEPINESS"](H.ctx_new(u, npc, vars)) == true
 end)
 EOC["EOC_activate_rm13_sans_rebreather"] = function(ctx)
-    do local _g = H.safe_id('item', "rm13_armor_on"); if H.npc(ctx) and _g then services.items.transform(H.npc(ctx), _g, { active = true }) end end
+    H.transform_item(H.npc(ctx), "rm13_armor_on", { active = true })
     services.messages.add(ctx:expand_text(services.translate("You activate your RM13 combat armor.\nCyclonic air scrubber:          ONLINE.\nRebreather system:             <color_light_red>OFFLINE</color>.\nAcoustic dampening system:      ONLINE.\nDimensional dampening system:   ONLINE.\nThermal regulation system:      ONLINE.\nVision enhancement system:      ONLINE.\nElectro-reactive armor system:  ONLINE.\nAll systems normal.")), "neutral")
     return true
 end
@@ -159,7 +159,7 @@ ccb.runtime.handler("eoc:EOC_activate_rm13_sans_rebreather", function(payload)
 end)
 EOC["EOC_activate_robofac_lens_helmet"] = function(ctx)
     if H.char_has_bionic(H.u(ctx), "bio_robofac_xmlens") and (H.u(ctx) ~= nil and H.safe_id('json_flag', "BLIND") ~= nil and services.inventory.has_worn_flag(H.u(ctx), H.safe_id('json_flag', "BLIND")).value == true) and (H.u(ctx) ~= nil and H.safe_id('json_flag', "DEAF") ~= nil and services.inventory.has_worn_flag(H.u(ctx), H.safe_id('json_flag', "DEAF")).value == true) then
-        do local _g = H.safe_id('item', "robofac_lens_helmet_on"); if H.npc(ctx) and _g then services.items.transform(H.npc(ctx), _g, { active = true }) end end
+        H.transform_item(H.npc(ctx), "robofac_lens_helmet_on", { active = true })
         services.messages.add(ctx:expand_text(services.translate("You flick on your LENS system.\n\"HELLO CEP#03\".\nVisual systems:   ONLINE.\nRadio systems:    ONLINE.\nTargeting HUD:    ONLINE.")), "neutral")
         return true
     else
@@ -176,7 +176,7 @@ ccb.runtime.handler("eoc:EOC_activate_robofac_lens_helmet", function(payload)
 end)
 EOC["EOC_activate_robofac_lens_helmet_pat"] = function(ctx)
     if H.char_has_bionic(H.u(ctx), "bio_robofac_xmlens") and (H.u(ctx) ~= nil and H.safe_id('json_flag', "BLIND") ~= nil and services.inventory.has_worn_flag(H.u(ctx), H.safe_id('json_flag', "BLIND")).value == true) and (H.u(ctx) ~= nil and H.safe_id('json_flag', "DEAF") ~= nil and services.inventory.has_worn_flag(H.u(ctx), H.safe_id('json_flag', "DEAF")).value == true) then
-        do local _g = H.safe_id('item', "robofac_lens_helmet_pat_on"); if H.npc(ctx) and _g then services.items.transform(H.npc(ctx), _g, { active = true }) end end
+        H.transform_item(H.npc(ctx), "robofac_lens_helmet_pat_on", { active = true })
         services.messages.add(ctx:expand_text(services.translate("You flick on your LENS system.\n\"HELLO CEP#03\".\nVisual systems:   ONLINE.\nRadio systems:    ONLINE.\nPat's Frequency:  ONLINE.\nTargeting HUD:    ONLINE.")), "neutral")
         return true
     else
@@ -193,7 +193,7 @@ ccb.runtime.handler("eoc:EOC_activate_robofac_lens_helmet_pat", function(payload
 end)
 EOC["EOC_activate_robofac_arm"] = function(ctx)
     if H.char_has_bionic(H.u(ctx), "bio_robofac_xmarm") then
-        do local _g = H.safe_id('item', "integrated_bio_robofac_xmarm_on"); if H.npc(ctx) and _g then services.items.transform(H.npc(ctx), _g, { active = true }) end end
+        H.transform_item(H.npc(ctx), "integrated_bio_robofac_xmarm_on", { active = true })
         services.messages.add(ctx:expand_text(services.translate("You activate your Hub 01 XM-ARM system.")), "neutral")
         return true
     else
@@ -210,7 +210,7 @@ ccb.runtime.handler("eoc:EOC_activate_robofac_arm", function(payload)
 end)
 EOC["EOC_activate_robofac_back"] = function(ctx)
     if H.char_has_bionic(H.u(ctx), "bio_robofac_xmback") and (H.u(ctx) ~= nil and H.safe_id('json_flag', "ROBOFAC_ARM") ~= nil and services.inventory.has_worn_flag(H.u(ctx), H.safe_id('json_flag', "ROBOFAC_ARM")).value == true) and (H.u(ctx) ~= nil and H.safe_id('json_flag', "ROBOFAC_LEG") ~= nil and services.inventory.has_worn_flag(H.u(ctx), H.safe_id('json_flag', "ROBOFAC_LEG")).value == true) then
-        do local _g = H.safe_id('item', "integrated_bio_robofac_xmback_on"); if H.npc(ctx) and _g then services.items.transform(H.npc(ctx), _g, { active = true }) end end
+        H.transform_item(H.npc(ctx), "integrated_bio_robofac_xmback_on", { active = true })
         services.messages.add(ctx:expand_text(services.translate("You activate your Hub 01 XM-BACK system.")), "neutral")
         return true
     else
@@ -235,7 +235,7 @@ ccb.runtime.handler("eoc:EOC_activate_robofac_back", function(payload)
 end)
 EOC["EOC_activate_robofac_leg"] = function(ctx)
     if H.char_has_bionic(H.u(ctx), "bio_robofac_xmleg") then
-        do local _g = H.safe_id('item', "integrated_bio_robofac_xmleg_on"); if H.npc(ctx) and _g then services.items.transform(H.npc(ctx), _g, { active = true }) end end
+        H.transform_item(H.npc(ctx), "integrated_bio_robofac_xmleg_on", { active = true })
         services.messages.add(ctx:expand_text(services.translate("You activate your Hub 01 XM-LEG system.")), "neutral")
         return true
     else
@@ -376,7 +376,7 @@ EOC["EOC_BALTHAZAR_RADIO_TRUE"] = function(ctx)
         else
             ccb.presentation.notice(ctx:expand_text(services.translate("You turn on the radio.  You hear a broadcast:\n\"If anyone who is listening to this broadcast is willing to do work for weapons, head to the transmitted coordinates.  This message will repeat.\"\nYou write down the coordinates.")))
         end
-        do local _g = H.safe_id('mission', "MISSION_FIND_BALTHAZAR_BUNKER"); if H.u(ctx) and _g then local _res = services.missions.reserve(_g); if _res.ok and _res.value and _res.value.token then services.missions.assign(H.u(ctx), _res.value.token) end end end
+        H.assign_mission(H.u(ctx), "MISSION_FIND_BALTHAZAR_BUNKER")
         return true
     end
     return false
@@ -436,7 +436,7 @@ end)
 EOC["EOC_MIGO_BIO_TECH_MORALE"] = function(ctx)
     if "morale" == (H.var_str("actor", H.npc(ctx), ctx, "mbt_f_function", "")) then
         services.messages.add(ctx:expand_text(services.translate("You feel amazing!")), "neutral")
-        do local _g = H.safe_id('morale', "morale_migo_bio_tech"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 30, 50, { duration = services.time.duration_from_turns(43200), decay_start = services.time.duration_from_turns(36000) }) end end
+        H.add_morale(H.u(ctx), "morale_migo_bio_tech", 30, 50, 43200, 36000)
         return true
     end
     return false
@@ -506,7 +506,7 @@ ccb.runtime.handler("eoc:EOC_string_dimension_phase_immersion_suit_false_start",
     EOC["EOC_string_dimension_phase_immersion_suit_false_start"](H.ctx_new(u, npc, vars))
 end)
 EOC["EOC_military_papr_mask_to_scba"] = function(ctx)
-    do local _g = H.safe_id('item', "military_papr_mask_asr"); if H.npc(ctx) and _g then services.items.transform(H.npc(ctx), _g, nil) end end
+    H.transform_item(H.npc(ctx), "military_papr_mask_asr")
     services.messages.add(ctx:expand_text(services.translate("You switch airflow to the SCBA regulator.")), "neutral")
     return true
 end
@@ -518,7 +518,7 @@ ccb.runtime.handler("eoc:EOC_military_papr_mask_to_scba", function(payload)
     EOC["EOC_military_papr_mask_to_scba"](H.ctx_new(u, npc, vars))
 end)
 EOC["EOC_military_scba_mask_to_papr"] = function(ctx)
-    do local _g = H.safe_id('item', "military_papr_mask"); if H.npc(ctx) and _g then services.items.transform(H.npc(ctx), _g, nil) end end
+    H.transform_item(H.npc(ctx), "military_papr_mask")
     services.messages.add(ctx:expand_text(services.translate("You switch airflow to PAPR mode.")), "neutral")
     return true
 end
@@ -530,7 +530,7 @@ ccb.runtime.handler("eoc:EOC_military_scba_mask_to_papr", function(payload)
     EOC["EOC_military_scba_mask_to_papr"](H.ctx_new(u, npc, vars))
 end)
 EOC["EOC_military_filter_mask_to_papr"] = function(ctx)
-    do local _g = H.safe_id('item', "military_papr_mask"); if H.npc(ctx) and _g then services.items.transform(H.npc(ctx), _g, nil) end end
+    H.transform_item(H.npc(ctx), "military_papr_mask")
     services.messages.add(ctx:expand_text(services.translate("You switch airflow to PAPR mode.")), "neutral")
     return true
 end

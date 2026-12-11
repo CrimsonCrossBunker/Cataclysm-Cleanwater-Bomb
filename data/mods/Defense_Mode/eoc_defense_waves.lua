@@ -11,11 +11,11 @@ return function(E, H)
     local eoc_defense_mode_wave_special_decider
 
     COND["DEFENSE_MODE_FORTRESS_TRAP"] = function(ctx)
-        return (((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "field", 0) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "forest", 0) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "forest_thick", 0) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "lake_shore", 0) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "lake_surface", 0) end)())) == true
+        return ((H.char_near_om_loc(H.u(ctx), "field", 0)) or (H.char_near_om_loc(H.u(ctx), "forest", 0)) or (H.char_near_om_loc(H.u(ctx), "forest_thick", 0)) or (H.char_near_om_loc(H.u(ctx), "lake_shore", 0)) or (H.char_near_om_loc(H.u(ctx), "lake_surface", 0))) == true
     end
 
     EOC["DEFENSE_MODE_FORTRESS_TRAP"] = function(ctx)
-    if ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "field", 0) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "forest", 0) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "forest_thick", 0) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "lake_shore", 0) end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "lake_surface", 0) end)()) then
+    if (H.char_near_om_loc(H.u(ctx), "field", 0)) or (H.char_near_om_loc(H.u(ctx), "forest", 0)) or (H.char_near_om_loc(H.u(ctx), "forest_thick", 0)) or (H.char_near_om_loc(H.u(ctx), "lake_shore", 0)) or (H.char_near_om_loc(H.u(ctx), "lake_surface", 0)) then
         services.messages.add(ctx:expand_text(services.translate("You can't leave your fortress behind!")), "bad")
         H.teleport_to_var(ctx, "global", nil, "your_spawnpoint")
         return true
@@ -130,13 +130,13 @@ return function(E, H)
 
     EOC["EOC_DEFENSE_MODE_PREVENT_DEATH"] = function(ctx)
     if H.global_var_num("revivication_counter") >= 1 then
-        do local _eg = H.safe_id('effect', "hypovolemia"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "redcells_anemia"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "grabbed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "staggered"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "bite"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "bleed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _a = H.u(ctx); if _a then if "=" == '=' then services.needs.set_calories(_a, math.floor((((H.char_snap(H.u(ctx)) or {}).needs or {}).stored_kcal or 0) + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = (((H.char_snap(H.u(ctx)) or {}).needs or {}).stored_kcal or 0); local _d = ("=" == '+=') and _nxt or (("=" == '-=') and -_nxt or (("=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), false) end end end
+        H.remove_effect(H.u(ctx), "hypovolemia")
+        H.remove_effect(H.u(ctx), "redcells_anemia")
+        H.remove_effect(H.u(ctx), "grabbed")
+        H.remove_effect(H.u(ctx), "staggered")
+        H.remove_effect(H.u(ctx), "bite")
+        H.remove_effect(H.u(ctx), "bleed")
+        H.adjust_calories(H.u(ctx), (((H.char_snap(H.u(ctx)) or {}).needs or {}).stored_kcal or 0), "=", false)
         H.set_char_val_extra(H.u(ctx), "pkill", H.char_val_extra(H.u(ctx), "pkill"), "=")
         H.set_char_val_extra(H.u(ctx), "stim", H.char_val_extra(H.u(ctx), "stim"), "=")
         local _a1 = H.u(ctx)

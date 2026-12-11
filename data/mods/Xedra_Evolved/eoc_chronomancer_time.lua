@@ -24,7 +24,7 @@ return function(E, H)
         if _a4 then services.characters.adjust(_a4, { pain = 30 }) end
         H.set_var("actor", H.u(ctx), ctx, "xedra_last_pain_taken", 30)
         H.eoc_add_effect(H.u(ctx), "bleed", 600, "torso", nil, nil)
-        do local _t = math.max(1, 86400); if services.characters then ccb.tasks.after(_t, "eoc:EOC_XEDRA_CHRONOMANCER_LOOPING_WOUND_DAMAGE", nil) end end
+        H.schedule_eoc(86400, "eoc:EOC_XEDRA_CHRONOMANCER_LOOPING_WOUND_DAMAGE")
         return true
     end
     return false
@@ -37,10 +37,10 @@ return function(E, H)
 
     EOC["EOC_XEDRA_CHRONOMANCER_STABLE_TIMELOOP_PREVENT_DEATH"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_xedra_chronomancer_stable_timeloop") then
-        do local _a, _v = H.u(ctx), "blood"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "blood", 0, "=")
         if H.u(ctx) then services.characters.prevent_death(H.u(ctx)); if ctx.prevent_death_fn then ctx.prevent_death_fn() end end
         H.set_char_hp(H.u(ctx), "ALL", 1000, "=")
-        do local _eg = H.safe_id('effect', "effect_xedra_chronomancer_stable_timeloop"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_xedra_chronomancer_stable_timeloop")
         return true
     end
     return false
@@ -54,13 +54,13 @@ return function(E, H)
     if H.char_has_trait(H.u(ctx), "XEDRA_CHRONOMANCER_UNSTABLE_POWERS") == 1 then
         if (H._jm_xedra_chron_toggled_spell_count(ctx) > 0) and (services.random.native_float(0, 5) > H._jm_xedra_chron_toggled_spell_count(ctx)) then
             services.messages.add(ctx:expand_text(services.translate("Your chronomantic powers destabilize and you lose their effects!")), "neutral")
-            do local _eg = H.safe_id('effect', "effect_xedra_chronomancer_chronal_accel"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-            do local _eg = H.safe_id('effect', "effect_xedra_chronomancer_destabilizing_strikes"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-            do local _eg = H.safe_id('effect', "effect_xedra_chronomancer_stabilize_timeline"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-            do local _eg = H.safe_id('effect', "effect_xedra_chronomancer_reverse_entropy"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-            do local _eg = H.safe_id('effect', "effect_xedra_chronomancer_stable_timeloop"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+            H.remove_effect(H.u(ctx), "effect_xedra_chronomancer_chronal_accel")
+            H.remove_effect(H.u(ctx), "effect_xedra_chronomancer_destabilizing_strikes")
+            H.remove_effect(H.u(ctx), "effect_xedra_chronomancer_stabilize_timeline")
+            H.remove_effect(H.u(ctx), "effect_xedra_chronomancer_reverse_entropy")
+            H.remove_effect(H.u(ctx), "effect_xedra_chronomancer_stable_timeloop")
         end
-        do local _t = math.max(1, H.rand_int(1800, 7200)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_XEDRA_CHRONOMANCER_UNSTABLE_POWERS", nil) end end
+        H.schedule_eoc(H.rand_int(1800, 7200), "eoc:EOC_XEDRA_CHRONOMANCER_UNSTABLE_POWERS")
         return true
     end
     return false
@@ -76,7 +76,7 @@ return function(E, H)
         if "bp_null" == "u_xedra_last_damage_taken_bodypart" then
             H.set_char_hp(H.u(ctx), "ALL", H.var_num(H.u(ctx), "xedra_last_damage_taken"), "+=")
             H.set_var("actor", H.u(ctx), ctx, "xedra_last_damage_taken", 0)
-            do local _eg = H.safe_id('effect', "bleed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+            H.remove_effect(H.u(ctx), "bleed")
         else
             H.set_char_hp(H.u(ctx), H.var_str("actor", H.u(ctx), ctx, "xedra_last_damage_taken_bodypart", ""), H.var_num(H.u(ctx), "xedra_last_damage_taken"), "+=")
             local _a3 = H.u(ctx)
@@ -104,19 +104,19 @@ return function(E, H)
         local _a5 = H.u(ctx)
         if _a5 then services.characters.adjust(_a5, { pain = math.floor((H.global_var_num("v_temp_var")) - (H.char_pain(_a5))) }) end
         H.set_var("context", nil, ctx, "temp_var", ctx:expand_text("u_xedra_kcal_before_<context_val:xedra_chronomancer_prefix>"))
-        do local _a = H.u(ctx); if _a then if "=" == '=' then services.needs.set_calories(_a, math.floor(H.global_var_num("v_temp_var") + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = H.global_var_num("v_temp_var"); local _d = ("=" == '+=') and _nxt or (("=" == '-=') and -_nxt or (("=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), false) end end end
+        H.adjust_calories(H.u(ctx), H.global_var_num("v_temp_var"), "=", false)
         H.set_var("context", nil, ctx, "temp_var", ctx:expand_text("u_xedra_thirst_before_<context_val:xedra_chronomancer_prefix>"))
         H.set_char_val_extra(H.u(ctx), "thirst", H.global_var_num("v_temp_var"), "=")
         H.set_var("context", nil, ctx, "temp_var", ctx:expand_text("u_xedra_blood_before_<context_val:xedra_chronomancer_prefix>"))
-        do local _a, _v = H.u(ctx), "blood"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = H.global_var_num("v_temp_var"); local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "blood", H.global_var_num("v_temp_var"), "=")
         H.set_var("context", nil, ctx, "temp_var", ctx:expand_text("u_xedra_redcells_before_<context_val:xedra_chronomancer_prefix>"))
-        do local _a, _v = H.u(ctx), "redcells"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = H.global_var_num("v_temp_var"); local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "redcells", H.global_var_num("v_temp_var"), "=")
         H.set_var("context", nil, ctx, "temp_var", ctx:expand_text("u_xedra_calcium_before_<context_val:xedra_chronomancer_prefix>"))
-        do local _a, _v = H.u(ctx), "calcium"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = H.global_var_num("v_temp_var"); local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "calcium", H.global_var_num("v_temp_var"), "=")
         H.set_var("context", nil, ctx, "temp_var", ctx:expand_text("u_xedra_iron_before_<context_val:xedra_chronomancer_prefix>"))
-        do local _a, _v = H.u(ctx), "iron"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = H.global_var_num("v_temp_var"); local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "iron", H.global_var_num("v_temp_var"), "=")
         H.set_var("context", nil, ctx, "temp_var", ctx:expand_text("u_xedra_vitC_before_<context_val:xedra_chronomancer_prefix>"))
-        do local _a, _v = H.u(ctx), "vitC"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = H.global_var_num("v_temp_var"); local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "vitC", H.global_var_num("v_temp_var"), "=")
         H.set_var("context", nil, ctx, "temp_var", ctx:expand_text("u_xedra_rad_before_<context_val:xedra_chronomancer_prefix>"))
         H.set_char_val_extra(H.u(ctx), "rad", H.global_var_num("v_temp_var"), "=")
         H.set_var("context", nil, ctx, "temp_var", ctx:expand_text("u_xedra_sleepiness_before_<context_val:xedra_chronomancer_prefix>"))
@@ -153,7 +153,7 @@ return function(E, H)
         H.set_char_hp(H.u(ctx), "foot_l", H.global_var_num("v_temp_var"), "=")
         H.set_var("context", nil, ctx, "temp_var", ctx:expand_text("u_xedra_bleed_before_<context_val:xedra_chronomancer_prefix>"))
         if H.global_var_num("v_temp_var") == 0 then
-            do local _eg = H.safe_id('effect', "bleed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+            H.remove_effect(H.u(ctx), "bleed")
         end
         return true
     end
@@ -273,7 +273,7 @@ return function(E, H)
     EOC["EOC_XEDRA_TIME_LOOP_LOOP"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_xedra_time_loop") then
         eoc_xedra_time_load_variables_dynamic(H.sub_ctx(ctx, { ["xedra_chronomancer_prefix"] = "time_loop" }))
-        do local _t = math.max(1, 5); if services.characters then ccb.tasks.after(_t, "eoc:EOC_XEDRA_TIME_LOOP_LOOP", nil) end end
+        H.schedule_eoc(5, "eoc:EOC_XEDRA_TIME_LOOP_LOOP")
         return true
     end
     return false
@@ -298,7 +298,7 @@ return function(E, H)
 
     EOC["eoc_xedra_time_freeze_character_start_activity"] = function(ctx)
     if "effect_xedra_time_freeze" == (H.var_str("context", nil, ctx, "effect", "")) then
-        do local _g = H.safe_id('activity', "act_xedra_time_freeze"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 17280000))) end end
+        H.assign_activity(H.u(ctx), "act_xedra_time_freeze", 17280000)
         eoc_xedra_time_save_variables_dynamic(H.sub_ctx(ctx, { ["xedra_chronomancer_prefix"] = "time_freeze" }))
         return true
     end
@@ -313,7 +313,7 @@ return function(E, H)
     if H.char_has_trait(H.u(ctx), "XEDRA_CHRONOMANCER") == 1 then
         eoc_xedra_looping_wound_begin(H.sub_ctx(ctx))
         eoc_xedra_chronomancer_unstable_powers(H.sub_ctx(ctx))
-        do local _a, _v = H.u(ctx), "xedra_chronomancer_insight"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 51; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "xedra_chronomancer_insight", 51, "=")
         return true
     end
     return false
@@ -326,7 +326,7 @@ return function(E, H)
     EOC["EOC_XEDRA_TIME_LOOP_START_LOOP"] = function(ctx)
     if "effect_xedra_time_loop" == (H.var_str("context", nil, ctx, "effect", "")) then
         eoc_xedra_time_save_variables_dynamic(H.sub_ctx(ctx, { ["xedra_chronomancer_prefix"] = "time_loop" }))
-        do local _t = math.max(1, 5); if services.characters then ccb.tasks.after(_t, "eoc:EOC_XEDRA_TIME_LOOP_LOOP", nil) end end
+        H.schedule_eoc(5, "eoc:EOC_XEDRA_TIME_LOOP_LOOP")
         return true
     end
     return false

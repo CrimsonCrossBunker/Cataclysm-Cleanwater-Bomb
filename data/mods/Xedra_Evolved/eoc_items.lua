@@ -6,7 +6,7 @@ local H = E.H
 local EOC = E.run
 local COND = E.cond
 EOC["EOC_ITEM_HEDGE_WITCHLIGHT_DISMISS"] = function(ctx)
-    do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ITEM_HEDGE_WITCHLIGHT_DISMISS_ACTUAL", nil) end end
+    H.schedule_eoc(1, "eoc:EOC_ITEM_HEDGE_WITCHLIGHT_DISMISS_ACTUAL")
     return true
 end
 ccb.runtime.handler("eoc:EOC_ITEM_HEDGE_WITCHLIGHT_DISMISS", function(payload)

@@ -74,7 +74,7 @@ return function(E, H)
 
     EOC["EOC_DUST_WIND"] = function(ctx)
     if (H.weather_val("windpower") <= 60) and ((services.weather.current().weather and services.weather.current().weather.value) == "early_dust_storm") then
-        do local _cur = H.weather_val('windpower'); local _nxt = 3; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.weather.set_windpower(_val) end
+        do local _cur = H.weather_val('windpower'); local _nxt = 3; local _val = (_cur + _nxt); services.weather.set_windpower(_val) end
         services.messages.add(ctx:expand_text(services.translate("WIND")), "bad")
         return true
     end
@@ -87,7 +87,7 @@ return function(E, H)
 
     EOC["EOC_DUST_WIND_STRONG"] = function(ctx)
     if (H.weather_val("windpower") <= 120) and ((services.weather.current().weather and services.weather.current().weather.value) == "dust_storm") then
-        do local _cur = H.weather_val('windpower'); local _nxt = 4; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.weather.set_windpower(_val) end
+        do local _cur = H.weather_val('windpower'); local _nxt = 4; local _val = (_cur + _nxt); services.weather.set_windpower(_val) end
         services.messages.add(ctx:expand_text(services.translate("WIND")), "bad")
         return true
     end
@@ -169,7 +169,7 @@ return function(E, H)
         H.set_var("global", nil, ctx, "cause_early_dust_storm", 0)
         H.set_var("global", nil, ctx, "cause_dust_storm", 1)
         services.weather.request_update()
-        do local _t = math.max(1, H.rand_int(((H.global_var_num("ds_min_length")) ~= 0) and (H.global_var_num("ds_min_length")) or 3600, ((H.global_var_num("ds_max_length")) ~= 0) and (H.global_var_num("ds_max_length")) or 18000)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_CANCEL_DUST_STORM", nil) end end
+        H.schedule_eoc(H.rand_int(((H.global_var_num("ds_min_length")) ~= 0) and (H.global_var_num("ds_min_length")) or 3600, ((H.global_var_num("ds_max_length")) ~= 0) and (H.global_var_num("ds_max_length")) or 18000), "eoc:EOC_CANCEL_DUST_STORM")
         eoc_dust_storm_message(H.sub_ctx(ctx))
         return true
     end
@@ -184,7 +184,7 @@ return function(E, H)
     if not (((services.weather.current().weather and services.weather.current().weather.value) == "dust_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "early_dust_storm") or (H.global_var_num("cause_dust_storm") == 1) or (H.global_var_num("cause_early_dust_storm") == 1) or ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "early_portal_storm") or (H.global_var_num("cause_portal_storm") == 1) or (H.global_var_num("cause_early_portal_storm") == 1)) then
         H.set_var("global", nil, ctx, "cause_early_dust_storm", 1)
         services.weather.request_update()
-        do local _t = math.max(1, H.rand_int(300, 1800)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_CAUSE_DUST_STORM", nil) end end
+        H.schedule_eoc(H.rand_int(300, 1800), "eoc:EOC_CAUSE_DUST_STORM")
         eoc_early_dust_storm_popup(H.sub_ctx(ctx))
         return true
     end

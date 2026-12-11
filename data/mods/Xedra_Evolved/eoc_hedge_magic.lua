@@ -30,7 +30,7 @@ return function(E, H)
     EOC["EOC_ARVORE_SEED_BEARER_SWITCH_EFFECTS"] = function(ctx)
     if "effect_arvore_seedbearer_cooldown" == (H.var_str("context", nil, ctx, "effect", "")) then
         if services.time_snapshot().season_id == string.lower("winter") then
-            do local _t = math.max(1, 86400); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ARVORE_SEED_BEARER_SWITCH_EFFECTS_WINTER", nil) end end
+            H.schedule_eoc(86400, "eoc:EOC_ARVORE_SEED_BEARER_SWITCH_EFFECTS_WINTER")
         else
             H.eoc_add_effect(H.u(ctx), "effect_arvore_seedbearer_available", -1, nil, nil, nil)
         end
@@ -48,7 +48,7 @@ return function(E, H)
         services.messages.add((services.snippets.native_random("nightmares") or ''), "bad")
         do local _g = H.safe_id('morale', "morale_nightmare"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(services.random.native_int(-30, -15)), -30, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
         H.set_var("global", nil, ctx, "dream_counter", 1)
-        do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_RESET_DREAM_COUNTER", nil) end end
+        H.schedule_eoc(1, "eoc:EOC_RESET_DREAM_COUNTER")
         return true
     end
     return false
@@ -60,7 +60,7 @@ return function(E, H)
 
     EOC["EOC_HEDGE_ACTIVITY_LEVEL_BREAKS_INCREASE_HEALING_RATE"] = function(ctx)
     if (H.has_effect(H.u(ctx), "effect_hedge_increase_healing_rate")) and (H.char_val_extra(H.u(ctx), "activity_level") >= 3) then
-        do local _eg = H.safe_id('effect', "effect_hedge_increase_healing_rate"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_hedge_increase_healing_rate")
         return true
     end
     return false
@@ -72,16 +72,16 @@ return function(E, H)
 
     EOC["EOC_HEDGE_ACTIVITY_TYPE_BREAKS_INCREASE_HEALING_RATE"] = function(ctx)
     if (H.has_effect(H.u(ctx), "effect_hedge_increase_healing_rate")) and (("ACT_MULTIPLE_MINE" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_PICKAXE" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_CHURN" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_MULTIPLE_CONSTRUCTION" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_MOP" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_MULTIPLE_MOP" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_VEHICLE_DECONSTRUCTION" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_MULTIPLE_CHOP_PLANKS" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_MULTIPLE_CHOP_TREES" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_PULP" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_BUILD" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_FERTILIZE_PLOT" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_CLEAR_RUBBLE" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_HACKSAW" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_PRYING" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_CHOP_TREE" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_CHOP_LOGS" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_CHOP_PLANKS" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_JACKHAMMER" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_WORKOUT_HARD" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_WORKOUT_ACTIVE" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_WORKOUT_MODERATE" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_JACKHAMMER" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_TIDY_UP" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_VEHICLE_REPAIR" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_DISASSEMBLE" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_MULTIPLE_DIS" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_MULTIPLE_BUTCHER" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_BUTCHER" == (H.var_str("context", nil, ctx, "activity", "")))) then
-        do local _eg = H.safe_id('effect', "effect_hedge_increase_healing_rate"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_hedge_increase_healing_rate")
         return true
     end
     return false
     end
 
     eoc_hedge_astral_projection_deactivate = function(ctx)
-    do local g = H.safe_id('item', "item_hedge_astral_projection_cord"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-    do local _eg = H.safe_id('effect', "effect_hedge_astral_projection"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "incorporeal"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+    H.remove_item(H.u(ctx), "item_hedge_astral_projection_cord")
+    H.remove_effect(H.u(ctx), "effect_hedge_astral_projection")
+    H.remove_effect(H.u(ctx), "incorporeal")
     H.lose_trait(H.u(ctx), "ASTRAL_PROJECTION_APPEARANCE")
     local _a91 = H.u(ctx)
     local _sn92 = "hedge_astral_projection_return"
@@ -94,7 +94,7 @@ return function(E, H)
     EOC["EOC_HEDGE_ASTRAL_PROJECTION_DEACTIVATE"] = eoc_hedge_astral_projection_deactivate
 
     EOC["EOC_HEDGE_ASTRAL_PROJECTION_DEACTIVATE_REMOVE_BODY"] = function(ctx)
-    do local t = H.npc(ctx); if t then local cs = H.creature_snap(t); if cs and cs.kind == 'monster' then services.monsters.die(t) else services.characters.die(t) end end end
+    H.kill_creature(H.npc(ctx))
     return true
     end
 
@@ -105,8 +105,8 @@ return function(E, H)
     eoc_hedge_astral_projection_weariness_application = function(ctx)
     if H.has_effect(H.u(ctx), "effect_hedge_astral_projection") then
         H.set_var("context", nil, ctx, "calorie_amount", services.random.native_int(0, H.round_half_away(8)))
-        do local _a = H.u(ctx); if _a then if "-=" == '=' then services.needs.set_calories(_a, math.floor((ctx:get_number("calorie_amount") or 0) + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = (ctx:get_number("calorie_amount") or 0); local _d = ("-=" == '+=') and _nxt or (("-=" == '-=') and -_nxt or (("-=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), false) end end end
-        do local _a = H.u(ctx); if _a then if "+=" == '=' then services.needs.set_calories(_a, math.floor((ctx:get_number("calorie_amount") or 0) + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = (ctx:get_number("calorie_amount") or 0); local _d = ("+=" == '+=') and _nxt or (("+=" == '-=') and -_nxt or (("+=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+        H.adjust_calories(H.u(ctx), (ctx:get_number("calorie_amount") or 0), "-=", false)
+        H.adjust_calories(H.u(ctx), (ctx:get_number("calorie_amount") or 0), "+=", ((H.global_var_num("true")) ~= 0))
         return true
     end
     return false
@@ -120,19 +120,19 @@ return function(E, H)
     EOC["EOC_HEDGE_ASTRAL_PROJECTION_WEARINESS_ON_MOVE"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_hedge_astral_projection") then
         H.set_var("context", nil, ctx, "calorie_amount", services.random.native_int(0, H.round_half_away(8)))
-        do local _a = H.u(ctx); if _a then if "-=" == '=' then services.needs.set_calories(_a, math.floor((ctx:get_number("calorie_amount") or 0) + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = (ctx:get_number("calorie_amount") or 0); local _d = ("-=" == '+=') and _nxt or (("-=" == '-=') and -_nxt or (("-=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), false) end end end
-        do local _a = H.u(ctx); if _a then if "+=" == '=' then services.needs.set_calories(_a, math.floor((ctx:get_number("calorie_amount") or 0) + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = (ctx:get_number("calorie_amount") or 0); local _d = ("+=" == '+=') and _nxt or (("+=" == '-=') and -_nxt or (("+=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+        H.adjust_calories(H.u(ctx), (ctx:get_number("calorie_amount") or 0), "-=", false)
+        H.adjust_calories(H.u(ctx), (ctx:get_number("calorie_amount") or 0), "+=", ((H.global_var_num("true")) ~= 0))
         return true
     end
     return false
     end
 
     COND["EOC_HEDGE_BLESSED_WEAPON_LOSE_CHARM"] = function(ctx)
-        return ((function() local fg = H.safe_id('json_flag', "HEDGE_ENCHANTED"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) == true
+        return (H.wielded_has_flag(H.u(ctx), "HEDGE_ENCHANTED")) == true
     end
 
     EOC["EOC_HEDGE_BLESSED_WEAPON_LOSE_CHARM"] = function(ctx)
-    if (function() local fg = H.safe_id('json_flag', "HEDGE_ENCHANTED"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)() then
+    if H.wielded_has_flag(H.u(ctx), "HEDGE_ENCHANTED") then
         H.eoc_run_inv_eocs(H.u(ctx), ctx, "random", nil, { { wielded_only = true } }, { "EOC_HEDGE_BLESS_STEEL_WEAPON_ATTACKS_CHECK_DAMAGE" }, {  })
         return true
     end
@@ -150,8 +150,8 @@ return function(E, H)
 
     EOC["EOC_HEDGE_BLESS_STEEL_WEAPON_ATTACKS_CHECK_DAMAGE"] = function(ctx)
     if H.char_hp(H.npc(ctx), "ALL", false) < (H.char_hp(H.npc(ctx), "bp_null", true) * 0.9) then
-        do local _g = H.safe_id('json_flag', "BLESSED_WEAPON"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, false) end end
-        do local _g = H.safe_id('json_flag', "HEDGE_ENCHANTED"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, false) end end
+        H.set_item_flag(H.npc(ctx), "BLESSED_WEAPON", false)
+        H.set_item_flag(H.npc(ctx), "HEDGE_ENCHANTED", false)
         services.messages.add(ctx:expand_text(services.translate("You no longer feel a sense of purity from your weapon")), "bad")
         return true
     end
@@ -159,21 +159,21 @@ return function(E, H)
     end
 
     EOC["EOC_HEDGE_BLESS_STEEL_WEAPON_EFFECT"] = function(ctx)
-    do local _g = H.safe_id('json_flag', "BLESSED_WEAPON"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, true) end end
-    do local _g = H.safe_id('json_flag', "HEDGE_ENCHANTED"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, true) end end
+    H.set_item_flag(H.npc(ctx), "BLESSED_WEAPON", true)
+    H.set_item_flag(H.npc(ctx), "HEDGE_ENCHANTED", true)
     services.messages.add(ctx:expand_text(services.translate("You pass the weapon through the candleflame after rubbing the mixture of salt and herbs on it while slowly reciting the words of the charm, and when you have finished you feel a sense of surety while holding it")), "good")
     return true
     end
 
     eoc_hedge_chicken_sacrifice_make_rain_caster = function(ctx)
-    do local _eg = H.safe_id('effect', "effect_controlling_weather"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+    H.remove_effect(H.u(ctx), "effect_controlling_weather")
     services.messages.add(ctx:expand_text(services.translate("With a quick cut, you slice the chicken's throat and, as you gut it and fill the corpse with the herbs, honey, and milk, you recite the names of the angels seven times.")), "good")
     H.set_var("actor", H.u(ctx), ctx, "weather_change_limit", 3)
     H.set_var("actor", H.u(ctx), ctx, "weather_stage_up_lower_bound", 120)
     H.set_var("actor", H.u(ctx), ctx, "weather_stage_up_upper_bound", 480)
     H.eoc_add_effect(H.u(ctx), "effect_controlling_weather_rains", 21600, nil, nil, nil)
     H.eoc_add_effect(H.u(ctx), "effect_controlling_weather", services.random.native_float(1800, 10800), nil, nil, nil)
-    do local _t = math.max(1, H.rand_int(H.var_num(H.u(ctx), "weather_stage_up_lower_bound"), H.var_num(H.u(ctx), "weather_stage_up_upper_bound"))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_WEATHER_CONTROL_INITIATE", nil) end end
+    H.schedule_eoc(H.rand_int(H.var_num(H.u(ctx), "weather_stage_up_lower_bound"), H.var_num(H.u(ctx), "weather_stage_up_upper_bound")), "eoc:EOC_WEATHER_CONTROL_INITIATE")
     return true
     end
     EOC["EOC_HEDGE_CHICKEN_SACRIFICE_MAKE_RAIN_CASTER"] = eoc_hedge_chicken_sacrifice_make_rain_caster
@@ -191,7 +191,7 @@ return function(E, H)
 
     EOC["EOC_HEDGE_HIDE_IN_FOREST"] = function(ctx)
     if (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and (H.char_at_om_location(H.u(ctx), "forest_thick") or H.char_at_om_location(H.u(ctx), "forest")) then
-        do local _g = H.safe_id('mutation', "HEDGE_FOREST_BUSH_SHAPE"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+        H.grant_mutation(H.u(ctx), "HEDGE_FOREST_BUSH_SHAPE")
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("Without being in a forest, the charm has no effect.")), "neutral")
@@ -202,17 +202,17 @@ return function(E, H)
     EOC["EOC_HEDGE_LIGHT_FIRE"] = function(ctx)
     H.eoc_spawn_item(H.u(ctx), "hedge_fire_starter", 1, false, false, nil)
     H.eoc_run_inv_eocs(H.u(ctx), ctx, "random", nil, { { id = "hedge_fire_starter" } }, { "EOC_HEDGE_LIGHT_FIRE_ACTIVATE" }, {  })
-    do local g = H.safe_id('item', "hedge_fire_starter"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
+    H.remove_item(H.u(ctx), "hedge_fire_starter")
     return true
     end
 
     EOC["EOC_HEDGE_LIGHT_FIRE_ACTIVATE"] = function(ctx)
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if H.npc(ctx) and H.u(ctx) and _p then services.items.activate(H.npc(ctx), H.u(ctx), "firestarter", { target = _p }) end end
+    H.activate_item_action(H.npc(ctx), H.u(ctx), "firestarter")
     return true
     end
 
     EOC["EOC_HEDGE_MAGIC_LOSE_EFFECTS_ON_SLEEP"] = function(ctx)
-    do local _eg = H.safe_id('effect', "effect_hedge_protect_the_mind"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+    H.remove_effect(H.u(ctx), "effect_hedge_protect_the_mind")
     return true
     end
 
@@ -239,16 +239,16 @@ return function(E, H)
     end
 
     eoc_hedge_magic_remove_attack_effects = function(ctx)
-    do local g = H.safe_id('item', "item_hedge_witchlight"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
+    H.remove_item(H.u(ctx), "item_hedge_witchlight")
     H.lose_trait(H.u(ctx), "HEDGE_FOREST_BUSH_SHAPE")
-    do local _eg = H.safe_id('effect', "effect_invisibility_magic_square"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+    H.remove_effect(H.u(ctx), "effect_invisibility_magic_square")
     return true
     end
     EOC["EOC_HEDGE_MAGIC_REMOVE_ATTACK_EFFECTS"] = eoc_hedge_magic_remove_attack_effects
 
     eoc_hedge_magic_remove_movement_effects = function(ctx)
     H.lose_trait(H.u(ctx), "HEDGE_FOREST_BUSH_SHAPE")
-    do local _eg = H.safe_id('effect', "effect_hedge_no_nightmares"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+    H.remove_effect(H.u(ctx), "effect_hedge_no_nightmares")
     return true
     end
     EOC["EOC_HEDGE_MAGIC_REMOVE_MOVEMENT_EFFECTS"] = eoc_hedge_magic_remove_movement_effects
@@ -289,7 +289,7 @@ return function(E, H)
     EOC["EOC_HEDGE_PREVENT_WILD_ANIMAL_ATTACKS_EXPLOIT_PREVENTER"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_hedge_prevent_wild_animal_attacks") then
         H.set_char_val_extra(H.u(ctx), "anger", 100, "+=")
-        do local _eg = H.safe_id('effect', "effect_hedge_prevent_wild_animal_attacks"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_hedge_prevent_wild_animal_attacks")
         return true
     end
     return false
@@ -301,7 +301,7 @@ return function(E, H)
 
     EOC["EOC_HEDGE_PROTECT_THE_MIND_FROM_PSYCHIC_ASSAULT"] = function(ctx)
     if (H.has_effect(H.u(ctx), "effect_hedge_protect_the_mind")) and ((((H.char_snap(H.u(ctx)) or {}).creature or {}).pain or 0) >= 30) then
-        do local _eg = H.safe_id('effect', "effect_hedge_protect_the_mind"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_hedge_protect_the_mind")
         services.messages.add(ctx:expand_text(services.translate("Your mental defenses break under the pain!")), "bad")
         return true
     end
@@ -341,13 +341,13 @@ return function(E, H)
     do
         local switch_val = H.var_num(H.u(ctx), "preshift_size")
         if switch_val == 1 then
-            do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(12 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 12; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+            H.adjust_calories(H.u(ctx), 12, "/=", ((H.global_var_num("true")) ~= 0))
         elseif switch_val == 2 then
-            do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(6 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 6; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+            H.adjust_calories(H.u(ctx), 6, "/=", ((H.global_var_num("true")) ~= 0))
         elseif switch_val == 3 then
-            do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(2 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 2; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+            H.adjust_calories(H.u(ctx), 2, "/=", ((H.global_var_num("true")) ~= 0))
         elseif switch_val == 4 then
-            do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(1.5 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 1.5; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+            H.adjust_calories(H.u(ctx), 1.5, "/=", ((H.global_var_num("true")) ~= 0))
         elseif switch_val == 5 then
         end
     end
@@ -363,13 +363,13 @@ return function(E, H)
     EOC["EOC_HEDGE_TURN_INTO_BEAR_SIDE_EFFECTS_CURE_FAST"] = function(ctx)
     if (not (H.u(ctx) ~= nil and H.safe_id('json_flag', "SKINCHANGED") ~= nil and services.inventory.has_worn_flag(H.u(ctx), H.safe_id('json_flag', "SKINCHANGED")).value == true)) and (H.has_effect(H.u(ctx), "effect_skinchanged_penalties")) then
         H.set_var("actor", H.u(ctx), ctx, "skinchanged_penalty", H.creature_effect_intensity(H.u(ctx), "effect_skinchanged_penalties"))
-        do local _eg = H.safe_id('effect', "effect_skinchanged_penalties"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_skinchanged_penalties")
         H.eoc_add_effect(H.u(ctx), "effect_skinchanged_penalties", 3600, nil, (H.var_num(H.u(ctx), "skinchanged_penalty") - 1), nil)
         if ((((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0) >= 4) and (H.has_effect(H.u(ctx), "effect_skinchanged_animalistic_mind")) then
-            do local _eg = H.safe_id('effect', "effect_skinchanged_animalistic_mind"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+            H.remove_effect(H.u(ctx), "effect_skinchanged_animalistic_mind")
             services.messages.add(ctx:expand_text(services.translate("You remember your childhood.  The sound of your mother's voice.  You are not a wild beast!")), "good")
         end
-        do local _t = math.max(1, H.rand_int(900, 2700)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_HEDGE_TURN_INTO_BEAR_SIDE_EFFECTS_CURE_FAST", nil) end end
+        H.schedule_eoc(H.rand_int(900, 2700), "eoc:EOC_HEDGE_TURN_INTO_BEAR_SIDE_EFFECTS_CURE_FAST")
         return true
     end
     return false
@@ -392,22 +392,22 @@ return function(E, H)
     end
 
     EOC["EOC_HEDGE_TURN_INTO_BEAR_WEAR_ITEM_INTANGIBLE"] = function(ctx)
-    do local _g = H.safe_id('json_flag', "SEMITANGIBLE"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, true) end end
+    H.set_item_flag(H.npc(ctx), "SEMITANGIBLE", true)
     return true
     end
 
     EOC["EOC_HEDGE_TURN_INTO_BEAR_WEAR_ITEM_REMOVABLE"] = function(ctx)
-    do local _g = H.safe_id('json_flag', "NO_TAKEOFF"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, false) end end
-    do local _g = H.safe_id('json_flag', "SHAPESHIFTED_ARMOR"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, false) end end
+    H.set_item_flag(H.npc(ctx), "NO_TAKEOFF", false)
+    H.set_item_flag(H.npc(ctx), "SHAPESHIFTED_ARMOR", false)
     return true
     end
 
     COND["EOC_HEDGE_WALK_ON_WATER"] = function(ctx)
-        return ((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SWIMMABLE"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, "SWIMMABLE") end)()) == true
+        return (H.char_terrain_has_flag(H.u(ctx), "SWIMMABLE")) == true
     end
 
     EOC["EOC_HEDGE_WALK_ON_WATER"] = function(ctx)
-    if (function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SWIMMABLE"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, "SWIMMABLE") end)() then
+    if H.char_terrain_has_flag(H.u(ctx), "SWIMMABLE") then
         services.messages.add(ctx:expand_text(services.translate("You drop the bark on the water and recite the words of the charm, and as you take your first step, the water feels firm under your feet.")), "good")
         H.eoc_add_effect(H.u(ctx), "effect_hedge_walk_on_water", 1, nil, nil, nil)
         return true
@@ -418,11 +418,11 @@ return function(E, H)
     end
 
     COND["EOC_HEDGE_WALK_ON_WATER_CONTINUANCE_2"] = function(ctx)
-        return ((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SWIMMABLE"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, "SWIMMABLE") end)()) == true
+        return (H.char_terrain_has_flag(H.u(ctx), "SWIMMABLE")) == true
     end
 
     eoc_hedge_walk_on_water_continuance_2 = function(ctx)
-    if (function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SWIMMABLE"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, "SWIMMABLE") end)() then
+    if H.char_terrain_has_flag(H.u(ctx), "SWIMMABLE") then
         if H.char_effect_dur(H.u(ctx), "effect_hedge_walk_on_water", "") <= 2 then
             H.eoc_add_effect(H.u(ctx), "effect_hedge_walk_on_water", 2, nil, nil, nil)
         else
@@ -431,7 +431,7 @@ return function(E, H)
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("As you step on solid ground again, the charm fades.")), "neutral")
-        do local _eg = H.safe_id('effect', "effect_hedge_walk_on_water"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_hedge_walk_on_water")
         return false
     end
     end
@@ -443,7 +443,7 @@ return function(E, H)
 
     EOC["EOC_HEDGE_WALK_ON_WATER_RUNNING_CANCEL"] = function(ctx)
     if (H.has_effect(H.u(ctx), "effect_hedge_walk_on_water")) and ("run" == (H.var_str("context", nil, ctx, "movement_mode", ""))) then
-        do local _eg = H.safe_id('effect', "effect_hedge_walk_on_water"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_hedge_walk_on_water")
         return true
     end
     return false
@@ -466,7 +466,7 @@ return function(E, H)
 
     EOC["EOC_ITEM_HEDGE_WITCHLIGHT_DISMISS_ACTUAL"] = function(ctx)
     services.messages.add(ctx:expand_text(services.translate("The witchlight vanishes without a sound.")), "neutral")
-    do local g = H.safe_id('item', "item_hedge_witchlight"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
+    H.remove_item(H.u(ctx), "item_hedge_witchlight")
     return true
     end
 
@@ -509,21 +509,21 @@ return function(E, H)
 
     EOC["EOC_SHAPESHIFTING_ARMOR_CHECK_SUBSUME_INTO_FORM_APPLY_FLAGS"] = function(ctx)
     if (not (H.char_has_flag(H.npc(ctx), "SEMITANGIBLE"))) and (not (H.char_has_flag(H.npc(ctx), "UNRESTRICTED"))) and (not (H.char_has_flag(H.npc(ctx), "INTEGRATED"))) then
-        do local _g = H.safe_id('json_flag', "SHAPESHIFTED_ARMOR"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, true) end end
-        do local _g = H.safe_id('json_flag', "SEMITANGIBLE"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, true) end end
-        do local _g = H.safe_id('json_flag', "UNRESTRICTED"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, true) end end
-        do local _g = H.safe_id('json_flag', "INTANGIBLE_ARMOR"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, true) end end
-        do local _g = H.safe_id('json_flag', "UNBREAKABLE"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, true) end end
+        H.set_item_flag(H.npc(ctx), "SHAPESHIFTED_ARMOR", true)
+        H.set_item_flag(H.npc(ctx), "SEMITANGIBLE", true)
+        H.set_item_flag(H.npc(ctx), "UNRESTRICTED", true)
+        H.set_item_flag(H.npc(ctx), "INTANGIBLE_ARMOR", true)
+        H.set_item_flag(H.npc(ctx), "UNBREAKABLE", true)
     end
     return true
     end
 
     EOC["EOC_SHAPESHIFTING_ARMOR_CHECK_SUBSUME_INTO_FORM_REMOVE_FLAGS"] = function(ctx)
-    do local _g = H.safe_id('json_flag', "SEMITANGIBLE"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, false) end end
-    do local _g = H.safe_id('json_flag', "INTANGIBLE_ARMOR"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, false) end end
-    do local _g = H.safe_id('json_flag', "UNRESTRICTED"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, false) end end
-    do local _g = H.safe_id('json_flag', "SHAPESHIFTED_ARMOR"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, false) end end
-    do local _g = H.safe_id('json_flag', "UNBREAKABLE"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, false) end end
+    H.set_item_flag(H.npc(ctx), "SEMITANGIBLE", false)
+    H.set_item_flag(H.npc(ctx), "INTANGIBLE_ARMOR", false)
+    H.set_item_flag(H.npc(ctx), "UNRESTRICTED", false)
+    H.set_item_flag(H.npc(ctx), "SHAPESHIFTED_ARMOR", false)
+    H.set_item_flag(H.npc(ctx), "UNBREAKABLE", false)
     return true
     end
 
@@ -607,7 +607,7 @@ return function(E, H)
     EOC["EOC_HEDGE_ASTRAL_PROJECTION_WEARINESS_RECURRING"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_hedge_astral_projection") then
         eoc_hedge_astral_projection_weariness_application(H.sub_ctx(ctx))
-        do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_HEDGE_ASTRAL_PROJECTION_WEARINESS_RECURRING", nil) end end
+        H.schedule_eoc(1, "eoc:EOC_HEDGE_ASTRAL_PROJECTION_WEARINESS_RECURRING")
         return true
     end
     return false
@@ -700,8 +700,8 @@ return function(E, H)
     EOC["EOC_HEDGE_TURN_INTO_BEAR_SIDE_EFFECTS"] = function(ctx)
     if H.u(ctx) ~= nil and H.safe_id('json_flag', "SKINCHANGED") ~= nil and services.inventory.has_worn_flag(H.u(ctx), H.safe_id('json_flag', "SKINCHANGED")).value == true then
         H.eoc_add_effect(H.u(ctx), "effect_skinchanged_penalties", (services.random.native_int(0, H.round_half_away(10800)) + 3600), nil, (H.creature_effect_intensity(H.u(ctx), "effect_skinchanged_penalties") + 1), nil)
-        do local _t = math.max(1, H.rand_int(900, 2700)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_HEDGE_TURN_INTO_BEAR_SIDE_EFFECTS_CURE_FAST", nil) end end
-        do local _t = math.max(1, H.rand_int(21600, 86400)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_HEDGE_TURN_INTO_BEAR_SIDE_EFFECTS", nil) end end
+        H.schedule_eoc(H.rand_int(900, 2700), "eoc:EOC_HEDGE_TURN_INTO_BEAR_SIDE_EFFECTS_CURE_FAST")
+        H.schedule_eoc(H.rand_int(21600, 86400), "eoc:EOC_HEDGE_TURN_INTO_BEAR_SIDE_EFFECTS")
         if (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0) <= 3 then
             H.eoc_add_effect(H.u(ctx), "effect_skinchanged_animalistic_mind", 604800, nil, nil, nil)
             services.messages.add(ctx:expand_text(services.translate("It would be so easy to walk off into the forest and forget you had ever been human.")), "mixed")
@@ -733,29 +733,29 @@ return function(E, H)
         do
             local switch_val = H.var_num(H.u(ctx), "preshift_size")
             if switch_val == 1 then
-                do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(12 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 12; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 12, "/=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 2 then
-                do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(6 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 6; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 6, "/=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 3 then
-                do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(2 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 2; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 2, "/=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 4 then
-                do local _a = H.u(ctx); if _a then if "/=" == '=' then services.needs.set_calories(_a, math.floor(1.5 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 1.5; local _d = ("/=" == '+=') and _nxt or (("/=" == '-=') and -_nxt or (("/=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 1.5, "/=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 5 then
             end
         end
         H.run_eoc("EOC_SHAPESHIFTING_ARMOR_CHECK_RETURN_ARMOR_TO_NORMAL", ctx, nil, nil, nil)
-        do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_HEDGE_TURN_INTO_BEAR_UNWEAR_ITEM_FOLLOWUP", nil) end end
+        H.schedule_eoc(1, "eoc:EOC_HEDGE_TURN_INTO_BEAR_UNWEAR_ITEM_FOLLOWUP")
         return true
     end
     return false
     end
 
     COND["EOC_SLEEP_SHIELD_SEVENOCLOCK"] = function(ctx)
-        return not (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 10)
+        return not ((H.creature_z(H.u(ctx))) == 10)
     end
 
     eoc_sleep_shield_sevenoclock = function(ctx)
-    if not (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == 10) then
+    if not ((H.creature_z(H.u(ctx))) == 10) then
         eoc_sleep_shield_sevenoclock_2(H.sub_ctx(ctx))
         return true
     else
@@ -798,14 +798,14 @@ return function(E, H)
     H.eoc_add_effect(H.u(ctx), "effect_hedge_astral_projection", -1, nil, nil, nil)
     H.eoc_add_effect(H.u(ctx), "incorporeal", -1, nil, nil, nil)
     services.messages.add(ctx:expand_text(services.translate("As you meditate, you feel your spirit slipping free from your body.")), "good")
-    do local _g = H.safe_id('mutation', "ASTRAL_PROJECTION_APPEARANCE"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+    H.grant_mutation(H.u(ctx), "ASTRAL_PROJECTION_APPEARANCE")
     H.eoc_spawn_item(H.u(ctx), "body_astral_projection", 1, false, false, nil)
     H.eoc_spawn_item(H.u(ctx), "item_hedge_astral_projection_cord", 1, false, true, nil)
     local _a88 = H.u(ctx)
     local _sn89 = "hedge_astral_projection_return"
     local _sg90 = (_sn89 ~= "") and H.safe_id("spell", _sn89) or nil
     if _a88 and _sg90 then services.spells.set_level(_a88, _sg90, 0) end
-    do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_HEDGE_ASTRAL_PROJECTION_WEARINESS_RECURRING", nil) end end
+    H.schedule_eoc(1, "eoc:EOC_HEDGE_ASTRAL_PROJECTION_WEARINESS_RECURRING")
     return true
     end
 
@@ -820,21 +820,21 @@ return function(E, H)
         do
             local switch_val = H.var_num(H.u(ctx), "preshift_size")
             if switch_val == 1 then
-                do local _a = H.u(ctx); if _a then if "*=" == '=' then services.needs.set_calories(_a, math.floor(12 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 12; local _d = ("*=" == '+=') and _nxt or (("*=" == '-=') and -_nxt or (("*=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 12, "*=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 2 then
-                do local _a = H.u(ctx); if _a then if "*=" == '=' then services.needs.set_calories(_a, math.floor(6 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 6; local _d = ("*=" == '+=') and _nxt or (("*=" == '-=') and -_nxt or (("*=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 6, "*=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 3 then
-                do local _a = H.u(ctx); if _a then if "*=" == '=' then services.needs.set_calories(_a, math.floor(2 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 2; local _d = ("*=" == '+=') and _nxt or (("*=" == '-=') and -_nxt or (("*=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 2, "*=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 4 then
-                do local _a = H.u(ctx); if _a then if "*=" == '=' then services.needs.set_calories(_a, math.floor(1.5 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 1.5; local _d = ("*=" == '+=') and _nxt or (("*=" == '-=') and -_nxt or (("*=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.u(ctx), 1.5, "*=", ((H.global_var_num("true")) ~= 0))
             elseif switch_val == 5 then
             end
         end
         H.run_eoc("EOC_SHAPESHIFTING_ARMOR_CHECK_SUBSUME_INTO_FORM", ctx, nil, nil, nil)
-        do local _g = H.safe_id('mutation', "TURN_INTO_BEAR_TRAITS"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+        H.grant_mutation(H.u(ctx), "TURN_INTO_BEAR_TRAITS")
         H.eoc_run_inv_eocs(H.u(ctx), ctx, "random", nil, { { worn_only = true } }, { "EOC_HEDGE_TURN_INTO_BEAR_WEAR_ITEM_INTANGIBLE" }, {  })
         H.eoc_run_inv_eocs(H.u(ctx), ctx, "random", nil, { { worn_only = true } }, { "EOC_HEDGE_TURN_INTO_BEAR_WEAR_ITEM_REMOVABLE" }, {  })
-        do local _t = math.max(1, H.rand_int(21600, 86400)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_HEDGE_TURN_INTO_BEAR_SIDE_EFFECTS", nil) end end
+        H.schedule_eoc(H.rand_int(21600, 86400), "eoc:EOC_HEDGE_TURN_INTO_BEAR_SIDE_EFFECTS")
         return true
     end
     return false

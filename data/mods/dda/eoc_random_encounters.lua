@@ -29,7 +29,7 @@ return function(E, H)
     EOC["EOC_BANISH_SELF"] = eoc_banish_self
 
     EOC["EOC_BANISH_TARGET_MONSTER"] = function(ctx)
-    do local _a = H.npc(ctx); if _a then local cs = H.creature_snap(_a); H.eoc_cast_spell(_a, "SPELL_BANISH_SELF", (cs and cs.kind == 'monster'), nil) end end
+    H.creature_cast_spell(H.npc(ctx), "SPELL_BANISH_SELF")
     return true
     end
 
@@ -40,7 +40,7 @@ return function(E, H)
     EOC["EOC_BLANK_BODY_AVATAR_COPY"] = function(ctx)
     if ctx:has_speaker() then
         if ((H.char_snap(H.u(ctx)) or {}).avatar == true) and services.random.native_probability((1), (50)) then
-            do local _a = H.npc(ctx); if _a then local cs = H.creature_snap(_a); H.eoc_cast_spell(_a, "blank_body_avatar_copy_polymorph", (cs and cs.kind == 'monster'), { hit_self = true }) end end
+            H.creature_cast_spell(H.npc(ctx), "blank_body_avatar_copy_polymorph", { hit_self = true })
         end
         return true
     end
@@ -98,7 +98,7 @@ return function(E, H)
     end
 
     EOC["EOC_DELETE_STARTER_MUTAGENS"] = function(ctx)
-    do local t = H.npc(ctx); if t then local cs = H.creature_snap(t); if cs and cs.kind == 'monster' then services.monsters.die(t) else services.characters.die(t) end end end
+    H.kill_creature(H.npc(ctx))
     return true
     end
 
@@ -119,15 +119,15 @@ return function(E, H)
     if H.u(ctx) ~= nil and services.characters.is_underwater(H.u(ctx)).value == true then
         if (H.has_effect(H.u(ctx), "spores")) and services.random.native_probability((1), (10)) then
             services.messages.add(ctx:expand_text(services.translate("You scrub your body extensively, and spores are finally gone.")), "good")
-            do local _eg = H.safe_id('effect', "spores"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+            H.remove_effect(H.u(ctx), "spores")
         end
         if H.has_effect(H.u(ctx), "boomered") then
             services.messages.add(ctx:expand_text(services.translate("You wash the bile from your face.")), "good")
-            do local _eg = H.safe_id('effect', "boomered"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+            H.remove_effect(H.u(ctx), "boomered")
         end
         if H.has_effect(H.u(ctx), "corroding") then
             services.messages.add(ctx:expand_text(services.translate("You wash the acid from your body.")), "good")
-            do local _eg = H.safe_id('effect', "corroding"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+            H.remove_effect(H.u(ctx), "corroding")
         end
         return true
     end
@@ -191,7 +191,7 @@ return function(E, H)
         do local _cs = H.creature_snap(H.u(ctx)); local _mg = H.safe_id('monster', "mon_XEDRA_soldier") or H.safe_id('monster_group', "mon_XEDRA_soldier"); if _cs and _mg then local _sr = services.spawns.population(_mg, _cs.position, { count = math.floor(services.random.native_int(2, 3)), min_radius = 4, max_radius = 10, lifespan = { minimum = services.time.duration_from_turns(60), maximum = services.time.duration_from_turns(120) } }); 
         end end
         do local _p = H.get_tripoint_var("global", nil, ctx, "MERC_LOC"); if _p then services.sound.emit(_p, 50, "speech", (services.snippets.native_random("<XEDRA_OFFICER>") or ''), false) end end
-        do local _t = math.max(1, H.rand_int(30, 50)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_HAUNTING", nil) end end
+        H.schedule_eoc(H.rand_int(30, 50), "eoc:EOC_HAUNTING")
         return false
     end
     end
@@ -201,8 +201,8 @@ return function(E, H)
     do local _cs = H.creature_snap(H.u(ctx)); local _mg = H.safe_id('monster', "mon_XEDRA_officer") or H.safe_id('monster_group', "mon_XEDRA_officer"); if _cs and _mg then local _sr = services.spawns.population(_mg, _cs.position, { count = 1, min_radius = 1, max_radius = 2 }); 
         if not (_sr.ok and _sr.value and (_sr.value.spawned or 0) > 0) then eoc_haunting_spawn(H.sub_ctx(ctx)) end
     end end
-    do local _p, _g = H.get_tripoint_var("global", nil, ctx, "MERC_LOC"), H.safe_id('terrain_furniture_transform', "merc_darkness_transform"); if _p and _g then services.world.transform_radius(_p, 20, _g, nil) end end
-    do local _p, _g = H.get_tripoint_var("global", nil, ctx, "MERC_LOC"), H.safe_id('terrain_furniture_transform', "merc_darkness_transform_walls"); if _p and _g then services.world.transform_radius(_p, 20, _g, nil) end end
+    H.transform_pos_radius(H.get_tripoint_var("global", nil, ctx, "MERC_LOC"), 20, "merc_darkness_transform")
+    H.transform_pos_radius(H.get_tripoint_var("global", nil, ctx, "MERC_LOC"), 20, "merc_darkness_transform_walls")
     return true
     end
     EOC["EOC_HAUNTING_SPAWN"] = eoc_haunting_spawn
@@ -232,7 +232,7 @@ return function(E, H)
         H.eoc_cast_spell(H.u(ctx), "MAGIC_CASCADE", false, nil)
     else
         H.eoc_cast_spell(H.u(ctx), "MAGIC_CASCADE", false, nil)
-        do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_MAGIC_CASCADE", nil) end end
+        H.schedule_eoc(1, "eoc:EOC_MAGIC_CASCADE")
     end
     return true
     end
@@ -264,12 +264,12 @@ return function(E, H)
     EOC["EOC_SPAWN_MANSION_MONSTERS"] = eoc_spawn_mansion_monsters
 
     eoc_spawn_mansion_monsters_near_player = function(ctx)
-    if ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "mansion_boarded_t2d_start", 1) end)()) and (services.random.native_int(0, H.round_half_away(2)) == 0) then
+    if (H.char_near_om_loc(H.u(ctx), "mansion_boarded_t2d_start", 1)) and (services.random.native_int(0, H.round_half_away(2)) == 0) then
         do local _cs = H.creature_snap(H.u(ctx)); local _mg = H.safe_id('monster', "mon_zombie_resort_dancer") or H.safe_id('monster_group', "mon_zombie_resort_dancer"); if _cs and _mg then local _sr = services.spawns.population(_mg, _cs.position, { count = math.floor((1 + services.random.native_int(0, H.round_half_away(1)))), min_radius = 3, max_radius = 5 }); 
         end end
         ccb.presentation.notice(ctx:expand_text(services.translate("What was that sound?")))
     end
-    if ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "mansion_boarded_t2_start", 1) end)()) and (services.random.native_int(0, H.round_half_away(1)) == 0) then
+    if (H.char_near_om_loc(H.u(ctx), "mansion_boarded_t2_start", 1)) and (services.random.native_int(0, H.round_half_away(1)) == 0) then
         do local _cs = H.creature_snap(H.u(ctx)); local _mg = H.safe_id('monster_group', "GROUP_SCENARIO_PANICROOM"); if _cs and _mg then local _sr = services.spawns.population(_mg, _cs.position, { count = math.floor((1 + services.random.native_int(0, H.round_half_away(1)))), max_radius = 2 }); 
         end end
         ccb.presentation.notice(ctx:expand_text(services.translate("Is there someone else in here?")))
@@ -314,17 +314,17 @@ return function(E, H)
                 services.messages.add(ctx:expand_text(services.translate("As it stops moving, the creature quickly begins to darken and turn translucent, shattering like glass soon after.")), "info")
             end
         elseif switch_val == 1 then
-            do local _p = H.get_tripoint_var("context", nil, ctx, "death_loc"); local _g = H.safe_id('item', "corpse_yugg_rubber"); if _p and _g then services.world.spawn_item(_p, _g, 1) end end
+            H.spawn_world_item(H.get_tripoint_var("context", nil, ctx, "death_loc"), "corpse_yugg_rubber", 1)
             if H.u(ctx) ~= nil and services.creatures.player_can_see(H.u(ctx)).value == true then
                 services.messages.add(ctx:expand_text(services.translate("As it stops moving, the creature's skin turns darker and it falls limp like a pool noodle.")), "info")
             end
         elseif switch_val == 2 then
-            do local _p = H.get_tripoint_var("context", nil, ctx, "death_loc"); local _g = H.safe_id('item', "corpse_yugg_mutflesh"); if _p and _g then services.world.spawn_item(_p, _g, 1) end end
+            H.spawn_world_item(H.get_tripoint_var("context", nil, ctx, "death_loc"), "corpse_yugg_mutflesh", 1)
             if H.u(ctx) ~= nil and services.creatures.player_can_see(H.u(ctx)).value == true then
                 services.messages.add(ctx:expand_text(services.translate("As it stops moving, the creature seems to lose all detail and falls limply on the ground with a wet thud.")), "info")
             end
         elseif switch_val == 3 then
-            do local _p = H.get_tripoint_var("context", nil, ctx, "death_loc"); local _g = H.safe_id('item', "corpse_yugg_jade"); if _p and _g then services.world.spawn_item(_p, _g, 1) end end
+            H.spawn_world_item(H.get_tripoint_var("context", nil, ctx, "death_loc"), "corpse_yugg_jade", 1)
             if H.u(ctx) ~= nil and services.creatures.player_can_see(H.u(ctx)).value == true then
                 services.messages.add(ctx:expand_text(services.translate("As it stops moving, the creature seems to stiffen as it skins seems to harden and take a form not dissimilar to stone.")), "info")
             end
@@ -354,7 +354,7 @@ return function(E, H)
     EOC["EOC_absence_capture_attack"] = function(ctx)
     if ((function() local p1, p2 = (H.char_snap(H.u(ctx)) or {}).creature.position, (H.char_snap(H.npc(ctx)) or {}).creature.position; if not p1 or not p2 then return 0 end; return math.max(math.abs((p1.x or 0)-(p2.x or 0)), math.abs((p1.y or 0)-(p2.y or 0))) end)()) > 3 then
         H.eoc_loc_var(H.u(ctx), ctx, "global", "portal_cage", nil, nil, nil, nil, nil, false, true, {  }, {  })
-        do local _p, _g = H.get_tripoint_var("global", nil, ctx, "portal_cage"), H.safe_id('terrain_furniture_transform', "portal_cage_transform"); if _p and _g then services.world.transform_radius(_p, 2, _g, nil) end end
+        H.transform_pos_radius(H.get_tripoint_var("global", nil, ctx, "portal_cage"), 2, "portal_cage_transform")
         do local _p, _g = H.get_tripoint_var("global", nil, ctx, "portal_cage"), H.safe_id('terrain_furniture_transform', "portal_cage_revert_transform"); if _p and _g then services.world.transform_radius(_p, 2, _g, { delay = services.time.duration_from_turns(H.rand_int(3, 5)) }) end end
         services.messages.add(ctx:expand_text(services.translate("All the empty space around you is suddenly even emptier than should be possible.")), "neutral")
         return true
@@ -640,17 +640,17 @@ return function(E, H)
     end
 
     eoc_remove_amigara_effect = function(ctx)
-    do local _eg = H.safe_id('effect', "effect_amigara"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+    H.remove_effect(H.u(ctx), "effect_amigara")
     return true
     end
     EOC["EOC_remove_amigara_effect"] = eoc_remove_amigara_effect
 
     EOC["EOC_repair_imperfect_doll"] = function(ctx)
-    do local g = H.safe_id('item', "imperfect_doll_features"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-    do local g = H.safe_id('item', "imperfect_doll_arms"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-    do local g = H.safe_id('item', "imperfect_doll_legs"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
+    H.remove_item(H.u(ctx), "imperfect_doll_features")
+    H.remove_item(H.u(ctx), "imperfect_doll_arms")
+    H.remove_item(H.u(ctx), "imperfect_doll_legs")
     H.eoc_spawn_item(H.u(ctx), "imperfect_doll_complete", 1, false, false, nil)
-    do local _p, _g = (H.creature_snap(H.u(ctx)) or {}).position, H.safe_id('terrain_furniture_transform', "imperfect_doll_to_couch"); if _p and _g then services.world.transform_radius(_p, 5, _g, nil) end end
+    H.transform_pos_radius(H.creature_pos(H.u(ctx)), 5, "imperfect_doll_to_couch")
     return true
     end
 
@@ -716,21 +716,21 @@ return function(E, H)
     end
 
     EOC["EOC_swap_glass_apple_for_arms"] = function(ctx)
-    do local g = H.safe_id('item', "glass_apple"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
+    H.remove_item(H.u(ctx), "glass_apple")
     H.eoc_spawn_item(H.u(ctx), "imperfect_doll_arms", 1, false, false, nil)
     return true
     end
 
     EOC["EOC_swap_glass_boat_for_legs"] = function(ctx)
-    do local g = H.safe_id('item', "glass_boat"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
+    H.remove_item(H.u(ctx), "glass_boat")
     H.eoc_spawn_item(H.u(ctx), "imperfect_doll_legs", 1, false, false, nil)
     return true
     end
 
     EOC["EOC_swap_glass_book_for_eyes"] = function(ctx)
-    do local g = H.safe_id('item', "glass_book"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
+    H.remove_item(H.u(ctx), "glass_book")
     H.eoc_spawn_item(H.u(ctx), "imperfect_doll_features", 1, false, false, nil)
-    do local _p, _g = (H.creature_snap(H.u(ctx)) or {}).position, H.safe_id('terrain_furniture_transform', "glass_book_on_shelf"); if _p and _g then services.world.transform_radius(_p, 5, _g, nil) end end
+    H.transform_pos_radius(H.creature_pos(H.u(ctx)), 5, "glass_book_on_shelf")
     return true
     end
 
@@ -802,7 +802,7 @@ return function(E, H)
     end
 
     EOC["_EOC_HURT_WEAVER"] = function(ctx)
-    do local _g, _a = H.safe_id('damage_type', "pure"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, 20, { body_part = H.safe_id('body_part', "torso") }) end end
+    H.damage_creature(H.u(ctx), "pure", 20, "torso")
     return true
     end
 
@@ -829,11 +829,11 @@ return function(E, H)
     end
 
     COND["lightning"] = function(ctx)
-        return (((services.weather.current().weather and services.weather.current().weather.value) == "lightning") and services.random.native_probability(1, (600)) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) >= 0)) == true
+        return (((services.weather.current().weather and services.weather.current().weather.value) == "lightning") and services.random.native_probability(1, (600)) and ((H.creature_z(H.u(ctx))) >= 0)) == true
     end
 
     EOC["lightning"] = function(ctx)
-    if ((services.weather.current().weather and services.weather.current().weather.value) == "lightning") and services.random.native_probability(1, (600)) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) >= 0) then
+    if ((services.weather.current().weather and services.weather.current().weather.value) == "lightning") and services.random.native_probability(1, (600)) and ((H.creature_z(H.u(ctx))) >= 0) then
         services.messages.add(ctx:expand_text(services.translate("A flash of lightning illuminates your surroundings!")), "neutral")
         services.sound.play_if_audible("thunder_near", "environment", 80)
         services.weather.activate_lightning()
@@ -844,11 +844,11 @@ return function(E, H)
     end
 
     COND["scarlet_gust_1"] = function(ctx)
-        return ((((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_1") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_2") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_3") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4")) and services.random.native_probability(1, (300)) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) >= 0)) == true
+        return ((((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_1") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_2") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_3") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4")) and services.random.native_probability(1, (300)) and ((H.creature_z(H.u(ctx))) >= 0)) == true
     end
 
     EOC["scarlet_gust_1"] = function(ctx)
-    if (((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_1") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_2") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_3") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4")) and services.random.native_probability(1, (300)) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) >= 0) then
+    if (((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_1") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_2") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_3") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4")) and services.random.native_probability(1, (300)) and ((H.creature_z(H.u(ctx))) >= 0) then
         services.messages.add(ctx:expand_text(services.translate("Winds whisper in the distance.")), "neutral")
         return true
     end
@@ -856,37 +856,37 @@ return function(E, H)
     end
 
     COND["scarlet_gust_2"] = function(ctx)
-        return ((((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_3") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4")) and services.random.native_probability(1, (300)) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) >= 0)) == true
+        return ((((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_3") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4")) and services.random.native_probability(1, (300)) and ((H.creature_z(H.u(ctx))) >= 0)) == true
     end
 
     EOC["scarlet_gust_2"] = function(ctx)
-    if (((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_3") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4")) and services.random.native_probability(1, (300)) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) >= 0) then
+    if (((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_3") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4")) and services.random.native_probability(1, (300)) and ((H.creature_z(H.u(ctx))) >= 0) then
         services.messages.add(ctx:expand_text(services.translate("The wind moans through the fog.")), "neutral")
-        do local _cur = H.weather_val('windpower'); local _nxt = 30; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.weather.set_windpower(_val) end
+        do local _cur = H.weather_val('windpower'); local _nxt = 30; local _val = _nxt; services.weather.set_windpower(_val) end
         return true
     end
     return false
     end
 
     COND["scarlet_gust_3"] = function(ctx)
-        return (((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4") and services.random.native_probability(1, (300)) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) >= 0)) == true
+        return (((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4") and services.random.native_probability(1, (300)) and ((H.creature_z(H.u(ctx))) >= 0)) == true
     end
 
     EOC["scarlet_gust_3"] = function(ctx)
-    if ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4") and services.random.native_probability(1, (300)) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) >= 0) then
+    if ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4") and services.random.native_probability(1, (300)) and ((H.creature_z(H.u(ctx))) >= 0) then
         services.messages.add(ctx:expand_text(services.translate("You hear winds howl high in the sky!")), "neutral")
-        do local _cur = H.weather_val('windpower'); local _nxt = 50; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.weather.set_windpower(_val) end
+        do local _cur = H.weather_val('windpower'); local _nxt = 50; local _val = _nxt; services.weather.set_windpower(_val) end
         return true
     end
     return false
     end
 
     COND["scarlet_lightning"] = function(ctx)
-        return ((((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_5")) and services.random.native_probability(1, (200)) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) >= 0)) == true
+        return ((((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_5")) and services.random.native_probability(1, (200)) and ((H.creature_z(H.u(ctx))) >= 0)) == true
     end
 
     EOC["scarlet_lightning"] = function(ctx)
-    if (((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_5")) and services.random.native_probability(1, (200)) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) >= 0) then
+    if (((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_5")) and services.random.native_probability(1, (200)) and ((H.creature_z(H.u(ctx))) >= 0) then
         services.messages.add(ctx:expand_text(services.translate("A flash of lightning illuminates the scarlet sky!")), "neutral")
         services.sound.play_if_audible("thunder_near", "environment", 80)
         services.weather.activate_lightning()
@@ -897,11 +897,11 @@ return function(E, H)
     end
 
     COND["scarlet_thunder"] = function(ctx)
-        return ((((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_3") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_5")) and services.random.native_probability(1, (100)) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) >= 0)) == true
+        return ((((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_3") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_5")) and services.random.native_probability(1, (100)) and ((H.creature_z(H.u(ctx))) >= 0)) == true
     end
 
     EOC["scarlet_thunder"] = function(ctx)
-    if (((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_3") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_5")) and services.random.native_probability(1, (100)) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) >= 0) then
+    if (((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_3") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_5")) and services.random.native_probability(1, (100)) and ((H.creature_z(H.u(ctx))) >= 0) then
         services.messages.add(ctx:expand_text(services.translate("You hear a distant rumble of thunder.")), "neutral")
         services.sound.play_from_outdoors("thunder_far", "environment", 80)
         return true
@@ -948,11 +948,11 @@ return function(E, H)
     end
 
     COND["thunder"] = function(ctx)
-        return ((((services.weather.current().weather and services.weather.current().weather.value) == "thunder") or ((services.weather.current().weather and services.weather.current().weather.value) == "lightning")) and services.random.native_probability(1, (50)) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) >= 0)) == true
+        return ((((services.weather.current().weather and services.weather.current().weather.value) == "thunder") or ((services.weather.current().weather and services.weather.current().weather.value) == "lightning")) and services.random.native_probability(1, (50)) and ((H.creature_z(H.u(ctx))) >= 0)) == true
     end
 
     EOC["thunder"] = function(ctx)
-    if (((services.weather.current().weather and services.weather.current().weather.value) == "thunder") or ((services.weather.current().weather and services.weather.current().weather.value) == "lightning")) and services.random.native_probability(1, (50)) and (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) >= 0) then
+    if (((services.weather.current().weather and services.weather.current().weather.value) == "thunder") or ((services.weather.current().weather and services.weather.current().weather.value) == "lightning")) and services.random.native_probability(1, (50)) and ((H.creature_z(H.u(ctx))) >= 0) then
         services.messages.add(ctx:expand_text(services.translate("You hear a distant rumble of thunder.")), "neutral")
         services.sound.play_from_outdoors("thunder_far", "environment", 80)
         return true
@@ -992,7 +992,7 @@ return function(E, H)
     EOC["EOC_HAUNTING_QUEUE_STOP"] = function(ctx)
     local _ach25 = H.safe_id("achievement", "achievement_officer_kill")
     if _ach25 then services.achievements.complete(_ach25) end
-    do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_HAUNTING_STOP", nil) end end
+    H.schedule_eoc(1, "eoc:EOC_HAUNTING_STOP")
     return true
     end
 
@@ -1036,7 +1036,7 @@ return function(E, H)
         do local _p = H.get_tripoint_var("context", nil, ctx, "loc"); local _g = H.safe_id('item_group', "amigara_drops"); if _p and _g then local _its = services.items.possible_from_group(_g); services.world.spawn_item(_p, _g, 1) end end
         eoc_remove_amigara_effect(H.sub_ctx(ctx))
         if ctx:has_speaker() then
-            do local _eg = H.safe_id('effect', "effect_amigara"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+            H.remove_effect(H.u(ctx), "effect_amigara")
             H.set_var("actor", H.u(ctx), ctx, "general_talk_clearead_amigara_mine", "yes")
             services.messages.add(ctx:expand_text(services.translate("As the last of the horrors fell dead, you notice a strange thing popped up from nowhere and dropped on the ground.")), "info")
         end
@@ -1051,10 +1051,10 @@ return function(E, H)
     H.set_var("context", nil, ctx, "description", services.translate("option 3"))
     do
         local _choices, _targets = {}, {}
-        do local _en = (E.cond["EOC_selector_test_1"] == nil or E.cond["EOC_selector_test_1"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("name_1")), description = ctx:expand_text(services.translate("option 1")), enabled = _en, hotkey = "a" }); _targets[tostring(1)] = "EOC_selector_test_1" end end
-        do local _en = (E.cond["EOC_selector_test_2"] == nil or E.cond["EOC_selector_test_2"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("name_2")), description = ctx:expand_text(services.translate("option 2")), enabled = _en, hotkey = "b" }); _targets[tostring(2)] = "EOC_selector_test_2" end end
-        do local _en = (E.cond["EOC_selector_test_3"] == nil or E.cond["EOC_selector_test_3"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(3), label = ctx:expand_text(services.translate("<context_val:name>")), description = ctx:expand_text(services.translate("<context_val:description>")), enabled = _en, hotkey = "c" }); _targets[tostring(3)] = "EOC_selector_test_3" end end
-        do local _en = (E.cond["EOC_selector_test_4"] == nil or E.cond["EOC_selector_test_4"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(4), label = ctx:expand_text(services.translate("should_fail")), description = ctx:expand_text(services.translate("should not be available")), enabled = _en, hotkey = "d" }); _targets[tostring(4)] = "EOC_selector_test_4" end end
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_selector_test_1", label = ctx:expand_text(services.translate("name_1")), description = ctx:expand_text(services.translate("option 1")), hotkey = "a", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_selector_test_2", label = ctx:expand_text(services.translate("name_2")), description = ctx:expand_text(services.translate("option 2")), hotkey = "b", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 3, eoc = "EOC_selector_test_3", label = ctx:expand_text(services.translate("<context_val:name>")), description = ctx:expand_text(services.translate("<context_val:description>")), hotkey = "c", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 4, eoc = "EOC_selector_test_4", label = ctx:expand_text(services.translate("should_fail")), description = ctx:expand_text(services.translate("should not be available")), hotkey = "d", show_disabled = true })
         if #_choices > 0 then
             local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("<context_val:title>")), allow_cancel = true })
             if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -1068,10 +1068,10 @@ return function(E, H)
     EOC["EOC_selector_test_hidden"] = function(ctx)
     do
         local _choices, _targets = {}, {}
-        do local _en = (E.cond["EOC_selector_test_1"] == nil or E.cond["EOC_selector_test_1"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("name_1")), description = ctx:expand_text(services.translate("option 1")), enabled = _en, hotkey = "a" }); _targets[tostring(1)] = "EOC_selector_test_1" end end
-        do local _en = (E.cond["EOC_selector_test_2"] == nil or E.cond["EOC_selector_test_2"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("name_2")), description = ctx:expand_text(services.translate("option 2")), enabled = _en, hotkey = "b" }); _targets[tostring(2)] = "EOC_selector_test_2" end end
-        do local _en = (E.cond["EOC_selector_test_3"] == nil or E.cond["EOC_selector_test_3"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(3), label = ctx:expand_text(services.translate("name_3")), description = ctx:expand_text(services.translate("option 3")), enabled = _en, hotkey = "c" }); _targets[tostring(3)] = "EOC_selector_test_3" end end
-        do local _en = (E.cond["EOC_selector_test_4"] == nil or E.cond["EOC_selector_test_4"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(4), label = ctx:expand_text(services.translate("should_fail")), description = ctx:expand_text(services.translate("should not be available")), enabled = _en, hotkey = "d" }); _targets[tostring(4)] = "EOC_selector_test_4" end end
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_selector_test_1", label = ctx:expand_text(services.translate("name_1")), description = ctx:expand_text(services.translate("option 1")), hotkey = "a" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_selector_test_2", label = ctx:expand_text(services.translate("name_2")), description = ctx:expand_text(services.translate("option 2")), hotkey = "b" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 3, eoc = "EOC_selector_test_3", label = ctx:expand_text(services.translate("name_3")), description = ctx:expand_text(services.translate("option 3")), hotkey = "c" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 4, eoc = "EOC_selector_test_4", label = ctx:expand_text(services.translate("should_fail")), description = ctx:expand_text(services.translate("should not be available")), hotkey = "d" })
         if #_choices > 0 then
             local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = false })
             if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -1115,9 +1115,9 @@ return function(E, H)
     EOC["EOC_teleport_test"] = function(ctx)
     do
         local _choices, _targets = {}, {}
-        do local _en = (E.cond["EOC_teleport_test_setloc"] == nil or E.cond["EOC_teleport_test_setloc"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Set location")), description = ctx:expand_text(services.translate("Set location")), enabled = _en, hotkey = "a" }); _targets[tostring(1)] = "EOC_teleport_test_setloc" end end
-        do local _en = (E.cond["EOC_teleport_test_do"] == nil or E.cond["EOC_teleport_test_do"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Teleport")), description = ctx:expand_text(services.translate("Teleport")), enabled = _en, hotkey = "b" }); _targets[tostring(2)] = "EOC_teleport_test_do" end end
-        do local _en = (E.cond["EOC_teleport_test_other"] == nil or E.cond["EOC_teleport_test_other"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(3), label = ctx:expand_text(services.translate("Teleport other")), description = ctx:expand_text(services.translate("Teleport other")), enabled = _en, hotkey = "c" }); _targets[tostring(3)] = "EOC_teleport_test_other" end end
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_teleport_test_setloc", label = ctx:expand_text(services.translate("Set location")), description = ctx:expand_text(services.translate("Set location")), hotkey = "a", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_teleport_test_do", label = ctx:expand_text(services.translate("Teleport")), description = ctx:expand_text(services.translate("Teleport")), hotkey = "b", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 3, eoc = "EOC_teleport_test_other", label = ctx:expand_text(services.translate("Teleport other")), description = ctx:expand_text(services.translate("Teleport other")), hotkey = "c", show_disabled = true })
         if #_choices > 0 then
             local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = true })
             if _res and _res.accepted and _res.id and _targets[_res.id] then

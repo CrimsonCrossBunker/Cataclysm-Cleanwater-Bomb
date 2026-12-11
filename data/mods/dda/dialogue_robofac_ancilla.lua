@@ -845,7 +845,7 @@ ccb.runtime.handler("dlg_act_robofac_merc_pat_advice_exodii_mission_warehouse_ro
 end)
 
 ccb.runtime.handler("dlg_act_bem_anchor_seller_2_on_enter_timer_bem_anchor_seller_gone", function(ctx)
-    do local _t = math.max(1, H.rand_int(0, 0)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BEM_ANCHOR_SELLER_GONE", nil) end end
+    H.schedule_eoc(H.rand_int(0, 0), "eoc:EOC_BEM_ANCHOR_SELLER_GONE")
 end)
 
 ccb.runtime.handler("dlg_act_bem_anchor_seller_2", function(ctx)
@@ -853,24 +853,24 @@ ccb.runtime.handler("dlg_act_bem_anchor_seller_2", function(ctx)
 end)
 
 ccb.runtime.handler("dlg_act_bem_chatting_veterans_drinking_on_enter_timer_bem_bem_chatting", function(ctx)
-    do local _t = math.max(1, H.rand_int(0, 0)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BEM_BEM_CHATTING_VETERANS_DRUNK_TP", nil) end end
+    H.schedule_eoc(H.rand_int(0, 0), "eoc:EOC_BEM_BEM_CHATTING_VETERANS_DRUNK_TP")
 end)
 
 ccb.runtime.handler("dlg_act_bem_chatting_veterans_drinking_timer_bem_bem_chatting_veterans", function(ctx)
-    do local _t = math.max(1, H.rand_int(0, 0)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BEM_BEM_CHATTING_VETERANS_DRUNK_MESSAGE", nil) end end
+    H.schedule_eoc(H.rand_int(0, 0), "eoc:EOC_BEM_BEM_CHATTING_VETERANS_DRUNK_MESSAGE")
 end)
 
 ccb.runtime.handler("dlg_act_bem_human_sample_buy_timer", function(ctx)
-    do local _t = math.max(1, H.rand_int(172800, 172800)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BEM_HUMAN_SAMPLE_BUY", nil) end end
+    H.schedule_eoc(H.rand_int(172800, 172800), "eoc:EOC_BEM_HUMAN_SAMPLE_BUY")
 end)
 
 ccb.runtime.handler("dlg_act_nc_ancilla_boss_chop_shop_timer_robofac_chop_shop_hates_you", function(ctx)
-    do local _t = math.max(1, H.rand_int(60, 120)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ROBOFAC_CHOP_SHOP_HATES_YOU", nil) end end
+    H.schedule_eoc(H.rand_int(60, 120), "eoc:EOC_ROBOFAC_CHOP_SHOP_HATES_YOU")
     H.set_var("global", nil, ctx, "robofac_chop_shop_mercs_spotted", 1)
     if (H.global_var_num("robofac_chop_shop_scientist_1_is_dead") == 1) and (not (H.global_var_num("robofac_chop_shop_scientist_1_kill_orders") == 1)) then
-        do local g = H.safe_id("faction", "robofac"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { likes = math.floor(val + 0.5) }) end end
-        do local g = H.safe_id("faction", "robofac"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.respects) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { respects = math.floor(val + 0.5) }) end end
-        do local g = H.safe_id("faction", "robofac"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.trusts) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { trusts = math.floor(val + 0.5) }) end end
+        H.adjust_faction_rep("robofac", "likes", (-100), "=")
+        H.adjust_faction_rep("robofac", "respects", (-100), "=")
+        H.adjust_faction_rep("robofac", "trusts", (-100), "=")
         H.run_eoc("EOC_ROBOFAC_LOCK_INTERCOM", ctx, nil, nil, nil)
     end
 end)
@@ -880,9 +880,9 @@ ccb.runtime.handler("dlg_act_nc_ancilla_boss_chop_shop_robofac_chop_shop_scienti
     local _n96 = H.npc(ctx)
     if _n96 then services.npcs.add_faction_rep(_n96, -100) end
     if (H.global_var_num("robofac_chop_shop_scientist_1_is_dead") == 1) and (not (H.global_var_num("robofac_chop_shop_scientist_1_kill_orders") == 1)) then
-        do local g = H.safe_id("faction", "robofac"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { likes = math.floor(val + 0.5) }) end end
-        do local g = H.safe_id("faction", "robofac"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.respects) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { respects = math.floor(val + 0.5) }) end end
-        do local g = H.safe_id("faction", "robofac"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.trusts) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { trusts = math.floor(val + 0.5) }) end end
+        H.adjust_faction_rep("robofac", "likes", (-100), "=")
+        H.adjust_faction_rep("robofac", "respects", (-100), "=")
+        H.adjust_faction_rep("robofac", "trusts", (-100), "=")
         H.run_eoc("EOC_ROBOFAC_LOCK_INTERCOM", ctx, nil, nil, nil)
     end
 end)
@@ -919,8 +919,8 @@ end)
 
 ccb.runtime.handler("dlg_act_nc_ancilla_boss_chop_shop_2_success_timer_robofac_chop_shop", function(ctx)
     ccb.presentation.notice(ctx:expand_text(services.translate("The mercenary makes a quick hand motion and shouts \"Fuck this, this hellhole isn't worth it.  Let's get out of here.\"  The group unceremoniously packs up and leaves.")))
-    do local _t = math.max(1, 5); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ROBOFAC_CHOP_SHOP_CLEAN_UP_MERCS", nil) end end
-    do local _g = H.safe_id('activity', "ACT_GENERIC_EOC"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 10))) end end
+    H.schedule_eoc(5, "eoc:EOC_ROBOFAC_CHOP_SHOP_CLEAN_UP_MERCS")
+    H.assign_activity(H.u(ctx), "ACT_GENERIC_EOC", 10)
 end)
 
 ccb.runtime.handler("dlg_act_nc_ancilla_boss_chop_shop_2_failure_2", function(ctx)
@@ -942,23 +942,23 @@ ccb.runtime.handler("dlg_act_nc_ancilla_boss_chop_shop_2_3", function(ctx)
 end)
 
 ccb.runtime.handler("dlg_act_nc_robofac_scientist_chop_shop_timer_robofac_chop_shop_reported", function(ctx)
-    do local _t = math.max(1, H.rand_int(120, 240)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ROBOFAC_CHOP_SHOP_REPORTED_YOU_TO_HUB", nil) end end
+    H.schedule_eoc(H.rand_int(120, 240), "eoc:EOC_ROBOFAC_CHOP_SHOP_REPORTED_YOU_TO_HUB")
 end)
 
 ccb.runtime.handler("dlg_act_nc_robofac_scientist_chop_shop_timer_robofac_chop_shop", function(ctx)
     services.messages.add(ctx:expand_text(services.translate("The scientist covers their face with their arms \"No, please!\"")), "neutral")
-    do local _t = math.max(1, H.rand_int(120, 240)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ROBOFAC_CHOP_SHOP_SCIENTIST_1_REPORTED_YOU_TO_HUB", nil) end end
+    H.schedule_eoc(H.rand_int(120, 240), "eoc:EOC_ROBOFAC_CHOP_SHOP_SCIENTIST_1_REPORTED_YOU_TO_HUB")
     local _n105 = H.npc(ctx)
     if _n105 then services.npcs.add_faction_rep(_n105, -100) end
 end)
 
 ccb.runtime.handler("dlg_act_nc_robofac_scientist_chop_shop_timer_robofac_chop_shop_hates_you", function(ctx)
-    do local _t = math.max(1, H.rand_int(60, 120)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ROBOFAC_CHOP_SHOP_HATES_YOU", nil) end end
+    H.schedule_eoc(H.rand_int(60, 120), "eoc:EOC_ROBOFAC_CHOP_SHOP_HATES_YOU")
 end)
 
 ccb.runtime.handler("dlg_act_nc_robofac_scientist_chop_shop_questions_timer_robofac_chop", function(ctx)
     services.messages.add(ctx:expand_text(services.translate("The scientist covers their face with their arms \"No, please!\"")), "neutral")
-    do local _t = math.max(1, H.rand_int(120, 240)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ROBOFAC_CHOP_SHOP_SCIENTIST_1_REPORTED_YOU_TO_HUB", nil) end end
+    H.schedule_eoc(H.rand_int(120, 240), "eoc:EOC_ROBOFAC_CHOP_SHOP_SCIENTIST_1_REPORTED_YOU_TO_HUB")
     local _n106 = H.npc(ctx)
     if _n106 then services.npcs.add_faction_rep(_n106, -100) end
 end)

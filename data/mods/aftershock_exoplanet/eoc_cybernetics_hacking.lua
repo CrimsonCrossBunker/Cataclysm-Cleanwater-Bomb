@@ -64,21 +64,21 @@ return function(E, H)
             H.set_var("actor", H.npc(ctx), ctx, "ENERGY_SHIELD_HP", ((H.var_num(H.npc(ctx), "ENERGY_SHIELD_HP") > H.var_num(H.npc(ctx), "ENERGY_SHIELD_MAX_HP")) and (H.var_num(H.npc(ctx), "ENERGY_SHIELD_MAX_HP")) or (H.var_num(H.npc(ctx), "ENERGY_SHIELD_HP"))))
         end
     else
-        do local g = H.safe_id('item', "afs_energy_shield"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
+        H.remove_item(H.u(ctx), "afs_energy_shield")
         H.set_var("actor", H.u(ctx), ctx, "shield_ratio", (-1))
     end
     return true
     end
 
     EOC["EOC_afs_generic_hack_critical_fail"] = function(ctx)
-    do local _p, _g = H.get_tripoint_var("context", nil, ctx, "furn_pos"), H.safe_id('terrain_furniture_transform', "afs_multi_lockdown"); if _p and _g then services.world.transform_radius(_p, 0, _g, nil) end end
+    H.transform_pos_radius(H.get_tripoint_var("context", nil, ctx, "furn_pos"), 0, "afs_multi_lockdown")
     return true
     end
 
     EOC["EOC_afs_generic_hack_minor_failure_alarm"] = function(ctx)
     services.messages.add(ctx:expand_text(services.translate("You set off the devices alarm!")), "bad")
     services.weather.override_light(80, services.time.duration_from_turns(H.rand_int(1, 10)), "")
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then services.sound.emit(_p, 15, "alarm", ctx:expand_text(services.translate("Alarm Bleeping")), false) end end
+    H.emit_sound_at(H.creature_pos(H.u(ctx)), 15, "alarm", ctx:expand_text(services.translate("Alarm Bleeping")), false)
     return true
     end
 
@@ -112,7 +112,7 @@ return function(E, H)
     EOC["EOC_afs_hack_failure"] = eoc_afs_hack_failure
 
     EOC["EOC_afs_hack_generic_success"] = function(ctx)
-    do local _p, _g = H.get_tripoint_var("context", nil, ctx, "furn_pos"), H.safe_id('terrain_furniture_transform', "afs_multi_unlock"); if _p and _g then services.world.transform_radius(_p, math.floor((ctx:get_number("t_radius") or 0)), _g, nil) end end
+    H.transform_pos_radius(H.get_tripoint_var("context", nil, ctx, "furn_pos"), math.floor((ctx:get_number("t_radius") or 0)), "afs_multi_unlock")
     return true
     end
 
@@ -131,7 +131,7 @@ return function(E, H)
     end
 
     EOC["EOC_bio_stop_shield"] = function(ctx)
-    do local g = H.safe_id('item', "afs_energy_shield"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
+    H.remove_item(H.u(ctx), "afs_energy_shield")
     H.set_var("actor", H.u(ctx), ctx, "shield_ratio", (-1))
     return true
     end
@@ -176,12 +176,12 @@ return function(E, H)
 
     EOC["EOC_hack_bionic_power_consume_found_item"] = function(ctx)
     H.set_bionic_power(H.u(ctx), (ctx:get_number("hack_cost_bionic") or 0), "-=")
-    do local _g = H.safe_id('json_flag', "ACTIVE_HACK_TOOL"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, false) end end
+    H.set_item_flag(H.npc(ctx), "ACTIVE_HACK_TOOL", false)
     return true
     end
 
     EOC["EOC_hack_cryo_storage_unit_success"] = function(ctx)
-    do local _p, _g = H.get_tripoint_var("context", nil, ctx, "furn_pos"), H.safe_id('terrain_furniture_transform', "afs_open_cryo_storage"); if _p and _g then services.world.transform_radius(_p, math.floor((ctx:get_number("t_radius") or 0)), _g, nil) end end
+    H.transform_pos_radius(H.get_tripoint_var("context", nil, ctx, "furn_pos"), math.floor((ctx:get_number("t_radius") or 0)), "afs_open_cryo_storage")
     do local _p = H.get_tripoint_var("context", nil, ctx, "furn_pos"); local _g = H.safe_id('item_group', "farmlab_cryostorage"); if _p and _g then local _its = services.items.possible_from_group(_g); services.world.spawn_item(_p, _g, 2) end end
     return true
     end
@@ -194,7 +194,7 @@ return function(E, H)
 
     EOC["EOC_hack_item_power_consume_found_item"] = function(ctx)
     H.set_bionic_power(H.npc(ctx), (ctx:get_number("hack_cost") or 0), "-=")
-    do local _g = H.safe_id('json_flag', "ACTIVE_HACK_TOOL"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, false) end end
+    H.set_item_flag(H.npc(ctx), "ACTIVE_HACK_TOOL", false)
     return true
     end
 
@@ -219,7 +219,7 @@ return function(E, H)
         if _u8 then services.characters.adjust(_u8, { moves = -math.floor((ctx:get_number("turn_cost") or 0) * 100) }) end
         H.eoc_cast_spell(H.u(ctx), "spawn_shield", false, { hit_self = true })
         services.messages.add(H.var_str("context", nil, ctx, "success_message", ""), "neutral")
-        do local _g = H.safe_id('item', H.var_str("context", nil, ctx, "transform_target", "")); if H.npc(ctx) and _g then services.items.transform(H.npc(ctx), _g, { active = true }) end end
+        H.transform_item(H.npc(ctx), H.var_str("context", nil, ctx, "transform_target", ""), { active = true })
         H.set_var("context", nil, ctx, "shield_uid", services.random.native_int(0, H.round_half_away(1200)))
         H.set_var("actor", H.npc(ctx), ctx, "shield_gen_uid", (ctx:get_number("shield_uid") or 0))
         H.eoc_run_inv_eocs(H.u(ctx), ctx, "all", nil, { { id = ((function() local _t = { "afs_energy_shield" }; return _t[services.random.native_int(1, #_t)] end)()) } }, { "_SHIELD_SETUP" }, {  })
@@ -230,8 +230,8 @@ return function(E, H)
     end
 
     EOC["EOC_stop_shield"] = function(ctx)
-    do local _g = H.safe_id('item', H.var_str("context", nil, ctx, "transform_target", "")); if H.npc(ctx) and _g then services.items.transform(H.npc(ctx), _g, nil) end end
-    do local g = H.safe_id('item', "afs_energy_shield"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
+    H.transform_item(H.npc(ctx), H.var_str("context", nil, ctx, "transform_target", ""))
+    H.remove_item(H.u(ctx), "afs_energy_shield")
     H.set_var("actor", H.u(ctx), ctx, "shield_ratio", (-1))
     return true
     end
@@ -251,13 +251,13 @@ return function(E, H)
     end
 
     EOC["_EOC_JETPACK_RUN_ACTIVE"] = function(ctx)
-    do local _g = H.safe_id('item', "afs_jetpack_active"); if H.npc(ctx) and _g then services.items.transform(H.npc(ctx), _g, { active = true }) end end
+    H.transform_item(H.npc(ctx), "afs_jetpack_active", { active = true })
     services.messages.add(ctx:expand_text(services.translate("You start using the rocket pack to boost your running speed.")), "neutral")
     return true
     end
 
     EOC["_EOC_JETPACK_RUN_DEACTIVATE"] = function(ctx)
-    do local _g = H.safe_id('item', "afs_jetpack"); if H.npc(ctx) and _g then services.items.transform(H.npc(ctx), _g, nil) end end
+    H.transform_item(H.npc(ctx), "afs_jetpack")
     return true
     end
 
@@ -296,7 +296,7 @@ return function(E, H)
     H.set_var("actor", H.u(ctx), ctx, "cryosuit_power", H.char_bionic_power(H.npc(ctx), "power_percentage"))
     if (H.var_num(H.u(ctx), "cryosuit_power") < 5) and (H.var_num(H.u(ctx), "cryosuit_power") > 0) and (not (H.has_effect(H.u(ctx), "afs_cryosuit_warning"))) then
         if H.has_effect(H.u(ctx), "sleep") then
-            do local _eg = H.safe_id('effect', "sleep"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+            H.remove_effect(H.u(ctx), "sleep")
         end
         ccb.presentation.notice(ctx:expand_text(services.translate("Your cryosuit sounds a critical power warning!")))
         services.activities.offer_interruption(ctx:expand_text(services.translate("Your cryosuit sounds a critical power warning!")))
@@ -304,7 +304,7 @@ return function(E, H)
     else
         if (H.var_num(H.u(ctx), "cryosuit_power") < 15) and (not (H.has_effect(H.u(ctx), "afs_cryosuit_warning"))) then
             if H.has_effect(H.u(ctx), "sleep") then
-                do local _eg = H.safe_id('effect', "sleep"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+                H.remove_effect(H.u(ctx), "sleep")
             end
             ccb.presentation.notice(ctx:expand_text(services.translate("Your cryosuit sounds a low power warning!")))
             services.activities.offer_interruption(ctx:expand_text(services.translate("Your cryosuit sounds a low power warning!")))
@@ -425,7 +425,7 @@ return function(E, H)
     EOC["afs_motion_sensor_audio_warning_high"] = eoc_afs_motion_sensor_audio_warning_high
 
     EOC["EOC_hack_with_tool"] = function(ctx)
-    do local _g = H.safe_id('json_flag', "ACTIVE_HACK_TOOL"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, true) end end
+    H.set_item_flag(H.npc(ctx), "ACTIVE_HACK_TOOL", true)
     services.messages.add(ctx:expand_text(services.translate("You connect to the lock controller.")), "neutral")
     do local _g = H.safe_id('activity', "ACT_afs_hack"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, math.floor((ctx:get_number("t_delay") or 0))))) end end
     H.set_var("actor", H.u(ctx), ctx, "hack_bonus", H._jm_afs_hack_bonus(ctx, ((function() local g = H.safe_id('quality', "HACK"); if not g or not H.npc(ctx) then return 0 end; local r = services.items.quality(H.npc(ctx), g); return (r.ok and r.value) or 0 end)()), H.char_val_extra(H.u(ctx), "focus")))
@@ -443,7 +443,7 @@ return function(E, H)
     if H.char_has_items(H.u(ctx), "afs_motion_sensor_on", 0, 1) then
         eoc_afs_motion_sensor_audio_warning_high(H.sub_ctx(ctx))
         H.set_var("actor", H.u(ctx), ctx, "flag_motion_sensor_afs_motion_sensor_ping", (H.var_num(H.u(ctx), "flag_motion_sensor_afs_motion_sensor_ping")) + (1))
-        do local _t = math.max(1, 2); if services.characters then ccb.tasks.after(_t, "eoc:afs_motion_sensor_eoc_end_ping", nil) end end
+        H.schedule_eoc(2, "eoc:afs_motion_sensor_eoc_end_ping")
         return true
     end
     return false

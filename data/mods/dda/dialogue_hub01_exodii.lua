@@ -718,11 +718,11 @@ ccb.runtime.handler("dlg_cond_exodii_merchant_new_condition_xe_you_are_fair_folk
 end)
 
 ccb.runtime.handler("dlg_cond_exodii_merchant_new_faction_2", function(ctx)
-    return (((H.char_has_trait(H.u(ctx), "CBM_Interface") == 1) or (H.char_has_trait(H.u(ctx), "NL_CBM_Interface") == 1)) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "Rubik_promised_cyberframe", "")))) and (not (H.char_has_trait(H.u(ctx), "EXODII_BODY_1") == 1)) and (not (H.char_has_trait(H.u(ctx), "EXODII_BODY_1b") == 1)) and (not (H.char_has_trait(H.u(ctx), "EXODII_CYBERFRAME_GENERIC") == 1)) and (((function() local g = H.safe_id('faction', "exodii"); local r = g and services.factions.get(g); return (r and r.ok and r.value and r.value.reputation and r.value.reputation.trusts) or 0 end)()) < 40))
+    return (((H.char_has_trait(H.u(ctx), "CBM_Interface") == 1) or (H.char_has_trait(H.u(ctx), "NL_CBM_Interface") == 1)) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "Rubik_promised_cyberframe", "")))) and (not (H.char_has_trait(H.u(ctx), "EXODII_BODY_1") == 1)) and (not (H.char_has_trait(H.u(ctx), "EXODII_BODY_1b") == 1)) and (not (H.char_has_trait(H.u(ctx), "EXODII_CYBERFRAME_GENERIC") == 1)) and ((H.faction_rep("exodii", "trusts")) < 40))
 end)
 
 ccb.runtime.handler("dlg_cond_exodii_merchant_new_faction", function(ctx)
-    return (((H.char_has_trait(H.u(ctx), "CBM_Interface") == 1) or (H.char_has_trait(H.u(ctx), "NL_CBM_Interface") == 1)) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "Rubik_promised_cyberframe", "")))) and (not (H.char_has_trait(H.u(ctx), "EXODII_BODY_1") == 1)) and (not (H.char_has_trait(H.u(ctx), "EXODII_BODY_1b") == 1)) and (not (H.char_has_trait(H.u(ctx), "EXODII_CYBERFRAME_GENERIC") == 1)) and (((function() local g = H.safe_id('faction', "exodii"); local r = g and services.factions.get(g); return (r and r.ok and r.value and r.value.reputation and r.value.reputation.trusts) or 0 end)()) >= 40))
+    return (((H.char_has_trait(H.u(ctx), "CBM_Interface") == 1) or (H.char_has_trait(H.u(ctx), "NL_CBM_Interface") == 1)) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "Rubik_promised_cyberframe", "")))) and (not (H.char_has_trait(H.u(ctx), "EXODII_BODY_1") == 1)) and (not (H.char_has_trait(H.u(ctx), "EXODII_BODY_1b") == 1)) and (not (H.char_has_trait(H.u(ctx), "EXODII_CYBERFRAME_GENERIC") == 1)) and ((H.faction_rep("exodii", "trusts")) >= 40))
 end)
 
 ccb.runtime.handler("dlg_cond_exodii_merchant_new_condition_xe_you_are_fair_folk_npc_faction", function(ctx)
@@ -782,7 +782,7 @@ ccb.runtime.handler("dlg_cond_comp_labyrinthine_safehouse_portal_storm_condition
 end)
 
 ccb.runtime.handler("dlg_act_exodii_merchant_timer_exodii_hates_you", function(ctx)
-    do local _t = math.max(1, H.rand_int(100, 140)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_EXODII_HATES_YOU", nil) end end
+    H.schedule_eoc(H.rand_int(100, 140), "eoc:EOC_EXODII_HATES_YOU")
 end)
 
 ccb.runtime.handler("dlg_act_exodii_merchant_you_buy_riot_gear_exodii_merchant_talk", function(ctx)
@@ -804,7 +804,7 @@ ccb.runtime.handler("dlg_act_exodii_merchant_on_enter", function(ctx)
 end)
 
 ccb.runtime.handler("dlg_act_exodii_merchant_remove_hub01_cbm_interface_1_activity_act_cbm", function(ctx)
-    do local _g = H.safe_id('activity', "ACT_CBM_SURGERY"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 7200))) end end
+    H.assign_activity(H.u(ctx), "ACT_CBM_SURGERY", 7200)
     H.lose_trait(H.u(ctx), "Hub01_CBM_Interface")
 end)
 
@@ -814,11 +814,11 @@ ccb.runtime.handler("dlg_act_exodii_merchant_remove_hub01_cbm_interface_1_bio_po
 end)
 
 ccb.runtime.handler("dlg_act_exodii_merchant_remove_hub01_cbm_interface_1_timer_exodii_hates", function(ctx)
-    do local _t = math.max(1, H.rand_int(500, 700)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_EXODII_HATES_YOU", nil) end end
+    H.schedule_eoc(H.rand_int(500, 700), "eoc:EOC_EXODII_HATES_YOU")
 end)
 
 ccb.runtime.handler("dlg_act_exodii_merchant_exodize_cyberframe_1_activity_act_cbm_surgery", function(ctx)
-    do local _g = H.safe_id('activity', "ACT_CBM_SURGERY"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 43200))) end end
+    H.assign_activity(H.u(ctx), "ACT_CBM_SURGERY", 43200)
 end)
 
 ccb.runtime.handler("dlg_act_exodii_merchant_exodize_cyberframe_1a_yes_bio_exodii_cyberframe", function(ctx)
@@ -827,7 +827,7 @@ ccb.runtime.handler("dlg_act_exodii_merchant_exodize_cyberframe_1a_yes_bio_exodi
     H.add_bionic(H.u(ctx), "bio_exodii_leg_bionic_basic_armored_right")
     H.add_bionic(H.u(ctx), "bio_exodii_arm_bionic_basic_armored_left")
     H.add_bionic(H.u(ctx), "bio_exodii_arm_bionic_basic_armored_right")
-    do local _t = math.max(1, 43200); if services.characters then ccb.tasks.after(_t, "eoc:EOC_EXODII_MERCHANT_Exodize_Cyberframe_done", nil) end end
+    H.schedule_eoc(43200, "eoc:EOC_EXODII_MERCHANT_Exodize_Cyberframe_done")
     H.run_eoc("EOC_ROBOFAC_HATES_EXODII_CYBORGS", ctx, nil, nil, nil)
 end)
 
@@ -837,7 +837,7 @@ ccb.runtime.handler("dlg_act_exodii_merchant_exodize_cyberframe_1b_yes_bio_exodi
     H.add_bionic(H.u(ctx), "bio_exodii_leg_bionic_basic_right")
     H.add_bionic(H.u(ctx), "bio_exodii_arm_bionic_basic_left")
     H.add_bionic(H.u(ctx), "bio_exodii_arm_bionic_basic_right")
-    do local _t = math.max(1, 43200); if services.characters then ccb.tasks.after(_t, "eoc:EOC_EXODII_MERCHANT_Exodize_Cyberframe_done", nil) end end
+    H.schedule_eoc(43200, "eoc:EOC_EXODII_MERCHANT_Exodize_Cyberframe_done")
     H.run_eoc("EOC_ROBOFAC_HATES_EXODII_CYBORGS", ctx, nil, nil, nil)
 end)
 
@@ -924,8 +924,8 @@ ccb.runtime.handler("dlg_act_comp_labyrinthine_safehouse_missions_living_space_1
 end)
 
 ccb.runtime.handler("dlg_act_comp_labyrinthine_safehouse_earth_jaunt_vitamin", function(ctx)
-    do local _a, _v = H.u(ctx), "blood"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 500; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "redcells"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 500; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+    H.adjust_vitamin(H.u(ctx), "blood", 500, "-=")
+    H.adjust_vitamin(H.u(ctx), "redcells", 500, "-=")
 end)
 
 ccb.runtime.handler("dlg_act_comp_labyrinthine_safehouse_earth_jaunt2_ls_earth_jaunt_4hours", function(ctx)

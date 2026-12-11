@@ -20,9 +20,9 @@ return function(E, H)
     eoc_bombastic_perks_closet_storage_different_paths_of_closetland_memorize = function(ctx)
     do
         local _choices, _targets = {}, {}
-        do local _en = (E.cond["EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_SELECTOR_01"] == nil or E.cond["EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_SELECTOR_01"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Remember Closetland Path: <u_val:perk_closetland_paths_destination_name_1>")), description = ctx:expand_text(services.translate("Remember this Closetpath.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_SELECTOR_01" end end
-        do local _en = (E.cond["EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_SELECTOR_02"] == nil or E.cond["EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_SELECTOR_02"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Remember Closetland Path: <u_val:perk_closetland_paths_destination_name_2>")), description = ctx:expand_text(services.translate("Remember this Closetpath.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_SELECTOR_02" end end
-        do local _en = (E.cond["EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_SELECTOR_03"] == nil or E.cond["EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_SELECTOR_03"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(3), label = ctx:expand_text(services.translate("Remember Closetland Path: <u_val:perk_closetland_paths_destination_name_3>")), description = ctx:expand_text(services.translate("Remember this Closetpath.")), enabled = _en, hotkey = "3" }); _targets[tostring(3)] = "EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_SELECTOR_03" end end
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_SELECTOR_01", label = ctx:expand_text(services.translate("Remember Closetland Path: <u_val:perk_closetland_paths_destination_name_1>")), description = ctx:expand_text(services.translate("Remember this Closetpath.")), hotkey = "1" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_SELECTOR_02", label = ctx:expand_text(services.translate("Remember Closetland Path: <u_val:perk_closetland_paths_destination_name_2>")), description = ctx:expand_text(services.translate("Remember this Closetpath.")), hotkey = "2" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 3, eoc = "EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_SELECTOR_03", label = ctx:expand_text(services.translate("Remember Closetland Path: <u_val:perk_closetland_paths_destination_name_3>")), description = ctx:expand_text(services.translate("Remember this Closetpath.")), hotkey = "3" })
         if #_choices > 0 then
             local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = true })
             if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -37,9 +37,9 @@ return function(E, H)
     eoc_bombastic_perks_closet_storage_different_paths_of_closetland_travel = function(ctx)
     do
         local _choices, _targets = {}, {}
-        do local _en = (E.cond["EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_TRAVEL_SELECTOR_01"] == nil or E.cond["EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_TRAVEL_SELECTOR_01"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Travel Closetland Path: <u_val:perk_closetland_paths_destination_name_1>")), description = ctx:expand_text(services.translate("Travel this Closetpath.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_TRAVEL_SELECTOR_01" end end
-        do local _en = (E.cond["EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_TRAVEL_SELECTOR_02"] == nil or E.cond["EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_TRAVEL_SELECTOR_02"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Travel Closetland Path: <u_val:perk_closetland_paths_destination_name_2>")), description = ctx:expand_text(services.translate("Travel this Closetpath.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_TRAVEL_SELECTOR_02" end end
-        do local _en = (E.cond["EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_TRAVEL_SELECTOR_03"] == nil or E.cond["EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_TRAVEL_SELECTOR_03"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(3), label = ctx:expand_text(services.translate("Travel Closetland Path: <u_val:perk_closetland_paths_destination_name_3>")), description = ctx:expand_text(services.translate("Travel this Closetpath.")), enabled = _en, hotkey = "3" }); _targets[tostring(3)] = "EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_TRAVEL_SELECTOR_03" end end
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_TRAVEL_SELECTOR_01", label = ctx:expand_text(services.translate("Travel Closetland Path: <u_val:perk_closetland_paths_destination_name_1>")), description = ctx:expand_text(services.translate("Travel this Closetpath.")), hotkey = "1" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_TRAVEL_SELECTOR_02", label = ctx:expand_text(services.translate("Travel Closetland Path: <u_val:perk_closetland_paths_destination_name_2>")), description = ctx:expand_text(services.translate("Travel this Closetpath.")), hotkey = "2" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 3, eoc = "EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_TRAVEL_SELECTOR_03", label = ctx:expand_text(services.translate("Travel Closetland Path: <u_val:perk_closetland_paths_destination_name_3>")), description = ctx:expand_text(services.translate("Travel this Closetpath.")), hotkey = "3" })
         if #_choices > 0 then
             local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = true })
             if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -75,26 +75,26 @@ return function(E, H)
     EOC["EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_TRAVEL_BACK_FROM_CLOSETLAND"] = function(ctx)
     if services.gameplay.environment.dimension() == "dimension_perk_closetland" then
         H.eoc_add_effect(H.u(ctx), "blind", 0, nil, nil, nil)
-        do local _p, _g = H.get_tripoint_var("actor", H.u(ctx), ctx, "closetland_arrival_point"), H.safe_id('terrain_furniture_transform', "perk_closetland_regenerate_light_if_broken"); if _p and _g then services.world.transform_radius(_p, 0, _g, nil) end end
+        H.transform_pos_radius(H.get_tripoint_var("actor", H.u(ctx), ctx, "closetland_arrival_point"), 0, "perk_closetland_regenerate_light_if_broken")
         do local _dr = services.relocation.travel_to_dimension(H.var_str("global", nil, ctx, "closetland_last_dimension", ""), nil)
         end
         H.teleport_to_var(ctx, "actor", H.u(ctx), "closetland_departure_point")
-        do local _eg = H.safe_id('effect', "blind"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "effect_perk_closetland_sleepiness"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "blind")
+        H.remove_effect(H.u(ctx), "effect_perk_closetland_sleepiness")
         return true
     end
     return false
     end
 
     EOC["EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_TRAVEL_TO_CLOSETLAND_DEACTIVATE_FUTURE"] = function(ctx)
-    do local _g = H.safe_id('mutation', "perk_secret_closet_storage"); if H.u(ctx) and _g then services.mutations.invoke_activation(H.u(ctx), _g, false) end end
+    H.deactivate_mutation(H.u(ctx), "perk_secret_closet_storage")
     return true
     end
 
     eoc_bombastic_perks_closet_storage_travel_to_closetland_initial_arrival = function(ctx)
     H.eoc_loc_var(H.u(ctx), ctx, "actor", "closetland_arrival_point", nil, nil, { kind = "terrain", id = H.safe_id("terrain", "t_closetland_floor_olight") }, { target_min_radius = 0, target_max_radius = 24 }, { dz = 0 }, true, true, {  }, {  })
     H.teleport_to_var(ctx, "actor", H.u(ctx), "closetland_arrival_point")
-    do local _eg = H.safe_id('effect', "blind"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+    H.remove_effect(H.u(ctx), "blind")
     return true
     end
     EOC["EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_TRAVEL_TO_CLOSETLAND_INITIAL_ARRIVAL"] = eoc_bombastic_perks_closet_storage_travel_to_closetland_initial_arrival
@@ -152,7 +152,7 @@ return function(E, H)
 
     EOC["EOC_NETHER_ATTENTION_NIGHTMARES"] = function(ctx)
     if (H.char_has_trait(H.u(ctx), "perk_early_to_rise") == 1) and ((((services.turn() % 86400) / 3600) >= 4) or (((services.turn() % 86400) / 3600) <= 7)) then
-        do local _g = H.safe_id('morale', "morale_perk_early_to_rise"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 20, 20, { duration = services.time.duration_from_turns(21600), decay_start = services.time.duration_from_turns(10800) }) end end
+        H.add_morale(H.u(ctx), "morale_perk_early_to_rise", 20, 20, 21600, 10800)
         return true
     end
     return false
@@ -164,7 +164,7 @@ return function(E, H)
 
     EOC["EOC_PERK_ABSIT_INVIDIA_HOLY_SYMBOL"] = function(ctx)
     if (H.char_has_trait(H.u(ctx), "perk_absit_invidia") == 1) and ("taint" == (H.var_str("context", nil, ctx, "effect", ""))) and (H.u(ctx) ~= nil and H.safe_id('json_flag', "ANTI_EVIL_EYE_GEAR") ~= nil and services.inventory.has_worn_flag(H.u(ctx), H.safe_id('json_flag', "ANTI_EVIL_EYE_GEAR")).value == true) then
-        do local _eg = H.safe_id('effect', "taint"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "taint")
         return true
     end
     return false
@@ -176,7 +176,7 @@ return function(E, H)
 
     EOC["EOC_PERK_ABSIT_INVIDIA_SALT"] = function(ctx)
     if H.char_has_trait(H.u(ctx), "perk_absit_invidia") == 1 then
-        do local _eg = H.safe_id('effect', "taint"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "taint")
         services.messages.add(ctx:expand_text(services.translate("You toss the salt over your shoulder and mutter under your breath the words that you remember from your childhood.")), "mixed")
         return true
     else
@@ -208,7 +208,7 @@ return function(E, H)
         if H.u(ctx) then services.activities.cancel(H.u(ctx)) end
         H.eoc_add_effect(H.u(ctx), "effect_bombastic_escaped_closetland", 86400, nil, nil, nil)
         H.set_var("actor", H.u(ctx), ctx, "bombastic_closetland_dream_armor_warning", "yes")
-        do local _g = H.safe_id('mutation', "perk_secret_closet_storage"); if H.u(ctx) and _g then services.mutations.invoke_activation(H.u(ctx), _g, false) end end
+        H.deactivate_mutation(H.u(ctx), "perk_secret_closet_storage")
         return true
     end
     return false
@@ -220,7 +220,7 @@ return function(E, H)
 
     EOC["EOC_PERK_FIRSTEST_AID"] = function(ctx)
     if H.char_has_trait(H.u(ctx), "perk_firstest_aid") == 1 then
-        do local _eg = H.safe_id('effect', "effect_perk_firstest_aid"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_perk_firstest_aid")
         H.eoc_add_effect(H.u(ctx), "effect_perk_firstest_aid", 120, nil, nil, nil)
         return true
     end
@@ -236,24 +236,24 @@ return function(E, H)
         do
             local switch_val = H.moon_phase()
             if switch_val == 0 then
-                do local _eg = H.safe_id('effect', "effect_perk_moonstruck_full"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-                do local _eg = H.safe_id('effect', "effect_perk_moonstruck_waxing"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-                do local _eg = H.safe_id('effect', "effect_perk_moonstruck_new"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+                H.remove_effect(H.u(ctx), "effect_perk_moonstruck_full")
+                H.remove_effect(H.u(ctx), "effect_perk_moonstruck_waxing")
+                H.remove_effect(H.u(ctx), "effect_perk_moonstruck_new")
                 H.eoc_add_effect(H.u(ctx), "effect_perk_moonstruck_new", 7200, nil, nil, nil)
             elseif switch_val == 3 then
-                do local _eg = H.safe_id('effect', "effect_perk_moonstruck_full"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-                do local _eg = H.safe_id('effect', "effect_perk_moonstruck_waxing"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-                do local _eg = H.safe_id('effect', "effect_perk_moonstruck_new"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+                H.remove_effect(H.u(ctx), "effect_perk_moonstruck_full")
+                H.remove_effect(H.u(ctx), "effect_perk_moonstruck_waxing")
+                H.remove_effect(H.u(ctx), "effect_perk_moonstruck_new")
                 H.eoc_add_effect(H.u(ctx), "effect_perk_moonstruck_waxing", 7200, nil, nil, nil)
             elseif switch_val == 4 then
-                do local _eg = H.safe_id('effect', "effect_perk_moonstruck_full"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-                do local _eg = H.safe_id('effect', "effect_perk_moonstruck_waxing"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-                do local _eg = H.safe_id('effect', "effect_perk_moonstruck_new"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+                H.remove_effect(H.u(ctx), "effect_perk_moonstruck_full")
+                H.remove_effect(H.u(ctx), "effect_perk_moonstruck_waxing")
+                H.remove_effect(H.u(ctx), "effect_perk_moonstruck_new")
                 H.eoc_add_effect(H.u(ctx), "effect_perk_moonstruck_full", 7200, nil, nil, nil)
             elseif switch_val == 7 then
-                do local _eg = H.safe_id('effect', "effect_perk_moonstruck_full"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-                do local _eg = H.safe_id('effect', "effect_perk_moonstruck_waxing"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-                do local _eg = H.safe_id('effect', "effect_perk_moonstruck_new"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+                H.remove_effect(H.u(ctx), "effect_perk_moonstruck_full")
+                H.remove_effect(H.u(ctx), "effect_perk_moonstruck_waxing")
+                H.remove_effect(H.u(ctx), "effect_perk_moonstruck_new")
             end
         end
         return true
@@ -267,7 +267,7 @@ return function(E, H)
 
     EOC["EOC_PERK_PERCUSSIVE_ENTRY_LOSE_BONUS_WHEN_MOVING"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_perk_percussive_entry") then
-        do local _eg = H.safe_id('effect', "effect_perk_percussive_entry"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_perk_percussive_entry")
         return true
     end
     return false
@@ -292,11 +292,11 @@ return function(E, H)
     EOC["EOC_PERK_PORTAL_STORM_BIRD_MUTATOR"] = function(ctx)
     if (((services.weather.current().weather and services.weather.current().weather.value) == "distant_portal_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "close_portal_storm")) and (H.char_has_trait(H.u(ctx), "perk_portal_storm_mutator_bird") == 1) and H.test_eoc("EOC_PORTAL_STORM_CONDITION_FLAG_PORTAL_PROOF", ctx) and (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and services.random.native_probability((1), (3)) then
         services.messages.add(ctx:expand_text(services.translate("Your whole body pulses in time with the raging storm.")), "info")
-        do local _a, _v = H.u(ctx), "mutagen_bird"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 2500; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 1000; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "mutagen_bird", 2500, "+=")
+        H.adjust_vitamin(H.u(ctx), "mutagen", 1000, "+=")
         if H.u(ctx) then services.mutations.mutate(H.u(ctx), 0, true) end
-        do local _a, _v = H.u(ctx), "mutagen_bird"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 2500; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 1000; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "mutagen_bird", 2500, "-=")
+        H.adjust_vitamin(H.u(ctx), "mutagen", 1000, "-=")
         return true
     end
     return false
@@ -309,11 +309,11 @@ return function(E, H)
     EOC["EOC_PERK_PORTAL_STORM_FELINE_MUTATOR"] = function(ctx)
     if (((services.weather.current().weather and services.weather.current().weather.value) == "distant_portal_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "close_portal_storm")) and (H.char_has_trait(H.u(ctx), "perk_portal_storm_mutator_feline") == 1) and H.test_eoc("EOC_PORTAL_STORM_CONDITION_FLAG_PORTAL_PROOF", ctx) and (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and services.random.native_probability((1), (3)) then
         services.messages.add(ctx:expand_text(services.translate("Your whole body pulses in time with the raging storm.")), "info")
-        do local _a, _v = H.u(ctx), "mutagen_feline"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 2500; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 1000; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "mutagen_feline", 2500, "+=")
+        H.adjust_vitamin(H.u(ctx), "mutagen", 1000, "+=")
         if H.u(ctx) then services.mutations.mutate(H.u(ctx), 0, true) end
-        do local _a, _v = H.u(ctx), "mutagen_feline"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 2500; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 1000; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "mutagen_feline", 2500, "-=")
+        H.adjust_vitamin(H.u(ctx), "mutagen", 1000, "-=")
         return true
     end
     return false
@@ -326,11 +326,11 @@ return function(E, H)
     EOC["EOC_PERK_PORTAL_STORM_INSECT_MUTATOR"] = function(ctx)
     if (((services.weather.current().weather and services.weather.current().weather.value) == "distant_portal_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "close_portal_storm")) and (H.char_has_trait(H.u(ctx), "perk_portal_storm_mutator_insect") == 1) and H.test_eoc("EOC_PORTAL_STORM_CONDITION_FLAG_PORTAL_PROOF", ctx) and (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and services.random.native_probability((1), (3)) then
         services.messages.add(ctx:expand_text(services.translate("Your whole body pulses in time with the raging storm.")), "info")
-        do local _a, _v = H.u(ctx), "mutagen_insect"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 2500; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 1000; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "mutagen_insect", 2500, "+=")
+        H.adjust_vitamin(H.u(ctx), "mutagen", 1000, "+=")
         if H.u(ctx) then services.mutations.mutate(H.u(ctx), 0, true) end
-        do local _a, _v = H.u(ctx), "mutagen_insect"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 2500; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 1000; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "mutagen_insect", 2500, "-=")
+        H.adjust_vitamin(H.u(ctx), "mutagen", 1000, "-=")
         return true
     end
     return false
@@ -343,11 +343,11 @@ return function(E, H)
     EOC["EOC_PERK_PORTAL_STORM_LUPINE_MUTATOR"] = function(ctx)
     if (((services.weather.current().weather and services.weather.current().weather.value) == "distant_portal_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "close_portal_storm")) and (H.char_has_trait(H.u(ctx), "perk_portal_storm_mutator_lupine") == 1) and H.test_eoc("EOC_PORTAL_STORM_CONDITION_FLAG_PORTAL_PROOF", ctx) and (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and services.random.native_probability((1), (3)) then
         services.messages.add(ctx:expand_text(services.translate("Your whole body pulses in time with the raging storm.")), "info")
-        do local _a, _v = H.u(ctx), "mutagen_lupine"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 2500; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 1000; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "mutagen_lupine", 2500, "+=")
+        H.adjust_vitamin(H.u(ctx), "mutagen", 1000, "+=")
         if H.u(ctx) then services.mutations.mutate(H.u(ctx), 0, true) end
-        do local _a, _v = H.u(ctx), "mutagen_lupine"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 2500; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 1000; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "mutagen_lupine", 2500, "-=")
+        H.adjust_vitamin(H.u(ctx), "mutagen", 1000, "-=")
         return true
     end
     return false
@@ -360,11 +360,11 @@ return function(E, H)
     EOC["EOC_PERK_PORTAL_STORM_PLANT_MUTATOR"] = function(ctx)
     if (((services.weather.current().weather and services.weather.current().weather.value) == "distant_portal_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "close_portal_storm")) and (H.char_has_trait(H.u(ctx), "perk_portal_storm_mutator_plant") == 1) and H.test_eoc("EOC_PORTAL_STORM_CONDITION_FLAG_PORTAL_PROOF", ctx) and (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and services.random.native_probability((1), (3)) then
         services.messages.add(ctx:expand_text(services.translate("Your whole body pulses in time with the raging storm.")), "info")
-        do local _a, _v = H.u(ctx), "mutagen_plant"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 2500; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 1000; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "mutagen_plant", 2500, "+=")
+        H.adjust_vitamin(H.u(ctx), "mutagen", 1000, "+=")
         if H.u(ctx) then services.mutations.mutate(H.u(ctx), 0, true) end
-        do local _a, _v = H.u(ctx), "mutagen_plant"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 2500; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 1000; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "mutagen_plant", 2500, "-=")
+        H.adjust_vitamin(H.u(ctx), "mutagen", 1000, "-=")
         return true
     end
     return false
@@ -377,11 +377,11 @@ return function(E, H)
     EOC["EOC_PERK_PORTAL_STORM_SPIDER_MUTATOR"] = function(ctx)
     if (((services.weather.current().weather and services.weather.current().weather.value) == "distant_portal_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "close_portal_storm")) and (H.char_has_trait(H.u(ctx), "perk_portal_storm_mutator_spider") == 1) and H.test_eoc("EOC_PORTAL_STORM_CONDITION_FLAG_PORTAL_PROOF", ctx) and (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and services.random.native_probability((1), (3)) then
         services.messages.add(ctx:expand_text(services.translate("Your whole body pulses in time with the raging storm.")), "info")
-        do local _a, _v = H.u(ctx), "mutagen_spider"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 2500; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 1000; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "mutagen_spider", 2500, "+=")
+        H.adjust_vitamin(H.u(ctx), "mutagen", 1000, "+=")
         if H.u(ctx) then services.mutations.mutate(H.u(ctx), 0, true) end
-        do local _a, _v = H.u(ctx), "mutagen_spider"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 2500; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "mutagen"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 1000; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "mutagen_spider", 2500, "-=")
+        H.adjust_vitamin(H.u(ctx), "mutagen", 1000, "-=")
         return true
     end
     return false
@@ -393,7 +393,7 @@ return function(E, H)
 
     EOC["EOC_PERK_QUICK_RECOVERY_INIT"] = function(ctx)
     if (H.char_has_trait(H.u(ctx), "perk_quick_recovery") == 1) and services.random.native_probability((3), (4)) and ("downed" == (H.var_str("context", nil, ctx, "effect", ""))) then
-        do local _eg = H.safe_id('effect', "downed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "downed")
         return true
     end
     return false
@@ -414,14 +414,14 @@ return function(E, H)
         H.set_char_hp(H.u(ctx), "arm_r", math.max(H.char_hp(H.u(ctx), "arm_r", false), 10), "=")
         H.set_char_hp(H.u(ctx), "leg_l", math.max(H.char_hp(H.u(ctx), "leg_l", false), 10), "=")
         H.set_char_hp(H.u(ctx), "leg_r", math.max(H.char_hp(H.u(ctx), "leg_r", false), 10), "=")
-        do local _eg = H.safe_id('effect', "onfire"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "dazed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "downed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "bleed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "blind"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "deaf"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "stunned"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _g = H.safe_id('mutation', "perk_second_chance_limiter"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+        H.remove_effect(H.u(ctx), "onfire")
+        H.remove_effect(H.u(ctx), "dazed")
+        H.remove_effect(H.u(ctx), "downed")
+        H.remove_effect(H.u(ctx), "bleed")
+        H.remove_effect(H.u(ctx), "blind")
+        H.remove_effect(H.u(ctx), "deaf")
+        H.remove_effect(H.u(ctx), "stunned")
+        H.grant_mutation(H.u(ctx), "perk_second_chance_limiter")
         H.eoc_add_effect(H.u(ctx), "effect_perk_second_chance", 5, nil, nil, nil)
         return true
     end
@@ -458,13 +458,13 @@ return function(E, H)
         if not (H.has_effect(H.u(ctx), "effect_perk_soul_for_soul_sickness_blocker")) then
             H.eoc_add_effect(H.u(ctx), "effect_perk_soul_for_soul_sickness_blocker", 864000, nil, nil, nil)
         end
-        do local _eg = H.safe_id('effect', "poison"); local _bp = ("ALL" ~= nil) and H.safe_id('body_part', "ALL") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "badpoison"); local _bp = ("ALL" ~= nil) and H.safe_id('body_part', "ALL") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "venom_dmg"); local _bp = ("ALL" ~= nil) and H.safe_id('body_part', "ALL") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "venom_weaken"); local _bp = ("ALL" ~= nil) and H.safe_id('body_part', "ALL") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "venom_blind"); local _bp = ("ALL" ~= nil) and H.safe_id('body_part', "ALL") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "venom_pain"); local _bp = ("ALL" ~= nil) and H.safe_id('body_part', "ALL") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "paralyzepoison"); local _bp = ("ALL" ~= nil) and H.safe_id('body_part', "ALL") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "poison", "ALL")
+        H.remove_effect(H.u(ctx), "badpoison", "ALL")
+        H.remove_effect(H.u(ctx), "venom_dmg", "ALL")
+        H.remove_effect(H.u(ctx), "venom_weaken", "ALL")
+        H.remove_effect(H.u(ctx), "venom_blind", "ALL")
+        H.remove_effect(H.u(ctx), "venom_pain", "ALL")
+        H.remove_effect(H.u(ctx), "paralyzepoison", "ALL")
         return true
     end
     return false
@@ -526,7 +526,7 @@ return function(E, H)
     eoc_bombastic_perks_try_configure = function(ctx)
     if not (H.char_has_trait(H.u(ctx), "perk_perk_menu") == 1) then
         if H.u(ctx) then services.characters.open_topic(H.u(ctx), "TALK_PERK_MENU_WELCOME") end
-        do local _t = math.max(1, 30); if services.characters then ccb.tasks.after(_t, "eoc:EOC_bombastic_perks_try_configure", nil) end end
+        H.schedule_eoc(30, "eoc:EOC_bombastic_perks_try_configure")
         services.messages.add(ctx:expand_text(services.translate("Configuration menu closed, if Bombastic Perks was not properly configured menu will open again in 30 seconds.")), "neutral")
         return true
     end
@@ -756,7 +756,7 @@ return function(E, H)
 
     EOC["EOC_perk_boomstick_blast_character"] = function(ctx)
     if H.npc(ctx) ~= nil then
-        if (H.char_has_trait(H.npc(ctx), "perk_boomstick_blast") == 1) and ((function() local sg = H.safe_id('skill', "shotgun"); return H.npc(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.npc(ctx), sg).value == true end)()) then
+        if (H.char_has_trait(H.npc(ctx), "perk_boomstick_blast") == 1) and (H.wielded_has_skill(H.npc(ctx), "shotgun")) then
             H.eoc_loc_var(H.npc(ctx), ctx, "context", "player_position", nil, nil, nil, nil, nil, false, true, {  }, {  })
             if ctx:has_speaker() and (((function() local p1, p2 = (H.char_snap(H.u(ctx)) or {}).creature.position, H.get_tripoint_var("context", nil, ctx, "player_position"); if not p1 or not p2 then return 0 end; return math.max(math.abs((p1.x or 0)-(p2.x or 0)), math.abs((p1.y or 0)-(p2.y or 0))) end)()) <= 2) then
                 if H.u(ctx) then services.characters.knockback(H.u(ctx), { force = math.floor(math.max(((ctx:get_number("damage") or 0) / 25), 5)), stun = 0, dam_mult = math.floor(0.5), direction = H.get_tripoint_var("context", nil, ctx, "player_position") }) end
@@ -774,7 +774,7 @@ return function(E, H)
 
     EOC["EOC_perk_boomstick_blast_monster"] = function(ctx)
     if H.npc(ctx) ~= nil then
-        if (H.char_has_trait(H.npc(ctx), "perk_boomstick_blast") == 1) and ((function() local sg = H.safe_id('skill', "shotgun"); return H.npc(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.npc(ctx), sg).value == true end)()) then
+        if (H.char_has_trait(H.npc(ctx), "perk_boomstick_blast") == 1) and (H.wielded_has_skill(H.npc(ctx), "shotgun")) then
             H.eoc_loc_var(H.npc(ctx), ctx, "context", "player_position", nil, nil, nil, nil, nil, false, true, {  }, {  })
             if ctx:has_speaker() and (((function() local p1, p2 = (H.char_snap(H.u(ctx)) or {}).creature.position, H.get_tripoint_var("context", nil, ctx, "player_position"); if not p1 or not p2 then return 0 end; return math.max(math.abs((p1.x or 0)-(p2.x or 0)), math.abs((p1.y or 0)-(p2.y or 0))) end)()) <= 2) then
                 if H.u(ctx) then services.characters.knockback(H.u(ctx), { force = math.floor(math.max(((ctx:get_number("damage") or 0) / 25), 5)), stun = 0, dam_mult = math.floor(0.5), direction = H.get_tripoint_var("context", nil, ctx, "player_position") }) end
@@ -855,11 +855,11 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "closetland_perk_nearby_walls", 0)
         H.set_var("actor", H.u(ctx), ctx, "closetland_perk_nearby_furniture", 0)
         H.set_var("actor", H.u(ctx), ctx, "closetland_perk_nearby_doors", 0)
-        do local _o = (H.char_snap(H.u(ctx)) or {}).creature.position; if _o then local _pg = services.world.points_nearby(_o, { max_radius = 1 }); for _, _pt in ipairs((_pg and _pg.items) or {}) do local _p = _pt.position; H.set_var("context", nil, ctx, "closetland_terrain_check", _p); if (function() local p = H.get_tripoint_var("context", nil, ctx, "closetland_terrain_check"); local fg = H.safe_id('json_flag', "WALL"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, "WALL") end)() then for _, _eid in ipairs({ "EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_WALL_CHECK" }) do H.run_eoc(_eid, ctx) end; if false then break end end end end end
-        do local _o = (H.char_snap(H.u(ctx)) or {}).creature.position; if _o then local _pg = services.world.points_nearby(_o, { max_radius = 1 }); for _, _pt in ipairs((_pg and _pg.items) or {}) do local _p = _pt.position; H.set_var("context", nil, ctx, "closetland_terrain_check", _p); if ((function() local p = H.get_tripoint_var("context", nil, ctx, "closetland_terrain_check"); local fg = H.safe_id('json_flag', "BLOCKSDOOR"); return p ~= nil and fg ~= nil and services.gameplay.environment.furniture_has_flag(p, "BLOCKSDOOR") end)()) or ((function() local p = H.get_tripoint_var("context", nil, ctx, "closetland_terrain_check"); if not p then return false end; local f = services.gameplay.environment.furniture_id(p); return f == "f_safe_l" end)()) or ((function() local p = H.get_tripoint_var("context", nil, ctx, "closetland_terrain_check"); if not p then return false end; local f = services.gameplay.environment.furniture_id(p); return f == "f_safe_c" end)()) then for _, _eid in ipairs({ "EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_FURNITURE_CHECK" }) do H.run_eoc(_eid, ctx) end; if false then break end end end end end
-        do local _o = (H.char_snap(H.u(ctx)) or {}).creature.position; if _o then local _pg = services.world.points_nearby(_o, { max_radius = 1 }); for _, _pt in ipairs((_pg and _pg.items) or {}) do local _p = _pt.position; H.set_var("context", nil, ctx, "closetland_terrain_check", _p); if ((function() local p = H.get_tripoint_var("context", nil, ctx, "closetland_terrain_check"); local fg = H.safe_id('json_flag', "DOOR"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, "DOOR") end)()) or ((function() local p = H.get_tripoint_var("context", nil, ctx, "closetland_terrain_check"); local fg = H.safe_id('json_flag', "LOCKED"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, "LOCKED") end)()) then for _, _eid in ipairs({ "EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_DOOR_CHECK" }) do H.run_eoc(_eid, ctx) end; if true then break end end end end end
+        do local _o = (H.char_snap(H.u(ctx)) or {}).creature.position; if _o then local _pg = services.world.points_nearby(_o, { max_radius = 1 }); for _, _pt in ipairs((_pg and _pg.items) or {}) do local _p = _pt.position; H.set_var("context", nil, ctx, "closetland_terrain_check", _p); if H.pos_terrain_has_flag(H.get_tripoint_var("context", nil, ctx, "closetland_terrain_check"), "WALL") then for _, _eid in ipairs({ "EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_WALL_CHECK" }) do H.run_eoc(_eid, ctx) end; if false then break end end end end end
+        do local _o = (H.char_snap(H.u(ctx)) or {}).creature.position; if _o then local _pg = services.world.points_nearby(_o, { max_radius = 1 }); for _, _pt in ipairs((_pg and _pg.items) or {}) do local _p = _pt.position; H.set_var("context", nil, ctx, "closetland_terrain_check", _p); if (H.pos_furniture_has_flag(H.get_tripoint_var("context", nil, ctx, "closetland_terrain_check"), "BLOCKSDOOR")) or (H.pos_furniture_id(H.get_tripoint_var("context", nil, ctx, "closetland_terrain_check")) == "f_safe_l") or (H.pos_furniture_id(H.get_tripoint_var("context", nil, ctx, "closetland_terrain_check")) == "f_safe_c") then for _, _eid in ipairs({ "EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_FURNITURE_CHECK" }) do H.run_eoc(_eid, ctx) end; if false then break end end end end end
+        do local _o = (H.char_snap(H.u(ctx)) or {}).creature.position; if _o then local _pg = services.world.points_nearby(_o, { max_radius = 1 }); for _, _pt in ipairs((_pg and _pg.items) or {}) do local _p = _pt.position; H.set_var("context", nil, ctx, "closetland_terrain_check", _p); if (H.pos_terrain_has_flag(H.get_tripoint_var("context", nil, ctx, "closetland_terrain_check"), "DOOR")) or (H.pos_terrain_has_flag(H.get_tripoint_var("context", nil, ctx, "closetland_terrain_check"), "LOCKED")) then for _, _eid in ipairs({ "EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_DIFFERENT_PATHS_OF_CLOSETLAND_DOOR_CHECK" }) do H.run_eoc(_eid, ctx) end; if true then break end end end end end
         H.eoc_loc_var(H.u(ctx), ctx, "context", "check_terrain", nil, nil, nil, nil, nil, false, true, {  }, {  })
-        if (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) or ((function() local p = H.get_tripoint_var("context", nil, ctx, "check_terrain"); if not p then return false end; local f = services.gameplay.environment.furniture_id(p); return f == "f_toilet" end)()) or ((function() local p = H.get_tripoint_var("context", nil, ctx, "check_terrain"); if not p then return false end; local t = services.gameplay.environment.terrain_id(p); return t == "t_stairs_up" end)()) or ((function() local p = H.get_tripoint_var("context", nil, ctx, "check_terrain"); if not p then return false end; local t = services.gameplay.environment.terrain_id(p); return t == "t_stairs_down" end)()) then
+        if (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) or (H.pos_furniture_id(H.get_tripoint_var("context", nil, ctx, "check_terrain")) == "f_toilet") or (H.pos_terrain_id(H.get_tripoint_var("context", nil, ctx, "check_terrain")) == "t_stairs_up") or (H.pos_terrain_id(H.get_tripoint_var("context", nil, ctx, "check_terrain")) == "t_stairs_down") then
             H.set_var("actor", H.u(ctx), ctx, "closetland_perk_nearby_walls", 0)
         end
         if (H.var_num(H.u(ctx), "closetland_perk_nearby_walls") >= 5) and ((H.var_num(H.u(ctx), "closetland_perk_nearby_walls") + H.var_num(H.u(ctx), "closetland_perk_nearby_furniture")) == 7) and (H.var_num(H.u(ctx), "closetland_perk_nearby_doors") == 1) then
@@ -888,11 +888,11 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "closetland_perk_nearby_walls", 0)
         H.set_var("actor", H.u(ctx), ctx, "closetland_perk_nearby_furniture", 0)
         H.set_var("actor", H.u(ctx), ctx, "closetland_perk_nearby_doors", 0)
-        do local _o = (H.char_snap(H.u(ctx)) or {}).creature.position; if _o then local _pg = services.world.points_nearby(_o, { max_radius = 1 }); for _, _pt in ipairs((_pg and _pg.items) or {}) do local _p = _pt.position; H.set_var("context", nil, ctx, "closetland_terrain_check", _p); if (function() local p = H.get_tripoint_var("context", nil, ctx, "closetland_terrain_check"); local fg = H.safe_id('json_flag', "WALL"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, "WALL") end)() then for _, _eid in ipairs({ "EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_TRAVEL_TO_CLOSETLAND_WALL_CHECK" }) do H.run_eoc(_eid, ctx) end; if false then break end end end end end
-        do local _o = (H.char_snap(H.u(ctx)) or {}).creature.position; if _o then local _pg = services.world.points_nearby(_o, { max_radius = 1 }); for _, _pt in ipairs((_pg and _pg.items) or {}) do local _p = _pt.position; H.set_var("context", nil, ctx, "closetland_terrain_check", _p); if ((function() local p = H.get_tripoint_var("context", nil, ctx, "closetland_terrain_check"); local fg = H.safe_id('json_flag', "BLOCKSDOOR"); return p ~= nil and fg ~= nil and services.gameplay.environment.furniture_has_flag(p, "BLOCKSDOOR") end)()) or ((function() local p = H.get_tripoint_var("context", nil, ctx, "closetland_terrain_check"); if not p then return false end; local f = services.gameplay.environment.furniture_id(p); return f == "f_safe_l" end)()) or ((function() local p = H.get_tripoint_var("context", nil, ctx, "closetland_terrain_check"); if not p then return false end; local f = services.gameplay.environment.furniture_id(p); return f == "f_safe_c" end)()) then for _, _eid in ipairs({ "EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_TRAVEL_TO_CLOSETLAND_FURNITURE_CHECK" }) do H.run_eoc(_eid, ctx) end; if false then break end end end end end
-        do local _o = (H.char_snap(H.u(ctx)) or {}).creature.position; if _o then local _pg = services.world.points_nearby(_o, { max_radius = 1 }); for _, _pt in ipairs((_pg and _pg.items) or {}) do local _p = _pt.position; H.set_var("context", nil, ctx, "closetland_terrain_check", _p); if ((function() local p = H.get_tripoint_var("context", nil, ctx, "closetland_terrain_check"); local fg = H.safe_id('json_flag', "DOOR"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, "DOOR") end)()) or ((function() local p = H.get_tripoint_var("context", nil, ctx, "closetland_terrain_check"); local fg = H.safe_id('json_flag', "LOCKED"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, "LOCKED") end)()) then for _, _eid in ipairs({ "EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_TRAVEL_TO_CLOSETLAND_DOOR_CHECK" }) do H.run_eoc(_eid, ctx) end; if true then break end end end end end
+        do local _o = (H.char_snap(H.u(ctx)) or {}).creature.position; if _o then local _pg = services.world.points_nearby(_o, { max_radius = 1 }); for _, _pt in ipairs((_pg and _pg.items) or {}) do local _p = _pt.position; H.set_var("context", nil, ctx, "closetland_terrain_check", _p); if H.pos_terrain_has_flag(H.get_tripoint_var("context", nil, ctx, "closetland_terrain_check"), "WALL") then for _, _eid in ipairs({ "EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_TRAVEL_TO_CLOSETLAND_WALL_CHECK" }) do H.run_eoc(_eid, ctx) end; if false then break end end end end end
+        do local _o = (H.char_snap(H.u(ctx)) or {}).creature.position; if _o then local _pg = services.world.points_nearby(_o, { max_radius = 1 }); for _, _pt in ipairs((_pg and _pg.items) or {}) do local _p = _pt.position; H.set_var("context", nil, ctx, "closetland_terrain_check", _p); if (H.pos_furniture_has_flag(H.get_tripoint_var("context", nil, ctx, "closetland_terrain_check"), "BLOCKSDOOR")) or (H.pos_furniture_id(H.get_tripoint_var("context", nil, ctx, "closetland_terrain_check")) == "f_safe_l") or (H.pos_furniture_id(H.get_tripoint_var("context", nil, ctx, "closetland_terrain_check")) == "f_safe_c") then for _, _eid in ipairs({ "EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_TRAVEL_TO_CLOSETLAND_FURNITURE_CHECK" }) do H.run_eoc(_eid, ctx) end; if false then break end end end end end
+        do local _o = (H.char_snap(H.u(ctx)) or {}).creature.position; if _o then local _pg = services.world.points_nearby(_o, { max_radius = 1 }); for _, _pt in ipairs((_pg and _pg.items) or {}) do local _p = _pt.position; H.set_var("context", nil, ctx, "closetland_terrain_check", _p); if (H.pos_terrain_has_flag(H.get_tripoint_var("context", nil, ctx, "closetland_terrain_check"), "DOOR")) or (H.pos_terrain_has_flag(H.get_tripoint_var("context", nil, ctx, "closetland_terrain_check"), "LOCKED")) then for _, _eid in ipairs({ "EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_TRAVEL_TO_CLOSETLAND_DOOR_CHECK" }) do H.run_eoc(_eid, ctx) end; if true then break end end end end end
         H.eoc_loc_var(H.u(ctx), ctx, "context", "check_terrain", nil, nil, nil, nil, nil, false, true, {  }, {  })
-        if (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) or ((function() local p = H.get_tripoint_var("context", nil, ctx, "check_terrain"); if not p then return false end; local f = services.gameplay.environment.furniture_id(p); return f == "f_toilet" end)()) or ((function() local p = H.get_tripoint_var("context", nil, ctx, "check_terrain"); if not p then return false end; local t = services.gameplay.environment.terrain_id(p); return t == "t_stairs_up" end)()) or ((function() local p = H.get_tripoint_var("context", nil, ctx, "check_terrain"); if not p then return false end; local t = services.gameplay.environment.terrain_id(p); return t == "t_stairs_down" end)()) then
+        if (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) or (H.pos_furniture_id(H.get_tripoint_var("context", nil, ctx, "check_terrain")) == "f_toilet") or (H.pos_terrain_id(H.get_tripoint_var("context", nil, ctx, "check_terrain")) == "t_stairs_up") or (H.pos_terrain_id(H.get_tripoint_var("context", nil, ctx, "check_terrain")) == "t_stairs_down") then
             H.set_var("actor", H.u(ctx), ctx, "closetland_perk_nearby_walls", 0)
         end
         if (H.var_num(H.u(ctx), "closetland_perk_nearby_walls") >= 5) and ((H.var_num(H.u(ctx), "closetland_perk_nearby_walls") + H.var_num(H.u(ctx), "closetland_perk_nearby_furniture")) == 7) and (H.var_num(H.u(ctx), "closetland_perk_nearby_doors") == 1) then
@@ -907,7 +907,7 @@ return function(E, H)
                     eoc_bombastic_perks_closet_storage_travel_to_closetland_initial_arrival(H.sub_ctx(ctx))
                 else
                     H.teleport_to_var(ctx, "actor", H.u(ctx), "closetland_arrival_point")
-                    do local _eg = H.safe_id('effect', "blind"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+                    H.remove_effect(H.u(ctx), "blind")
                 end
                 if services.gameplay.mods.is_loaded("skyisland") and (not (H.truthy((H.var_exists("actor", H.u(ctx), ctx, "closetland_has_been_told_about_skyisland_risk") and 1 or 0)))) then
                     ccb.presentation.notice(ctx:expand_text(services.translate("The walls of the closet seem to vibrate to your heartbeat, you feel certain that failing a raid will cause the walls here to briefly vanish, ejecting everything here into nothingness.")))
@@ -915,16 +915,16 @@ return function(E, H)
                 end
             else
                 services.messages.add(ctx:expand_text(services.translate("Try as you might, you can't seem to find the way to the secret realm.")), "neutral")
-                do local _t = math.max(1, 0); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_TRAVEL_TO_CLOSETLAND_DEACTIVATE_FUTURE", nil) end end
+                H.schedule_eoc(0, "eoc:EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_TRAVEL_TO_CLOSETLAND_DEACTIVATE_FUTURE")
             end
         else
             services.messages.add(ctx:expand_text(services.translate("You can only find the path to Closetland if enclosed in a closet.")), "neutral")
-            do local _t = math.max(1, 0); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_TRAVEL_TO_CLOSETLAND_DEACTIVATE_FUTURE", nil) end end
+            H.schedule_eoc(0, "eoc:EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_TRAVEL_TO_CLOSETLAND_DEACTIVATE_FUTURE")
         end
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("After what just happened, going back there would be a terrible idea.  You'd better wait a bit for whatever that was to lose your trail.")), "mixed")
-        do local _t = math.max(1, 0); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_TRAVEL_TO_CLOSETLAND_DEACTIVATE_FUTURE", nil) end end
+        H.schedule_eoc(0, "eoc:EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_TRAVEL_TO_CLOSETLAND_DEACTIVATE_FUTURE")
         return false
     end
     end

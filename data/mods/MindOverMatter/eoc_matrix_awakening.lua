@@ -86,7 +86,7 @@ return function(E, H)
     end
 
     EOC["EOC_CHECK_NEAR_NETHER_CRYSTAL_FOLLOWUP"] = function(ctx)
-    do local _t = math.max(1, 1800); if services.characters then ccb.tasks.after(_t, "eoc:EOC_CHECK_NEAR_NETHER_CRYSTAL_FOLLOWUP_2", nil) end end
+    H.schedule_eoc(1800, "eoc:EOC_CHECK_NEAR_NETHER_CRYSTAL_FOLLOWUP_2")
     return true
     end
 

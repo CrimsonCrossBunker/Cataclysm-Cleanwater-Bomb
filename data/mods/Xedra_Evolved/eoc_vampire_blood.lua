@@ -52,7 +52,7 @@ return function(E, H)
     if (H.char_has_trait(H.u(ctx), "ANATHEMA_WEAKNESS_NEED_VAMPIRE_BLOOD") == 1) and (not (H.has_effect(H.u(ctx), "effect_recent_vampire_drink"))) then
         H.set_var("actor", H.u(ctx), ctx, "counter_anathema_need_vampire_blood", (H.var_num(H.u(ctx), "counter_anathema_need_vampire_blood")) + (H.creature_effect_intensity(H.u(ctx), "effect_anathema_need_vampire_blood")))
         if services.random.native_probability((H.var_num(H.u(ctx), "counter_anathema_need_vampire_blood")), (100)) then
-            do local _a, _v = H.u(ctx), "human_blood_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = (1 + services.random.native_int(0, H.round_half_away(1))); local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+            H.adjust_vitamin(H.u(ctx), "human_blood_vitamin", (1 + services.random.native_int(0, H.round_half_away(1))), "-=")
             H.set_var("actor", H.u(ctx), ctx, "counter_anathema_need_vampire_blood", 0)
         end
         return true
@@ -68,9 +68,9 @@ return function(E, H)
     if (ctx:get_number("damage") or 0) > 0 then
         H.set_var("context", nil, ctx, "arion_amount_drained", services.random.native_float(250, 650))
         if H.char_has_any_trait(H.npc(ctx), { "VAMPIRE", "DHAMPIR" }) then
-            do local _a, _v = H.npc(ctx), "blood"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = (ctx:get_number("arion_amount_drained") or 0); local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-            do local _a, _v = H.npc(ctx), "redcells"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = (ctx:get_number("arion_amount_drained") or 0); local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-            do local _a, _v = H.npc(ctx), "human_blood_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = (ctx:get_number("arion_amount_drained") or 0); local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+            H.adjust_vitamin(H.npc(ctx), "blood", (ctx:get_number("arion_amount_drained") or 0), "-=")
+            H.adjust_vitamin(H.npc(ctx), "redcells", (ctx:get_number("arion_amount_drained") or 0), "-=")
+            H.adjust_vitamin(H.npc(ctx), "human_blood_vitamin", (ctx:get_number("arion_amount_drained") or 0), "-=")
         end
         return true
     end
@@ -105,7 +105,7 @@ return function(E, H)
     end
 
     EOC["EOC_BLOODTHORNE_DRUID_CREATE_THORN_PRISON"] = function(ctx)
-    do local _p, _g = (H.creature_snap(H.u(ctx)) or {}).position, H.safe_id('terrain_furniture_transform', "ter_arvore_summoned_brambles"); if _p and _g then services.world.transform_radius(_p, 2, _g, nil) end end
+    H.transform_pos_radius(H.creature_pos(H.u(ctx)), 2, "ter_arvore_summoned_brambles")
     if H.u(ctx) ~= nil then
         H.eoc_add_effect(H.u(ctx), "bleed", 300, "torso", 5, nil)
         H.eoc_add_effect(H.u(ctx), "bleed", 300, "head", 5, nil)
@@ -123,7 +123,7 @@ return function(E, H)
     end
 
     EOC["EOC_BLOODTHORNE_DRUID_HEAL_FROM_SPILLED_BLOOD"] = function(ctx)
-    do local _o = (H.char_snap(H.u(ctx)) or {}).creature.position; if _o then local _pg = services.world.points_nearby(_o, { max_radius = math.floor(((2 + (0.2 * H._jm_bloodthorn_druid_traits_sum(ctx))) + (0.05 * H.char_sum_traits_cat(H.u(ctx), "ARVORE_ALCHEMY", "ALL")))) }); for _, _pt in ipairs((_pg and _pg.items) or {}) do local _p = _pt.position; H.set_var("context", nil, ctx, "bloody_terrain", _p); if ((function() local p = H.get_tripoint_var("context", nil, ctx, "bloody_terrain"); local fg = H.safe_id('field', "fd_blood"); return p ~= nil and fg ~= nil and services.gameplay.environment.field_exists(p, "fd_blood", true) end)()) and (((function() local p = H.get_tripoint_var("context", nil, ctx, "bloody_terrain"); local fg = H.safe_id('json_flag', "PLOWABLE"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, "PLOWABLE") end)()) or ((function() local p = H.get_tripoint_var("context", nil, ctx, "bloody_terrain"); local fg = H.safe_id('json_flag', "SHRUB"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, "SHRUB") end)()) or ((function() local p = H.get_tripoint_var("context", nil, ctx, "bloody_terrain"); local fg = H.safe_id('json_flag', "YOUNG"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, "YOUNG") end)())) then for _, _eid in ipairs({ "EOC_BLOODTHORNE_DRUID_HEAL_FROM_SPILLED_BLOOD_COUNT" }) do H.run_eoc(_eid, ctx) end; if false then break end end end end end
+    do local _o = (H.char_snap(H.u(ctx)) or {}).creature.position; if _o then local _pg = services.world.points_nearby(_o, { max_radius = math.floor(((2 + (0.2 * H._jm_bloodthorn_druid_traits_sum(ctx))) + (0.05 * H.char_sum_traits_cat(H.u(ctx), "ARVORE_ALCHEMY", "ALL")))) }); for _, _pt in ipairs((_pg and _pg.items) or {}) do local _p = _pt.position; H.set_var("context", nil, ctx, "bloody_terrain", _p); if (H.pos_in_field(H.get_tripoint_var("context", nil, ctx, "bloody_terrain"), "fd_blood")) and ((H.pos_terrain_has_flag(H.get_tripoint_var("context", nil, ctx, "bloody_terrain"), "PLOWABLE")) or (H.pos_terrain_has_flag(H.get_tripoint_var("context", nil, ctx, "bloody_terrain"), "SHRUB")) or (H.pos_terrain_has_flag(H.get_tripoint_var("context", nil, ctx, "bloody_terrain"), "YOUNG"))) then for _, _eid in ipairs({ "EOC_BLOODTHORNE_DRUID_HEAL_FROM_SPILLED_BLOOD_COUNT" }) do H.run_eoc(_eid, ctx) end; if false then break end end end end end
     services.messages.add(ctx:expand_text(services.translate("There are <u_val:blood_total_healing> points worth of healing in nearby blood.")), "debug")
     if H.var_num(H.u(ctx), "blood_total_healing") > 0 then
         if H.char_hp(H.u(ctx), "arm_r", false) < H.char_hp(H.u(ctx), "arm_r", true) then
@@ -179,7 +179,7 @@ return function(E, H)
 
     EOC["EOC_BLOODTHORNE_DRUID_HEAL_FROM_SPILLED_BLOOD_COUNT"] = function(ctx)
     H.set_var("actor", H.u(ctx), ctx, "blood_total_healing", (H.var_num(H.u(ctx), "blood_total_healing")) + (2))
-    do local _p, _g = H.get_tripoint_var("context", nil, ctx, "bloody_terrain"), H.safe_id('terrain_furniture_transform', "ter_bloodthorne_druid_heal_from_spilled_blood"); if _p and _g then services.world.transform_radius(_p, 0, _g, nil) end end
+    H.transform_pos_radius(H.get_tripoint_var("context", nil, ctx, "bloody_terrain"), 0, "ter_bloodthorne_druid_heal_from_spilled_blood")
     return true
     end
 
@@ -189,7 +189,7 @@ return function(E, H)
 
     EOC["EOC_BLOODTHORNE_DRUID_PROTECT_FROM_VAMPIRISM"] = function(ctx)
     if (H.has_effect(H.u(ctx), "effect_bloodthorne_druid_prevent_vampirism")) and ("vampire_virus" == (H.var_str("context", nil, ctx, "effect", ""))) then
-        do local _eg = H.safe_id('effect', "effect_bloodthorne_druid_prevent_vampirism"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_bloodthorne_druid_prevent_vampirism")
         services.messages.add(ctx:expand_text(services.translate("As you feel the burning in your veins, your sapshield creaks to life.")), "good")
         H.eoc_add_effect(H.u(ctx), "effect_bloodthorne_druid_prevent_vampirism_active", (300 + ((20 * H._jm_bloodthorn_druid_traits_sum(ctx)) + (5 * H.char_sum_traits_cat(H.u(ctx), "ARVORE_ALCHEMY", "ALL")))), nil, nil, nil)
         return true
@@ -207,7 +207,7 @@ return function(E, H)
             ccb.presentation.notice(ctx:expand_text(services.translate("You dream of chalices of flowing blood and endless night, of the moon filling half the sky, of red eyes in the dark, when your dream is interrupted with the sensation of dozens of thorns pricking you from the inside.  You wake with a start, in terrible pain…but free of your curse.")))
             local _a25 = H.u(ctx)
             if _a25 then services.characters.adjust(_a25, { pain = math.floor((30 + services.random.native_int(0, H.round_half_away(30)))) }) end
-            do local _eg = H.safe_id('effect', "vampire_virus"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+            H.remove_effect(H.u(ctx), "vampire_virus")
             H.lose_trait(H.u(ctx), "VAMPIRE")
             H.lose_trait(H.u(ctx), "VAMPIRE_TRUCE")
             H.lose_trait(H.u(ctx), "VAMPIRE_BLOOD_ARTS")
@@ -233,7 +233,7 @@ return function(E, H)
             H.lose_trait(H.u(ctx), "VAMPIRE_SEE_HEAT")
             H.lose_trait(H.u(ctx), "VAMPIRE_BLOOD_TEMPOR")
             H.lose_trait(H.u(ctx), "VAMPIRE3")
-            do local _a, _v = H.u(ctx), "human_blood_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+            H.adjust_vitamin(H.u(ctx), "human_blood_vitamin", 0, "=")
             do local _g = H.safe_id('morale', "morale_nightmare"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(services.random.native_int(-30, -15)), -30, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
         else
             services.messages.add(ctx:expand_text(services.translate("You have terrible dreams of blood and darkness, interrupted by the sensation of prickling thorns.  You need to sleep out in the wild places if you want your curse to be purged.")), "mixed")
@@ -248,8 +248,8 @@ return function(E, H)
 
     EOC["EOC_BLOODTHORNE_DRUID_REGAIN_BLOOD"] = function(ctx)
     H.set_var("context", nil, ctx, "blood_bonus", (ctx:get_number("blood_bonus") or 0) + ((50 * H._jm_bloodthorn_druid_traits_sum_as_npc(ctx)) + (25 * H.char_sum_traits_cat(H.npc(ctx), "ARVORE_ALCHEMY", "ALL"))))
-    do local _a, _v = H.u(ctx), "blood"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = (ctx:get_number("blood_bonus") or 0); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "redcells"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = (ctx:get_number("blood_bonus") or 0); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+    H.adjust_vitamin(H.u(ctx), "blood", (ctx:get_number("blood_bonus") or 0), "+=")
+    H.adjust_vitamin(H.u(ctx), "redcells", (ctx:get_number("blood_bonus") or 0), "+=")
     return true
     end
 
@@ -260,7 +260,7 @@ return function(E, H)
     EOC["EOC_BLOODTHORNE_DRUID_STOP_BLEEDING_CASE_1"] = eoc_bloodthorne_druid_stop_bleeding_case_1
 
     EOC["EOC_BLOODTHORNE_DRUID_STOP_BLEEDING_CASE_1_ACTIVATE"] = function(ctx)
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if H.npc(ctx) and H.u(ctx) and _p then services.items.activate(H.npc(ctx), H.u(ctx), "heal", { target = _p }) end end
+    H.activate_item_action(H.npc(ctx), H.u(ctx), "heal")
     return true
     end
 
@@ -271,7 +271,7 @@ return function(E, H)
     EOC["EOC_BLOODTHORNE_DRUID_STOP_BLEEDING_CASE_2"] = eoc_bloodthorne_druid_stop_bleeding_case_2
 
     EOC["EOC_BLOODTHORNE_DRUID_STOP_BLEEDING_CASE_2_ACTIVATE"] = function(ctx)
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if H.npc(ctx) and H.u(ctx) and _p then services.items.activate(H.npc(ctx), H.u(ctx), "heal", { target = _p }) end end
+    H.activate_item_action(H.npc(ctx), H.u(ctx), "heal")
     return true
     end
 
@@ -282,14 +282,14 @@ return function(E, H)
     EOC["EOC_BLOODTHORNE_DRUID_STOP_BLEEDING_CASE_3"] = eoc_bloodthorne_druid_stop_bleeding_case_3
 
     EOC["EOC_BLOODTHORNE_DRUID_STOP_BLEEDING_CASE_3_ACTIVATE"] = function(ctx)
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if H.npc(ctx) and H.u(ctx) and _p then services.items.activate(H.npc(ctx), H.u(ctx), "heal", { target = _p }) end end
+    H.activate_item_action(H.npc(ctx), H.u(ctx), "heal")
     return true
     end
 
     EOC["EOC_BLOODTHORNE_DRUID_STOP_BLEEDING_CLEANUP"] = function(ctx)
-    do local g = H.safe_id('item', "bloodthorne_druid_bandage_01"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-    do local g = H.safe_id('item', "bloodthorne_druid_bandage_02"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-    do local g = H.safe_id('item', "bloodthorne_druid_bandage_03"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
+    H.remove_item(H.u(ctx), "bloodthorne_druid_bandage_01")
+    H.remove_item(H.u(ctx), "bloodthorne_druid_bandage_02")
+    H.remove_item(H.u(ctx), "bloodthorne_druid_bandage_03")
     return true
     end
 
@@ -301,7 +301,7 @@ return function(E, H)
     if H.has_effect(H.u(ctx), "effect_bloodthorn_druid_upgrade_ready") then
         H.eoc_add_effect(H.u(ctx), "formication", 600, "RANDOM", nil, nil)
         H.eoc_add_effect(H.u(ctx), "formication", 600, "RANDOM", nil, nil)
-        do local _t = math.max(1, H.rand_int(300, 36000)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BLOODTHORNE_DRUID_SYMBIOTIC_PLANT_UPGRADE_FORMICATION", nil) end end
+        H.schedule_eoc(H.rand_int(300, 36000), "eoc:EOC_BLOODTHORNE_DRUID_SYMBIOTIC_PLANT_UPGRADE_FORMICATION")
         return true
     end
     return false
@@ -339,11 +339,11 @@ return function(E, H)
             end
         end
         if H.char_vitamin(H.u(ctx), "human_blood_vitamin") >= 1 then
-            do local _a, _v = H.u(ctx), "human_blood_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 10; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+            H.adjust_vitamin(H.u(ctx), "human_blood_vitamin", 10, "-=")
         end
-        do local _a, _v = H.u(ctx), "blood"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 100; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "redcells"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 50; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _t = math.max(1, math.floor((((3600 - (H._jm_vampire_total_tier_one_traits(ctx) * 15)) - (H._jm_vampire_total_tier_two_traits(ctx) * 45)) - (H._jm_vampire_total_tier_three_traits(ctx) * 135)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BLOODTHORNE_DRUID_VAMPIRE_VIRUS_HEARTVINE_PERIODIC_BLOOD_DRAIN", nil) end end
+        H.adjust_vitamin(H.u(ctx), "blood", 100, "-=")
+        H.adjust_vitamin(H.u(ctx), "redcells", 50, "-=")
+        H.schedule_eoc(math.floor((((3600 - (H._jm_vampire_total_tier_one_traits(ctx) * 15)) - (H._jm_vampire_total_tier_two_traits(ctx) * 45)) - (H._jm_vampire_total_tier_three_traits(ctx) * 135))), "eoc:EOC_BLOODTHORNE_DRUID_VAMPIRE_VIRUS_HEARTVINE_PERIODIC_BLOOD_DRAIN")
         return true
     end
     return false
@@ -392,7 +392,7 @@ return function(E, H)
     EOC["EOC_BREAK_VAMPIRE_TRUCE_2"] = eoc_break_vampire_truce_2
 
     EOC["EOC_COMMUNE_NIGHT_MAP"] = function(ctx)
-    if (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) >= 0) and (not (not services.gameplay.environment.is_night())) and (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) then
+    if ((H.creature_z(H.u(ctx))) >= 0) and (not (not services.gameplay.environment.is_night())) and (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) then
         H.eoc_cast_spell(H.u(ctx), "vampire_map_real", false, nil)
         services.messages.add(ctx:expand_text(services.translate("The children of the night tell you what features of the map are nearby.")), "neutral")
     else
@@ -425,11 +425,11 @@ return function(E, H)
                 if H.creature_effect_intensity(H.u(ctx), "bleed", H.var_str("context", nil, ctx, "id", "")) >= 1 then
                     H.set_var("context", nil, ctx, "bleed_intensity", H.creature_effect_intensity(H.u(ctx), "bleed", H.var_str("context", nil, ctx, "id", "")))
                     services.messages.add(ctx:expand_text(services.translate("Bleed intensity for bodypart is <context_val:bleed_intensity>.")), "debug")
-                    do local _a, _v = H.u(ctx), "human_blood_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = (H.creature_effect_intensity(H.u(ctx), "bleed", H.var_str("context", nil, ctx, "id", "")) / 2); local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+                    H.adjust_vitamin(H.u(ctx), "human_blood_vitamin", (H.creature_effect_intensity(H.u(ctx), "bleed", H.var_str("context", nil, ctx, "id", "")) / 2), "-=")
                 end
             end
         end
-        do local _t = math.max(1, H.rand_int(10, 10)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_DHAMPIR_BLEED_STOLEN_BLOOD", nil) end end
+        H.schedule_eoc(H.rand_int(10, 10), "eoc:EOC_DHAMPIR_BLEED_STOLEN_BLOOD")
         return true
     end
     return false
@@ -478,7 +478,7 @@ return function(E, H)
 
     EOC["EOC_DHAMPIR_WEAKNESS_BLOODLUST_CHECKS"] = function(ctx)
     if H.char_has_trait(H.u(ctx), "DHAMPIR_WEAKNESS_BLOODTHIRST") == 1 then
-        do local _g = H.safe_id('morale', "morale_craving_human_blood"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -30, -90, { duration = services.time.duration_from_turns(21600), decay_start = services.time.duration_from_turns(10800) }) end end
+        H.add_morale(H.u(ctx), "morale_craving_human_blood", -30, -90, 21600, 10800)
         H.eoc_add_effect(H.u(ctx), "effect_dhampir_bloodlust_cravings", services.random.native_float(10800, 21600), nil, nil, nil)
         services.messages.add(ctx:expand_text(services.translate("Crimson clouds your vision as you are overcome with an urge to drink blood.")), "bad")
         return true
@@ -575,8 +575,8 @@ return function(E, H)
 
     eoc_vampire_bleed_stolen_blood = function(ctx)
     if (H.char_has_trait(H.u(ctx), "VAMPIRE") == 1) and (not (H.char_has_trait(H.u(ctx), "BLOODTHORNE_DRUID_SYMBIOTIC_PLANT") == 1)) and ((H.creature_effect_intensity(H.u(ctx), "bleed", "arm_l") >= 1) or (H.creature_effect_intensity(H.u(ctx), "bleed", "arm_r") >= 1) or (H.creature_effect_intensity(H.u(ctx), "bleed", "leg_l") >= 1) or (H.creature_effect_intensity(H.u(ctx), "bleed", "leg_r") >= 1) or (H.creature_effect_intensity(H.u(ctx), "bleed", "torso") >= 1) or (H.creature_effect_intensity(H.u(ctx), "bleed", "head") >= 1)) then
-        do local _a, _v = H.u(ctx), "blood"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 1000; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "redcells"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 1000; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "blood", 1000, "+=")
+        H.adjust_vitamin(H.u(ctx), "redcells", 1000, "+=")
         do
             local _arr = { "arm_l", "arm_r", "leg_l", "leg_r", "torso", "head" }
             for _, _v in ipairs(_arr) do
@@ -584,12 +584,12 @@ return function(E, H)
                 if H.creature_effect_intensity(H.u(ctx), "bleed", H.var_str("context", nil, ctx, "id", "")) >= 1 then
                     H.set_var("context", nil, ctx, "bleed_intensity", H.creature_effect_intensity(H.u(ctx), "bleed", H.var_str("context", nil, ctx, "id", "")))
                     services.messages.add(ctx:expand_text(services.translate("Bleed intensity for bodypart is <context_val:bleed_intensity>.")), "debug")
-                    do local _a, _v = H.u(ctx), "human_blood_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = (H.creature_effect_intensity(H.u(ctx), "bleed", H.var_str("context", nil, ctx, "id", "")) * 5); local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+                    H.adjust_vitamin(H.u(ctx), "human_blood_vitamin", (H.creature_effect_intensity(H.u(ctx), "bleed", H.var_str("context", nil, ctx, "id", "")) * 5), "-=")
                 end
             end
         end
         services.messages.add(ctx:expand_text(services.translate("You are losing your stolen blood through your bleeding wounds!")), "bad")
-        do local _t = math.max(1, H.rand_int(10, 10)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VAMPIRE_BLEED_STOLEN_BLOOD", nil) end end
+        H.schedule_eoc(H.rand_int(10, 10), "eoc:EOC_VAMPIRE_BLEED_STOLEN_BLOOD")
         return true
     end
     return false
@@ -689,9 +689,9 @@ return function(E, H)
     end
 
     EOC["EOC_VAMPIRE_HUNTERS_PERMA_HOSTILE"] = function(ctx)
-    do local g = H.safe_id("faction", "vampire_hunters"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { likes = math.floor(val + 0.5) }) end end
-    do local g = H.safe_id("faction", "vampire_hunters"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.respects) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { respects = math.floor(val + 0.5) }) end end
-    do local g = H.safe_id("faction", "vampire_hunters"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.trusts) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { trusts = math.floor(val + 0.5) }) end end
+    H.adjust_faction_rep("vampire_hunters", "likes", (-100), "=")
+    H.adjust_faction_rep("vampire_hunters", "respects", (-100), "=")
+    H.adjust_faction_rep("vampire_hunters", "trusts", (-100), "=")
     return true
     end
 
@@ -702,7 +702,7 @@ return function(E, H)
     EOC["EOC_VAMPIRE_INVISIBLE_IN_DARK"] = function(ctx)
     if not ((not services.gameplay.environment.is_night()) and (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and (not (H.has_effect(H.u(ctx), "vampire_blind_the_sun")))) then
         do local _g = H.safe_id('activity', "ACT_GENERIC_EOC"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, math.floor(0.25)))) end end
-        do local _a, _v = H.u(ctx), "human_blood_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 300; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "human_blood_vitamin", 300, "-=")
         H.eoc_add_effect(H.u(ctx), "effect_vampire_invisible_in_dark", (services.random.native_float(0.75, 1.25) * (((((200 + (H._jm_vampire_total_tier_one_traits_plus_potency(ctx) * 20)) + (H._jm_vampire_total_tier_two_traits(ctx) * 45)) + (H._jm_vampire_total_tier_three_traits(ctx) * 70)) + (H._jm_vampire_total_tier_four_traits_plus_potence(ctx) * 100)) + (H._jm_vampire_total_tier_five_traits_plus_cauldron(ctx) * 150))), nil, nil, nil)
         return true
     else
@@ -723,7 +723,7 @@ return function(E, H)
     end
 
     eoc_vampire_mist_form_trait_activated = function(ctx)
-    do local _g = H.safe_id('mutation', "VAMPIRE_MIST_FORM"); if H.u(ctx) and _g then services.mutations.invoke_activation(H.u(ctx), _g, true) end end
+    H.activate_mutation(H.u(ctx), "VAMPIRE_MIST_FORM")
     return true
     end
     EOC["EOC_VAMPIRE_MIST_FORM_TRAIT_activated"] = eoc_vampire_mist_form_trait_activated
@@ -752,7 +752,7 @@ return function(E, H)
             H.set_char_val_extra(H.u(ctx), "sleepiness", 0, "=")
             H.set_char_val_extra(H.u(ctx), "sleep_deprivation", 0, "=")
             services.messages.add(ctx:expand_text(services.translate("You enter torpor.")), "info")
-            do local _g = H.safe_id('activity', "ACT_VAMPIRE_TORPOR"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 28800))) end end
+            H.assign_activity(H.u(ctx), "ACT_VAMPIRE_TORPOR", 28800)
             H.eoc_add_effect(H.u(ctx), "effect_vampire_torpor", 28800, nil, nil, nil)
         else
             services.messages.add(ctx:expand_text(services.translate("You decide to not enter torpor.")), "info")
@@ -782,20 +782,20 @@ return function(E, H)
 
     EOC["EOC_VAMPIRE_UNHOLY_DEVASTATION_BONUSES_REMOVE"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_vampire_unholy_devastation") then
-        do local _eg = H.safe_id('effect', "effect_vampire_unholy_devastation"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_vampire_unholy_devastation")
         return true
     end
     return false
     end
 
     COND["EOC_VAMPIRE_ZEPHYR_WATER_RUN_FOLLOWUP"] = function(ctx)
-        return (((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SWIMMABLE"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, "SWIMMABLE") end)()) and (("walk" == (H.var_str("context", nil, ctx, "movement_mode", ""))) or ("crouch" == (H.var_str("context", nil, ctx, "movement_mode", ""))) or ("prone" == (H.var_str("context", nil, ctx, "movement_mode", ""))))) == true
+        return ((H.char_terrain_has_flag(H.u(ctx), "SWIMMABLE")) and (("walk" == (H.var_str("context", nil, ctx, "movement_mode", ""))) or ("crouch" == (H.var_str("context", nil, ctx, "movement_mode", ""))) or ("prone" == (H.var_str("context", nil, ctx, "movement_mode", ""))))) == true
     end
 
     eoc_vampire_zephyr_water_run_followup = function(ctx)
-    if ((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SWIMMABLE"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, "SWIMMABLE") end)()) and (("walk" == (H.var_str("context", nil, ctx, "movement_mode", ""))) or ("crouch" == (H.var_str("context", nil, ctx, "movement_mode", ""))) or ("prone" == (H.var_str("context", nil, ctx, "movement_mode", "")))) then
+    if (H.char_terrain_has_flag(H.u(ctx), "SWIMMABLE")) and (("walk" == (H.var_str("context", nil, ctx, "movement_mode", ""))) or ("crouch" == (H.var_str("context", nil, ctx, "movement_mode", ""))) or ("prone" == (H.var_str("context", nil, ctx, "movement_mode", "")))) then
         services.messages.add(ctx:expand_text(services.translate("You are moving too slowly and fall into the water.")), "bad")
-        do local _eg = H.safe_id('effect', "haste_vampire_water_running"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "haste_vampire_water_running")
         return true
     end
     return false
@@ -808,7 +808,7 @@ return function(E, H)
 
     EOC["EOC_VAMPIRIC_RESILIENCE_FLESH_OF_MARBLE"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_vampire_resilience_flesh_of_marble") then
-        do local _eg = H.safe_id('effect', "effect_vampire_resilience_flesh_of_marble"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_vampire_resilience_flesh_of_marble")
         return true
     end
     return false
@@ -821,11 +821,11 @@ return function(E, H)
     EOC["EOC_XE_DDOTD_DHAMPIRS_VAMPIRES_RESIST_INFECTION_FOLLOWUP"] = function(ctx)
     if (H.has_effect(H.u(ctx), "zombie_virus")) and (H.has_effect(H.u(ctx), "effect_xe_ddotd_zombie_virus_resistance")) then
         if services.random.native_probability((1), (4)) then
-            do local _eg = H.safe_id('effect', "zombie_virus"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-            do local _eg = H.safe_id('effect', "effect_xe_ddotd_zombie_virus_resistance"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+            H.remove_effect(H.u(ctx), "zombie_virus")
+            H.remove_effect(H.u(ctx), "effect_xe_ddotd_zombie_virus_resistance")
             services.messages.add(ctx:expand_text(services.translate("You've started feeling a bit better.  Maybe your unique condition has saved you from the zombie bite's inexorable death…this time.")), "good")
         else
-            do local _t = math.max(1, 86400); if services.characters then ccb.tasks.after(_t, "eoc:EOC_XE_DDOTD_DHAMPIRS_VAMPIRES_RESIST_INFECTION_FOLLOWUP", nil) end end
+            H.schedule_eoc(86400, "eoc:EOC_XE_DDOTD_DHAMPIRS_VAMPIRES_RESIST_INFECTION_FOLLOWUP")
         end
         return true
     end
@@ -893,7 +893,7 @@ return function(E, H)
 
     EOC["consume_human_blood"] = function(ctx)
     if H.char_has_trait(H.u(ctx), "VAMPIRE") == 1 then
-        do local _a, _v = H.u(ctx), "human_blood_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = (400 + services.random.native_int(0, H.round_half_away(100))); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "human_blood_vitamin", (400 + services.random.native_int(0, H.round_half_away(100))), "+=")
         return true
     end
     return false
@@ -905,8 +905,8 @@ return function(E, H)
 
     eoc_vampire_blood_to_kcal_convert = function(ctx)
     if (H.char_vitamin(H.u(ctx), "human_blood_vitamin") > 500) and ((((H.char_snap(H.u(ctx)) or {}).needs or {}).stored_kcal or 0) < H.var_num(H.u(ctx), "calories_needed")) then
-        do local _a, _v = H.u(ctx), "human_blood_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 100; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a = H.u(ctx); if _a then if "+=" == '=' then services.needs.set_calories(_a, math.floor(500 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 500; local _d = ("+=" == '+=') and _nxt or (("+=" == '-=') and -_nxt or (("+=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+        H.adjust_vitamin(H.u(ctx), "human_blood_vitamin", 100, "-=")
+        H.adjust_calories(H.u(ctx), 500, "+=", ((H.global_var_num("true")) ~= 0))
         services.messages.add(ctx:expand_text(services.translate("Some of your stolen blood is consumed by your body, making it a little less gaunt.")), "good")
         return true
     end
@@ -931,28 +931,28 @@ return function(E, H)
         if switch_val == 0 then
             H.eoc_spawn_item(H.u(ctx), "bloodthorne_druid_bandage_01", 1, false, false, nil)
             eoc_bloodthorne_druid_stop_bleeding_case_1(H.sub_ctx(ctx))
-            do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BLOODTHORNE_DRUID_STOP_BLEEDING_CLEANUP", nil) end end
+            H.schedule_eoc(1, "eoc:EOC_BLOODTHORNE_DRUID_STOP_BLEEDING_CLEANUP")
         elseif switch_val == 20 then
             H.eoc_spawn_item(H.u(ctx), "bloodthorne_druid_bandage_02", 1, false, false, nil)
             eoc_bloodthorne_druid_stop_bleeding_case_2(H.sub_ctx(ctx))
-            do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BLOODTHORNE_DRUID_STOP_BLEEDING_CLEANUP", nil) end end
+            H.schedule_eoc(1, "eoc:EOC_BLOODTHORNE_DRUID_STOP_BLEEDING_CLEANUP")
         elseif switch_val == 40 then
             H.eoc_spawn_item(H.u(ctx), "bloodthorne_druid_bandage_03", 1, false, false, nil)
             eoc_bloodthorne_druid_stop_bleeding_case_3(H.sub_ctx(ctx))
-            do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BLOODTHORNE_DRUID_STOP_BLEEDING_CLEANUP", nil) end end
+            H.schedule_eoc(1, "eoc:EOC_BLOODTHORNE_DRUID_STOP_BLEEDING_CLEANUP")
         end
     end
     return true
     end
 
     COND["EOC_BLOODTHORNE_DRUID_UPGRADE_GAIN_HEARTWHIP"] = function(ctx)
-        return (H.char_has_trait(H.u(ctx), "BLOODTHORNE_DRUID_SYMBIOTIC_PLANT") == 1) and (not (H.char_has_trait(H.u(ctx), "BLOODTHORNE_DRUID_SYMBIOTIC_PLANT_WHIP") == 1)) and (H.npc(ctx) ~= nil and (H.safe_id('species', "VAMPIRE") ~= nil and services.creatures.has_species(H.npc(ctx), H.safe_id('species', "VAMPIRE")).value == true)) and (not ((function() local sg = H.safe_id('skill', "pistol"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)())) and (not ((function() local sg = H.safe_id('skill', "rifle"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)())) and (not ((function() local sg = H.safe_id('skill', "shotgun"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)())) and (not ((function() local sg = H.safe_id('skill', "smg"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)())) and (not ((function() local sg = H.safe_id('skill', "launcher"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)())) and (not ((function() local sg = H.safe_id('skill', "gun"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)()))
+        return (H.char_has_trait(H.u(ctx), "BLOODTHORNE_DRUID_SYMBIOTIC_PLANT") == 1) and (not (H.char_has_trait(H.u(ctx), "BLOODTHORNE_DRUID_SYMBIOTIC_PLANT_WHIP") == 1)) and (H.npc(ctx) ~= nil and (H.safe_id('species', "VAMPIRE") ~= nil and services.creatures.has_species(H.npc(ctx), H.safe_id('species', "VAMPIRE")).value == true)) and (not (H.wielded_has_skill(H.u(ctx), "pistol"))) and (not (H.wielded_has_skill(H.u(ctx), "rifle"))) and (not (H.wielded_has_skill(H.u(ctx), "shotgun"))) and (not (H.wielded_has_skill(H.u(ctx), "smg"))) and (not (H.wielded_has_skill(H.u(ctx), "launcher"))) and (not (H.wielded_has_skill(H.u(ctx), "gun")))
     end
 
     EOC["EOC_BLOODTHORNE_DRUID_UPGRADE_GAIN_HEARTWHIP"] = function(ctx)
-    if (H.char_has_trait(H.u(ctx), "BLOODTHORNE_DRUID_SYMBIOTIC_PLANT") == 1) and (not (H.char_has_trait(H.u(ctx), "BLOODTHORNE_DRUID_SYMBIOTIC_PLANT_WHIP") == 1)) and (H.npc(ctx) ~= nil and (H.safe_id('species', "VAMPIRE") ~= nil and services.creatures.has_species(H.npc(ctx), H.safe_id('species', "VAMPIRE")).value == true)) and (not ((function() local sg = H.safe_id('skill', "pistol"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)())) and (not ((function() local sg = H.safe_id('skill', "rifle"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)())) and (not ((function() local sg = H.safe_id('skill', "shotgun"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)())) and (not ((function() local sg = H.safe_id('skill', "smg"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)())) and (not ((function() local sg = H.safe_id('skill', "launcher"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)())) and (not ((function() local sg = H.safe_id('skill', "gun"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)())) then
+    if (H.char_has_trait(H.u(ctx), "BLOODTHORNE_DRUID_SYMBIOTIC_PLANT") == 1) and (not (H.char_has_trait(H.u(ctx), "BLOODTHORNE_DRUID_SYMBIOTIC_PLANT_WHIP") == 1)) and (H.npc(ctx) ~= nil and (H.safe_id('species', "VAMPIRE") ~= nil and services.creatures.has_species(H.npc(ctx), H.safe_id('species', "VAMPIRE")).value == true)) and (not (H.wielded_has_skill(H.u(ctx), "pistol"))) and (not (H.wielded_has_skill(H.u(ctx), "rifle"))) and (not (H.wielded_has_skill(H.u(ctx), "shotgun"))) and (not (H.wielded_has_skill(H.u(ctx), "smg"))) and (not (H.wielded_has_skill(H.u(ctx), "launcher"))) and (not (H.wielded_has_skill(H.u(ctx), "gun"))) then
         H.eoc_add_effect(H.u(ctx), "effect_bloodthorn_druid_upgrade_ready", 604800, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(300, 36000)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BLOODTHORNE_DRUID_SYMBIOTIC_PLANT_UPGRADE_FORMICATION", nil) end end
+        H.schedule_eoc(H.rand_int(300, 36000), "eoc:EOC_BLOODTHORNE_DRUID_SYMBIOTIC_PLANT_UPGRADE_FORMICATION")
         H.learn_recipe(H.u(ctx), "xe_bloodthorn_druid_upgrade_recipe")
         return true
     end
@@ -960,12 +960,12 @@ return function(E, H)
     end
 
     COND["EOC_BLOODTHORNE_DRUID_UPGRADE_GAIN_PROGRESSION"] = function(ctx)
-        return (H.char_has_trait(H.u(ctx), "BLOODTHORNE_DRUID_SYMBIOTIC_PLANT_WHIP") == 1) and (not ((function() local sg = H.safe_id('skill', "pistol"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)())) and (not ((function() local sg = H.safe_id('skill', "rifle"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)())) and (not ((function() local sg = H.safe_id('skill', "shotgun"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)())) and (not ((function() local sg = H.safe_id('skill', "smg"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)())) and (not ((function() local sg = H.safe_id('skill', "launcher"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)())) and (not ((function() local sg = H.safe_id('skill', "gun"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)())) and ((H.npc(ctx) ~= nil and (H.safe_id('species', "VAMPIRE") ~= nil and services.creatures.has_species(H.npc(ctx), H.safe_id('species', "VAMPIRE")).value == true)) or (H.npc(ctx) ~= nil and (H.safe_id('species', "VAMPIRE_ANATHEMA") ~= nil and services.creatures.has_species(H.npc(ctx), H.safe_id('species', "VAMPIRE_ANATHEMA")).value == true)) or (H.char_has_trait(H.npc(ctx), "VAMPIRE") == 1))
+        return (H.char_has_trait(H.u(ctx), "BLOODTHORNE_DRUID_SYMBIOTIC_PLANT_WHIP") == 1) and (not (H.wielded_has_skill(H.u(ctx), "pistol"))) and (not (H.wielded_has_skill(H.u(ctx), "rifle"))) and (not (H.wielded_has_skill(H.u(ctx), "shotgun"))) and (not (H.wielded_has_skill(H.u(ctx), "smg"))) and (not (H.wielded_has_skill(H.u(ctx), "launcher"))) and (not (H.wielded_has_skill(H.u(ctx), "gun"))) and ((H.npc(ctx) ~= nil and (H.safe_id('species', "VAMPIRE") ~= nil and services.creatures.has_species(H.npc(ctx), H.safe_id('species', "VAMPIRE")).value == true)) or (H.npc(ctx) ~= nil and (H.safe_id('species', "VAMPIRE_ANATHEMA") ~= nil and services.creatures.has_species(H.npc(ctx), H.safe_id('species', "VAMPIRE_ANATHEMA")).value == true)) or (H.char_has_trait(H.npc(ctx), "VAMPIRE") == 1))
     end
 
     EOC["EOC_BLOODTHORNE_DRUID_UPGRADE_GAIN_PROGRESSION"] = function(ctx)
-    if (H.char_has_trait(H.u(ctx), "BLOODTHORNE_DRUID_SYMBIOTIC_PLANT_WHIP") == 1) and (not ((function() local sg = H.safe_id('skill', "pistol"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)())) and (not ((function() local sg = H.safe_id('skill', "rifle"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)())) and (not ((function() local sg = H.safe_id('skill', "shotgun"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)())) and (not ((function() local sg = H.safe_id('skill', "smg"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)())) and (not ((function() local sg = H.safe_id('skill', "launcher"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)())) and (not ((function() local sg = H.safe_id('skill', "gun"); return H.u(ctx) ~= nil and sg ~= nil and services.inventory.wielded_matches(H.u(ctx), sg).value == true end)())) and ((H.npc(ctx) ~= nil and (H.safe_id('species', "VAMPIRE") ~= nil and services.creatures.has_species(H.npc(ctx), H.safe_id('species', "VAMPIRE")).value == true)) or (H.npc(ctx) ~= nil and (H.safe_id('species', "VAMPIRE_ANATHEMA") ~= nil and services.creatures.has_species(H.npc(ctx), H.safe_id('species', "VAMPIRE_ANATHEMA")).value == true)) or (H.char_has_trait(H.npc(ctx), "VAMPIRE") == 1)) then
-        if (not (((H.char_snap(H.u(ctx)) or {}).creature or {}).has_weapon == true)) or (((function() local fg = H.safe_id('json_flag', "MAGIC_FOCUS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) and ((function() local fg = H.safe_id('json_flag', "REACH3"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)())) then
+    if (H.char_has_trait(H.u(ctx), "BLOODTHORNE_DRUID_SYMBIOTIC_PLANT_WHIP") == 1) and (not (H.wielded_has_skill(H.u(ctx), "pistol"))) and (not (H.wielded_has_skill(H.u(ctx), "rifle"))) and (not (H.wielded_has_skill(H.u(ctx), "shotgun"))) and (not (H.wielded_has_skill(H.u(ctx), "smg"))) and (not (H.wielded_has_skill(H.u(ctx), "launcher"))) and (not (H.wielded_has_skill(H.u(ctx), "gun"))) and ((H.npc(ctx) ~= nil and (H.safe_id('species', "VAMPIRE") ~= nil and services.creatures.has_species(H.npc(ctx), H.safe_id('species', "VAMPIRE")).value == true)) or (H.npc(ctx) ~= nil and (H.safe_id('species', "VAMPIRE_ANATHEMA") ~= nil and services.creatures.has_species(H.npc(ctx), H.safe_id('species', "VAMPIRE_ANATHEMA")).value == true)) or (H.char_has_trait(H.npc(ctx), "VAMPIRE") == 1)) then
+        if (not (((H.char_snap(H.u(ctx)) or {}).creature or {}).has_weapon == true)) or ((H.wielded_has_flag(H.u(ctx), "MAGIC_FOCUS")) and (H.wielded_has_flag(H.u(ctx), "REACH3"))) then
             H.set_var("actor", H.u(ctx), ctx, "bloodthorn_druid_vampire_heartwhip_kills", (H.var_num(H.u(ctx), "bloodthorn_druid_vampire_heartwhip_kills")) + (1))
         else
             H.set_var("actor", H.u(ctx), ctx, "bloodthorn_druid_vampire_heartwhip_kills", (H.var_num(H.u(ctx), "bloodthorn_druid_vampire_heartwhip_kills")) + (0.3334))
@@ -974,7 +974,7 @@ return function(E, H)
             if not (H.char_has_trait(H.u(ctx), "BLOODTHORNE_DRUID_CREATE_THORN_PRISON") == 1) then
                 if H.char_sum_traits_cat(H.u(ctx), "ARVORE_ALCHEMY", "ALL") >= H.var_num(H.u(ctx), "bloodthorn_druid_required_arvore_traits") then
                     H.eoc_add_effect(H.u(ctx), "effect_bloodthorn_druid_upgrade_ready", 604800, nil, nil, nil)
-                    do local _t = math.max(1, H.rand_int(300, 36000)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BLOODTHORNE_DRUID_SYMBIOTIC_PLANT_UPGRADE_FORMICATION", nil) end end
+                    H.schedule_eoc(H.rand_int(300, 36000), "eoc:EOC_BLOODTHORNE_DRUID_SYMBIOTIC_PLANT_UPGRADE_FORMICATION")
                 else
                     services.messages.add(ctx:expand_text(services.translate("Your heartvines twitch as the vampire dies, but soon grow quiescent.  They need more elemental power in order to catalyze the vampire blood into new thornwitchery.")), "mixed")
                 end
@@ -992,7 +992,7 @@ return function(E, H)
     EOC["EOC_BLOODTHORNE_DRUID_VAMPIRE_VIRUS_HEARTVINE_WARNING"] = function(ctx)
     if ("vampire_virus" == (H.var_str("context", nil, ctx, "effect", ""))) and (H.char_has_trait(H.u(ctx), "BLOODTHORNE_DRUID_SYMBIOTIC_PLANT") == 1) then
         services.messages.add(ctx:expand_text(services.translate("You feel a burning sensation in your veins and your heartvines twitch.  The blood-drinkers have infected you with their foul curse.  Rest within the wilds to allow your heartvines to purge it, before they destroy you in their attempt.")), "mixed")
-        do local _t = math.max(1, math.floor((((3600 - (H._jm_vampire_total_tier_one_traits(ctx) * 15)) - (H._jm_vampire_total_tier_two_traits(ctx) * 45)) - (H._jm_vampire_total_tier_three_traits(ctx) * 135)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BLOODTHORNE_DRUID_VAMPIRE_VIRUS_HEARTVINE_PERIODIC_BLOOD_DRAIN", nil) end end
+        H.schedule_eoc(math.floor((((3600 - (H._jm_vampire_total_tier_one_traits(ctx) * 15)) - (H._jm_vampire_total_tier_two_traits(ctx) * 45)) - (H._jm_vampire_total_tier_three_traits(ctx) * 135))), "eoc:EOC_BLOODTHORNE_DRUID_VAMPIRE_VIRUS_HEARTVINE_PERIODIC_BLOOD_DRAIN")
         return true
     end
     return false
@@ -1016,7 +1016,7 @@ return function(E, H)
 
     EOC["EOC_BLOOD_CRAVING_START"] = function(ctx)
     if (H.char_has_trait(H.u(ctx), "VAMPIRE_WEAKNESS_BLOOD_CRAVING") == 1) and (not (H.has_effect(H.u(ctx), "effect_drank_blood_recently"))) then
-        do local _t = math.max(1, H.rand_int(180, 360)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BLOOD_CRAVING_CAUSE", nil) end end
+        H.schedule_eoc(H.rand_int(180, 360), "eoc:EOC_BLOOD_CRAVING_CAUSE")
         services.messages.add(ctx:expand_text(services.translate("You feel a growing craving for blood.  If you do not drink blood soon, the craving will grow unbearable for a short time.")), "bad")
         return true
     end
@@ -1083,8 +1083,8 @@ return function(E, H)
     EOC["EOC_BLOODTHORNE_DRUID_PURGE_VAMPIRISM_IN_OTHER"] = function(ctx)
     H.eoc_add_effect(H.u(ctx), "narcosis", 1800, nil, nil, nil)
     H.eoc_add_effect(H.u(ctx), "sleep", 1800, nil, nil, nil)
-    do local _g = H.safe_id('activity', "ACT_GENERIC_EOC"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 1800))) end end
-    do local _t = math.max(1, 1800); if services.characters then ccb.tasks.after(_t, "eoc:EOC_OPEN_DIALOGUE_VAMPIRE_HUNTER_BLOODTHORNE_PERFORM_CURE", nil) end end
+    H.assign_activity(H.u(ctx), "ACT_GENERIC_EOC", 1800)
+    H.schedule_eoc(1800, "eoc:EOC_OPEN_DIALOGUE_VAMPIRE_HUNTER_BLOODTHORNE_PERFORM_CURE")
     if H.char_has_trait(H.u(ctx), "VAMPIRE") == 1 then
         ccb.presentation.notice(ctx:expand_text(services.translate("You wait as the heartvines do their work.  Once they're done they retract, leaving you with deep lacerations and terrible pain…but without your curse.")))
     else
@@ -1098,7 +1098,7 @@ return function(E, H)
     H.set_char_hp(H.u(ctx), "leg_r", services.random.native_float((H._jm_vampire_bloodthorne_maximal_cure_damage(ctx) / 2), H._jm_vampire_bloodthorne_maximal_cure_damage(ctx)), "-=")
     local _a27 = H.u(ctx)
     if _a27 then services.characters.adjust(_a27, { pain = math.floor((30 + services.random.native_int(0, H.round_half_away(30)))) }) end
-    do local _eg = H.safe_id('effect', "vampire_virus"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+    H.remove_effect(H.u(ctx), "vampire_virus")
     H.lose_trait(H.u(ctx), "VAMPIRE")
     H.lose_trait(H.u(ctx), "VAMPIRE_TRUCE")
     H.lose_trait(H.u(ctx), "VAMPIRE_BLOOD_ARTS")
@@ -1136,9 +1136,9 @@ return function(E, H)
     H.lose_trait(H.u(ctx), "VAMPIRE_WEAKNESS_NEED_HUMAN_BLOOD")
     H.lose_trait(H.u(ctx), "VAMPIRE_WEAKNESS_BLOOD_CRAVING")
     H.lose_trait(H.u(ctx), "VAMPIRE_WEAKNESS_NO_FUN")
-    do local _eg = H.safe_id('effect', "vampire_need_living_blood"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _g = H.safe_id('morale', "morale_vw_no_fun"); if H.u(ctx) and _g then services.morale.remove(H.u(ctx), _g) end end
-    do local _a, _v = H.u(ctx), "human_blood_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+    H.remove_effect(H.u(ctx), "vampire_need_living_blood")
+    H.remove_morale(H.u(ctx), "morale_vw_no_fun")
+    H.adjust_vitamin(H.u(ctx), "human_blood_vitamin", 0, "=")
     return true
     end
 
@@ -1156,11 +1156,11 @@ return function(E, H)
     end
 
     COND["EOC_VAMPIRE_EARTH_SLUMBER_activated_2"] = function(ctx)
-        return not (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == (-9))
+        return not ((H.creature_z(H.u(ctx))) == (-9))
     end
 
     eoc_vampire_earth_slumber_activated_2 = function(ctx)
-    if not (((function() local cs = H.creature_snap(H.u(ctx)); return cs and cs.position and cs.position.z or 0 end)()) == (-9)) then
+    if not ((H.creature_z(H.u(ctx))) == (-9)) then
         eoc_vampire_earth_slumber_activated_3(H.sub_ctx(ctx))
         return true
     else
@@ -1198,32 +1198,32 @@ return function(E, H)
         H.set_char_hp(H.u(ctx), "arm_r", math.max(H.char_hp(H.u(ctx), "arm_r", false), 30), "=")
         H.set_char_hp(H.u(ctx), "leg_l", math.max(H.char_hp(H.u(ctx), "leg_l", false), 30), "=")
         H.set_char_hp(H.u(ctx), "leg_r", math.max(H.char_hp(H.u(ctx), "leg_r", false), 30), "=")
-        do local _eg = H.safe_id('effect', "downed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "stunned"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "corroding"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "onfire"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "dazed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "venom_blind"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "formication"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "blisters"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "frostbite"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "frostbite_recovery"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "wet"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "slimed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "migo_atmosphere"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "fetid_goop"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "sap"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "nausea"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "bleed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "downed")
+        H.remove_effect(H.u(ctx), "stunned")
+        H.remove_effect(H.u(ctx), "corroding")
+        H.remove_effect(H.u(ctx), "onfire")
+        H.remove_effect(H.u(ctx), "dazed")
+        H.remove_effect(H.u(ctx), "venom_blind")
+        H.remove_effect(H.u(ctx), "formication")
+        H.remove_effect(H.u(ctx), "blisters")
+        H.remove_effect(H.u(ctx), "frostbite")
+        H.remove_effect(H.u(ctx), "frostbite_recovery")
+        H.remove_effect(H.u(ctx), "wet")
+        H.remove_effect(H.u(ctx), "slimed")
+        H.remove_effect(H.u(ctx), "migo_atmosphere")
+        H.remove_effect(H.u(ctx), "fetid_goop")
+        H.remove_effect(H.u(ctx), "sap")
+        H.remove_effect(H.u(ctx), "nausea")
+        H.remove_effect(H.u(ctx), "bleed")
         local _a38 = H.u(ctx)
         if _a38 then services.characters.adjust(_a38, { pain = math.floor((0) - (H.char_pain(_a38))) }) end
-        do local _a, _v = H.u(ctx), "redcells"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "blood"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "redcells", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "blood", 0, "=")
         local _a39 = H.u(ctx)
         if _a39 then services.characters.adjust(_a39, { pain = math.floor((0) - (H.char_pain(_a39))) }) end
         H.set_char_val_extra(H.u(ctx), "rad", 0, "=")
         H.eoc_loc_var(H.u(ctx), ctx, "global", "last_breath_new_pos", nil, nil, nil, { min_radius = 25, max_radius = 30 }, nil, false, true, {  }, {  })
-        do local _a, _v = H.u(ctx), "human_blood_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 2400; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "human_blood_vitamin", 2400, "-=")
         if H.char_has_trait(H.u(ctx), "VAMPIRE_LAST_BREATH_MIST_UPGRADE") == 1 then
             H.eoc_add_effect(H.u(ctx), "last_breath_mist_cooldown", 302400, nil, nil, nil)
         else
@@ -1245,7 +1245,7 @@ return function(E, H)
         if H.has_effect(H.u(ctx), "haste_vampire_water_running") then
             eoc_vampire_zephyr_water_run_followup(H.sub_ctx(ctx))
         else
-            if not ((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SWIMMABLE"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, "SWIMMABLE") end)()) then
+            if not (H.char_terrain_has_flag(H.u(ctx), "SWIMMABLE")) then
                 H.eoc_add_effect(H.u(ctx), "haste_vampire_water_running", -1, nil, nil, nil)
             end
         end
@@ -1262,11 +1262,11 @@ return function(E, H)
     if H.char_has_any_trait(H.u(ctx), { "VAMPIRE", "DHAMPIR_TRAIT" }) and (not (H.char_has_trait(H.u(ctx), "VAMPIRE4") == 1)) and ("zombie_virus" == (H.var_str("context", nil, ctx, "effect", ""))) then
         H.eoc_add_effect(H.u(ctx), "effect_xe_ddotd_zombie_virus_resistance", 176400, nil, nil, nil)
         if services.random.native_probability((1), (4)) then
-            do local _eg = H.safe_id('effect', "zombie_virus"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-            do local _eg = H.safe_id('effect', "effect_xe_ddotd_zombie_virus_resistance"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+            H.remove_effect(H.u(ctx), "zombie_virus")
+            H.remove_effect(H.u(ctx), "effect_xe_ddotd_zombie_virus_resistance")
             services.messages.add(ctx:expand_text(services.translate("You've started feeling a bit better.  Maybe your unique condition has saved you from the zombie bite's inexorable death…this time.")), "good")
         else
-            do local _t = math.max(1, 86400); if services.characters then ccb.tasks.after(_t, "eoc:EOC_XE_DDOTD_DHAMPIRS_VAMPIRES_RESIST_INFECTION_FOLLOWUP", nil) end end
+            H.schedule_eoc(86400, "eoc:EOC_XE_DDOTD_DHAMPIRS_VAMPIRES_RESIST_INFECTION_FOLLOWUP")
         end
         return true
     end
@@ -1349,11 +1349,11 @@ return function(E, H)
     end
 
     COND["EOC_VAMPIRE_EARTH_SLUMBER_activated"] = function(ctx)
-        return (((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "DIGGABLE"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, "DIGGABLE") end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_soil" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_rock" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_dirt_underground" end)())) == true
+        return ((H.char_terrain_has_flag(H.u(ctx), "DIGGABLE")) or (H.char_terrain_id(H.u(ctx)) == "t_soil") or (H.char_terrain_id(H.u(ctx)) == "t_rock") or (H.char_terrain_id(H.u(ctx)) == "t_dirt_underground")) == true
     end
 
     EOC["EOC_VAMPIRE_EARTH_SLUMBER_activated"] = function(ctx)
-    if ((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "DIGGABLE"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, "DIGGABLE") end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_soil" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_rock" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_dirt_underground" end)()) then
+    if (H.char_terrain_has_flag(H.u(ctx), "DIGGABLE")) or (H.char_terrain_id(H.u(ctx)) == "t_soil") or (H.char_terrain_id(H.u(ctx)) == "t_rock") or (H.char_terrain_id(H.u(ctx)) == "t_dirt_underground") then
         eoc_vampire_earth_slumber_activated_2(H.sub_ctx(ctx))
         return true
     else
@@ -1375,7 +1375,7 @@ return function(E, H)
     eoc_stormwrought_blood_full_charge = function(ctx)
     if H.var_num(H.u(ctx), "stormwrought_blood_charge") >= 25 then
         services.messages.add(ctx:expand_text(services.translate("As the stormwrought blood becomes fully charged, it starts simmering.")), "good")
-        do local g = H.safe_id('item', "stormwrought_blood_itert"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
+        H.remove_item(H.u(ctx), "stormwrought_blood_itert")
         H.eoc_spawn_item(H.u(ctx), "stormwrought_blood_charged", 1, false, false, nil)
         H.set_var("actor", H.u(ctx), ctx, "stormwrought_blood_charge", 0)
         return true

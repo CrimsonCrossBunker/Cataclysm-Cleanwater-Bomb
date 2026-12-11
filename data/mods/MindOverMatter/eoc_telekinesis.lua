@@ -53,11 +53,11 @@ return function(E, H)
     end
 
     COND["EOC_POWERS_IN_NETHER_CHECK_TELEKINESIS_2"] = function(ctx)
-        return ((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_TELEKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) == true
+        return (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_TELEKINESIS")) == true
     end
 
     eoc_powers_in_nether_check_telekinesis_2 = function(ctx)
-    if (function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_TELEKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)() then
+    if H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_TELEKINESIS") then
         H.run_eoc("EOC_POWERS_IN_NETHER_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
         H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
         return true
@@ -128,9 +128,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 7)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "telekinetic_levitation"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "telekinetic_levitation", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_levitation") * 0.75) + 1) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_levitation") * 2) + 5) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEKIN_LEVITATION_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_levitation") * 0.75) + 1) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_levitation") * 2) + 5) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_LEVITATION_DRAIN")
         return true
     else
         return false
@@ -146,9 +146,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 4)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "telekinetic_lifting_field"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "telekinetic_lifting_field", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_lifting_field") * 93) + 494) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_lifting_field") * 259) + 1674) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEKIN_LIFTING_FIELD_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_lifting_field") * 93) + 494) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_lifting_field") * 259) + 1674) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_LIFTING_FIELD_DRAIN")
         return true
     else
         return false
@@ -164,65 +164,65 @@ return function(E, H)
         do
             local switch_val = H.char_spell_level(H.u(ctx), "telekinetic_lifting_field")
             if switch_val == 1 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_1"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_1")
             elseif switch_val == 2 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_2"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_2")
             elseif switch_val == 3 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_3"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_3")
             elseif switch_val == 4 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_4"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_4")
             elseif switch_val == 5 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_5"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_5")
             elseif switch_val == 6 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_6"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_6")
             elseif switch_val == 7 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_7"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_7")
             elseif switch_val == 8 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_8"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_8")
             elseif switch_val == 9 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_9"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_9")
             elseif switch_val == 10 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_10"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_10")
             elseif switch_val == 11 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_11"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_11")
             elseif switch_val == 12 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_12"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_12")
             elseif switch_val == 13 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_13"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_13")
             elseif switch_val == 14 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_14"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_14")
             elseif switch_val == 15 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_15"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_15")
             elseif switch_val == 16 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_16"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_16")
             elseif switch_val == 17 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_17"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_17")
             elseif switch_val == 18 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_18"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_18")
             elseif switch_val == 19 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_19"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_19")
             elseif switch_val == 20 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_20"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_20")
             elseif switch_val == 21 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_21"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_21")
             elseif switch_val == 22 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_22"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_22")
             elseif switch_val == 23 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_23"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_23")
             elseif switch_val == 24 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_24"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_24")
             elseif switch_val == 25 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_25"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_25")
             elseif switch_val == 26 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_26"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_26")
             elseif switch_val == 27 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_27"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_27")
             elseif switch_val == 28 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_28"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_28")
             elseif switch_val == 29 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_29"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_29")
             elseif switch_val == 30 then
-                do local _g = H.safe_id('mutation', "TELEKINETIC_LIFTER_30"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+                H.grant_mutation(H.u(ctx), "TELEKINETIC_LIFTER_30")
             end
         end
         return true
@@ -274,11 +274,11 @@ return function(E, H)
     EOC["EOC_TELEKIN_LIFTING_FIELD_SWITCHER_REMOVE"] = eoc_telekin_lifting_field_switcher_remove
 
     COND["EOC_TELEKIN_MATRIX_BOOST"] = function(ctx)
-        return (((H.char_has_trait(H.u(ctx), "TELEKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and ((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_TELEKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)())) == true
+        return (((H.char_has_trait(H.u(ctx), "TELEKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_TELEKINESIS"))) == true
     end
 
     EOC["EOC_TELEKIN_MATRIX_BOOST"] = function(ctx)
-    if ((H.char_has_trait(H.u(ctx), "TELEKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and ((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_TELEKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) then
+    if ((H.char_has_trait(H.u(ctx), "TELEKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_TELEKINESIS")) then
         H.set_spell_adj(H.u(ctx), "caster_level", "TELEKINETIC", "", "", 6, "=")
         H.set_spell_adj(H.u(ctx), "caster_level", "", "telekinetic_pull_knack", "", 6, "=")
         H.set_spell_adj(H.u(ctx), "caster_level", "", "telekinetic_push_knack", "", 6, "=")
@@ -298,9 +298,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 3)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "telekinetic_momentum"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "telekinetic_momentum", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_momentum") * 10) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_momentum") * 20) + 600) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEKIN_MOMENTUM_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_momentum") * 10) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_momentum") * 20) + 600) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_MOMENTUM_DRAIN")
         return true
     else
         return false
@@ -315,27 +315,27 @@ return function(E, H)
     if H.has_effect(H.u(ctx), "effect_telekinetic_vehicle_lift") then
         services.messages.add(ctx:expand_text(services.translate("You let the vehicle settle gently to the ground.")), "bad")
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local g = H.safe_id('item', "telekin_lifting_jack_1"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "telekin_lifting_jack_2"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "telekin_lifting_jack_3"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "telekin_lifting_jack_4"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "telekin_lifting_jack_5"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "telekin_lifting_jack_6"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "telekin_lifting_jack_7"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "telekin_lifting_jack_8"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "telekin_lifting_jack_9"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "telekin_lifting_jack_10"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "telekin_lifting_jack_11"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "telekin_lifting_jack_12"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "telekin_lifting_jack_13"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "telekin_lifting_jack_14"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "telekin_lifting_jack_15"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "telekin_lifting_jack_16"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "telekin_lifting_jack_17"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "telekin_lifting_jack_18"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "telekin_lifting_jack_19"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "telekin_lifting_jack_20"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local _eg = H.safe_id('effect', "effect_telekinetic_vehicle_lift"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_item(H.u(ctx), "telekin_lifting_jack_1")
+        H.remove_item(H.u(ctx), "telekin_lifting_jack_2")
+        H.remove_item(H.u(ctx), "telekin_lifting_jack_3")
+        H.remove_item(H.u(ctx), "telekin_lifting_jack_4")
+        H.remove_item(H.u(ctx), "telekin_lifting_jack_5")
+        H.remove_item(H.u(ctx), "telekin_lifting_jack_6")
+        H.remove_item(H.u(ctx), "telekin_lifting_jack_7")
+        H.remove_item(H.u(ctx), "telekin_lifting_jack_8")
+        H.remove_item(H.u(ctx), "telekin_lifting_jack_9")
+        H.remove_item(H.u(ctx), "telekin_lifting_jack_10")
+        H.remove_item(H.u(ctx), "telekin_lifting_jack_11")
+        H.remove_item(H.u(ctx), "telekin_lifting_jack_12")
+        H.remove_item(H.u(ctx), "telekin_lifting_jack_13")
+        H.remove_item(H.u(ctx), "telekin_lifting_jack_14")
+        H.remove_item(H.u(ctx), "telekin_lifting_jack_15")
+        H.remove_item(H.u(ctx), "telekin_lifting_jack_16")
+        H.remove_item(H.u(ctx), "telekin_lifting_jack_17")
+        H.remove_item(H.u(ctx), "telekin_lifting_jack_18")
+        H.remove_item(H.u(ctx), "telekin_lifting_jack_19")
+        H.remove_item(H.u(ctx), "telekin_lifting_jack_20")
+        H.remove_effect(H.u(ctx), "effect_telekinetic_vehicle_lift")
         return true
     end
     return false
@@ -350,7 +350,7 @@ return function(E, H)
     if H.has_effect(H.u(ctx), "effect_telekinetic_levitation") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_telekinetic_levitation"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_telekinetic_levitation")
         return true
     end
     return false
@@ -364,7 +364,7 @@ return function(E, H)
     eoc_telekin_remove_momentum = function(ctx)
     if H.has_effect(H.u(ctx), "effect_telekinetic_momentum") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_telekinetic_momentum"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_telekinetic_momentum")
         return true
     end
     return false
@@ -378,7 +378,7 @@ return function(E, H)
     eoc_telekin_remove_shield = function(ctx)
     if H.has_effect(H.u(ctx), "effect_telekinetic_armor") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_telekinetic_armor"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_telekinetic_armor")
         return true
     end
     return false
@@ -392,7 +392,7 @@ return function(E, H)
     eoc_telekin_remove_telekinetic_strength = function(ctx)
     if H.has_effect(H.u(ctx), "effect_telekinetic_strength") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_telekinetic_strength"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_telekinetic_strength")
         return true
     end
     return false
@@ -407,7 +407,7 @@ return function(E, H)
     if H.has_effect(H.u(ctx), "effect_telekinetic_water_walking") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_telekinetic_water_walking"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_telekinetic_water_walking")
         return true
     end
     return false
@@ -423,9 +423,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 6)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "telekinetic_shield"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "telekinetic_shield", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_shield") * 15) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_shield") * 25) + 900) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEKIN_SHIELD_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_shield") * 15) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_shield") * 25) + 900) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_SHIELD_DRAIN")
         return true
     else
         return false
@@ -441,9 +441,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 5)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "telekinetic_strength"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "telekinetic_strength", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_strength") * 30) + 180) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_strength") * 60) + 1800) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEKIN_STRENGTH_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_strength") * 30) + 180) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_strength") * 60) + 1800) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_STRENGTH_DRAIN")
         return true
     else
         return false
@@ -459,9 +459,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 6)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "telekinetic_vehicle_lift"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "telekinetic_vehicle_lift", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_vehicle_lift") * 180) + 600) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_vehicle_lift") * 360) + 1200) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEKIN_SUMMON_JACKING_TOOL_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_vehicle_lift") * 180) + 600) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_vehicle_lift") * 360) + 1200) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_SUMMON_JACKING_TOOL_DRAIN")
         return true
     else
         return false
@@ -526,9 +526,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 4)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "telekinetic_water_walk"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "telekinetic_water_walk", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_water_walk") * 8) + 15) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_water_walk") * 26) + 75) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEKIN_WATER_WALKING_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_water_walk") * 8) + 15) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_water_walk") * 26) + 75) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_WATER_WALKING_DRAIN")
         return true
     else
         return false
@@ -572,8 +572,8 @@ return function(E, H)
     EOC["EOC_TELEKINETIC_FAR_HAND_SELECTOR"] = function(ctx)
     do
         local _choices, _targets = {}, {}
-        do local _en = (E.cond["EOC_TELEKINETIC_FAR_HAND_SELECTOR_PULL"] == nil or E.cond["EOC_TELEKINETIC_FAR_HAND_SELECTOR_PULL"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Pull")), description = ctx:expand_text(services.translate("Pull a set of items to you.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_TELEKINETIC_FAR_HAND_SELECTOR_PULL" end end
-        do local _en = (E.cond["EOC_TELEKINETIC_FAR_HAND_SELECTOR_PUSH"] == nil or E.cond["EOC_TELEKINETIC_FAR_HAND_SELECTOR_PUSH"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Push")), description = ctx:expand_text(services.translate("Push a set of items away from you.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_TELEKINETIC_FAR_HAND_SELECTOR_PUSH" end end
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_TELEKINETIC_FAR_HAND_SELECTOR_PULL", label = ctx:expand_text(services.translate("Pull")), description = ctx:expand_text(services.translate("Pull a set of items to you.")), hotkey = "1", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_TELEKINETIC_FAR_HAND_SELECTOR_PUSH", label = ctx:expand_text(services.translate("Push")), description = ctx:expand_text(services.translate("Push a set of items away from you.")), hotkey = "2", show_disabled = true })
         if #_choices > 0 then
             local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = false })
             if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -604,14 +604,14 @@ return function(E, H)
                 H.set_var("actor", H.u(ctx), ctx, "telekinesis_shove_spell_level", (H.var_num(H.u(ctx), "telekinesis_shove_spell_level")) * (H.var_num(H.u(ctx), "telekinesis_push_pull_selector")))
                 services.messages.add(ctx:expand_text(services.translate("The effective spell level for pulling is <u_val:telekinesis_shove_spell_level>.")), "debug")
                 H.set_var("actor", H.npc(ctx), ctx, "telekinesis_shove_spell_level", H.var_num(H.u(ctx), "telekinesis_shove_spell_level"))
-                do local _a = H.npc(ctx); if _a then local cs = H.creature_snap(_a); H.eoc_cast_spell(_a, "telekinetic_force_shove_real", (cs and cs.kind == 'monster'), { target = H.get_tripoint_var("context", nil, ctx, "loc") }) end end
+                H.creature_cast_spell(H.npc(ctx), "telekinetic_force_shove_real", { target = H.get_tripoint_var("context", nil, ctx, "loc") })
                 eoc_telekinetic_push_down_checker(H.sub_ctx(ctx))
             else
                 if (H.char_snap(H.npc(ctx)) or {}).avatar == true then
                     services.messages.add(ctx:expand_text(services.translate("You hurl your target.")), "good")
                     eoc_telekinetic_push_direction_picker(H.sub_ctx(ctx))
                 else
-                    do local _a = H.npc(ctx); if _a then local cs = H.creature_snap(_a); H.eoc_cast_spell(_a, "telekinetic_force_shove_real", (cs and cs.kind == 'monster'), { target = H.get_tripoint_var("context", nil, ctx, "loc") }) end end
+                    H.creature_cast_spell(H.npc(ctx), "telekinetic_force_shove_real", { target = H.get_tripoint_var("context", nil, ctx, "loc") })
                     eoc_telekinetic_push_down_checker(H.sub_ctx(ctx))
                 end
             end
@@ -632,7 +632,7 @@ return function(E, H)
     if H.has_effect(H.u(ctx), "effect_telekinetic_lifting_field") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
         eoc_telekin_lifting_field_switcher_remove(H.sub_ctx(ctx))
-        do local _eg = H.safe_id('effect', "effect_telekinetic_lifting_field"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_telekinetic_lifting_field")
         return true
     end
     return false
@@ -649,7 +649,7 @@ return function(E, H)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_telekinetic_levitation", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_levitation") * 0.75) + 1) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_levitation") * 2) + 5) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEKIN_LEVITATION_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_levitation") * 0.75) + 1) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_levitation") * 2) + 5) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_LEVITATION_DRAIN")
         return true
     else
         eoc_telekin_remove_levitation(H.sub_ctx(ctx))
@@ -666,7 +666,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("The air around you feels more yielding.")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_telekinetic_momentum", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_momentum") * 10) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_momentum") * 20) + 600) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEKIN_MOMENTUM_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_momentum") * 10) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_momentum") * 20) + 600) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_MOMENTUM_DRAIN")
         return true
     else
         eoc_telekin_remove_momentum(H.sub_ctx(ctx))
@@ -683,7 +683,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("The air around you shimmers slightly.")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_telekinetic_armor", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_shield") * 15) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_shield") * 25) + 900) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEKIN_SHIELD_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_shield") * 15) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_shield") * 25) + 900) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_SHIELD_DRAIN")
         return true
     else
         eoc_telekin_remove_shield(H.sub_ctx(ctx))
@@ -700,7 +700,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("You concentrate and prepare to lift something heavy.")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_telekinetic_strength", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_strength") * 15) + 30) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_strength") * 30) + 120) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEKIN_STRENGTH_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_strength") * 15) + 30) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_strength") * 30) + 120) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_STRENGTH_DRAIN")
         return true
     else
         eoc_telekin_remove_telekinetic_strength(H.sub_ctx(ctx))
@@ -718,7 +718,7 @@ return function(E, H)
         H.eoc_add_effect(H.u(ctx), "effect_telekinetic_vehicle_lift", -1, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         eoc_telekin_summon_jacking_tool_switcher(H.sub_ctx(ctx))
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_vehicle_lift") * 180) + 600) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_vehicle_lift") * 360) + 1200) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEKIN_SUMMON_JACKING_TOOL_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_vehicle_lift") * 180) + 600) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_vehicle_lift") * 360) + 1200) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_SUMMON_JACKING_TOOL_DRAIN")
         return true
     else
         eoc_telekin_remove_jacking_tool(H.sub_ctx(ctx))
@@ -736,7 +736,7 @@ return function(E, H)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_telekinetic_water_walking", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_water_walk") * 8) + 15) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_water_walk") * 26) + 75) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEKIN_WATER_WALKING_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_water_walk") * 8) + 15) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_water_walk") * 26) + 75) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_WATER_WALKING_DRAIN")
         return true
     else
         eoc_telekin_remove_water_walking(H.sub_ctx(ctx))
@@ -766,7 +766,7 @@ return function(E, H)
         H.eoc_add_effect(H.u(ctx), "effect_telekinetic_lifting_field", -1, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         eoc_telekin_lifting_field_switcher(H.sub_ctx(ctx))
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_lifting_field") * 93) + 494) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_lifting_field") * 259) + 1674) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEKIN_LIFTING_FIELD_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_lifting_field") * 93) + 494) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_lifting_field") * 259) + 1674) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_LIFTING_FIELD_DRAIN")
         return true
     else
         eoc_telekin_remove_lifting_field(H.sub_ctx(ctx))
@@ -784,8 +784,8 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "telekinesis_weight_ratio", 25)
         do
             local _choices, _targets = {}, {}
-            do local _en = (E.cond["EOC_TELEKINETIC_FORCE_SHOVE_SELECTOR_PUSH"] == nil or E.cond["EOC_TELEKINETIC_FORCE_SHOVE_SELECTOR_PUSH"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Shove")), description = ctx:expand_text(services.translate("Shove a target in a particular direction.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_TELEKINETIC_FORCE_SHOVE_SELECTOR_PUSH" end end
-            do local _en = (E.cond["EOC_TELEKINETIC_FORCE_SHOVE_SELECTOR_PULL"] == nil or E.cond["EOC_TELEKINETIC_FORCE_SHOVE_SELECTOR_PULL"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Pull")), description = ctx:expand_text(services.translate("Grab a target and pull them towards you.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_TELEKINETIC_FORCE_SHOVE_SELECTOR_PULL" end end
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_TELEKINETIC_FORCE_SHOVE_SELECTOR_PUSH", label = ctx:expand_text(services.translate("Shove")), description = ctx:expand_text(services.translate("Shove a target in a particular direction.")), hotkey = "1", show_disabled = true })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_TELEKINETIC_FORCE_SHOVE_SELECTOR_PULL", label = ctx:expand_text(services.translate("Pull")), description = ctx:expand_text(services.translate("Grab a target and pull them towards you.")), hotkey = "2", show_disabled = true })
             if #_choices > 0 then
                 local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = false })
                 if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -808,8 +808,8 @@ return function(E, H)
     H.set_var("actor", H.u(ctx), ctx, "telekinesis_weight_ratio", 150)
     do
         local _choices, _targets = {}, {}
-        do local _en = (E.cond["EOC_TELEKINETIC_FORCE_SHOVE_SELECTOR_PUSH"] == nil or E.cond["EOC_TELEKINETIC_FORCE_SHOVE_SELECTOR_PUSH"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Shove")), description = ctx:expand_text(services.translate("Shove a target in a particular direction.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_TELEKINETIC_FORCE_SHOVE_SELECTOR_PUSH" end end
-        do local _en = (E.cond["EOC_TELEKINETIC_FORCE_SHOVE_SELECTOR_PULL"] == nil or E.cond["EOC_TELEKINETIC_FORCE_SHOVE_SELECTOR_PULL"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Pull")), description = ctx:expand_text(services.translate("Pull something toward you.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_TELEKINETIC_FORCE_SHOVE_SELECTOR_PULL" end end
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_TELEKINETIC_FORCE_SHOVE_SELECTOR_PUSH", label = ctx:expand_text(services.translate("Shove")), description = ctx:expand_text(services.translate("Shove a target in a particular direction.")), hotkey = "1", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_TELEKINETIC_FORCE_SHOVE_SELECTOR_PULL", label = ctx:expand_text(services.translate("Pull")), description = ctx:expand_text(services.translate("Pull something toward you.")), hotkey = "2", show_disabled = true })
         if #_choices > 0 then
             local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = false })
             if _res and _res.accepted and _res.id and _targets[_res.id] then

@@ -102,7 +102,7 @@ return function(E, H)
     else
         if H.has_effect(H.u(ctx), "effect_afs_psi_intense_concentration") then
             services.messages.add(ctx:expand_text(services.translate("As you stop concentrating, your mind clears a bit.  It's easier to think now.")), "good")
-            do local _eg = H.safe_id('effect', "effect_afs_psi_intense_concentration"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+            H.remove_effect(H.u(ctx), "effect_afs_psi_intense_concentration")
         end
         return false
     end
@@ -221,7 +221,7 @@ return function(E, H)
 
     EOC["EOC_AFS_PRECOG_CRAFTING_REMOVE_BLINDNESS_WHEN_DONE_CRAFTING"] = function(ctx)
     if (H.has_effect(H.u(ctx), "effect_afs_precog_craft_bonus")) and (H.has_effect(H.u(ctx), "effect_afs_precog_craft_bonus_blindness")) and (("ACT_MULTIPLE_CRAFT" == (H.var_str("context", nil, ctx, "activity", ""))) or ("ACT_CRAFT" == (H.var_str("context", nil, ctx, "activity", "")))) then
-        do local _eg = H.safe_id('effect', "effect_afs_precog_craft_bonus_blindness"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_afs_precog_craft_bonus_blindness")
         services.messages.add(ctx:expand_text(services.translate("You open your eyes as the visions fade.")), "neutral")
         return true
     end
@@ -232,17 +232,17 @@ return function(E, H)
     do
         local switch_val = H.char_spell_level(H.u(ctx), "afs_precog_craft_bonus")
         if switch_val == 0 then
-            do local _g = H.safe_id('mutation', "AFS_PRECOG_CRAFT_BONUS_01"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+            H.grant_mutation(H.u(ctx), "AFS_PRECOG_CRAFT_BONUS_01")
         elseif switch_val == 4 then
-            do local _g = H.safe_id('mutation', "AFS_PRECOG_CRAFT_BONUS_02"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+            H.grant_mutation(H.u(ctx), "AFS_PRECOG_CRAFT_BONUS_02")
         elseif switch_val == 8 then
-            do local _g = H.safe_id('mutation', "AFS_PRECOG_CRAFT_BONUS_03"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+            H.grant_mutation(H.u(ctx), "AFS_PRECOG_CRAFT_BONUS_03")
         elseif switch_val == 12 then
-            do local _g = H.safe_id('mutation', "AFS_PRECOG_CRAFT_BONUS_04"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+            H.grant_mutation(H.u(ctx), "AFS_PRECOG_CRAFT_BONUS_04")
         elseif switch_val == 16 then
-            do local _g = H.safe_id('mutation', "AFS_PRECOG_CRAFT_BONUS_05"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+            H.grant_mutation(H.u(ctx), "AFS_PRECOG_CRAFT_BONUS_05")
         elseif switch_val == 20 then
-            do local _g = H.safe_id('mutation', "AFS_PRECOG_CRAFT_BONUS_06"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+            H.grant_mutation(H.u(ctx), "AFS_PRECOG_CRAFT_BONUS_06")
         end
     end
     return true
@@ -255,7 +255,7 @@ return function(E, H)
 
     EOC["EOC_AFS_PRECOG_FOREWARNING_REMOVE"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_precog_damage_foresee") then
-        do local _eg = H.safe_id('effect', "effect_afs_precog_damage_foresee"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_afs_precog_damage_foresee")
         return true
     end
     return false
@@ -303,8 +303,8 @@ return function(E, H)
 
     eoc_afs_psi_maintenance_makes_you_weary = function(ctx)
     H.set_var("context", nil, ctx, "channeling_weariness", H._jm_psionics_weariness_calculations(ctx, (ctx:get_number("difficulty") or 0)))
-    do local _a = H.u(ctx); if _a then if "-=" == '=' then services.needs.set_calories(_a, math.floor((ctx:get_number("channeling_weariness") or 0) + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = (ctx:get_number("channeling_weariness") or 0); local _d = ("-=" == '+=') and _nxt or (("-=" == '-=') and -_nxt or (("-=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), false) end end end
-    do local _a = H.u(ctx); if _a then if "+=" == '=' then services.needs.set_calories(_a, math.floor((ctx:get_number("channeling_weariness") or 0) + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = (ctx:get_number("channeling_weariness") or 0); local _d = ("+=" == '+=') and _nxt or (("+=" == '-=') and -_nxt or (("+=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+    H.adjust_calories(H.u(ctx), (ctx:get_number("channeling_weariness") or 0), "-=", false)
+    H.adjust_calories(H.u(ctx), (ctx:get_number("channeling_weariness") or 0), "+=", ((H.global_var_num("true")) ~= 0))
     return true
     end
     EOC["EOC_AFS_PSI_MAINTENANCE_MAKES_YOU_WEARY"] = eoc_afs_psi_maintenance_makes_you_weary
@@ -747,14 +747,14 @@ return function(E, H)
     EOC["EOC_AFS_CONCENTRATION_SUCCESS_PROFICIENCY_INT"] = eoc_afs_concentration_success_proficiency_int
 
     eoc_afs_power_maintenance_minus_one = function(ctx)
-    do local _a, _v = H.u(ctx), "vitamin_afs_maintained_powers"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 1; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+    H.adjust_vitamin(H.u(ctx), "vitamin_afs_maintained_powers", 1, "-=")
     eoc_afs_concentration_vs_limit_calculations(H.sub_ctx(ctx))
     return true
     end
     EOC["EOC_AFS_POWER_MAINTENANCE_MINUS_ONE"] = eoc_afs_power_maintenance_minus_one
 
     eoc_afs_power_maintenance_plus_one = function(ctx)
-    do local _a, _v = H.u(ctx), "vitamin_afs_maintained_powers"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 1; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+    H.adjust_vitamin(H.u(ctx), "vitamin_afs_maintained_powers", 1, "+=")
     eoc_afs_concentration_vs_limit_calculations(H.sub_ctx(ctx))
     return true
     end
@@ -790,8 +790,8 @@ return function(E, H)
     EOC["EOC_AFS_TELEKINETIC_FAR_HAND_SELECTOR"] = function(ctx)
     do
         local _choices, _targets = {}, {}
-        do local _en = (E.cond["EOC_AFS_TELEKINETIC_FAR_HAND_SELECTOR_PULL"] == nil or E.cond["EOC_AFS_TELEKINETIC_FAR_HAND_SELECTOR_PULL"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Pull")), description = ctx:expand_text(services.translate("Pull a set of items to you.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_AFS_TELEKINETIC_FAR_HAND_SELECTOR_PULL" end end
-        do local _en = (E.cond["EOC_AFS_TELEKINETIC_FAR_HAND_SELECTOR_PUSH"] == nil or E.cond["EOC_AFS_TELEKINETIC_FAR_HAND_SELECTOR_PUSH"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Push")), description = ctx:expand_text(services.translate("Push a set of items away from you.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_AFS_TELEKINETIC_FAR_HAND_SELECTOR_PUSH" end end
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_AFS_TELEKINETIC_FAR_HAND_SELECTOR_PULL", label = ctx:expand_text(services.translate("Pull")), description = ctx:expand_text(services.translate("Pull a set of items to you.")), hotkey = "1", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_AFS_TELEKINETIC_FAR_HAND_SELECTOR_PUSH", label = ctx:expand_text(services.translate("Push")), description = ctx:expand_text(services.translate("Push a set of items away from you.")), hotkey = "2", show_disabled = true })
         if #_choices > 0 then
             local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = false })
             if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -805,8 +805,8 @@ return function(E, H)
     EOC["EOC_AFS_TELEKINETIC_FORCE_SHOVE_SELECTOR"] = function(ctx)
     do
         local _choices, _targets = {}, {}
-        do local _en = (E.cond["EOC_AFS_TELEKINETIC_FORCE_SHOVE_SELECTOR_PUSH"] == nil or E.cond["EOC_AFS_TELEKINETIC_FORCE_SHOVE_SELECTOR_PUSH"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Push")), description = ctx:expand_text(services.translate("Shove a target away from you.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_AFS_TELEKINETIC_FORCE_SHOVE_SELECTOR_PUSH" end end
-        do local _en = (E.cond["EOC_AFS_TELEKINETIC_FORCE_SHOVE_SELECTOR_PULL"] == nil or E.cond["EOC_AFS_TELEKINETIC_FORCE_SHOVE_SELECTOR_PULL"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Pull")), description = ctx:expand_text(services.translate("Grab a target and pull them towards you.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_AFS_TELEKINETIC_FORCE_SHOVE_SELECTOR_PULL" end end
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_AFS_TELEKINETIC_FORCE_SHOVE_SELECTOR_PUSH", label = ctx:expand_text(services.translate("Push")), description = ctx:expand_text(services.translate("Shove a target away from you.")), hotkey = "1", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_AFS_TELEKINETIC_FORCE_SHOVE_SELECTOR_PULL", label = ctx:expand_text(services.translate("Pull")), description = ctx:expand_text(services.translate("Grab a target and pull them towards you.")), hotkey = "2", show_disabled = true })
         if #_choices > 0 then
             local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = false })
             if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -826,7 +826,7 @@ return function(E, H)
     if H.var_num(H.u(ctx), "telekinesis_pull_spell_level") < 1 then
         eoc_afs_telekinetic_push_down_checker(H.sub_ctx(ctx))
     else
-        do local _a = H.npc(ctx); if _a then local cs = H.creature_snap(_a); H.eoc_cast_spell(_a, "afs_telekinetic_force_shove_toward", (cs and cs.kind == 'monster'), { target = H.get_tripoint_var("context", nil, ctx, "loc"), min_level = math.floor(H.var_num(H.u(ctx), "telekinesis_shove_spell_level")) }) end end
+        H.creature_cast_spell(H.npc(ctx), "afs_telekinetic_force_shove_toward", { target = H.get_tripoint_var("context", nil, ctx, "loc"), min_level = math.floor(H.var_num(H.u(ctx), "telekinesis_shove_spell_level")) })
         services.messages.add(ctx:expand_text(services.translate("You pull your target towards you.")), "good")
         eoc_afs_telekinetic_push_down_checker(H.sub_ctx(ctx))
     end
@@ -846,7 +846,7 @@ return function(E, H)
             services.messages.add(ctx:expand_text(services.translate("You hurl your target.")), "good")
             eoc_afs_telekinetic_push_direction_picker(H.sub_ctx(ctx))
         else
-            do local _a = H.npc(ctx); if _a then local cs = H.creature_snap(_a); H.eoc_cast_spell(_a, "afs_telekinetic_force_shove_away", (cs and cs.kind == 'monster'), { target = H.get_tripoint_var("context", nil, ctx, "loc"), min_level = math.floor(H.var_num(H.u(ctx), "telekinesis_shove_spell_level")) }) end end
+            H.creature_cast_spell(H.npc(ctx), "afs_telekinetic_force_shove_away", { target = H.get_tripoint_var("context", nil, ctx, "loc"), min_level = math.floor(H.var_num(H.u(ctx), "telekinesis_shove_spell_level")) })
             eoc_afs_telekinetic_push_down_checker(H.sub_ctx(ctx))
         end
     end
@@ -946,8 +946,8 @@ return function(E, H)
     EOC["EOC_AFS_PSI_MAKES_YOU_WEARY"] = function(ctx)
     if H.test_eoc("EOC_CONDITION_ESPER_TRAIT_AND_SCHOOL_LIST", ctx) then
         H.set_var("context", nil, ctx, "channeling_weariness", H._jm_psionics_weariness_calculations(ctx, (ctx:get_number("difficulty") or 0)))
-        do local _a = H.u(ctx); if _a then if "-=" == '=' then services.needs.set_calories(_a, math.floor((ctx:get_number("channeling_weariness") or 0) + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = (ctx:get_number("channeling_weariness") or 0); local _d = ("-=" == '+=') and _nxt or (("-=" == '-=') and -_nxt or (("-=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), false) end end end
-        do local _a = H.u(ctx); if _a then if "+=" == '=' then services.needs.set_calories(_a, math.floor((ctx:get_number("channeling_weariness") or 0) + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = (ctx:get_number("channeling_weariness") or 0); local _d = ("+=" == '+=') and _nxt or (("+=" == '-=') and -_nxt or (("+=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+        H.adjust_calories(H.u(ctx), (ctx:get_number("channeling_weariness") or 0), "-=", false)
+        H.adjust_calories(H.u(ctx), (ctx:get_number("channeling_weariness") or 0), "+=", ((H.global_var_num("true")) ~= 0))
         return true
     end
     return false
@@ -999,12 +999,12 @@ return function(E, H)
 
     eoc_afs_electrokin_remove_hacking_interface = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_electrokin_hacking_interface") then
-        do local g = H.safe_id('item', "electrokinetic_electrohack_1"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "electrokinetic_electrohack_2"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "electrokinetic_electrohack_3"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "electrokinetic_electrohack_4"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "electrokinetic_electrohack_5"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local _eg = H.safe_id('effect', "effect_afs_electrokin_hacking_interface"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_1")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_2")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_3")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_4")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_5")
+        H.remove_effect(H.u(ctx), "effect_afs_electrokin_hacking_interface")
         eoc_afs_power_maintenance_minus_one(H.sub_ctx(ctx))
         return true
     end
@@ -1018,7 +1018,7 @@ return function(E, H)
 
     eoc_afs_electrokin_remove_personal_battery = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_electrokin_personal_battery") then
-        do local _eg = H.safe_id('effect', "effect_afs_electrokin_personal_battery"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_afs_electrokin_personal_battery")
         eoc_afs_power_maintenance_minus_one(H.sub_ctx(ctx))
         return true
     end
@@ -1033,7 +1033,7 @@ return function(E, H)
     eoc_afs_electrokin_remove_see_electricity = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_electrokin_see_electricity") then
         eoc_afs_power_maintenance_minus_one(H.sub_ctx(ctx))
-        do local _eg = H.safe_id('effect', "effect_afs_electrokin_see_electricity"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_afs_electrokin_see_electricity")
         return true
     end
     return false
@@ -1047,8 +1047,8 @@ return function(E, H)
     eoc_afs_precog_remove_craft_bonus = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_precog_craft_bonus") then
         eoc_afs_power_maintenance_minus_one(H.sub_ctx(ctx))
-        do local _eg = H.safe_id('effect', "effect_afs_precog_craft_bonus"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "effect_afs_precog_craft_bonus_blindness"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_afs_precog_craft_bonus")
+        H.remove_effect(H.u(ctx), "effect_afs_precog_craft_bonus_blindness")
         H.lose_trait(H.u(ctx), "AFS_PRECOG_CRAFT_BONUS_01")
         H.lose_trait(H.u(ctx), "AFS_PRECOG_CRAFT_BONUS_02")
         H.lose_trait(H.u(ctx), "AFS_PRECOG_CRAFT_BONUS_03")
@@ -1068,7 +1068,7 @@ return function(E, H)
     eoc_afs_precog_remove_danger_sense = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_precog_danger_sense") then
         eoc_afs_power_maintenance_minus_one(H.sub_ctx(ctx))
-        do local _eg = H.safe_id('effect', "effect_afs_precog_danger_sense"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_afs_precog_danger_sense")
         return true
     end
     return false
@@ -1082,7 +1082,7 @@ return function(E, H)
     eoc_afs_precog_remove_dodge_bonus = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_precog_dodge_bonus") then
         eoc_afs_power_maintenance_minus_one(H.sub_ctx(ctx))
-        do local _eg = H.safe_id('effect', "effect_afs_precog_dodge_bonus"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_afs_precog_dodge_bonus")
         return true
     end
     return false
@@ -1096,7 +1096,7 @@ return function(E, H)
     eoc_afs_precog_remove_melee_enhance = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_precog_melee_enhance") then
         eoc_afs_power_maintenance_minus_one(H.sub_ctx(ctx))
-        do local _eg = H.safe_id('effect', "effect_afs_precog_melee_enhance"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_afs_precog_melee_enhance")
         return true
     end
     return false
@@ -1110,7 +1110,7 @@ return function(E, H)
     eoc_afs_precog_remove_ranged_enhance = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_precog_ranged_enhance") then
         eoc_afs_power_maintenance_minus_one(H.sub_ctx(ctx))
-        do local _eg = H.safe_id('effect', "effect_afs_precog_ranged_enhance"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_afs_precog_ranged_enhance")
         return true
     end
     return false
@@ -1124,7 +1124,7 @@ return function(E, H)
     eoc_afs_telekin_remove_momentum = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_telekinetic_momentum") then
         eoc_afs_power_maintenance_minus_one(H.sub_ctx(ctx))
-        do local _eg = H.safe_id('effect', "effect_afs_telekinetic_momentum"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_afs_telekinetic_momentum")
         return true
     end
     return false
@@ -1138,7 +1138,7 @@ return function(E, H)
     eoc_afs_telepath_remove_sense_minds = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_telepath_sense_minds") then
         eoc_afs_power_maintenance_minus_one(H.sub_ctx(ctx))
-        do local _eg = H.safe_id('effect', "effect_afs_telepath_sense_minds"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_afs_telepath_sense_minds")
         return true
     end
     return false
@@ -1152,7 +1152,7 @@ return function(E, H)
     eoc_afs_telepath_remove_telepathic_shield = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_telepathic_psi_armor") then
         eoc_afs_power_maintenance_minus_one(H.sub_ctx(ctx))
-        do local _eg = H.safe_id('effect', "effect_afs_telepathic_psi_armor"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_afs_telepathic_psi_armor")
         return true
     end
     return false
@@ -1166,7 +1166,7 @@ return function(E, H)
     eoc_afs_telepath_remove_telepathic_suggestion = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_telepathic_suggestion") then
         eoc_afs_power_maintenance_minus_one(H.sub_ctx(ctx))
-        do local _eg = H.safe_id('effect', "effect_afs_telepathic_suggestion"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_afs_telepathic_suggestion")
         return true
     end
     return false
@@ -1179,10 +1179,10 @@ return function(E, H)
 
     EOC["EOC_AFS_ELECTROKIN_PERSONAL_BATTERY_INV_SCANNER"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_electrokin_personal_battery") then
-        do local _t = math.max(1, H.rand_int(math.max((60 - ((H.char_spell_level(H.u(ctx), "afs_electrokinetic_personal_battery") * 2.5) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))), 5), math.max((240 - ((H.char_spell_level(H.u(ctx), "afs_electrokinetic_personal_battery") * 5) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))), 10))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_ELECTROKIN_PERSONAL_BATTERY_INV_SCANNER", nil) end end
+        H.schedule_eoc(H.rand_int(math.max((60 - ((H.char_spell_level(H.u(ctx), "afs_electrokinetic_personal_battery") * 2.5) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))), 5), math.max((240 - ((H.char_spell_level(H.u(ctx), "afs_electrokinetic_personal_battery") * 5) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))), 10)), "eoc:EOC_AFS_ELECTROKIN_PERSONAL_BATTERY_INV_SCANNER")
         H.set_var("actor", H.u(ctx), ctx, "afs_electrokin_personal_battery_count", 0)
         H.eoc_run_inv_eocs(H.u(ctx), ctx, "all", nil, { {  } }, { "EOC_AFS_ELECTROKIN_PERSONAL_BATTERY_INV_SCANNER_COUNTER" }, {  })
-        do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_ELECTROKIN_PERSONAL_BATTERY_INV_SCANNER_FINALIZATION", nil) end end
+        H.schedule_eoc(1, "eoc:EOC_AFS_ELECTROKIN_PERSONAL_BATTERY_INV_SCANNER_FINALIZATION")
         return true
     end
     return false
@@ -1263,7 +1263,7 @@ return function(E, H)
     eoc_afs_telepath_remove_telepathic_shield(H.sub_ctx(ctx))
     eoc_afs_telepath_remove_sense_minds(H.sub_ctx(ctx))
     eoc_afs_telepath_remove_telepathic_suggestion(H.sub_ctx(ctx))
-    do local _a, _v = H.u(ctx), "vitamin_afs_maintained_powers"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+    H.adjust_vitamin(H.u(ctx), "vitamin_afs_maintained_powers", 0, "=")
     return true
     end
     EOC["EOC_AFS_END_PSI_POWERS_MAINTAINED"] = eoc_afs_end_psi_powers_maintained
@@ -1308,9 +1308,9 @@ return function(E, H)
 
     EOC["EOC_AFS_ESPER_OLD_EFFECTS_REMOVAL"] = function(ctx)
     if H.creature_has_effect(H.u(ctx), "effect_telepath_sense_minds") or H.creature_has_effect(H.u(ctx), "effect_telepathic_suggestion") or H.creature_has_effect(H.u(ctx), "effect_telepathic_psi_armor") then
-        do local _eg = H.safe_id('effect', "effect_telepath_sense_minds"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "effect_telepathic_suggestion"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "effect_telepathic_psi_armor"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_telepath_sense_minds")
+        H.remove_effect(H.u(ctx), "effect_telepathic_suggestion")
+        H.remove_effect(H.u(ctx), "effect_telepathic_psi_armor")
         eoc_afs_end_psi_powers_maintained(H.sub_ctx(ctx))
         return true
     end
@@ -1409,9 +1409,9 @@ return function(E, H)
     EOC["EOC_AFS_ELECTROKIN_HACKING_INTERFACE_MAINTENANCE"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_electrokin_hacking_interface") then
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "afs_electrokinetic_hacking_interface", false))
-        do local _a, _sp = H.u(ctx), "afs_electrokinetic_hacking_interface"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula_maintenance(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "afs_electrokinetic_hacking_interface", H._jm_psionic_power_experience_formula_maintenance(ctx), "+=")
         eoc_afs_power_maintenance_concentration_check(H.sub_ctx(ctx))
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "afs_electrokinetic_hacking_interface") * 45) + 600) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_electrokinetic_hacking_interface") * 90) + 1800) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_ELECTROKIN_HACKING_INTERFACE_MAINTENANCE", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_electrokinetic_hacking_interface") * 45) + 600) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_electrokinetic_hacking_interface") * 90) + 1800) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_ELECTROKIN_HACKING_INTERFACE_MAINTENANCE")
         return true
     else
         return false
@@ -1425,9 +1425,9 @@ return function(E, H)
     EOC["EOC_AFS_ELECTROKIN_PERSONAL_BATTERY_MAINTENANCE"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_electrokin_personal_battery") then
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "afs_electrokinetic_personal_battery", false))
-        do local _a, _sp = H.u(ctx), "afs_electrokinetic_personal_battery"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula_maintenance(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "afs_electrokinetic_personal_battery", H._jm_psionic_power_experience_formula_maintenance(ctx), "+=")
         eoc_afs_power_maintenance_concentration_check(H.sub_ctx(ctx))
-        do local _t = math.max(1, H.rand_int(math.min((((H.char_spell_level(H.u(ctx), "afs_electrokinetic_personal_battery") * 45) + 600) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), 14400), math.min((((H.char_spell_level(H.u(ctx), "afs_electrokinetic_personal_battery") * 90) + 1800) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), 14400))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_ELECTROKIN_PERSONAL_BATTERY_MAINTENANCE", nil) end end
+        H.schedule_eoc(H.rand_int(math.min((((H.char_spell_level(H.u(ctx), "afs_electrokinetic_personal_battery") * 45) + 600) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), 14400), math.min((((H.char_spell_level(H.u(ctx), "afs_electrokinetic_personal_battery") * 90) + 1800) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), 14400)), "eoc:EOC_AFS_ELECTROKIN_PERSONAL_BATTERY_MAINTENANCE")
         return true
     else
         return false
@@ -1441,9 +1441,9 @@ return function(E, H)
     EOC["EOC_AFS_ELECTROKIN_SEE_ELECTRICITY_MAINTENANCE"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_electrokin_see_electricity") then
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "afs_electrokinetic_see_electric", false))
-        do local _a, _sp = H.u(ctx), "afs_electrokinetic_see_electric"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula_maintenance(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "afs_electrokinetic_see_electric", H._jm_psionic_power_experience_formula_maintenance(ctx), "+=")
         eoc_afs_power_maintenance_concentration_check(H.sub_ctx(ctx))
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "afs_electrokinetic_see_electric") * 150) + 900) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_electrokinetic_see_electric") * 300) + 1800) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_ELECTROKIN_SEE_ELECTRICITY_MAINTENANCE", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_electrokinetic_see_electric") * 150) + 900) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_electrokinetic_see_electric") * 300) + 1800) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_ELECTROKIN_SEE_ELECTRICITY_MAINTENANCE")
         return true
     else
         return false
@@ -1458,8 +1458,8 @@ return function(E, H)
     if H.has_effect(H.u(ctx), "effect_afs_precog_craft_bonus") then
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "afs_precog_craft_bonus", false))
         eoc_afs_power_maintenance_concentration_check(H.sub_ctx(ctx))
-        do local _a, _sp = H.u(ctx), "afs_precog_craft_bonus"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula_maintenance(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "afs_precog_craft_bonus") * 250) + 1215) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_precog_craft_bonus") * 600) + 2700) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_PRECOG_CRAFT_BONUS_MAINTENANCE", nil) end end
+        H.adjust_spell_exp(H.u(ctx), "afs_precog_craft_bonus", H._jm_psionic_power_experience_formula_maintenance(ctx), "+=")
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_precog_craft_bonus") * 250) + 1215) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_precog_craft_bonus") * 600) + 2700) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_PRECOG_CRAFT_BONUS_MAINTENANCE")
         return true
     else
         return false
@@ -1474,8 +1474,8 @@ return function(E, H)
     if H.has_effect(H.u(ctx), "effect_afs_precog_danger_sense") then
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "afs_precog_danger_sense", false))
         eoc_afs_power_maintenance_concentration_check(H.sub_ctx(ctx))
-        do local _a, _sp = H.u(ctx), "afs_precog_danger_sense"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula_maintenance(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "afs_precog_danger_sense") * 303) + 1174) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_precog_danger_sense") * 1002) + 2232) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_PRECOG_DANGER_SENSE_MAINTENANCE", nil) end end
+        H.adjust_spell_exp(H.u(ctx), "afs_precog_danger_sense", H._jm_psionic_power_experience_formula_maintenance(ctx), "+=")
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_precog_danger_sense") * 303) + 1174) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_precog_danger_sense") * 1002) + 2232) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_PRECOG_DANGER_SENSE_MAINTENANCE")
         return true
     else
         return false
@@ -1490,8 +1490,8 @@ return function(E, H)
     if H.has_effect(H.u(ctx), "effect_afs_precog_dodge_bonus") then
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "afs_precog_dodge_bonus", false))
         eoc_afs_power_maintenance_concentration_check(H.sub_ctx(ctx))
-        do local _a, _sp = H.u(ctx), "afs_precog_dodge_bonus"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula_maintenance(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "afs_precog_dodge_bonus") * 9) + 120) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_precog_dodge_bonus") * 17) + 450) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_PRECOG_DODGE_BONUS_MAINTENANCE", nil) end end
+        H.adjust_spell_exp(H.u(ctx), "afs_precog_dodge_bonus", H._jm_psionic_power_experience_formula_maintenance(ctx), "+=")
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_precog_dodge_bonus") * 9) + 120) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_precog_dodge_bonus") * 17) + 450) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_PRECOG_DODGE_BONUS_MAINTENANCE")
         return true
     else
         return false
@@ -1506,8 +1506,8 @@ return function(E, H)
     if H.has_effect(H.u(ctx), "effect_afs_precog_melee_enhance") then
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "afs_precog_melee_enhance", false))
         eoc_afs_power_maintenance_concentration_check(H.sub_ctx(ctx))
-        do local _a, _sp = H.u(ctx), "afs_precog_melee_enhance"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula_maintenance(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "afs_precog_melee_enhance") * 9) + 240) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_precog_melee_enhance") * 28) + 690) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_PRECOG_MELEE_ENHANCE_MAINTENANCE", nil) end end
+        H.adjust_spell_exp(H.u(ctx), "afs_precog_melee_enhance", H._jm_psionic_power_experience_formula_maintenance(ctx), "+=")
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_precog_melee_enhance") * 9) + 240) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_precog_melee_enhance") * 28) + 690) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_PRECOG_MELEE_ENHANCE_MAINTENANCE")
         return true
     else
         return false
@@ -1522,8 +1522,8 @@ return function(E, H)
     if H.has_effect(H.u(ctx), "effect_afs_precog_ranged_enhance") then
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "afs_precog_ranged_enhance", false))
         eoc_afs_power_maintenance_concentration_check(H.sub_ctx(ctx))
-        do local _a, _sp = H.u(ctx), "afs_precog_ranged_enhance"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula_maintenance(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "afs_precog_ranged_enhance") * 8) + 210) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_precog_ranged_enhance") * 25) + 640) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_PRECOG_RANGED_ENHANCE_MAINTENANCE", nil) end end
+        H.adjust_spell_exp(H.u(ctx), "afs_precog_ranged_enhance", H._jm_psionic_power_experience_formula_maintenance(ctx), "+=")
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_precog_ranged_enhance") * 8) + 210) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_precog_ranged_enhance") * 25) + 640) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_PRECOG_RANGED_ENHANCE_MAINTENANCE")
         return true
     else
         return false
@@ -1537,9 +1537,9 @@ return function(E, H)
     EOC["EOC_AFS_TELEKIN_MOMENTUM_MAINTENANCE"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_telekinetic_momentum") then
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "afs_telekinetic_momentum", false))
-        do local _a, _sp = H.u(ctx), "afs_telekinetic_momentum"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula_maintenance(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "afs_telekinetic_momentum", H._jm_psionic_power_experience_formula_maintenance(ctx), "+=")
         eoc_afs_power_maintenance_concentration_check(H.sub_ctx(ctx))
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "afs_telekinetic_momentum") * 10) + 90) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_telekinetic_momentum") * 20) + 600) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_TELEKIN_MOMENTUM_MAINTENANCE", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_telekinetic_momentum") * 10) + 90) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_telekinetic_momentum") * 20) + 600) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_TELEKIN_MOMENTUM_MAINTENANCE")
         return true
     else
         return false
@@ -1553,9 +1553,9 @@ return function(E, H)
     EOC["EOC_AFS_TELEPATH_SENSE_MINDS_MAINTENANCE"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_telepath_sense_minds") then
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "afs_telepathic_mind_sense", false))
-        do local _a, _sp = H.u(ctx), "afs_telepathic_mind_sense"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula_maintenance(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "afs_telepathic_mind_sense", H._jm_psionic_power_experience_formula_maintenance(ctx), "+=")
         eoc_afs_power_maintenance_concentration_check(H.sub_ctx(ctx))
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "afs_telepathic_mind_sense") * 26) + 90) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_telepathic_mind_sense") * 131) + 600) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_TELEPATH_SENSE_MINDS_MAINTENANCE", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_telepathic_mind_sense") * 26) + 90) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_telepathic_mind_sense") * 131) + 600) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_TELEPATH_SENSE_MINDS_MAINTENANCE")
         return true
     else
         return false
@@ -1569,9 +1569,9 @@ return function(E, H)
     EOC["EOC_AFS_TELEPATH_SHIELD_MAINTENANCE"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_telepathic_psi_armor") then
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "afs_telepathic_shield", false))
-        do local _a, _sp = H.u(ctx), "afs_telepathic_shield"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula_maintenance(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "afs_telepathic_shield", H._jm_psionic_power_experience_formula_maintenance(ctx), "+=")
         eoc_afs_power_maintenance_concentration_check(H.sub_ctx(ctx))
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "afs_telepathic_shield") * 15) + 180) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_telepathic_shield") * 36) + 720) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_TELEPATH_SHIELD_MAINTENANCE", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_telepathic_shield") * 15) + 180) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_telepathic_shield") * 36) + 720) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_TELEPATH_SHIELD_MAINTENANCE")
         return true
     else
         return false
@@ -1585,9 +1585,9 @@ return function(E, H)
     EOC["EOC_AFS_TELEPATH_SUGGESTION_MAINTENANCE"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_telepathic_suggestion") then
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "afs_telepathic_suggestion", false))
-        do local _a, _sp = H.u(ctx), "afs_telepathic_suggestion"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula_maintenance(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "afs_telepathic_suggestion", H._jm_psionic_power_experience_formula_maintenance(ctx), "+=")
         eoc_afs_power_maintenance_concentration_check(H.sub_ctx(ctx))
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "afs_telepathic_suggestion") * 381) + 981) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_telepathic_suggestion") * 899) + 2520) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_TELEPATH_SUGGESTION_MAINTENANCE", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_telepathic_suggestion") * 381) + 981) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_telepathic_suggestion") * 899) + 2520) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_TELEPATH_SUGGESTION_MAINTENANCE")
         return true
     else
         return false
@@ -1604,7 +1604,7 @@ return function(E, H)
         eoc_afs_power_maintenance_minus_one(H.sub_ctx(ctx))
         eoc_afs_electrokin_hacking_interface_switcher(H.sub_ctx(ctx))
         H.eoc_add_effect(H.u(ctx), "effect_afs_electrokin_hacking_interface", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "afs_electrokinetic_hacking_interface") * 45) + 600) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_electrokinetic_hacking_interface") * 90) + 1800) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_ELECTROKIN_HACKING_INTERFACE_MAINTENANCE", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_electrokinetic_hacking_interface") * 45) + 600) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_electrokinetic_hacking_interface") * 90) + 1800) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_ELECTROKIN_HACKING_INTERFACE_MAINTENANCE")
         return true
     else
         eoc_afs_electrokin_remove_hacking_interface(H.sub_ctx(ctx))
@@ -1620,9 +1620,9 @@ return function(E, H)
     if not (H.has_effect(H.u(ctx), "effect_afs_electrokin_personal_battery")) then
         services.messages.add(ctx:expand_text(services.translate("The hair on your body stands up on end.")), "good")
         eoc_afs_power_maintenance_minus_one(H.sub_ctx(ctx))
-        do local _t = math.max(1, H.rand_int(math.max((60 - ((H.char_spell_level(H.u(ctx), "afs_electrokinetic_personal_battery") * 2.5) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))), 5), math.max((240 - ((H.char_spell_level(H.u(ctx), "afs_electrokinetic_personal_battery") * 5) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))), 10))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_ELECTROKIN_PERSONAL_BATTERY_INV_SCANNER", nil) end end
+        H.schedule_eoc(H.rand_int(math.max((60 - ((H.char_spell_level(H.u(ctx), "afs_electrokinetic_personal_battery") * 2.5) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))), 5), math.max((240 - ((H.char_spell_level(H.u(ctx), "afs_electrokinetic_personal_battery") * 5) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))), 10)), "eoc:EOC_AFS_ELECTROKIN_PERSONAL_BATTERY_INV_SCANNER")
         H.eoc_add_effect(H.u(ctx), "effect_afs_electrokin_personal_battery", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(math.min((((H.char_spell_level(H.u(ctx), "afs_electrokinetic_personal_battery") * 45) + 600) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), 14400), math.min((((H.char_spell_level(H.u(ctx), "afs_electrokinetic_personal_battery") * 90) + 1800) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), 14400))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_ELECTROKIN_PERSONAL_BATTERY_MAINTENANCE", nil) end end
+        H.schedule_eoc(H.rand_int(math.min((((H.char_spell_level(H.u(ctx), "afs_electrokinetic_personal_battery") * 45) + 600) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), 14400), math.min((((H.char_spell_level(H.u(ctx), "afs_electrokinetic_personal_battery") * 90) + 1800) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), 14400)), "eoc:EOC_AFS_ELECTROKIN_PERSONAL_BATTERY_MAINTENANCE")
         return true
     else
         eoc_afs_electrokin_remove_personal_battery(H.sub_ctx(ctx))
@@ -1639,7 +1639,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("You open your senses to the flow of current.")), "good")
         eoc_afs_power_maintenance_plus_one(H.sub_ctx(ctx))
         H.eoc_add_effect(H.u(ctx), "effect_afs_electrokin_see_electricity", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "afs_electrokinetic_see_electric") * 150) + 900) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_electrokinetic_see_electric") * 300) + 1800) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_ELECTROKIN_SEE_ELECTRICITY_MAINTENANCE", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_electrokinetic_see_electric") * 150) + 900) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_electrokinetic_see_electric") * 300) + 1800) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_ELECTROKIN_SEE_ELECTRICITY_MAINTENANCE")
         return true
     else
         eoc_afs_electrokin_remove_see_electricity(H.sub_ctx(ctx))
@@ -1657,7 +1657,7 @@ return function(E, H)
         eoc_afs_power_maintenance_plus_one(H.sub_ctx(ctx))
         eoc_afs_precog_craft_bonus_switcher(H.sub_ctx(ctx))
         H.eoc_add_effect(H.u(ctx), "effect_afs_precog_craft_bonus", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "afs_precog_craft_bonus") * 250) + 1215) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_precog_craft_bonus") * 600) + 2700) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_PRECOG_CRAFT_BONUS_MAINTENANCE", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_precog_craft_bonus") * 250) + 1215) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_precog_craft_bonus") * 600) + 2700) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_PRECOG_CRAFT_BONUS_MAINTENANCE")
         return true
     else
         eoc_afs_precog_remove_craft_bonus(H.sub_ctx(ctx))
@@ -1674,7 +1674,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("You become preternaturally aware of possible dangers.")), "good")
         eoc_afs_power_maintenance_plus_one(H.sub_ctx(ctx))
         H.eoc_add_effect(H.u(ctx), "effect_afs_precog_danger_sense", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "afs_precog_danger_sense") * 303) + 1174) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_precog_danger_sense") * 1002) + 2232) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_PRECOG_DANGER_SENSE_MAINTENANCE", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_precog_danger_sense") * 303) + 1174) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_precog_danger_sense") * 1002) + 2232) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_PRECOG_DANGER_SENSE_MAINTENANCE")
         return true
     else
         eoc_afs_precog_remove_danger_sense(H.sub_ctx(ctx))
@@ -1693,7 +1693,7 @@ return function(E, H)
         eoc_afs_precog_remove_melee_enhance(H.sub_ctx(ctx))
         eoc_afs_precog_remove_ranged_enhance(H.sub_ctx(ctx))
         H.eoc_add_effect(H.u(ctx), "effect_afs_precog_dodge_bonus", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "afs_precog_dodge_bonus") * 9) + 120) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_precog_dodge_bonus") * 17) + 450) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_PRECOG_DODGE_BONUS_MAINTENANCE", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_precog_dodge_bonus") * 9) + 120) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_precog_dodge_bonus") * 17) + 450) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_PRECOG_DODGE_BONUS_MAINTENANCE")
         return true
     else
         eoc_afs_precog_remove_dodge_bonus(H.sub_ctx(ctx))
@@ -1712,7 +1712,7 @@ return function(E, H)
         eoc_afs_precog_remove_ranged_enhance(H.sub_ctx(ctx))
         eoc_afs_precog_remove_dodge_bonus(H.sub_ctx(ctx))
         H.eoc_add_effect(H.u(ctx), "effect_afs_precog_melee_enhance", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "afs_precog_melee_enhance") * 9) + 240) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_precog_melee_enhance") * 28) + 690) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_PRECOG_MELEE_ENHANCE_MAINTENANCE", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_precog_melee_enhance") * 9) + 240) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_precog_melee_enhance") * 28) + 690) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_PRECOG_MELEE_ENHANCE_MAINTENANCE")
         return true
     else
         eoc_afs_precog_remove_melee_enhance(H.sub_ctx(ctx))
@@ -1731,7 +1731,7 @@ return function(E, H)
         eoc_afs_precog_remove_melee_enhance(H.sub_ctx(ctx))
         eoc_afs_precog_remove_dodge_bonus(H.sub_ctx(ctx))
         H.eoc_add_effect(H.u(ctx), "effect_afs_precog_ranged_enhance", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "afs_precog_ranged_enhance") * 8) + 210) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_precog_ranged_enhance") * 25) + 640) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_PRECOG_RANGED_ENHANCE_MAINTENANCE", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_precog_ranged_enhance") * 8) + 210) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_precog_ranged_enhance") * 25) + 640) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_PRECOG_RANGED_ENHANCE_MAINTENANCE")
         return true
     else
         eoc_afs_precog_remove_ranged_enhance(H.sub_ctx(ctx))
@@ -1748,7 +1748,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("The air around you feels more yielding.")), "good")
         eoc_afs_power_maintenance_plus_one(H.sub_ctx(ctx))
         H.eoc_add_effect(H.u(ctx), "effect_afs_telekinetic_momentum", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "afs_telekinetic_momentum") * 10) + 90) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_telekinetic_momentum") * 20) + 600) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_TELEKIN_MOMENTUM_MAINTENANCE", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_telekinetic_momentum") * 10) + 90) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_telekinetic_momentum") * 20) + 600) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_TELEKIN_MOMENTUM_MAINTENANCE")
         return true
     else
         eoc_afs_telekin_remove_momentum(H.sub_ctx(ctx))
@@ -1765,7 +1765,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("You reach out with your powers, looking for nearby minds.")), "good")
         eoc_afs_power_maintenance_plus_one(H.sub_ctx(ctx))
         H.eoc_add_effect(H.u(ctx), "effect_afs_telepath_sense_minds", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "afs_telepathic_mind_sense") * 26) + 90) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_telepathic_mind_sense") * 131) + 600) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_TELEPATH_SENSE_MINDS_MAINTENANCE", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_telepathic_mind_sense") * 26) + 90) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_telepathic_mind_sense") * 131) + 600) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_TELEPATH_SENSE_MINDS_MAINTENANCE")
         return true
     else
         eoc_afs_telepath_remove_sense_minds(H.sub_ctx(ctx))
@@ -1782,7 +1782,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("You begin shielding your thoughts.")), "good")
         eoc_afs_power_maintenance_plus_one(H.sub_ctx(ctx))
         H.eoc_add_effect(H.u(ctx), "effect_afs_telepathic_psi_armor", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "afs_telepathic_shield") * 15) + 180) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_telepathic_shield") * 36) + 720) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_TELEPATH_SHIELD_MAINTENANCE", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_telepathic_shield") * 15) + 180) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_telepathic_shield") * 36) + 720) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_TELEPATH_SHIELD_MAINTENANCE")
         return true
     else
         eoc_afs_telepath_remove_telepathic_shield(H.sub_ctx(ctx))
@@ -1799,7 +1799,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("You prepare to subtly influence others' thoughts.")), "good")
         eoc_afs_power_maintenance_plus_one(H.sub_ctx(ctx))
         H.eoc_add_effect(H.u(ctx), "effect_afs_telepathic_suggestion", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "afs_telepathic_suggestion") * 381) + 981) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_telepathic_suggestion") * 899) + 2520) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_AFS_TELEPATH_SUGGESTION_MAINTENANCE", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_telepathic_suggestion") * 381) + 981) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_telepathic_suggestion") * 899) + 2520) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_TELEPATH_SUGGESTION_MAINTENANCE")
         return true
     else
         eoc_afs_telepath_remove_telepathic_suggestion(H.sub_ctx(ctx))

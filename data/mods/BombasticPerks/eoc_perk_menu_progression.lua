@@ -50,9 +50,9 @@ return function(E, H)
         do local _dr = services.relocation.travel_to_dimension(H.var_str("actor", H.u(ctx), ctx, "perk_closetland_paths_destination_dimension_1", ""), nil)
         end
         H.teleport_to_var(ctx, "actor", H.u(ctx), "perk_closetland_paths_destination_1")
-        do local _eg = H.safe_id('effect', "blind"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "effect_perk_closetland_sleepiness"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _t = math.max(1, 0); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_TRAVEL_TO_CLOSETLAND_DEACTIVATE_FUTURE", nil) end end
+        H.remove_effect(H.u(ctx), "blind")
+        H.remove_effect(H.u(ctx), "effect_perk_closetland_sleepiness")
+        H.schedule_eoc(0, "eoc:EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_TRAVEL_TO_CLOSETLAND_DEACTIVATE_FUTURE")
         return true
     end
     return false
@@ -68,9 +68,9 @@ return function(E, H)
         do local _dr = services.relocation.travel_to_dimension(H.var_str("actor", H.u(ctx), ctx, "perk_closetland_paths_destination_dimension_2", ""), nil)
         end
         H.teleport_to_var(ctx, "actor", H.u(ctx), "perk_closetland_paths_destination_2")
-        do local _eg = H.safe_id('effect', "blind"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "effect_perk_closetland_sleepiness"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _t = math.max(1, 0); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_TRAVEL_TO_CLOSETLAND_DEACTIVATE_FUTURE", nil) end end
+        H.remove_effect(H.u(ctx), "blind")
+        H.remove_effect(H.u(ctx), "effect_perk_closetland_sleepiness")
+        H.schedule_eoc(0, "eoc:EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_TRAVEL_TO_CLOSETLAND_DEACTIVATE_FUTURE")
         return true
     end
     return false
@@ -86,9 +86,9 @@ return function(E, H)
         do local _dr = services.relocation.travel_to_dimension(H.var_str("actor", H.u(ctx), ctx, "perk_closetland_paths_destination_dimension_3", ""), nil)
         end
         H.teleport_to_var(ctx, "actor", H.u(ctx), "perk_closetland_paths_destination_3")
-        do local _eg = H.safe_id('effect', "blind"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "effect_perk_closetland_sleepiness"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _t = math.max(1, 0); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_TRAVEL_TO_CLOSETLAND_DEACTIVATE_FUTURE", nil) end end
+        H.remove_effect(H.u(ctx), "blind")
+        H.remove_effect(H.u(ctx), "effect_perk_closetland_sleepiness")
+        H.schedule_eoc(0, "eoc:EOC_BOMBASTIC_PERKS_CLOSET_STORAGE_TRAVEL_TO_CLOSETLAND_DEACTIVATE_FUTURE")
         return true
     end
     return false
@@ -143,7 +143,7 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "playstyle_perks_available", 0)
         H.set_var("actor", H.u(ctx), ctx, "no_prerecs", 0)
         H.set_var("actor", H.u(ctx), ctx, "upgraded_to_new_bombastic_version", 1)
-        do local _g = H.safe_id('mutation', "perk_perk_menu"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+        H.grant_mutation(H.u(ctx), "perk_perk_menu")
         return true
     end
     return false
@@ -202,7 +202,7 @@ return function(E, H)
     EOC["EOC_perk_duck_and_weave_reset"] = function(ctx)
     if (H.char_has_trait(H.u(ctx), "perk_duck_and_weave") == 1) and (("walk" == (H.var_str("context", nil, ctx, "movement_mode", ""))) or ("crouch" == (H.var_str("context", nil, ctx, "movement_mode", ""))) or ("prone" == (H.var_str("context", nil, ctx, "movement_mode", "")))) then
         H.set_var("actor", H.u(ctx), ctx, "duck_and_weave_counter", 0)
-        do local _eg = H.safe_id('effect', "effect_perk_duck_and_weave"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_perk_duck_and_weave")
         return true
     end
     return false

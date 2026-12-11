@@ -44,12 +44,12 @@ return function(E, H)
     local eoc_vitakin_concentrated_healing_dermatik_check_2
 
     EOC["EOC_FERAL_CRAZY_VITAKINETIC_INFLICT_LIGMA"] = function(ctx)
-    do local _g = H.safe_id('morale', "morale_feeling_bad"); if H.npc(ctx) and _g then services.morale.add(H.npc(ctx), _g, -10, -60, { duration = services.time.duration_from_turns(3600), decay_start = services.time.duration_from_turns(1800) }) end end
+    H.add_morale(H.npc(ctx), "morale_feeling_bad", -10, -60, 3600, 1800)
     return true
     end
 
     EOC["EOC_FERAL_CRAZY_VITAKINETIC_INFLICT_LIGMA_EXTREME"] = function(ctx)
-    do local _g = H.safe_id('morale', "morale_feeling_bad"); if H.npc(ctx) and _g then services.morale.add(H.npc(ctx), _g, -15, -80, { duration = services.time.duration_from_turns(10800), decay_start = services.time.duration_from_turns(5400) }) end end
+    H.add_morale(H.npc(ctx), "morale_feeling_bad", -15, -80, 10800, 5400)
     return true
     end
 
@@ -60,8 +60,8 @@ return function(E, H)
     EOC["EOC_FERAL_VITAKIN1_ENERVATING_TOUCH"] = function(ctx)
     if H.npc(ctx) ~= nil then
         H.eoc_add_effect(H.npc(ctx), "effect_vitakinetic_health_down", H.rand_int(6200, 16200), nil, nil, nil)
-        do local _a = H.npc(ctx); if _a then if "-=" == '=' then services.needs.set_calories(_a, math.floor(75 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 75; local _d = ("-=" == '+=') and _nxt or (("-=" == '-=') and -_nxt or (("-=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), false) end end end
-        do local _a = H.npc(ctx); if _a then if "+=" == '=' then services.needs.set_calories(_a, math.floor(75 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 75; local _d = ("+=" == '+=') and _nxt or (("+=" == '-=') and -_nxt or (("+=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+        H.adjust_calories(H.npc(ctx), 75, "-=", false)
+        H.adjust_calories(H.npc(ctx), 75, "+=", ((H.global_var_num("true")) ~= 0))
         return true
     else
         H.eoc_add_effect(H.npc(ctx), "effect_vitakinetic_health_down_monster", H.rand_int(6200, 16200), nil, nil, nil)
@@ -76,8 +76,8 @@ return function(E, H)
     EOC["EOC_FERAL_VITAKIN2_ENERVATING_TOUCH"] = function(ctx)
     if H.npc(ctx) ~= nil then
         H.eoc_add_effect(H.npc(ctx), "effect_vitakinetic_healing_down", H.rand_int(6200, 16200), nil, nil, nil)
-        do local _a = H.npc(ctx); if _a then if "-=" == '=' then services.needs.set_calories(_a, math.floor(200 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 200; local _d = ("-=" == '+=') and _nxt or (("-=" == '-=') and -_nxt or (("-=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), false) end end end
-        do local _a = H.npc(ctx); if _a then if "+=" == '=' then services.needs.set_calories(_a, math.floor(200 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 200; local _d = ("+=" == '+=') and _nxt or (("+=" == '-=') and -_nxt or (("+=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+        H.adjust_calories(H.npc(ctx), 200, "-=", false)
+        H.adjust_calories(H.npc(ctx), 200, "+=", ((H.global_var_num("true")) ~= 0))
         return true
     else
         H.eoc_add_effect(H.npc(ctx), "effect_vitakinetic_health_down_monster", H.rand_int(6200, 16200), nil, 3, nil)
@@ -92,8 +92,8 @@ return function(E, H)
     EOC["EOC_FERAL_VITAKIN3_ENERVATING_TOUCH"] = function(ctx)
     if H.npc(ctx) ~= nil then
         H.eoc_add_effect(H.npc(ctx), "effect_vitakinetic_healing_down_super", H.rand_int(6200, 16200), nil, nil, nil)
-        do local _a = H.npc(ctx); if _a then if "-=" == '=' then services.needs.set_calories(_a, math.floor(350 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 350; local _d = ("-=" == '+=') and _nxt or (("-=" == '-=') and -_nxt or (("-=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), false) end end end
-        do local _a = H.npc(ctx); if _a then if "+=" == '=' then services.needs.set_calories(_a, math.floor(350 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 350; local _d = ("+=" == '+=') and _nxt or (("+=" == '-=') and -_nxt or (("+=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+        H.adjust_calories(H.npc(ctx), 350, "-=", false)
+        H.adjust_calories(H.npc(ctx), 350, "+=", ((H.global_var_num("true")) ~= 0))
         return true
     else
         H.eoc_add_effect(H.npc(ctx), "effect_vitakinetic_health_down_monster", H.rand_int(6200, 16200), nil, 3, nil)
@@ -107,7 +107,7 @@ return function(E, H)
     end
 
     EOC["EOC_MOM_BIOKINESIS_VITAKINESIS_LAB_SHADOW_URGE_SELECTED_BIOKINETIC_CRYSTAL_CONSUME_RUN"] = function(ctx)
-    do local t = H.npc(ctx); if t then local cs = H.creature_snap(t); if cs and cs.kind == 'monster' then services.monsters.die(t) else services.characters.die(t) end end end
+    H.kill_creature(H.npc(ctx))
     H.set_var("actor", H.u(ctx), ctx, "activated_shadow_urge_machine", "yes")
     return true
     end
@@ -118,7 +118,7 @@ return function(E, H)
     end
 
     EOC["EOC_MOM_BIOKINESIS_VITAKINESIS_LAB_SHADOW_URGE_SELECTED_VITAKINETIC_CRYSTAL_CONSUME_RUN"] = function(ctx)
-    do local t = H.npc(ctx); if t then local cs = H.creature_snap(t); if cs and cs.kind == 'monster' then services.monsters.die(t) else services.characters.die(t) end end end
+    H.kill_creature(H.npc(ctx))
     H.set_var("actor", H.u(ctx), ctx, "activated_shadow_urge_machine", "yes")
     return true
     end
@@ -130,7 +130,7 @@ return function(E, H)
     end
 
     EOC["EOC_MOM_BIOKINESIS_VITAKINESIS_LAB_SHADOW_URGE_SELECT_BIOKINETIC_CRYSTAL_SELECTED"] = function(ctx)
-    do local _g = H.safe_id('json_flag', "MOM_SHADOW_URGE_CHOICE"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, true) end end
+    H.set_item_flag(H.npc(ctx), "MOM_SHADOW_URGE_CHOICE", true)
     return true
     end
 
@@ -141,7 +141,7 @@ return function(E, H)
     end
 
     EOC["EOC_MOM_BIOKINESIS_VITAKINESIS_LAB_SHADOW_URGE_SELECT_VITAKINETIC_CRYSTAL_SELECTED"] = function(ctx)
-    do local _g = H.safe_id('json_flag', "MOM_SHADOW_URGE_CHOICE"); if H.npc(ctx) and _g then services.items.set_flag(H.npc(ctx), _g, true) end end
+    H.set_item_flag(H.npc(ctx), "MOM_SHADOW_URGE_CHOICE", true)
     return true
     end
 
@@ -157,11 +157,11 @@ return function(E, H)
     end
 
     COND["EOC_POWERS_IN_NETHER_CHECK_VITAKINESIS_2"] = function(ctx)
-        return ((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_VITAKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) == true
+        return (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_VITAKINESIS")) == true
     end
 
     eoc_powers_in_nether_check_vitakinesis_2 = function(ctx)
-    if (function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_VITAKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)() then
+    if H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_VITAKINESIS") then
         H.run_eoc("EOC_POWERS_IN_NETHER_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
         H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
         return true
@@ -230,7 +230,7 @@ return function(E, H)
 
     EOC["EOC_VITAKIN_BANISH_ILLNESS_ASTHMA"] = function(ctx)
     if (H.char_has_trait(H.u(ctx), "ASTHMA") == 1) or (H.has_effect(H.u(ctx), "effect_asthma_disease_absorbed")) then
-        do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_ILLNESS_ASTHMA"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 21600))) end end
+        H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_ILLNESS_ASTHMA", 21600)
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("You don't have asthma.  There is no need to attempt to cure it.")), "mixed")
@@ -244,7 +244,7 @@ return function(E, H)
 
     EOC["EOC_VITAKIN_BANISH_ILLNESS_CHEMIMBALANCE"] = function(ctx)
     if H.char_has_trait(H.u(ctx), "CHEMIMBALANCE") == 1 then
-        do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_ILLNESS_CHEMIMBALANCE"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 28800))) end end
+        H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_ILLNESS_CHEMIMBALANCE", 28800)
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("You don't have a chemical imbalance.  There is no need to attempt to cure it.")), "mixed")
@@ -258,7 +258,7 @@ return function(E, H)
 
     EOC["EOC_VITAKIN_BANISH_ILLNESS_JITTERY"] = function(ctx)
     if H.char_has_trait(H.u(ctx), "JITTERY") == 1 then
-        do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_ILLNESS_JITTERY"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 18000))) end end
+        H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_ILLNESS_JITTERY", 18000)
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("You don't have muscle jitters.  There is no need to attempt to cure it.")), "mixed")
@@ -272,7 +272,7 @@ return function(E, H)
 
     EOC["EOC_VITAKIN_BANISH_ILLNESS_MINOR"] = function(ctx)
     if (H.has_effect(H.u(ctx), "pre_common_cold")) or (H.has_effect(H.u(ctx), "common_cold")) or (H.has_effect(H.u(ctx), "pre_flu")) or (H.has_effect(H.u(ctx), "flu")) then
-        do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_ILLNESS_MINOR_AILMENT"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 7200))) end end
+        H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_ILLNESS_MINOR_AILMENT", 7200)
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("You're not sick.  There is nothing to cure.")), "mixed")
@@ -286,7 +286,7 @@ return function(E, H)
 
     EOC["EOC_VITAKIN_BANISH_ILLNESS_MOODSWINGS"] = function(ctx)
     if H.char_has_trait(H.u(ctx), "MOODSWINGS") == 1 then
-        do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_ILLNESS_MOODSWINGS"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 25200))) end end
+        H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_ILLNESS_MOODSWINGS", 25200)
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("You don't have mood swings.  There is no need to attempt to cure it.")), "mixed")
@@ -300,7 +300,7 @@ return function(E, H)
 
     EOC["EOC_VITAKIN_BANISH_ILLNESS_NARCOLEPTIC"] = function(ctx)
     if H.char_has_trait(H.u(ctx), "NARCOLEPTIC") == 1 then
-        do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_ILLNESS_NARCOLEPTIC"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 7200))) end end
+        H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_ILLNESS_NARCOLEPTIC", 7200)
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("You don't have narcolepsy.  There is no need to attempt to cure it.")), "mixed")
@@ -314,7 +314,7 @@ return function(E, H)
 
     EOC["EOC_VITAKIN_BANISH_ILLNESS_SCHIZOPHRENIC"] = function(ctx)
     if H.char_has_trait(H.u(ctx), "SCHIZOPHRENIC") == 1 then
-        do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_ILLNESS_SCHIZOPHRENIC"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 36000))) end end
+        H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_ILLNESS_SCHIZOPHRENIC", 36000)
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("You don't have kaluptic psychosis.  There is no need to attempt to cure it.")), "mixed")
@@ -328,7 +328,7 @@ return function(E, H)
 
     EOC["EOC_VITAKIN_BANISH_ILLNESS_SEASONAL_AFFECTIVE"] = function(ctx)
     if H.char_has_trait(H.u(ctx), "SEASONAL_AFFECTIVE") == 1 then
-        do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_ILLNESS_SEASONAL_AFFECTIVE"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 33000))) end end
+        H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_ILLNESS_SEASONAL_AFFECTIVE", 33000)
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("You don't have seasonal affective disorder.  There is no need to attempt to cure it.")), "mixed")
@@ -342,7 +342,7 @@ return function(E, H)
 
     EOC["EOC_VITAKIN_BANISH_ILLNESS_SEASONAL_ALLERGIES"] = function(ctx)
     if H.char_has_trait(H.u(ctx), "SEASONAL_ALLERGIES") == 1 then
-        do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_ILLNESS_SEASONAL_ALLERGIES"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 24000))) end end
+        H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_ILLNESS_SEASONAL_ALLERGIES", 24000)
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("You don't have seasonal allergies.  There is no need to attempt to cure it.")), "mixed")
@@ -356,7 +356,7 @@ return function(E, H)
 
     EOC["EOC_VITAKIN_BANISH_ILLNESS_WEAKENING"] = function(ctx)
     if H.char_has_trait(H.u(ctx), "ROT1") == 1 then
-        do local _g = H.safe_id('activity', "ACT_VITAKIN_BANISH_ILLNESS_WEAKENING"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 28800))) end end
+        H.assign_activity(H.u(ctx), "ACT_VITAKIN_BANISH_ILLNESS_WEAKENING", 28800)
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("You don't have a weakening sickness.  There is no need to attempt to cure it.")), "mixed")
@@ -384,9 +384,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 2)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "vita_slow_bleeding"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "vita_slow_bleeding", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "vita_concentrated_healing") + H.char_spell_level(H.u(ctx), "vita_concentrated_healing_knack")) * 73) + 463) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "vita_concentrated_healing") + H.char_spell_level(H.u(ctx), "vita_concentrated_healing_knack")) * 284) + 1034) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_CONCENTRATED_HEALING_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "vita_concentrated_healing") + H.char_spell_level(H.u(ctx), "vita_concentrated_healing_knack")) * 73) + 463) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "vita_concentrated_healing") + H.char_spell_level(H.u(ctx), "vita_concentrated_healing_knack")) * 284) + 1034) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_VITAKIN_CONCENTRATED_HEALING_DRAIN")
         return true
     else
         return false
@@ -516,12 +516,12 @@ return function(E, H)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
         if H.char_spell_level(H.u(ctx), "vita_cure_disease") >= 1 then
-            do local _a, _sp = H.u(ctx), "vita_cure_disease"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "vita_cure_disease", H._jm_psionic_power_experience_formula(ctx), "+=")
         else
-            do local _a, _sp = H.u(ctx), "vita_cure_disease_knack"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "vita_cure_disease_knack", H._jm_psionic_power_experience_formula(ctx), "+=")
         end
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "vita_cure_disease") + H.char_spell_level(H.u(ctx), "vita_cure_disease_knack")) * 48) + 1148) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "vita_cure_disease") + H.char_spell_level(H.u(ctx), "vita_cure_disease_knack")) * 311) + 2834) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_CURE_DISEASE_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "vita_cure_disease") + H.char_spell_level(H.u(ctx), "vita_cure_disease_knack")) * 48) + 1148) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "vita_cure_disease") + H.char_spell_level(H.u(ctx), "vita_cure_disease_knack")) * 311) + 2834) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_VITAKIN_CURE_DISEASE_DRAIN")
         return true
     else
         return false
@@ -607,12 +607,12 @@ return function(E, H)
     end
 
     eoc_vitakin_drug_purge = function(ctx)
-    do local _a, _v = H.u(ctx), "vit_betablocker"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "vit_bloodthinner"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "vit_ibuprofen"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "vit_mme"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "ethanol"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "BAC"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+    H.adjust_vitamin(H.u(ctx), "vit_betablocker", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "vit_bloodthinner", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "vit_ibuprofen", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "vit_mme", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "ethanol", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "BAC", 0, "=")
     return true
     end
     EOC["EOC_VITAKIN_DRUG_PURGE"] = eoc_vitakin_drug_purge
@@ -628,7 +628,7 @@ return function(E, H)
         return true
     else
         if (not (H.npc(ctx) ~= nil and (H.safe_id('species', "ROBOT") ~= nil and services.creatures.has_species(H.npc(ctx), H.safe_id('species', "ROBOT")).value == true))) and (not (H.npc(ctx) ~= nil and (H.safe_id('species', "ROBOT_FLYING") ~= nil and services.creatures.has_species(H.npc(ctx), H.safe_id('species', "ROBOT_FLYING")).value == true))) and (not (H.npc(ctx) ~= nil and (H.safe_id('species', "NETHER_EMANATION") ~= nil and services.creatures.has_species(H.npc(ctx), H.safe_id('species', "NETHER_EMANATION")).value == true))) then
-            do local _a = H.npc(ctx); if _a then local cs = H.creature_snap(_a); H.eoc_cast_spell(_a, "vita_feral_vitakin3_degenerating_touch_monster", (cs and cs.kind == 'monster'), { hit_self = true }) end end
+            H.creature_cast_spell(H.npc(ctx), "vita_feral_vitakin3_degenerating_touch_monster", { hit_self = true })
             services.messages.add(ctx:expand_text(services.translate("Your flesh begins decaying before your eyes!")), "bad")
         end
         return false
@@ -644,8 +644,8 @@ return function(E, H)
         if H.char_val_extra(H.u(ctx), "focus") >= 25 then
             H.set_char_val_extra(H.u(ctx), "focus", (services.random.native_int(0, H.round_half_away(10)) + 5), "-=")
         end
-        do local _a, _sp = H.u(ctx), "vita_healing_trance"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
-        do local _t = math.max(1, H.rand_int(900 - (H.char_spell_level(H.u(ctx), "vita_healing_trance") * 12), 1800 - (H.char_spell_level(H.u(ctx), "vita_healing_trance") * 25))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_HEALING_TRANCE_EXPERIENCE", nil) end end
+        H.adjust_spell_exp(H.u(ctx), "vita_healing_trance", H._jm_psionic_power_experience_formula(ctx), "+=")
+        H.schedule_eoc(H.rand_int(900 - (H.char_spell_level(H.u(ctx), "vita_healing_trance") * 12), 1800 - (H.char_spell_level(H.u(ctx), "vita_healing_trance") * 25)), "eoc:EOC_VITAKIN_HEALING_TRANCE_EXPERIENCE")
         return true
     end
     return false
@@ -659,7 +659,7 @@ return function(E, H)
     if H.has_effect(H.u(ctx), "effect_vitakin_healing_trance") then
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 6)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(120 + (H.char_spell_level(H.u(ctx), "vita_healing_trance") * 12), 300 + (H.char_spell_level(H.u(ctx), "vita_healing_trance") * 48))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_HEALING_TRANCE_ONGOING_KAL_COSTS", nil) end end
+        H.schedule_eoc(H.rand_int(120 + (H.char_spell_level(H.u(ctx), "vita_healing_trance") * 12), 300 + (H.char_spell_level(H.u(ctx), "vita_healing_trance") * 48)), "eoc:EOC_VITAKIN_HEALING_TRANCE_ONGOING_KAL_COSTS")
         return true
     end
     return false
@@ -679,12 +679,12 @@ return function(E, H)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
         if H.char_spell_level(H.u(ctx), "vita_health_power") >= 1 then
-            do local _a, _sp = H.u(ctx), "vita_health_power"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "vita_health_power", H._jm_psionic_power_experience_formula(ctx), "+=")
         else
-            do local _a, _sp = H.u(ctx), "vita_health_power_knack"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "vita_health_power_knack", H._jm_psionic_power_experience_formula(ctx), "+=")
         end
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "vita_health_power") + H.char_spell_level(H.u(ctx), "vita_health_power_knack")) * 21) + 354) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "vita_health_power") + H.char_spell_level(H.u(ctx), "vita_health_power_knack")) * 298) + 1550) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_HEALTH_POWER_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "vita_health_power") + H.char_spell_level(H.u(ctx), "vita_health_power_knack")) * 21) + 354) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "vita_health_power") + H.char_spell_level(H.u(ctx), "vita_health_power_knack")) * 298) + 1550) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_VITAKIN_HEALTH_POWER_DRAIN")
         return true
     else
         return false
@@ -752,9 +752,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "vita_increased_hp", false))
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "vita_increased_hp"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "vita_increased_hp", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "vita_increased_hp") * 281.65) + 1084.5) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "vita_increased_hp") * 681.96) + 2908.42) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_INCREASED_HP_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "vita_increased_hp") * 281.65) + 1084.5) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "vita_increased_hp") * 681.96) + 2908.42) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_VITAKIN_INCREASED_HP_DRAIN")
         return true
     else
         return false
@@ -762,11 +762,11 @@ return function(E, H)
     end
 
     COND["EOC_VITAKIN_MATRIX_BOOST"] = function(ctx)
-        return (((H.char_has_trait(H.u(ctx), "VITAKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and ((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_VITAKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)())) == true
+        return (((H.char_has_trait(H.u(ctx), "VITAKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_VITAKINESIS"))) == true
     end
 
     EOC["EOC_VITAKIN_MATRIX_BOOST"] = function(ctx)
-    if ((H.char_has_trait(H.u(ctx), "VITAKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and ((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_VITAKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) then
+    if ((H.char_has_trait(H.u(ctx), "VITAKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_VITAKINESIS")) then
         H.set_spell_adj(H.u(ctx), "caster_level", "VITAKINETIC", "", "", 6, "=")
         H.set_spell_adj(H.u(ctx), "caster_level", "", "vita_health_power_knack", "", 6, "=")
         H.set_spell_adj(H.u(ctx), "caster_level", "", "vita_concentrated_healing_knack", "", 6, "=")
@@ -779,37 +779,37 @@ return function(E, H)
     end
 
     eoc_vitakin_mutagen_purge = function(ctx)
-    do local _a, _v = H.u(ctx), "mutagen"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_alpha"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_batrachian"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_beast"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_bird"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_cattle"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_cephalopod"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_chelator"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_chimera"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_crustacean"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_elfa"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_feline"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_fish"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_gastropod"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_human"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_insect"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_lizard"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_lupine"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_medical"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_mouse"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_plant"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_rabbit"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_raptor"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_rat"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_slime"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_spider"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_troglobite"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_ursine"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagenic_slurry"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutant_toxin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "mutagen_crustacean"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+    H.adjust_vitamin(H.u(ctx), "mutagen", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_alpha", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_batrachian", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_beast", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_bird", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_cattle", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_cephalopod", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_chelator", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_chimera", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_crustacean", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_elfa", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_feline", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_fish", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_gastropod", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_human", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_insect", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_lizard", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_lupine", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_medical", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_mouse", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_plant", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_rabbit", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_raptor", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_rat", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_slime", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_spider", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_troglobite", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_ursine", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagenic_slurry", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutant_toxin", 0, "=")
+    H.adjust_vitamin(H.u(ctx), "mutagen_crustacean", 0, "=")
     return true
     end
     EOC["EOC_VITAKIN_MUTAGEN_PURGE"] = eoc_vitakin_mutagen_purge
@@ -823,7 +823,7 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 7)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "vita_no_need_for_sleep"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "vita_no_need_for_sleep", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
         if H.char_val_extra(H.u(ctx), "sleep_deprivation") >= 250 then
             H.set_char_val_extra(H.u(ctx), "sleep_deprivation", 250, "-=")
@@ -834,7 +834,7 @@ return function(E, H)
         if H.char_val_extra(H.u(ctx), "sleep_deprivation") >= 50 then
             H.set_char_val_extra(H.u(ctx), "sleep_deprivation", 50, "-=")
         end
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "vita_no_need_for_sleep") * 210) + 1950) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "vita_no_need_for_sleep") * 590) + 4180) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_NO_NEED_FOR_SLEEP_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "vita_no_need_for_sleep") * 210) + 1950) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "vita_no_need_for_sleep") * 590) + 4180) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_VITAKIN_NO_NEED_FOR_SLEEP_DRAIN")
         return true
     else
         return false
@@ -864,9 +864,9 @@ return function(E, H)
 
     eoc_vitakin_remove_concentrated_healing = function(ctx)
     if H.has_effect(H.u(ctx), "effect_vita_concentrated_healing") then
-        do local _eg = H.safe_id('effect', "effect_vita_concentrated_healing"); local _bp = ("ALL" ~= nil) and H.safe_id('body_part', "ALL") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "effect_vita_concentrated_healing_bonus"); local _bp = ("ALL" ~= nil) and H.safe_id('body_part', "ALL") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "effect_vita_concentrated_healing_penalty"); local _bp = ("ALL" ~= nil) and H.safe_id('body_part', "ALL") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_vita_concentrated_healing", "ALL")
+        H.remove_effect(H.u(ctx), "effect_vita_concentrated_healing_bonus", "ALL")
+        H.remove_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", "ALL")
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
         return true
     end
@@ -881,7 +881,7 @@ return function(E, H)
     eoc_vitakin_remove_cure_disease = function(ctx)
     if H.has_effect(H.u(ctx), "effect_vita_cure_disease") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_vita_cure_disease"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_vita_cure_disease")
         return true
     end
     return false
@@ -895,7 +895,7 @@ return function(E, H)
     eoc_vitakin_remove_health_power = function(ctx)
     if H.has_effect(H.u(ctx), "effect_vita_health") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_vita_health"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_vita_health")
         return true
     end
     return false
@@ -909,7 +909,7 @@ return function(E, H)
     eoc_vitakin_remove_increased_hp = function(ctx)
     if H.has_effect(H.u(ctx), "effect_vita_increase_hp") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_vita_increase_hp"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_vita_increase_hp")
         return true
     end
     return false
@@ -923,7 +923,7 @@ return function(E, H)
     eoc_vitakin_remove_no_need_for_sleep = function(ctx)
     if H.has_effect(H.u(ctx), "effect_vitakin_no_need_for_sleep") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_vitakin_no_need_for_sleep"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_vitakin_no_need_for_sleep")
         return true
     end
     return false
@@ -936,7 +936,7 @@ return function(E, H)
 
     EOC["EOC_VITAKIN_REMOVE_RETURN_FROM_DEATH_2"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_vita_return_from_death") then
-        do local _eg = H.safe_id('effect', "effect_vita_return_from_death"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_vita_return_from_death")
         return true
     end
     return false
@@ -948,10 +948,10 @@ return function(E, H)
 
     eoc_vitakin_remove_slow_bleeding = function(ctx)
     if H.has_effect(H.u(ctx), "effect_vitakin_slow_bleeding") then
-        do local _eg = H.safe_id('effect', "effect_vitakin_slow_bleeding"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "effect_vitakin_slow_bleeding_01"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "effect_vitakin_slow_bleeding_02"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "effect_vitakin_slow_bleeding_03"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_vitakin_slow_bleeding")
+        H.remove_effect(H.u(ctx), "effect_vitakin_slow_bleeding_01")
+        H.remove_effect(H.u(ctx), "effect_vitakin_slow_bleeding_02")
+        H.remove_effect(H.u(ctx), "effect_vitakin_slow_bleeding_03")
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
         return true
     end
@@ -967,7 +967,7 @@ return function(E, H)
     if H.has_effect(H.u(ctx), "effect_vita_super_heal") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_vita_super_heal"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_vita_super_heal")
         return true
     end
     return false
@@ -984,9 +984,9 @@ return function(E, H)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
         H.set_var("actor", H.u(ctx), ctx, "vitakin_return_from_death_kcal", (((H.char_snap(H.u(ctx)) or {}).needs or {}).stored_kcal or 0))
-        do local _a, _sp = H.u(ctx), "vita_return_from_death"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "vita_return_from_death", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "vita_return_from_death") * 962) + 3978) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "vita_return_from_death") * 2819) + 12360) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_RETURN_FROM_DEATH_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "vita_return_from_death") * 962) + 3978) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "vita_return_from_death") * 2819) + 12360) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_VITAKIN_RETURN_FROM_DEATH_DRAIN")
         return true
     else
         return false
@@ -1002,8 +1002,8 @@ return function(E, H)
         if H.char_val_extra(H.u(ctx), "focus") >= 25 then
             H.set_char_val_extra(H.u(ctx), "focus", (services.random.native_int(0, H.round_half_away(10)) + 5), "-=")
         end
-        do local _a, _sp = H.u(ctx), "vita_sleeping_trance"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
-        do local _t = math.max(1, H.rand_int(1800 - (H.char_spell_level(H.u(ctx), "vita_sleeping_trance") * 25), 3600 - (H.char_spell_level(H.u(ctx), "vita_sleeping_trance") * 50))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_SLEEP_EXPERIENCE", nil) end end
+        H.adjust_spell_exp(H.u(ctx), "vita_sleeping_trance", H._jm_psionic_power_experience_formula(ctx), "+=")
+        H.schedule_eoc(H.rand_int(1800 - (H.char_spell_level(H.u(ctx), "vita_sleeping_trance") * 25), 3600 - (H.char_spell_level(H.u(ctx), "vita_sleeping_trance") * 50)), "eoc:EOC_VITAKIN_SLEEP_EXPERIENCE")
         return true
     end
     return false
@@ -1018,9 +1018,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 1)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "vita_slow_bleeding"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "vita_slow_bleeding", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "vita_slow_bleeding") * 18) + 290) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "vita_slow_bleeding") * 163) + 1174) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_SLOW_BLEEDING_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "vita_slow_bleeding") * 18) + 290) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "vita_slow_bleeding") * 163) + 1174) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_VITAKIN_SLOW_BLEEDING_DRAIN")
         return true
     else
         return false
@@ -1034,7 +1034,7 @@ return function(E, H)
     EOC["EOC_VITAKIN_STOP_BLEEDING_ITEM_01"] = eoc_vitakin_stop_bleeding_item_01
 
     EOC["EOC_VITAKIN_STOP_BLEEDING_ITEM_01_ACTIVATE"] = function(ctx)
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if H.npc(ctx) and H.u(ctx) and _p then services.items.activate(H.npc(ctx), H.u(ctx), "heal", { target = _p }) end end
+    H.activate_item_action(H.npc(ctx), H.u(ctx), "heal")
     return true
     end
 
@@ -1045,7 +1045,7 @@ return function(E, H)
     EOC["EOC_VITAKIN_STOP_BLEEDING_ITEM_02"] = eoc_vitakin_stop_bleeding_item_02
 
     EOC["EOC_VITAKIN_STOP_BLEEDING_ITEM_02_ACTIVATE"] = function(ctx)
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if H.npc(ctx) and H.u(ctx) and _p then services.items.activate(H.npc(ctx), H.u(ctx), "heal", { target = _p }) end end
+    H.activate_item_action(H.npc(ctx), H.u(ctx), "heal")
     return true
     end
 
@@ -1056,7 +1056,7 @@ return function(E, H)
     EOC["EOC_VITAKIN_STOP_BLEEDING_ITEM_03"] = eoc_vitakin_stop_bleeding_item_03
 
     EOC["EOC_VITAKIN_STOP_BLEEDING_ITEM_03_ACTIVATE"] = function(ctx)
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if H.npc(ctx) and H.u(ctx) and _p then services.items.activate(H.npc(ctx), H.u(ctx), "heal", { target = _p }) end end
+    H.activate_item_action(H.npc(ctx), H.u(ctx), "heal")
     return true
     end
 
@@ -1067,7 +1067,7 @@ return function(E, H)
     EOC["EOC_VITAKIN_STOP_INFECTION_ITEM_01"] = eoc_vitakin_stop_infection_item_01
 
     EOC["EOC_VITAKIN_STOP_INFECTION_ITEM_01_ACTIVATE"] = function(ctx)
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if H.npc(ctx) and H.u(ctx) and _p then services.items.activate(H.npc(ctx), H.u(ctx), "heal", { target = _p }) end end
+    H.activate_item_action(H.npc(ctx), H.u(ctx), "heal")
     return true
     end
 
@@ -1078,7 +1078,7 @@ return function(E, H)
     EOC["EOC_VITAKIN_STOP_INFECTION_ITEM_02"] = eoc_vitakin_stop_infection_item_02
 
     EOC["EOC_VITAKIN_STOP_INFECTION_ITEM_02_ACTIVATE"] = function(ctx)
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if H.npc(ctx) and H.u(ctx) and _p then services.items.activate(H.npc(ctx), H.u(ctx), "heal", { target = _p }) end end
+    H.activate_item_action(H.npc(ctx), H.u(ctx), "heal")
     return true
     end
 
@@ -1089,7 +1089,7 @@ return function(E, H)
     EOC["EOC_VITAKIN_STOP_INFECTION_ITEM_03"] = eoc_vitakin_stop_infection_item_03
 
     EOC["EOC_VITAKIN_STOP_INFECTION_ITEM_03_ACTIVATE"] = function(ctx)
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if H.npc(ctx) and H.u(ctx) and _p then services.items.activate(H.npc(ctx), H.u(ctx), "heal", { target = _p }) end end
+    H.activate_item_action(H.npc(ctx), H.u(ctx), "heal")
     return true
     end
 
@@ -1102,9 +1102,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 9)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "vita_super_heal"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "vita_super_heal", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "vita_super_heal") * 29) + 146) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "vita_super_heal") * 110) + 372) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_SUPER_HEAL_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "vita_super_heal") * 29) + 146) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "vita_super_heal") * 110) + 372) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_VITAKIN_SUPER_HEAL_DRAIN")
         return true
     else
         return false
@@ -1113,22 +1113,22 @@ return function(E, H)
 
     eoc_vitakin_super_heal_effects = function(ctx)
     if H.char_vitamin(H.u(ctx), "redcells") < 0 then
-        do local _a, _v = H.u(ctx), "redcells"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 150; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "redcells", 150, "+=")
     end
     if H.char_vitamin(H.u(ctx), "redcells") < (-1000) then
-        do local _a, _v = H.u(ctx), "redcells"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 500; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "redcells", 500, "+=")
     end
     if H.char_vitamin(H.u(ctx), "redcells") < (-10000) then
-        do local _a, _v = H.u(ctx), "redcells"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 2500; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "redcells", 2500, "+=")
     end
     if H.char_vitamin(H.u(ctx), "blood") < 0 then
-        do local _a, _v = H.u(ctx), "blood"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 150; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "blood", 150, "+=")
     end
     if H.char_vitamin(H.u(ctx), "blood") < (-1000) then
-        do local _a, _v = H.u(ctx), "blood"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 500; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "blood", 500, "+=")
     end
     if H.char_vitamin(H.u(ctx), "blood") < (-10000) then
-        do local _a, _v = H.u(ctx), "blood"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 2500; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "blood", 2500, "+=")
     end
     if (H.char_hp(H.u(ctx), "arm_l", false) < H.char_hp(H.u(ctx), "arm_l", true)) or (H.char_hp(H.u(ctx), "arm_r", false) < H.char_hp(H.u(ctx), "arm_r", true)) or (H.char_hp(H.u(ctx), "leg_l", false) < H.char_hp(H.u(ctx), "leg_l", true)) or (H.char_hp(H.u(ctx), "leg_r", false) < H.char_hp(H.u(ctx), "leg_r", true)) or (H.char_hp(H.u(ctx), "torso", false) < H.char_hp(H.u(ctx), "torso", true)) or (H.char_hp(H.u(ctx), "head", false) < H.char_hp(H.u(ctx), "head", true)) then
         do
@@ -1164,10 +1164,10 @@ return function(E, H)
     EOC["EOC_VITAKIN_SUPER_HEAL_EFFECTS"] = eoc_vitakin_super_heal_effects
 
     eoc_vita_super_heal_drain = function(ctx)
-    do local _a = H.u(ctx); if _a then if "-=" == '=' then services.needs.set_calories(_a, math.floor(services.random.native_float(150, 650) + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = services.random.native_float(150, 650); local _d = ("-=" == '+=') and _nxt or (("-=" == '-=') and -_nxt or (("-=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
-    do local _a, _v = H.u(ctx), "iron"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float(50, 200); local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "calcium"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float(100, 200); local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-    do local _a, _v = H.u(ctx), "vitC"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float(20, 60); local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+    H.adjust_calories(H.u(ctx), services.random.native_float(150, 650), "-=", ((H.global_var_num("true")) ~= 0))
+    H.adjust_vitamin(H.u(ctx), "iron", services.random.native_float(50, 200), "-=")
+    H.adjust_vitamin(H.u(ctx), "calcium", services.random.native_float(100, 200), "-=")
+    H.adjust_vitamin(H.u(ctx), "vitC", services.random.native_float(20, 60), "-=")
     H.set_char_val_extra(H.u(ctx), "sleepiness", services.random.native_float(2, 10), "+=")
     return true
     end
@@ -1208,18 +1208,18 @@ return function(E, H)
     EOC["EOC_VITAKIN_BANISH_ILLNESS_SELECTOR"] = function(ctx)
     do
         local _choices, _targets = {}, {}
-        do local _en = (E.cond["EOC_VITAKIN_BANISH_ILLNESS_MINOR"] == nil or E.cond["EOC_VITAKIN_BANISH_ILLNESS_MINOR"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Purge Minor Ailments")), description = ctx:expand_text(services.translate("Attempt to cure your minor illnesses.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_VITAKIN_BANISH_ILLNESS_MINOR" end end
-        do local _en = (E.cond["EOC_VITAKIN_BANISH_ILLNESS_ASTHMA"] == nil or E.cond["EOC_VITAKIN_BANISH_ILLNESS_ASTHMA"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Purge Asthma")), description = ctx:expand_text(services.translate("Attempt to cure your asthma.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_VITAKIN_BANISH_ILLNESS_ASTHMA" end end
-        do local _en = (E.cond["EOC_VITAKIN_BANISH_ILLNESS_CHEMIMBALANCE"] == nil or E.cond["EOC_VITAKIN_BANISH_ILLNESS_CHEMIMBALANCE"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(3), label = ctx:expand_text(services.translate("Purge Chemical Imbalance")), description = ctx:expand_text(services.translate("Attempt to cure your chemical imbalance.")), enabled = _en, hotkey = "3" }); _targets[tostring(3)] = "EOC_VITAKIN_BANISH_ILLNESS_CHEMIMBALANCE" end end
-        do local _en = (E.cond["EOC_VITAKIN_BANISH_ILLNESS_SCHIZOPHRENIC"] == nil or E.cond["EOC_VITAKIN_BANISH_ILLNESS_SCHIZOPHRENIC"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(4), label = ctx:expand_text(services.translate("Purge Kaluptic Psychosis")), description = ctx:expand_text(services.translate("Attempt to cure your kaluptic psychosis.")), enabled = _en, hotkey = "4" }); _targets[tostring(4)] = "EOC_VITAKIN_BANISH_ILLNESS_SCHIZOPHRENIC" end end
-        do local _en = (E.cond["EOC_VITAKIN_BANISH_ILLNESS_JITTERY"] == nil or E.cond["EOC_VITAKIN_BANISH_ILLNESS_JITTERY"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(5), label = ctx:expand_text(services.translate("Purge Jitters")), description = ctx:expand_text(services.translate("Attempt to cure your jitters.")), enabled = _en, hotkey = "5" }); _targets[tostring(5)] = "EOC_VITAKIN_BANISH_ILLNESS_JITTERY" end end
-        do local _en = (E.cond["EOC_VITAKIN_BANISH_ILLNESS_MOODSWINGS"] == nil or E.cond["EOC_VITAKIN_BANISH_ILLNESS_MOODSWINGS"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(6), label = ctx:expand_text(services.translate("Purge Mood Swings")), description = ctx:expand_text(services.translate("Attempt to cure your mood swings.")), enabled = _en, hotkey = "6" }); _targets[tostring(6)] = "EOC_VITAKIN_BANISH_ILLNESS_MOODSWINGS" end end
-        do local _en = (E.cond["EOC_VITAKIN_BANISH_ILLNESS_WEAKENING"] == nil or E.cond["EOC_VITAKIN_BANISH_ILLNESS_WEAKENING"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(7), label = ctx:expand_text(services.translate("Purge Wasting Sickness")), description = ctx:expand_text(services.translate("Attempt to cure your weakening sickness.")), enabled = _en, hotkey = "7" }); _targets[tostring(7)] = "EOC_VITAKIN_BANISH_ILLNESS_WEAKENING" end end
-        do local _en = (E.cond["EOC_VITAKIN_BANISH_ILLNESS_NARCOLEPTIC"] == nil or E.cond["EOC_VITAKIN_BANISH_ILLNESS_NARCOLEPTIC"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(8), label = ctx:expand_text(services.translate("Purge Narcolepsy")), description = ctx:expand_text(services.translate("Attempt to cure your narcolepsy.  This meditation is extremely intensive, and is correspondingly more draining.")), enabled = _en, hotkey = "8" }); _targets[tostring(8)] = "EOC_VITAKIN_BANISH_ILLNESS_NARCOLEPTIC" end end
-        do local _en = (E.cond["EOC_VITAKIN_BANISH_ILLNESS_SEASONAL_ALLERGIES"] == nil or E.cond["EOC_VITAKIN_BANISH_ILLNESS_SEASONAL_ALLERGIES"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(9), label = ctx:expand_text(services.translate("Purge Seasonal Allergies")), description = ctx:expand_text(services.translate("Attempt to cure your seasonal allergies.")), enabled = _en, hotkey = "9" }); _targets[tostring(9)] = "EOC_VITAKIN_BANISH_ILLNESS_SEASONAL_ALLERGIES" end end
-        do local _en = (E.cond["EOC_VITAKIN_BANISH_ILLNESS_SEASONAL_AFFECTIVE"] == nil or E.cond["EOC_VITAKIN_BANISH_ILLNESS_SEASONAL_AFFECTIVE"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(10), label = ctx:expand_text(services.translate("Purge Seasonal Affective Disorder")), description = ctx:expand_text(services.translate("Attempt to cure your seasonal affective disorder.")), enabled = _en, hotkey = "0" }); _targets[tostring(10)] = "EOC_VITAKIN_BANISH_ILLNESS_SEASONAL_AFFECTIVE" end end
-        do local _en = (E.cond["EOC_VITAKIN_BANISH_ILLNESS_XE_VAMPIRISM"] == nil or E.cond["EOC_VITAKIN_BANISH_ILLNESS_XE_VAMPIRISM"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(11), label = ctx:expand_text(services.translate("Purge Strange Blood Disorder")), description = ctx:expand_text(services.translate("Attempt to cure your strange blood disorder.")), enabled = _en, hotkey = "A" }); _targets[tostring(11)] = "EOC_VITAKIN_BANISH_ILLNESS_XE_VAMPIRISM" end end
-        do local _en = (E.cond["EOC_NONE"] == nil or E.cond["EOC_NONE"](ctx) == true); if _en or (not true) then table.insert(_choices, { id = tostring(12), label = ctx:expand_text(services.translate("Nevermind")), description = ctx:expand_text(services.translate("Do nothing for now.")), enabled = _en, hotkey = "B" }); _targets[tostring(12)] = "EOC_NONE" end end
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_VITAKIN_BANISH_ILLNESS_MINOR", label = ctx:expand_text(services.translate("Purge Minor Ailments")), description = ctx:expand_text(services.translate("Attempt to cure your minor illnesses.")), hotkey = "1" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_VITAKIN_BANISH_ILLNESS_ASTHMA", label = ctx:expand_text(services.translate("Purge Asthma")), description = ctx:expand_text(services.translate("Attempt to cure your asthma.")), hotkey = "2" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 3, eoc = "EOC_VITAKIN_BANISH_ILLNESS_CHEMIMBALANCE", label = ctx:expand_text(services.translate("Purge Chemical Imbalance")), description = ctx:expand_text(services.translate("Attempt to cure your chemical imbalance.")), hotkey = "3" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 4, eoc = "EOC_VITAKIN_BANISH_ILLNESS_SCHIZOPHRENIC", label = ctx:expand_text(services.translate("Purge Kaluptic Psychosis")), description = ctx:expand_text(services.translate("Attempt to cure your kaluptic psychosis.")), hotkey = "4" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 5, eoc = "EOC_VITAKIN_BANISH_ILLNESS_JITTERY", label = ctx:expand_text(services.translate("Purge Jitters")), description = ctx:expand_text(services.translate("Attempt to cure your jitters.")), hotkey = "5" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 6, eoc = "EOC_VITAKIN_BANISH_ILLNESS_MOODSWINGS", label = ctx:expand_text(services.translate("Purge Mood Swings")), description = ctx:expand_text(services.translate("Attempt to cure your mood swings.")), hotkey = "6" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 7, eoc = "EOC_VITAKIN_BANISH_ILLNESS_WEAKENING", label = ctx:expand_text(services.translate("Purge Wasting Sickness")), description = ctx:expand_text(services.translate("Attempt to cure your weakening sickness.")), hotkey = "7" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 8, eoc = "EOC_VITAKIN_BANISH_ILLNESS_NARCOLEPTIC", label = ctx:expand_text(services.translate("Purge Narcolepsy")), description = ctx:expand_text(services.translate("Attempt to cure your narcolepsy.  This meditation is extremely intensive, and is correspondingly more draining.")), hotkey = "8" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 9, eoc = "EOC_VITAKIN_BANISH_ILLNESS_SEASONAL_ALLERGIES", label = ctx:expand_text(services.translate("Purge Seasonal Allergies")), description = ctx:expand_text(services.translate("Attempt to cure your seasonal allergies.")), hotkey = "9" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 10, eoc = "EOC_VITAKIN_BANISH_ILLNESS_SEASONAL_AFFECTIVE", label = ctx:expand_text(services.translate("Purge Seasonal Affective Disorder")), description = ctx:expand_text(services.translate("Attempt to cure your seasonal affective disorder.")), hotkey = "0" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 11, eoc = "EOC_VITAKIN_BANISH_ILLNESS_XE_VAMPIRISM", label = ctx:expand_text(services.translate("Purge Strange Blood Disorder")), description = ctx:expand_text(services.translate("Attempt to cure your strange blood disorder.")), hotkey = "A" })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 12, eoc = "EOC_NONE", label = ctx:expand_text(services.translate("Nevermind")), description = ctx:expand_text(services.translate("Do nothing for now.")), hotkey = "B" })
         if #_choices > 0 then
             local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Select an option")), allow_cancel = true })
             if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -1233,12 +1233,12 @@ return function(E, H)
     eoc_vitakin_concentrated_healing_selector = function(ctx)
     do
         local _choices, _targets = {}, {}
-        do local _en = (E.cond["EOC_VITAKIN_CONCENTRATED_HEALING_LEFT_ARM"] == nil or E.cond["EOC_VITAKIN_CONCENTRATED_HEALING_LEFT_ARM"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Left Arm")), description = ctx:expand_text(services.translate("Concentrate healing wounds on the left arm.")), enabled = _en, hotkey = "1" }); _targets[tostring(1)] = "EOC_VITAKIN_CONCENTRATED_HEALING_LEFT_ARM" end end
-        do local _en = (E.cond["EOC_VITAKIN_CONCENTRATED_HEALING_RIGHT_ARM"] == nil or E.cond["EOC_VITAKIN_CONCENTRATED_HEALING_RIGHT_ARM"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Right Arm")), description = ctx:expand_text(services.translate("Concentrate healing wounds on the right arm.")), enabled = _en, hotkey = "2" }); _targets[tostring(2)] = "EOC_VITAKIN_CONCENTRATED_HEALING_RIGHT_ARM" end end
-        do local _en = (E.cond["EOC_VITAKIN_CONCENTRATED_HEALING_HEAD"] == nil or E.cond["EOC_VITAKIN_CONCENTRATED_HEALING_HEAD"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(3), label = ctx:expand_text(services.translate("Head")), description = ctx:expand_text(services.translate("Concentrate healing wounds on the head.")), enabled = _en, hotkey = "3" }); _targets[tostring(3)] = "EOC_VITAKIN_CONCENTRATED_HEALING_HEAD" end end
-        do local _en = (E.cond["EOC_VITAKIN_CONCENTRATED_HEALING_LEFT_LEG"] == nil or E.cond["EOC_VITAKIN_CONCENTRATED_HEALING_LEFT_LEG"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(4), label = ctx:expand_text(services.translate("Left Leg")), description = ctx:expand_text(services.translate("Concentrate healing wounds on the left leg.")), enabled = _en, hotkey = "4" }); _targets[tostring(4)] = "EOC_VITAKIN_CONCENTRATED_HEALING_LEFT_LEG" end end
-        do local _en = (E.cond["EOC_VITAKIN_CONCENTRATED_HEALING_RIGHT_LEG"] == nil or E.cond["EOC_VITAKIN_CONCENTRATED_HEALING_RIGHT_LEG"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(5), label = ctx:expand_text(services.translate("Right Leg")), description = ctx:expand_text(services.translate("Concentrate healing wounds on the right leg.")), enabled = _en, hotkey = "5" }); _targets[tostring(5)] = "EOC_VITAKIN_CONCENTRATED_HEALING_RIGHT_LEG" end end
-        do local _en = (E.cond["EOC_VITAKIN_CONCENTRATED_HEALING_TORSO"] == nil or E.cond["EOC_VITAKIN_CONCENTRATED_HEALING_TORSO"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(6), label = ctx:expand_text(services.translate("Torso")), description = ctx:expand_text(services.translate("Concentrate healing wounds on the torso.")), enabled = _en, hotkey = "6" }); _targets[tostring(6)] = "EOC_VITAKIN_CONCENTRATED_HEALING_TORSO" end end
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_VITAKIN_CONCENTRATED_HEALING_LEFT_ARM", label = ctx:expand_text(services.translate("Left Arm")), description = ctx:expand_text(services.translate("Concentrate healing wounds on the left arm.")), hotkey = "1", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_VITAKIN_CONCENTRATED_HEALING_RIGHT_ARM", label = ctx:expand_text(services.translate("Right Arm")), description = ctx:expand_text(services.translate("Concentrate healing wounds on the right arm.")), hotkey = "2", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 3, eoc = "EOC_VITAKIN_CONCENTRATED_HEALING_HEAD", label = ctx:expand_text(services.translate("Head")), description = ctx:expand_text(services.translate("Concentrate healing wounds on the head.")), hotkey = "3", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 4, eoc = "EOC_VITAKIN_CONCENTRATED_HEALING_LEFT_LEG", label = ctx:expand_text(services.translate("Left Leg")), description = ctx:expand_text(services.translate("Concentrate healing wounds on the left leg.")), hotkey = "4", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 5, eoc = "EOC_VITAKIN_CONCENTRATED_HEALING_RIGHT_LEG", label = ctx:expand_text(services.translate("Right Leg")), description = ctx:expand_text(services.translate("Concentrate healing wounds on the right leg.")), hotkey = "5", show_disabled = true })
+        H.add_eoc_choice(ctx, _choices, _targets, { index = 6, eoc = "EOC_VITAKIN_CONCENTRATED_HEALING_TORSO", label = ctx:expand_text(services.translate("Torso")), description = ctx:expand_text(services.translate("Concentrate healing wounds on the torso.")), hotkey = "6", show_disabled = true })
         if #_choices > 0 then
             local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Choose body part.")), allow_cancel = false })
             if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -1259,7 +1259,7 @@ return function(E, H)
         eoc_vitakin_cure_disease_vs_common_cold(H.sub_ctx(ctx))
         eoc_vitakin_cure_disease_vs_flu(H.sub_ctx(ctx))
         eoc_vitakin_cure_disease_vs_hay_fever(H.sub_ctx(ctx))
-        do local _t = math.max(1, H.rand_int(math.max((600 - ((H.char_spell_level(H.u(ctx), "vita_cure_disease") + H.char_spell_level(H.u(ctx), "vita_cure_disease_knack")) * 5)), 1), math.max((3600 - ((H.char_spell_level(H.u(ctx), "vita_cure_disease") + H.char_spell_level(H.u(ctx), "vita_cure_disease_knack")) * 30)), 1))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_CURE_DISEASE_CHECKS", nil) end end
+        H.schedule_eoc(H.rand_int(math.max((600 - ((H.char_spell_level(H.u(ctx), "vita_cure_disease") + H.char_spell_level(H.u(ctx), "vita_cure_disease_knack")) * 5)), 1), math.max((3600 - ((H.char_spell_level(H.u(ctx), "vita_cure_disease") + H.char_spell_level(H.u(ctx), "vita_cure_disease_knack")) * 30)), 1)), "eoc:EOC_VITAKIN_CURE_DISEASE_CHECKS")
         return true
     end
     return false
@@ -1296,8 +1296,8 @@ return function(E, H)
 
     eoc_vitakin_dextoxification_toxicflesh = function(ctx)
     if not (H.char_has_trait(H.u(ctx), "TOXICFLESH") == 1) then
-        do local _g = H.safe_id('mutation', "TOXICFLESH"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "vita_remove_poison") + H.char_spell_level(H.u(ctx), "vita_remove_poison_knack")) * 4) + 156) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "vita_remove_poison") + H.char_spell_level(H.u(ctx), "vita_remove_poison_knack")) * 32) + 418) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_DEXTOXIFICATION_TOXICFLESH_REMOVE", nil) end end
+        H.grant_mutation(H.u(ctx), "TOXICFLESH")
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "vita_remove_poison") + H.char_spell_level(H.u(ctx), "vita_remove_poison_knack")) * 4) + 156) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "vita_remove_poison") + H.char_spell_level(H.u(ctx), "vita_remove_poison_knack")) * 32) + 418) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_VITAKIN_DEXTOXIFICATION_TOXICFLESH_REMOVE")
         return true
     end
     return false
@@ -1305,11 +1305,11 @@ return function(E, H)
     EOC["EOC_VITAKIN_DEXTOXIFICATION_TOXICFLESH"] = eoc_vitakin_dextoxification_toxicflesh
 
     EOC["EOC_VITAKIN_HEALING_TRANCE"] = function(ctx)
-    do local _g = H.safe_id('activity', "ACT_VITAKIN_HEALING_TRANCE_MEDITATE"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 144000))) end end
+    H.assign_activity(H.u(ctx), "ACT_VITAKIN_HEALING_TRANCE_MEDITATE", 144000)
     H.eoc_add_effect(H.u(ctx), "effect_vitakin_healing_trance", 144000, nil, nil, nil)
-    do local _t = math.max(1, H.rand_int(180 + (H.char_spell_level(H.u(ctx), "vita_healing_trance") * 12), 900 + (H.char_spell_level(H.u(ctx), "vita_healing_trance") * 48))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_HEALING_TRANCE_ONGOING_KAL_COSTS", nil) end end
-    do local _t = math.max(1, H.rand_int(120 + (H.char_spell_level(H.u(ctx), "vita_healing_trance") * 2), 300 + (H.char_spell_level(H.u(ctx), "vita_healing_trance") * 5))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_HEALING_TRANCE_ONGOING_NETHER_ATTUNEMENT", nil) end end
-    do local _t = math.max(1, H.rand_int(900 - (H.char_spell_level(H.u(ctx), "vita_healing_trance") * 12), 1800 - (H.char_spell_level(H.u(ctx), "vita_healing_trance") * 25))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_HEALING_TRANCE_EXPERIENCE", nil) end end
+    H.schedule_eoc(H.rand_int(180 + (H.char_spell_level(H.u(ctx), "vita_healing_trance") * 12), 900 + (H.char_spell_level(H.u(ctx), "vita_healing_trance") * 48)), "eoc:EOC_VITAKIN_HEALING_TRANCE_ONGOING_KAL_COSTS")
+    H.schedule_eoc(H.rand_int(120 + (H.char_spell_level(H.u(ctx), "vita_healing_trance") * 2), 300 + (H.char_spell_level(H.u(ctx), "vita_healing_trance") * 5)), "eoc:EOC_VITAKIN_HEALING_TRANCE_ONGOING_NETHER_ATTUNEMENT")
+    H.schedule_eoc(H.rand_int(900 - (H.char_spell_level(H.u(ctx), "vita_healing_trance") * 12), 1800 - (H.char_spell_level(H.u(ctx), "vita_healing_trance") * 25)), "eoc:EOC_VITAKIN_HEALING_TRANCE_EXPERIENCE")
     return true
     end
 
@@ -1330,13 +1330,13 @@ return function(E, H)
 
     EOC["EOC_MoM_AEA_BLOOD_PURGE"] = function(ctx)
     if H.char_vitamin(H.u(ctx), "iron") > 0 then
-        do local _a, _v = H.u(ctx), "iron"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "iron", 0, "=")
     end
     if H.char_vitamin(H.u(ctx), "vitC") > 0 then
-        do local _a, _v = H.u(ctx), "vitC"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "vitC", 0, "=")
     end
     if H.char_vitamin(H.u(ctx), "calcium") > 0 then
-        do local _a, _v = H.u(ctx), "calcium"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "calcium", 0, "=")
     end
     eoc_vitakin_mutagen_purge(H.sub_ctx(ctx))
     eoc_vitakin_drug_purge(H.sub_ctx(ctx))
@@ -1376,7 +1376,7 @@ return function(E, H)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         eoc_vitakin_remove_concentrated_healing(H.sub_ctx(ctx))
         H.eoc_add_effect(H.u(ctx), "effect_vita_health", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "vita_health_power") + H.char_spell_level(H.u(ctx), "vita_health_power_knack")) * 21) + 354) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "vita_health_power") + H.char_spell_level(H.u(ctx), "vita_health_power_knack")) * 298) + 1550) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_HEALTH_POWER_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "vita_health_power") + H.char_spell_level(H.u(ctx), "vita_health_power_knack")) * 21) + 354) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "vita_health_power") + H.char_spell_level(H.u(ctx), "vita_health_power_knack")) * 298) + 1550) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_VITAKIN_HEALTH_POWER_DRAIN")
         return true
     else
         eoc_vitakin_remove_health_power(H.sub_ctx(ctx))
@@ -1393,7 +1393,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("You feel more resilient.")), "good")
         H.eoc_add_effect(H.u(ctx), "effect_vita_increase_hp", -1, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "vita_increased_hp") * 281.65) + 1084.5) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "vita_increased_hp") * 681.96) + 2908.42) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_INCREASED_HP_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "vita_increased_hp") * 281.65) + 1084.5) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "vita_increased_hp") * 681.96) + 2908.42) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_VITAKIN_INCREASED_HP_DRAIN")
         return true
     else
         eoc_vitakin_remove_increased_hp(H.sub_ctx(ctx))
@@ -1411,7 +1411,7 @@ return function(E, H)
         H.eoc_add_effect(H.u(ctx), "effect_vitakin_no_need_for_sleep", -1, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.run_eoc("EOC_TELEPATH_REMOVE_TELEPATHIC_CONCENTRATION", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "vita_no_need_for_sleep") * 210) + 1950) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "vita_no_need_for_sleep") * 590) + 4180) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_NO_NEED_FOR_SLEEP_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "vita_no_need_for_sleep") * 210) + 1950) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "vita_no_need_for_sleep") * 590) + 4180) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_VITAKIN_NO_NEED_FOR_SLEEP_DRAIN")
         return true
     else
         eoc_vitakin_remove_no_need_for_sleep(H.sub_ctx(ctx))
@@ -1426,7 +1426,7 @@ return function(E, H)
     eoc_vitakin_remove_return_from_death = function(ctx)
     if H.has_effect(H.u(ctx), "effect_vita_return_from_death") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(2, 2)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_REMOVE_RETURN_FROM_DEATH_2", nil) end end
+        H.schedule_eoc(H.rand_int(2, 2), "eoc:EOC_VITAKIN_REMOVE_RETURN_FROM_DEATH_2")
         return true
     end
     return false
@@ -1439,9 +1439,9 @@ return function(E, H)
 
     EOC["EOC_VITAKIN_SLEEP"] = function(ctx)
     if ((((H.char_snap(H.u(ctx)) or {}).needs or {}).sleepiness or 0) + H.char_val_extra(H.u(ctx), "sleep_deprivation")) >= 0 then
-        do local _g = H.safe_id('activity', "ACT_VITAKIN_WAKEFUL_REST_MEDITATE"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 30600))) end end
+        H.assign_activity(H.u(ctx), "ACT_VITAKIN_WAKEFUL_REST_MEDITATE", 30600)
         H.eoc_add_effect(H.u(ctx), "effect_vitakin_wakeful_resting", 30600, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(1800 - (H.char_spell_level(H.u(ctx), "vita_sleeping_trance") * 25), 3600 - (H.char_spell_level(H.u(ctx), "vita_sleeping_trance") * 50))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_SLEEP_EXPERIENCE", nil) end end
+        H.schedule_eoc(H.rand_int(1800 - (H.char_spell_level(H.u(ctx), "vita_sleeping_trance") * 25), 3600 - (H.char_spell_level(H.u(ctx), "vita_sleeping_trance") * 50)), "eoc:EOC_VITAKIN_SLEEP_EXPERIENCE")
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("You're feeling refreshed and have no need to meditate.")), "mixed")
@@ -1458,7 +1458,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("You feel a warmth throughout your entire body.")), "good")
         H.eoc_add_effect(H.u(ctx), "effect_vitakin_slow_bleeding", -1, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "vita_slow_bleeding") * 18) + 290) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "vita_slow_bleeding") * 163) + 1174) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_SLOW_BLEEDING_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "vita_slow_bleeding") * 18) + 290) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "vita_slow_bleeding") * 163) + 1174) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_VITAKIN_SLOW_BLEEDING_DRAIN")
         return true
     else
         eoc_vitakin_remove_slow_bleeding(H.sub_ctx(ctx))
@@ -1510,8 +1510,8 @@ return function(E, H)
         eoc_vita_super_heal_drain(H.sub_ctx(ctx))
         eoc_vita_super_heal_drain(H.sub_ctx(ctx))
         eoc_vita_super_heal_drain(H.sub_ctx(ctx))
-        do local _a, _v = H.u(ctx), "vitamin_psionic_drain"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = (services.random.native_int(0, H.round_half_away(10)) + 2); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _t = math.max(1, H.rand_int(1, 3 - math.min(((H.char_spell_level(H.u(ctx), "vita_return_from_death") / 25) * H._jm_psionic_power_modifiers(ctx)), 2))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_RETURN_FROM_DEATH_RUN_HEALING", nil) end end
+        H.adjust_vitamin(H.u(ctx), "vitamin_psionic_drain", (services.random.native_int(0, H.round_half_away(10)) + 2), "+=")
+        H.schedule_eoc(H.rand_int(1, 3 - math.min(((H.char_spell_level(H.u(ctx), "vita_return_from_death") / 25) * H._jm_psionic_power_modifiers(ctx)), 2)), "eoc:EOC_VITAKIN_RETURN_FROM_DEATH_RUN_HEALING")
         return true
     end
     return false
@@ -1525,7 +1525,7 @@ return function(E, H)
     if H.has_effect(H.u(ctx), "effect_vita_super_heal") then
         eoc_vitakin_super_heal_effects(H.sub_ctx(ctx))
         eoc_vita_super_heal_drain(H.sub_ctx(ctx))
-        do local _t = math.max(1, H.rand_int(20 - math.min(((H.char_spell_level(H.u(ctx), "vita_super_heal") * 0.5) * H._jm_psionic_power_modifiers(ctx)), 17), 35 - math.min(((H.char_spell_level(H.u(ctx), "vita_super_heal") * 0.5) * H._jm_psionic_power_modifiers(ctx)), 28))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_SUPER_HEAL_RUN_HEALING", nil) end end
+        H.schedule_eoc(H.rand_int(20 - math.min(((H.char_spell_level(H.u(ctx), "vita_super_heal") * 0.5) * H._jm_psionic_power_modifiers(ctx)), 17), 35 - math.min(((H.char_spell_level(H.u(ctx), "vita_super_heal") * 0.5) * H._jm_psionic_power_modifiers(ctx)), 28)), "eoc:EOC_VITAKIN_SUPER_HEAL_RUN_HEALING")
         return true
     end
     return false
@@ -1540,8 +1540,8 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("No disease is going to keep you down.")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_vita_cure_disease", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "vita_cure_disease") + H.char_spell_level(H.u(ctx), "vita_cure_disease_knack")) * 48) + 1148) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "vita_cure_disease") + H.char_spell_level(H.u(ctx), "vita_cure_disease_knack")) * 311) + 2834) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_CURE_DISEASE_DRAIN", nil) end end
-        do local _t = math.max(1, H.rand_int(math.max((600 - ((H.char_spell_level(H.u(ctx), "vita_cure_disease") + H.char_spell_level(H.u(ctx), "vita_cure_disease_knack")) * 5)), 1), math.max((3600 - ((H.char_spell_level(H.u(ctx), "vita_cure_disease") + H.char_spell_level(H.u(ctx), "vita_cure_disease_knack")) * 30)), 1))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_CURE_DISEASE_CHECKS", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "vita_cure_disease") + H.char_spell_level(H.u(ctx), "vita_cure_disease_knack")) * 48) + 1148) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "vita_cure_disease") + H.char_spell_level(H.u(ctx), "vita_cure_disease_knack")) * 311) + 2834) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_VITAKIN_CURE_DISEASE_DRAIN")
+        H.schedule_eoc(H.rand_int(math.max((600 - ((H.char_spell_level(H.u(ctx), "vita_cure_disease") + H.char_spell_level(H.u(ctx), "vita_cure_disease_knack")) * 5)), 1), math.max((3600 - ((H.char_spell_level(H.u(ctx), "vita_cure_disease") + H.char_spell_level(H.u(ctx), "vita_cure_disease_knack")) * 30)), 1)), "eoc:EOC_VITAKIN_CURE_DISEASE_CHECKS")
         return true
     else
         eoc_vitakin_remove_cure_disease(H.sub_ctx(ctx))
@@ -1553,13 +1553,13 @@ return function(E, H)
     services.messages.add(ctx:expand_text(services.translate("You begin to sweat.")), "mixed")
     if H.u(ctx) then services.characters.add_wet(H.u(ctx), 8) end
     eoc_vitakin_dextoxification_toxicflesh(H.sub_ctx(ctx))
-    do local _eg = H.safe_id('effect', "poison"); local _bp = ("ALL" ~= nil) and H.safe_id('body_part', "ALL") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "badpoison"); local _bp = ("ALL" ~= nil) and H.safe_id('body_part', "ALL") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "venom_dmg"); local _bp = ("ALL" ~= nil) and H.safe_id('body_part', "ALL") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "venom_weaken"); local _bp = ("ALL" ~= nil) and H.safe_id('body_part', "ALL") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "venom_blind"); local _bp = ("ALL" ~= nil) and H.safe_id('body_part', "ALL") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "venom_pain"); local _bp = ("ALL" ~= nil) and H.safe_id('body_part', "ALL") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _eg = H.safe_id('effect', "paralyzepoison"); local _bp = ("ALL" ~= nil) and H.safe_id('body_part', "ALL") or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+    H.remove_effect(H.u(ctx), "poison", "ALL")
+    H.remove_effect(H.u(ctx), "badpoison", "ALL")
+    H.remove_effect(H.u(ctx), "venom_dmg", "ALL")
+    H.remove_effect(H.u(ctx), "venom_weaken", "ALL")
+    H.remove_effect(H.u(ctx), "venom_blind", "ALL")
+    H.remove_effect(H.u(ctx), "venom_pain", "ALL")
+    H.remove_effect(H.u(ctx), "paralyzepoison", "ALL")
     return true
     end
 
@@ -1590,7 +1590,7 @@ return function(E, H)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.set_var("actor", H.u(ctx), ctx, "vitakin_return_from_death_kcal", (((H.char_snap(H.u(ctx)) or {}).needs or {}).stored_kcal or 0))
         H.eoc_add_effect(H.u(ctx), "effect_vita_return_from_death", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "vita_return_from_death") * 962) + 3978) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "vita_return_from_death") * 2819) + 12360) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_RETURN_FROM_DEATH_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "vita_return_from_death") * 962) + 3978) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "vita_return_from_death") * 2819) + 12360) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_VITAKIN_RETURN_FROM_DEATH_DRAIN")
         return true
     else
         eoc_vitakin_remove_return_from_death(H.sub_ctx(ctx))
@@ -1604,7 +1604,7 @@ return function(E, H)
 
     eoc_vitakinesis_return_from_death_start = function(ctx)
     if H.has_effect(H.u(ctx), "effect_vita_return_from_death") then
-        do local _a = H.u(ctx); if _a then if "=" == '=' then services.needs.set_calories(_a, math.floor((H.var_num(H.u(ctx), "vitakin_return_from_death_kcal") * 0.8) + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = (H.var_num(H.u(ctx), "vitakin_return_from_death_kcal") * 0.8); local _d = ("=" == '+=') and _nxt or (("=" == '-=') and -_nxt or (("=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+        H.adjust_calories(H.u(ctx), (H.var_num(H.u(ctx), "vitakin_return_from_death_kcal") * 0.8), "=", ((H.global_var_num("true")) ~= 0))
         H.set_char_hp(H.u(ctx), "ALL_MINOR", 999, "=")
         H.set_char_hp(H.u(ctx), "torso", math.max(H.var_num(H.u(ctx), "vitakinesis_return_from_death_hp_torso"), 10), "=")
         H.set_char_hp(H.u(ctx), "head", math.max(H.var_num(H.u(ctx), "vitakinesis_return_from_death_hp_head"), 10), "=")
@@ -1612,24 +1612,24 @@ return function(E, H)
         H.set_char_hp(H.u(ctx), "arm_r", math.max(H.var_num(H.u(ctx), "vitakinesis_return_from_death_hp_arm_r"), 10), "=")
         H.set_char_hp(H.u(ctx), "leg_l", math.max(H.var_num(H.u(ctx), "vitakinesis_return_from_death_hp_leg_l"), 10), "=")
         H.set_char_hp(H.u(ctx), "leg_r", math.max(H.var_num(H.u(ctx), "vitakinesis_return_from_death_hp_leg_r"), 10), "=")
-        do local _a, _v = H.u(ctx), "redcells"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "bad_food"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "blood"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _eg = H.safe_id('effect', "corroding"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "onfire"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "dazed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "downed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "stunned"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "venom_blind"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "sap"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "staggered_character"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "nausea"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "bleed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "blind"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "deaf"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "effect_vita_return_from_death"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.adjust_vitamin(H.u(ctx), "redcells", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "bad_food", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "blood", 0, "=")
+        H.remove_effect(H.u(ctx), "corroding")
+        H.remove_effect(H.u(ctx), "onfire")
+        H.remove_effect(H.u(ctx), "dazed")
+        H.remove_effect(H.u(ctx), "downed")
+        H.remove_effect(H.u(ctx), "stunned")
+        H.remove_effect(H.u(ctx), "venom_blind")
+        H.remove_effect(H.u(ctx), "sap")
+        H.remove_effect(H.u(ctx), "staggered_character")
+        H.remove_effect(H.u(ctx), "nausea")
+        H.remove_effect(H.u(ctx), "bleed")
+        H.remove_effect(H.u(ctx), "blind")
+        H.remove_effect(H.u(ctx), "deaf")
+        H.remove_effect(H.u(ctx), "effect_vita_return_from_death")
         H.eoc_add_effect(H.u(ctx), "effect_vita_super_heal_return_from_death", 20, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(2 - math.min(((H.char_spell_level(H.u(ctx), "vita_return_from_death") / 25) * H._jm_psionic_power_modifiers(ctx)), 1), 3 - math.min(((H.char_spell_level(H.u(ctx), "vita_return_from_death") / 25) * H._jm_psionic_power_modifiers(ctx)), 2))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_RETURN_FROM_DEATH_RUN_HEALING", nil) end end
+        H.schedule_eoc(H.rand_int(2 - math.min(((H.char_spell_level(H.u(ctx), "vita_return_from_death") / 25) * H._jm_psionic_power_modifiers(ctx)), 1), 3 - math.min(((H.char_spell_level(H.u(ctx), "vita_return_from_death") / 25) * H._jm_psionic_power_modifiers(ctx)), 2)), "eoc:EOC_VITAKIN_RETURN_FROM_DEATH_RUN_HEALING")
         H.eoc_add_effect(H.u(ctx), "effect_vita_super_heal_pain_allayed", 300, nil, nil, nil)
         return true
     end
@@ -1647,8 +1647,8 @@ return function(E, H)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_vita_super_heal", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(20 - math.min(((H.char_spell_level(H.u(ctx), "vita_super_heal") * 0.5) * H._jm_psionic_power_modifiers(ctx)), 17), 35 - math.min(((H.char_spell_level(H.u(ctx), "vita_super_heal") * 0.5) * H._jm_psionic_power_modifiers(ctx)), 28))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_SUPER_HEAL_RUN_HEALING", nil) end end
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "vita_super_heal") * 29) + 146) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "vita_super_heal") * 110) + 372) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_SUPER_HEAL_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(20 - math.min(((H.char_spell_level(H.u(ctx), "vita_super_heal") * 0.5) * H._jm_psionic_power_modifiers(ctx)), 17), 35 - math.min(((H.char_spell_level(H.u(ctx), "vita_super_heal") * 0.5) * H._jm_psionic_power_modifiers(ctx)), 28)), "eoc:EOC_VITAKIN_SUPER_HEAL_RUN_HEALING")
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "vita_super_heal") * 29) + 146) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "vita_super_heal") * 110) + 372) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_VITAKIN_SUPER_HEAL_DRAIN")
         return true
     else
         eoc_vitakin_remove_super_heal(H.sub_ctx(ctx))
@@ -1663,7 +1663,7 @@ return function(E, H)
     EOC["EOC_VITAKIN_DEXTOXIFICATION_CHECK_1"] = function(ctx)
     if (H.has_effect(H.u(ctx), "poison")) or (H.has_effect(H.u(ctx), "poison", "head")) or (H.has_effect(H.u(ctx), "poison", "torso")) or (H.has_effect(H.u(ctx), "poison", "arm_r")) or (H.has_effect(H.u(ctx), "poison", "arm_l")) or (H.has_effect(H.u(ctx), "poison", "leg_r")) or (H.has_effect(H.u(ctx), "poison", "leg_l")) or (H.has_effect(H.u(ctx), "badpoison")) or (H.has_effect(H.u(ctx), "badpoison", "head")) or (H.has_effect(H.u(ctx), "badpoison", "torso")) or (H.has_effect(H.u(ctx), "badpoison", "arm_r")) or (H.has_effect(H.u(ctx), "badpoison", "arm_l")) or (H.has_effect(H.u(ctx), "badpoison", "leg_r")) or (H.has_effect(H.u(ctx), "badpoison", "leg_l")) or (H.has_effect(H.u(ctx), "venom_dmg")) or (H.has_effect(H.u(ctx), "venom_weaken")) or (H.has_effect(H.u(ctx), "venom_blind")) or (H.has_effect(H.u(ctx), "venom_pain")) or (H.has_effect(H.u(ctx), "paralyzepoison")) then
         services.messages.add(ctx:expand_text(services.translate("Your skin tingles as the poison begins to work its way out of your body.")), "mixed")
-        do local _t = math.max(1, H.rand_int(math.max((15 - ((H.char_spell_level(H.u(ctx), "vita_remove_poison") + H.char_spell_level(H.u(ctx), "vita_remove_poison_knack")) * H._jm_psionic_power_modifiers(ctx))), 1), math.max((120 - (((H.char_spell_level(H.u(ctx), "vita_remove_poison") + H.char_spell_level(H.u(ctx), "vita_remove_poison_knack")) * H._jm_psionic_power_modifiers(ctx)) * 2)), 1))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_DEXTOXIFICATION_CHECK_2", nil) end end
+        H.schedule_eoc(H.rand_int(math.max((15 - ((H.char_spell_level(H.u(ctx), "vita_remove_poison") + H.char_spell_level(H.u(ctx), "vita_remove_poison_knack")) * H._jm_psionic_power_modifiers(ctx))), 1), math.max((120 - (((H.char_spell_level(H.u(ctx), "vita_remove_poison") + H.char_spell_level(H.u(ctx), "vita_remove_poison_knack")) * H._jm_psionic_power_modifiers(ctx)) * 2)), 1)), "eoc:EOC_VITAKIN_DEXTOXIFICATION_CHECK_2")
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("You're not suffering from poisoning and have nothing to detoxify.")), "good")
@@ -1752,14 +1752,14 @@ return function(E, H)
 
     eoc_vitakin_concentrated_healing_dermatik_check_2 = function(ctx)
     if services.random.native_probability((10 + (H.char_spell_level(H.u(ctx), "vita_concentrated_healing") * 3)), (100)) and (H.char_vitamin(H.u(ctx), "dermatik_larva_size") <= 720) and ((H.var_str("actor", H.u(ctx), ctx, "latest_concentrated_body_part", "")) == (H.var_str("global", nil, ctx, "IMPREGNATED_BODYPART", ""))) then
-        do local _a, _v = H.u(ctx), "mutant_toxin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = H.char_vitamin(H.u(ctx), "dermatik_larva_size"); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _eg = H.safe_id('effect', "dermatik"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "dermatik_visible"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _a, _v = H.u(ctx), "dermatik_larva_size"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "mutant_toxin", H.char_vitamin(H.u(ctx), "dermatik_larva_size"), "+=")
+        H.remove_effect(H.u(ctx), "dermatik")
+        H.remove_effect(H.u(ctx), "dermatik_visible")
+        H.adjust_vitamin(H.u(ctx), "dermatik_larva_size", 0, "=")
         services.messages.add(ctx:expand_text(services.translate("You feel a severe itching sensation.")), "mixed")
         return true
     else
-        do local _t = math.max(1, H.rand_int(3600 - ((H.char_spell_level(H.u(ctx), "vita_concentrated_healing") * 60) * H._jm_psionic_power_modifiers(ctx)), 3600 - ((H.char_spell_level(H.u(ctx), "vita_concentrated_healing") * 60) * H._jm_psionic_power_modifiers(ctx)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_CONCENTRATED_HEALING_DERMATIK_CHECK", nil) end end
+        H.schedule_eoc(H.rand_int(3600 - ((H.char_spell_level(H.u(ctx), "vita_concentrated_healing") * 60) * H._jm_psionic_power_modifiers(ctx)), 3600 - ((H.char_spell_level(H.u(ctx), "vita_concentrated_healing") * 60) * H._jm_psionic_power_modifiers(ctx))), "eoc:EOC_VITAKIN_CONCENTRATED_HEALING_DERMATIK_CHECK")
         return false
     end
     end
@@ -1776,8 +1776,8 @@ return function(E, H)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         eoc_vitakin_concentrated_healing_selector(H.sub_ctx(ctx))
         eoc_vitakin_remove_health_power(H.sub_ctx(ctx))
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "vita_concentrated_healing") + H.char_spell_level(H.u(ctx), "vita_concentrated_healing_knack")) * 73) + 463) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "vita_concentrated_healing") + H.char_spell_level(H.u(ctx), "vita_concentrated_healing_knack")) * 284) + 1034) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_CONCENTRATED_HEALING_DRAIN", nil) end end
-        do local _t = math.max(1, H.rand_int(3600 - (((H.char_spell_level(H.u(ctx), "vita_concentrated_healing") + H.char_spell_level(H.u(ctx), "vita_concentrated_healing_knack")) * 60) * H._jm_psionic_power_modifiers(ctx)), 3600 - (((H.char_spell_level(H.u(ctx), "vita_concentrated_healing") + H.char_spell_level(H.u(ctx), "vita_concentrated_healing_knack")) * 60) * H._jm_psionic_power_modifiers(ctx)))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_VITAKIN_CONCENTRATED_HEALING_DERMATIK_CHECK", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "vita_concentrated_healing") + H.char_spell_level(H.u(ctx), "vita_concentrated_healing_knack")) * 73) + 463) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "vita_concentrated_healing") + H.char_spell_level(H.u(ctx), "vita_concentrated_healing_knack")) * 284) + 1034) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_VITAKIN_CONCENTRATED_HEALING_DRAIN")
+        H.schedule_eoc(H.rand_int(3600 - (((H.char_spell_level(H.u(ctx), "vita_concentrated_healing") + H.char_spell_level(H.u(ctx), "vita_concentrated_healing_knack")) * 60) * H._jm_psionic_power_modifiers(ctx)), 3600 - (((H.char_spell_level(H.u(ctx), "vita_concentrated_healing") + H.char_spell_level(H.u(ctx), "vita_concentrated_healing_knack")) * 60) * H._jm_psionic_power_modifiers(ctx))), "eoc:EOC_VITAKIN_CONCENTRATED_HEALING_DERMATIK_CHECK")
         return true
     else
         eoc_vitakin_remove_concentrated_healing(H.sub_ctx(ctx))

@@ -61,13 +61,13 @@ return function(E, H)
     end
 
     EOC["afs_eoc_chembaseline"] = function(ctx)
-    do local _eg = H.safe_id('effect', "decreased_performance"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-    do local _g = H.safe_id('morale', "morale_afs_drugs"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 20, 60, { duration = services.time.duration_from_turns(129600), decay_start = services.time.duration_from_turns(86400) }) end end
+    H.remove_effect(H.u(ctx), "decreased_performance")
+    H.add_morale(H.u(ctx), "morale_afs_drugs", 20, 60, 129600, 86400)
     return true
     end
 
     EOC["afs_eoc_chemhealing"] = function(ctx)
-    do local _eg = H.safe_id('effect', "post_healing_injection"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+    H.remove_effect(H.u(ctx), "post_healing_injection")
     return true
     end
 
@@ -85,40 +85,40 @@ return function(E, H)
     end
 
     EOC["afs_eoc_chemspeed"] = function(ctx)
-    do local _eg = H.safe_id('effect', "post_speed_injection"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+    H.remove_effect(H.u(ctx), "post_speed_injection")
     return true
     end
 
     EOC["afs_eoc_chemstrength"] = function(ctx)
-    do local _eg = H.safe_id('effect', "post_strength_injection"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+    H.remove_effect(H.u(ctx), "post_strength_injection")
     return true
     end
 
     EOC["afs_eoc_hangover_baseline"] = function(ctx)
     H.eoc_add_effect(H.u(ctx), "decreased_performance", 21600, nil, nil, nil)
     H.eoc_add_effect(H.u(ctx), "disrupted_sleep", 28800, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_afs_drugs"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -20, -60, { duration = services.time.duration_from_turns(129600), decay_start = services.time.duration_from_turns(86400) }) end end
+    H.add_morale(H.u(ctx), "morale_afs_drugs", -20, -60, 129600, 86400)
     return true
     end
 
     EOC["afs_eoc_hangover_healing"] = function(ctx)
     H.eoc_add_effect(H.u(ctx), "post_healing_injection", 21600, "torso", nil, nil)
     H.set_char_val_extra(H.u(ctx), "sleepiness", 80, "+=")
-    do local _g = H.safe_id('morale', "morale_afs_drugs"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -20, -60, { duration = services.time.duration_from_turns(129600), decay_start = services.time.duration_from_turns(86400) }) end end
+    H.add_morale(H.u(ctx), "morale_afs_drugs", -20, -60, 129600, 86400)
     return true
     end
 
     EOC["afs_eoc_hangover_speed"] = function(ctx)
     H.eoc_add_effect(H.u(ctx), "post_speed_injection", 21600, nil, nil, nil)
     H.eoc_add_effect(H.u(ctx), "disrupted_sleep", 28800, nil, nil, nil)
-    do local _g = H.safe_id('morale', "morale_afs_drugs"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -20, -60, { duration = services.time.duration_from_turns(129600), decay_start = services.time.duration_from_turns(86400) }) end end
+    H.add_morale(H.u(ctx), "morale_afs_drugs", -20, -60, 129600, 86400)
     return true
     end
 
     EOC["afs_eoc_hangover_strength"] = function(ctx)
     H.eoc_add_effect(H.u(ctx), "post_strength_injection", 21600, nil, nil, nil)
     H.set_char_val_extra(H.u(ctx), "sleepiness", 80, "+=")
-    do local _g = H.safe_id('morale', "morale_afs_drugs"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -20, -60, { duration = services.time.duration_from_turns(129600), decay_start = services.time.duration_from_turns(86400) }) end end
+    H.add_morale(H.u(ctx), "morale_afs_drugs", -20, -60, 129600, 86400)
     return true
     end
 

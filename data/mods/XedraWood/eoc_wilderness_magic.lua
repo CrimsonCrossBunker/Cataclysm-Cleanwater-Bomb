@@ -13,7 +13,7 @@ return function(E, H)
 
     EOC["EOC_FOREST_TRAVERSE_THE_WILDS_REMOVER"] = function(ctx)
     if (H.has_effect(H.u(ctx), "effect_forest_traverse_the_wilds")) and (not (H.char_at_om_location(H.u(ctx), "forest") or H.char_at_om_location(H.u(ctx), "forest_thick") or H.char_at_om_location(H.u(ctx), "great_tree_z0_nw") or H.char_at_om_location(H.u(ctx), "great_tree_z0_ne") or H.char_at_om_location(H.u(ctx), "great_tree_z0_sw") or H.char_at_om_location(H.u(ctx), "great_tree_z0_se"))) then
-        do local _eg = H.safe_id('effect', "effect_forest_traverse_the_wilds"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_forest_traverse_the_wilds")
         services.messages.add(ctx:expand_text(services.translate("As you exit the forest, your spell fades.")), "bad")
         return true
     end
@@ -26,7 +26,7 @@ return function(E, H)
 
     EOC["EOC_FOREST_TRAVERSE_THE_WILDS_REMOVER_INDOORS"] = function(ctx)
     if (H.has_effect(H.u(ctx), "effect_forest_traverse_the_wilds")) and (not (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true)) then
-        do local _eg = H.safe_id('effect', "effect_forest_traverse_the_wilds"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_forest_traverse_the_wilds")
         services.messages.add(ctx:expand_text(services.translate("As you step indoors, your spell fades.")), "bad")
         return true
     end
@@ -34,7 +34,7 @@ return function(E, H)
     end
 
     EOC["EOC_MOUNTAIN_SIX_OFF"] = function(ctx)
-    do local g = H.safe_id('item', "item_mountain_tattoo_six"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
+    H.remove_item(H.u(ctx), "item_mountain_tattoo_six")
     return true
     end
 
@@ -63,11 +63,11 @@ return function(E, H)
     end
 
     COND["EOC_SWAMP_TRAVEL_GHOST_LIGHT_SPAWN"] = function(ctx)
-        return (services.random.native_probability(1, (12)) and (not (not services.gameplay.environment.is_night())) and (not (H.has_effect(H.u(ctx), "sleep"))) and (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and (H.char_at_om_location(H.u(ctx), "forest_water") or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "river_center", 1) end)()))) == true
+        return (services.random.native_probability(1, (12)) and (not (not services.gameplay.environment.is_night())) and (not (H.has_effect(H.u(ctx), "sleep"))) and (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and (H.char_at_om_location(H.u(ctx), "forest_water") or (H.char_near_om_loc(H.u(ctx), "river_center", 1)))) == true
     end
 
     EOC["EOC_SWAMP_TRAVEL_GHOST_LIGHT_SPAWN"] = function(ctx)
-    if services.random.native_probability(1, (12)) and (not (not services.gameplay.environment.is_night())) and (not (H.has_effect(H.u(ctx), "sleep"))) and (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and (H.char_at_om_location(H.u(ctx), "forest_water") or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "river_center", 1) end)())) then
+    if services.random.native_probability(1, (12)) and (not (not services.gameplay.environment.is_night())) and (not (H.has_effect(H.u(ctx), "sleep"))) and (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and (H.char_at_om_location(H.u(ctx), "forest_water") or (H.char_near_om_loc(H.u(ctx), "river_center", 1))) then
         do local _cs = H.creature_snap(H.u(ctx)); local _mg = H.safe_id('monster', "mon_ghost_light") or H.safe_id('monster_group', "mon_ghost_light"); if _cs and _mg then local _sr = services.spawns.population(_mg, _cs.position, { count = math.floor(services.random.native_int(2, 4)), min_radius = 20, max_radius = 50 }); 
         end end
         services.messages.add(ctx:expand_text(services.translate("You see flickering lights in the distance.")), "neutral")
@@ -77,8 +77,8 @@ return function(E, H)
     end
 
     EOC["EOC_XEDRAWOOD_HOLLOW_ONES_RESET_RELATIONS"] = function(ctx)
-    do local g = H.safe_id("faction", "hollow_ones_faction"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0; local nxt = 1; local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { likes = math.floor(val + 0.5) }) end end
-    do local g = H.safe_id("faction", "hollow_ones_faction"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0; local nxt = 1; local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { likes = math.floor(val + 0.5) }) end end
+    H.adjust_faction_rep("hollow_ones_faction", "likes", 1, "=")
+    H.adjust_faction_rep("hollow_ones_faction", "likes", 1, "=")
     return true
     end
 
@@ -115,11 +115,11 @@ return function(E, H)
     end
 
     COND["EOC_XEDRAWOOD_THE_WISE_NO_STAFF_HARDER_SORCERY"] = function(ctx)
-        return not ((function() local fg = H.safe_id('json_flag', "WISE_SORCERY_AID"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)())
+        return not (H.wielded_has_flag(H.u(ctx), "WISE_SORCERY_AID"))
     end
 
     EOC["EOC_XEDRAWOOD_THE_WISE_NO_STAFF_HARDER_SORCERY"] = function(ctx)
-    if not ((function() local fg = H.safe_id('json_flag', "WISE_SORCERY_AID"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) then
+    if not (H.wielded_has_flag(H.u(ctx), "WISE_SORCERY_AID")) then
         H.set_spell_adj(H.u(ctx), "cost", "FOREST_MAGIC", "", "", 0.5, "=")
         H.set_spell_adj(H.u(ctx), "casting_time", "FOREST_MAGIC", "", "", 1, "=")
         return true
@@ -149,11 +149,11 @@ return function(E, H)
     if H.char_has_any_trait(H.u(ctx), { "FOREST_MAGIC" }) and ("FOREST_MAGIC" == (H.var_str("context", nil, ctx, "school", ""))) then
         H.set_var("actor", H.u(ctx), ctx, "spell_weariness_cost", ((12 * ((ctx:get_number("difficulty") or 0) * 0.4)) * math.max(((30 - H.char_spell_level(H.u(ctx), H.var_str("context", nil, ctx, "spell", ""))) / 30), 0.5)))
         if (ctx:get_number("success") or 0) ~= H.global_var_num("false") then
-            do local _a = H.u(ctx); if _a then if "-=" == '=' then services.needs.set_calories(_a, math.floor(H.var_num(H.u(ctx), "spell_weariness_cost") + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = H.var_num(H.u(ctx), "spell_weariness_cost"); local _d = ("-=" == '+=') and _nxt or (("-=" == '-=') and -_nxt or (("-=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), false) end end end
-            do local _a = H.u(ctx); if _a then if "+=" == '=' then services.needs.set_calories(_a, math.floor(H.var_num(H.u(ctx), "spell_weariness_cost") + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = H.var_num(H.u(ctx), "spell_weariness_cost"); local _d = ("+=" == '+=') and _nxt or (("+=" == '-=') and -_nxt or (("+=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+            H.adjust_calories(H.u(ctx), H.var_num(H.u(ctx), "spell_weariness_cost"), "-=", false)
+            H.adjust_calories(H.u(ctx), H.var_num(H.u(ctx), "spell_weariness_cost"), "+=", ((H.global_var_num("true")) ~= 0))
         else
-            do local _a = H.u(ctx); if _a then if "-=" == '=' then services.needs.set_calories(_a, math.floor((H.var_num(H.u(ctx), "spell_weariness_cost") / 5) + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = (H.var_num(H.u(ctx), "spell_weariness_cost") / 5); local _d = ("-=" == '+=') and _nxt or (("-=" == '-=') and -_nxt or (("-=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), false) end end end
-            do local _a = H.u(ctx); if _a then if "+=" == '=' then services.needs.set_calories(_a, math.floor((H.var_num(H.u(ctx), "spell_weariness_cost") / 5) + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = (H.var_num(H.u(ctx), "spell_weariness_cost") / 5); local _d = ("+=" == '+=') and _nxt or (("+=" == '-=') and -_nxt or (("+=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+            H.adjust_calories(H.u(ctx), (H.var_num(H.u(ctx), "spell_weariness_cost") / 5), "-=", false)
+            H.adjust_calories(H.u(ctx), (H.var_num(H.u(ctx), "spell_weariness_cost") / 5), "+=", ((H.global_var_num("true")) ~= 0))
         end
         return true
     end
@@ -190,7 +190,7 @@ return function(E, H)
     EOC["EOC_XW_KILLED_BY_CHIRURGEONS_AWAKEN"] = function(ctx)
     if (H.has_effect(H.u(ctx), "effect_mon_xw_chirurgeon_sleeper")) and ("sleep" == (H.var_str("context", nil, ctx, "effect", ""))) then
         ccb.presentation.notice(ctx:expand_text(services.translate("Time passes before you wake up.  You don't know how much.  When you finally do awaken, you're in an unfamiliar part of the forest, and something about you is different.")))
-        do local _eg = H.safe_id('effect', "effect_mon_xw_chirurgeon_sleeper"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_mon_xw_chirurgeon_sleeper")
         return true
     end
     return false
@@ -205,14 +205,14 @@ return function(E, H)
     EOC["EOC_XW_KILLED_BY_CHIRURGEONS_MUTATE"] = eoc_xw_killed_by_chirurgeons_mutate
 
     COND["EOC_XedraWood_RandEnc"] = function(ctx)
-        return ((H.var_exists('context', nil, ctx, "map_update") and H.var_exists('context', nil, ctx, "omt") and H.var_exists('context', nil, ctx, "map_removal") and H.var_exists('context', nil, ctx, "chance") and H.var_exists('context', nil, ctx, "days_till_spawn")) and services.random.native_probability(1, (ctx:get_number("chance") or 0)) and ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), H.var_str("context", nil, ctx, "omt", ""), 30) end)()) and ((services.time.calendar().now.turns_since_cataclysm / 86400) >= (ctx:get_number("days_till_spawn") or 0)) and (H.time_since(H.var_num_opt(H.u(ctx), "timer_XedraWood_RandEnc"), 1) >= 86400) and (ctx:evaluate_conditional("random_enc_condition") == true)) == true
+        return ((H.var_exists('context', nil, ctx, "map_update") and H.var_exists('context', nil, ctx, "omt") and H.var_exists('context', nil, ctx, "map_removal") and H.var_exists('context', nil, ctx, "chance") and H.var_exists('context', nil, ctx, "days_till_spawn")) and services.random.native_probability(1, (ctx:get_number("chance") or 0)) and (H.char_near_om_loc(H.u(ctx), H.var_str("context", nil, ctx, "omt", ""), 30)) and ((services.time.calendar().now.turns_since_cataclysm / 86400) >= (ctx:get_number("days_till_spawn") or 0)) and (H.time_since(H.var_num_opt(H.u(ctx), "timer_XedraWood_RandEnc"), 1) >= 86400) and (ctx:evaluate_conditional("random_enc_condition") == true)) == true
     end
 
     eoc_xedrawood_randenc = function(ctx)
-    if (H.var_exists('context', nil, ctx, "map_update") and H.var_exists('context', nil, ctx, "omt") and H.var_exists('context', nil, ctx, "map_removal") and H.var_exists('context', nil, ctx, "chance") and H.var_exists('context', nil, ctx, "days_till_spawn")) and services.random.native_probability(1, (ctx:get_number("chance") or 0)) and ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), H.var_str("context", nil, ctx, "omt", ""), 30) end)()) and ((services.time.calendar().now.turns_since_cataclysm / 86400) >= (ctx:get_number("days_till_spawn") or 0)) and (H.time_since(H.var_num_opt(H.u(ctx), "timer_XedraWood_RandEnc"), 1) >= 86400) and (ctx:evaluate_conditional("random_enc_condition") == true) then
+    if (H.var_exists('context', nil, ctx, "map_update") and H.var_exists('context', nil, ctx, "omt") and H.var_exists('context', nil, ctx, "map_removal") and H.var_exists('context', nil, ctx, "chance") and H.var_exists('context', nil, ctx, "days_till_spawn")) and services.random.native_probability(1, (ctx:get_number("chance") or 0)) and (H.char_near_om_loc(H.u(ctx), H.var_str("context", nil, ctx, "omt", ""), 30)) and ((services.time.calendar().now.turns_since_cataclysm / 86400) >= (ctx:get_number("days_till_spawn") or 0)) and (H.time_since(H.var_num_opt(H.u(ctx), "timer_XedraWood_RandEnc"), 1) >= 86400) and (ctx:evaluate_conditional("random_enc_condition") == true) then
         services.messages.add(ctx:expand_text(services.translate("XedraWood random encounter has met its conditions.")), "debug")
         H.eoc_loc_var(H.u(ctx), ctx, "global", "XedraWood_randenc_loc", { terrain = H.var_str("context", nil, ctx, "omt", "") }, { search_range = 30, min_distance = 3, random = true }, nil, nil, nil, false, true, {  }, {  })
-        do local _p = H.get_tripoint_var("global", nil, ctx, "XedraWood_randenc_loc"); if _p then local _omt = _p:project_to('omt'); local _om = H.var_str("context", nil, ctx, "omt", ""); local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ H.var_str("context", nil, ctx, "map_update", "") }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+        H.run_mapgen_update(H.get_tripoint_var("global", nil, ctx, "XedraWood_randenc_loc"), { H.var_str("context", nil, ctx, "map_update", "") }, H.var_str("context", nil, ctx, "omt", ""))
         H.set_var("actor", H.u(ctx), ctx, "timer_XedraWood_RandEnc", services.turn())
         H.set_var("global", nil, ctx, "XedraWood_RandEnc", 1)
         H.copy_var("context", nil, "omt", "global", nil, "XedraWood_random_encounter_omt", ctx)
@@ -226,11 +226,11 @@ return function(E, H)
     EOC["EOC_XedraWood_RandEnc"] = eoc_xedrawood_randenc
 
     COND["EOC_XedraWood_RandEnc_remove"] = function(ctx)
-        return (H.time_since(H.var_num_opt(H.u(ctx), "timer_XedraWood_RandEnc"), 1) > 7200) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), H.var_str("global", nil, ctx, "XedraWood_random_encounter_omt", ""), 2) end)())) and (H.global_var_num("XedraWood_RandEnc") == 1)
+        return (H.time_since(H.var_num_opt(H.u(ctx), "timer_XedraWood_RandEnc"), 1) > 7200) and (not (H.char_near_om_loc(H.u(ctx), H.var_str("global", nil, ctx, "XedraWood_random_encounter_omt", ""), 2))) and (H.global_var_num("XedraWood_RandEnc") == 1)
     end
 
     EOC["EOC_XedraWood_RandEnc_remove"] = function(ctx)
-    if (H.time_since(H.var_num_opt(H.u(ctx), "timer_XedraWood_RandEnc"), 1) > 7200) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), H.var_str("global", nil, ctx, "XedraWood_random_encounter_omt", ""), 2) end)())) and (H.global_var_num("XedraWood_RandEnc") == 1) then
+    if (H.time_since(H.var_num_opt(H.u(ctx), "timer_XedraWood_RandEnc"), 1) > 7200) and (not (H.char_near_om_loc(H.u(ctx), H.var_str("global", nil, ctx, "XedraWood_random_encounter_omt", ""), 2))) and (H.global_var_num("XedraWood_RandEnc") == 1) then
         do local _p = H.get_tripoint_var("global", nil, ctx, "XedraWood_randenc_loc"); if _p then local _omt = _p:project_to('omt'); local _om = H.var_str("global", nil, ctx, "XedraWood_random_encounter_omt", ""); local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ H.var_str("global", nil, ctx, "XedraWood_random_encounter_map_remove", "") }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
         H.set_var("global", nil, ctx, "XedraWood_RandEnc", 0)
         return true
@@ -246,13 +246,13 @@ return function(E, H)
     if H.has_effect(H.u(ctx), "effect_mon_xw_chirurgeon_tracker") then
         if H.u(ctx) then services.characters.prevent_death(H.u(ctx)); if ctx.prevent_death_fn then ctx.prevent_death_fn() end end
         ccb.presentation.notice(ctx:expand_text(services.translate("You collapse to the ground as darkness creeps in across your vision and the pain grows more and more distant.  The last thing you see are the cloaked forms closing in around you and reaching for you with their clawed hands.")))
-        do local _a, _v = H.u(ctx), "redcells"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "blood"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "redcells", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "blood", 0, "=")
         local _a1 = H.u(ctx)
         if _a1 then services.characters.adjust(_a1, { pain = math.floor((0) - (H.char_pain(_a1))) }) end
-        do local _eg = H.safe_id('effect', "bleed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "dazed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "stunned"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "bleed")
+        H.remove_effect(H.u(ctx), "dazed")
+        H.remove_effect(H.u(ctx), "stunned")
         H.set_char_hp(H.u(ctx), "ALL_MINOR", 999, "=")
         H.set_char_hp(H.u(ctx), "torso", math.max(H.char_hp(H.u(ctx), "torso", false), 15), "=")
         H.set_char_hp(H.u(ctx), "head", math.max(H.char_hp(H.u(ctx), "head", false), 15), "=")

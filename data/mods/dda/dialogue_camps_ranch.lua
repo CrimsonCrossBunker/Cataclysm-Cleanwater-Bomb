@@ -875,14 +875,14 @@ end)
 
 ccb.runtime.handler("dlg_act_isherwood_chris_rescue_barry_take_lisa2_isherwood_family_2", function(ctx)
     H.set_var("global", nil, ctx, "isherwood_family_coming", 0)
-    do local _t = math.max(1, 3600); if services.characters then ccb.tasks.after(_t, "eoc:isherwood_mission_lisa_coming", nil) end end
+    H.schedule_eoc(3600, "eoc:isherwood_mission_lisa_coming")
     H.run_eoc("isherwood_mission_initialization_eoc", ctx, nil, nil, nil)
     H.set_var("global", nil, ctx, "npc_isherwood_barry_rescue_attempts", (H.global_var_num("npc_isherwood_barry_rescue_attempts")) + (1))
 end)
 
 ccb.runtime.handler("dlg_act_isherwood_chris_rescue_barry_take_lisa2_isherwood_family_coming", function(ctx)
     H.set_var("global", nil, ctx, "isherwood_family_coming", 0)
-    do local _t = math.max(1, 3600); if services.characters then ccb.tasks.after(_t, "eoc:isherwood_mission_lisa_coming", nil) end end
+    H.schedule_eoc(3600, "eoc:isherwood_mission_lisa_coming")
 end)
 
 ccb.runtime.handler("dlg_act_isherwood_chris_rescue_barry_plan2_isherwood_family_coming", function(ctx)

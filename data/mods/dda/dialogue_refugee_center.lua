@@ -1301,9 +1301,9 @@ end)
 
 ccb.runtime.handler("dlg_act_free_merchants_merchant_exodii_mission_meet_free_merchants_11", function(ctx)
     H.set_var("global", nil, ctx, "exodii_FM_negotiation_success", 1)
-    do local _t = math.max(1, 518400); if services.characters then ccb.tasks.after(_t, "eoc:EOC_EXODII_FM_UPDATES", nil) end end
+    H.schedule_eoc(518400, "eoc:EOC_EXODII_FM_UPDATES")
 end)
 
 ccb.runtime.handler("dlg_act_free_merchants_merchant_cannibal_gtfo_on_enter_timer_gave", function(ctx)
-    do local _t = math.max(1, 60); if services.characters then ccb.tasks.after(_t, "eoc:EOC_GAVE_BEGGAR_CANNIBAL_PROOF", nil) end end
+    H.schedule_eoc(60, "eoc:EOC_GAVE_BEGGAR_CANNIBAL_PROOF")
 end)

@@ -53,7 +53,7 @@ EOC["afs_backpack_shieldgen_tick"] = function(ctx)
         H.set_var("actor", H.u(ctx), ctx, "shield_power_ratio", H.char_bionic_power(H.npc(ctx), "power_percentage"))
         return true
     else
-        do local _g = H.safe_id('item', "afs_backpack_shieldgen"); if H.npc(ctx) and _g then services.items.transform(H.npc(ctx), _g, nil) end end
+        H.transform_item(H.npc(ctx), "afs_backpack_shieldgen")
         return false
     end
 end

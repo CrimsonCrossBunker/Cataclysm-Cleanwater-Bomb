@@ -5,17 +5,17 @@ local H = E.H
 
 if H._jm_mom_biokinesis_max_power_formula == nil then
 H._jm_mom_biokinesis_max_power_formula = function(ctx)
-    return (H._jm_mom_int_to_level(ctx) + ((H.truthy((((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_BIOKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) and 1 or 0))) and (6) or (0)))
+    return (H._jm_mom_int_to_level(ctx) + ((H.truthy(((H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_BIOKINESIS")) and 1 or 0))) and (6) or (0)))
 end
 end
 if H._jm_mom_clairsentience_max_power_formula == nil then
 H._jm_mom_clairsentience_max_power_formula = function(ctx)
-    return (H._jm_mom_int_to_level(ctx) + ((H.truthy((((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_CLAIRSENTIENCE"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) and 1 or 0))) and (6) or (0)))
+    return (H._jm_mom_int_to_level(ctx) + ((H.truthy(((H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_CLAIRSENTIENCE")) and 1 or 0))) and (6) or (0)))
 end
 end
 if H._jm_mom_electrokinesis_max_power_formula == nil then
 H._jm_mom_electrokinesis_max_power_formula = function(ctx)
-    return (H._jm_mom_int_to_level(ctx) + ((H.truthy((((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_ELECTROKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) and 1 or 0))) and (6) or (0)))
+    return (H._jm_mom_int_to_level(ctx) + ((H.truthy(((H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_ELECTROKINESIS")) and 1 or 0))) and (6) or (0)))
 end
 end
 if H._jm_mom_int_to_level == nil then
@@ -25,32 +25,32 @@ end
 end
 if H._jm_mom_photokinesis_max_power_formula == nil then
 H._jm_mom_photokinesis_max_power_formula = function(ctx)
-    return (H._jm_mom_int_to_level(ctx) + ((H.truthy((((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_PHOTOKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) and 1 or 0))) and (6) or (0)))
+    return (H._jm_mom_int_to_level(ctx) + ((H.truthy(((H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_PHOTOKINESIS")) and 1 or 0))) and (6) or (0)))
 end
 end
 if H._jm_mom_pyrokinesis_max_power_formula == nil then
 H._jm_mom_pyrokinesis_max_power_formula = function(ctx)
-    return (H._jm_mom_int_to_level(ctx) + ((H.truthy((((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_PYROKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) and 1 or 0))) and (6) or (0)))
+    return (H._jm_mom_int_to_level(ctx) + ((H.truthy(((H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_PYROKINESIS")) and 1 or 0))) and (6) or (0)))
 end
 end
 if H._jm_mom_telekinesis_max_power_formula == nil then
 H._jm_mom_telekinesis_max_power_formula = function(ctx)
-    return (H._jm_mom_int_to_level(ctx) + ((H.truthy((((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_TELEKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) and 1 or 0))) and (6) or (0)))
+    return (H._jm_mom_int_to_level(ctx) + ((H.truthy(((H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_TELEKINESIS")) and 1 or 0))) and (6) or (0)))
 end
 end
 if H._jm_mom_telepathy_max_power_formula == nil then
 H._jm_mom_telepathy_max_power_formula = function(ctx)
-    return (H._jm_mom_int_to_level(ctx) + ((H.truthy((((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_TELEPATHY"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) and 1 or 0))) and (6) or (0)))
+    return (H._jm_mom_int_to_level(ctx) + ((H.truthy(((H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_TELEPATHY")) and 1 or 0))) and (6) or (0)))
 end
 end
 if H._jm_mom_teleportation_max_power_formula == nil then
 H._jm_mom_teleportation_max_power_formula = function(ctx)
-    return (H._jm_mom_int_to_level(ctx) + ((H.truthy((((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_TELEPORTATION"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) and 1 or 0))) and (6) or (0)))
+    return (H._jm_mom_int_to_level(ctx) + ((H.truthy(((H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_TELEPORTATION")) and 1 or 0))) and (6) or (0)))
 end
 end
 if H._jm_mom_vitakinesis_max_power_formula == nil then
 H._jm_mom_vitakinesis_max_power_formula = function(ctx)
-    return (H._jm_mom_int_to_level(ctx) + ((H.truthy((((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_VITAKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) and 1 or 0))) and (6) or (0)))
+    return (H._jm_mom_int_to_level(ctx) + ((H.truthy(((H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_VITAKINESIS")) and 1 or 0))) and (6) or (0)))
 end
 end
 if H._jm_psionic_power_modifiers == nil then

@@ -22,7 +22,7 @@ return function(E, H)
     local eoc_daily_balthazar_power
 
     eoc_balthazar_gone = function(ctx)
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "balthazar_bunker_01"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "remove_balthazar_intercom" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+    H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "remove_balthazar_intercom" }, "balthazar_bunker_01")
     H.set_var("global", nil, ctx, "balthazar_power", 0)
     H.set_var("global", nil, ctx, "balthazar_destroyed", 1)
     H.set_var("global", nil, ctx, "balthazar_daily_power_gain", 0)
@@ -31,8 +31,8 @@ return function(E, H)
     EOC["EOC_BALTHAZAR_GONE"] = eoc_balthazar_gone
 
     eoc_balthazar_set_up_solar = function(ctx)
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "balthazar_bunker_02"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "balthazar_bunker_solar_panel_row_l" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "balthazar_bunker_03"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "balthazar_bunker_solar_panel_row_r" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+    H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "balthazar_bunker_solar_panel_row_l" }, "balthazar_bunker_02")
+    H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "balthazar_bunker_solar_panel_row_r" }, "balthazar_bunker_03")
     H.set_var("global", nil, ctx, "balthazar_power", (H.global_var_num("balthazar_power")) + (20))
     H.set_var("global", nil, ctx, "balthazar_daily_power_gain", (H.global_var_num("balthazar_daily_power_gain")) + (1))
     H.set_var("global", nil, ctx, "balthazar_solar_power", 1)
@@ -60,7 +60,7 @@ return function(E, H)
     EOC["EOC_BARRY_LEAVE"] = function(ctx)
     H.eoc_loc_var(H.u(ctx), ctx, "global", "invasion_map", { terrain = "horse_farm_isherwood_13" }, { z = 0 }, nil, nil, nil, false, true, {  }, {  })
     H.teleport_to_var(ctx, "global", nil, "invasion_map", { force = true })
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "horse_farm_isherwood_13"; local _sp = "Isherwood Farm Mutable"; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "remove_barry_and_company" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+    H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "remove_barry_and_company" }, "horse_farm_isherwood_13", "Isherwood Farm Mutable")
     return true
     end
 
@@ -87,18 +87,18 @@ return function(E, H)
     end
 
     COND["EOC_EXODII_FM_UPDATES_RECURRANCE_EVENT_EXODII"] = function(ctx)
-        return (((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.closest(s.creature.position:project_to('omt'), { types = { "exodii_base_x0y3z0" }, radius = 180, radius_z = 0 }).ok == true end)()) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "exodii_base_x0y3z0", 2) end)()))) == true
+        return ((H.char_om_closest(H.u(ctx), { types = { "exodii_base_x0y3z0" }, radius = 180, radius_z = 0 })) and (not (H.char_near_om_loc(H.u(ctx), "exodii_base_x0y3z0", 2)))) == true
     end
 
     eoc_exodii_fm_updates_recurrance_event_exodii = function(ctx)
-    if ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.closest(s.creature.position:project_to('omt'), { types = { "exodii_base_x0y3z0" }, radius = 180, radius_z = 0 }).ok == true end)()) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "exodii_base_x0y3z0", 2) end)())) then
+    if (H.char_om_closest(H.u(ctx), { types = { "exodii_base_x0y3z0" }, radius = 180, radius_z = 0 })) and (not (H.char_near_om_loc(H.u(ctx), "exodii_base_x0y3z0", 2))) then
         if ((services.time.calendar().now.turns_since_cataclysm / 86400) >= 60) and (H.global_var_num("FM_exodii_caravan_placed") ~= 1) then
             H.set_var("global", nil, ctx, "FM_exodii_caravan_placed", 1)
-            do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "exodii_base_x0y3z0"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "EXODII_FM_UPDATE_PLACE_TENTS" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+            H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "EXODII_FM_UPDATE_PLACE_TENTS" }, "exodii_base_x0y3z0")
         end
         if ((services.time.calendar().now.turns_since_cataclysm / 86400) >= 120) and (H.global_var_num("FM_exodii_butte_building_placed") ~= 1) then
             H.set_var("global", nil, ctx, "FM_exodii_butte_building_placed", 1)
-            do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "exo_base_safehouse_stone_0"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "EXODII_FM_UPDATE_PLACE_WAREHOUSE" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+            H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "EXODII_FM_UPDATE_PLACE_WAREHOUSE" }, "exo_base_safehouse_stone_0")
         end
         return true
     end
@@ -107,14 +107,14 @@ return function(E, H)
     EOC["EOC_EXODII_FM_UPDATES_RECURRANCE_EVENT_EXODII"] = eoc_exodii_fm_updates_recurrance_event_exodii
 
     COND["EOC_EXODII_FM_UPDATES_RECURRANCE_EVENT_FM"] = function(ctx)
-        return (((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.closest(s.creature.position:project_to('omt'), { types = { "evac_center_17" }, radius = 180, radius_z = 0 }).ok == true end)()) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "evac_center_17", 2) end)()))) == true
+        return ((H.char_om_closest(H.u(ctx), { types = { "evac_center_17" }, radius = 180, radius_z = 0 })) and (not (H.char_near_om_loc(H.u(ctx), "evac_center_17", 2)))) == true
     end
 
     eoc_exodii_fm_updates_recurrance_event_fm = function(ctx)
-    if ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.closest(s.creature.position:project_to('omt'), { types = { "evac_center_17" }, radius = 180, radius_z = 0 }).ok == true end)()) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "evac_center_17", 2) end)())) then
+    if (H.char_om_closest(H.u(ctx), { types = { "evac_center_17" }, radius = 180, radius_z = 0 })) and (not (H.char_near_om_loc(H.u(ctx), "evac_center_17", 2))) then
         if ((services.time.calendar().now.turns_since_cataclysm / 86400) >= 360) and (H.global_var_num("FM_exodii_autodoc_placed") ~= 1) then
             H.set_var("global", nil, ctx, "FM_exodii_autodoc_placed", 1)
-            do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "evac_center_17"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "EXODII_FM_UPDATE_PLACE_AUTODOC" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+            H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "EXODII_FM_UPDATE_PLACE_AUTODOC" }, "evac_center_17")
         end
         return true
     end
@@ -123,48 +123,48 @@ return function(E, H)
     EOC["EOC_EXODII_FM_UPDATES_RECURRANCE_EVENT_FM"] = eoc_exodii_fm_updates_recurrance_event_fm
 
     COND["EOC_EXODII_FM_UPDATE_BUILD_BASE_AT_EXODII"] = function(ctx)
-        return (((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.closest(s.creature.position:project_to('omt'), { types = { "exodii_base_x0y3z0" }, radius = 180, radius_z = 0 }).ok == true end)()) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "exodii_base_x0y3z0", 2) end)()))) == true
+        return ((H.char_om_closest(H.u(ctx), { types = { "exodii_base_x0y3z0" }, radius = 180, radius_z = 0 })) and (not (H.char_near_om_loc(H.u(ctx), "exodii_base_x0y3z0", 2)))) == true
     end
 
     eoc_exodii_fm_update_build_base_at_exodii = function(ctx)
-    if ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.closest(s.creature.position:project_to('omt'), { types = { "exodii_base_x0y3z0" }, radius = 180, radius_z = 0 }).ok == true end)()) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "exodii_base_x0y3z0", 2) end)())) then
+    if (H.char_om_closest(H.u(ctx), { types = { "exodii_base_x0y3z0" }, radius = 180, radius_z = 0 })) and (not (H.char_near_om_loc(H.u(ctx), "exodii_base_x0y3z0", 2))) then
         H.set_var("global", nil, ctx, "FM_exodii_caravan_placed", 1)
-        do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "exodii_base_x0y3z0"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "EXODII_FM_UPDATE_PLACE_TENTS" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+        H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "EXODII_FM_UPDATE_PLACE_TENTS" }, "exodii_base_x0y3z0")
         if H.global_var_num("exodii_FM_butte_building") == 1 then
             H.set_var("global", nil, ctx, "FM_exodii_butte_building_placed", 1)
-            do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "exo_base_safehouse_stone_0"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "EXODII_FM_UPDATE_PLACE_WAREHOUSE" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+            H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "EXODII_FM_UPDATE_PLACE_WAREHOUSE" }, "exo_base_safehouse_stone_0")
         end
         return true
     else
-        do local _t = math.max(1, 43200); if services.characters then ccb.tasks.after(_t, "eoc:EOC_EXODII_FM_UPDATE_BUILD_BASE_AT_EXODII", nil) end end
+        H.schedule_eoc(43200, "eoc:EOC_EXODII_FM_UPDATE_BUILD_BASE_AT_EXODII")
         return false
     end
     end
     EOC["EOC_EXODII_FM_UPDATE_BUILD_BASE_AT_EXODII"] = eoc_exodii_fm_update_build_base_at_exodii
 
     COND["EOC_EXODII_FM_UPDATE_PLACE_AUTODOC"] = function(ctx)
-        return (((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.closest(s.creature.position:project_to('omt'), { types = { "evac_center_17" }, radius = 180, radius_z = 0 }).ok == true end)()) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "evac_center_17", 2) end)()))) == true
+        return ((H.char_om_closest(H.u(ctx), { types = { "evac_center_17" }, radius = 180, radius_z = 0 })) and (not (H.char_near_om_loc(H.u(ctx), "evac_center_17", 2)))) == true
     end
 
     eoc_exodii_fm_update_place_autodoc = function(ctx)
-    if ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.closest(s.creature.position:project_to('omt'), { types = { "evac_center_17" }, radius = 180, radius_z = 0 }).ok == true end)()) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "evac_center_17", 2) end)())) then
+    if (H.char_om_closest(H.u(ctx), { types = { "evac_center_17" }, radius = 180, radius_z = 0 })) and (not (H.char_near_om_loc(H.u(ctx), "evac_center_17", 2))) then
         if H.global_var_num("exodii_FM_autodoc") == 1 then
             H.set_var("global", nil, ctx, "FM_exodii_autodoc_placed", 1)
-            do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "evac_center_17"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "EXODII_FM_UPDATE_PLACE_AUTODOC" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+            H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "EXODII_FM_UPDATE_PLACE_AUTODOC" }, "evac_center_17")
         end
         return true
     else
-        do local _t = math.max(1, 43200); if services.characters then ccb.tasks.after(_t, "eoc:EOC_EXODII_FM_UPDATE_PLACE_AUTODOC", nil) end end
+        H.schedule_eoc(43200, "eoc:EOC_EXODII_FM_UPDATE_PLACE_AUTODOC")
         return false
     end
     end
     EOC["EOC_EXODII_FM_UPDATE_PLACE_AUTODOC"] = eoc_exodii_fm_update_place_autodoc
 
     EOC["EOC_EXODII_HATES_YOU"] = function(ctx)
-    do local g = H.safe_id("faction", "exodii"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { likes = math.floor(val + 0.5) }) end end
-    do local g = H.safe_id("faction", "exodii"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.respects) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { respects = math.floor(val + 0.5) }) end end
-    do local g = H.safe_id("faction", "exodii"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.trusts) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { trusts = math.floor(val + 0.5) }) end end
-    do local _g = H.safe_id('mutation', "EXODII_WRATH"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+    H.adjust_faction_rep("exodii", "likes", (-100), "=")
+    H.adjust_faction_rep("exodii", "respects", (-100), "=")
+    H.adjust_faction_rep("exodii", "trusts", (-100), "=")
+    H.grant_mutation(H.u(ctx), "EXODII_WRATH")
     return true
     end
 
@@ -179,7 +179,7 @@ return function(E, H)
 
     EOC["EOC_INTERCOM_MAYBE_ADD_FREE_MERCHANT_CAMP"] = function(ctx)
         if H.global_var_num("free_merchants_hub_trade_route") == 1 then
-            do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "robofachq_surface_parking"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "nest_robofac_add_free_merchant_camp" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+            H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "nest_robofac_add_free_merchant_camp" }, "robofachq_surface_parking")
             H.set_var("global", nil, ctx, "free_merchants_hub_trade_route", 2)
             H.eoc_add_effect(H.u(ctx), "robofac_surveillance", 1209600, nil, nil, nil)
             return true
@@ -251,43 +251,43 @@ return function(E, H)
     end
 
     EOC["EOC_ROBOFAC_CHOP_SHOP_CLEAN_UP_MERCS"] = function(ctx)
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "robofac_strip_mall_x0y0"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "remove_robofac_mercs" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "robofac_strip_mall_x1y0"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "remove_robofac_mercs" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "robofac_strip_mall_x2y0"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "remove_robofac_mercs" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "robofac_strip_mall_x3y0"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "remove_robofac_mercs" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "robofac_strip_mall_x4y0"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "remove_robofac_mercs" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "robofac_strip_mall_x0y1"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "remove_robofac_mercs" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "robofac_strip_mall_x1y1"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "remove_robofac_mercs" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "robofac_strip_mall_x2y1"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "remove_robofac_mercs" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "robofac_strip_mall_x3y1"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "remove_robofac_mercs" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "robofac_strip_mall_x4y1"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "remove_robofac_mercs" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+    H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "remove_robofac_mercs" }, "robofac_strip_mall_x0y0")
+    H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "remove_robofac_mercs" }, "robofac_strip_mall_x1y0")
+    H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "remove_robofac_mercs" }, "robofac_strip_mall_x2y0")
+    H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "remove_robofac_mercs" }, "robofac_strip_mall_x3y0")
+    H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "remove_robofac_mercs" }, "robofac_strip_mall_x4y0")
+    H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "remove_robofac_mercs" }, "robofac_strip_mall_x0y1")
+    H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "remove_robofac_mercs" }, "robofac_strip_mall_x1y1")
+    H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "remove_robofac_mercs" }, "robofac_strip_mall_x2y1")
+    H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "remove_robofac_mercs" }, "robofac_strip_mall_x3y1")
+    H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "remove_robofac_mercs" }, "robofac_strip_mall_x4y1")
     return true
     end
 
     EOC["EOC_ROBOFAC_CHOP_SHOP_HATES_YOU"] = function(ctx)
-    do local g = H.safe_id("faction", "robofac_auxiliaries_chop_shop"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { likes = math.floor(val + 0.5) }) end end
-    do local g = H.safe_id("faction", "robofac_auxiliaries_chop_shop"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.respects) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { respects = math.floor(val + 0.5) }) end end
-    do local g = H.safe_id("faction", "robofac_auxiliaries_chop_shop"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.trusts) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { trusts = math.floor(val + 0.5) }) end end
+    H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "likes", (-100), "=")
+    H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "respects", (-100), "=")
+    H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "trusts", (-100), "=")
     return true
     end
 
     EOC["EOC_ROBOFAC_HATES_EXODII_CYBORGS"] = function(ctx)
     if ((services.time.calendar().now.turns_since_cataclysm / 86400) >= 87) or (H.global_var_num("ancilla_bionic_garage_placed") == 1) then
-        do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "robofachq_surface_entrance"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "remove_robofac_intercom" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+        H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "remove_robofac_intercom" }, "robofachq_surface_entrance")
         H.set_var("global", nil, ctx, "hub01_intercom_locked", 1)
-        do local g = H.safe_id("faction", "robofac"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { likes = math.floor(val + 0.5) }) end end
-        do local g = H.safe_id("faction", "robofac"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.respects) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { respects = math.floor(val + 0.5) }) end end
-        do local g = H.safe_id("faction", "robofac"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.trusts) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { trusts = math.floor(val + 0.5) }) end end
-        do local g = H.safe_id("faction", "robofac_auxiliaries_chop_shop"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { likes = math.floor(val + 0.5) }) end end
-        do local g = H.safe_id("faction", "robofac_auxiliaries_chop_shop"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.respects) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { respects = math.floor(val + 0.5) }) end end
-        do local g = H.safe_id("faction", "robofac_auxiliaries_chop_shop"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.trusts) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { trusts = math.floor(val + 0.5) }) end end
-        do local g = H.safe_id("faction", "robofac_auxiliaries"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { likes = math.floor(val + 0.5) }) end end
-        do local g = H.safe_id("faction", "robofac_auxiliaries"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.respects) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { respects = math.floor(val + 0.5) }) end end
-        do local g = H.safe_id("faction", "robofac_auxiliaries"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.trusts) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { trusts = math.floor(val + 0.5) }) end end
+        H.adjust_faction_rep("robofac", "likes", (-100), "=")
+        H.adjust_faction_rep("robofac", "respects", (-100), "=")
+        H.adjust_faction_rep("robofac", "trusts", (-100), "=")
+        H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "likes", (-100), "=")
+        H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "respects", (-100), "=")
+        H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "trusts", (-100), "=")
+        H.adjust_faction_rep("robofac_auxiliaries", "likes", (-100), "=")
+        H.adjust_faction_rep("robofac_auxiliaries", "respects", (-100), "=")
+        H.adjust_faction_rep("robofac_auxiliaries", "trusts", (-100), "=")
     else
-        do local g = H.safe_id("faction", "robofac_auxiliaries_chop_shop"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { likes = math.floor(val + 0.5) }) end end
-        do local g = H.safe_id("faction", "robofac_auxiliaries_chop_shop"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.respects) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { respects = math.floor(val + 0.5) }) end end
-        do local g = H.safe_id("faction", "robofac_auxiliaries_chop_shop"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.trusts) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { trusts = math.floor(val + 0.5) }) end end
+        H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "likes", (-100), "=")
+        H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "respects", (-100), "=")
+        H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "trusts", (-100), "=")
     end
     return true
     end
@@ -298,7 +298,7 @@ return function(E, H)
 
     eoc_robofac_hq_place_ancilla_autodoc = function(ctx)
     if (H.global_var_num("ancilla_bar_exists") == 1) and (H.global_var_num("ancilla_autodoc_placed") ~= 1) and ((services.time.calendar().now.turns_since_cataclysm / 86400) >= 80) then
-        do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "robofachq_subcc_a1"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "robofachq_ancilla_bar_autodoc" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+        H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "robofachq_ancilla_bar_autodoc" }, "robofachq_subcc_a1")
         H.eoc_loc_var(H.u(ctx), ctx, "global", "ancilla_autodoc_loc", { terrain = "robofachq_subcc_a1" }, nil, nil, nil, nil, false, true, {  }, {  })
         H.set_var("global", nil, ctx, "ancilla_autodoc_placed", 1)
         H.set_var("global", nil, ctx, "ancilla_autodoc_placed_when", services.turn())
@@ -314,7 +314,7 @@ return function(E, H)
 
     eoc_robofac_hq_place_ancilla_bar = function(ctx)
     if (H.global_var_num("ancilla_bar_placed") ~= 1) and ((services.time.calendar().now.turns_since_cataclysm / 86400) >= 60) then
-        do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "robofachq_subcc_a2"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "robofachq_ancilla_bar_basic" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+        H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "robofachq_ancilla_bar_basic" }, "robofachq_subcc_a2")
         H.eoc_loc_var(H.u(ctx), ctx, "global", "ancilla_bar_loc", { terrain = "robofachq_subcc_a2" }, nil, nil, nil, nil, false, true, {  }, {  })
         H.set_var("global", nil, ctx, "ancilla_bar_exists", 1)
         H.set_var("global", nil, ctx, "ancilla_bar_placed", 1)
@@ -331,21 +331,21 @@ return function(E, H)
 
     eoc_robofac_hq_place_ancilla_bionic_garage = function(ctx)
     if (H.global_var_num("ancilla_autodoc_placed") == 1) and (H.global_var_num("ancilla_bionic_garage_placed") ~= 1) and ((services.time.calendar().now.turns_since_cataclysm / 86400) >= 87) then
-        do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "robofachq_surface_car_entrance"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "robofachq_ancilla_bionic_garage" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+        H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "robofachq_ancilla_bionic_garage" }, "robofachq_surface_car_entrance")
         H.eoc_loc_var(H.u(ctx), ctx, "global", "ancilla_bionic_garage_loc", { terrain = "robofachq_surface_car_entrance" }, nil, nil, nil, nil, false, true, {  }, {  })
         H.set_var("global", nil, ctx, "ancilla_bionic_garage_placed", 1)
         if (not (H.var_num(H.u(ctx), "hub01_completed_missions") >= 1)) and (H.char_has_trait(H.u(ctx), "EXODII_CYBERFRAME_GENERIC") == 1) then
-            do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "robofachq_surface_entrance"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "remove_robofac_intercom" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+            H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "remove_robofac_intercom" }, "robofachq_surface_entrance")
             H.set_var("global", nil, ctx, "hub01_intercom_locked", 1)
-            do local g = H.safe_id("faction", "robofac"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { likes = math.floor(val + 0.5) }) end end
-            do local g = H.safe_id("faction", "robofac"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.respects) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { respects = math.floor(val + 0.5) }) end end
-            do local g = H.safe_id("faction", "robofac"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.trusts) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { trusts = math.floor(val + 0.5) }) end end
-            do local g = H.safe_id("faction", "robofac_auxiliaries_chop_shop"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { likes = math.floor(val + 0.5) }) end end
-            do local g = H.safe_id("faction", "robofac_auxiliaries_chop_shop"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.respects) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { respects = math.floor(val + 0.5) }) end end
-            do local g = H.safe_id("faction", "robofac_auxiliaries_chop_shop"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.trusts) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { trusts = math.floor(val + 0.5) }) end end
-            do local g = H.safe_id("faction", "robofac_auxiliaries"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { likes = math.floor(val + 0.5) }) end end
-            do local g = H.safe_id("faction", "robofac_auxiliaries"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.respects) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { respects = math.floor(val + 0.5) }) end end
-            do local g = H.safe_id("faction", "robofac_auxiliaries"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.trusts) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { trusts = math.floor(val + 0.5) }) end end
+            H.adjust_faction_rep("robofac", "likes", (-100), "=")
+            H.adjust_faction_rep("robofac", "respects", (-100), "=")
+            H.adjust_faction_rep("robofac", "trusts", (-100), "=")
+            H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "likes", (-100), "=")
+            H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "respects", (-100), "=")
+            H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "trusts", (-100), "=")
+            H.adjust_faction_rep("robofac_auxiliaries", "likes", (-100), "=")
+            H.adjust_faction_rep("robofac_auxiliaries", "respects", (-100), "=")
+            H.adjust_faction_rep("robofac_auxiliaries", "trusts", (-100), "=")
         end
         return true
     end
@@ -359,7 +359,7 @@ return function(E, H)
 
     eoc_robofac_hq_place_ancilla_fortress = function(ctx)
     if (H.global_var_num("ancilla_fortress_placed") ~= 1) and ((services.time.calendar().now.turns_since_cataclysm / 86400) >= 45) then
-        do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "robofachq_meteorology2"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "robofachq_ancilla_fortress_basic" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+        H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "robofachq_ancilla_fortress_basic" }, "robofachq_meteorology2")
         H.set_var("global", nil, ctx, "ancilla_fortress_placed", 1)
         return true
     end
@@ -373,9 +373,9 @@ return function(E, H)
 
     eoc_robofac_hq_surface_sandbags = function(ctx)
     if (services.time.calendar().now.turns_since_cataclysm / 86400) >= 20 then
-        do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "robofachq_meteorology1"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "window_sandbags_meteorology1" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
-        do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "robofachq_meteorology2"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "window_sandbags_meteorology2" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
-        do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "robofachq_surface_road2"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "window_sandbags_surface_road2" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+        H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "window_sandbags_meteorology1" }, "robofachq_meteorology1")
+        H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "window_sandbags_meteorology2" }, "robofachq_meteorology2")
+        H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "window_sandbags_surface_road2" }, "robofachq_surface_road2")
         return true
     end
     return false
@@ -383,7 +383,7 @@ return function(E, H)
     EOC["EOC_ROBOFAC_HQ_SURFACE_SANDBAGS"] = eoc_robofac_hq_surface_sandbags
 
     eoc_robofac_lock_intercom = function(ctx)
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then local _omt = _p:project_to('omt'); local _om = "robofachq_surface_entrance"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "remove_robofac_intercom" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
+    H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "remove_robofac_intercom" }, "robofachq_surface_entrance")
     H.set_var("global", nil, ctx, "hub01_intercom_locked", 1)
     return true
     end
@@ -438,94 +438,94 @@ return function(E, H)
     end
 
     COND["EOC_pat_AR_scan"] = function(ctx)
-        return ((H.u(ctx) ~= nil) and ((H.char_snap(H.u(ctx)) or {}).avatar == true) and (((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "unvitrified_orchard", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "LIXA_surface_1a", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "temple_stairs", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "mine_amigara_finale_central", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "highlands", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "exodii_base_x0y0z0", 5) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "microlab_portal_security1", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "labyrinth_entrance", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "corpse_surface", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "xedra_rural_church", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "morgantown_2b", 10) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "cabin_3_reverberation", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "cabin_3_reverberation_hint", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "radiosphere_radio_tower_top", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "radio_tower_reverberation_mp3", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "string_dimension_crossroads", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "mine_spiral_finale_s", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "void_spider_lair", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "default_portal_storm_dungeon_overmap", 3) end)()) or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_1") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_2") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_3") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_5"))) == true
+        return ((H.u(ctx) ~= nil) and ((H.char_snap(H.u(ctx)) or {}).avatar == true) and ((H.char_near_om_loc(H.npc(ctx), "unvitrified_orchard", 3)) or (H.char_near_om_loc(H.npc(ctx), "LIXA_surface_1a", 3)) or (H.char_near_om_loc(H.npc(ctx), "temple_stairs", 3)) or (H.char_near_om_loc(H.npc(ctx), "mine_amigara_finale_central", 3)) or (H.char_near_om_loc(H.npc(ctx), "highlands", 3)) or (H.char_near_om_loc(H.npc(ctx), "exodii_base_x0y0z0", 5)) or (H.char_near_om_loc(H.npc(ctx), "microlab_portal_security1", 3)) or (H.char_near_om_loc(H.npc(ctx), "labyrinth_entrance", 3)) or (H.char_near_om_loc(H.npc(ctx), "corpse_surface", 3)) or (H.char_near_om_loc(H.npc(ctx), "xedra_rural_church", 3)) or (H.char_near_om_loc(H.npc(ctx), "morgantown_2b", 10)) or (H.char_near_om_loc(H.npc(ctx), "cabin_3_reverberation", 3)) or (H.char_near_om_loc(H.npc(ctx), "cabin_3_reverberation_hint", 3)) or (H.char_near_om_loc(H.npc(ctx), "radiosphere_radio_tower_top", 3)) or (H.char_near_om_loc(H.npc(ctx), "radio_tower_reverberation_mp3", 3)) or (H.char_near_om_loc(H.npc(ctx), "string_dimension_crossroads", 3)) or (H.char_near_om_loc(H.npc(ctx), "mine_spiral_finale_s", 3)) or (H.char_near_om_loc(H.npc(ctx), "void_spider_lair", 3)) or (H.char_near_om_loc(H.npc(ctx), "default_portal_storm_dungeon_overmap", 3)) or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_1") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_2") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_3") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_5"))) == true
     end
 
     eoc_pat_ar_scan = function(ctx)
-    if (H.u(ctx) ~= nil) and ((H.char_snap(H.u(ctx)) or {}).avatar == true) and (((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "unvitrified_orchard", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "LIXA_surface_1a", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "temple_stairs", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "mine_amigara_finale_central", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "highlands", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "exodii_base_x0y0z0", 5) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "microlab_portal_security1", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "labyrinth_entrance", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "corpse_surface", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "xedra_rural_church", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "morgantown_2b", 10) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "cabin_3_reverberation", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "cabin_3_reverberation_hint", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "radiosphere_radio_tower_top", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "radio_tower_reverberation_mp3", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "string_dimension_crossroads", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "mine_spiral_finale_s", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "void_spider_lair", 3) end)()) or ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "default_portal_storm_dungeon_overmap", 3) end)()) or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_1") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_2") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_3") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_5")) then
-        if ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "unvitrified_orchard", 3) end)()) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_vitrified", "")))) then
+    if (H.u(ctx) ~= nil) and ((H.char_snap(H.u(ctx)) or {}).avatar == true) and ((H.char_near_om_loc(H.npc(ctx), "unvitrified_orchard", 3)) or (H.char_near_om_loc(H.npc(ctx), "LIXA_surface_1a", 3)) or (H.char_near_om_loc(H.npc(ctx), "temple_stairs", 3)) or (H.char_near_om_loc(H.npc(ctx), "mine_amigara_finale_central", 3)) or (H.char_near_om_loc(H.npc(ctx), "highlands", 3)) or (H.char_near_om_loc(H.npc(ctx), "exodii_base_x0y0z0", 5)) or (H.char_near_om_loc(H.npc(ctx), "microlab_portal_security1", 3)) or (H.char_near_om_loc(H.npc(ctx), "labyrinth_entrance", 3)) or (H.char_near_om_loc(H.npc(ctx), "corpse_surface", 3)) or (H.char_near_om_loc(H.npc(ctx), "xedra_rural_church", 3)) or (H.char_near_om_loc(H.npc(ctx), "morgantown_2b", 10)) or (H.char_near_om_loc(H.npc(ctx), "cabin_3_reverberation", 3)) or (H.char_near_om_loc(H.npc(ctx), "cabin_3_reverberation_hint", 3)) or (H.char_near_om_loc(H.npc(ctx), "radiosphere_radio_tower_top", 3)) or (H.char_near_om_loc(H.npc(ctx), "radio_tower_reverberation_mp3", 3)) or (H.char_near_om_loc(H.npc(ctx), "string_dimension_crossroads", 3)) or (H.char_near_om_loc(H.npc(ctx), "mine_spiral_finale_s", 3)) or (H.char_near_om_loc(H.npc(ctx), "void_spider_lair", 3)) or (H.char_near_om_loc(H.npc(ctx), "default_portal_storm_dungeon_overmap", 3)) or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_1") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_2") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_3") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_5")) then
+        if (H.char_near_om_loc(H.npc(ctx), "unvitrified_orchard", 3)) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_vitrified", "")))) then
             if H.u(ctx) then services.characters.open_topic(H.u(ctx), "TALK_ROBOFAC_MERC_PAT_POI_unvitrified_orchard") end
             H.set_var("actor", H.u(ctx), ctx, "robofac_pat_saw_vitrified", "yes")
         end
-        if ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "LIXA_surface_1a", 3) end)()) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_lixa", "")))) then
+        if (H.char_near_om_loc(H.npc(ctx), "LIXA_surface_1a", 3)) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_lixa", "")))) then
             if H.u(ctx) then services.characters.open_topic(H.u(ctx), "TALK_ROBOFAC_MERC_PAT_POI_LIXA_surface_1a") end
             H.set_var("actor", H.u(ctx), ctx, "robofac_pat_saw_lixa", "yes")
         end
-        if ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "temple_stairs", 3) end)()) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_strange_temple", "")))) then
+        if (H.char_near_om_loc(H.npc(ctx), "temple_stairs", 3)) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_strange_temple", "")))) then
             if H.u(ctx) then services.characters.open_topic(H.u(ctx), "TALK_ROBOFAC_MERC_PAT_POI_temple_stairs") end
             H.set_var("actor", H.u(ctx), ctx, "robofac_pat_saw_strange_temple", "yes")
         end
-        if ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "mine_amigara_finale_central", 3) end)()) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_amigara", "")))) then
+        if (H.char_near_om_loc(H.npc(ctx), "mine_amigara_finale_central", 3)) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_amigara", "")))) then
             if H.u(ctx) then services.characters.open_topic(H.u(ctx), "TALK_ROBOFAC_MERC_PAT_POI_mine_amigara_finale_central") end
             H.set_var("actor", H.u(ctx), ctx, "robofac_pat_saw_amigara", "yes")
         end
-        if ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "highlands", 3) end)()) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_highlands", "")))) then
+        if (H.char_near_om_loc(H.npc(ctx), "highlands", 3)) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_highlands", "")))) then
             ccb.presentation.notice(ctx:expand_text(services.translate("Your comm is filled with static and your HUD glitches.")))
             H.set_var("actor", H.u(ctx), ctx, "robofac_pat_saw_highlands", "yes")
             H.set_var("global", nil, ctx, "robofac_pat_lost_signal_highlands", 1)
         end
-        if ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "exodii_base_x0y0z0", 5) end)()) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_exodii", "")))) then
+        if (H.char_near_om_loc(H.npc(ctx), "exodii_base_x0y0z0", 5)) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_exodii", "")))) then
             if H.u(ctx) then services.characters.open_topic(H.u(ctx), "TALK_ROBOFAC_MERC_PAT_POI_exodii_base_x0y0z0") end
             H.set_var("actor", H.u(ctx), ctx, "robofac_pat_saw_exodii", "yes")
         end
-        if ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "microlab_portal_security1", 3) end)()) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_physics_lab", "")))) then
+        if (H.char_near_om_loc(H.npc(ctx), "microlab_portal_security1", 3)) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_physics_lab", "")))) then
             if H.u(ctx) then services.characters.open_topic(H.u(ctx), "TALK_ROBOFAC_MERC_PAT_POI_microlab_portal_security1") end
             H.set_var("actor", H.u(ctx), ctx, "robofac_pat_saw_physics_lab", "yes")
         end
-        if ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "labyrinth_entrance", 3) end)()) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_labyrinth", "")))) then
+        if (H.char_near_om_loc(H.npc(ctx), "labyrinth_entrance", 3)) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_labyrinth", "")))) then
             ccb.presentation.notice(ctx:expand_text(services.translate("Your comm is filled with static and your HUD glitches.")))
             H.set_var("actor", H.u(ctx), ctx, "robofac_pat_saw_labyrinth", "yes")
             H.set_var("global", nil, ctx, "robofac_pat_lost_signal_labyrinth", 1)
         end
-        if ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "corpse_surface", 3) end)()) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_monster_corpse", "")))) then
+        if (H.char_near_om_loc(H.npc(ctx), "corpse_surface", 3)) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_monster_corpse", "")))) then
             if H.u(ctx) then services.characters.open_topic(H.u(ctx), "TALK_ROBOFAC_MERC_PAT_POI_corpse_surface") end
             H.set_var("actor", H.u(ctx), ctx, "robofac_pat_saw_monster_corpse", "yes")
         end
-        if ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "xedra_rural_church", 3) end)()) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_rural_church", "")))) then
+        if (H.char_near_om_loc(H.npc(ctx), "xedra_rural_church", 3)) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_rural_church", "")))) then
             if H.u(ctx) then services.characters.open_topic(H.u(ctx), "TALK_ROBOFAC_MERC_PAT_POI_xedra_rural_church") end
             H.set_var("actor", H.u(ctx), ctx, "robofac_pat_saw_rural_church", "yes")
         end
-        if ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "morgantown_2b", 10) end)()) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_morgantown", "")))) then
+        if (H.char_near_om_loc(H.npc(ctx), "morgantown_2b", 10)) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_morgantown", "")))) then
             if H.u(ctx) then services.characters.open_topic(H.u(ctx), "TALK_ROBOFAC_MERC_PAT_POI_morgantown_2b_far") end
             H.set_var("actor", H.u(ctx), ctx, "robofac_pat_saw_morgantown", "yes")
         end
-        if ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "morgantown_2b", 2) end)()) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_morgantown_2", "")))) then
+        if (H.char_near_om_loc(H.npc(ctx), "morgantown_2b", 2)) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_morgantown_2", "")))) then
             if H.u(ctx) then services.characters.open_topic(H.u(ctx), "TALK_ROBOFAC_MERC_PAT_POI_morgantown_2b_close") end
             H.set_var("actor", H.u(ctx), ctx, "robofac_pat_saw_morgantown_2", "yes")
         end
-        if ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "cabin_3_reverberation", 3) end)()) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_cabin_reverb", "")))) then
+        if (H.char_near_om_loc(H.npc(ctx), "cabin_3_reverberation", 3)) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_cabin_reverb", "")))) then
             ccb.presentation.notice(ctx:expand_text(services.translate("Your comm is filled with static and your HUD glitches.")))
             H.set_var("actor", H.u(ctx), ctx, "robofac_pat_saw_cabin_reverb", "yes")
             H.set_var("global", nil, ctx, "robofac_pat_lost_signal_cabin_reverb", 1)
         end
-        if ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "radio_tower_reverberation_mp3", 10) end)()) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_radio_tower_reverberation_mp3", "")))) then
+        if (H.char_near_om_loc(H.npc(ctx), "radio_tower_reverberation_mp3", 10)) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_radio_tower_reverberation_mp3", "")))) then
             if H.u(ctx) then services.characters.open_topic(H.u(ctx), "TALK_ROBOFAC_MERC_PAT_POI_radio_tower_reverberation_mp3") end
             H.set_var("actor", H.u(ctx), ctx, "robofac_pat_saw_radio_tower_reverberation_mp3", "yes")
         end
-        if ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "mine_spiral_finale_s", 3) end)()) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_spiral_mine", "")))) then
+        if (H.char_near_om_loc(H.npc(ctx), "mine_spiral_finale_s", 3)) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_spiral_mine", "")))) then
             if H.u(ctx) then services.characters.open_topic(H.u(ctx), "TALK_ROBOFAC_MERC_PAT_POI_mine_spiral_finale_s") end
             H.set_var("actor", H.u(ctx), ctx, "robofac_pat_saw_spiral_mine", "yes")
         end
-        if ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "cabin_3_reverberation_hint", 10) end)()) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_cabin_reverb_hint", "")))) then
+        if (H.char_near_om_loc(H.npc(ctx), "cabin_3_reverberation_hint", 10)) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_cabin_reverb_hint", "")))) then
             if H.u(ctx) then services.characters.open_topic(H.u(ctx), "TALK_ROBOFAC_MERC_PAT_POI_cabin_3_reverberation_hint") end
             H.set_var("actor", H.u(ctx), ctx, "robofac_pat_saw_cabin_reverb_hint", "yes")
         end
-        if ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "radiosphere_radio_tower_top", 3) end)()) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_radiosphere", "")))) then
+        if (H.char_near_om_loc(H.npc(ctx), "radiosphere_radio_tower_top", 3)) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_radiosphere", "")))) then
             ccb.presentation.notice(ctx:expand_text(services.translate("Your comm is filled with static and your HUD glitches.")))
             H.set_var("actor", H.u(ctx), ctx, "robofac_pat_saw_radiosphere", "yes")
             H.set_var("global", nil, ctx, "robofac_pat_lost_signal_radiosphere", 1)
         end
-        if ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "string_dimension_crossroads", 3) end)()) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_string_dimension", "")))) then
+        if (H.char_near_om_loc(H.npc(ctx), "string_dimension_crossroads", 3)) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_string_dimension", "")))) then
             ccb.presentation.notice(ctx:expand_text(services.translate("Your comm is filled with static and your HUD glitches.")))
             H.set_var("actor", H.u(ctx), ctx, "robofac_pat_saw_string_dimension", "yes")
             H.set_var("global", nil, ctx, "robofac_pat_lost_signal_string_dimension", 1)
         end
-        if ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "void_spider_lair", 3) end)()) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_spider_dimension", "")))) then
+        if (H.char_near_om_loc(H.npc(ctx), "void_spider_lair", 3)) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_spider_dimension", "")))) then
             ccb.presentation.notice(ctx:expand_text(services.translate("Your comm is filled with static and your HUD glitches.")))
             H.set_var("actor", H.u(ctx), ctx, "robofac_pat_saw_spider_dimension", "yes")
             H.set_var("global", nil, ctx, "robofac_pat_lost_signal_spider_dimension", 1)
         end
-        if ((function() local s = H.char_snap(H.npc(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "default_portal_storm_dungeon_overmap", 3) end)()) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_portal_storm_dungeon", "")))) then
+        if (H.char_near_om_loc(H.npc(ctx), "default_portal_storm_dungeon_overmap", 3)) and (not ("yes" == (H.var_str("actor", H.u(ctx), ctx, "robofac_pat_saw_portal_storm_dungeon", "")))) then
             ccb.presentation.notice(ctx:expand_text(services.translate("Your comm is filled with static and your HUD glitches.")))
             H.set_var("actor", H.u(ctx), ctx, "robofac_pat_saw_portal_storm_dungeon", "yes")
             H.set_var("global", nil, ctx, "robofac_pat_lost_signal_portal_storm_dungeon", 1)
@@ -571,14 +571,14 @@ return function(E, H)
     end
 
     COND["EOC_BARRY_CHECK_IF_HOME_TRUE_EFFECT"] = function(ctx)
-        return ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "horse_farm_isherwood_14", 0) end)()) == true
+        return (H.char_near_om_loc(H.u(ctx), "horse_farm_isherwood_14", 0)) == true
     end
 
     EOC["EOC_BARRY_CHECK_IF_HOME_TRUE_EFFECT"] = function(ctx)
-    if (function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "horse_farm_isherwood_14", 0) end)() then
+    if H.char_near_om_loc(H.u(ctx), "horse_farm_isherwood_14", 0) then
         H.eoc_loc_var(H.u(ctx), ctx, "global", "barry_return_home_map", { terrain = "horse_farm_isherwood_13" }, { special = H.safe_id('overmap_special', "Isherwood Farm Mutable"), z = 0 }, { kind = "furniture", id = H.safe_id("furniture", "f_sofa") }, { min_radius = 0, max_radius = 0, target_max_radius = 30 }, nil, false, true, {  }, {  })
         H.teleport_to_var(ctx, "global", nil, "barry_return_home_map", { force = true })
-        do local _t = math.max(1, 25); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BARRY_CHECK_IF_HOME_DEACTIVATE", nil) end end
+        H.schedule_eoc(25, "eoc:EOC_BARRY_CHECK_IF_HOME_DEACTIVATE")
         H.eoc_spawn_item(H.u(ctx), "NC_Isherwood_Barry_equip", 1, true, true, nil)
         H.eoc_spawn_item(H.u(ctx), "3006", services.random.native_int(8, 16), false, false, nil)
         return true
@@ -606,11 +606,11 @@ return function(E, H)
     end
 
     COND["EOC_ROBOFAC_HQ_UPDATE_EVENT"] = function(ctx)
-        return (((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.closest(s.creature.position:project_to('omt'), { types = { "robofachq_surface_road1" }, radius = 180, radius_z = 0 }).ok == true end)()) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "robofachq_surface_road1", 4) end)())) and (H.global_var_num("robofac_destroyed") ~= 1)) == true
+        return ((H.char_om_closest(H.u(ctx), { types = { "robofachq_surface_road1" }, radius = 180, radius_z = 0 })) and (not (H.char_near_om_loc(H.u(ctx), "robofachq_surface_road1", 4))) and (H.global_var_num("robofac_destroyed") ~= 1)) == true
     end
 
     eoc_robofac_hq_update_event = function(ctx)
-    if ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.closest(s.creature.position:project_to('omt'), { types = { "robofachq_surface_road1" }, radius = 180, radius_z = 0 }).ok == true end)()) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; return services.overmap.matches_location_near(s.creature.position:project_to('omt'), "robofachq_surface_road1", 4) end)())) and (H.global_var_num("robofac_destroyed") ~= 1) then
+    if (H.char_om_closest(H.u(ctx), { types = { "robofachq_surface_road1" }, radius = 180, radius_z = 0 })) and (not (H.char_near_om_loc(H.u(ctx), "robofachq_surface_road1", 4))) and (H.global_var_num("robofac_destroyed") ~= 1) then
         eoc_robofac_hq_surface_sandbags(H.sub_ctx(ctx))
         eoc_robofac_hq_place_ancilla_fortress(H.sub_ctx(ctx))
         eoc_robofac_hq_place_ancilla_bar(H.sub_ctx(ctx))
@@ -628,9 +628,9 @@ return function(E, H)
 
     EOC["EOC_ROBOFAC_CHOP_SHOP_REPORTED_YOU_TO_HUB"] = function(ctx)
     if not (H.global_var_num("robofac_chop_shop_scientist_1_is_dead") == 1) then
-        do local g = H.safe_id("faction", "robofac"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { likes = math.floor(val + 0.5) }) end end
-        do local g = H.safe_id("faction", "robofac"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.respects) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { respects = math.floor(val + 0.5) }) end end
-        do local g = H.safe_id("faction", "robofac"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.trusts) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { trusts = math.floor(val + 0.5) }) end end
+        H.adjust_faction_rep("robofac", "likes", (-100), "=")
+        H.adjust_faction_rep("robofac", "respects", (-100), "=")
+        H.adjust_faction_rep("robofac", "trusts", (-100), "=")
         eoc_robofac_lock_intercom(H.sub_ctx(ctx))
         return true
     end
@@ -643,12 +643,12 @@ return function(E, H)
 
     EOC["EOC_ROBOFAC_CHOP_SHOP_SCIENTIST_1_REPORTED_YOU_TO_HUB"] = function(ctx)
     if (not (H.global_var_num("robofac_chop_shop_scientist_1_is_dead") == 1)) and (not (H.global_var_num("robofac_chop_shop_scientist_1_kill_orders") == 1)) then
-        do local g = H.safe_id("faction", "robofac_auxiliaries_chop_shop"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { likes = math.floor(val + 0.5) }) end end
-        do local g = H.safe_id("faction", "robofac_auxiliaries_chop_shop"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.respects) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { respects = math.floor(val + 0.5) }) end end
-        do local g = H.safe_id("faction", "robofac_auxiliaries_chop_shop"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.trusts) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { trusts = math.floor(val + 0.5) }) end end
-        do local g = H.safe_id("faction", "robofac"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.likes) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { likes = math.floor(val + 0.5) }) end end
-        do local g = H.safe_id("faction", "robofac"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.respects) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { respects = math.floor(val + 0.5) }) end end
-        do local g = H.safe_id("faction", "robofac"); if g then local r = services.factions.get(g); local cur = (r.ok and r.value and r.value.reputation and r.value.reputation.trusts) or 0; local nxt = (-100); local val = ("=" == "=") and nxt or (("=" == "+=") and (cur + nxt) or (cur - nxt)); services.factions.set_reputation(g, { trusts = math.floor(val + 0.5) }) end end
+        H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "likes", (-100), "=")
+        H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "respects", (-100), "=")
+        H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "trusts", (-100), "=")
+        H.adjust_faction_rep("robofac", "likes", (-100), "=")
+        H.adjust_faction_rep("robofac", "respects", (-100), "=")
+        H.adjust_faction_rep("robofac", "trusts", (-100), "=")
         eoc_robofac_lock_intercom(H.sub_ctx(ctx))
         return true
     end

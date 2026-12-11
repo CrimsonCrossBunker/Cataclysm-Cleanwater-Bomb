@@ -43,9 +43,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 2)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "biokin_breathe_skin"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "biokin_breathe_skin", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_breathe_skin") * 36) + 180) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_breathe_skin") * 72) + 540) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_BREATH_SKIN_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_breathe_skin") * 36) + 180) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_breathe_skin") * 72) + 540) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_BREATH_SKIN_DRAIN")
         return true
     else
         return false
@@ -55,7 +55,7 @@ return function(E, H)
     EOC["EOC_BIOKIN_CHANGE_APPEARANCE"] = function(ctx)
     if H.npc(ctx) then services.npcs.grooming.open_style(H.npc(ctx), 'hair') end
     if H.npc(ctx) then services.npcs.grooming.open_style(H.npc(ctx), 'beard') end
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if H.npc(ctx) and H.u(ctx) and _p then services.items.activate(H.npc(ctx), H.u(ctx), "change_appearance", { target = _p }) end end
+    H.activate_item_action(H.npc(ctx), H.u(ctx), "change_appearance")
     return true
     end
 
@@ -68,9 +68,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 4)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "biokin_climate_control"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "biokin_climate_control", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_climate_control") * 180) + 300) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_climate_control") * 360) + 600) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_CLIMATE_CONTROL_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_climate_control") * 180) + 300) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_climate_control") * 360) + 600) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_CLIMATE_CONTROL_DRAIN")
         return true
     else
         return false
@@ -86,9 +86,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 8)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "biokin_combat_dance"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "biokin_combat_dance", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_combat_dance") * 12) + 40) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_combat_dance") * 59) + 200) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_COMBAT_DANCE_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_combat_dance") * 12) + 40) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_combat_dance") * 59) + 200) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_COMBAT_DANCE_DRAIN")
         return true
     else
         return false
@@ -104,9 +104,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 5)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "biokin_enhance_mobility"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "biokin_enhance_mobility", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_enhance_mobility") * 45) + 300) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_enhance_mobility") * 120) + 900) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_ENHANCE_MOBILITY_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_enhance_mobility") * 45) + 300) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_enhance_mobility") * 120) + 900) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_ENHANCE_MOBILITY_DRAIN")
         return true
     else
         return false
@@ -122,9 +122,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "biokin_guided_evolution", false))
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "biokin_guided_evolution"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "biokin_guided_evolution", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_guided_evolution") * 250) + 2700) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_guided_evolution") * 500) + 6750) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_GUIDED_EVOLUTION_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_guided_evolution") * 250) + 2700) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_guided_evolution") * 500) + 6750) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_GUIDED_EVOLUTION_DRAIN")
         return true
     end
     return false
@@ -139,9 +139,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 5)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "biokin_hammerhand"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "biokin_hammerhand", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_hammerhand") * 450) + 1800) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_hammerhand") * 750) + 5400) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_HAMMERHAND_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_hammerhand") * 450) + 1800) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_hammerhand") * 750) + 5400) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_HAMMERHAND_DRAIN")
         return true
     else
         return false
@@ -157,9 +157,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 4)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "biokin_armor_skin"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "biokin_armor_skin", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_armor_skin") * 86) + 356) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_armor_skin") * 244) + 693) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_HARDENED_SKIN_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_armor_skin") * 86) + 356) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_armor_skin") * 244) + 693) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_HARDENED_SKIN_DRAIN")
         return true
     else
         return false
@@ -172,8 +172,8 @@ return function(E, H)
 
     EOC["EOC_BIOKIN_HURRICANE_BLOWS_MOVE_CANCEL"] = function(ctx)
     if (H.has_effect(H.u(ctx), "effect_biokin_hurricane_blows")) or (H.has_effect(H.u(ctx), "effect_biokin_hurricane_blows_2")) then
-        do local _eg = H.safe_id('effect', "effect_biokin_hurricane_blows"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "effect_biokin_hurricane_blows_2"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_biokin_hurricane_blows")
+        H.remove_effect(H.u(ctx), "effect_biokin_hurricane_blows_2")
         return true
     end
     return false
@@ -196,11 +196,11 @@ return function(E, H)
     end
 
     COND["EOC_BIOKIN_MATRIX_BOOST"] = function(ctx)
-        return (((H.char_has_trait(H.u(ctx), "BIOKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and ((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_BIOKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)())) == true
+        return (((H.char_has_trait(H.u(ctx), "BIOKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_BIOKINESIS"))) == true
     end
 
     EOC["EOC_BIOKIN_MATRIX_BOOST"] = function(ctx)
-    if ((H.char_has_trait(H.u(ctx), "BIOKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and ((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_BIOKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) then
+    if ((H.char_has_trait(H.u(ctx), "BIOKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_BIOKINESIS")) then
         H.set_spell_adj(H.u(ctx), "caster_level", "BIOKINETIC", "", "", 6, "=")
         H.set_spell_adj(H.u(ctx), "caster_level", "", "biokin_flexibility_knack", "", 6, "=")
         H.set_spell_adj(H.u(ctx), "caster_level", "", "biokin_adrenaline_knack", "", 6, "=")
@@ -218,10 +218,10 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 7)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "biokin_metabolism_enhance"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "biokin_metabolism_enhance", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.set_char_val_extra(H.u(ctx), "sleep_deprivation", 10, "-=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_metabolism_enhance") * 250) + 2700) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_metabolism_enhance") * 500) + 6750) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_METABOLISM_ENHANCE_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_metabolism_enhance") * 250) + 2700) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_metabolism_enhance") * 500) + 6750) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_METABOLISM_ENHANCE_DRAIN")
         return true
     else
         return false
@@ -237,9 +237,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 1)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "biokin_overcome_pain"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "biokin_overcome_pain", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_overcome_pain") * 20) + 600) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "spell: biokin_overcome_pain") * 75) + 2100) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_OVERCOME_PAIN_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_overcome_pain") * 20) + 600) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "spell: biokin_overcome_pain") * 75) + 2100) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_OVERCOME_PAIN_DRAIN")
         return true
     else
         return false
@@ -276,9 +276,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 9)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "biokin_perfected_motion"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "biokin_perfected_motion", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_perfected_motion") * 0.5) + 5) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_perfected_motion") * 1.1) + 30) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_PERFECTED_MOTION_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_perfected_motion") * 0.5) + 5) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_perfected_motion") * 1.1) + 30) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_PERFECTED_MOTION_DRAIN")
         return true
     else
         return false
@@ -294,9 +294,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 2)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "biokin_physical_enhance"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "biokin_physical_enhance", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_physical_enhance") * 15) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_physical_enhance") * 90) + 450) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_PHYSICAL_ENHANCE_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_physical_enhance") * 15) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_physical_enhance") * 90) + 450) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_PHYSICAL_ENHANCE_DRAIN")
         return true
     else
         return false
@@ -312,9 +312,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 6)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "biokin_reflex_enhance"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "biokin_reflex_enhance", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_reflex_enhance") * 15) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_reflex_enhance") * 90) + 450) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_REFLEX_ENHANCE_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_reflex_enhance") * 15) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_reflex_enhance") * 90) + 450) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_REFLEX_ENHANCE_DRAIN")
         return true
     else
         return false
@@ -328,7 +328,7 @@ return function(E, H)
     eoc_biokin_remove_breathe_skin = function(ctx)
     if H.has_effect(H.u(ctx), "effect_biokin_breathe_skin") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_biokin_breathe_skin"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_biokin_breathe_skin")
         return true
     end
     return false
@@ -341,7 +341,7 @@ return function(E, H)
 
     eoc_biokin_remove_climate_control = function(ctx)
     if H.has_effect(H.u(ctx), "effect_biokin_climate_control") then
-        do local _eg = H.safe_id('effect', "effect_biokin_climate_control"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_biokin_climate_control")
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
         return true
     end
@@ -356,7 +356,7 @@ return function(E, H)
     eoc_biokin_remove_combat_dance = function(ctx)
     if H.has_effect(H.u(ctx), "effect_biokin_combat_dance") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_biokin_combat_dance"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_biokin_combat_dance")
         return true
     end
     return false
@@ -369,13 +369,13 @@ return function(E, H)
 
     eoc_biokin_remove_enhance_mobility = function(ctx)
     if H.has_effect(H.u(ctx), "effect_biokin_enhance_mobility") then
-        do local g = H.safe_id('item', "biokin_enhance_mobility_item_1"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "biokin_enhance_mobility_item_2"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "biokin_enhance_mobility_item_3"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "biokin_enhance_mobility_item_4"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "biokin_enhance_mobility_item_5"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "biokin_enhance_mobility_item_6"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local _eg = H.safe_id('effect', "effect_biokin_enhance_mobility"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_item(H.u(ctx), "biokin_enhance_mobility_item_1")
+        H.remove_item(H.u(ctx), "biokin_enhance_mobility_item_2")
+        H.remove_item(H.u(ctx), "biokin_enhance_mobility_item_3")
+        H.remove_item(H.u(ctx), "biokin_enhance_mobility_item_4")
+        H.remove_item(H.u(ctx), "biokin_enhance_mobility_item_5")
+        H.remove_item(H.u(ctx), "biokin_enhance_mobility_item_6")
+        H.remove_effect(H.u(ctx), "effect_biokin_enhance_mobility")
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
         return true
     end
@@ -389,7 +389,7 @@ return function(E, H)
 
     eoc_biokin_remove_guided_evolution = function(ctx)
     if H.has_effect(H.u(ctx), "effect_biokin_guided_evolution") then
-        do local _eg = H.safe_id('effect', "effect_biokin_guided_evolution"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_biokin_guided_evolution")
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
         return true
@@ -404,8 +404,8 @@ return function(E, H)
 
     eoc_biokin_remove_hammerhand = function(ctx)
     if H.has_effect(H.u(ctx), "effect_biokin_hammerhand") then
-        do local g = H.safe_id('item', "biokin_hammerhand_item"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local _eg = H.safe_id('effect', "effect_biokin_hammerhand"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_item(H.u(ctx), "biokin_hammerhand_item")
+        H.remove_effect(H.u(ctx), "effect_biokin_hammerhand")
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
         return true
     end
@@ -420,7 +420,7 @@ return function(E, H)
     eoc_biokin_remove_hardened_skin = function(ctx)
     if H.has_effect(H.u(ctx), "effect_biokin_armor_skin") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_biokin_armor_skin"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_biokin_armor_skin")
         return true
     end
     return false
@@ -433,7 +433,7 @@ return function(E, H)
 
     eoc_biokin_remove_metabolism_enhance = function(ctx)
     if H.has_effect(H.u(ctx), "effect_biokin_metabolism_enhance") then
-        do local _eg = H.safe_id('effect', "effect_biokin_metabolism_enhance"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_biokin_metabolism_enhance")
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
         return true
     end
@@ -447,13 +447,13 @@ return function(E, H)
 
     eoc_biokin_remove_overcome_pain = function(ctx)
     if H.has_effect(H.u(ctx), "effect_biokin_overcome_pain") then
-        do local _eg = H.safe_id('effect', "effect_biokin_pkill_1"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "effect_biokin_pkill_2"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "effect_biokin_pkill_3"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "effect_biokin_pkill_4"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "effect_biokin_pkill_5"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "effect_biokin_pkill_6"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "effect_biokin_overcome_pain"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_biokin_pkill_1")
+        H.remove_effect(H.u(ctx), "effect_biokin_pkill_2")
+        H.remove_effect(H.u(ctx), "effect_biokin_pkill_3")
+        H.remove_effect(H.u(ctx), "effect_biokin_pkill_4")
+        H.remove_effect(H.u(ctx), "effect_biokin_pkill_5")
+        H.remove_effect(H.u(ctx), "effect_biokin_pkill_6")
+        H.remove_effect(H.u(ctx), "effect_biokin_overcome_pain")
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
         return true
     end
@@ -469,7 +469,7 @@ return function(E, H)
     if H.has_effect(H.u(ctx), "effect_biokin_perfected_motion") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_biokin_perfected_motion"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_biokin_perfected_motion")
         return true
     end
     return false
@@ -483,7 +483,7 @@ return function(E, H)
     eoc_biokin_remove_physical_enhance = function(ctx)
     if H.has_effect(H.u(ctx), "effect_biokin_physical") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_biokin_physical"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_biokin_physical")
         return true
     end
     return false
@@ -497,7 +497,7 @@ return function(E, H)
     eoc_biokin_remove_reflex_enhance = function(ctx)
     if H.has_effect(H.u(ctx), "effect_biokin_reflex") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_biokin_reflex"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_biokin_reflex")
         return true
     end
     return false
@@ -510,9 +510,9 @@ return function(E, H)
 
     EOC["EOC_BIOKIN_VITAMINOSIS_CALCIUM"] = function(ctx)
     if (H.has_effect(H.u(ctx), "effect_biokin_vitaminosis")) and (H.char_vitamin(H.u(ctx), "calcium") <= (-100)) then
-        do local _a, _v = H.u(ctx), "calcium"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 100; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a = H.u(ctx); if _a then if "-=" == '=' then services.needs.set_calories(_a, math.floor(200 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 200; local _d = ("-=" == '+=') and _nxt or (("-=" == '-=') and -_nxt or (("-=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), false) end end end
-        do local _t = math.max(1, H.rand_int(math.max(0, (120 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2))), math.max(0, (240 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2))))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_VITAMINOSIS_CALCIUM", nil) end end
+        H.adjust_vitamin(H.u(ctx), "calcium", 100, "+=")
+        H.adjust_calories(H.u(ctx), 200, "-=", false)
+        H.schedule_eoc(H.rand_int(math.max(0, (120 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2))), math.max(0, (240 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2)))), "eoc:EOC_BIOKIN_VITAMINOSIS_CALCIUM")
         return true
     end
     return false
@@ -527,8 +527,8 @@ return function(E, H)
         if H.char_val_extra(H.u(ctx), "focus") >= 25 then
             H.set_char_val_extra(H.u(ctx), "focus", (services.random.native_int(0, H.round_half_away(10)) + 5), "-=")
         end
-        do local _a, _sp = H.u(ctx), "biokin_vitaminosis"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
-        do local _t = math.max(1, H.rand_int(900 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 12), 1800 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 25))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_VITAMINOSIS_EXPERIENCE", nil) end end
+        H.adjust_spell_exp(H.u(ctx), "biokin_vitaminosis", H._jm_psionic_power_experience_formula(ctx), "+=")
+        H.schedule_eoc(H.rand_int(900 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 12), 1800 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 25)), "eoc:EOC_BIOKIN_VITAMINOSIS_EXPERIENCE")
         return true
     else
         if H.u(ctx) then services.activities.cancel(H.u(ctx)) end
@@ -542,9 +542,9 @@ return function(E, H)
 
     EOC["EOC_BIOKIN_VITAMINOSIS_IRON"] = function(ctx)
     if (H.has_effect(H.u(ctx), "effect_biokin_vitaminosis")) and (H.char_vitamin(H.u(ctx), "iron") <= (-100)) then
-        do local _a, _v = H.u(ctx), "iron"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 100; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a = H.u(ctx); if _a then if "-=" == '=' then services.needs.set_calories(_a, math.floor(200 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 200; local _d = ("-=" == '+=') and _nxt or (("-=" == '-=') and -_nxt or (("-=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), false) end end end
-        do local _t = math.max(1, H.rand_int(math.max(0, (120 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2))), math.max(0, (240 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2))))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_VITAMINOSIS_IRON", nil) end end
+        H.adjust_vitamin(H.u(ctx), "iron", 100, "+=")
+        H.adjust_calories(H.u(ctx), 200, "-=", false)
+        H.schedule_eoc(H.rand_int(math.max(0, (120 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2))), math.max(0, (240 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2)))), "eoc:EOC_BIOKIN_VITAMINOSIS_IRON")
         return true
     end
     return false
@@ -556,9 +556,9 @@ return function(E, H)
 
     EOC["EOC_BIOKIN_VITAMINOSIS_VITC"] = function(ctx)
     if (H.has_effect(H.u(ctx), "effect_biokin_vitaminosis")) and (H.char_vitamin(H.u(ctx), "vitC") <= (-100)) then
-        do local _a, _v = H.u(ctx), "vitC"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 100; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a = H.u(ctx); if _a then if "-=" == '=' then services.needs.set_calories(_a, math.floor(200 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 200; local _d = ("-=" == '+=') and _nxt or (("-=" == '-=') and -_nxt or (("-=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), false) end end end
-        do local _t = math.max(1, H.rand_int(math.max(0, (120 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2))), math.max(0, (240 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2))))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_VITAMINOSIS_VITC", nil) end end
+        H.adjust_vitamin(H.u(ctx), "vitC", 100, "+=")
+        H.adjust_calories(H.u(ctx), 200, "-=", false)
+        H.schedule_eoc(H.rand_int(math.max(0, (120 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2))), math.max(0, (240 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2)))), "eoc:EOC_BIOKIN_VITAMINOSIS_VITC")
         return true
     end
     return false
@@ -587,11 +587,11 @@ return function(E, H)
     end
 
     COND["EOC_POWERS_IN_NETHER_CHECK_BIOKINESIS_2"] = function(ctx)
-        return ((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_BIOKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) == true
+        return (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_BIOKINESIS")) == true
     end
 
     eoc_powers_in_nether_check_biokinesis_2 = function(ctx)
-    if (function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_BIOKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)() then
+    if H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_BIOKINESIS") then
         H.run_eoc("EOC_POWERS_IN_NETHER_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
         H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
         return true
@@ -627,8 +627,8 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("As you seal your lips, your chest still rises and falls.")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_biokin_breathe_skin", -1, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "biokin_sealed_system"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_breathe_skin") * 36) + 180) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_breathe_skin") * 72) + 540) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_BREATH_SKIN_DRAIN", nil) end end
+        H.remove_effect(H.u(ctx), "biokin_sealed_system")
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_breathe_skin") * 36) + 180) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_breathe_skin") * 72) + 540) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_BREATH_SKIN_DRAIN")
         return true
     else
         eoc_biokin_remove_breathe_skin(H.sub_ctx(ctx))
@@ -645,8 +645,8 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("You feel much more comfortable.")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_biokin_climate_control", -1, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "biokin_sealed_system"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_climate_control") * 180) + 300) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_climate_control") * 360) + 600) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_CLIMATE_CONTROL_DRAIN", nil) end end
+        H.remove_effect(H.u(ctx), "biokin_sealed_system")
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_climate_control") * 180) + 300) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_climate_control") * 360) + 600) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_CLIMATE_CONTROL_DRAIN")
         return true
     else
         eoc_biokin_remove_climate_control(H.sub_ctx(ctx))
@@ -663,7 +663,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("A surge of power fills your body and you begin moving with terrible purpose!")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_biokin_combat_dance", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_combat_dance") * 12) + 40) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_combat_dance") * 59) + 200) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_COMBAT_DANCE_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_combat_dance") * 12) + 40) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_combat_dance") * 59) + 200) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_COMBAT_DANCE_DRAIN")
         return true
     else
         eoc_biokin_remove_combat_dance(H.sub_ctx(ctx))
@@ -680,7 +680,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("Your gear doesn't seem to encumber you as much.")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_biokin_enhance_mobility", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_enhance_mobility") * 45) + 300) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_enhance_mobility") * 120) + 900) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_ENHANCE_MOBILITY_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_enhance_mobility") * 45) + 300) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_enhance_mobility") * 120) + 900) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_ENHANCE_MOBILITY_DRAIN")
         return true
     else
         eoc_biokin_remove_enhance_mobility(H.sub_ctx(ctx))
@@ -698,7 +698,7 @@ return function(E, H)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_biokin_guided_evolution", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_guided_evolution") * 250) + 2700) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_guided_evolution") * 500) + 6750) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_GUIDED_EVOLUTION_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_guided_evolution") * 250) + 2700) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_guided_evolution") * 500) + 6750) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_GUIDED_EVOLUTION_DRAIN")
         return true
     else
         eoc_biokin_remove_guided_evolution(H.sub_ctx(ctx))
@@ -716,7 +716,7 @@ return function(E, H)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_biokin_hammerhand", -1, nil, nil, nil)
         H.eoc_spawn_item(H.u(ctx), "biokin_hammerhand_item", 1, false, true, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_hammerhand") * 450) + 1800) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_hammerhand") * 750) + 5400) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_HAMMERHAND_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_hammerhand") * 450) + 1800) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_hammerhand") * 750) + 5400) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_HAMMERHAND_DRAIN")
         return true
     else
         eoc_biokin_remove_hammerhand(H.sub_ctx(ctx))
@@ -733,7 +733,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("Your skin itches slightly and takes on a waxy appearance.")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_biokin_armor_skin", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_armor_skin") * 86) + 356) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_armor_skin") * 244) + 693) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_HARDENED_SKIN_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_armor_skin") * 86) + 356) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_armor_skin") * 244) + 693) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_HARDENED_SKIN_DRAIN")
         return true
     else
         eoc_biokin_remove_hardened_skin(H.sub_ctx(ctx))
@@ -750,7 +750,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("You supercharge your metabolism.")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_biokin_metabolism_enhance", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_metabolism_enhance") * 250) + 2700) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_metabolism_enhance") * 500) + 6750) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_METABOLISM_ENHANCE_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_metabolism_enhance") * 250) + 2700) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_metabolism_enhance") * 500) + 6750) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_METABOLISM_ENHANCE_DRAIN")
         return true
     else
         eoc_biokin_remove_metabolism_enhance(H.sub_ctx(ctx))
@@ -768,7 +768,7 @@ return function(E, H)
         H.eoc_add_effect(H.u(ctx), "effect_biokin_overcome_pain", -1, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         eoc_biokin_overcome_pain_switcher(H.sub_ctx(ctx))
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_overcome_pain") * 20) + 600) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_overcome_pain") * 75) + 2100) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_OVERCOME_PAIN_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_overcome_pain") * 20) + 600) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_overcome_pain") * 75) + 2100) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_OVERCOME_PAIN_DRAIN")
         return true
     else
         eoc_biokin_remove_overcome_pain(H.sub_ctx(ctx))
@@ -786,7 +786,7 @@ return function(E, H)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_biokin_perfected_motion", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_perfected_motion") * 0.5) + 5) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_perfected_motion") * 1.1) + 30) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_PERFECTED_MOTION_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_perfected_motion") * 0.5) + 5) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_perfected_motion") * 1.1) + 30) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_PERFECTED_MOTION_DRAIN")
         return true
     else
         eoc_biokin_remove_perfected_motion(H.sub_ctx(ctx))
@@ -795,11 +795,11 @@ return function(E, H)
     end
 
     COND["EOC_PERFECTED_MOTION_WATER_RUN_CONTINUANCE"] = function(ctx)
-        return (((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SWIMMABLE"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, "SWIMMABLE") end)()) and (("walk" == (H.var_str("context", nil, ctx, "movement_mode", ""))) or ("crouch" == (H.var_str("context", nil, ctx, "movement_mode", ""))) or ("prone" == (H.var_str("context", nil, ctx, "movement_mode", ""))))) == true
+        return ((H.char_terrain_has_flag(H.u(ctx), "SWIMMABLE")) and (("walk" == (H.var_str("context", nil, ctx, "movement_mode", ""))) or ("crouch" == (H.var_str("context", nil, ctx, "movement_mode", ""))) or ("prone" == (H.var_str("context", nil, ctx, "movement_mode", ""))))) == true
     end
 
     eoc_perfected_motion_water_run_continuance = function(ctx)
-    if ((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SWIMMABLE"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, "SWIMMABLE") end)()) and (("walk" == (H.var_str("context", nil, ctx, "movement_mode", ""))) or ("crouch" == (H.var_str("context", nil, ctx, "movement_mode", ""))) or ("prone" == (H.var_str("context", nil, ctx, "movement_mode", "")))) then
+    if (H.char_terrain_has_flag(H.u(ctx), "SWIMMABLE")) and (("walk" == (H.var_str("context", nil, ctx, "movement_mode", ""))) or ("crouch" == (H.var_str("context", nil, ctx, "movement_mode", ""))) or ("prone" == (H.var_str("context", nil, ctx, "movement_mode", "")))) then
         services.messages.add(ctx:expand_text(services.translate("You are moving too slowly and fall into the water.")), "bad")
         eoc_biokin_remove_perfected_motion(H.sub_ctx(ctx))
         return true
@@ -817,7 +817,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("You enhance your physical prowess.")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_biokin_physical", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_physical_enhance") * 15) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_physical_enhance") * 90) + 450) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_PHYSICAL_ENHANCE_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_physical_enhance") * 15) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_physical_enhance") * 90) + 450) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_PHYSICAL_ENHANCE_DRAIN")
         return true
     else
         eoc_biokin_remove_physical_enhance(H.sub_ctx(ctx))
@@ -834,7 +834,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("You enhance your speed and sensory prowess.")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_biokin_reflex", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_reflex_enhance") * 15) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_reflex_enhance") * 90) + 450) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_REFLEX_ENHANCE_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_reflex_enhance") * 15) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_reflex_enhance") * 90) + 450) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_REFLEX_ENHANCE_DRAIN")
         return true
     else
         eoc_biokin_remove_reflex_enhance(H.sub_ctx(ctx))
@@ -843,13 +843,13 @@ return function(E, H)
     end
 
     EOC["EOC_BIOKIN_VITAMINOSIS"] = function(ctx)
-    do local _g = H.safe_id('activity', "ACT_BIOKIN_VITAMINOSIS_MEDITATE"); if H.u(ctx) and _g then services.activities.assign_timed(H.u(ctx), _g, services.time.duration_from_turns(math.max(1, 144000))) end end
+    H.assign_activity(H.u(ctx), "ACT_BIOKIN_VITAMINOSIS_MEDITATE", 144000)
     H.eoc_add_effect(H.u(ctx), "effect_biokin_vitaminosis", 144000, nil, nil, nil)
-    do local _t = math.max(1, H.rand_int(math.max(0, (120 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2))), math.max(0, (240 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2))))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_VITAMINOSIS_CALCIUM", nil) end end
-    do local _t = math.max(1, H.rand_int(math.max(0, (120 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2))), math.max(0, (240 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2))))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_VITAMINOSIS_IRON", nil) end end
-    do local _t = math.max(1, H.rand_int(math.max(0, (120 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2))), math.max(0, (240 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2))))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_VITAMINOSIS_VITC", nil) end end
-    do local _t = math.max(1, H.rand_int(120 + (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2), 300 + (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 5))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_VITAMINOSIS_ONGOING_NETHER_ATTUNEMENT", nil) end end
-    do local _t = math.max(1, H.rand_int(900 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 12), 1800 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 25))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_BIOKIN_VITAMINOSIS_EXPERIENCE", nil) end end
+    H.schedule_eoc(H.rand_int(math.max(0, (120 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2))), math.max(0, (240 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2)))), "eoc:EOC_BIOKIN_VITAMINOSIS_CALCIUM")
+    H.schedule_eoc(H.rand_int(math.max(0, (120 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2))), math.max(0, (240 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2)))), "eoc:EOC_BIOKIN_VITAMINOSIS_IRON")
+    H.schedule_eoc(H.rand_int(math.max(0, (120 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2))), math.max(0, (240 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2)))), "eoc:EOC_BIOKIN_VITAMINOSIS_VITC")
+    H.schedule_eoc(H.rand_int(120 + (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 2), 300 + (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 5)), "eoc:EOC_BIOKIN_VITAMINOSIS_ONGOING_NETHER_ATTUNEMENT")
+    H.schedule_eoc(H.rand_int(900 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 12), 1800 - (H.char_spell_level(H.u(ctx), "biokin_vitaminosis") * 25)), "eoc:EOC_BIOKIN_VITAMINOSIS_EXPERIENCE")
     return true
     end
 

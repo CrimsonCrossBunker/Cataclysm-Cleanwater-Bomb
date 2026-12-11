@@ -57,11 +57,11 @@ return function(E, H)
     end
 
     COND["EOC_POWERS_IN_NETHER_CHECK_TELEPATHY_2"] = function(ctx)
-        return ((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_TELEPATHY"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) == true
+        return (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_TELEPATHY")) == true
     end
 
     eoc_powers_in_nether_check_telepathy_2 = function(ctx)
-    if (function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_TELEPATHY"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)() then
+    if H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_TELEPATHY") then
         H.run_eoc("EOC_POWERS_IN_NETHER_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
         H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
         return true
@@ -102,11 +102,11 @@ return function(E, H)
     end
 
     COND["EOC_TEEP_MATRIX_BOOST"] = function(ctx)
-        return (((H.char_has_trait(H.u(ctx), "TELEPATH") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and ((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_TELEPATHY"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)())) == true
+        return (((H.char_has_trait(H.u(ctx), "TELEPATH") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_TELEPATHY"))) == true
     end
 
     EOC["EOC_TEEP_MATRIX_BOOST"] = function(ctx)
-    if ((H.char_has_trait(H.u(ctx), "TELEPATH") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and ((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_TELEPATHY"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) then
+    if ((H.char_has_trait(H.u(ctx), "TELEPATH") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_TELEPATHY")) then
         H.set_spell_adj(H.u(ctx), "caster_level", "TELEPATH", "", "", 6, "=")
         H.set_spell_adj(H.u(ctx), "caster_level", "", "telepathic_shield_knack", "", 6, "=")
         H.set_spell_adj(H.u(ctx), "caster_level", "", "telepathic_mind_sense_knack", "", 6, "=")
@@ -130,9 +130,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "telepathic_concentration", false))
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "telepathic_concentration"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "telepathic_concentration", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "telepathic_concentration") * 132) + 560) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telepathic_concentration") * 605) + 1033) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPATH_CONCENTRATION_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telepathic_concentration") * 132) + 560) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telepathic_concentration") * 605) + 1033) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPATH_CONCENTRATION_DRAIN")
         return true
     else
         return false
@@ -145,8 +145,8 @@ return function(E, H)
 
     EOC["EOC_TELEPATH_MESMERISM_REMOVAL_CHARACTER"] = function(ctx)
     if (H.has_effect(H.u(ctx), "psi_stunned")) and (H.has_effect(H.u(ctx), "effect_telepath_mesmerize_tracker")) then
-        do local _eg = H.safe_id('effect', "effect_telepath_mesmerize_tracker"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "psi_stunned"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_telepath_mesmerize_tracker")
+        H.remove_effect(H.u(ctx), "psi_stunned")
         return true
     end
     return false
@@ -158,8 +158,8 @@ return function(E, H)
 
     EOC["EOC_TELEPATH_MESMERISM_REMOVAL_MONSTER"] = function(ctx)
     if (H.has_effect(H.u(ctx), "psi_stunned")) and (H.has_effect(H.u(ctx), "effect_telepath_mesmerize_tracker")) then
-        do local _eg = H.safe_id('effect', "effect_telepath_mesmerize_tracker"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "psi_stunned"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_telepath_mesmerize_tracker")
+        H.remove_effect(H.u(ctx), "psi_stunned")
         return true
     end
     return false
@@ -218,13 +218,13 @@ return function(E, H)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
         if H.char_spell_level(H.u(ctx), "telepathic_morale") >= 1 then
-            do local _a, _sp = H.u(ctx), "telepathic_morale"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "telepathic_morale", H._jm_psionic_power_experience_formula(ctx), "+=")
         else
-            do local _a, _sp = H.u(ctx), "telepathic_morale_knack"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "telepathic_morale_knack", H._jm_psionic_power_experience_formula(ctx), "+=")
         end
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
         do local _g = H.safe_id('morale', "morale_telepathy"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(((((H.char_spell_level(H.u(ctx), "telepathic_morale") + H.char_spell_level(H.u(ctx), "telepathic_morale_knack")) * 1) + 10) * H._jm_psionic_power_modifiers(ctx))), 35, { duration = services.time.duration_from_turns(math.floor(services.random.native_float(((((H.char_spell_level(H.u(ctx), "telepathic_morale") + H.char_spell_level(H.u(ctx), "telepathic_morale_knack")) * 381) + 981) * H._jm_psionic_power_modifiers(ctx)), (((H.char_spell_level(H.u(ctx), "telepathic_morale") * 899) + 2520) * H._jm_psionic_power_modifiers(ctx))))), decay_start = services.time.duration_from_turns(math.floor((services.random.native_float(((((H.char_spell_level(H.u(ctx), "telepathic_morale") + H.char_spell_level(H.u(ctx), "telepathic_morale_knack")) * 381) + 981) * H._jm_psionic_power_modifiers(ctx)), (((H.char_spell_level(H.u(ctx), "telepathic_morale") * 899) + 2520) * H._jm_psionic_power_modifiers(ctx))) / 2))) }) end end
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "telepathic_morale") + H.char_spell_level(H.u(ctx), "telepathic_morale_knack")) * 381) + 981) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "telepathic_morale") + H.char_spell_level(H.u(ctx), "telepathic_morale_knack")) * 899) + 2520) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPATH_MORALE_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "telepathic_morale") + H.char_spell_level(H.u(ctx), "telepathic_morale_knack")) * 381) + 981) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "telepathic_morale") + H.char_spell_level(H.u(ctx), "telepathic_morale_knack")) * 899) + 2520) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPATH_MORALE_DRAIN")
         return true
     else
         return false
@@ -288,7 +288,7 @@ return function(E, H)
     EOC["EOC_TELEPATH_OBSCURITY_REMOVAL_CHARACTER"] = function(ctx)
     if H.npc(ctx) ~= nil then
         if (H.has_effect(H.u(ctx), "telepathic_ignorance")) and (H.has_effect(H.npc(ctx), "telepathic_ignorance_self")) then
-            do local _eg = H.safe_id('effect', "telepathic_ignorance"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+            H.remove_effect(H.u(ctx), "telepathic_ignorance")
         end
         return true
     end
@@ -302,7 +302,7 @@ return function(E, H)
     EOC["EOC_TELEPATH_OBSCURITY_REMOVAL_MONSTER"] = function(ctx)
     if H.npc(ctx) ~= nil then
         if (H.has_effect(H.u(ctx), "telepathic_ignorance")) and (H.has_effect(H.npc(ctx), "telepathic_ignorance_self")) then
-            do local _eg = H.safe_id('effect', "telepathic_ignorance"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+            H.remove_effect(H.u(ctx), "telepathic_ignorance")
         end
         return true
     end
@@ -333,7 +333,7 @@ return function(E, H)
     eoc_telepath_remove_sense_minds = function(ctx)
     if H.has_effect(H.u(ctx), "effect_telepath_sense_minds") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_telepath_sense_minds"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_telepath_sense_minds")
         return true
     end
     return false
@@ -347,7 +347,7 @@ return function(E, H)
     eoc_telepath_remove_telepathic_concentration = function(ctx)
     if H.has_effect(H.u(ctx), "effect_telepathic_learning_bonus") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_telepathic_learning_bonus"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_telepathic_learning_bonus")
         return true
     end
     return false
@@ -361,7 +361,7 @@ return function(E, H)
     eoc_telepath_remove_telepathic_morale = function(ctx)
     if H.has_effect(H.u(ctx), "effect_telepathic_morale") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_telepathic_morale"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_telepathic_morale")
         return true
     end
     return false
@@ -375,7 +375,7 @@ return function(E, H)
     eoc_telepath_remove_telepathic_shield = function(ctx)
     if H.has_effect(H.u(ctx), "effect_telepathic_psi_armor") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_telepathic_psi_armor"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_telepathic_psi_armor")
         return true
     end
     return false
@@ -396,12 +396,12 @@ return function(E, H)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
         if H.char_spell_level(H.u(ctx), "telepathic_mind_sense") >= 1 then
-            do local _a, _sp = H.u(ctx), "telepathic_mind_sense"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "telepathic_mind_sense", H._jm_psionic_power_experience_formula(ctx), "+=")
         else
-            do local _a, _sp = H.u(ctx), "telepathic_mind_sense_knack"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "telepathic_mind_sense_knack", H._jm_psionic_power_experience_formula(ctx), "+=")
         end
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "telepathic_mind_sense") + H.char_spell_level(H.u(ctx), "telepathic_mind_sense_knack")) * 26) + 90) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "telepathic_mind_sense") + H.char_spell_level(H.u(ctx), "telepathic_mind_sense_knack")) * 131) + 600) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPATH_SENSE_MINDS_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "telepathic_mind_sense") + H.char_spell_level(H.u(ctx), "telepathic_mind_sense_knack")) * 26) + 90) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "telepathic_mind_sense") + H.char_spell_level(H.u(ctx), "telepathic_mind_sense_knack")) * 131) + 600) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPATH_SENSE_MINDS_DRAIN")
         return true
     else
         return false
@@ -422,12 +422,12 @@ return function(E, H)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
         if H.char_spell_level(H.u(ctx), "telepathic_shield") >= 1 then
-            do local _a, _sp = H.u(ctx), "telepathic_shield"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "telepathic_shield", H._jm_psionic_power_experience_formula(ctx), "+=")
         else
-            do local _a, _sp = H.u(ctx), "telepathic_shield_knack"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "telepathic_shield_knack", H._jm_psionic_power_experience_formula(ctx), "+=")
         end
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "telepathic_shield") + H.char_spell_level(H.u(ctx), "telepathic_shield_knack")) * 15) + 180) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "telepathic_shield") + H.char_spell_level(H.u(ctx), "telepathic_shield_knack")) * 36) + 720) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPATH_SHIELD_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "telepathic_shield") + H.char_spell_level(H.u(ctx), "telepathic_shield_knack")) * 15) + 180) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "telepathic_shield") + H.char_spell_level(H.u(ctx), "telepathic_shield_knack")) * 36) + 720) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPATH_SHIELD_DRAIN")
         return true
     else
         return false
@@ -513,7 +513,7 @@ return function(E, H)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.run_eoc("EOC_VITAKIN_REMOVE_NO_NEED_FOR_SLEEP", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_telepathic_learning_bonus", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "telepathic_concentration") * 132) + 560) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telepathic_concentration") * 605) + 1033) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPATH_CONCENTRATION_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telepathic_concentration") * 132) + 560) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telepathic_concentration") * 605) + 1033) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPATH_CONCENTRATION_DRAIN")
         return true
     else
         eoc_telepath_remove_telepathic_concentration(H.sub_ctx(ctx))
@@ -531,7 +531,7 @@ return function(E, H)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_telepathic_morale", -1, nil, nil, nil)
         do local _g = H.safe_id('morale', "morale_telepathy"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(((((H.char_spell_level(H.u(ctx), "telepathic_morale") + H.char_spell_level(H.u(ctx), "telepathic_morale_knack")) * 1) + 10) * H._jm_psionic_power_modifiers(ctx))), 35, { duration = services.time.duration_from_turns(math.floor(services.random.native_float(((((H.char_spell_level(H.u(ctx), "telepathic_morale") + H.char_spell_level(H.u(ctx), "telepathic_morale_knack")) * 381) + 981) * H._jm_psionic_power_modifiers(ctx)), (((H.char_spell_level(H.u(ctx), "telepathic_morale") * 899) + 2520) * H._jm_psionic_power_modifiers(ctx))))), decay_start = services.time.duration_from_turns(math.floor((services.random.native_float(((((H.char_spell_level(H.u(ctx), "telepathic_morale") + H.char_spell_level(H.u(ctx), "telepathic_morale_knack")) * 381) + 981) * H._jm_psionic_power_modifiers(ctx)), (((H.char_spell_level(H.u(ctx), "telepathic_morale") * 899) + 2520) * H._jm_psionic_power_modifiers(ctx))) / 2))) }) end end
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "telepathic_morale") + H.char_spell_level(H.u(ctx), "telepathic_morale_knack")) * 381) + 981) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "telepathic_morale") + H.char_spell_level(H.u(ctx), "telepathic_morale_knack")) * 899) + 2520) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPATH_MORALE_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "telepathic_morale") + H.char_spell_level(H.u(ctx), "telepathic_morale_knack")) * 381) + 981) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "telepathic_morale") + H.char_spell_level(H.u(ctx), "telepathic_morale_knack")) * 899) + 2520) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPATH_MORALE_DRAIN")
         return true
     else
         eoc_telepath_remove_telepathic_morale(H.sub_ctx(ctx))
@@ -549,7 +549,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("You reach out with your powers, looking for nearby minds.")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_telepath_sense_minds", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "telepathic_mind_sense") + H.char_spell_level(H.u(ctx), "telepathic_mind_sense_knack")) * 26) + 90) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "telepathic_mind_sense") + H.char_spell_level(H.u(ctx), "telepathic_mind_sense_knack")) * 131) + 600) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPATH_SENSE_MINDS_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "telepathic_mind_sense") + H.char_spell_level(H.u(ctx), "telepathic_mind_sense_knack")) * 26) + 90) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "telepathic_mind_sense") + H.char_spell_level(H.u(ctx), "telepathic_mind_sense_knack")) * 131) + 600) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPATH_SENSE_MINDS_DRAIN")
         return true
     else
         eoc_telepath_remove_sense_minds(H.sub_ctx(ctx))
@@ -566,7 +566,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("You begin shielding your thoughts.")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_telepathic_psi_armor", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "telepathic_shield") + H.char_spell_level(H.u(ctx), "telepathic_shield_knack")) * 15) + 180) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "telepathic_shield") + H.char_spell_level(H.u(ctx), "telepathic_shield_knack")) * 36) + 720) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_TELEPATH_SHIELD_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "telepathic_shield") + H.char_spell_level(H.u(ctx), "telepathic_shield_knack")) * 15) + 180) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "telepathic_shield") + H.char_spell_level(H.u(ctx), "telepathic_shield_knack")) * 36) + 720) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPATH_SHIELD_DRAIN")
         return true
     else
         eoc_telepath_remove_telepathic_shield(H.sub_ctx(ctx))

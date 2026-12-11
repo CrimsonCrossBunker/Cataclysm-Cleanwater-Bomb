@@ -72,8 +72,8 @@ return function(E, H)
 
     EOC["EOC_LILIN_AOE_DAZE"] = function(ctx)
     H.eoc_cast_spell(H.u(ctx), "lilin_aoe_daze_spell_real", false, nil)
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then services.sound.emit(_p, 20, "alert", ctx:expand_text(services.translate("You let out a piercing cry!")), false) end end
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if _p then services.sound.emit(_p, 35, "alert", ctx:expand_text(services.translate("You let out a piercing cry!")), false) end end
+    H.emit_sound_at(H.creature_pos(H.u(ctx)), 20, "alert", ctx:expand_text(services.translate("You let out a piercing cry!")), false)
+    H.emit_sound_at(H.creature_pos(H.u(ctx)), 35, "alert", ctx:expand_text(services.translate("You let out a piercing cry!")), false)
     services.messages.add(ctx:expand_text(services.translate("You let out a piercing cry!")), "neutral")
     return true
     end
@@ -125,8 +125,8 @@ return function(E, H)
     EOC["EOC_LILIN_CHANGE_WEATHER_DENSE_FOG_REMOVE"] = function(ctx)
     if H.global_var_num("magic_weather_dense_fog") == 1 then
         services.messages.add(ctx:expand_text(services.translate("The thick fog begins to disperse.")), "neutral")
-        do local _eg = H.safe_id('effect', "effect_controlling_weather_fog"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _t = math.max(1, H.rand_int(15, 45)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_CALL_NEXT_WEATHER", nil) end end
+        H.remove_effect(H.u(ctx), "effect_controlling_weather_fog")
+        H.schedule_eoc(H.rand_int(15, 45), "eoc:EOC_CALL_NEXT_WEATHER")
         H.set_var("global", nil, ctx, "magic_weather_dense_fog", 0)
         return true
     end
@@ -137,12 +137,12 @@ return function(E, H)
     services.messages.add(ctx:expand_text(services.translate("You infuse your ruach into the plague-infected <u_name>.")), "neutral")
     H.eoc_add_effect(H.u(ctx), "effect_lilin_supernatural_disease_focused", H.rand_int(1 + ((((H.char_vitamin(H.npc(ctx), "lilin_ruach_vitamin") * 0.03) * ((H.char_has_trait(H.npc(ctx), "INFIMMUNE") * 0.25) + 1)) * ((H.char_has_trait(H.npc(ctx), "DISIMMUNE") * 0.25) + 1)) * ((H.char_has_trait(H.npc(ctx), "LILIN_DISEASE_DAMAGE_STRIKES") * 0.35) + 1)), 15 + ((((H.char_vitamin(H.npc(ctx), "lilin_ruach_vitamin") * 0.09) * ((H.char_has_trait(H.npc(ctx), "INFIMMUNE") * 0.25) + 1)) * ((H.char_has_trait(H.npc(ctx), "DISIMMUNE") * 0.25) + 1)) * ((H.char_has_trait(H.npc(ctx), "LILIN_DISEASE_DAMAGE_STRIKES") * 0.35) + 1))), nil, nil, nil)
     if H.u(ctx) ~= nil then
-        do local _g, _a = H.safe_id('damage_type', "biological"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, (services.random.native_float(4, 8) * math.max((H.char_vitamin(H.npc(ctx), "lilin_ruach_vitamin") / 3000), 1)), { body_part = H.safe_id('body_part', "head") }) end end
-        do local _g, _a = H.safe_id('damage_type', "biological"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, (services.random.native_float(4, 8) * math.max((H.char_vitamin(H.npc(ctx), "lilin_ruach_vitamin") / 3000), 1)), { body_part = H.safe_id('body_part', "arm_l") }) end end
-        do local _g, _a = H.safe_id('damage_type', "biological"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, (services.random.native_float(4, 8) * math.max((H.char_vitamin(H.npc(ctx), "lilin_ruach_vitamin") / 3000), 1)), { body_part = H.safe_id('body_part', "arm_r") }) end end
-        do local _g, _a = H.safe_id('damage_type', "biological"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, (services.random.native_float(4, 8) * math.max((H.char_vitamin(H.npc(ctx), "lilin_ruach_vitamin") / 3000), 1)), { body_part = H.safe_id('body_part', "torso") }) end end
-        do local _g, _a = H.safe_id('damage_type', "biological"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, (services.random.native_float(4, 8) * math.max((H.char_vitamin(H.npc(ctx), "lilin_ruach_vitamin") / 3000), 1)), { body_part = H.safe_id('body_part', "leg_r") }) end end
-        do local _g, _a = H.safe_id('damage_type', "biological"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, (services.random.native_float(4, 8) * math.max((H.char_vitamin(H.npc(ctx), "lilin_ruach_vitamin") / 3000), 1)), { body_part = H.safe_id('body_part', "leg_l") }) end end
+        H.damage_creature(H.u(ctx), "biological", (services.random.native_float(4, 8) * math.max((H.char_vitamin(H.npc(ctx), "lilin_ruach_vitamin") / 3000), 1)), "head")
+        H.damage_creature(H.u(ctx), "biological", (services.random.native_float(4, 8) * math.max((H.char_vitamin(H.npc(ctx), "lilin_ruach_vitamin") / 3000), 1)), "arm_l")
+        H.damage_creature(H.u(ctx), "biological", (services.random.native_float(4, 8) * math.max((H.char_vitamin(H.npc(ctx), "lilin_ruach_vitamin") / 3000), 1)), "arm_r")
+        H.damage_creature(H.u(ctx), "biological", (services.random.native_float(4, 8) * math.max((H.char_vitamin(H.npc(ctx), "lilin_ruach_vitamin") / 3000), 1)), "torso")
+        H.damage_creature(H.u(ctx), "biological", (services.random.native_float(4, 8) * math.max((H.char_vitamin(H.npc(ctx), "lilin_ruach_vitamin") / 3000), 1)), "leg_r")
+        H.damage_creature(H.u(ctx), "biological", (services.random.native_float(4, 8) * math.max((H.char_vitamin(H.npc(ctx), "lilin_ruach_vitamin") / 3000), 1)), "leg_l")
     else
         do local _g, _a = H.safe_id('damage_type', "biological"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, (services.random.native_float(10, 35) * math.max((H.char_vitamin(H.npc(ctx), "lilin_ruach_vitamin") / 3000), 1)), nil) end end
     end
@@ -205,17 +205,17 @@ return function(E, H)
     EOC["EOC_LILIN_DRAIN_RUACH_INCREASE_DISTANCE_FALLBACK_2"] = eoc_lilin_drain_ruach_increase_distance_fallback_2
 
     EOC["EOC_LILIN_GAINS_STRENGTH_TO_STRENGTH_CHOOSE_DEXTERITY"] = function(ctx)
-    do local _g = H.safe_id('mutation', "LILIN_ATTRIBUTE_BONUSES_DEXTERITY"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+    H.grant_mutation(H.u(ctx), "LILIN_ATTRIBUTE_BONUSES_DEXTERITY")
     return true
     end
 
     EOC["EOC_LILIN_GAINS_STRENGTH_TO_STRENGTH_CHOOSE_PERCEPTION"] = function(ctx)
-    do local _g = H.safe_id('mutation', "LILIN_ATTRIBUTE_BONUSES_PERCEPTION"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+    H.grant_mutation(H.u(ctx), "LILIN_ATTRIBUTE_BONUSES_PERCEPTION")
     return true
     end
 
     EOC["EOC_LILIN_GAINS_STRENGTH_TO_STRENGTH_CHOOSE_STRENGTH"] = function(ctx)
-    do local _g = H.safe_id('mutation', "LILIN_ATTRIBUTE_BONUSES_STRENGTH"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+    H.grant_mutation(H.u(ctx), "LILIN_ATTRIBUTE_BONUSES_STRENGTH")
     return true
     end
 
@@ -227,11 +227,11 @@ return function(E, H)
     if (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and (not (not services.gameplay.environment.is_night())) and services.random.native_probability((H.var_num(H.u(ctx), "lilin_amount_of_ruach_spent_for_powers")), (250)) and (not (H.has_effect(H.u(ctx), "effect_gained_lilin_power"))) then
         if H.char_vitamin(H.u(ctx), "lilin_ruach_vitamin") >= 1 then
             services.messages.add(ctx:expand_text(services.translate("Under the light of the moon, you realize a new way to use your stolen ruach to empower yourself.")), "good")
-            do local _a, _v = H.u(ctx), "mutagen_lilin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 2500; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-            do local _a, _v = H.u(ctx), "mutagen"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 1000; local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+            H.adjust_vitamin(H.u(ctx), "mutagen_lilin", 2500, "+=")
+            H.adjust_vitamin(H.u(ctx), "mutagen", 1000, "+=")
             if H.u(ctx) then services.mutations.mutate(H.u(ctx), 0, true) end
-            do local _a, _v = H.u(ctx), "mutagen_lilin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 2500; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-            do local _a, _v = H.u(ctx), "mutagen"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 1000; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+            H.adjust_vitamin(H.u(ctx), "mutagen_lilin", 2500, "-=")
+            H.adjust_vitamin(H.u(ctx), "mutagen", 1000, "-=")
             H.set_var("actor", H.u(ctx), ctx, "lilin_new_power_delay_timer", math.min((services.random.native_int(0, H.round_half_away(86400)) + (H.char_sum_traits_cat(H.u(ctx), "LILIN", "ALL") * 1200)), 604800))
             H.eoc_add_effect(H.u(ctx), "effect_gained_lilin_power", H.var_num(H.u(ctx), "lilin_new_power_delay_timer"), nil, nil, nil)
             H.set_var("actor", H.u(ctx), ctx, "lilin_amount_of_ruach_spent_for_powers", 0)
@@ -240,7 +240,7 @@ return function(E, H)
         return true
     else
         if not (not services.gameplay.environment.is_night()) then
-            do local _t = math.max(1, H.rand_int(3600, 7200)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_LILIN_GAIN_POWERS_AT_NIGHT_ACTIVE", nil) end end
+            H.schedule_eoc(H.rand_int(3600, 7200), "eoc:EOC_LILIN_GAIN_POWERS_AT_NIGHT_ACTIVE")
         end
         return false
     end
@@ -265,7 +265,7 @@ return function(E, H)
 
     EOC["EOC_LILIN_INSTANT_HEAL"] = function(ctx)
     if (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) and (not (not services.gameplay.environment.is_night())) and (not (H.moon_phase() == 0)) and (((services.weather.current().weather and services.weather.current().weather.value) == "sunny") or ((services.weather.current().weather and services.weather.current().weather.value) == "clear")) then
-        do local _a, _v = H.u(ctx), "lilin_ruach_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = (1200 * H._jm_lilin_has_ruach_efficiency(ctx)); local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.u(ctx), "lilin_ruach_vitamin", (1200 * H._jm_lilin_has_ruach_efficiency(ctx)), "-=")
         services.messages.add(ctx:expand_text(services.translate("Your wounded flesh knits together in moments.")), "neutral")
         if H.char_hp(H.u(ctx), "torso", false) < H.char_hp(H.u(ctx), "torso", true) then
             H.set_char_hp(H.u(ctx), "torso", (25 * math.min((H.char_vitamin(H.u(ctx), "lilin_ruach_vitamin") / 4000), 1)), "+=")
@@ -310,8 +310,8 @@ return function(E, H)
 
     EOC["EOC_LILIN_MESMERISM_REMOVAL_CHARACTER"] = function(ctx)
     if (H.has_effect(H.u(ctx), "stunned")) and (H.has_effect(H.u(ctx), "effect_lilin_mesmerize_tracker")) then
-        do local _eg = H.safe_id('effect', "effect_lilin_mesmerize_tracker"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "stunned"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_lilin_mesmerize_tracker")
+        H.remove_effect(H.u(ctx), "stunned")
         return true
     end
     return false
@@ -323,8 +323,8 @@ return function(E, H)
 
     EOC["EOC_LILIN_MESMERISM_REMOVAL_MONSTER"] = function(ctx)
     if (H.has_effect(H.u(ctx), "stunned")) and (H.has_effect(H.u(ctx), "effect_lilin_mesmerize_tracker")) then
-        do local _eg = H.safe_id('effect', "effect_lilin_mesmerize_tracker"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "stunned"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_lilin_mesmerize_tracker")
+        H.remove_effect(H.u(ctx), "stunned")
         return true
     end
     return false
@@ -390,12 +390,12 @@ return function(E, H)
     end
     if (H.has_effect(H.u(ctx), "pre_flu")) and services.random.native_probability((((1 + H.char_health(H.u(ctx))) <= (-0)) and (1) or (0)), ((3 + (H.char_has_trait(H.u(ctx), "DISRESISTANT") * 3)) + ((((H.u(ctx) and H.safe_id('json_flag', "NO_DISEASE") and services.characters.has_flag(H.u(ctx), H.safe_id('json_flag', "NO_DISEASE")).value) == true) and 1 or 0) * 1000))) then
         services.messages.add(ctx:expand_text(services.translate("Infecting <u_name> with the flu.")), "debug")
-        do local _eg = H.safe_id('effect', "pre_flu"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "pre_flu")
         H.eoc_add_effect(H.u(ctx), "influenza", H.rand_int(345600, 1036800), nil, nil, nil)
     end
     if (H.has_effect(H.u(ctx), "pre_common_cold")) and services.random.native_probability((((1 + H.char_health(H.u(ctx))) <= (-0)) and (1) or (0)), ((3 + (H.char_has_trait(H.u(ctx), "DISRESISTANT") * 3)) + ((((H.u(ctx) and H.safe_id('json_flag', "NO_DISEASE") and services.characters.has_flag(H.u(ctx), H.safe_id('json_flag', "NO_DISEASE")).value) == true) and 1 or 0) * 1000))) then
         services.messages.add(ctx:expand_text(services.translate("Infecting <u_name> with a cold.")), "debug")
-        do local _eg = H.safe_id('effect', "pre_common_cold"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "pre_common_cold")
         H.eoc_add_effect(H.u(ctx), "common_cold", H.rand_int(345600, 1036800), nil, nil, nil)
     end
     if (not (H.creature_has_effect(H.u(ctx), "pre_common_cold") or H.creature_has_effect(H.u(ctx), "common_cold") or H.creature_has_effect(H.u(ctx), "pre_flu") or H.creature_has_effect(H.u(ctx), "influenza"))) and services.random.native_probability(((((1 + ((H.char_health(H.u(ctx)) <= 0) and (1) or (0))) + ((H.char_health(H.u(ctx)) <= (-100)) and (1) or (0))) + ((H.char_health(H.u(ctx)) <= (-150)) and (1) or (0))) + ((H.char_health(H.u(ctx)) <= (-175)) and (1) or (0))), ((6 + (H.char_has_trait(H.u(ctx), "DISRESISTANT") * 6)) + ((((H.u(ctx) and H.safe_id('json_flag', "NO_DISEASE") and services.characters.has_flag(H.u(ctx), H.safe_id('json_flag', "NO_DISEASE")).value) == true) and 1 or 0) * 5000))) then
@@ -446,9 +446,9 @@ return function(E, H)
     eoc_lilin_prevent_death_processing = function(ctx)
     if H.char_has_trait(H.u(ctx), "LILIN_PREVENT_DEATH_TRIGGER") == 1 then
         if H.char_vitamin(H.u(ctx), "lilin_ruach_vitamin") > (3000 * H._jm_lilin_has_ruach_efficiency(ctx)) then
-            do local _a, _v = H.u(ctx), "lilin_ruach_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = (3000 * H._jm_lilin_has_ruach_efficiency(ctx)); local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+            H.adjust_vitamin(H.u(ctx), "lilin_ruach_vitamin", (3000 * H._jm_lilin_has_ruach_efficiency(ctx)), "-=")
         else
-            do local _a, _v = H.u(ctx), "lilin_ruach_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+            H.adjust_vitamin(H.u(ctx), "lilin_ruach_vitamin", 0, "=")
         end
         H.set_char_hp(H.u(ctx), "ALL_MINOR", 999, "=")
         H.set_char_hp(H.u(ctx), "torso", math.max(H.var_num(H.u(ctx), "lilin_return_from_death_hp_torso"), 10), "=")
@@ -457,26 +457,26 @@ return function(E, H)
         H.set_char_hp(H.u(ctx), "arm_r", math.max(H.var_num(H.u(ctx), "lilin_return_from_death_hp_arm_r"), 10), "=")
         H.set_char_hp(H.u(ctx), "leg_l", math.max(H.var_num(H.u(ctx), "lilin_return_from_death_hp_leg_l"), 10), "=")
         H.set_char_hp(H.u(ctx), "leg_r", math.max(H.var_num(H.u(ctx), "lilin_return_from_death_hp_leg_r"), 10), "=")
-        do local _a, _v = H.u(ctx), "redcells"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "bad_food"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.u(ctx), "blood"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 0; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _eg = H.safe_id('effect', "corroding"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "dazed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "downed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "stunned"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "venom_blind"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "sap"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "staggered_character"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "nausea"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "bleed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "blind"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "deaf"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "grabbed"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _eg = H.safe_id('effect', "tpollen"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.adjust_vitamin(H.u(ctx), "redcells", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "bad_food", 0, "=")
+        H.adjust_vitamin(H.u(ctx), "blood", 0, "=")
+        H.remove_effect(H.u(ctx), "corroding")
+        H.remove_effect(H.u(ctx), "dazed")
+        H.remove_effect(H.u(ctx), "downed")
+        H.remove_effect(H.u(ctx), "stunned")
+        H.remove_effect(H.u(ctx), "venom_blind")
+        H.remove_effect(H.u(ctx), "sap")
+        H.remove_effect(H.u(ctx), "staggered_character")
+        H.remove_effect(H.u(ctx), "nausea")
+        H.remove_effect(H.u(ctx), "bleed")
+        H.remove_effect(H.u(ctx), "blind")
+        H.remove_effect(H.u(ctx), "deaf")
+        H.remove_effect(H.u(ctx), "grabbed")
+        H.remove_effect(H.u(ctx), "tpollen")
         H.eoc_add_effect(H.u(ctx), "lilit_prevent_death_escape", 15, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "lilit_prevent_death_cooldown", 300, nil, nil, nil)
-        do local _a, _v = H.u(ctx), "lilin_ruach_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = (360 * H._jm_lilin_has_ruach_efficiency(ctx)); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _g = H.safe_id('mutation', "LILIN_TURN_INTO_OWL"); if H.u(ctx) and _g then services.mutations.invoke_activation(H.u(ctx), _g, true) end end
+        H.adjust_vitamin(H.u(ctx), "lilin_ruach_vitamin", (360 * H._jm_lilin_has_ruach_efficiency(ctx)), "+=")
+        H.activate_mutation(H.u(ctx), "LILIN_TURN_INTO_OWL")
         return true
     end
     return false
@@ -495,12 +495,12 @@ return function(E, H)
         if (services.random.native_int(0, H.round_half_away(2)) == 2) and (H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") >= 5) then
             H.npc_mood_write(H.npc(ctx), "value", 1, "-=")
         end
-        do local _g, _a = H.safe_id('damage_type', "biological"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), { body_part = H.safe_id('body_part', "head") }) end end
-        do local _g, _a = H.safe_id('damage_type', "biological"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), { body_part = H.safe_id('body_part', "arm_l") }) end end
-        do local _g, _a = H.safe_id('damage_type', "biological"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), { body_part = H.safe_id('body_part', "arm_r") }) end end
-        do local _g, _a = H.safe_id('damage_type', "biological"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), { body_part = H.safe_id('body_part', "torso") }) end end
-        do local _g, _a = H.safe_id('damage_type', "biological"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), { body_part = H.safe_id('body_part', "leg_r") }) end end
-        do local _g, _a = H.safe_id('damage_type', "biological"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), { body_part = H.safe_id('body_part', "leg_l") }) end end
+        H.damage_creature(H.u(ctx), "biological", math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), "head")
+        H.damage_creature(H.u(ctx), "biological", math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), "arm_l")
+        H.damage_creature(H.u(ctx), "biological", math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), "arm_r")
+        H.damage_creature(H.u(ctx), "biological", math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), "torso")
+        H.damage_creature(H.u(ctx), "biological", math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), "leg_r")
+        H.damage_creature(H.u(ctx), "biological", math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), "leg_l")
         if (services.random.native_int(0, H.round_half_away(1)) == 1) and (H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") >= 2) then
             H.set_char_val_extra(H.u(ctx), "sleepiness", (2 + (H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") * 1.5)), "+=")
         end
@@ -531,12 +531,12 @@ return function(E, H)
     if (services.random.native_int(0, H.round_half_away(2)) == 2) and (H.has_effect(H.u(ctx), "effect_lilin_allowed_ruach_drain")) and (H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") >= 2) then
         H.npc_mood_write(H.npc(ctx), "value", (1 + (H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2)), "-=")
     end
-    do local _g, _a = H.safe_id('damage_type', "biological"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), { body_part = H.safe_id('body_part', "head") }) end end
-    do local _g, _a = H.safe_id('damage_type', "biological"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), { body_part = H.safe_id('body_part', "arm_l") }) end end
-    do local _g, _a = H.safe_id('damage_type', "biological"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), { body_part = H.safe_id('body_part', "arm_r") }) end end
-    do local _g, _a = H.safe_id('damage_type', "biological"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), { body_part = H.safe_id('body_part', "torso") }) end end
-    do local _g, _a = H.safe_id('damage_type', "biological"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), { body_part = H.safe_id('body_part', "leg_r") }) end end
-    do local _g, _a = H.safe_id('damage_type', "biological"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), { body_part = H.safe_id('body_part', "leg_l") }) end end
+    H.damage_creature(H.u(ctx), "biological", math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), "head")
+    H.damage_creature(H.u(ctx), "biological", math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), "arm_l")
+    H.damage_creature(H.u(ctx), "biological", math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), "arm_r")
+    H.damage_creature(H.u(ctx), "biological", math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), "torso")
+    H.damage_creature(H.u(ctx), "biological", math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), "leg_r")
+    H.damage_creature(H.u(ctx), "biological", math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), "leg_l")
     if (services.random.native_int(0, H.round_half_away(1)) == 1) and (H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") >= 2) then
         H.set_char_val_extra(H.u(ctx), "sleepiness", (2 + (H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") * 1.5)), "+=")
     end
@@ -566,7 +566,7 @@ return function(E, H)
 
     EOC["EOC_LILIN_SPEED_BOOST_UNCANNY_DODGE_ON"] = function(ctx)
     if ("effect_lilin_speed_boost" == (H.var_str("context", nil, ctx, "effect", ""))) and (H.char_has_trait(H.u(ctx), "LILIN_UNCANNY_DODGE_WHILE_REAPING") == 1) then
-        do local _g = H.safe_id('mutation', "GENERIC_UNCANNY_DODGE_TRAIT"); if H.u(ctx) and _g then services.mutations.grant(H.u(ctx), _g) end end
+        H.grant_mutation(H.u(ctx), "GENERIC_UNCANNY_DODGE_TRAIT")
         return true
     end
     return false
@@ -579,15 +579,15 @@ return function(E, H)
     eoc_lilin_update_max_ruach_levels = function(ctx)
     if H.char_vitamin(H.u(ctx), "lilin_ruach_vitamin") >= (((1680 + (H.char_has_trait(H.u(ctx), "LILIN_HOLD_MORE_RUACH") * 1680)) + (H.char_has_trait(H.u(ctx), "LILIN_HOLD_MORE_RUACH_2") * 3360)) + (H.char_has_trait(H.u(ctx), "LILIN_HOLD_MORE_RUACH_3") * 5040)) then
         if H.char_has_trait(H.u(ctx), "LILIN_HOLD_MORE_RUACH_3") == 1 then
-            do local _a, _v = H.u(ctx), "lilin_ruach_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 6720; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+            H.adjust_vitamin(H.u(ctx), "lilin_ruach_vitamin", 6720, "=")
         else
             if H.char_has_trait(H.u(ctx), "LILIN_HOLD_MORE_RUACH_2") == 1 then
-                do local _a, _v = H.u(ctx), "lilin_ruach_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 5040; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+                H.adjust_vitamin(H.u(ctx), "lilin_ruach_vitamin", 5040, "=")
             else
                 if H.char_has_trait(H.u(ctx), "LILIN_HOLD_MORE_RUACH") == 1 then
-                    do local _a, _v = H.u(ctx), "lilin_ruach_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 3360; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+                    H.adjust_vitamin(H.u(ctx), "lilin_ruach_vitamin", 3360, "=")
                 else
-                    do local _a, _v = H.u(ctx), "lilin_ruach_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 1680; local _val = ("=" == '=') and _nxt or (("=" == '+=') and (_cur + _nxt) or (("=" == '-=') and (_cur - _nxt) or (("=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+                    H.adjust_vitamin(H.u(ctx), "lilin_ruach_vitamin", 1680, "=")
                 end
             end
         end
@@ -598,7 +598,7 @@ return function(E, H)
     EOC["EOC_LILIN_UPDATE_MAX_RUACH_LEVELS"] = eoc_lilin_update_max_ruach_levels
 
     EOC["EOC_REMOVE_LUNA_MISSION"] = function(ctx)
-    do local _mid = "MISSION_KILL_LUNA_ATTUNED"; if H.u(ctx) then local _pg = services.missions.active(H.u(ctx), { limit = 64 }); for _, _m in ipairs((_pg and _pg.items) or {}) do if _m.id and _m.id.value == _mid and _m.token then services.missions.abandon(H.u(ctx), _m.token); break end end end end
+    H.abandon_mission(H.u(ctx), "MISSION_KILL_LUNA_ATTUNED")
     return true
     end
 
@@ -612,12 +612,12 @@ return function(E, H)
         H.eoc_add_effect(H.u(ctx), "effect_lilin_health_effects_of_draining", (10 + (H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") * services.random.native_float(10, 20))), nil, nil, nil)
         if H.var_num(H.u(ctx), "lilin_ruach_drained_recently") == 1 then
             H.set_var("actor", H.u(ctx), ctx, "lilin_ruach_drained_recently", 0)
-            do local _g, _a = H.safe_id('damage_type', "biological"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), { body_part = H.safe_id('body_part', "head") }) end end
-            do local _g, _a = H.safe_id('damage_type', "biological"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), { body_part = H.safe_id('body_part', "arm_l") }) end end
-            do local _g, _a = H.safe_id('damage_type', "biological"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), { body_part = H.safe_id('body_part', "arm_r") }) end end
-            do local _g, _a = H.safe_id('damage_type', "biological"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), { body_part = H.safe_id('body_part', "torso") }) end end
-            do local _g, _a = H.safe_id('damage_type', "biological"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), { body_part = H.safe_id('body_part', "leg_r") }) end end
-            do local _g, _a = H.safe_id('damage_type', "biological"), H.u(ctx); if _g and _a then services.creatures.damage(_a, _g, math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), { body_part = H.safe_id('body_part', "leg_l") }) end end
+            H.damage_creature(H.u(ctx), "biological", math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), "head")
+            H.damage_creature(H.u(ctx), "biological", math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), "arm_l")
+            H.damage_creature(H.u(ctx), "biological", math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), "arm_r")
+            H.damage_creature(H.u(ctx), "biological", math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), "torso")
+            H.damage_creature(H.u(ctx), "biological", math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), "leg_r")
+            H.damage_creature(H.u(ctx), "biological", math.max(((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") / 2) - 3), 0), "leg_l")
         end
         return true
     end
@@ -631,7 +631,7 @@ return function(E, H)
     EOC["EOC_SCENARIO_REVENANT_PERIODIC_FIX_NEEDS"] = function(ctx)
     if H.u(ctx) ~= nil and services.characters.has_profession(H.u(ctx), "xedra_revenant_prof").value == true then
         if (((H.char_snap(H.u(ctx)) or {}).needs or {}).stored_kcal or 0) < 118000 then
-            do local _a = H.u(ctx); if _a then if "=" == '=' then services.needs.set_calories(_a, math.floor(118000 + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = 118000; local _d = ("=" == '+=') and _nxt or (("=" == '-=') and -_nxt or (("=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+            H.adjust_calories(H.u(ctx), 118000, "=", ((H.global_var_num("true")) ~= 0))
         end
         if (((H.char_snap(H.u(ctx)) or {}).needs or {}).sleepiness or 0) > 0 then
             H.set_char_val_extra(H.u(ctx), "sleepiness", 0, "=")
@@ -665,11 +665,11 @@ return function(E, H)
     end
 
     COND["EOC_SLEEPING_SEIZED_BY_LILIT_WARNING"] = function(ctx)
-        return ((not (H.char_has_trait(H.u(ctx), "LILIN_TRAITS") == 1)) and (H.chars_nearby(H.u(ctx), 45, "any") == 0) and ((services.gameplay.environment.dimension() == "default") and (not (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true)) and (not (H.u(ctx) ~= nil and services.characters.is_in_vehicle(H.u(ctx)).value == true)) and (not (H.char_on_furniture(H.u(ctx), "f_large_groundsheet"))) and (not (H.char_on_furniture(H.u(ctx), "f_fema_groundsheet"))) and (not (H.char_on_furniture(H.u(ctx), "f_center_groundsheet"))) and (not (H.char_on_furniture(H.u(ctx), "f_groundsheet"))) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_improvised_shelter_filled" end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_improvised_shelter" end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_arvore_living_tent" end)()))) and services.random.native_probability((1), (2)) and ((services.time.calendar().now.turns_since_cataclysm / 86400) <= 20) and (not (H.has_effect(H.u(ctx), "effect_lilin_attack_warning_cooldown")))) == true
+        return ((not (H.char_has_trait(H.u(ctx), "LILIN_TRAITS") == 1)) and (H.chars_nearby(H.u(ctx), 45, "any") == 0) and ((services.gameplay.environment.dimension() == "default") and (not (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true)) and (not (H.u(ctx) ~= nil and services.characters.is_in_vehicle(H.u(ctx)).value == true)) and (not (H.char_on_furniture(H.u(ctx), "f_large_groundsheet"))) and (not (H.char_on_furniture(H.u(ctx), "f_fema_groundsheet"))) and (not (H.char_on_furniture(H.u(ctx), "f_center_groundsheet"))) and (not (H.char_on_furniture(H.u(ctx), "f_groundsheet"))) and (not (H.char_terrain_id(H.u(ctx)) == "t_improvised_shelter_filled")) and (not (H.char_terrain_id(H.u(ctx)) == "t_improvised_shelter")) and (not (H.char_terrain_id(H.u(ctx)) == "t_arvore_living_tent"))) and services.random.native_probability((1), (2)) and ((services.time.calendar().now.turns_since_cataclysm / 86400) <= 20) and (not (H.has_effect(H.u(ctx), "effect_lilin_attack_warning_cooldown")))) == true
     end
 
     EOC["EOC_SLEEPING_SEIZED_BY_LILIT_WARNING"] = function(ctx)
-    if (not (H.char_has_trait(H.u(ctx), "LILIN_TRAITS") == 1)) and (H.chars_nearby(H.u(ctx), 45, "any") == 0) and ((services.gameplay.environment.dimension() == "default") and (not (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true)) and (not (H.u(ctx) ~= nil and services.characters.is_in_vehicle(H.u(ctx)).value == true)) and (not (H.char_on_furniture(H.u(ctx), "f_large_groundsheet"))) and (not (H.char_on_furniture(H.u(ctx), "f_fema_groundsheet"))) and (not (H.char_on_furniture(H.u(ctx), "f_center_groundsheet"))) and (not (H.char_on_furniture(H.u(ctx), "f_groundsheet"))) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_improvised_shelter_filled" end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_improvised_shelter" end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_arvore_living_tent" end)()))) and services.random.native_probability((1), (2)) and ((services.time.calendar().now.turns_since_cataclysm / 86400) <= 20) and (not (H.has_effect(H.u(ctx), "effect_lilin_attack_warning_cooldown"))) then
+    if (not (H.char_has_trait(H.u(ctx), "LILIN_TRAITS") == 1)) and (H.chars_nearby(H.u(ctx), 45, "any") == 0) and ((services.gameplay.environment.dimension() == "default") and (not (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true)) and (not (H.u(ctx) ~= nil and services.characters.is_in_vehicle(H.u(ctx)).value == true)) and (not (H.char_on_furniture(H.u(ctx), "f_large_groundsheet"))) and (not (H.char_on_furniture(H.u(ctx), "f_fema_groundsheet"))) and (not (H.char_on_furniture(H.u(ctx), "f_center_groundsheet"))) and (not (H.char_on_furniture(H.u(ctx), "f_groundsheet"))) and (not (H.char_terrain_id(H.u(ctx)) == "t_improvised_shelter_filled")) and (not (H.char_terrain_id(H.u(ctx)) == "t_improvised_shelter")) and (not (H.char_terrain_id(H.u(ctx)) == "t_arvore_living_tent"))) and services.random.native_probability((1), (2)) and ((services.time.calendar().now.turns_since_cataclysm / 86400) <= 20) and (not (H.has_effect(H.u(ctx), "effect_lilin_attack_warning_cooldown"))) then
         ccb.presentation.notice(ctx:expand_text(services.translate("The night was a little rough.  You tossed and turned, aware of every single noise and creak of wood in a way you never were before all of this happened, before you finally fell asleep.  You weren't attacked and woke up without trouble, but you have to wonder if it's really safe, sleeping alone like this in an abandoned building?")))
         H.eoc_add_effect(H.u(ctx), "effect_lilin_attack_warning_cooldown", 1728000, nil, nil, nil)
         return true
@@ -683,7 +683,7 @@ return function(E, H)
 
     EOC["EOC_WAR_FORM_SHIFT_BACK_ON_SLEEP"] = function(ctx)
     if H.char_has_trait(H.u(ctx), "WEREWOLF_HYBRID_FORM_TRAITS") == 1 then
-        do local _g = H.safe_id('mutation', "WEREWOLF_HYBRID_FORM"); if H.u(ctx) and _g then services.mutations.invoke_activation(H.u(ctx), _g, false) end end
+        H.deactivate_mutation(H.u(ctx), "WEREWOLF_HYBRID_FORM")
         return true
     end
     return false
@@ -698,8 +698,8 @@ return function(E, H)
         if ((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true then
             services.messages.add(ctx:expand_text(services.translate("The thick fog begins to disperse.")), "neutral")
         end
-        do local _eg = H.safe_id('effect', "effect_controlling_weather_fog"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _t = math.max(1, H.rand_int(15, 45)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_CALL_NEXT_WEATHER", nil) end end
+        H.remove_effect(H.u(ctx), "effect_controlling_weather_fog")
+        H.schedule_eoc(H.rand_int(15, 45), "eoc:EOC_CALL_NEXT_WEATHER")
         H.set_var("global", nil, ctx, "magic_weather_dense_fog", 0)
         return true
     end
@@ -726,72 +726,72 @@ return function(E, H)
     if H.u(ctx) ~= nil then
         H.eoc_add_effect(H.npc(ctx), "effect_xe_hidden_hunger", H.rand_int(5400, 10800), nil, nil, nil)
         if (((H.char_snap(H.npc(ctx)) or {}).needs or {}).stored_kcal or 0) <= 118000 then
-            do local _a = H.npc(ctx); if _a then if "+=" == '=' then services.needs.set_calories(_a, math.floor(services.random.native_float(200, 300) + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = services.random.native_float(200, 300); local _d = ("+=" == '+=') and _nxt or (("+=" == '-=') and -_nxt or (("+=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+            H.adjust_calories(H.npc(ctx), services.random.native_float(200, 300), "+=", ((H.global_var_num("true")) ~= 0))
         end
         if (((H.char_snap(H.npc(ctx)) or {}).needs or {}).thirst or 0) >= (-60) then
             H.set_char_val_extra(H.npc(ctx), "thirst", services.random.native_float(10, 25), "-=")
         end
-        do local _a, _v = H.npc(ctx), "iron"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float(15, 30); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.npc(ctx), "vitC"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float(15, 30); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-        do local _a, _v = H.npc(ctx), "calcium"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float(15, 30); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.adjust_vitamin(H.npc(ctx), "iron", services.random.native_float(15, 30), "+=")
+        H.adjust_vitamin(H.npc(ctx), "vitC", services.random.native_float(15, 30), "+=")
+        H.adjust_vitamin(H.npc(ctx), "calcium", services.random.native_float(15, 30), "+=")
         return true
     else
         if (not (H.u(ctx) ~= nil and (H.safe_id('species', "ZOMBIE") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "ZOMBIE")).value == true))) and ((H.u(ctx) ~= nil and (H.safe_id('species', "CHANGELING") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "CHANGELING")).value == true)) or (H.u(ctx) ~= nil and (H.safe_id('species', "HOMULLUS") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "HOMULLUS")).value == true)) or (H.u(ctx) ~= nil and (H.safe_id('species', "FERAL") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "FERAL")).value == true)) or (H.u(ctx) ~= nil and (H.safe_id('species', "HUMAN") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "HUMAN")).value == true)) or (H.u(ctx) ~= nil and (H.safe_id('species', "RENFIELD") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "RENFIELD")).value == true)) or H.test_eoc("EOC_CONDITIONS_LILIN_FANTASY_SPECIES_RUACH_DRAIN", ctx)) then
             H.eoc_add_effect(H.npc(ctx), "effect_xe_hidden_hunger", H.rand_int(5400, 10800), nil, nil, nil)
             if (((H.char_snap(H.npc(ctx)) or {}).needs or {}).stored_kcal or 0) <= 118000 then
-                do local _a = H.npc(ctx); if _a then if "+=" == '=' then services.needs.set_calories(_a, math.floor(services.random.native_float(200, 300) + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = services.random.native_float(200, 300); local _d = ("+=" == '+=') and _nxt or (("+=" == '-=') and -_nxt or (("+=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                H.adjust_calories(H.npc(ctx), services.random.native_float(200, 300), "+=", ((H.global_var_num("true")) ~= 0))
             end
             if (((H.char_snap(H.npc(ctx)) or {}).needs or {}).thirst or 0) >= (-60) then
                 H.set_char_val_extra(H.npc(ctx), "thirst", services.random.native_float(10, 25), "-=")
             end
-            do local _a, _v = H.npc(ctx), "iron"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float(15, 30); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-            do local _a, _v = H.npc(ctx), "vitC"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float(15, 30); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-            do local _a, _v = H.npc(ctx), "calcium"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float(15, 30); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+            H.adjust_vitamin(H.npc(ctx), "iron", services.random.native_float(15, 30), "+=")
+            H.adjust_vitamin(H.npc(ctx), "vitC", services.random.native_float(15, 30), "+=")
+            H.adjust_vitamin(H.npc(ctx), "calcium", services.random.native_float(15, 30), "+=")
         else
             if (H.u(ctx) ~= nil and (H.safe_id('species', "PLANT") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "PLANT")).value == true)) or (H.u(ctx) ~= nil and (H.safe_id('species', "MIGO") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "MIGO")).value == true)) then
                 H.eoc_add_effect(H.npc(ctx), "effect_xe_hidden_hunger", H.rand_int(5400, 10800), nil, nil, nil)
                 if (((H.char_snap(H.npc(ctx)) or {}).needs or {}).stored_kcal or 0) <= 118000 then
-                    do local _a = H.npc(ctx); if _a then if "+=" == '=' then services.needs.set_calories(_a, math.floor(services.random.native_float(0, 250) + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = services.random.native_float(0, 250); local _d = ("+=" == '+=') and _nxt or (("+=" == '-=') and -_nxt or (("+=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                    H.adjust_calories(H.npc(ctx), services.random.native_float(0, 250), "+=", ((H.global_var_num("true")) ~= 0))
                 end
                 if (((H.char_snap(H.npc(ctx)) or {}).needs or {}).thirst or 0) >= (-60) then
                     H.set_char_val_extra(H.npc(ctx), "thirst", services.random.native_float(0, 15), "-=")
                 end
-                do local _a, _v = H.npc(ctx), "iron"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float(0, 10); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-                do local _a, _v = H.npc(ctx), "vitC"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float(0, 10); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-                do local _a, _v = H.npc(ctx), "calcium"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float(0, 10); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+                H.adjust_vitamin(H.npc(ctx), "iron", services.random.native_float(0, 10), "+=")
+                H.adjust_vitamin(H.npc(ctx), "vitC", services.random.native_float(0, 10), "+=")
+                H.adjust_vitamin(H.npc(ctx), "calcium", services.random.native_float(0, 10), "+=")
             else
                 if H.u(ctx) ~= nil and (H.safe_id('species', "NETHER") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "NETHER")).value == true) then
                     if (((H.char_snap(H.npc(ctx)) or {}).needs or {}).stored_kcal or 0) <= 118000 then
-                        do local _a = H.npc(ctx); if _a then if "+=" == '=' then services.needs.set_calories(_a, math.floor(services.random.native_float((-500), 500) + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = services.random.native_float((-500), 500); local _d = ("+=" == '+=') and _nxt or (("+=" == '-=') and -_nxt or (("+=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                        H.adjust_calories(H.npc(ctx), services.random.native_float((-500), 500), "+=", ((H.global_var_num("true")) ~= 0))
                     end
                     if (((H.char_snap(H.npc(ctx)) or {}).needs or {}).thirst or 0) >= (-60) then
                         H.set_char_val_extra(H.npc(ctx), "thirst", services.random.native_float((-25), 25), "-=")
                     end
-                    do local _a, _v = H.npc(ctx), "iron"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float((-30), 30); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-                    do local _a, _v = H.npc(ctx), "vitC"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float((-30), 30); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-                    do local _a, _v = H.npc(ctx), "calcium"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float((-30), 30); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+                    H.adjust_vitamin(H.npc(ctx), "iron", services.random.native_float((-30), 30), "+=")
+                    H.adjust_vitamin(H.npc(ctx), "vitC", services.random.native_float((-30), 30), "+=")
+                    H.adjust_vitamin(H.npc(ctx), "calcium", services.random.native_float((-30), 30), "+=")
                 else
                     if (H.u(ctx) ~= nil and (H.safe_id('species', "IERDE") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "IERDE")).value == true)) or (H.u(ctx) ~= nil and (H.safe_id('species', "ARVORE") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "ARVORE")).value == true)) or (H.u(ctx) ~= nil and (H.safe_id('species', "UNDINE") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "UNDINE")).value == true)) or (H.u(ctx) ~= nil and (H.safe_id('species', "SYLPH") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "SYLPH")).value == true)) or (H.u(ctx) ~= nil and (H.safe_id('species', "SALAMANDER") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "SALAMANDER")).value == true)) or (H.u(ctx) ~= nil and (H.safe_id('species', "VAMPIRE") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "VAMPIRE")).value == true)) then
                         if (((H.char_snap(H.npc(ctx)) or {}).needs or {}).stored_kcal or 0) <= 118000 then
-                            do local _a = H.npc(ctx); if _a then if "+=" == '=' then services.needs.set_calories(_a, math.floor(services.random.native_float(65, 125) + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = services.random.native_float(65, 125); local _d = ("+=" == '+=') and _nxt or (("+=" == '-=') and -_nxt or (("+=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                            H.adjust_calories(H.npc(ctx), services.random.native_float(65, 125), "+=", ((H.global_var_num("true")) ~= 0))
                         end
                         if (((H.char_snap(H.npc(ctx)) or {}).needs or {}).thirst or 0) >= (-60) then
                             H.set_char_val_extra(H.npc(ctx), "thirst", services.random.native_float(2, 6), "-=")
                         end
-                        do local _a, _v = H.npc(ctx), "iron"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float(1, 8); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-                        do local _a, _v = H.npc(ctx), "vitC"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float(1, 8); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-                        do local _a, _v = H.npc(ctx), "calcium"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float(1, 8); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+                        H.adjust_vitamin(H.npc(ctx), "iron", services.random.native_float(1, 8), "+=")
+                        H.adjust_vitamin(H.npc(ctx), "vitC", services.random.native_float(1, 8), "+=")
+                        H.adjust_vitamin(H.npc(ctx), "calcium", services.random.native_float(1, 8), "+=")
                     else
                         if (H.u(ctx) ~= nil and (H.safe_id('species', "CYBORG") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "CYBORG")).value == true)) or ((H.u(ctx) ~= nil and (H.safe_id('species', "MAMMAL") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "MAMMAL")).value == true)) and (not (H.u(ctx) ~= nil and (H.safe_id('species', "ZOMBIE") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "ZOMBIE")).value == true)))) or ((H.u(ctx) ~= nil and (H.safe_id('species', "AMPHIBIAN") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "AMPHIBIAN")).value == true)) and (not (H.u(ctx) ~= nil and (H.safe_id('species', "ZOMBIE") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "ZOMBIE")).value == true)))) or ((H.u(ctx) ~= nil and (H.safe_id('species', "BIRD") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "BIRD")).value == true)) and (not (H.u(ctx) ~= nil and (H.safe_id('species', "ZOMBIE") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "ZOMBIE")).value == true)))) or ((H.u(ctx) ~= nil and (H.safe_id('species', "REPTILE") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "REPTILE")).value == true)) and (not (H.u(ctx) ~= nil and (H.safe_id('species', "ZOMBIE") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "ZOMBIE")).value == true)))) or ((H.u(ctx) ~= nil and (H.safe_id('species', "FISH") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "FISH")).value == true)) and (not (H.u(ctx) ~= nil and (H.safe_id('species', "ZOMBIE") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "ZOMBIE")).value == true)))) or (H.u(ctx) ~= nil and (H.safe_id('species', "KRAKEN") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "KRAKEN")).value == true)) or H.test_eoc("EOC_CONDITIONS_LILIN_DINOMOD_RUACH_DRAIN", ctx) then
                             if (((H.char_snap(H.npc(ctx)) or {}).needs or {}).stored_kcal or 0) <= 118000 then
-                                do local _a = H.npc(ctx); if _a then if "+=" == '=' then services.needs.set_calories(_a, math.floor(services.random.native_float(20, 40) + 0.5)) else local _cur = (((H.char_snap(_a) or {}).needs or {}).stored_kcal or 0); local _nxt = services.random.native_float(20, 40); local _d = ("+=" == '+=') and _nxt or (("+=" == '-=') and -_nxt or (("+=" == '*=') and (_cur * _nxt - _cur) or (_cur / _nxt - _cur))); services.needs.modify_calories(_a, math.floor(_d + 0.5), ((H.global_var_num("true")) ~= 0)) end end end
+                                H.adjust_calories(H.npc(ctx), services.random.native_float(20, 40), "+=", ((H.global_var_num("true")) ~= 0))
                             end
                             if (((H.char_snap(H.npc(ctx)) or {}).needs or {}).thirst or 0) >= (-60) then
                                 H.set_char_val_extra(H.npc(ctx), "thirst", services.random.native_float(1, 3), "-=")
                             end
-                            do local _a, _v = H.npc(ctx), "iron"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float(1, 4); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-                            do local _a, _v = H.npc(ctx), "vitC"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float(1, 4); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
-                            do local _a, _v = H.npc(ctx), "calcium"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float(1, 4); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+                            H.adjust_vitamin(H.npc(ctx), "iron", services.random.native_float(1, 4), "+=")
+                            H.adjust_vitamin(H.npc(ctx), "vitC", services.random.native_float(1, 4), "+=")
+                            H.adjust_vitamin(H.npc(ctx), "calcium", services.random.native_float(1, 4), "+=")
                         end
                     end
                 end
@@ -811,14 +811,14 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("A thick fog begins to rise.")), "neutral")
         H.set_var("global", nil, ctx, "magic_weather_dense_fog", 1)
         H.eoc_add_effect(H.u(ctx), "effect_controlling_weather_fog", 21600, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(15, 45)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_CALL_NEXT_WEATHER", nil) end end
-        do local _t = math.max(1, H.rand_int((450 + (H.char_vitamin(H.u(ctx), "lilin_ruach_vitamin") / 10)) + (((H.moon_phase() > 4) and (H.moon_phase() - 4) or ((H.moon_phase() - 4) * (-1))) * 360), (1800 + (H.char_vitamin(H.u(ctx), "lilin_ruach_vitamin") / 3)) + (((H.moon_phase() > 4) and (H.moon_phase() - 4) or ((H.moon_phase() - 4) * (-1))) * 600))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_LILIN_CHANGE_WEATHER_DENSE_FOG_REMOVE", nil) end end
+        H.schedule_eoc(H.rand_int(15, 45), "eoc:EOC_CALL_NEXT_WEATHER")
+        H.schedule_eoc(H.rand_int((450 + (H.char_vitamin(H.u(ctx), "lilin_ruach_vitamin") / 10)) + (((H.moon_phase() > 4) and (H.moon_phase() - 4) or ((H.moon_phase() - 4) * (-1))) * 360), (1800 + (H.char_vitamin(H.u(ctx), "lilin_ruach_vitamin") / 3)) + (((H.moon_phase() > 4) and (H.moon_phase() - 4) or ((H.moon_phase() - 4) * (-1))) * 600)), "eoc:EOC_LILIN_CHANGE_WEATHER_DENSE_FOG_REMOVE")
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("You release your command over the fog and it begins to disperse.")), "neutral")
         H.set_var("global", nil, ctx, "magic_weather_dense_fog", 0)
-        do local _eg = H.safe_id('effect', "effect_controlling_weather_fog"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _t = math.max(1, H.rand_int(15, 45)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_CALL_NEXT_WEATHER", nil) end end
+        H.remove_effect(H.u(ctx), "effect_controlling_weather_fog")
+        H.schedule_eoc(H.rand_int(15, 45), "eoc:EOC_CALL_NEXT_WEATHER")
         return false
     end
     end
@@ -843,9 +843,9 @@ return function(E, H)
     if "LILIN_ATTRIBUTE_BONUSES" == (H.var_str("context", nil, ctx, "trait", "")) then
         do
             local _choices, _targets = {}, {}
-            do local _en = (E.cond["EOC_LILIN_GAINS_STRENGTH_TO_STRENGTH_CHOOSE_STRENGTH"] == nil or E.cond["EOC_LILIN_GAINS_STRENGTH_TO_STRENGTH_CHOOSE_STRENGTH"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(1), label = ctx:expand_text(services.translate("Empower your Strength")), description = ctx:expand_text(services.translate("Gain strength bonuses when using From Strength to Strength.")), enabled = _en, hotkey = nil }); _targets[tostring(1)] = "EOC_LILIN_GAINS_STRENGTH_TO_STRENGTH_CHOOSE_STRENGTH" end end
-            do local _en = (E.cond["EOC_LILIN_GAINS_STRENGTH_TO_STRENGTH_CHOOSE_DEXTERITY"] == nil or E.cond["EOC_LILIN_GAINS_STRENGTH_TO_STRENGTH_CHOOSE_DEXTERITY"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(2), label = ctx:expand_text(services.translate("Empower your Dexterity")), description = ctx:expand_text(services.translate("Gain dexterity and dodge bonuses when using From Strength to Strength.")), enabled = _en, hotkey = nil }); _targets[tostring(2)] = "EOC_LILIN_GAINS_STRENGTH_TO_STRENGTH_CHOOSE_DEXTERITY" end end
-            do local _en = (E.cond["EOC_LILIN_GAINS_STRENGTH_TO_STRENGTH_CHOOSE_PERCEPTION"] == nil or E.cond["EOC_LILIN_GAINS_STRENGTH_TO_STRENGTH_CHOOSE_PERCEPTION"](ctx) == true); if _en or (not false) then table.insert(_choices, { id = tostring(3), label = ctx:expand_text(services.translate("Empower your Perception")), description = ctx:expand_text(services.translate("Gain perception bonuses when using From Strength to Strength.")), enabled = _en, hotkey = nil }); _targets[tostring(3)] = "EOC_LILIN_GAINS_STRENGTH_TO_STRENGTH_CHOOSE_PERCEPTION" end end
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 1, eoc = "EOC_LILIN_GAINS_STRENGTH_TO_STRENGTH_CHOOSE_STRENGTH", label = ctx:expand_text(services.translate("Empower your Strength")), description = ctx:expand_text(services.translate("Gain strength bonuses when using From Strength to Strength.")), show_disabled = true })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 2, eoc = "EOC_LILIN_GAINS_STRENGTH_TO_STRENGTH_CHOOSE_DEXTERITY", label = ctx:expand_text(services.translate("Empower your Dexterity")), description = ctx:expand_text(services.translate("Gain dexterity and dodge bonuses when using From Strength to Strength.")), show_disabled = true })
+            H.add_eoc_choice(ctx, _choices, _targets, { index = 3, eoc = "EOC_LILIN_GAINS_STRENGTH_TO_STRENGTH_CHOOSE_PERCEPTION", label = ctx:expand_text(services.translate("Empower your Perception")), description = ctx:expand_text(services.translate("Gain perception bonuses when using From Strength to Strength.")), show_disabled = true })
             if #_choices > 0 then
                 local _res = services.interaction.choose(_choices, { title = ctx:expand_text(services.translate("Pick a choice")), allow_cancel = false })
                 if _res and _res.accepted and _res.id and _targets[_res.id] then
@@ -864,7 +864,7 @@ return function(E, H)
 
     EOC["EOC_LILIN_GAIN_POWERS_AT_NIGHT_SETUP"] = function(ctx)
     if H.char_has_trait(H.u(ctx), "LILIN_TRAITS") == 1 then
-        do local _t = math.max(1, H.rand_int(3600, 7200)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_LILIN_GAIN_POWERS_AT_NIGHT_ACTIVE", nil) end end
+        H.schedule_eoc(H.rand_int(3600, 7200), "eoc:EOC_LILIN_GAIN_POWERS_AT_NIGHT_ACTIVE")
         return true
     end
     return false
@@ -918,11 +918,11 @@ return function(E, H)
     end
 
     COND["EOC_LILIN_PREVENT_DEATH_INITIATE"] = function(ctx)
-        return (H.char_has_trait(H.u(ctx), "LILIN_PREVENT_DEATH_TRIGGER") == 1) and (not (not services.gameplay.environment.is_night())) and (not (H.has_effect(H.u(ctx), "onfire"))) and (not ((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('field', "fd_fire"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.field_exists(s.creature.position, "fd_fire", true) end)())) and (H.char_vitamin(H.u(ctx), "lilin_ruach_vitamin") > 0) and (not (H.has_effect(H.u(ctx), "lilit_prevent_death_cooldown")))
+        return (H.char_has_trait(H.u(ctx), "LILIN_PREVENT_DEATH_TRIGGER") == 1) and (not (not services.gameplay.environment.is_night())) and (not (H.has_effect(H.u(ctx), "onfire"))) and (not (H.char_in_field(H.u(ctx), "fd_fire"))) and (H.char_vitamin(H.u(ctx), "lilin_ruach_vitamin") > 0) and (not (H.has_effect(H.u(ctx), "lilit_prevent_death_cooldown")))
     end
 
     EOC["EOC_LILIN_PREVENT_DEATH_INITIATE"] = function(ctx)
-    if (H.char_has_trait(H.u(ctx), "LILIN_PREVENT_DEATH_TRIGGER") == 1) and (not (not services.gameplay.environment.is_night())) and (not (H.has_effect(H.u(ctx), "onfire"))) and (not ((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('field', "fd_fire"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.field_exists(s.creature.position, "fd_fire", true) end)())) and (H.char_vitamin(H.u(ctx), "lilin_ruach_vitamin") > 0) and (not (H.has_effect(H.u(ctx), "lilit_prevent_death_cooldown"))) then
+    if (H.char_has_trait(H.u(ctx), "LILIN_PREVENT_DEATH_TRIGGER") == 1) and (not (not services.gameplay.environment.is_night())) and (not (H.has_effect(H.u(ctx), "onfire"))) and (not (H.char_in_field(H.u(ctx), "fd_fire"))) and (H.char_vitamin(H.u(ctx), "lilin_ruach_vitamin") > 0) and (not (H.has_effect(H.u(ctx), "lilit_prevent_death_cooldown"))) then
         if H.u(ctx) then services.characters.prevent_death(H.u(ctx)); if ctx.prevent_death_fn then ctx.prevent_death_fn() end end
         ccb.presentation.notice(ctx:expand_text(services.translate("As yours wounds overtake you, you cast forth your spirit in the form of an owl.")))
         eoc_lilin_prevent_death_processing(H.sub_ctx(ctx))
@@ -937,8 +937,8 @@ return function(E, H)
 
     eoc_lilin_ruach_drain_self_2 = function(ctx)
     if (H.char_has_trait(H.u(ctx), "LILIN_TRAITS") == 1) and (H.char_vitamin(H.u(ctx), "lilin_ruach_vitamin") >= 1) then
-        do local _eg = H.safe_id('effect', "effect_lilin_no_ruach"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _a, _v = H.u(ctx), "lilin_ruach_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = 1; local _val = ("-=" == '=') and _nxt or (("-=" == '+=') and (_cur + _nxt) or (("-=" == '-=') and (_cur - _nxt) or (("-=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+        H.remove_effect(H.u(ctx), "effect_lilin_no_ruach")
+        H.adjust_vitamin(H.u(ctx), "lilin_ruach_vitamin", 1, "-=")
         if H.char_vitamin(H.u(ctx), "lilin_ruach_vitamin") == 0 then
             H.eoc_add_effect(H.u(ctx), "effect_lilin_no_ruach", -1, nil, 1, nil)
         end
@@ -992,9 +992,9 @@ return function(E, H)
         do local _cs = H.creature_snap(H.u(ctx)); local _mg = H.safe_id('monster', "mon_luna_attuned_revenant") or H.safe_id('monster_group', "mon_luna_attuned_revenant"); if _cs and _mg then local _sr = services.spawns.population(_mg, _cs.position, { count = 1, min_radius = 20, max_radius = 25 }); 
             if _sr.ok and _sr.value and (_sr.value.spawned or 0) > 0 then services.messages.add(ctx:expand_text(services.translate("You see a flash of moonlight surrounding a tall, slender being.")), 'warning') end
         end end
-        do local g = H.safe_id('item', "revenant_effigy"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local _g = H.safe_id('mission', "MISSION_KILL_LUNA_ATTUNED"); if H.u(ctx) and _g then local _res = services.missions.reserve(_g); if _res.ok and _res.value and _res.value.token then services.missions.assign(H.u(ctx), _res.value.token) end end end
-        do local _t = math.max(1, H.rand_int(86400, 86400)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_REMOVE_LUNA_MISSION", nil) end end
+        H.remove_item(H.u(ctx), "revenant_effigy")
+        H.assign_mission(H.u(ctx), "MISSION_KILL_LUNA_ATTUNED")
+        H.schedule_eoc(H.rand_int(86400, 86400), "eoc:EOC_REMOVE_LUNA_MISSION")
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("The revenant cannot be animated unless a sufficient amount of the light of a full moon shines upon it.")), "bad")
@@ -1004,12 +1004,12 @@ return function(E, H)
     EOC["EOC_CHECK_TO_SUMMON_REVENANT_MOON_DARK_OUTSIDE"] = eoc_check_to_summon_revenant_moon_dark_outside
 
     COND["EOC_SLEEPING_SEIZED_BY_LILIT"] = function(ctx)
-        return ((not (H.char_has_trait(H.u(ctx), "LILIN_TRAITS") == 1)) and (H.chars_nearby(H.u(ctx), 45, "any") == 0) and (not (not services.gameplay.environment.is_night())) and ((services.gameplay.environment.dimension() == "default") and (not (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true)) and (not (H.u(ctx) ~= nil and services.characters.is_in_vehicle(H.u(ctx)).value == true)) and (not (H.char_on_furniture(H.u(ctx), "f_large_groundsheet"))) and (not (H.char_on_furniture(H.u(ctx), "f_fema_groundsheet"))) and (not (H.char_on_furniture(H.u(ctx), "f_center_groundsheet"))) and (not (H.char_on_furniture(H.u(ctx), "f_groundsheet"))) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_improvised_shelter_filled" end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_improvised_shelter" end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_arvore_living_tent" end)()))) and services.random.native_probability((((((1 + math.min((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") * 90), 180)) + ((H.creature_effect_intensity(H.u(ctx), "common_cold") > (-1)) and (15) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "influenza") > (-1)) and (25) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "pre_common_cold") > (-1)) and (7) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "pre_flu") > (-1)) and (12) or (0))), (365)) and (not (H.u(ctx) ~= nil and H.safe_id('json_flag', "WARDING_SYMBOL") ~= nil and services.inventory.has_worn_flag(H.u(ctx), H.safe_id('json_flag', "WARDING_SYMBOL")).value == true))) == true
+        return ((not (H.char_has_trait(H.u(ctx), "LILIN_TRAITS") == 1)) and (H.chars_nearby(H.u(ctx), 45, "any") == 0) and (not (not services.gameplay.environment.is_night())) and ((services.gameplay.environment.dimension() == "default") and (not (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true)) and (not (H.u(ctx) ~= nil and services.characters.is_in_vehicle(H.u(ctx)).value == true)) and (not (H.char_on_furniture(H.u(ctx), "f_large_groundsheet"))) and (not (H.char_on_furniture(H.u(ctx), "f_fema_groundsheet"))) and (not (H.char_on_furniture(H.u(ctx), "f_center_groundsheet"))) and (not (H.char_on_furniture(H.u(ctx), "f_groundsheet"))) and (not (H.char_terrain_id(H.u(ctx)) == "t_improvised_shelter_filled")) and (not (H.char_terrain_id(H.u(ctx)) == "t_improvised_shelter")) and (not (H.char_terrain_id(H.u(ctx)) == "t_arvore_living_tent"))) and services.random.native_probability((((((1 + math.min((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") * 90), 180)) + ((H.creature_effect_intensity(H.u(ctx), "common_cold") > (-1)) and (15) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "influenza") > (-1)) and (25) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "pre_common_cold") > (-1)) and (7) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "pre_flu") > (-1)) and (12) or (0))), (365)) and (not (H.u(ctx) ~= nil and H.safe_id('json_flag', "WARDING_SYMBOL") ~= nil and services.inventory.has_worn_flag(H.u(ctx), H.safe_id('json_flag', "WARDING_SYMBOL")).value == true))) == true
     end
 
     EOC["EOC_SLEEPING_SEIZED_BY_LILIT"] = function(ctx)
-    if (not (H.char_has_trait(H.u(ctx), "LILIN_TRAITS") == 1)) and (H.chars_nearby(H.u(ctx), 45, "any") == 0) and (not (not services.gameplay.environment.is_night())) and ((services.gameplay.environment.dimension() == "default") and (not (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true)) and (not (H.u(ctx) ~= nil and services.characters.is_in_vehicle(H.u(ctx)).value == true)) and (not (H.char_on_furniture(H.u(ctx), "f_large_groundsheet"))) and (not (H.char_on_furniture(H.u(ctx), "f_fema_groundsheet"))) and (not (H.char_on_furniture(H.u(ctx), "f_center_groundsheet"))) and (not (H.char_on_furniture(H.u(ctx), "f_groundsheet"))) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_improvised_shelter_filled" end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_improvised_shelter" end)())) and (not ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_arvore_living_tent" end)()))) and services.random.native_probability((((((1 + math.min((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") * 90), 180)) + ((H.creature_effect_intensity(H.u(ctx), "common_cold") > (-1)) and (15) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "influenza") > (-1)) and (25) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "pre_common_cold") > (-1)) and (7) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "pre_flu") > (-1)) and (12) or (0))), (365)) and (not (H.u(ctx) ~= nil and H.safe_id('json_flag', "WARDING_SYMBOL") ~= nil and services.inventory.has_worn_flag(H.u(ctx), H.safe_id('json_flag', "WARDING_SYMBOL")).value == true)) then
-        do local _t = math.max(1, H.rand_int(10800, 18000)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_SLEEPING_SEIZED_BY_LILIT_EFFECTS", nil) end end
+    if (not (H.char_has_trait(H.u(ctx), "LILIN_TRAITS") == 1)) and (H.chars_nearby(H.u(ctx), 45, "any") == 0) and (not (not services.gameplay.environment.is_night())) and ((services.gameplay.environment.dimension() == "default") and (not (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true)) and (not (H.u(ctx) ~= nil and services.characters.is_in_vehicle(H.u(ctx)).value == true)) and (not (H.char_on_furniture(H.u(ctx), "f_large_groundsheet"))) and (not (H.char_on_furniture(H.u(ctx), "f_fema_groundsheet"))) and (not (H.char_on_furniture(H.u(ctx), "f_center_groundsheet"))) and (not (H.char_on_furniture(H.u(ctx), "f_groundsheet"))) and (not (H.char_terrain_id(H.u(ctx)) == "t_improvised_shelter_filled")) and (not (H.char_terrain_id(H.u(ctx)) == "t_improvised_shelter")) and (not (H.char_terrain_id(H.u(ctx)) == "t_arvore_living_tent"))) and services.random.native_probability((((((1 + math.min((H.creature_effect_intensity(H.u(ctx), "effect_lilin_ruach_drain_side_effects") * 90), 180)) + ((H.creature_effect_intensity(H.u(ctx), "common_cold") > (-1)) and (15) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "influenza") > (-1)) and (25) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "pre_common_cold") > (-1)) and (7) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "pre_flu") > (-1)) and (12) or (0))), (365)) and (not (H.u(ctx) ~= nil and H.safe_id('json_flag', "WARDING_SYMBOL") ~= nil and services.inventory.has_worn_flag(H.u(ctx), H.safe_id('json_flag', "WARDING_SYMBOL")).value == true)) then
+        H.schedule_eoc(H.rand_int(10800, 18000), "eoc:EOC_SLEEPING_SEIZED_BY_LILIT_EFFECTS")
         return true
     end
     return false
@@ -1026,22 +1026,22 @@ return function(E, H)
         end
         H.set_var("global", nil, ctx, "magic_weather_dense_fog", 1)
         H.eoc_add_effect(H.u(ctx), "effect_controlling_weather_fog", 21600, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(15, 45)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_CALL_NEXT_WEATHER", nil) end end
+        H.schedule_eoc(H.rand_int(15, 45), "eoc:EOC_CALL_NEXT_WEATHER")
         H.set_var("context", nil, ctx, "lower_bound", math.min((((((186.52 + (H._jm_werewolf_tier_one_traits(ctx) * 9.5)) + (H._jm_werewolf_tier_two_traits(ctx) * 18.12)) + (H._jm_werewolf_tier_three_traits(ctx) * 27.5)) + (H._jm_werewolf_tier_four_traits(ctx) * 41.85)) + (H._jm_werewolf_tier_five_traits(ctx) * 68.52)), 3600))
         H.set_var("context", nil, ctx, "upper_bound", math.min((((((318.5 + (H._jm_werewolf_tier_one_traits(ctx) * 21.5)) + (H._jm_werewolf_tier_two_traits(ctx) * 39.5)) + (H._jm_werewolf_tier_three_traits(ctx) * 55.1)) + (H._jm_werewolf_tier_four_traits(ctx) * 95.21)) + (H._jm_werewolf_tier_five_traits(ctx) * 157.05)), 9000))
-        do local _t = math.max(1, H.rand_int(ctx:get_number("lower_bound") or 0, ctx:get_number("upper_bound") or 0)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_WEREWOLF_SUMMON_FOG_REMOVE", nil) end end
+        H.schedule_eoc(H.rand_int(ctx:get_number("lower_bound") or 0, ctx:get_number("upper_bound") or 0), "eoc:EOC_WEREWOLF_SUMMON_FOG_REMOVE")
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("You release your command over the fog and it begins to disperse.")), "neutral")
         H.set_var("global", nil, ctx, "magic_weather_dense_fog", 0)
-        do local _eg = H.safe_id('effect', "effect_controlling_weather_fog"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
-        do local _t = math.max(1, H.rand_int(15, 45)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_CALL_NEXT_WEATHER", nil) end end
+        H.remove_effect(H.u(ctx), "effect_controlling_weather_fog")
+        H.schedule_eoc(H.rand_int(15, 45), "eoc:EOC_CALL_NEXT_WEATHER")
         return false
     end
     end
 
     EOC["EOC_LILIN_RUACH_DRAIN_DIALOGUE"] = function(ctx)
-    do local _a, _v = H.npc(ctx), "lilin_ruach_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float(200, 300); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+    H.adjust_vitamin(H.npc(ctx), "lilin_ruach_vitamin", services.random.native_float(200, 300), "+=")
     services.messages.add(ctx:expand_text(services.translate("You feel a rush of warmth as you absorb the ruach.")), "good")
     H.set_var("actor", H.u(ctx), ctx, "lilin_ruach_drained_recently", 1)
     eoc_lilin_ruach_drain_side_effects_dialogue(H.sub_ctx(ctx))
@@ -1058,9 +1058,9 @@ return function(E, H)
     eoc_lilin_ruach_drain_real = function(ctx)
     if H.u(ctx) ~= nil then
         if (H.char_has_trait(H.npc(ctx), "LILIN_GAIN_EXTRA_RUACH_FROM_SLEEPY_PEOPLE") == 1) and (H.has_effect(H.u(ctx), "asleep")) then
-            do local _a, _v = H.npc(ctx), "lilin_ruach_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = (services.random.native_float(200, 300) * 1.5); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+            H.adjust_vitamin(H.npc(ctx), "lilin_ruach_vitamin", (services.random.native_float(200, 300) * 1.5), "+=")
         else
-            do local _a, _v = H.npc(ctx), "lilin_ruach_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float(200, 300); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+            H.adjust_vitamin(H.npc(ctx), "lilin_ruach_vitamin", services.random.native_float(200, 300), "+=")
         end
         services.messages.add(ctx:expand_text(services.translate("You feel a rush of warmth as you absorb the ruach.")), "good")
         H.set_var("actor", H.u(ctx), ctx, "lilin_ruach_drained_recently", 1)
@@ -1075,15 +1075,15 @@ return function(E, H)
         end
         if (not (H.u(ctx) ~= nil and (H.safe_id('species', "ZOMBIE") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "ZOMBIE")).value == true))) and ((H.u(ctx) ~= nil and (H.safe_id('species', "CHANGELING") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "CHANGELING")).value == true)) or (H.u(ctx) ~= nil and (H.safe_id('species', "HOMULLUS") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "HOMULLUS")).value == true)) or (H.u(ctx) ~= nil and (H.safe_id('species', "FERAL") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "FERAL")).value == true)) or (H.u(ctx) ~= nil and (H.safe_id('species', "HUMAN") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "HUMAN")).value == true)) or (H.u(ctx) ~= nil and (H.safe_id('species', "RENFIELD") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "RENFIELD")).value == true)) or H.test_eoc("EOC_CONDITIONS_LILIN_FANTASY_SPECIES_RUACH_DRAIN", ctx)) then
             if (H.char_has_trait(H.npc(ctx), "LILIN_GAIN_EXTRA_RUACH_FROM_SLEEPY_PEOPLE") == 1) and (H.has_effect(H.u(ctx), "asleep")) then
-                do local _a, _v = H.npc(ctx), "lilin_ruach_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = (services.random.native_float(200, 300) * 1.5); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+                H.adjust_vitamin(H.npc(ctx), "lilin_ruach_vitamin", (services.random.native_float(200, 300) * 1.5), "+=")
             else
-                do local _a, _v = H.npc(ctx), "lilin_ruach_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float(200, 300); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+                H.adjust_vitamin(H.npc(ctx), "lilin_ruach_vitamin", services.random.native_float(200, 300), "+=")
             end
             services.messages.add(ctx:expand_text(services.translate("You feel a rush of warmth as you absorb the ruach.")), "good")
             eoc_lilin_ruach_drain_side_effects(H.sub_ctx(ctx))
         else
             if (H.u(ctx) ~= nil and (H.safe_id('species', "PLANT") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "PLANT")).value == true)) or (H.u(ctx) ~= nil and (H.safe_id('species', "MIGO") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "MIGO")).value == true)) then
-                do local _a, _v = H.npc(ctx), "lilin_ruach_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float(1, 400); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+                H.adjust_vitamin(H.npc(ctx), "lilin_ruach_vitamin", services.random.native_float(1, 400), "+=")
                 services.messages.add(ctx:expand_text(services.translate("You feel a rush of warmth as you absorb the ruach, though your skin breaks out in goosebumps afterward.")), "good")
                 eoc_lilin_ruach_drain_side_effects(H.sub_ctx(ctx))
             else
@@ -1094,21 +1094,21 @@ return function(E, H)
                     else
                         services.messages.add(ctx:expand_text(services.translate("You attempt to absorb the being's ruach but encounter only a yawning void that drains some of your own ruach back to it!")), "bad")
                     end
-                    do local _a, _v = H.npc(ctx), "lilin_ruach_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = H.var_num(H.u(ctx), "ruach_random_nether_amount"); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+                    H.adjust_vitamin(H.npc(ctx), "lilin_ruach_vitamin", H.var_num(H.u(ctx), "ruach_random_nether_amount"), "+=")
                     eoc_lilin_ruach_drain_side_effects(H.sub_ctx(ctx))
                 else
                     if (H.u(ctx) ~= nil and (H.safe_id('species', "IERDE") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "IERDE")).value == true)) or (H.u(ctx) ~= nil and (H.safe_id('species', "ARVORE") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "ARVORE")).value == true)) or (H.u(ctx) ~= nil and (H.safe_id('species', "UNDINE") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "UNDINE")).value == true)) or (H.u(ctx) ~= nil and (H.safe_id('species', "SYLPH") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "SYLPH")).value == true)) or (H.u(ctx) ~= nil and (H.safe_id('species', "SALAMANDER") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "SALAMANDER")).value == true)) or (H.u(ctx) ~= nil and (H.safe_id('species', "VAMPIRE") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "VAMPIRE")).value == true)) then
-                        do local _a, _v = H.npc(ctx), "lilin_ruach_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float(20, 60); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+                        H.adjust_vitamin(H.npc(ctx), "lilin_ruach_vitamin", services.random.native_float(20, 60), "+=")
                         services.messages.add(ctx:expand_text(services.translate("You feel a moment of warmth as you absorb the ruach.")), "good")
                         eoc_lilin_ruach_drain_side_effects(H.sub_ctx(ctx))
                     else
                         if (H.u(ctx) ~= nil and (H.safe_id('species', "CYBORG") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "CYBORG")).value == true)) or ((H.u(ctx) ~= nil and (H.safe_id('species', "MAMMAL") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "MAMMAL")).value == true)) and (not (H.u(ctx) ~= nil and (H.safe_id('species', "ZOMBIE") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "ZOMBIE")).value == true)))) or ((H.u(ctx) ~= nil and (H.safe_id('species', "AMPHIBIAN") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "AMPHIBIAN")).value == true)) and (not (H.u(ctx) ~= nil and (H.safe_id('species', "ZOMBIE") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "ZOMBIE")).value == true)))) or ((H.u(ctx) ~= nil and (H.safe_id('species', "BIRD") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "BIRD")).value == true)) and (not (H.u(ctx) ~= nil and (H.safe_id('species', "ZOMBIE") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "ZOMBIE")).value == true)))) or ((H.u(ctx) ~= nil and (H.safe_id('species', "REPTILE") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "REPTILE")).value == true)) and (not (H.u(ctx) ~= nil and (H.safe_id('species', "ZOMBIE") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "ZOMBIE")).value == true)))) or ((H.u(ctx) ~= nil and (H.safe_id('species', "FISH") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "FISH")).value == true)) and (not (H.u(ctx) ~= nil and (H.safe_id('species', "ZOMBIE") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "ZOMBIE")).value == true)))) or (H.u(ctx) ~= nil and (H.safe_id('species', "KRAKEN") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "KRAKEN")).value == true)) or H.test_eoc("EOC_CONDITIONS_LILIN_DINOMOD_RUACH_DRAIN", ctx) then
-                            do local _a, _v = H.npc(ctx), "lilin_ruach_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float(5, 15); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+                            H.adjust_vitamin(H.npc(ctx), "lilin_ruach_vitamin", services.random.native_float(5, 15), "+=")
                             services.messages.add(ctx:expand_text(services.translate("You feel a brief tingle as you absorb the animal's ruach.  Weak, but better than nothing.")), "good")
                             eoc_lilin_ruach_drain_side_effects(H.sub_ctx(ctx))
                         else
                             if (H.u(ctx) ~= nil and (H.safe_id('species', "INSECT") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "INSECT")).value == true)) or (H.u(ctx) ~= nil and (H.safe_id('species', "CENTIPEDE") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "CENTIPEDE")).value == true)) or (H.u(ctx) ~= nil and (H.safe_id('species', "INSECT_FLYING") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "INSECT_FLYING")).value == true)) or (H.u(ctx) ~= nil and (H.safe_id('species', "SPIDER") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "SPIDER")).value == true)) then
-                                do local _a, _v = H.npc(ctx), "lilin_ruach_vitamin"; local _g = H.safe_id('vitamin', _v); if _a and _g then local _r = services.needs.get_vitamin(_a, _g); local _cur = (_r.ok and _r.value) or 0; local _nxt = services.random.native_float(2, 7); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.needs.set_vitamin(_a, _g, math.floor(_val + 0.5)) end end
+                                H.adjust_vitamin(H.npc(ctx), "lilin_ruach_vitamin", services.random.native_float(2, 7), "+=")
                                 services.messages.add(ctx:expand_text(services.translate("You feel a slight prickling as you absorb the insect's ruach.  Barely worth bothering with.")), "good")
                                 eoc_lilin_ruach_drain_side_effects(H.sub_ctx(ctx))
                             else
@@ -1130,7 +1130,7 @@ return function(E, H)
 
     EOC["EOC_LILIN_INCREMENTAL_SPEED_BOOST_SETUP"] = function(ctx)
     if "LILIN_INCREMENTAL_SPEED_BOOST" == (H.var_str("context", nil, ctx, "trait", "")) then
-        do local _t = math.max(1, math.floor((H.time_until_named("night_time", false) / 1))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_LILIN_INCREMENTAL_SPEED_BOOST_TRIGGER", nil) end end
+        H.schedule_eoc(math.floor((H.time_until_named("night_time", false) / 1)), "eoc:EOC_LILIN_INCREMENTAL_SPEED_BOOST_TRIGGER")
         return true
     end
     return false

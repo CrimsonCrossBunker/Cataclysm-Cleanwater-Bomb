@@ -41,12 +41,12 @@ return function(E, H)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
         if H.char_spell_level(H.u(ctx), "electrokinetic_hacking_interface") >= 1 then
-            do local _a, _sp = H.u(ctx), "electrokinetic_hacking_interface"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "electrokinetic_hacking_interface", H._jm_psionic_power_experience_formula(ctx), "+=")
         else
-            do local _a, _sp = H.u(ctx), "electrokinetic_hacking_interface_knack"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "electrokinetic_hacking_interface_knack", H._jm_psionic_power_experience_formula(ctx), "+=")
         end
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "electrokinetic_hacking_interface") + H.char_spell_level(H.u(ctx), "electrokinetic_hacking_interface_knack")) * 45) + 600) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "electrokinetic_hacking_interface") + H.char_spell_level(H.u(ctx), "electrokinetic_hacking_interface_knack")) * 90) + 1800) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ELECTROKIN_HACKING_INTERFACE_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "electrokinetic_hacking_interface") + H.char_spell_level(H.u(ctx), "electrokinetic_hacking_interface_knack")) * 45) + 600) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "electrokinetic_hacking_interface") + H.char_spell_level(H.u(ctx), "electrokinetic_hacking_interface_knack")) * 90) + 1800) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_ELECTROKIN_HACKING_INTERFACE_DRAIN")
         return true
     else
         return false
@@ -95,9 +95,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 8)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "electrokinetic_lightning_aura"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "electrokinetic_lightning_aura", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "electrokinetic_lightning_aura") * 15) + 60) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "electrokinetic_lightning_aura") * 25) + 250) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ELECTROKIN_LIGHTNING_AURA_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "electrokinetic_lightning_aura") * 15) + 60) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "electrokinetic_lightning_aura") * 25) + 250) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_ELECTROKIN_LIGHTNING_AURA_DRAIN")
         return true
     else
         return false
@@ -113,7 +113,7 @@ return function(E, H)
         H.eoc_loc_var(H.u(ctx), ctx, "global", "lightning_aura_nearby_target", nil, nil, { kind = "monster", id = H.safe_id("monster", "") }, { target_min_radius = 0, target_max_radius = math.floor(math.min((((H.char_spell_level(H.u(ctx), "electrokinetic_lightning_aura") * 0.33) + 2) * H._jm_psionic_power_modifiers(ctx)), 10)) }, nil, false, true, {  }, {  })
         H.eoc_cast_spell(H.u(ctx), "electrokinetic_lightning_aura_attack_placeholder", false, { target = H.get_tripoint_var("global", nil, ctx, "lightning_aura_nearby_target") })
         H.eoc_cast_spell(H.u(ctx), "electrokinetic_lightning_aura_spark", false, nil)
-        do local _t = math.max(1, 5); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ELECTROKIN_LIGHTNING_AURA_EFFECTS", nil) end end
+        H.schedule_eoc(5, "eoc:EOC_ELECTROKIN_LIGHTNING_AURA_EFFECTS")
         return true
     end
     return false
@@ -129,9 +129,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 3)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "electrokinetic_melee_attacks"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "electrokinetic_melee_attacks", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "electrokinetic_melee_attacks") * 55) + 240) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "electrokinetic_melee_attacks") * 90) + 600) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ELECTROKIN_MELEE_ATTACKS_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "electrokinetic_melee_attacks") * 55) + 240) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "electrokinetic_melee_attacks") * 90) + 600) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_ELECTROKIN_MELEE_ATTACKS_DRAIN")
         return true
     else
         return false
@@ -156,7 +156,7 @@ return function(E, H)
 
     EOC["EOC_ELECTROKIN_PAIN_IMMUNE_OFF"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_electrokinetic_pain_immune") then
-        do local _eg = H.safe_id('effect', "effect_electrokinetic_pain_immune"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_electrokinetic_pain_immune")
         local _a35 = H.u(ctx)
         if _a35 then services.characters.adjust(_a35, { pain = math.floor((H.var_num(H.u(ctx), "electrokin_pain_value") * 1.1)) }) end
         return true
@@ -198,9 +198,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 3)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "electrokinetic_personal_battery"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "electrokinetic_personal_battery", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(math.min((((H.char_spell_level(H.u(ctx), "electrokinetic_personal_battery") * 45) + 600) * H._jm_psionic_power_modifiers(ctx)), 14400), math.min((((H.char_spell_level(H.u(ctx), "electrokinetic_personal_battery") * 90) + 1800) * H._jm_psionic_power_modifiers(ctx)), 14400))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ELECTROKIN_PERSONAL_BATTERY_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(math.min((((H.char_spell_level(H.u(ctx), "electrokinetic_personal_battery") * 45) + 600) * H._jm_psionic_power_modifiers(ctx)), 14400), math.min((((H.char_spell_level(H.u(ctx), "electrokinetic_personal_battery") * 90) + 1800) * H._jm_psionic_power_modifiers(ctx)), 14400)), "eoc:EOC_ELECTROKIN_PERSONAL_BATTERY_DRAIN")
         return true
     end
     return false
@@ -259,9 +259,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 4)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "electrokinetic_reduce_pain"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "electrokinetic_reduce_pain", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "electrokinetic_reduce_pain") * 120) + 600) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "electrokinetic_reduce_pain") * 280) + 1500) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ELECTROKIN_REDUCE_PAIN_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "electrokinetic_reduce_pain") * 120) + 600) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "electrokinetic_reduce_pain") * 280) + 1500) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_ELECTROKIN_REDUCE_PAIN_DRAIN")
         return true
     else
         return false
@@ -274,18 +274,18 @@ return function(E, H)
 
     eoc_electrokin_remove_hacking_interface_remove_item = function(ctx)
     if H.has_effect(H.u(ctx), "effect_electrokin_hacking_interface") then
-        do local g = H.safe_id('item', "electrokinetic_electrohack_1"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "electrokinetic_electrohack_2"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "electrokinetic_electrohack_3"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "electrokinetic_electrohack_4"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "electrokinetic_electrohack_5"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "electrokinetic_electrohack_6"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "electrokinetic_electrohack_7"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "electrokinetic_electrohack_8"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "electrokinetic_electrohack_9"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "electrokinetic_electrohack_10"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "electrokinetic_electrohack_11"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
-        do local g = H.safe_id('item', "electrokinetic_electrohack_12"); if g and H.u(ctx) then services.inventory.remove_type(H.u(ctx), g) end end
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_1")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_2")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_3")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_4")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_5")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_6")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_7")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_8")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_9")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_10")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_11")
+        H.remove_item(H.u(ctx), "electrokinetic_electrohack_12")
         return true
     end
     return false
@@ -299,7 +299,7 @@ return function(E, H)
     eoc_electrokin_remove_lightning_aura = function(ctx)
     if H.has_effect(H.u(ctx), "effect_electrokinetic_lightning_aura") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_electrokinetic_lightning_aura"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_electrokinetic_lightning_aura")
         H.eoc_add_effect(H.u(ctx), "effect_electrokinetic_lightning_aura_aftershock", 5, nil, nil, nil)
         return true
     end
@@ -314,7 +314,7 @@ return function(E, H)
     eoc_electrokin_remove_melee_attacks = function(ctx)
     if H.has_effect(H.u(ctx), "effect_electrokin_melee_attacks") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_electrokin_melee_attacks"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_electrokin_melee_attacks")
         return true
     end
     return false
@@ -327,7 +327,7 @@ return function(E, H)
 
     eoc_electrokin_remove_personal_battery = function(ctx)
     if H.has_effect(H.u(ctx), "effect_electrokin_personal_battery") then
-        do local _eg = H.safe_id('effect', "effect_electrokin_personal_battery"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_electrokin_personal_battery")
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
         return true
     end
@@ -342,7 +342,7 @@ return function(E, H)
     eoc_electrokin_remove_reduce_pain = function(ctx)
     if H.has_effect(H.u(ctx), "effect_electrokin_reduce_pain") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_electrokin_reduce_pain"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_electrokin_reduce_pain")
         return true
     end
     return false
@@ -356,7 +356,7 @@ return function(E, H)
     eoc_electrokin_remove_see_electricity = function(ctx)
     if H.has_effect(H.u(ctx), "effect_electrokin_see_electricity") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_electrokin_see_electricity"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_electrokin_see_electricity")
         return true
     end
     return false
@@ -370,7 +370,7 @@ return function(E, H)
     eoc_electrokin_remove_speed_boost = function(ctx)
     if H.has_effect(H.u(ctx), "effect_electrokinetic_speed_boost") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_electrokinetic_speed_boost"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_electrokinetic_speed_boost")
         return true
     end
     return false
@@ -384,7 +384,7 @@ return function(E, H)
     eoc_electrokin_remove_zap_enemies = function(ctx)
     if H.has_effect(H.u(ctx), "effect_electrokin_zap_enemies") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        do local _eg = H.safe_id('effect', "effect_electrokin_zap_enemies"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_electrokin_zap_enemies")
         return true
     end
     return false
@@ -405,12 +405,12 @@ return function(E, H)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
         if H.char_spell_level(H.u(ctx), "electrokinetic_see_electric") >= 1 then
-            do local _a, _sp = H.u(ctx), "electrokinetic_see_electric"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "electrokinetic_see_electric", H._jm_psionic_power_experience_formula(ctx), "+=")
         else
-            do local _a, _sp = H.u(ctx), "electrokinetic_see_electric_knack"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+            H.adjust_spell_exp(H.u(ctx), "electrokinetic_see_electric_knack", H._jm_psionic_power_experience_formula(ctx), "+=")
         end
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "electrokinetic_see_electric") + H.char_spell_level(H.u(ctx), "electrokinetic_see_electric_knack")) * 150) + 900) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "electrokinetic_see_electric") + H.char_spell_level(H.u(ctx), "electrokinetic_see_electric_knack")) * 300) + 1800) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ELECTROKIN_SEE_ELECTRICITY_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "electrokinetic_see_electric") + H.char_spell_level(H.u(ctx), "electrokinetic_see_electric_knack")) * 150) + 900) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "electrokinetic_see_electric") + H.char_spell_level(H.u(ctx), "electrokinetic_see_electric_knack")) * 300) + 1800) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_ELECTROKIN_SEE_ELECTRICITY_DRAIN")
         return true
     else
         return false
@@ -426,9 +426,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 6)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "electrokinetic_speed_boost"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "electrokinetic_speed_boost", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "electrokinetic_speed_boost") * 18) + 81) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "electrokinetic_speed_boost") * 57) + 286) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ELECTROKIN_SPEED_BOOST_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "electrokinetic_speed_boost") * 18) + 81) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "electrokinetic_speed_boost") * 57) + 286) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_ELECTROKIN_SPEED_BOOST_DRAIN")
         return true
     else
         return false
@@ -442,7 +442,7 @@ return function(E, H)
     EOC["EOC_ELECTROKIN_USE_ROBOT_INTERFACE"] = eoc_electrokin_use_robot_interface
 
     EOC["EOC_ELECTROKIN_USE_ROBOT_INTERFACE_ACTIVATE"] = function(ctx)
-    do local _p = (H.creature_snap(H.u(ctx)) or {}).position; if H.npc(ctx) and H.u(ctx) and _p then services.items.activate(H.npc(ctx), H.u(ctx), "ROBOTCONTROL", { target = _p }) end end
+    H.activate_item_action(H.npc(ctx), H.u(ctx), "ROBOTCONTROL")
     return true
     end
 
@@ -455,9 +455,9 @@ return function(E, H)
         H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 2)
         H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
         H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        do local _a, _sp = H.u(ctx), "electrokinetic_zap_enemies"; local _g = H.safe_id('spell', _sp); if _a and _g then local _cur = H.char_spell_exp(_a, _sp); local _nxt = H._jm_psionic_power_experience_formula(ctx); local _val = ("+=" == '=') and _nxt or (("+=" == '+=') and (_cur + _nxt) or (("+=" == '-=') and (_cur - _nxt) or (("+=" == '*=') and (_cur * _nxt) or (_cur / _nxt)))); services.spells.set_experience(_a, _g, math.floor(_val + 0.5), true) end end
+        H.adjust_spell_exp(H.u(ctx), "electrokinetic_zap_enemies", H._jm_psionic_power_experience_formula(ctx), "+=")
         H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "electrokinetic_zap_enemies") * 80) + 300) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "electrokinetic_zap_enemies") * 225) + 800) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ELECTROKIN_ZAP_ENEMIES_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "electrokinetic_zap_enemies") * 80) + 300) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "electrokinetic_zap_enemies") * 225) + 800) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_ELECTROKIN_ZAP_ENEMIES_DRAIN")
         return true
     else
         return false
@@ -479,11 +479,11 @@ return function(E, H)
     end
 
     COND["EOC_ELECTRO_MATRIX_BOOST"] = function(ctx)
-        return (((H.char_has_trait(H.u(ctx), "ELECTROKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and ((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_ELECTROKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)())) == true
+        return (((H.char_has_trait(H.u(ctx), "ELECTROKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_ELECTROKINESIS"))) == true
     end
 
     EOC["EOC_ELECTRO_MATRIX_BOOST"] = function(ctx)
-    if ((H.char_has_trait(H.u(ctx), "ELECTROKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and ((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_ELECTROKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) then
+    if ((H.char_has_trait(H.u(ctx), "ELECTROKINETIC") == 1) or (H.char_has_trait(H.u(ctx), "PSYCHIC_KNACK") == 1)) and (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_ELECTROKINESIS")) then
         H.set_spell_adj(H.u(ctx), "caster_level", "ELECTROKINETIC", "", "", 6, "=")
         H.set_spell_adj(H.u(ctx), "caster_level", "", "electrokinetic_see_electric_knack", "", 6, "=")
         H.set_spell_adj(H.u(ctx), "caster_level", "", "electrokinetic_pain_immune_knack", "", 6, "=")
@@ -502,7 +502,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("Your muscles suddenly seize up!")), "bad")
         H.eoc_add_effect(H.u(ctx), "downed", H.rand_int(2, 8), nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "stunned", H.rand_int(1, 4), nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(60, 2700)); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ELECTRO_OVERLOAD_ZAP", nil) end end
+        H.schedule_eoc(H.rand_int(60, 2700), "eoc:EOC_ELECTRO_OVERLOAD_ZAP")
         return true
     end
     return false
@@ -515,7 +515,7 @@ return function(E, H)
 
     eoc_nether_effect_electrokinetic_power_drain = function(ctx)
     if H.has_effect(H.u(ctx), "effect_nether_attunement_electrokinetic_power_drain") then
-        do local _t = math.max(1, H.rand_int(services.random.native_float(30, 120), services.random.native_float(90, 360))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_NETHER_EFFECT_ELECTROKINETIC_POWER_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(services.random.native_float(30, 120), services.random.native_float(90, 360)), "eoc:EOC_NETHER_EFFECT_ELECTROKINETIC_POWER_DRAIN")
         H.eoc_run_inv_eocs(H.u(ctx), ctx, "all", nil, { {  } }, { "EOC_NETHER_EFFECT_ELECTROKINETIC_POWER_DRAIN_ACTIVE" }, {  })
         return true
     end
@@ -529,11 +529,11 @@ return function(E, H)
     end
 
     COND["EOC_POWERS_IN_NETHER_CHECK_ELECTROKINESIS_2"] = function(ctx)
-        return ((function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_ELECTROKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)()) == true
+        return (H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_ELECTROKINESIS")) == true
     end
 
     eoc_powers_in_nether_check_electrokinesis_2 = function(ctx)
-    if (function() local fg = H.safe_id('json_flag', "MATRIX_CRYSTAL_ELECTROKINESIS"); return H.u(ctx) ~= nil and fg ~= nil and services.inventory.wielded_matches(H.u(ctx), fg).value == true end)() then
+    if H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_ELECTROKINESIS") then
         H.run_eoc("EOC_POWERS_IN_NETHER_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
         H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
         return true
@@ -555,7 +555,7 @@ return function(E, H)
         local _a34 = H.u(ctx)
         if _a34 then services.characters.adjust(_a34, { pain = math.floor((0) - (H.char_pain(_a34))) }) end
         H.eoc_add_effect(H.u(ctx), "effect_electrokinetic_pain_immune", 3600, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "electrokinetic_pain_immune") + H.char_spell_level(H.u(ctx), "electrokinetic_pain_immune_knack")) * 8) + 60) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "electrokinetic_pain_immune") + H.char_spell_level(H.u(ctx), "electrokinetic_pain_immune_knack")) * 13) + 150) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ELECTROKIN_PAIN_IMMUNE_OFF", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "electrokinetic_pain_immune") + H.char_spell_level(H.u(ctx), "electrokinetic_pain_immune_knack")) * 8) + 60) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "electrokinetic_pain_immune") + H.char_spell_level(H.u(ctx), "electrokinetic_pain_immune_knack")) * 13) + 150) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_ELECTROKIN_PAIN_IMMUNE_OFF")
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("You are already under the effects of Analgesic Block!")), "mixed")
@@ -584,7 +584,7 @@ return function(E, H)
     if H.has_effect(H.u(ctx), "effect_electrokin_hacking_interface") then
         H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
         eoc_electrokin_remove_hacking_interface_remove_item(H.sub_ctx(ctx))
-        do local _eg = H.safe_id('effect', "effect_electrokin_hacking_interface"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
+        H.remove_effect(H.u(ctx), "effect_electrokin_hacking_interface")
         return true
     end
     return false
@@ -601,7 +601,7 @@ return function(E, H)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_electrokinetic_lightning_aura", -1, nil, nil, nil)
         eoc_electrokin_lightning_aura_effects(H.sub_ctx(ctx))
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "electrokinetic_lightning_aura") * 15) + 60) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "electrokinetic_lightning_aura") * 25) + 250) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ELECTROKIN_LIGHTNING_AURA_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "electrokinetic_lightning_aura") * 15) + 60) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "electrokinetic_lightning_aura") * 25) + 250) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_ELECTROKIN_LIGHTNING_AURA_DRAIN")
         return true
     else
         eoc_electrokin_remove_lightning_aura(H.sub_ctx(ctx))
@@ -618,7 +618,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("Lightning crackles between your fingers!")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_electrokin_melee_attacks", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "electrokinetic_melee_attacks") * 55) + 240) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "electrokinetic_melee_attacks") * 90) + 600) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ELECTROKIN_MELEE_ATTACKS_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "electrokinetic_melee_attacks") * 55) + 240) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "electrokinetic_melee_attacks") * 90) + 600) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_ELECTROKIN_MELEE_ATTACKS_DRAIN")
         return true
     else
         eoc_electrokin_remove_melee_attacks(H.sub_ctx(ctx))
@@ -635,7 +635,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("The aches and pains of post-Cataclysmic life fade, just a little.")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_electrokin_reduce_pain", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "electrokinetic_reduce_pain") * 120) + 600) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "electrokinetic_reduce_pain") * 280) + 1500) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ELECTROKIN_REDUCE_PAIN_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "electrokinetic_reduce_pain") * 120) + 600) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "electrokinetic_reduce_pain") * 280) + 1500) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_ELECTROKIN_REDUCE_PAIN_DRAIN")
         return true
     else
         eoc_electrokin_remove_reduce_pain(H.sub_ctx(ctx))
@@ -652,7 +652,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("You open your senses to the flow of current.")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_electrokin_see_electricity", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "electrokinetic_see_electric") + H.char_spell_level(H.u(ctx), "electrokinetic_see_electric_knack")) * 150) + 900) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "electrokinetic_see_electric") + H.char_spell_level(H.u(ctx), "electrokinetic_see_electric_knack")) * 300) + 1800) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ELECTROKIN_SEE_ELECTRICITY_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "electrokinetic_see_electric") + H.char_spell_level(H.u(ctx), "electrokinetic_see_electric_knack")) * 150) + 900) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "electrokinetic_see_electric") + H.char_spell_level(H.u(ctx), "electrokinetic_see_electric_knack")) * 300) + 1800) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_ELECTROKIN_SEE_ELECTRICITY_DRAIN")
         return true
     else
         eoc_electrokin_remove_see_electricity(H.sub_ctx(ctx))
@@ -669,7 +669,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("You enhance the functioning of your neurons.")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_electrokinetic_speed_boost", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "electrokinetic_speed_boost") * 18) + 81) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "electrokinetic_speed_boost") * 57) + 286) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ELECTROKIN_SPEED_BOOST_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "electrokinetic_speed_boost") * 18) + 81) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "electrokinetic_speed_boost") * 57) + 286) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_ELECTROKIN_SPEED_BOOST_DRAIN")
         return true
     else
         eoc_electrokin_remove_speed_boost(H.sub_ctx(ctx))
@@ -693,7 +693,7 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("Your skin tingles.")), "good")
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         H.eoc_add_effect(H.u(ctx), "effect_electrokin_zap_enemies", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int(((H.char_spell_level(H.u(ctx), "electrokinetic_zap_enemies") * 80) + 300) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "electrokinetic_zap_enemies") * 225) + 800) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ELECTROKIN_ZAP_ENEMIES_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "electrokinetic_zap_enemies") * 80) + 300) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "electrokinetic_zap_enemies") * 225) + 800) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_ELECTROKIN_ZAP_ENEMIES_DRAIN")
         return true
     else
         eoc_electrokin_remove_zap_enemies(H.sub_ctx(ctx))
@@ -757,7 +757,7 @@ return function(E, H)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         eoc_electrokin_hacking_interface_switcher(H.sub_ctx(ctx))
         H.eoc_add_effect(H.u(ctx), "effect_electrokin_hacking_interface", -1, nil, nil, nil)
-        do local _t = math.max(1, H.rand_int((((H.char_spell_level(H.u(ctx), "electrokinetic_hacking_interface") + H.char_spell_level(H.u(ctx), "electrokinetic_hacking_interface_knack")) * 45) + 600) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "electrokinetic_hacking_interface") + H.char_spell_level(H.u(ctx), "electrokinetic_hacking_interface_knack")) * 90) + 1800) * H._jm_psionic_power_modifiers(ctx))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ELECTROKIN_HACKING_INTERFACE_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "electrokinetic_hacking_interface") + H.char_spell_level(H.u(ctx), "electrokinetic_hacking_interface_knack")) * 45) + 600) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "electrokinetic_hacking_interface") + H.char_spell_level(H.u(ctx), "electrokinetic_hacking_interface_knack")) * 90) + 1800) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_ELECTROKIN_HACKING_INTERFACE_DRAIN")
         return true
     else
         eoc_electrokin_remove_hacking_interface(H.sub_ctx(ctx))
@@ -809,7 +809,7 @@ return function(E, H)
 
     eoc_electrokin_personal_battery_effect_begin = function(ctx)
     if H.has_effect(H.u(ctx), "effect_electrokin_personal_battery") then
-        do local _t = math.max(1, H.rand_int(math.max((60 - ((H.char_spell_level(H.u(ctx), "electrokinetic_personal_battery") * 2.5) * H._jm_psionic_power_modifiers(ctx))), 5), math.max((240 - ((H.char_spell_level(H.u(ctx), "electrokinetic_personal_battery") * 5) * H._jm_psionic_power_modifiers(ctx))), 10))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ELECTROKIN_PERSONAL_BATTERY_EFFECT_BEGIN", nil) end end
+        H.schedule_eoc(H.rand_int(math.max((60 - ((H.char_spell_level(H.u(ctx), "electrokinetic_personal_battery") * 2.5) * H._jm_psionic_power_modifiers(ctx))), 5), math.max((240 - ((H.char_spell_level(H.u(ctx), "electrokinetic_personal_battery") * 5) * H._jm_psionic_power_modifiers(ctx))), 10)), "eoc:EOC_ELECTROKIN_PERSONAL_BATTERY_EFFECT_BEGIN")
         H.set_var("actor", H.u(ctx), ctx, "electrokin_personal_battery_power_count", (((H.char_spell_level(H.u(ctx), "electrokinetic_personal_battery") / 5) + 1) * H._jm_psionic_power_modifiers(ctx)))
         eoc_electrokin_personal_battery_effect(H.sub_ctx(ctx))
         return true
@@ -857,7 +857,7 @@ return function(E, H)
         H.eoc_add_effect(H.u(ctx), "effect_electrokin_personal_battery", -1, nil, nil, nil)
         H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
         eoc_electrokin_personal_battery_effect_begin(H.sub_ctx(ctx))
-        do local _t = math.max(1, H.rand_int(math.min((((H.char_spell_level(H.u(ctx), "electrokinetic_personal_battery") * 45) + 600) * H._jm_psionic_power_modifiers(ctx)), 14400), math.min((((H.char_spell_level(H.u(ctx), "electrokinetic_personal_battery") * 90) + 1800) * H._jm_psionic_power_modifiers(ctx)), 14400))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_ELECTROKIN_PERSONAL_BATTERY_DRAIN", nil) end end
+        H.schedule_eoc(H.rand_int(math.min((((H.char_spell_level(H.u(ctx), "electrokinetic_personal_battery") * 45) + 600) * H._jm_psionic_power_modifiers(ctx)), 14400), math.min((((H.char_spell_level(H.u(ctx), "electrokinetic_personal_battery") * 90) + 1800) * H._jm_psionic_power_modifiers(ctx)), 14400)), "eoc:EOC_ELECTROKIN_PERSONAL_BATTERY_DRAIN")
         return true
     else
         eoc_electrokin_remove_personal_battery(H.sub_ctx(ctx))
