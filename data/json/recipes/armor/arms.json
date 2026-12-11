@@ -943,7 +943,7 @@
       [ "armor_mc_chainmail_assembling", 1 ]
     ],
     "qualities": [ { "id": "CHISEL", "level": 3 } ],
-    "tools": [ [ [ "hotcut_any", 1, "LIST" ] ], [ [ "metal_tank", -1 ] ], [ [ "water", -120 ], [ "water_clean", -120 ] ] ],
+    "tools": [ [ [ "hotcut_any", 1, "LIST" ] ], [ [ "quench_tank_any", 1, "LIST" ] ], [ [ "water", -120 ], [ "water_clean", -120 ] ] ],
     "proficiencies": [
       { "proficiency": "prof_armorsmithing" },
       { "proficiency": "prof_closures", "time_multiplier": 1.25, "skill_penalty": 0.15 },
@@ -965,7 +965,7 @@
       [ "armor_mc_chainmail_assembling", 2 ]
     ],
     "qualities": [ { "id": "CHISEL", "level": 3 } ],
-    "tools": [ [ [ "hotcut_any", 1, "LIST" ] ], [ [ "metal_tank", -1 ] ], [ [ "water", -120 ], [ "water_clean", -120 ] ] ]
+    "tools": [ [ [ "hotcut_any", 1, "LIST" ] ], [ [ "quench_tank_any", 1, "LIST" ] ], [ [ "water", -120 ], [ "water_clean", -120 ] ] ]
   },
   {
     "result": "armor_lc_armguard",
@@ -1148,7 +1148,7 @@
       [ "armor_mc_chainmail_assembling", 1 ]
     ],
     "qualities": [ { "id": "CHISEL", "level": 3 } ],
-    "tools": [ [ [ "hotcut_any", 1, "LIST" ] ], [ [ "metal_tank", -1 ] ], [ [ "water", -120 ], [ "water_clean", -120 ] ] ],
+    "tools": [ [ [ "hotcut_any", 1, "LIST" ] ], [ [ "quench_tank_any", 1, "LIST" ] ], [ [ "water", -120 ], [ "water_clean", -120 ] ] ],
     "proficiencies": [
       { "proficiency": "prof_armorsmithing" },
       { "proficiency": "prof_closures", "time_multiplier": 1.25, "skill_penalty": 0.15 },
@@ -1170,7 +1170,7 @@
       [ "armor_mc_chainmail_assembling", 2 ]
     ],
     "qualities": [ { "id": "CHISEL", "level": 3 } ],
-    "tools": [ [ [ "hotcut_any", 1, "LIST" ] ], [ [ "metal_tank", -1 ] ], [ [ "water", -120 ], [ "water_clean", -120 ] ] ]
+    "tools": [ [ [ "hotcut_any", 1, "LIST" ] ], [ [ "quench_tank_any", 1, "LIST" ] ], [ [ "water", -120 ], [ "water_clean", -120 ] ] ]
   },
   {
     "result": "armor_lc_heavyarmguard",
@@ -1353,7 +1353,7 @@
       [ "armor_mc_chainmail_assembling", 1 ]
     ],
     "qualities": [ { "id": "CHISEL", "level": 3 } ],
-    "tools": [ [ [ "hotcut_any", 1, "LIST" ] ], [ [ "metal_tank", -1 ] ], [ [ "water", -120 ], [ "water_clean", -120 ] ] ],
+    "tools": [ [ [ "hotcut_any", 1, "LIST" ] ], [ [ "quench_tank_any", 1, "LIST" ] ], [ [ "water", -120 ], [ "water_clean", -120 ] ] ],
     "proficiencies": [
       { "proficiency": "prof_armorsmithing" },
       { "proficiency": "prof_closures", "time_multiplier": 1.25, "skill_penalty": 0.15 },
@@ -1375,7 +1375,7 @@
       [ "armor_mc_chainmail_assembling", 2 ]
     ],
     "qualities": [ { "id": "CHISEL", "level": 3 } ],
-    "tools": [ [ [ "hotcut_any", 1, "LIST" ] ], [ [ "metal_tank", -1 ] ], [ [ "water", -120 ], [ "water_clean", -120 ] ] ]
+    "tools": [ [ [ "hotcut_any", 1, "LIST" ] ], [ [ "quench_tank_any", 1, "LIST" ] ], [ [ "water", -120 ], [ "water_clean", -120 ] ] ]
   },
   {
     "result": "armguard_lc_brigandine",
@@ -1642,7 +1642,7 @@
     "tools": [
       [ [ "swage", -1 ] ],
       [ [ "hotcut_any", 1, "LIST" ] ],
-      [ [ "metal_tank", -1 ] ],
+      [ [ "quench_tank_any", 1, "LIST" ] ],
       [ [ "water", -120 ], [ "water_clean", -120 ] ]
     ],
     "proficiencies": [
@@ -1671,7 +1671,7 @@
     "tools": [
       [ [ "swage", -1 ] ],
       [ [ "hotcut_any", 1, "LIST" ] ],
-      [ [ "metal_tank", -1 ] ],
+      [ [ "quench_tank_any", 1, "LIST" ] ],
       [ [ "water", -120 ], [ "water_clean", -120 ] ]
     ]
   },
@@ -1693,7 +1693,7 @@
     "tools": [
       [ [ "swage", -1 ] ],
       [ [ "hotcut_any", 1, "LIST" ] ],
-      [ [ "metal_tank", -1 ] ],
+      [ [ "quench_tank_any", 1, "LIST" ] ],
       [ [ "water", -120 ], [ "water_clean", -120 ] ]
     ]
   },
@@ -1885,7 +1885,7 @@
     "tools": [
       [ [ "swage", -1 ] ],
       [ [ "hotcut_any", 1, "LIST" ] ],
-      [ [ "metal_tank", -1 ] ],
+      [ [ "quench_tank_any", 1, "LIST" ] ],
       [ [ "water", -120 ], [ "water_clean", -120 ] ]
     ],
     "proficiencies": [
@@ -1909,7 +1909,7 @@
     "tools": [
       [ [ "swage", -1 ] ],
       [ [ "hotcut_any", 1, "LIST" ] ],
-      [ [ "metal_tank", -1 ] ],
+      [ [ "quench_tank_any", 1, "LIST" ] ],
       [ [ "water", -120 ], [ "water_clean", -120 ] ]
     ]
   },
@@ -1925,7 +1925,7 @@
     "tools": [
       [ [ "swage", -1 ] ],
       [ [ "hotcut_any", 1, "LIST" ] ],
-      [ [ "metal_tank", -1 ] ],
+      [ [ "quench_tank_any", 1, "LIST" ] ],
       [ [ "water", -120 ], [ "water_clean", -120 ] ]
     ]
   },
@@ -2194,7 +2194,7 @@
     "tools": [
       [ [ "swage", -1 ] ],
       [ [ "hotcut_any", 1, "LIST" ] ],
-      [ [ "metal_tank", -1 ] ],
+      [ [ "quench_tank_any", 1, "LIST" ] ],
       [ [ "water", -120 ], [ "water_clean", -120 ] ]
     ],
     "proficiencies": [
@@ -2223,7 +2223,7 @@
     "tools": [
       [ [ "swage", -1 ] ],
       [ [ "hotcut_any", 1, "LIST" ] ],
-      [ [ "metal_tank", -1 ] ],
+      [ [ "quench_tank_any", 1, "LIST" ] ],
       [ [ "water", -120 ], [ "water_clean", -120 ] ]
     ]
   },
@@ -2245,7 +2245,7 @@
     "tools": [
       [ [ "swage", -1 ] ],
       [ [ "hotcut_any", 1, "LIST" ] ],
-      [ [ "metal_tank", -1 ] ],
+      [ [ "quench_tank_any", 1, "LIST" ] ],
       [ [ "water", -120 ], [ "water_clean", -120 ] ]
     ]
   }

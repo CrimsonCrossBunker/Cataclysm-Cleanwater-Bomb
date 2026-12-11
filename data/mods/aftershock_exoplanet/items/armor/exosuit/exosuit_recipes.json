@@ -12,7 +12,7 @@
     "using": [ [ "blacksmithing_standard", 16 ], [ "mc_steel_standard", 6 ] ],
     "components": [ [ [ "damaged_exo_helmet_steel", 1 ] ] ],
     "qualities": [ { "id": "CHISEL", "level": 3 } ],
-    "tools": [ [ [ "swage", -1 ] ], [ [ "metal_tank", -1 ] ], [ [ "water", -120 ] ] ],
+    "tools": [ [ [ "swage", -1 ] ], [ [ "quench_tank_any", 1, "LIST" ] ], [ [ "water", -120 ] ] ],
     "proficiencies": [
       { "proficiency": "prof_armorsmithing" },
       { "proficiency": "prof_metalworking" },
@@ -33,7 +33,7 @@
     "using": [ [ "blacksmithing_standard", 32 ], [ "mc_steel_standard", 10 ] ],
     "components": [ [ [ "damaged_exo_torso_steel", 1 ] ] ],
     "qualities": [ { "id": "CHISEL", "level": 3 } ],
-    "tools": [ [ [ "swage", -1 ] ], [ [ "metal_tank", -1 ] ], [ [ "water", -120 ] ] ],
+    "tools": [ [ [ "swage", -1 ] ], [ [ "quench_tank_any", 1, "LIST" ] ], [ [ "water", -120 ] ] ],
     "proficiencies": [
       { "proficiency": "prof_armorsmithing" },
       { "proficiency": "prof_metalworking" },
@@ -54,7 +54,7 @@
     "using": [ [ "blacksmithing_standard", 24 ], [ "mc_steel_standard", 9 ] ],
     "components": [ [ [ "damaged_exo_arm_steel", 1 ] ] ],
     "qualities": [ { "id": "CHISEL", "level": 3 } ],
-    "tools": [ [ [ "swage", -1 ] ], [ [ "metal_tank", -1 ] ], [ [ "water", -120 ] ] ],
+    "tools": [ [ [ "swage", -1 ] ], [ [ "quench_tank_any", 1, "LIST" ] ], [ [ "water", -120 ] ] ],
     "proficiencies": [
       { "proficiency": "prof_armorsmithing" },
       { "proficiency": "prof_metalworking" },
@@ -75,7 +75,7 @@
     "using": [ [ "blacksmithing_standard", 24 ], [ "mc_steel_standard", 9 ] ],
     "components": [ [ [ "damaged_exo_leg_steel", 1 ] ] ],
     "qualities": [ { "id": "CHISEL", "level": 3 } ],
-    "tools": [ [ [ "swage", -1 ] ], [ [ "metal_tank", -1 ] ], [ [ "water", -120 ] ] ],
+    "tools": [ [ [ "swage", -1 ] ], [ [ "quench_tank_any", 1, "LIST" ] ], [ [ "water", -120 ] ] ],
     "proficiencies": [
       { "proficiency": "prof_armorsmithing" },
       { "proficiency": "prof_metalworking" },
