@@ -1108,6 +1108,7 @@ void overmap::generate( const std::vector<const overmap *> &neighbor_overmaps,
                         overmap_special_batch &enabled_specials )
 {
     dbg( D_INFO ) << "overmap::generate start…";
+    atlas_road_reservations.clear();
     const oter_id omt_outside_defined_omap = static_cast<oter_id>
             ( get_option<std::string>( "OUTSIDE_DEFINED_OMAP_OMT" ) );
     const std::string overmap_pregenerated_path =
@@ -1187,6 +1188,10 @@ void overmap::generate( const std::vector<const overmap *> &neighbor_overmaps,
             north_america::road_network( global_base_point(), OMAPX, OMAPY ) :
             std::vector<north_america::road_cell> {};
     if( !atlas_streets.empty() ) {
+        if( atlas_transport ) {
+            atlas_road_reservations = north_america::mapped_road_footprint( global_base_point(),
+                                      OMAPX, OMAPY, settings->place_roads ? 0 : 4 );
+        }
         if( settings->city_spec && settings->get_settings_city().city_size > 0 ) {
             place_atlas_campuses( atlas_streets, atlas_water );
         }
@@ -2550,7 +2555,12 @@ void overmap::place_atlas_campuses( const std::vector<north_america::road_cell> 
 void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &network,
                                  const std::vector<north_america::terrain> &coast )
 {
-    atlas_road_reservations.assign( OMAPX * OMAPY, false );
+    if( atlas_road_reservations.empty() ) {
+        atlas_road_reservations = settings->place_roads || settings->overmap_highway ?
+                                  north_america::mapped_road_footprint( global_base_point(), OMAPX, OMAPY,
+                                          settings->place_roads ? 0 : 4 ) :
+                                  std::vector<bool>( OMAPX * OMAPY, false );
+    }
     const point_abs_omt origin = project_to<coords::omt>( pos() );
     const overmap_connection_id &connection = settings->overmap_connection.inter_city_road_connection;
     auto &out = connections_out[connection];
@@ -2622,7 +2632,7 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
             const bool mapped = settings->place_roads ||
                                 ( settings->overmap_highway && tile.lanes >= 4 );
             const bool highway = on_highway( p );
-            atlas_road_reservations[y * OMAPX + x] =
+            atlas_road_reservations[y * OMAPX + x] = atlas_road_reservations[y * OMAPX + x] ||
                 ( mapped && tile.mapped_connections != 0 ) || highway;
             const bool controlled_corridor = highway && ( tile.lanes >= 4 ||
                                              tile.mapped_wide_connections != 0 );

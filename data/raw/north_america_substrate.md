@@ -64,8 +64,16 @@ Mapped cropland excludes the new rocky/wetland habitat overrides. Regional crop
 selection uses the existing `regional_crop` mapgen contract.
 
 Mapped road arms are retained during procedural street-stub cleanup. The atlas
-reserves mapped corridors against incompatible fixed and mutable special
-footprints and blob spill. Explicit road connection locations remain eligible.
+reserves the full mapped pavement and shoulder footprint before campuses or
+other specials choose their sites. Incompatible fixed and mutable special
+footprints and blob spill cannot occupy those tiles. Explicit road connection
+locations remain eligible. Local surface generation clears natural vegetation
+from the pavement and shoulders.
+Mapped narrow roads retain their source polylines instead of taking terrain-cost
+detours. The overmap network, surface painter and bridge approaches use that same
+geometry, including the complete road beyond a planned span's clipped ramp.
+Cardinal raster arms of those polylines do not produce duplicate surface roads;
+separate procedural street and access-road arms remain connected.
 Ordinary mapped crossings retain their full linear connection masks and use
 the existing ground-level road-bridge generator, including bends on either
 bank. They do not replace a bend with a straight bridgehead. Water-level and
