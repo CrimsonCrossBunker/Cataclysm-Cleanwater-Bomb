@@ -885,9 +885,18 @@ special_placement_result mutable_overmap_special_data::place(
     }
 
     if( unresolved.any_postponed() ) {
+        unresolved.restore_postponed();
+        if( parent_id.str() == "stream_mutable" ) {
+            // Atlas road reservations are intentional stream boundaries, not broken JSON.
+            while( unresolved.any_unresolved() &&
+                   om.is_atlas_road_reserved( unresolved.pick_top_priority() ) ) {
+                unresolved.postpone( unresolved.pick_top_priority() );
+            }
+        }
+    }
+    if( unresolved.any_unresolved() ) {
         // This is an error in the JSON; extract some useful info to help
         // the user debug it
-        unresolved.restore_postponed();
         tripoint_om_omt p = unresolved.pick_top_priority();
 
         const oter_id &current_terrain = om.ter( p );
