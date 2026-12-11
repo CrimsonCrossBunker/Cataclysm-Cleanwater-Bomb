@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Unit tests for tools/dev_mcp/server.py using a loopback mock dev_bridge and real MCP stdio."""
+"""Unit tests for tools/dev_mcp/server.py using a loopback mock dev_bridge and
+real MCP stdio."""
 
 from __future__ import annotations
 
@@ -49,25 +50,54 @@ class MockDevBridgeServer:
                 req = json.loads(data.decode("utf-8"))
                 self.requests.append(req)
                 if req.get("token") != self.token:
-                    resp = {"jsonrpc": "2.0", "id": req.get("id"), "error": {"code": -32001, "message": "Unauthorized"}}
+                    resp = {
+                        "jsonrpc": "2.0",
+                        "id": req.get("id"),
+                        "error": {"code": -32001, "message": "Unauthorized"},
+                    }
                 else:
                     method = req.get("method")
                     params = req.get("params") or {}
                     if method == "status":
-                        res = {"ok": True, "in_world": True, "turn": 42, "ui_stack_depth": 1, "mods": ["ccb"]}
+                        res = {
+                            "ok": True,
+                            "in_world": True,
+                            "turn": 42,
+                            "ui_stack_depth": 1,
+                            "mods": ["ccb"],
+                        }
                     elif method == "eval_lua":
-                        res = {"ok": True, "mod_id": params.get("mod_id", "ccb"), "output": "123", "error": ""}
+                        res = {
+                            "ok": True,
+                            "mod_id": params.get("mod_id", "ccb"),
+                            "output": "123",
+                            "error": "",
+                        }
                     elif method == "send_keys":
-                        res = {"ok": True, "settled": True, "timed_out": False, "keys_sent": len(params.get("keys", []))}
+                        res = {
+                            "ok": True,
+                            "settled": True,
+                            "timed_out": False,
+                            "keys_sent": len(params.get("keys", [])),
+                        }
                     elif method == "drain_errors":
-                        res = {"ok": True, "total_debugmsg_count": 0, "count": 0, "errors": []}
+                        res = {
+                            "ok": True,
+                            "total_debugmsg_count": 0,
+                            "count": 0,
+                            "errors": [],
+                        }
                     elif method == "controller":
                         action = params.get("action", "status")
                         res = {
                             "ok": True,
                             "action": action,
-                            "mode": "zeus_observer" if action in ("release_zeus", "move_observer") else "attached_actor",
-                            "attached_actor": -1 if action in ("release_zeus", "move_observer") else 1,
+                            "mode": "zeus_observer"
+                            if action in ("release_zeus", "move_observer")
+                            else "attached_actor",
+                            "attached_actor": -1
+                            if action in ("release_zeus", "move_observer")
+                            else 1,
                             "primary_actor": 1,
                             "observer_pos": {"x": 10, "y": 20, "z": 0},
                             "view_center": {"x": 10, "y": 20, "z": 0},
@@ -86,10 +116,18 @@ class MockDevBridgeServer:
                                 "prompt_id": 0,
                                 "events": [],
                                 "dialogue": {
-                                    "session_id": 1 if params.get("session_id", 0) == 0 else params["session_id"],
+                                    "session_id": 1
+                                    if params.get("session_id", 0) == 0
+                                    else params["session_id"],
                                     "speaker_name": "Chef",
                                     "body_text": "Hello!",
-                                    "responses": [{"index": 0, "text": "Hi", "enabled": True}],
+                                    "responses": [
+                                        {
+                                            "index": 0,
+                                            "text": "Hi",
+                                            "enabled": True,
+                                        }
+                                    ],
                                 },
                             }
                         else:
@@ -135,23 +173,45 @@ class MockDevBridgeServer:
                         kind = params.get("kind", "tile")
                         res = {
                             "ok": True,
-                            "type_id": "t_grass" if kind == "tile" else "mon_zombie",
-                            "display_name": "grass" if kind == "tile" else "zombie",
+                            "type_id": "t_grass"
+                            if kind == "tile"
+                            else "mon_zombie",
+                            "display_name": "grass"
+                            if kind == "tile"
+                            else "zombie",
                             "fields": [
                                 {
-                                    "key": "terrain_id" if kind == "tile" else "hp",
-                                    "label": "Terrain" if kind == "tile" else "HP",
-                                    "category": "tile" if kind == "tile" else "stats",
-                                    "type": "string" if kind == "tile" else "int",
-                                    "value": "t_grass" if kind == "tile" else 80,
+                                    "key": "terrain_id"
+                                    if kind == "tile"
+                                    else "hp",
+                                    "label": "Terrain"
+                                    if kind == "tile"
+                                    else "HP",
+                                    "category": "tile"
+                                    if kind == "tile"
+                                    else "stats",
+                                    "type": "string"
+                                    if kind == "tile"
+                                    else "int",
+                                    "value": "t_grass"
+                                    if kind == "tile"
+                                    else 80,
                                     "read_only": False,
                                 }
                             ],
                         }
                     elif method == "zeus_command":
                         action = params.get("action", "")
-                        spawned = [{"kind": "monster", "id": 77}] if action == "spawn_entity" else []
-                        lua_src = "return { id = 'bp' }" if action == "export_blueprint" else ""
+                        spawned = (
+                            [{"kind": "monster", "id": 77}]
+                            if action == "spawn_entity"
+                            else []
+                        )
+                        lua_src = (
+                            "return { id = 'bp' }"
+                            if action == "export_blueprint"
+                            else ""
+                        )
                         res = {
                             "ok": True,
                             "error": "",
@@ -169,12 +229,37 @@ class MockDevBridgeServer:
                             "radius": params.get("radius", 6),
                             "mode": "zeus_observer",
                             "active_actor": -1,
-                            "tiles": [{"pos": {"x": 10, "y": 20, "z": 0}, "terrain_id": "t_grass", "furniture_id": "f_null", "field_id": "", "field_intensity": 0, "light_level": 100, "seen": True}],
-                            "entities": [{"kind": "character", "id": 1, "type_id": "player", "display_name": "Survivor", "pos": {"x": 10, "y": 20, "z": 0}, "hp": 84, "hp_max": 84, "faction_id": "your_followers"}],
+                            "tiles": [
+                                {
+                                    "pos": {"x": 10, "y": 20, "z": 0},
+                                    "terrain_id": "t_grass",
+                                    "furniture_id": "f_null",
+                                    "field_id": "",
+                                    "field_intensity": 0,
+                                    "light_level": 100,
+                                    "seen": True,
+                                }
+                            ],
+                            "entities": [
+                                {
+                                    "kind": "character",
+                                    "id": 1,
+                                    "type_id": "player",
+                                    "display_name": "Survivor",
+                                    "pos": {"x": 10, "y": 20, "z": 0},
+                                    "hp": 84,
+                                    "hp_max": 84,
+                                    "faction_id": "your_followers",
+                                }
+                            ],
                         }
                     else:
                         res = {"ok": True, "method": method}
-                    resp = {"jsonrpc": "2.0", "id": req.get("id"), "result": res}
+                    resp = {
+                        "jsonrpc": "2.0",
+                        "id": req.get("id"),
+                        "result": res,
+                    }
                 conn.sendall((json.dumps(resp) + "\n").encode("utf-8"))
 
     def close(self) -> None:
@@ -192,7 +277,9 @@ class DevMcpServerTests(unittest.TestCase):
         try:
             mgr = dev_mcp.DevBridgeManager()
             with self.assertRaises(dev_mcp.BridgeRpcError):
-                mgr.connect(host="127.0.0.1", port=mock.port, token="wrong-token")
+                mgr.connect(
+                    host="127.0.0.1", port=mock.port, token="wrong-token"
+                )
         finally:
             mock.close()
 
@@ -202,7 +289,14 @@ class DevMcpServerTests(unittest.TestCase):
             with tempfile.TemporaryDirectory(prefix="ccb_dev_mcp_test_") as td:
                 info_path = Path(td) / "bridge.json"
                 info_path.write_text(
-                    json.dumps({"host": "127.0.0.1", "port": mock.port, "token": mock.token, "pid": 999}),
+                    json.dumps(
+                        {
+                            "host": "127.0.0.1",
+                            "port": mock.port,
+                            "token": mock.token,
+                            "pid": 999,
+                        }
+                    ),
                     encoding="utf-8",
                 )
                 server_py = Path(__file__).resolve().parent / "server.py"
@@ -221,15 +315,36 @@ class DevMcpServerTests(unittest.TestCase):
                     line = proc.stdout.readline()
                     return json.loads(line)
 
-                init = rpc({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05"}})
-                self.assertEqual(init["result"]["serverInfo"]["name"], "ccb-dev-mcp")
+                init = rpc(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 1,
+                        "method": "initialize",
+                        "params": {"protocolVersion": "2024-11-05"},
+                    }
+                )
+                self.assertEqual(
+                    init["result"]["serverInfo"]["name"], "ccb-dev-mcp"
+                )
 
                 # Notification must produce no response.
-                proc.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
+                proc.stdin.write(
+                    json.dumps(
+                        {
+                            "jsonrpc": "2.0",
+                            "method": "notifications/initialized",
+                        }
+                    ) +
+                    "\n"
+                )
                 proc.stdin.flush()
 
-                listed = rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
-                tools_by_name = {t["name"]: t for t in listed["result"]["tools"]}
+                listed = rpc(
+                    {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}
+                )
+                tools_by_name = {
+                    t["name"]: t for t in listed["result"]["tools"]
+                }
                 names = set(tools_by_name.keys())
                 self.assertIn("ccb_eval_lua", names)
                 self.assertIn("ccb_send_keys", names)
@@ -242,14 +357,23 @@ class DevMcpServerTests(unittest.TestCase):
                 self.assertIn("ccb_world_view", names)
                 self.assertEqual(len(names), 18)
 
-                inspect_schema = tools_by_name["ccb_zeus_inspect"]["inputSchema"]
+                inspect_schema = tools_by_name["ccb_zeus_inspect"][
+                    "inputSchema"
+                ]
                 self.assertEqual(inspect_schema["required"], ["kind"])
-                self.assertEqual(inspect_schema["properties"]["kind"]["enum"], ["tile", "entity", "actor"])
+                self.assertEqual(
+                    inspect_schema["properties"]["kind"]["enum"],
+                    ["tile", "entity", "actor"],
+                )
                 self.assertFalse(inspect_schema["additionalProperties"])
 
-                zeus_cmd_schema = tools_by_name["ccb_zeus_command"]["inputSchema"]
+                zeus_cmd_schema = tools_by_name["ccb_zeus_command"][
+                    "inputSchema"
+                ]
                 self.assertEqual(zeus_cmd_schema["required"], ["action"])
-                self.assertEqual(len(zeus_cmd_schema["properties"]["action"]["enum"]), 11)
+                self.assertEqual(
+                    len(zeus_cmd_schema["properties"]["action"]["enum"]), 11
+                )
                 self.assertEqual(
                     zeus_cmd_schema["properties"]["authority"]["enum"],
                     ["zeus_gm", "dev_mcp", "player", "script_director"],
@@ -257,55 +381,228 @@ class DevMcpServerTests(unittest.TestCase):
                 self.assertFalse(zeus_cmd_schema["additionalProperties"])
 
                 wv_schema = tools_by_name["ccb_world_view"]["inputSchema"]
-                self.assertEqual(wv_schema["properties"]["radius"]["minimum"], 1)
-                self.assertEqual(wv_schema["properties"]["radius"]["maximum"], 20)
+                self.assertEqual(
+                    wv_schema["properties"]["radius"]["minimum"], 1
+                )
+                self.assertEqual(
+                    wv_schema["properties"]["radius"]["maximum"], 20
+                )
                 self.assertFalse(wv_schema["additionalProperties"])
 
-                conn = rpc({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "ccb_connect", "arguments": {"info_path": str(info_path)}}})
+                conn = rpc(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 3,
+                        "method": "tools/call",
+                        "params": {
+                            "name": "ccb_connect",
+                            "arguments": {"info_path": str(info_path)},
+                        },
+                    }
+                )
                 self.assertFalse(conn["result"]["isError"])
-                self.assertEqual(conn["result"]["structuredContent"]["status"]["turn"], 42)
+                self.assertEqual(
+                    conn["result"]["structuredContent"]["status"]["turn"], 42
+                )
 
-                ev = rpc({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "ccb_eval_lua", "arguments": {"code": "return 100+23"}}})
-                self.assertEqual(ev["result"]["structuredContent"]["output"], "123")
+                ev = rpc(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 4,
+                        "method": "tools/call",
+                        "params": {
+                            "name": "ccb_eval_lua",
+                            "arguments": {"code": "return 100+23"},
+                        },
+                    }
+                )
+                self.assertEqual(
+                    ev["result"]["structuredContent"]["output"], "123"
+                )
 
-                sk = rpc({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "ccb_send_keys", "arguments": {"keys": ["a", "ENTER"]}}})
+                sk = rpc(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 5,
+                        "method": "tools/call",
+                        "params": {
+                            "name": "ccb_send_keys",
+                            "arguments": {"keys": ["a", "ENTER"]},
+                        },
+                    }
+                )
                 self.assertTrue(sk["result"]["structuredContent"]["settled"])
-                self.assertEqual(sk["result"]["structuredContent"]["keys_sent"], 2)
+                self.assertEqual(
+                    sk["result"]["structuredContent"]["keys_sent"], 2
+                )
 
-                ctrl = rpc({"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "ccb_controller", "arguments": {"action": "release_zeus", "dx": 2, "view_radius": 30}}})
+                ctrl = rpc(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 6,
+                        "method": "tools/call",
+                        "params": {
+                            "name": "ccb_controller",
+                            "arguments": {
+                                "action": "release_zeus",
+                                "dx": 2,
+                                "view_radius": 30,
+                            },
+                        },
+                    }
+                )
                 self.assertFalse(ctrl["result"]["isError"])
-                self.assertEqual(ctrl["result"]["structuredContent"]["mode"], "zeus_observer")
-                self.assertEqual(ctrl["result"]["structuredContent"]["view_radius"], 30)
+                self.assertEqual(
+                    ctrl["result"]["structuredContent"]["mode"],
+                    "zeus_observer",
+                )
+                self.assertEqual(
+                    ctrl["result"]["structuredContent"]["view_radius"], 30
+                )
 
-                play = rpc({"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "ccb_play_command", "arguments": {"action": "move_rel", "dx": 1, "dy": 0}}})
+                play = rpc(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 7,
+                        "method": "tools/call",
+                        "params": {
+                            "name": "ccb_play_command",
+                            "arguments": {
+                                "action": "move_rel",
+                                "dx": 1,
+                                "dy": 0,
+                            },
+                        },
+                    }
+                )
                 self.assertFalse(play["result"]["isError"])
                 self.assertTrue(play["result"]["structuredContent"]["ok"])
-                self.assertEqual(play["result"]["structuredContent"]["events"][0]["kind"], "entity_moved")
+                self.assertEqual(
+                    play["result"]["structuredContent"]["events"][0]["kind"],
+                    "entity_moved",
+                )
 
-                step = rpc({"jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": {"name": "ccb_step_turn", "arguments": {"turns": 3}}})
+                step = rpc(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 8,
+                        "method": "tools/call",
+                        "params": {
+                            "name": "ccb_step_turn",
+                            "arguments": {"turns": 3},
+                        },
+                    }
+                )
                 self.assertFalse(step["result"]["isError"])
-                self.assertEqual(step["result"]["structuredContent"]["turns_stepped"], 3)
-                self.assertEqual(step["result"]["structuredContent"]["turn_after"], 45)
+                self.assertEqual(
+                    step["result"]["structuredContent"]["turns_stepped"], 3
+                )
+                self.assertEqual(
+                    step["result"]["structuredContent"]["turn_after"], 45
+                )
 
-                prompt_ctrl = rpc({"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": "ccb_prompt_control", "arguments": {"action": "get_audit"}}})
+                prompt_ctrl = rpc(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 9,
+                        "method": "tools/call",
+                        "params": {
+                            "name": "ccb_prompt_control",
+                            "arguments": {"action": "get_audit"},
+                        },
+                    }
+                )
                 self.assertFalse(prompt_ctrl["result"]["isError"])
-                self.assertEqual(prompt_ctrl["result"]["structuredContent"]["entries"], [])
+                self.assertEqual(
+                    prompt_ctrl["result"]["structuredContent"]["entries"], []
+                )
 
-                dlg = rpc({"jsonrpc": "2.0", "id": 10, "method": "tools/call", "params": {"name": "ccb_play_command", "arguments": {"action": "dialogue_reply", "session_id": 0, "npc_id": 5}}})
+                dlg = rpc(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 10,
+                        "method": "tools/call",
+                        "params": {
+                            "name": "ccb_play_command",
+                            "arguments": {
+                                "action": "dialogue_reply",
+                                "session_id": 0,
+                                "npc_id": 5,
+                            },
+                        },
+                    }
+                )
                 self.assertFalse(dlg["result"]["isError"])
-                self.assertEqual(dlg["result"]["structuredContent"]["dialogue"]["session_id"], 1)
+                self.assertEqual(
+                    dlg["result"]["structuredContent"]["dialogue"][
+                        "session_id"
+                    ],
+                    1,
+                )
 
-                z_insp = rpc({"jsonrpc": "2.0", "id": 11, "method": "tools/call", "params": {"name": "ccb_zeus_inspect", "arguments": {"kind": "tile", "x": 10, "y": 20, "z": 0}}})
+                z_insp = rpc(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 11,
+                        "method": "tools/call",
+                        "params": {
+                            "name": "ccb_zeus_inspect",
+                            "arguments": {
+                                "kind": "tile",
+                                "x": 10,
+                                "y": 20,
+                                "z": 0,
+                            },
+                        },
+                    }
+                )
                 self.assertFalse(z_insp["result"]["isError"])
-                self.assertEqual(z_insp["result"]["structuredContent"]["fields"][0]["value"], "t_grass")
+                self.assertEqual(
+                    z_insp["result"]["structuredContent"]["fields"][0][
+                        "value"
+                    ],
+                    "t_grass",
+                )
 
-                z_cmd = rpc({"jsonrpc": "2.0", "id": 12, "method": "tools/call", "params": {"name": "ccb_zeus_command", "arguments": {"action": "spawn_entity", "kind": "monster", "type_id": "mon_zombie", "x": 12, "y": 20, "z": 0}}})
+                z_cmd = rpc(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 12,
+                        "method": "tools/call",
+                        "params": {
+                            "name": "ccb_zeus_command",
+                            "arguments": {
+                                "action": "spawn_entity",
+                                "kind": "monster",
+                                "type_id": "mon_zombie",
+                                "x": 12,
+                                "y": 20,
+                                "z": 0,
+                            },
+                        },
+                    }
+                )
                 self.assertFalse(z_cmd["result"]["isError"])
-                self.assertEqual(z_cmd["result"]["structuredContent"]["spawned"][0]["id"], 77)
+                self.assertEqual(
+                    z_cmd["result"]["structuredContent"]["spawned"][0]["id"],
+                    77,
+                )
 
-                wv = rpc({"jsonrpc": "2.0", "id": 13, "method": "tools/call", "params": {"name": "ccb_world_view", "arguments": {"radius": 4}}})
+                wv = rpc(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 13,
+                        "method": "tools/call",
+                        "params": {
+                            "name": "ccb_world_view",
+                            "arguments": {"radius": 4},
+                        },
+                    }
+                )
                 self.assertFalse(wv["result"]["isError"])
-                self.assertEqual(wv["result"]["structuredContent"]["radius"], 4)
+                self.assertEqual(
+                    wv["result"]["structuredContent"]["radius"], 4
+                )
                 self.assertTrue(wv["result"]["structuredContent"]["tiles"])
                 self.assertTrue(wv["result"]["structuredContent"]["entities"])
 

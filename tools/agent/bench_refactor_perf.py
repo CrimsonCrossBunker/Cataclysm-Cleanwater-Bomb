@@ -54,10 +54,10 @@ def _enter_new_world(mgr: Any) -> None:
     lines = [line for line in screen.get("lines", []) if line.strip()]
     joined = "\n".join(lines)
     if (
-        "Lua" in joined
-        or "Enter" in joined
-        or "Space" in joined
-        or "MOTD" not in joined
+        "Lua" in joined or
+        "Enter" in joined or
+        "Space" in joined or
+        "MOTD" not in joined
     ):
         mgr._rpc("send_keys", {"keys": ["ENTER"], "wait_ms": 5000})
 
@@ -65,9 +65,7 @@ def _enter_new_world(mgr: Any) -> None:
     nav = mgr._rpc("send_keys", {"keys": ["n", "d"], "wait_ms": 45000})
     st = mgr._rpc("status")
     if not st.get("in_world"):
-        raise RuntimeError(
-            f"Failed to enter world: status={st}, nav={nav}"
-        )
+        raise RuntimeError(f"Failed to enter world: status={st}, nav={nav}")
 
 
 def _run_single_sim(
@@ -131,8 +129,8 @@ def _run_single_sim(
 
         errs = mgr._rpc("drain_errors")
         if (
-            errs.get("total_debugmsg_count", -1) != 0
-            or errs.get("count", -1) != 0
+            errs.get("total_debugmsg_count", -1) != 0 or
+            errs.get("count", -1) != 0
         ):
             raise RuntimeError(f"Unexpected debugmsg errors: {errs}")
 
@@ -345,8 +343,8 @@ def main() -> int:
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(
-        json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True)
-        + "\n",
+        json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) +
+        "\n",
         encoding="utf-8",
     )
     print(f"Wrote perf baseline to {args.output}")

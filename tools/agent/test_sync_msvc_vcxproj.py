@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Unit and contract tests for sync_msvc_vcxproj.py and MSVC 4-layer project layout."""
+"""Unit and contract tests for sync_msvc_vcxproj.py and MSVC 4-layer project
+layout."""
 
 from __future__ import annotations
 
@@ -43,11 +44,15 @@ class SyncMsvcVcxprojTest(unittest.TestCase):
     def test_libal_and_libmz_are_synced(self):
         al_exp, mz_exp = sync_msvc_vcxproj.render_synced_vcxproj(REPO_ROOT)
         self.assertEqual(
-            (MSVC_DIR / "Cataclysm-libAL-vcpkg-static.vcxproj").read_bytes().decode("utf-8"),
+            (MSVC_DIR / "Cataclysm-libAL-vcpkg-static.vcxproj")
+            .read_bytes()
+            .decode("utf-8"),
             al_exp,
         )
         self.assertEqual(
-            (MSVC_DIR / "Cataclysm-libMZ-vcpkg-static.vcxproj").read_bytes().decode("utf-8"),
+            (MSVC_DIR / "Cataclysm-libMZ-vcpkg-static.vcxproj")
+            .read_bytes()
+            .decode("utf-8"),
             mz_exp,
         )
 
@@ -65,12 +70,26 @@ class SyncMsvcVcxprojTest(unittest.TestCase):
                     if "*" in inc:
                         continue
                     target = (MSVC_DIR / inc.replace("\\", "/")).resolve()
-                    self.assertTrue(target.exists(), f"{proj.name}: missing {inc}")
+                    self.assertTrue(
+                        target.exists(), f"{proj.name}: missing {inc}"
+                    )
 
     def test_no_duplicate_cpp_across_libal_libmz_and_exe(self):
-        al_cpp = set(_extract_items(MSVC_DIR / "Cataclysm-libAL-vcpkg-static.vcxproj", "ClCompile"))
-        mz_cpp = set(_extract_items(MSVC_DIR / "Cataclysm-libMZ-vcpkg-static.vcxproj", "ClCompile"))
-        exe_cpp = set(_extract_items(MSVC_DIR / "Cataclysm-vcpkg-static.vcxproj", "ClCompile"))
+        al_cpp = set(
+            _extract_items(
+                MSVC_DIR / "Cataclysm-libAL-vcpkg-static.vcxproj", "ClCompile"
+            )
+        )
+        mz_cpp = set(
+            _extract_items(
+                MSVC_DIR / "Cataclysm-libMZ-vcpkg-static.vcxproj", "ClCompile"
+            )
+        )
+        exe_cpp = set(
+            _extract_items(
+                MSVC_DIR / "Cataclysm-vcpkg-static.vcxproj", "ClCompile"
+            )
+        )
         self.assertEqual(al_cpp & mz_cpp, set())
         self.assertEqual(al_cpp & exe_cpp, set())
         self.assertEqual(mz_cpp & exe_cpp, set())
@@ -87,7 +106,9 @@ class SyncMsvcVcxprojTest(unittest.TestCase):
         ):
             text = (MSVC_DIR / fname).read_text(encoding="utf-8")
             for tok in FORBIDDEN_RETIRED_TOKENS:
-                self.assertNotIn(tok, text, f"{fname} still references retired {tok}")
+                self.assertNotIn(
+                    tok, text, f"{fname} still references retired {tok}"
+                )
 
 
 if __name__ == "__main__":

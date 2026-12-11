@@ -13,7 +13,9 @@ import check_include_hygiene as cih  # noqa: E402
 
 class IncludeHygieneTests(unittest.TestCase):
     def test_repo_manifest_valid(self) -> None:
-        errors = cih.verify_manifest(ROOT / "ai/refactor/include-cleaner-protected.yml")
+        errors = cih.verify_manifest(
+            ROOT / "ai/refactor/include-cleaner-protected.yml"
+        )
         self.assertEqual(errors, [])
 
     def test_verify_manifest_detects_missing_macro(self) -> None:
@@ -28,7 +30,9 @@ class IncludeHygieneTests(unittest.TestCase):
             self.assertTrue(errors)
             self.assertIn("_WIN32", errors[0])
 
-    def test_find_conditional_include_lines_ignores_outer_guard_only(self) -> None:
+    def test_find_conditional_include_lines_ignores_outer_guard_only(
+        self,
+    ) -> None:
         lines = [
             "#pragma once",
             "#ifndef CATA_SRC_SAMPLE_H",
@@ -41,7 +45,7 @@ class IncludeHygieneTests(unittest.TestCase):
             "#endif",
             '#include "character.h"',
             "#if defined(_WIN32)",
-            '#include <windows.h>',
+            "#include <windows.h>",
             "#endif",
             "#endif",
         ]
@@ -49,16 +53,26 @@ class IncludeHygieneTests(unittest.TestCase):
         self.assertEqual(cond, {6, 8, 12})
 
     def test_protected_headers_and_files(self) -> None:
-        manifest = cih.load_manifest(ROOT / "ai/refactor/include-cleaner-protected.yml")
-        self.assertTrue(cih.is_protected_header('"legacy_frontends/sdltiles.h"', manifest))
+        manifest = cih.load_manifest(
+            ROOT / "ai/refactor/include-cleaner-protected.yml"
+        )
+        self.assertTrue(
+            cih.is_protected_header('"legacy_frontends/sdltiles.h"', manifest)
+        )
         self.assertTrue(cih.is_protected_header("<SDL3/SDL.h>", manifest))
         self.assertTrue(cih.is_protected_header("<windows.h>", manifest))
         self.assertFalse(cih.is_protected_header('"vehicle.h"', manifest))
-        self.assertTrue(cih.is_protected_file("src/third-party/fmt/format.cc", manifest))
-        self.assertFalse(cih.is_protected_file("src/domains/items/item_x.cpp", manifest))
+        self.assertTrue(
+            cih.is_protected_file("src/third-party/fmt/format.cc", manifest)
+        )
+        self.assertFalse(
+            cih.is_protected_file("src/domains/items/item_x.cpp", manifest)
+        )
 
     def test_parse_cleaner_removals_and_filter(self) -> None:
-        manifest = cih.load_manifest(ROOT / "ai/refactor/include-cleaner-protected.yml")
+        manifest = cih.load_manifest(
+            ROOT / "ai/refactor/include-cleaner-protected.yml"
+        )
         sample = (
             '- "vehicle.h" @Line:4\n'
             '- "cata_tiles.h" @Line:6\n'
@@ -66,7 +80,10 @@ class IncludeHygieneTests(unittest.TestCase):
             '+ "map.h"\n'
         )
         parsed = cih.parse_cleaner_removals(sample)
-        self.assertEqual(parsed, [(4, '"vehicle.h"'), (6, '"cata_tiles.h"'), (8, '"sdlsound.h"')])
+        self.assertEqual(
+            parsed,
+            [(4, '"vehicle.h"'), (6, '"cata_tiles.h"'), (8, '"sdlsound.h"')],
+        )
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "src/domains/a/b.cpp"
             p.parent.mkdir(parents=True)
@@ -75,13 +92,15 @@ class IncludeHygieneTests(unittest.TestCase):
                 '#include "b.h"\n'
                 '#include "c.h"\n'
                 '#include "vehicle.h"\n'
-                '#ifdef TILES\n'
+                "#ifdef TILES\n"
                 '#include "cata_tiles.h"\n'
-                '#endif\n'
+                "#endif\n"
                 '#include "sdlsound.h"\n',
                 encoding="utf-8",
             )
-            safe = cih.filter_safe_removals(p, "src/domains/a/b.cpp", parsed, manifest)
+            safe = cih.filter_safe_removals(
+                p, "src/domains/a/b.cpp", parsed, manifest
+            )
             self.assertEqual(safe, [(4, '"vehicle.h"')])
 
 

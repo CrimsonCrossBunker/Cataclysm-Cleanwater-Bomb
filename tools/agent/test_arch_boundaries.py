@@ -34,18 +34,27 @@ class ArchBoundariesTests(unittest.TestCase):
     def test_upward_and_forbidden_includes_fail(self) -> None:
         with tempfile.TemporaryDirectory(prefix="ccb_arch_inc_") as tmp:
             base = Path(tmp)
-            write_fixture(base, "src/core/bad.h", '#include "protocol/handles.h"\n')
-            write_fixture(base, "src/sim/bad_ui.cpp", '#include "cata_imgui.h"\n#include <SDL3/SDL.h>\n')
+            write_fixture(
+                base, "src/core/bad.h", '#include "protocol/handles.h"\n'
+            )
+            write_fixture(
+                base,
+                "src/sim/bad_ui.cpp",
+                '#include "cata_imgui.h"\n#include <SDL3/SDL.h>\n',
+            )
             report = check_repository(base)
             self.assertGreaterEqual(len(report.errors), 3)
 
-    def test_forbidden_globals_and_ui_calls_in_sim_checked_outside_comments(self) -> None:
+    def test_forbidden_globals_and_ui_calls_in_sim_checked_outside_comments(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory(prefix="ccb_arch_sym_") as tmp:
             base = Path(tmp)
             write_fixture(
                 base,
                 "src/sim/good.cpp",
-                '// Never call g->u or get_map() or query_yn("x");\nconst char *s = "get_avatar()";\n',
+                '// Never call g->u or get_map() or query_yn("x");\nconst '
+                'char *s = "get_avatar()";\n',
             )
             ok_report = check_repository(base)
             self.assertEqual(ok_report.errors, [])
@@ -53,7 +62,8 @@ class ArchBoundariesTests(unittest.TestCase):
             write_fixture(
                 base,
                 "src/sim/bad.cpp",
-                "void f() { auto &m = get_map(); if (query_yn(\"ok\")) { g->uquit = 0; } }\n",
+                'void f() { auto &m = get_map(); if (query_yn("ok")) { g-'
+                '>uquit = 0; } }\n',
             )
             bad_report = check_repository(base)
             joined = "\n".join(bad_report.errors)
@@ -64,8 +74,14 @@ class ArchBoundariesTests(unittest.TestCase):
     def test_line_limits_warn_instead_of_blocking(self) -> None:
         with tempfile.TemporaryDirectory(prefix="ccb_arch_len_") as tmp:
             base = Path(tmp)
-            write_fixture(base, "src/sim/big_sim.cpp", "// line\n" * (HARD_MAX_LINES + 1))
-            write_fixture(base, "src/domains/crafting/soft.cpp", "// line\n" * (SOFT_TARGET_LINES + 1))
+            write_fixture(
+                base, "src/sim/big_sim.cpp", "// line\n" * (HARD_MAX_LINES + 1)
+            )
+            write_fixture(
+                base,
+                "src/domains/crafting/soft.cpp",
+                "// line\n" * (SOFT_TARGET_LINES + 1),
+            )
             report = check_repository(base, strict_target=True)
             self.assertEqual(report.errors, [])
             warn_joined = "\n".join(report.warnings)
@@ -74,10 +90,14 @@ class ArchBoundariesTests(unittest.TestCase):
             self.assertIn("src/domains/crafting/soft.cpp", warn_joined)
             self.assertIn("exceeds soft target", warn_joined)
 
-    def test_activities_layer_warns_on_line_limit_and_allows_legacy_includes(self) -> None:
+    def test_activities_layer_warns_on_line_limit_and_allows_legacy_includes(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory(prefix="ccb_arch_act_") as tmp:
             base = Path(tmp)
-            write_fixture(base, "src/activities/ok.cpp", '#include "activity_actor.h"\n')
+            write_fixture(
+                base, "src/activities/ok.cpp", '#include "activity_actor.h"\n'
+            )
             write_fixture(
                 base,
                 "src/legacy_frontends/big_legacy.cpp",
@@ -94,17 +114,25 @@ class ArchBoundariesTests(unittest.TestCase):
             warn_report = check_repository(base, strict_target=True)
             self.assertEqual(warn_report.errors, [])
             self.assertTrue(
-                any("src/activities/big_activity.cpp" in w and "exceeds soft cap" in w for w in warn_report.warnings)
+                any(
+                    "src/activities/big_activity.cpp" in w and
+                    "exceeds soft cap" in w
+                    for w in warn_report.warnings
+                )
             )
 
-    def test_domains_layer_warns_on_line_limits_and_forbids_ui_render_headers(self) -> None:
+    def test_domains_layer_warns_on_line_limits_and_forbids_ui_render_headers(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory(prefix="ccb_arch_dom_") as tmp:
             base = Path(tmp)
-            # Modal fallback headers are allowed in domains/ (guarded by check_ui_blocking.py).
+            # Modal fallback headers are allowed in domains/ (guarded by
+            # check_ui_blocking.py).
             write_fixture(
                 base,
                 "src/domains/crafting/ok_domain.cpp",
-                '#include "uilist.h"\n#include "popup.h"\n#include "output.h"\n',
+                '#include "uilist.h"\n#include "popup.h"\n#include '
+                '"output.h"\n',
             )
             ok_report = check_repository(base, strict_target=True)
             self.assertEqual(ok_report.errors, [])
@@ -123,10 +151,18 @@ class ArchBoundariesTests(unittest.TestCase):
             warn_report = check_repository(base, strict_target=True)
             self.assertEqual(warn_report.errors, [])
             self.assertTrue(
-                any("src/domains/crafting/soft_limit.cpp" in w and "exceeds soft target" in w for w in warn_report.warnings)
+                any(
+                    "src/domains/crafting/soft_limit.cpp" in w and
+                    "exceeds soft target" in w
+                    for w in warn_report.warnings
+                )
             )
             self.assertTrue(
-                any("src/domains/crafting/over_cap.cpp" in w and "exceeds soft cap" in w for w in warn_report.warnings)
+                any(
+                    "src/domains/crafting/over_cap.cpp" in w and
+                    "exceeds soft cap" in w
+                    for w in warn_report.warnings
+                )
             )
 
             # Forbidden UI/render headers still fail hard.
@@ -136,7 +172,7 @@ class ArchBoundariesTests(unittest.TestCase):
                 '#include "sdltiles.h"\n'
                 '#include "cata_tiles.h"\n'
                 '#include "cata_imgui.h"\n'
-                '#include <SDL3/SDL.h>\n',
+                "#include <SDL3/SDL.h>\n",
             )
             bad_report = check_repository(base)
             joined = "\n".join(bad_report.errors)
@@ -148,14 +184,20 @@ class ArchBoundariesTests(unittest.TestCase):
     def test_frozen_render3d_caller_fails(self) -> None:
         with tempfile.TemporaryDirectory(prefix="ccb_arch_3d_") as tmp:
             base = Path(tmp)
-            write_fixture(base, "src/new_caller.cpp", '#include "render3d.h"\n')
+            write_fixture(
+                base, "src/new_caller.cpp", '#include "render3d.h"\n'
+            )
             report = check_repository(base)
             self.assertTrue(any("render3d.h" in err for err in report.errors))
 
-    def test_session_and_lower_layers_forbid_legacy_frontend_headers(self) -> None:
+    def test_session_and_lower_layers_forbid_legacy_frontend_headers(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory(prefix="ccb_arch_sess_") as tmp:
             base = Path(tmp)
-            write_fixture(base, "src/session/ok.cpp", '#include "protocol/handles.h"\n')
+            write_fixture(
+                base, "src/session/ok.cpp", '#include "protocol/handles.h"\n'
+            )
             self.assertEqual(check_repository(base).errors, [])
 
             for header in sorted(LEGACY_FRONTEND_HEADERS):
@@ -164,10 +206,18 @@ class ArchBoundariesTests(unittest.TestCase):
                     f"src/session/bad_{header.replace('/', '_')}.cpp",
                     f'#include "{header}"\n',
                 )
-            write_fixture(base, "src/session/bad_angle.cpp", "#include <popup.h>\n")
-            write_fixture(base, "src/core/bad_angle.h", "#include <sdltiles.h>\n")
-            write_fixture(base, "src/protocol/bad_ui.h", '#include "uilist.h"\n')
-            write_fixture(base, "src/sim/bad_craft.cpp", '#include "crafting_gui.h"\n')
+            write_fixture(
+                base, "src/session/bad_angle.cpp", "#include <popup.h>\n"
+            )
+            write_fixture(
+                base, "src/core/bad_angle.h", "#include <sdltiles.h>\n"
+            )
+            write_fixture(
+                base, "src/protocol/bad_ui.h", '#include "uilist.h"\n'
+            )
+            write_fixture(
+                base, "src/sim/bad_craft.cpp", '#include "crafting_gui.h"\n'
+            )
 
             report = check_repository(base)
             joined = "\n".join(report.errors)
@@ -178,12 +228,20 @@ class ArchBoundariesTests(unittest.TestCase):
             self.assertIn("src/protocol/bad_ui.h", joined)
             self.assertIn("src/sim/bad_craft.cpp", joined)
 
-    def test_scripting_forbids_new_legacy_frontend_headers_outside_allowlist(self) -> None:
+    def test_scripting_forbids_new_legacy_frontend_headers_outside_allowlist(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory(prefix="ccb_arch_scr_") as tmp:
             base = Path(tmp)
-            write_fixture(base, "src/scripting/clean_file.cpp", "void ok() {}\n")
+            write_fixture(
+                base, "src/scripting/clean_file.cpp", "void ok() {}\n"
+            )
             for rel in sorted(SCRIPTING_LEGACY_UI_ALLOWLIST):
-                write_fixture(base, rel, '#include "crafting_gui.h"\n#include <inventory_ui.h>\n')
+                write_fixture(
+                    base,
+                    rel,
+                    '#include "crafting_gui.h"\n#include <inventory_ui.h>\n',
+                )
             ok_report = check_repository(base)
             self.assertEqual(ok_report.errors, [])
 
@@ -202,8 +260,14 @@ class ArchBoundariesTests(unittest.TestCase):
     def test_root_monolith_ban_enforced_except_frozen_render3d(self) -> None:
         with tempfile.TemporaryDirectory(prefix="ccb_arch_mono_") as tmp:
             base = Path(tmp)
-            write_fixture(base, "src/ok_root.cpp", "// line\n" * ROOT_MONOLITH_MAX_LINES)
-            write_fixture(base, "src/render3d.cpp", "// line\n" * (ROOT_MONOLITH_MAX_LINES + 500))
+            write_fixture(
+                base, "src/ok_root.cpp", "// line\n" * ROOT_MONOLITH_MAX_LINES
+            )
+            write_fixture(
+                base,
+                "src/render3d.cpp",
+                "// line\n" * (ROOT_MONOLITH_MAX_LINES + 500),
+            )
             write_fixture(
                 base,
                 "src/legacy_frontends/quarantined.cpp",
@@ -211,7 +275,11 @@ class ArchBoundariesTests(unittest.TestCase):
             )
             self.assertEqual(check_repository(base).errors, [])
 
-            write_fixture(base, "src/monolith.cpp", "// line\n" * (ROOT_MONOLITH_MAX_LINES + 1))
+            write_fixture(
+                base,
+                "src/monolith.cpp",
+                "// line\n" * (ROOT_MONOLITH_MAX_LINES + 1),
+            )
             report = check_repository(base)
             self.assertTrue(
                 any(
@@ -220,10 +288,17 @@ class ArchBoundariesTests(unittest.TestCase):
                 )
             )
 
-            write_fixture(base, "src/render3d.cpp", "// line\n" * (RENDER3D_MAX_LINES + 1))
+            write_fixture(
+                base,
+                "src/render3d.cpp",
+                "// line\n" * (RENDER3D_MAX_LINES + 1),
+            )
             freeze_report = check_repository(base)
             self.assertTrue(
-                any("src/render3d.cpp" in err and "freeze limit" in err for err in freeze_report.errors)
+                any(
+                    "src/render3d.cpp" in err and "freeze limit" in err
+                    for err in freeze_report.errors
+                )
             )
 
     def test_obj_lua_path_rejected(self) -> None:
@@ -236,20 +311,27 @@ class ArchBoundariesTests(unittest.TestCase):
     def test_promoted_l1_domain_enforces_strict_rules(self) -> None:
         with tempfile.TemporaryDirectory(prefix="ccb_arch_l1prom_") as tmp:
             base = Path(tmp)
-            write_fixture(base, "ai/refactor/l1-promoted-domains.txt", "core\nprotocol\nsim\nclean_dom\n")
+            write_fixture(
+                base,
+                "ai/refactor/l1-promoted-domains.txt",
+                "core\nprotocol\nsim\nclean_dom\n",
+            )
             write_fixture(
                 base,
                 "src/domains/clean_dom/ok.cpp",
-                '#include "sim/world/world_runtime.h"\nint ok_fn() { return 1; }\n',
+                '#include "sim/world/world_runtime.h"\nint ok_fn() { return 1;'
+                ' }\n',
             )
-            self.assertEqual(check_repository(base, strict_target=True).errors, [])
+            self.assertEqual(
+                check_repository(base, strict_target=True).errors, []
+            )
 
             write_fixture(
                 base,
                 "src/domains/clean_dom/bad.cpp",
                 '#include "mp_gamestate.h"\n#include "lua_platform_hooks.h"\n'
                 '#include "scripting/foo.h"\n#include "uilist.h"\n'
-                'void bad() { get_map(); }\n',
+                "void bad() { get_map(); }\n",
             )
             report = check_repository(base, strict_target=True)
             joined = "\n".join(report.errors)
@@ -312,10 +394,7 @@ class ArchBoundariesTests(unittest.TestCase):
             write_fixture(
                 base,
                 "src/domains/bad/bad.h",
-                "class Evil {\n"
-                "public:\n"
-                '#include "evil_members.h"\n'
-                "};\n",
+                'class Evil {\npublic:\n#include "evil_members.h"\n};\n',
             )
             write_fixture(
                 base,
@@ -323,22 +402,45 @@ class ArchBoundariesTests(unittest.TestCase):
                 "struct S { int v; };\n"
                 "static S *const ptr = new S();\n"
                 "static std::unordered_map<std::thread::id, int> tids;\n"
-                "void f() { ccb::sim::prompts::a(); ccb::sim::prompts::b(); }\n",
+                "void f() { ccb::sim::prompts::a(); ccb::sim::prompts::b(); "
+                "}\n",
             )
             report = check_repository(base, strict_target=True)
             joined = "\n".join(report.errors)
             self.assertNotIn("valid.h", joined)
-            self.assertIn('#include "evil_members.h" inside class/struct body is forbidden', joined)
-            self.assertIn("pseudo-const mutable static pointer/wrapper forbidden", joined)
+            self.assertIn(
+                '#include "evil_members.h" inside class/struct body is '
+                'forbidden',
+                joined,
+            )
+            self.assertIn(
+                "pseudo-const mutable static pointer/wrapper forbidden", joined
+            )
             self.assertIn("std::thread::id lookup map forbidden", joined)
-            self.assertIn("L1 ccb::sim::prompts:: reference count 2 exceeds monotonic ratchet max 1", joined)
+            self.assertIn(
+                "L1 ccb::sim::prompts:: reference count 2 exceeds monotonic "
+                "ratchet max 1",
+                joined,
+            )
 
-    def test_repo_enforces_audited_static_and_thread_local_symbol_caps(self) -> None:
+    def test_repo_enforces_audited_static_and_thread_local_symbol_caps(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory(prefix="ccb_arch_caps_") as tmp:
             base = Path(tmp)
-            write_fixture(base, "src/domains/systems/hsv_color.cpp", "static int ok_cache = 1;\n")
-            write_fixture(base, "src/session/thread_pool.cpp", "thread_local int tl_ok = 1;\n")
-            self.assertEqual(check_repository(base, strict_target=True).errors, [])
+            write_fixture(
+                base,
+                "src/domains/systems/hsv_color.cpp",
+                "static int ok_cache = 1;\n",
+            )
+            write_fixture(
+                base,
+                "src/session/thread_pool.cpp",
+                "thread_local int tl_ok = 1;\n",
+            )
+            self.assertEqual(
+                check_repository(base, strict_target=True).errors, []
+            )
 
             write_fixture(
                 base,
@@ -348,7 +450,8 @@ class ArchBoundariesTests(unittest.TestCase):
             write_fixture(
                 base,
                 "src/session/thread_pool.cpp",
-                "thread_local int tl_ok = 1;\nthread_local int tl_extra = 2;\n",
+                "thread_local int tl_ok = 1;\nthread_local int tl_extra = 2;"
+                "\n",
             )
             write_fixture(
                 base,
@@ -362,14 +465,18 @@ class ArchBoundariesTests(unittest.TestCase):
             )
             report = check_repository(base, strict_target=True)
             joined = "\n".join(report.errors)
-            self.assertIn("mutable static count 2 exceeds audited cap 1", joined)
+            self.assertIn(
+                "mutable static count 2 exceeds audited cap 1", joined
+            )
             self.assertIn("thread_local count 2 exceeds audited cap 1", joined)
             self.assertIn(
-                "src/domains/missions/mission_util.cpp:1: mutable static declaration forbidden",
+                "src/domains/missions/mission_util.cpp:1: mutable static "
+                "declaration forbidden",
                 joined,
             )
             self.assertIn(
-                "src/scripting/lua_platform/loader/mod_lifecycle.cpp:1: mutable static declaration forbidden",
+                "src/scripting/lua_platform/loader/mod_lifecycle.cpp:1: "
+                "mutable static declaration forbidden",
                 joined,
             )
 

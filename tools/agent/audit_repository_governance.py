@@ -56,9 +56,7 @@ def tracked_paths(*pathspecs: str) -> list[str]:
         capture_output=True,
     )
     return sorted(
-        item.decode("utf-8")
-        for item in result.stdout.split(b"\0")
-        if item
+        item.decode("utf-8") for item in result.stdout.split(b"\0") if item
     )
 
 
@@ -143,8 +141,7 @@ def validate_target(
     for setting, expected_value in expected_security.items():
         if audit["security"][setting] != expected_value:
             errors.append(
-                f"audited security setting {setting} is not "
-                f"{expected_value!r}"
+                f"audited security setting {setting} is not {expected_value!r}"
             )
 
     if audit["repository"]["default_branch"] != entry["branch"]:
@@ -155,20 +152,21 @@ def validate_target(
         record["confirmed_reviewers"]
     ):
         errors.append("reviewer audit count does not match the manual record")
-    if prerequisites["minimum_confirmed_human_reviewers"] != reviewer_audit[
-        "required_willing_humans"
-    ]:
+    if (
+        prerequisites["minimum_confirmed_human_reviewers"] !=
+        reviewer_audit["required_willing_humans"]
+    ):
         errors.append("ruleset and audit require different reviewer counts")
-    if reviewer_audit["confirmed_willing_humans"] < prerequisites[
-        "minimum_confirmed_human_reviewers"
-    ]:
+    if (
+        reviewer_audit["confirmed_willing_humans"] <
+        prerequisites["minimum_confirmed_human_reviewers"]
+    ):
         reviewer_blocker = blocker(entry, "reviewer-quorum")
         if not reviewer_blocker or reviewer_blocker.get("state") != "open":
             errors.append("missing open reviewer-quorum blocker")
     elif blocker(entry, "reviewer-quorum"):
         errors.append(
-            "satisfied reviewer policy retains "
-            "reviewer-quorum blocker"
+            "satisfied reviewer policy retains reviewer-quorum blocker"
         )
     if check_audit["default_branch_success_confirmed"] != (
         check_audit["status"] == "default_branch_stable"
@@ -199,9 +197,7 @@ def validate_target(
     if not observed_rulesets and record["ruleset_id"] is not None:
         errors.append("ruleset ID is recorded although the audit found none")
     unresolved = [
-        item["id"]
-        for item in entry["blockers"]
-        if item["state"] == "open"
+        item["id"] for item in entry["blockers"] if item["state"] == "open"
     ]
     if unresolved and entry["enabled"]:
         errors.append("ruleset cannot be enabled with open blockers")
@@ -263,9 +259,10 @@ def validate_target(
     if record["required_checks"] and recorded_checks_differ:
         errors.append("applied required checks differ from the target")
     if entry["enabled"]:
-        if len(record["confirmed_reviewers"]) < prerequisites[
-            "minimum_confirmed_human_reviewers"
-        ]:
+        if (
+            len(record["confirmed_reviewers"]) <
+            prerequisites["minimum_confirmed_human_reviewers"]
+        ):
             errors.append("active Ruleset lacks confirmed human reviewers")
         required_record_fields = (
             "enabled_at",
@@ -387,9 +384,7 @@ def validate_ownership(target: dict) -> list[str]:
         path for path in tracked if Path(path).name == "CODEOWNERS"
     ]
     ownership = OWNERSHIP_PATH.read_text(encoding="utf-8")
-    reviewers = target["entries"][0]["manual_record"][
-        "confirmed_reviewers"
-    ]
+    reviewers = target["entries"][0]["manual_record"]["confirmed_reviewers"]
     if not reviewers and "_none recorded_" not in ownership:
         errors.append("OWNERSHIP.md must state that no reviewer is confirmed")
     confirmed_logins: set[str] = set()
@@ -397,8 +392,7 @@ def validate_ownership(target: dict) -> list[str]:
         login = reviewer.get("login") if isinstance(reviewer, dict) else None
         if not login or f"@{login}" not in ownership:
             errors.append(
-                "confirmed reviewer is absent from OWNERSHIP.md: "
-                f"{login}"
+                f"confirmed reviewer is absent from OWNERSHIP.md: {login}"
             )
         else:
             confirmed_logins.add(login)
@@ -412,9 +406,13 @@ def validate_ownership(target: dict) -> list[str]:
             if not stripped:
                 continue
             has_rule = True
-            owners = re.findall(r"@([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?)", stripped)
+            owners = re.findall(
+                r"@([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?)", stripped
+            )
             if not owners:
-                errors.append(f"{rel_path}:{lineno}: CODEOWNERS rule has no @owner")
+                errors.append(
+                    f"{rel_path}:{lineno}: CODEOWNERS rule has no @owner"
+                )
             for handle in owners:
                 if handle not in confirmed_logins:
                     errors.append(
@@ -441,8 +439,7 @@ def governance_policy_errors(governance: str, project_map: str) -> list[str]:
     for phrase in obsolete_phrases:
         if phrase in normalized_governance or phrase in normalized_project_map:
             errors.append(
-                f"obsolete two-reviewer governance policy "
-                f"remains: {phrase}"
+                f"obsolete two-reviewer governance policy remains: {phrase}"
             )
     for phrase in (
         "One Responsible human is sufficient",
@@ -451,13 +448,11 @@ def governance_policy_errors(governance: str, project_map: str) -> list[str]:
     ):
         if phrase not in normalized_governance:
             errors.append(
-                f"GOVERNANCE.md is missing single-maintainer "
-                f"policy: {phrase}"
+                f"GOVERNANCE.md is missing single-maintainer policy: {phrase}"
             )
     if "One Responsible human is sufficient" not in normalized_project_map:
         errors.append(
-            "ai/project-map.yml is missing the "
-            "single-maintainer boundary"
+            "ai/project-map.yml is missing the single-maintainer boundary"
         )
     return errors
 

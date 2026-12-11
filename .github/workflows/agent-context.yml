@@ -43,7 +43,12 @@ jobs:
           python3 tools/agent/check_project_metadata.py
           if [ -n "${BASE_SHA:-}" ]; then
             git fetch --no-tags --depth=1 origin "$BASE_SHA"
-            python3 tools/agent/check_fast_gate.py --base "$BASE_SHA"
+            if git cat-file -e "${BASE_SHA}:ai/refactor/ratchet.json" 2>/dev/null; then
+              python3 tools/agent/check_fast_gate.py --base "$BASE_SHA"
+            else
+              git fetch --no-tags --depth=1 origin 1abe77f1cc75f59595d50ba9e8c9769ac08bf74d
+              python3 tools/agent/check_fast_gate.py --base 1abe77f1cc75f59595d50ba9e8c9769ac08bf74d
+            fi
           else
             python3 tools/agent/check_fast_gate.py
           fi

@@ -27,7 +27,7 @@ INIT_GLOB_RE = re.compile(
 CONTENT_START_RE = re.compile(r"^content\.add\(content\.[A-Za-z0-9_]+\s*\{")
 CONTENT_ID_RE = re.compile(r'\bid\s*=\s*"([^"]+)"')
 SNIPPET_CAT_RE = re.compile(
-    r'^\s*local\s+category\s*=\s*ccb\.content\.SnippetCategory\s*'
+    r"^\s*local\s+category\s*=\s*ccb\.content\.SnippetCategory\s*"
     r'\{\s*id\s*=\s*"([^"]+)"'
 )
 RUN_EOC_CALL_RE = re.compile(r'^\s*H\.run_eoc\("([^"]+)",\s*ctx')
@@ -53,119 +53,225 @@ ANATHEMA_OLD_CALL = '        H.run_eoc("EOC_KILL_SHADOW", ctx, nil, nil, nil)'
 ANATHEMA_NEW_CALL = (
     '        do local _vp = H.get_tripoint_var("global", nil, ctx, '
     '"Vampire_Anathema"); local _m = nil; if _vp then '
-    'local _mr = services.monsters.nearby(_vp, 0, '
+    "local _mr = services.monsters.nearby(_vp, 0, "
     '{ H.safe_id("monster", "mon_vampire_anathema") }); '
     "_m = _mr.ok and _mr.value and _mr.value[1] or nil end; "
     'H.run_eoc("EOC_BANISH_TARGET_MONSTER", ctx, nil, nil, _m) end'
 )
 
 HANDLER_REMOVE_SPECS: list[tuple[str, frozenset[str], str]] = [
-    ("data/mods/dda/eoc_handlers_10.lua", frozenset({
-        "EOC_LIEUTENANT_DRAIN_LIFE_TERRAIN", "EOC_LIEUTENANT_ACTIVATE_SHADOW",
-        "EOC_SHADOW_SPAWN_CONDITIONS_SHOULD_SPAWN",
-        "EOC_SHADOW_SPAWN_CONDITIONS_CAN_SPAWN",
-        "EOC_SHADOW_SPAWN_CONDITIONS_VALID_LOCATION",
-        "EOC_SHADOW_SPAWN_CONDITIONS_XE_EFFECTS",
-        "EOC_SHADOW_SPAWN_CONDITIONS", "EOC_LIEUTENANT_SPAWN_SHADOW",
-        "EOC_LIEUTENANT_SPAWN_SHADOW_PREP", "EOC_LIEUTENANT_SPAWN_SHADOW_NOW",
-    }), "dda_h10 shadow EOCs"),
-    ("data/mods/dda/eoc_handlers_11.lua", frozenset({
-        "EOC_LIEUTENANT_SHADOW_WARN", "EOC_LIEUTENANT_SPAWN_SHADOW_MESSAGE",
-        "EOC_KILL_SHADOW", "EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW",
-        "EOC_LIEUTENANT_SHADOW_CHECK_POS", "EOC_LIEUTENANT_SHADOW_CATCHUP",
-        "EOC_SINGULARITY_RECLAIMER_SETUP",
-        "EOC_SINGULARITY_RECLAIMER_CHECK_KILL_AMOUNT",
-        "EOC_SINGULARITY_RECLAIMER_APPEAR",
-        "EOC_SINGULARITY_RECLAIMER_APPEAR_NEARBY",
-        "EOC_SINGULARITY_RECLAIMER_APPEAR_FAIL",
-        "EOC_RECLAIMER_WITHDRAWS_FOR_NOW",
-        "EOC_SINGULARITY_RECLAIMER_LOWER_KILL_AMOUNT",
-        "EOC_SINGULARITY_RECLAIMER_RESET_SPAWN",
-        "EOC_RECLAIMER_CREATE_SPAWN_TRUE", "EOC_RECLAIMER_CREATE_SPAWN",
-    }), "dda_h11 shadow/reclaimer EOCs"),
-    ("data/mods/MindOverMatter/eoc_handlers_04.lua", frozenset({
-        "EOC_LIEUTENANT_SPAWN_SHADOW_PREMONITION",
-        "EOC_LIEUTENANT_SPAWN_SHADOW_PREP",
-    }), "MoM premonition shadow EOCs"),
-    ("data/mods/No_Hope/eoc_handlers_01.lua", frozenset({
-        "EOC_SHADOW_SPAWN_CONDITIONS_VALID_LOCATION",
-        "EOC_LIEUTENANT_SPAWN_SHADOW",
-    }), "No_Hope shadow EOCs"),
-    ("data/mods/aftershock_exoplanet/eoc_handlers_03.lua", frozenset({
-        "EOC_LIEUTENANT_SPAWN_SHADOW",
-    }), "aftershock shadow EOC"),
-    ("data/mods/innawood/eoc_handlers_01.lua", frozenset({
-        "EOC_LIEUTENANT_ACTIVATE_SHADOW", "EOC_LIEUTENANT_SHADOW_WARN",
-    }), "innawood shadow EOCs"),
-    ("data/mods/Xedra_Evolved/eoc_handlers_01.lua", frozenset({
-        "EOC_LIEUTENANT_SPAWN_SHADOW_MESSAGE",
-    }), "Xedra shadow spawn message"),
+    (
+        "data/mods/dda/eoc_handlers_10.lua",
+        frozenset(
+            {
+                "EOC_LIEUTENANT_DRAIN_LIFE_TERRAIN",
+                "EOC_LIEUTENANT_ACTIVATE_SHADOW",
+                "EOC_SHADOW_SPAWN_CONDITIONS_SHOULD_SPAWN",
+                "EOC_SHADOW_SPAWN_CONDITIONS_CAN_SPAWN",
+                "EOC_SHADOW_SPAWN_CONDITIONS_VALID_LOCATION",
+                "EOC_SHADOW_SPAWN_CONDITIONS_XE_EFFECTS",
+                "EOC_SHADOW_SPAWN_CONDITIONS",
+                "EOC_LIEUTENANT_SPAWN_SHADOW",
+                "EOC_LIEUTENANT_SPAWN_SHADOW_PREP",
+                "EOC_LIEUTENANT_SPAWN_SHADOW_NOW",
+            }
+        ),
+        "dda_h10 shadow EOCs",
+    ),
+    (
+        "data/mods/dda/eoc_handlers_11.lua",
+        frozenset(
+            {
+                "EOC_LIEUTENANT_SHADOW_WARN",
+                "EOC_LIEUTENANT_SPAWN_SHADOW_MESSAGE",
+                "EOC_KILL_SHADOW",
+                "EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW",
+                "EOC_LIEUTENANT_SHADOW_CHECK_POS",
+                "EOC_LIEUTENANT_SHADOW_CATCHUP",
+                "EOC_SINGULARITY_RECLAIMER_SETUP",
+                "EOC_SINGULARITY_RECLAIMER_CHECK_KILL_AMOUNT",
+                "EOC_SINGULARITY_RECLAIMER_APPEAR",
+                "EOC_SINGULARITY_RECLAIMER_APPEAR_NEARBY",
+                "EOC_SINGULARITY_RECLAIMER_APPEAR_FAIL",
+                "EOC_RECLAIMER_WITHDRAWS_FOR_NOW",
+                "EOC_SINGULARITY_RECLAIMER_LOWER_KILL_AMOUNT",
+                "EOC_SINGULARITY_RECLAIMER_RESET_SPAWN",
+                "EOC_RECLAIMER_CREATE_SPAWN_TRUE",
+                "EOC_RECLAIMER_CREATE_SPAWN",
+            }
+        ),
+        "dda_h11 shadow/reclaimer EOCs",
+    ),
+    (
+        "data/mods/MindOverMatter/eoc_handlers_04.lua",
+        frozenset(
+            {
+                "EOC_LIEUTENANT_SPAWN_SHADOW_PREMONITION",
+                "EOC_LIEUTENANT_SPAWN_SHADOW_PREP",
+            }
+        ),
+        "MoM premonition shadow EOCs",
+    ),
+    (
+        "data/mods/No_Hope/eoc_handlers_01.lua",
+        frozenset(
+            {
+                "EOC_SHADOW_SPAWN_CONDITIONS_VALID_LOCATION",
+                "EOC_LIEUTENANT_SPAWN_SHADOW",
+            }
+        ),
+        "No_Hope shadow EOCs",
+    ),
+    (
+        "data/mods/aftershock_exoplanet/eoc_handlers_03.lua",
+        frozenset(
+            {
+                "EOC_LIEUTENANT_SPAWN_SHADOW",
+            }
+        ),
+        "aftershock shadow EOC",
+    ),
+    (
+        "data/mods/innawood/eoc_handlers_01.lua",
+        frozenset(
+            {
+                "EOC_LIEUTENANT_ACTIVATE_SHADOW",
+                "EOC_LIEUTENANT_SHADOW_WARN",
+            }
+        ),
+        "innawood shadow EOCs",
+    ),
+    (
+        "data/mods/Xedra_Evolved/eoc_handlers_01.lua",
+        frozenset(
+            {
+                "EOC_LIEUTENANT_SPAWN_SHADOW_MESSAGE",
+            }
+        ),
+        "Xedra shadow spawn message",
+    ),
 ]
 
 RUNTIME_REMOVE_SPECS: list[tuple[str, frozenset[str], frozenset[str]]] = [
-    ("data/mods/dda/eoc_runtime.lua", frozenset({
-        "EOC_LIEUTENANT_ACTIVATE_SHADOW", "EOC_LIEUTENANT_SPAWN_SHADOW",
-        "EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW",
-        "EOC_LIEUTENANT_SHADOW_CHECK_POS", "EOC_RECLAIMER_WITHDRAWS_FOR_NOW",
-        "EOC_SINGULARITY_RECLAIMER_LOWER_KILL_AMOUNT",
-        "EOC_SINGULARITY_RECLAIMER_RESET_SPAWN",
-    }), frozenset({
-        "EOC_SINGULARITY_RECLAIMER_CHECK_KILL_AMOUNT",
-        "EOC_SINGULARITY_RECLAIMER_SETUP",
-    })),
-    ("data/mods/No_Hope/eoc_runtime.lua",
-     frozenset({"EOC_LIEUTENANT_SPAWN_SHADOW"}), frozenset()),
-    ("data/mods/aftershock_exoplanet/eoc_runtime.lua",
-     frozenset({"EOC_LIEUTENANT_SPAWN_SHADOW"}), frozenset()),
-    ("data/mods/innawood/eoc_runtime.lua",
-     frozenset({"EOC_LIEUTENANT_ACTIVATE_SHADOW"}), frozenset()),
-    ("data/mods/Xedra_Evolved/eoc_runtime.lua",
-     frozenset({"EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW"}), frozenset()),
+    (
+        "data/mods/dda/eoc_runtime.lua",
+        frozenset(
+            {
+                "EOC_LIEUTENANT_ACTIVATE_SHADOW",
+                "EOC_LIEUTENANT_SPAWN_SHADOW",
+                "EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW",
+                "EOC_LIEUTENANT_SHADOW_CHECK_POS",
+                "EOC_RECLAIMER_WITHDRAWS_FOR_NOW",
+                "EOC_SINGULARITY_RECLAIMER_LOWER_KILL_AMOUNT",
+                "EOC_SINGULARITY_RECLAIMER_RESET_SPAWN",
+            }
+        ),
+        frozenset(
+            {
+                "EOC_SINGULARITY_RECLAIMER_CHECK_KILL_AMOUNT",
+                "EOC_SINGULARITY_RECLAIMER_SETUP",
+            }
+        ),
+    ),
+    (
+        "data/mods/No_Hope/eoc_runtime.lua",
+        frozenset({"EOC_LIEUTENANT_SPAWN_SHADOW"}),
+        frozenset(),
+    ),
+    (
+        "data/mods/aftershock_exoplanet/eoc_runtime.lua",
+        frozenset({"EOC_LIEUTENANT_SPAWN_SHADOW"}),
+        frozenset(),
+    ),
+    (
+        "data/mods/innawood/eoc_runtime.lua",
+        frozenset({"EOC_LIEUTENANT_ACTIVATE_SHADOW"}),
+        frozenset(),
+    ),
+    (
+        "data/mods/Xedra_Evolved/eoc_runtime.lua",
+        frozenset({"EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW"}),
+        frozenset(),
+    ),
 ]
 
 TOP_HANDLER_REMOVE_SPECS: list[tuple[str, frozenset[str], str]] = [
-    ("data/mods/dda/eoc_spells.lua", frozenset({
-        "w16b_sp_imp_dda_dfa1f5d72601", "w16b_sp_imp_dda_4b201e0f6068",
-    }), "singularity spell impact handler(s)"),
-    ("data/mods/dda/monster_attack_predicates.lua", frozenset({
-        "allow_lieutenant_shadow_ltnt_illuminate_you",
-        "allow_lieutenant_shadow_ltnt_life_drain",
-        "allow_singularity_reclaimer_mon_singularity_reclaimer_summon_1",
-        "allow_singularity_reclaimer_mon_singularity_reclaimer_summon_2",
-        "allow_singularity_reclaimer_mon_singularity_reclaimer_summon_3",
-        "allow_singularity_reclaimer_mon_singularity_reclaimer_summon_4",
-        "allow_singularity_reclaimer_mon_singularity_reclaimer_summon_5",
-        "allow_singularity_reclaimer_mon_singularity_reclaimer_summon_6",
-    }), "singularity attack predicate(s)"),
+    (
+        "data/mods/dda/eoc_spells.lua",
+        frozenset(
+            {
+                "w16b_sp_imp_dda_dfa1f5d72601",
+                "w16b_sp_imp_dda_4b201e0f6068",
+            }
+        ),
+        "singularity spell impact handler(s)",
+    ),
+    (
+        "data/mods/dda/monster_attack_predicates.lua",
+        frozenset(
+            {
+                "allow_lieutenant_shadow_ltnt_illuminate_you",
+                "allow_lieutenant_shadow_ltnt_life_drain",
+                "allow_singularity_reclaimer_mon_singularity_reclaimer_summon_"
+                "1",
+                "allow_singularity_reclaimer_mon_singularity_reclaimer_summon_"
+                "2",
+                "allow_singularity_reclaimer_mon_singularity_reclaimer_summon_"
+                "3",
+                "allow_singularity_reclaimer_mon_singularity_reclaimer_summon_"
+                "4",
+                "allow_singularity_reclaimer_mon_singularity_reclaimer_summon_"
+                "5",
+                "allow_singularity_reclaimer_mon_singularity_reclaimer_summon_"
+                "6",
+            }
+        ),
+        "singularity attack predicate(s)",
+    ),
 ]
 
-CONTENT_REMOVE_SPECS: list[
-    tuple[str, frozenset[str], Optional[str], str]
-] = [
-    ("data/mods/dda/native_effects.lua", frozenset({"Shadow_Reveal"}),
-     None, "Shadow_Reveal"),
-    ("data/mods/dda/effect_enchantments.lua",
-     frozenset({"INLINE_ENCH_Shadow_Reveal_0"}), None,
-     "INLINE_ENCH_Shadow_Reveal_0"),
-    ("data/mods/dda/terrain_transforms.lua",
-     frozenset({"ltnt_grass_drain", "ltnt_tree_drain"}),
-     "-- Yes this is a giant list of terrain.", "ltnt_*_drain transform(s)"),
-    ("data/mods/dda/monster_groups.lua",
-     frozenset({"GROUP_AMALGAMATIONS_SPAWNED"}), None,
-     "GROUP_AMALGAMATIONS_SPAWNED"),
+CONTENT_REMOVE_SPECS: list[tuple[str, frozenset[str], Optional[str], str]] = [
+    (
+        "data/mods/dda/native_effects.lua",
+        frozenset({"Shadow_Reveal"}),
+        None,
+        "Shadow_Reveal",
+    ),
+    (
+        "data/mods/dda/effect_enchantments.lua",
+        frozenset({"INLINE_ENCH_Shadow_Reveal_0"}),
+        None,
+        "INLINE_ENCH_Shadow_Reveal_0",
+    ),
+    (
+        "data/mods/dda/terrain_transforms.lua",
+        frozenset({"ltnt_grass_drain", "ltnt_tree_drain"}),
+        "-- Yes this is a giant list of terrain.",
+        "ltnt_*_drain transform(s)",
+    ),
+    (
+        "data/mods/dda/monster_groups.lua",
+        frozenset({"GROUP_AMALGAMATIONS_SPAWNED"}),
+        None,
+        "GROUP_AMALGAMATIONS_SPAWNED",
+    ),
 ]
 
-DDA_SNIPPET_IDS = frozenset({
-    "Shadow_Warnings_Snippets_early",
-    "Shadow_Warnings_Snippets_late",
-    "Reclaimer_Warnings_Snippets",
-})
+DDA_SNIPPET_IDS = frozenset(
+    {
+        "Shadow_Warnings_Snippets_early",
+        "Shadow_Warnings_Snippets_late",
+        "Reclaimer_Warnings_Snippets",
+    }
+)
 
-XEDRA_H04_REMOVE = frozenset({
-    "EOC_LIEUTENANT_SPAWN_SHADOW_NOW",
-    "EOC_SHADOW_SPAWN_CONDITIONS_XE_EFFECTS",
-    "EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW",
-})
+XEDRA_H04_REMOVE = frozenset(
+    {
+        "EOC_LIEUTENANT_SPAWN_SHADOW_NOW",
+        "EOC_SHADOW_SPAWN_CONDITIONS_XE_EFFECTS",
+        "EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW",
+    }
+)
 
 
 @dataclass
@@ -218,8 +324,11 @@ def strip_top_runtime_handlers(
                 j += 1
             if j < n:
                 j += 1
-            if j < n and lines[j].strip() == "" and out and (
-                out[-1].strip() == ""
+            if (
+                j < n and
+                lines[j].strip() == "" and
+                out and
+                (out[-1].strip() == "")
             ):
                 j += 1
             removed.add(m.group(1))
@@ -289,8 +398,10 @@ def strip_event_eoc_calls(
                 j += 1
             if had_match and remaining_calls == 0:
                 dropped_listeners.add(ev_name)
-                if j < n and f'"{ev_name}"' in lines[j] and (
-                    "ccb.runtime.on(" in lines[j]
+                if (
+                    j < n and
+                    f'"{ev_name}"' in lines[j] and
+                    ("ccb.runtime.on(" in lines[j])
                 ):
                     j += 1
             else:
@@ -333,9 +444,9 @@ def strip_content_add_blocks(
             idm = CONTENT_ID_RE.search(block_text)
             if idm and idm.group(1) in ids:
                 if (
-                    drop_preceding_comment is not None
-                    and out
-                    and out[-1].strip() == drop_preceding_comment.strip()
+                    drop_preceding_comment is not None and
+                    out and
+                    out[-1].strip() == drop_preceding_comment.strip()
                 ):
                     out.pop()
                 if j < n and lines[j].strip() == "":
@@ -502,8 +613,7 @@ def transform_defense_mode(text: str) -> DeltaOutcome:
     return DeltaOutcome(
         rel,
         "pending",
-        "remove wave 50 condition, call, and "
-        "DEFENSE_MODE_WAVE_SPECIAL_SHADOW",
+        "remove wave 50 condition, call, and DEFENSE_MODE_WAVE_SPECIAL_SHADOW",
         new_text=cur,
     )
 
@@ -513,12 +623,24 @@ def transform_xedra_dialogue(text: str) -> DeltaOutcome:
     rel = "data/mods/Xedra_Evolved/dialogue_handlers.lua"
     cur = text
     thresholds = (
-        ("dlg_p_xedra_evolved_7ca7adc11f7e", "Boann_Quests_Completed", "< 10",
-         "< 9"),
-        ("dlg_p_xedra_evolved_04093a51dc35", "Boann_Quests_Completed", ">= 10",
-         ">= 9"),
-        ("dlg_p_xedra_evolved_4df51e8438f5", "Boann_Quests_Accepted", "== 10",
-         "== 9"),
+        (
+            "dlg_p_xedra_evolved_7ca7adc11f7e",
+            "Boann_Quests_Completed",
+            "< 10",
+            "< 9",
+        ),
+        (
+            "dlg_p_xedra_evolved_04093a51dc35",
+            "Boann_Quests_Completed",
+            ">= 10",
+            ">= 9",
+        ),
+        (
+            "dlg_p_xedra_evolved_4df51e8438f5",
+            "Boann_Quests_Accepted",
+            "== 10",
+            "== 9",
+        ),
     )
     edits = 0
     for hid, var, old_op, new_op in thresholds:
@@ -537,10 +659,12 @@ def transform_xedra_dialogue(text: str) -> DeltaOutcome:
             return DeltaOutcome(rel, "error", f"missing handler {hid}")
     cur, removed = strip_top_runtime_handlers(
         cur,
-        frozenset({
-            "dlg_p_xedra_evolved_1f936a76f1ea",
-            "dlg_a_xedra_evolved_f5ff0d9bcf33",
-        }),
+        frozenset(
+            {
+                "dlg_p_xedra_evolved_1f936a76f1ea",
+                "dlg_a_xedra_evolved_f5ff0d9bcf33",
+            }
+        ),
     )
     if edits == 0 and not removed:
         return DeltaOutcome(rel, "applied", "Boann dialogue deltas applied")
@@ -596,8 +720,10 @@ def build_transforms() -> list[tuple[str, Callable[[str], DeltaOutcome]]]:
     items: list[tuple[str, Callable[[str], DeltaOutcome]]] = [
         ("data/mods/dda/eoc_handlers_09.lua", transform_dda_h09),
         ("data/mods/Defense_Mode/eoc_handlers_01.lua", transform_defense_mode),
-        ("data/mods/Xedra_Evolved/dialogue_handlers.lua",
-         transform_xedra_dialogue),
+        (
+            "data/mods/Xedra_Evolved/dialogue_handlers.lua",
+            transform_xedra_dialogue,
+        ),
         ("data/mods/Xedra_Evolved/eoc_handlers_04.lua", transform_xedra_h04),
         ("data/mods/dda/snippets.lua", transform_dda_snippets),
     ]

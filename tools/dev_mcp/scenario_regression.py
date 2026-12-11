@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Fixed-seed headless MCP scenario regression suite against cataclysm-tiles."""
+"""Fixed-seed headless MCP scenario regression suite against cataclysm-tiles.
+"""
 
 from __future__ import annotations
 
@@ -17,7 +18,11 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from smoke_e2e import DEFAULT_SERVER, McpStdioClient, resolve_default_binary  # noqa: E402
+from smoke_e2e import (  # noqa: E402
+    DEFAULT_SERVER,
+    McpStdioClient,
+    resolve_default_binary,
+)
 
 
 REPO_ROOT = SCRIPT_DIR.parents[1]
@@ -38,7 +43,9 @@ class ScenarioReport:
     total_debugmsg_count: int
 
 
-def normalize_snapshot_for_determinism(snapshot: dict[str, Any]) -> dict[str, Any]:
+def normalize_snapshot_for_determinism(
+    snapshot: dict[str, Any],
+) -> dict[str, Any]:
     """Extract deterministic gameplay fields from a ccb_snapshot payload."""
     player = snapshot.get("player", {})
     inventory = sorted(
@@ -81,14 +88,27 @@ def _enter_new_world(client: Any) -> dict[str, Any]:
     screen = client.call_tool("ccb_screen_text", {})
     non_empty = [line for line in screen.get("lines", []) if line.strip()]
     joined = "\n".join(non_empty)
-    if "Lua" in joined or "Enter" in joined or "Space" in joined or "MOTD" not in joined:
-        client.call_tool("ccb_send_keys", {"keys": ["ENTER"], "wait_ms": 90000})
+    if (
+        "Lua" in joined or
+        "Enter" in joined or
+        "Space" in joined or
+        "MOTD" not in joined
+    ):
+        client.call_tool(
+            "ccb_send_keys", {"keys": ["ENTER"], "wait_ms": 90000}
+        )
 
-    client.call_tool("ccb_send_keys", {"keys": ["w", "ENTER", "f", "Y"], "wait_ms": 15000})
-    nav = client.call_tool("ccb_send_keys", {"keys": ["n", "d"], "wait_ms": 120000})
+    client.call_tool(
+        "ccb_send_keys", {"keys": ["w", "ENTER", "f", "Y"], "wait_ms": 15000}
+    )
+    nav = client.call_tool(
+        "ccb_send_keys", {"keys": ["n", "d"], "wait_ms": 120000}
+    )
     st = client.call_tool("ccb_status", {})
     if not st.get("in_world"):
-        raise AssertionError(f"Failed to enter new world: status={st}, nav={nav}")
+        raise AssertionError(
+            f"Failed to enter new world: status={st}, nav={nav}"
+        )
     return st
 
 
@@ -97,18 +117,33 @@ def _reenter_saved_world(client: Any) -> dict[str, Any]:
     if st.get("in_world"):
         return st
     screen = client.call_tool("ccb_screen_text", {})
-    joined = "\n".join(line for line in screen.get("lines", []) if line.strip())
-    if "Lua" in joined or "Enter" in joined or "Space" in joined or "MOTD" not in joined:
-        client.call_tool("ccb_send_keys", {"keys": ["ENTER"], "wait_ms": 90000})
+    joined = "\n".join(
+        line for line in screen.get("lines", []) if line.strip()
+    )
+    if (
+        "Lua" in joined or
+        "Enter" in joined or
+        "Space" in joined or
+        "MOTD" not in joined
+    ):
+        client.call_tool(
+            "ccb_send_keys", {"keys": ["ENTER"], "wait_ms": 90000}
+        )
     st = client.call_tool("ccb_status", {})
     if not st.get("in_world"):
-        client.call_tool("ccb_send_keys", {"keys": ["l", "ENTER"], "wait_ms": 90000})
+        client.call_tool(
+            "ccb_send_keys", {"keys": ["l", "ENTER"], "wait_ms": 90000}
+        )
         st = client.call_tool("ccb_status", {})
     if not st.get("in_world"):
-        client.call_tool("ccb_send_keys", {"keys": ["ENTER"], "wait_ms": 90000})
+        client.call_tool(
+            "ccb_send_keys", {"keys": ["ENTER"], "wait_ms": 90000}
+        )
         st = client.call_tool("ccb_status", {})
     if not st.get("in_world"):
-        raise AssertionError(f"Failed to reload saved world: status={st}, screen={screen}")
+        raise AssertionError(
+            f"Failed to reload saved world: status={st}, screen={screen}"
+        )
     return st
 
 
@@ -138,7 +173,16 @@ def _candidate_passable_offsets(client: Any) -> list[tuple[int, int]]:
         for e in wv.get("entities", [])
         if "pos" in e
     }
-    directions = ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1))
+    directions = (
+        (1, 0),
+        (-1, 0),
+        (0, 1),
+        (0, -1),
+        (1, 1),
+        (-1, 1),
+        (1, -1),
+        (-1, -1),
+    )
     preferred: list[tuple[int, int]] = []
     for dx, dy in directions:
         coord = (origin["x"] + dx, origin["y"] + dy, origin["z"])
@@ -147,7 +191,11 @@ def _candidate_passable_offsets(client: Any) -> list[tuple[int, int]]:
             continue
         ter = str(tile.get("terrain_id", ""))
         furn = str(tile.get("furniture_id", ""))
-        if ter and not any(bad in ter for bad in blocked_terms) and furn in ("", "f_null"):
+        if (
+            ter and
+            not any(bad in ter for bad in blocked_terms) and
+            furn in ("", "f_null")
+        ):
             preferred.append((dx, dy))
     for d in directions:
         if d not in preferred:
@@ -184,7 +232,8 @@ def run_scenario(
     timeout_sec: float = 60.0,
     client_factory: Callable[[Path, Path], Any] | None = None,
 ) -> ScenarioReport:
-    """Execute the full deterministic scenario regression through the MCP server."""
+    """Execute the full deterministic scenario regression through the MCP
+    server."""
     tmpdir = Path(tempfile.mkdtemp(prefix="ccb_scenario_reg_"))
     userdir = str(tmpdir / "user") + "/"
     os.makedirs(userdir, exist_ok=True)
@@ -197,7 +246,10 @@ def run_scenario(
             {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {},
-                "clientInfo": {"name": "ccb-scenario-regression", "version": "1.0"},
+                "clientInfo": {
+                    "name": "ccb-scenario-regression",
+                    "version": "1.0",
+                },
             },
         )
         client.notify("notifications/initialized")
@@ -238,17 +290,24 @@ def run_scenario(
                 "timeout_sec": timeout_sec,
             },
         )
-        conn = client.call_tool("ccb_connect", {"info_path": launch["info_path"]})
+        conn = client.call_tool(
+            "ccb_connect", {"info_path": launch["info_path"]}
+        )
         if not conn.get("ok"):
             raise AssertionError(f"ccb_connect failed: {conn}")
 
         st = _enter_new_world(client)
         world_name = str(st.get("world_name", ""))
         assert client.call_tool(
-            "ccb_prompt_control", {"action": "set_policy", "policy": "first_enabled"}
+            "ccb_prompt_control",
+            {"action": "set_policy", "policy": "first_enabled"},
         )["ok"]
         snap_init = client.call_tool("ccb_snapshot", {"radius": 8})
-        print(f"[1/8] world init ok (world={world_name!r}, turn={snap_init['turn']})")
+        print(
+            f"[1/8] world init ok (world={world_name!r}, turn={snap_init[(
+                'turn'
+            )]})"
+        )
 
         # 2. Move
         pos_before_move = snap_init["player"]["pos_abs"]
@@ -259,43 +318,64 @@ def run_scenario(
             try:
                 move_res = client.call_tool(
                     "ccb_play_command",
-                    {"action": "move_rel", "dx": cand_dx, "dy": cand_dy, "dz": 0},
+                    {
+                        "action": "move_rel",
+                        "dx": cand_dx,
+                        "dy": cand_dy,
+                        "dz": 0,
+                    },
                 )
                 dx, dy = cand_dx, cand_dy
                 break
             except RuntimeError as exc:
                 last_move_err = exc
         if move_res is None:
-            raise AssertionError(f"All candidate move_rel offsets failed: {last_move_err}")
+            raise AssertionError(
+                f"All candidate move_rel offsets failed: {last_move_err}"
+            )
         if not move_res.get("ok") or not any(
-            ev.get("kind") == "entity_moved" for ev in move_res.get("events", [])
+            ev.get("kind") == "entity_moved"
+            for ev in move_res.get("events", [])
         ):
             raise AssertionError(f"move_rel failed: {move_res}")
         snap_after_move = client.call_tool("ccb_snapshot", {"radius": 8})
         pos_after_move = snap_after_move["player"]["pos_abs"]
         if (
-            pos_after_move["x"] != pos_before_move["x"] + dx
-            or pos_after_move["y"] != pos_before_move["y"] + dy
+            pos_after_move["x"] != pos_before_move["x"] + dx or
+            pos_after_move["y"] != pos_before_move["y"] + dy
         ):
             raise AssertionError(
-                f"Position mismatch after move: before={pos_before_move}, after={pos_after_move}"
+                f"Position mismatch after move: before={pos_before_move}, "
+                f"after={pos_after_move}"
             )
         print(f"[2/8] move ok ({pos_before_move} -> {pos_after_move})")
 
         # 3. Combat (weapon equip + melee strike + cleanup)
         assert client.call_tool(
             "ccb_debug_action",
-            {"action": "give_item", "item_id": "duffelbag", "count": 1, "wear": True},
+            {
+                "action": "give_item",
+                "item_id": "duffelbag",
+                "count": 1,
+                "wear": True,
+            },
         )["ok"]
         assert client.call_tool(
-            "ccb_debug_action", {"action": "give_item", "item_id": "crowbar", "count": 1}
+            "ccb_debug_action",
+            {"action": "give_item", "item_id": "crowbar", "count": 1},
         )["ok"]
         assert client.call_tool(
             "ccb_play_command", {"action": "wield_item", "item_id": "crowbar"}
         )["ok"]
         z_spawn = client.call_tool(
             "ccb_debug_action",
-            {"action": "spawn_monster", "monster_id": "mon_zombie", "dx": 1, "dy": 0, "radius": 1},
+            {
+                "action": "spawn_monster",
+                "monster_id": "mon_zombie",
+                "dx": 1,
+                "dy": 0,
+                "radius": 1,
+            },
         )
         z_pos = z_spawn["pos_bub"]
         p_bub = snap_after_move["player"]["pos_bub"]
@@ -309,7 +389,8 @@ def run_scenario(
             },
         )
         if not melee_res.get("ok") or not any(
-            ev.get("kind") == "melee_strike" for ev in melee_res.get("events", [])
+            ev.get("kind") == "melee_strike"
+            for ev in melee_res.get("events", [])
         ):
             raise AssertionError(f"melee_attack failed: {melee_res}")
         assert client.call_tool(
@@ -319,11 +400,16 @@ def run_scenario(
 
         # 4. Craft
         assert client.call_tool(
-            "ccb_debug_action", {"action": "give_item", "item_id": "sheet_cotton", "count": 1}
+            "ccb_debug_action",
+            {"action": "give_item", "item_id": "sheet_cotton", "count": 1},
         )["ok"]
         craft_res = client.call_tool(
             "ccb_play_command",
-            {"action": "craft_recipe", "recipe_id": "bandages_makeshift", "batch": 1},
+            {
+                "action": "craft_recipe",
+                "recipe_id": "bandages_makeshift",
+                "batch": 1,
+            },
         )
         if not craft_res.get("ok"):
             raise AssertionError(f"craft_recipe failed: {craft_res}")
@@ -335,40 +421,72 @@ def run_scenario(
         )["ok"]
         try:
             for _ in range(6):
-                step_res = client.call_tool("ccb_step_turn", {"turns": 10, "process_activities": True})
-                if not step_res.get("ok") or step_res.get("turns_stepped", 0) < 1:
-                    raise AssertionError(f"step_turn after craft failed: {step_res}")
+                step_res = client.call_tool(
+                    "ccb_step_turn", {"turns": 10, "process_activities": True}
+                )
+                if (
+                    not step_res.get("ok") or
+                    step_res.get("turns_stepped", 0) < 1
+                ):
+                    raise AssertionError(
+                        f"step_turn after craft failed: {step_res}"
+                    )
                 if turn_start is None:
                     turn_start = int(step_res["turn_before"])
                 turn_end = int(step_res["turn_after"])
                 snap_craft = client.call_tool("ccb_snapshot", {"radius": 2})
                 p_craft = snap_craft.get("player", {})
-                inv_ids = {str(it.get("id", "")) for it in p_craft.get("inventory", [])}
-                if str(p_craft.get("wielded", "")) != "craft" and "bandages_makeshift" in inv_ids:
+                inv_ids = {
+                    str(it.get("id", ""))
+                    for it in p_craft.get("inventory", [])
+                }
+                if (
+                    str(p_craft.get("wielded", "")) != "craft" and
+                    "bandages_makeshift" in inv_ids
+                ):
                     craft_done = True
                     break
         finally:
             assert client.call_tool(
-                "ccb_prompt_control", {"action": "set_policy", "policy": "first_enabled"}
+                "ccb_prompt_control",
+                {"action": "set_policy", "policy": "first_enabled"},
             )["ok"]
         if not craft_done:
-            raise AssertionError("bandages_makeshift craft did not finish within 60 turns")
+            raise AssertionError(
+                "bandages_makeshift craft did not finish within 60 turns"
+            )
         print(f"[4/8] craft ok (turns={turn_start}->{turn_end})")
 
         # 5. Dialogue
         chef = client.call_tool(
             "ccb_debug_action",
-            {"action": "spawn_npc", "npc_id": "survivor_chef", "dx": 1, "dy": 0, "radius": 4},
+            {
+                "action": "spawn_npc",
+                "npc_id": "survivor_chef",
+                "dx": 1,
+                "dy": 0,
+                "radius": 4,
+            },
         )
         chef_id = chef["actor_id"]
         dlg0 = client.call_tool(
-            "ccb_play_command", {"action": "dialogue_reply", "session_id": 0, "npc_id": chef_id}
+            "ccb_play_command",
+            {"action": "dialogue_reply", "session_id": 0, "npc_id": chef_id},
         )
         dview0 = dlg0.get("dialogue", {})
         first_enabled = next(
-            (r["index"] for r in dview0.get("responses", []) if r.get("enabled")), None
+            (
+                r["index"]
+                for r in dview0.get("responses", [])
+                if r.get("enabled")
+            ),
+            None,
         )
-        if not dlg0.get("ok") or dview0.get("session_id", 0) <= 0 or first_enabled is None:
+        if (
+            not dlg0.get("ok") or
+            dview0.get("session_id", 0) <= 0 or
+            first_enabled is None
+        ):
             raise AssertionError(f"dialogue start failed: {dlg0}")
         dlg1 = client.call_tool(
             "ccb_play_command",
@@ -391,13 +509,19 @@ def run_scenario(
                     "response_index": close_idx,
                 },
             )
-            if not dlg_done.get("ok") or dlg_done.get("dialogue", {}).get("session_id") != 0:
+            if (
+                not dlg_done.get("ok") or
+                dlg_done.get("dialogue", {}).get("session_id") != 0
+            ):
                 raise AssertionError(f"dialogue close failed: {dlg_done}")
         print("[5/8] dialogue ok")
 
-        # 6. Vehicle interaction (spawn, inspect, rename, move onto vehicle, interact)
+        # 6. Vehicle interaction (spawn, inspect, rename, move onto vehicle,
+        # interact)
         vx, vy = _candidate_passable_offsets(client)[0]
-        p_veh = client.call_tool("ccb_snapshot", {"radius": 1})["player"]["pos_abs"]
+        p_veh = client.call_tool("ccb_snapshot", {"radius": 1})["player"][
+            "pos_abs"
+        ]
         veh_lua = f"""
 local ccb = require("ccb")
 local s = ccb.services
@@ -414,7 +538,9 @@ local rots = {{ 90, 0 }}
 local res, chosen_dx, chosen_dy
 for _, off in ipairs(candidates) do
     for _, rot in ipairs(rots) do
-        local target = s.coords.tripoint_abs_ms({p_veh["x"]} + off[1], {p_veh["y"]} + off[2], {p_veh["z"]})
+        local target = s.coords.tripoint_abs_ms({p_veh[(
+            "x"
+        )]} + off[1], {p_veh["y"]} + off[2], {p_veh["z"]})
         local attempt = s.vehicles.spawn(
             proto,
             target,
@@ -450,35 +576,51 @@ return got.value.name .. "|" .. chosen_dx .. "|" .. chosen_dy
             step_dx = (1 if rem_x > 0 else -1) if rem_x != 0 else 0
             step_dy = (1 if rem_y > 0 else -1) if rem_y != 0 else 0
             veh_move = client.call_tool(
-                "ccb_play_command", {"action": "move_rel", "dx": step_dx, "dy": step_dy, "dz": 0}
+                "ccb_play_command",
+                {"action": "move_rel", "dx": step_dx, "dy": step_dy, "dz": 0},
             )
             if not veh_move.get("ok"):
                 raise AssertionError(f"Moving onto vehicle failed: {veh_move}")
             rem_x -= step_dx
             rem_y -= step_dy
         veh_interact = client.call_tool(
-            "ccb_play_command", {"action": "interact_tile", "dx": 0, "dy": 0, "dz": 0}
+            "ccb_play_command",
+            {"action": "interact_tile", "dx": 0, "dy": 0, "dz": 0},
         )
         if not veh_interact.get("ok"):
-            raise AssertionError(f"Vehicle tile interaction failed: {veh_interact}")
+            raise AssertionError(
+                f"Vehicle tile interaction failed: {veh_interact}"
+            )
 
         loaded_check_lua = (
             'local ccb = require("ccb")\n'
             "local loaded = ccb.services.vehicles.loaded({ radius = 4 })\n"
-            "if not loaded.ok or #loaded.value.items < 1 then error('missing vehicle') end\n"
+            "if not loaded.ok or #loaded.value.items < 1 then error('missing "
+            "vehicle') end\n"
             "local names = {}\n"
-            "for _, entry in ipairs(loaded.value.items) do names[#names + 1] = tostring(entry.name) end\n"
+            "for _, entry in ipairs(loaded.value.items) do names[#names + 1] "
+            "= tostring(entry.name) end\n"
             "return table.concat(names, ',')"
         )
-        veh_loaded_eval = client.call_tool("ccb_eval_lua", {"code": loaded_check_lua})
-        if not veh_loaded_eval.get("ok") or "RegressionBike" not in veh_loaded_eval.get("output", ""):
-            raise AssertionError(f"Vehicle loaded verification failed: {veh_loaded_eval}")
+        veh_loaded_eval = client.call_tool(
+            "ccb_eval_lua", {"code": loaded_check_lua}
+        )
+        if not veh_loaded_eval.get(
+            "ok"
+        ) or "RegressionBike" not in veh_loaded_eval.get("output", ""):
+            raise AssertionError(
+                f"Vehicle loaded verification failed: {veh_loaded_eval}"
+            )
         print("[6/8] vehicle interaction ok")
 
         # 7. Save & reload check
         snap_before_save = client.call_tool("ccb_snapshot", {"radius": 8})
-        assert client.call_tool("ccb_debug_action", {"action": "quicksave"})["ok"]
-        assert client.call_tool("ccb_debug_action", {"action": "quit_game"})["ok"]
+        assert client.call_tool("ccb_debug_action", {"action": "quicksave"})[
+            "ok"
+        ]
+        assert client.call_tool("ccb_debug_action", {"action": "quit_game"})[
+            "ok"
+        ]
         assert client.call_tool("ccb_stop", {})["ok"]
 
         relaunch = client.call_tool(
@@ -492,22 +634,36 @@ return got.value.name .. "|" .. chosen_dx .. "|" .. chosen_dy
                 "timeout_sec": timeout_sec,
             },
         )
-        reconn = client.call_tool("ccb_connect", {"info_path": relaunch["info_path"]})
+        reconn = client.call_tool(
+            "ccb_connect", {"info_path": relaunch["info_path"]}
+        )
         if not reconn.get("ok"):
             raise AssertionError(f"Reconnect after reload failed: {reconn}")
         _reenter_saved_world(client)
         snap_after_reload = client.call_tool("ccb_snapshot", {"radius": 8})
         assert_save_reload_equivalence(snap_before_save, snap_after_reload)
 
-        veh_after_reload = client.call_tool("ccb_eval_lua", {"code": loaded_check_lua})
-        if not veh_after_reload.get("ok") or "RegressionBike" not in veh_after_reload.get("output", ""):
-            raise AssertionError(f"Vehicle missing after save/reload: {veh_after_reload}")
+        veh_after_reload = client.call_tool(
+            "ccb_eval_lua", {"code": loaded_check_lua}
+        )
+        if not veh_after_reload.get(
+            "ok"
+        ) or "RegressionBike" not in veh_after_reload.get("output", ""):
+            raise AssertionError(
+                f"Vehicle missing after save/reload: {veh_after_reload}"
+            )
         print("[7/8] save/reload check ok")
 
         # 8. Zeus edit & undo + deterministic verification
         zeus_rel = client.call_tool(
             "ccb_controller",
-            {"action": "release_zeus", "dx": 2, "dy": 0, "dz": 0, "view_radius": 24},
+            {
+                "action": "release_zeus",
+                "dx": 2,
+                "dy": 0,
+                "dz": 0,
+                "view_radius": 24,
+            },
         )
         if zeus_rel.get("mode") != "zeus_observer":
             raise AssertionError(f"Unexpected release_zeus result: {zeus_rel}")
@@ -532,22 +688,33 @@ return got.value.name .. "|" .. chosen_dx .. "|" .. chosen_dy
             raise AssertionError(f"set_terrain_brush failed: {brush_res}")
         observed_edited = _tile_terrain(client, target_pos)
         if observed_edited != edited_terrain:
-            raise AssertionError(f"Expected {edited_terrain}, got {observed_edited}")
+            raise AssertionError(
+                f"Expected {edited_terrain}, got {observed_edited}"
+            )
 
-        undo_res = client.call_tool("ccb_zeus_command", {"action": "undo_edit", "steps": 1})
+        undo_res = client.call_tool(
+            "ccb_zeus_command", {"action": "undo_edit", "steps": 1}
+        )
         if not undo_res.get("ok"):
             raise AssertionError(f"undo_edit failed: {undo_res}")
         undone_terrain = _tile_terrain(client, target_pos)
         if undone_terrain != orig_terrain:
-            raise AssertionError(f"Expected restored {orig_terrain}, got {undone_terrain}")
+            raise AssertionError(
+                f"Expected restored {orig_terrain}, got {undone_terrain}"
+            )
 
         wv = client.call_tool("ccb_world_view", {"radius": 4})
         if not wv.get("ok") or not wv.get("tiles"):
             raise AssertionError(f"ccb_world_view failed: {wv}")
-        restored = client.call_tool("ccb_controller", {"action": "restore_primary"})
+        restored = client.call_tool(
+            "ccb_controller", {"action": "restore_primary"}
+        )
         if not restored.get("ok") or restored.get("mode") != "attached_actor":
             raise AssertionError(f"restore_primary failed: {restored}")
-        print(f"[8/8] Zeus edit & undo ok ({orig_terrain} -> {observed_edited} -> {undone_terrain})")
+        print(
+            f"[8/8] Zeus edit & undo ok ({orig_terrain} -> {observed_edited} -"
+            f"> {undone_terrain})"
+        )
 
         total_errors = _assert_zero_errors(client, "scenario_regression")
         assert client.call_tool("ccb_stop", {})["ok"]
@@ -557,8 +724,12 @@ return got.value.name .. "|" .. chosen_dx .. "|" .. chosen_dy
             seed=seed,
             world_name=world_name,
             initial_snapshot=normalize_snapshot_for_determinism(snap_init),
-            post_save_snapshot=normalize_snapshot_for_determinism(snap_before_save),
-            post_reload_snapshot=normalize_snapshot_for_determinism(snap_after_reload),
+            post_save_snapshot=normalize_snapshot_for_determinism(
+                snap_before_save
+            ),
+            post_reload_snapshot=normalize_snapshot_for_determinism(
+                snap_after_reload
+            ),
             zeus_tile_before=orig_terrain,
             zeus_tile_edited=observed_edited,
             zeus_tile_undone=undone_terrain,
@@ -574,8 +745,12 @@ return got.value.name .. "|" .. chosen_dx .. "|" .. chosen_dy
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run fixed-seed CCB MCP scenario regression.")
-    parser.add_argument("--binary", type=Path, default=resolve_default_binary())
+    parser = argparse.ArgumentParser(
+        description="Run fixed-seed CCB MCP scenario regression."
+    )
+    parser.add_argument(
+        "--binary", type=Path, default=resolve_default_binary()
+    )
     parser.add_argument("--server", type=Path, default=DEFAULT_SERVER)
     parser.add_argument("--seed", type=int, default=12345)
     parser.add_argument("--timeout-sec", type=float, default=60.0)
@@ -598,8 +773,10 @@ def main(argv: list[str] | None = None) -> int:
         if first.post_reload_snapshot != second.post_reload_snapshot:
             raise AssertionError(
                 "Cross-run deterministic snapshot mismatch:\n"
-                f"run1={json.dumps(first.post_reload_snapshot, sort_keys=True)}\n"
-                f"run2={json.dumps(second.post_reload_snapshot, sort_keys=True)}"
+                "run1="
+                f"{json.dumps(first.post_reload_snapshot, sort_keys=True)}\n"
+                "run2="
+                f"{json.dumps(second.post_reload_snapshot, sort_keys=True)}"
             )
         print("CROSS-RUN DETERMINISM CHECK PASSED!")
     return 0

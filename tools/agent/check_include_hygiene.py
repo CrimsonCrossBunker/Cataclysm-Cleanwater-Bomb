@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Conditional-compilation-safe include hygiene wrapper around clang-include-cleaner."""
+"""Conditional-compilation-safe include hygiene wrapper around
+clang-include-cleaner."""
 
 from __future__ import annotations
 
@@ -19,23 +20,23 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MANIFEST = REPO_ROOT / "ai/refactor/include-cleaner-protected.yml"
 DEFAULT_COMPILE_DB = REPO_ROOT / "build/compile-db/compile_commands.json"
 
-REQUIRED_PROTECTED_MACROS = frozenset({
-    "TILES",
-    "SDL_SOUND",
-    "_WIN32",
-    "__ANDROID__",
-    "LOCALIZE",
-})
+REQUIRED_PROTECTED_MACROS = frozenset(
+    {
+        "TILES",
+        "SDL_SOUND",
+        "_WIN32",
+        "__ANDROID__",
+        "LOCALIZE",
+    }
+)
 
 INCLUDE_LINE_RE = re.compile(
     r'^\s*#\s*include\s*(?P<quote>["<])(?P<path>[^">]+)[">]'
 )
-HEADER_GUARD_RE = re.compile(
-    r'^\s*#\s*ifndef\s+CATA_[A-Z0-9_]+_H\b'
-)
-PP_IF_RE = re.compile(r'^\s*#\s*(?:if|ifdef|ifndef)\b')
-PP_ELIF_ELSE_RE = re.compile(r'^\s*#\s*(?:elif|else)\b')
-PP_ENDIF_RE = re.compile(r'^\s*#\s*endif\b')
+HEADER_GUARD_RE = re.compile(r"^\s*#\s*ifndef\s+CATA_[A-Z0-9_]+_H\b")
+PP_IF_RE = re.compile(r"^\s*#\s*(?:if|ifdef|ifndef)\b")
+PP_ELIF_ELSE_RE = re.compile(r"^\s*#\s*(?:elif|else)\b")
+PP_ENDIF_RE = re.compile(r"^\s*#\s*endif\b")
 CLEANER_REMOVE_RE = re.compile(
     r'^-\s+(?P<inc>(?:"[^"]+"|<[^>]+>))\s+@Line:(?P<line>\d+)\s*$'
 )
@@ -51,7 +52,8 @@ def load_manifest(path: Path) -> dict[str, Any]:
 
 
 def verify_manifest(path: Path) -> list[str]:
-    """Return human-readable validation errors for include-cleaner-protected.yml."""
+    """Return human-readable validation errors for
+    include-cleaner-protected.yml."""
     errors: list[str] = []
     try:
         data = load_manifest(path)
@@ -61,7 +63,9 @@ def verify_manifest(path: Path) -> list[str]:
     macros = {str(m) for m in (data.get("protected_macros") or [])}
     missing = sorted(REQUIRED_PROTECTED_MACROS - macros)
     if missing:
-        errors.append(f"Missing required protected_macros: {', '.join(missing)}")
+        errors.append(
+            f"Missing required protected_macros: {', '.join(missing)}"
+        )
     if not data.get("preserve_conditional_blocks"):
         errors.append("preserve_conditional_blocks must be true")
     if not data.get("protected_headers"):
@@ -70,27 +74,31 @@ def verify_manifest(path: Path) -> list[str]:
         try:
             re.compile(str(pat))
         except re.error as exc:
-            errors.append(f"Invalid protected_header_regexes pattern {pat!r}: {exc}")
+            errors.append(
+                f"Invalid protected_header_regexes pattern {pat!r}: {exc}"
+            )
     return errors
 
 
 def find_conditional_include_lines(lines: list[str]) -> set[int]:
-    """Return 1-based line numbers of #include directives inside conditional blocks.
+    """Return 1-based line numbers of #include directives inside conditionals.
 
-    Ignores a header file's single outermost `#ifndef CATA_*_H` include guard so
+    Ignores a header's single outermost `#ifndef CATA_*_H` include guard so
     normal top-level header includes remain analyzable unless wrapped in nested
     or platform-conditional `#if`/`#ifdef`/`#elif`/`#else` directives.
     """
     conditional_lines: set[int] = set()
     guard_depth: int | None = None
-    pp_stack: list[bool] = []  # True for outer header guard frame, False for real #if
+    pp_stack: list[
+        bool
+    ] = []  # True for outer header guard frame, False for real #if
 
     for lineno, line in enumerate(lines, start=1):
         if PP_IF_RE.match(line):
             is_outer_guard = (
-                guard_depth is None
-                and not pp_stack
-                and bool(HEADER_GUARD_RE.match(line))
+                guard_depth is None and
+                not pp_stack and
+                bool(HEADER_GUARD_RE.match(line))
             )
             if is_outer_guard:
                 guard_depth = 1
@@ -101,7 +109,8 @@ def find_conditional_include_lines(lines: list[str]) -> set[int]:
                 pp_stack.pop()
             continue
         if PP_ELIF_ELSE_RE.match(line):
-            # Inside #else/#elif of any block (even guard) treat conservatively as conditional
+            # Inside #else/#elif of any block (even guard) treat conservatively
+            # as conditional
             if pp_stack:
                 pp_stack[-1] = False
             continue
@@ -112,7 +121,8 @@ def find_conditional_include_lines(lines: list[str]) -> set[int]:
 
 
 def is_protected_header(header_spec: str, manifest: dict[str, Any]) -> bool:
-    """Check whether an include string (`"foo.h"` or `<foo.h>`) or basename is protected."""
+    """Check whether an include string (`"foo.h"` or `<foo.h>`) or basename is
+    protected."""
     stripped = header_spec.strip()
     if (stripped.startswith('"') and stripped.endswith('"')) or (
         stripped.startswith("<") and stripped.endswith(">")
@@ -136,7 +146,8 @@ def is_protected_file(rel_posix: str, manifest: dict[str, Any]) -> bool:
 
 
 def parse_cleaner_removals(output: str) -> list[tuple[int, str]]:
-    """Parse `(1-based lineno, raw_include_token)` entries from clang-include-cleaner output."""
+    """Parse `(1-based lineno, raw_include_token)` entries from
+    clang-include-cleaner output."""
     removals: list[tuple[int, str]] = []
     for raw_line in output.splitlines():
         m = CLEANER_REMOVE_RE.match(raw_line.strip())
@@ -165,7 +176,9 @@ def filter_safe_removals(
             continue
         if is_protected_header(inc_tok, manifest):
             continue
-        if 1 <= lineno <= len(lines) and INCLUDE_LINE_RE.match(lines[lineno - 1]):
+        if 1 <= lineno <= len(lines) and INCLUDE_LINE_RE.match(
+            lines[lineno - 1]
+        ):
             safe.append((lineno, inc_tok))
     return safe
 
@@ -197,7 +210,9 @@ def analyze_file_with_cleaner(
     return rel_posix, safe, None
 
 
-def apply_removals(src_path: Path, safe_removals: list[tuple[int, str]]) -> int:
+def apply_removals(
+    src_path: Path, safe_removals: list[tuple[int, str]]
+) -> int:
     if not safe_removals:
         return 0
     drop_lines = {lineno for lineno, _ in safe_removals}
@@ -290,7 +305,10 @@ def main() -> int:
             print(f"Manifest error: {err}", file=sys.stderr)
         return 1
     if args.manifest_only:
-        print(f"Include hygiene manifest valid ({manifest_path.relative_to(root)})")
+        print(
+            "Include hygiene manifest valid "
+            f"({manifest_path.relative_to(root)})"
+        )
         return 0
 
     manifest = load_manifest(manifest_path)
@@ -348,7 +366,8 @@ def main() -> int:
         )
     else:
         print(
-            f"Scanned {len(targets)} files: {len(findings)} with safe removable includes "
+            f"Scanned {len(targets)} files: {len(findings)} with safe "
+            "removable includes "
             f"({sum(len(v) for v in findings.values())} includes)"
         )
         for rel in sorted(findings):

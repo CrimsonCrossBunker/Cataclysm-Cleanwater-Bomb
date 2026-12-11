@@ -5,39 +5,89 @@ from typing import Any
 TOOLS_SPEC: list[dict[str, Any]] = [
     {
         "name": "ccb_launch",
-        "description": "Launch a local CCB binary with --dev-bridge enabled and connect to it.",
+        "description": "Launch a local CCB binary with --dev-bridge enabled "
+        "and connect to it.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "binary_path": {"type": "string", "description": "Path to cataclysm-tiles executable (defaults to out/build/dev-fast/cataclysm-tiles or ./cataclysm-tiles)."},
-                "userdir": {"type": "string", "description": "Isolated --userdir path (auto-created temp dir if omitted)."},
-                "world": {"type": "string", "description": "Optional world name to load immediately via --world."},
-                "noverify": {"type": "boolean", "description": "Pass --noverify if true (default false).", "default": False},
-                "extra_args": {"type": "array", "items": {"type": "string"}, "description": "Additional CLI args."},
-                "cols": {"type": "integer", "default": 120, "description": "PTY terminal columns on POSIX."},
-                "rows": {"type": "integer", "default": 40, "description": "PTY terminal rows on POSIX."},
-                "timeout_sec": {"type": "number", "default": 30.0, "description": "Startup wait timeout in seconds."},
+                "binary_path": {
+                    "type": "string",
+                    "description": "Path to cataclysm-tiles executable "
+                    "(defaults to out/build/dev-fast/cataclysm-tiles or "
+                    "./cataclysm-tiles).",
+                },
+                "userdir": {
+                    "type": "string",
+                    "description": "Isolated --userdir path (auto-created "
+                    "temp dir if omitted).",
+                },
+                "world": {
+                    "type": "string",
+                    "description": "Optional world name to load immediately "
+                    "via --world.",
+                },
+                "noverify": {
+                    "type": "boolean",
+                    "description": "Pass --noverify if true (default false).",
+                    "default": False,
+                },
+                "extra_args": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Additional CLI args.",
+                },
+                "cols": {
+                    "type": "integer",
+                    "default": 120,
+                    "description": "PTY terminal columns on POSIX.",
+                },
+                "rows": {
+                    "type": "integer",
+                    "default": 40,
+                    "description": "PTY terminal rows on POSIX.",
+                },
+                "timeout_sec": {
+                    "type": "number",
+                    "default": 30.0,
+                    "description": "Startup wait timeout in seconds.",
+                },
             },
             "additionalProperties": False,
         },
     },
     {
         "name": "ccb_connect",
-        "description": "Connect to an already-running CCB instance started with --dev-bridge.",
+        "description": "Connect to an already-running CCB instance started "
+        "with --dev-bridge.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "info_path": {"type": "string", "description": "Path written by --dev-bridge-info."},
-                "host": {"type": "string", "description": "Loopback host if connecting without info_path."},
-                "port": {"type": "integer", "description": "TCP port if connecting without info_path."},
-                "token": {"type": "string", "description": "Auth token if connecting without info_path."},
+                "info_path": {
+                    "type": "string",
+                    "description": "Path written by --dev-bridge-info.",
+                },
+                "host": {
+                    "type": "string",
+                    "description": "Loopback host if connecting without "
+                    "info_path.",
+                },
+                "port": {
+                    "type": "integer",
+                    "description": "TCP port if connecting without info_path.",
+                },
+                "token": {
+                    "type": "string",
+                    "description": "Auth token if connecting without "
+                    "info_path.",
+                },
             },
             "additionalProperties": False,
         },
     },
     {
         "name": "ccb_stop",
-        "description": "Stop the CCB process launched by ccb_launch and disconnect.",
+        "description": "Stop the CCB process launched by ccb_launch and "
+        "disconnect.",
         "inputSchema": {
             "type": "object",
             "properties": {},
@@ -46,7 +96,8 @@ TOOLS_SPEC: list[dict[str, Any]] = [
     },
     {
         "name": "ccb_status",
-        "description": "Get live game mode, in_world flag, UI stack depth, loaded mods, turn, unread error count, and summary player stats.",
+        "description": "Get live game mode, in_world flag, UI stack depth, "
+        "loaded mods, turn, unread error count, and summary player stats.",
         "inputSchema": {
             "type": "object",
             "properties": {},
@@ -55,15 +106,36 @@ TOOLS_SPEC: list[dict[str, Any]] = [
     },
     {
         "name": "ccb_snapshot",
-        "description": "Get bounded structured in-world JSON state (player stats/needs/traits/effects/inventory, nearby monsters/NPCs, messages, mods).",
+        "description": "Get bounded structured in-world JSON state (player "
+        "stats/needs/traits/effects/inventory, nearby monsters/NPCs, "
+        "messages, mods).",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "radius": {"type": "integer", "default": 8, "minimum": 1, "maximum": 30},
-                "message_limit": {"type": "integer", "default": 25, "minimum": 0, "maximum": 100},
+                "radius": {
+                    "type": "integer",
+                    "default": 8,
+                    "minimum": 1,
+                    "maximum": 30,
+                },
+                "message_limit": {
+                    "type": "integer",
+                    "default": 25,
+                    "minimum": 0,
+                    "maximum": 100,
+                },
                 "fields": {
                     "type": "array",
-                    "items": {"type": "string", "enum": ["player", "monsters", "npcs", "messages", "mods"]},
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "player",
+                            "monsters",
+                            "npcs",
+                            "messages",
+                            "mods",
+                        ],
+                    },
                     "description": "Subset of snapshot sections to return.",
                 },
             },
@@ -72,12 +144,21 @@ TOOLS_SPEC: list[dict[str, Any]] = [
     },
     {
         "name": "ccb_eval_lua",
-        "description": "Execute a Lua snippet on the main thread inside an active Platform v1 Mod state (default mod_id='ccb') and return result/errors.",
+        "description": "Execute a Lua snippet on the main thread inside an "
+        "active Platform v1 Mod state (default mod_id='ccb') and return "
+        "result/errors.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "code": {"type": "string", "description": "Lua source snippet to execute."},
-                "mod_id": {"type": "string", "default": "ccb", "description": "Target active Mod ID."},
+                "code": {
+                    "type": "string",
+                    "description": "Lua source snippet to execute.",
+                },
+                "mod_id": {
+                    "type": "string",
+                    "default": "ccb",
+                    "description": "Target active Mod ID.",
+                },
             },
             "required": ["code"],
             "additionalProperties": False,
@@ -85,7 +166,9 @@ TOOLS_SPEC: list[dict[str, Any]] = [
     },
     {
         "name": "ccb_reload_lua",
-        "description": "Hot-reload active Lua Mod runtime scripts without restarting the game (reports requires_full_data_reload if static definitions changed).",
+        "description": "Hot-reload active Lua Mod runtime scripts without "
+        "restarting the game (reports requires_full_data_reload if "
+        "static definitions changed).",
         "inputSchema": {
             "type": "object",
             "properties": {},
@@ -94,12 +177,23 @@ TOOLS_SPEC: list[dict[str, Any]] = [
     },
     {
         "name": "ccb_send_keys",
-        "description": "Inject UI keys/text (e.g. ['f', 'ENTER', 'UP', 'text:MyWorld']) and wait until the game settles at the next input prompt or timeout.",
+        "description": "Inject UI keys/text (e.g. ['f', 'ENTER', 'UP', "
+        "'text:MyWorld']) and wait until the game settles at the next "
+        "input prompt or timeout.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "keys": {"type": "array", "items": {"type": "string"}, "description": "Ordered key tokens or 'text:<string>'."},
-                "wait_ms": {"type": "integer", "default": 5000, "minimum": 0, "maximum": 180000},
+                "keys": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Ordered key tokens or 'text:<string>'.",
+                },
+                "wait_ms": {
+                    "type": "integer",
+                    "default": 5000,
+                    "minimum": 0,
+                    "maximum": 180000,
+                },
             },
             "required": ["keys"],
             "additionalProperties": False,
@@ -107,7 +201,8 @@ TOOLS_SPEC: list[dict[str, Any]] = [
     },
     {
         "name": "ccb_drain_errors",
-        "description": "Return and clear all debugmsg/Lua error diagnostics captured since the last drain.",
+        "description": "Return and clear all debugmsg/Lua error diagnostics "
+        "captured since the last drain.",
         "inputSchema": {
             "type": "object",
             "properties": {},
@@ -116,7 +211,8 @@ TOOLS_SPEC: list[dict[str, Any]] = [
     },
     {
         "name": "ccb_screen_text",
-        "description": "Capture current visible virtual text-grid rows from the running game.",
+        "description": "Capture current visible virtual text-grid rows from "
+        "the running game.",
         "inputSchema": {
             "type": "object",
             "properties": {},
@@ -125,13 +221,25 @@ TOOLS_SPEC: list[dict[str, Any]] = [
     },
     {
         "name": "ccb_debug_action",
-        "description": "Run a safe in-world test setup helper: give_item, spawn_monster, spawn_npc, clear_monsters, teleport_rel, set_trait, heal_all, quicksave, quit_game.",
+        "description": "Run a safe in-world test setup helper: give_item, "
+        "spawn_monster, spawn_npc, clear_monsters, teleport_rel, "
+        "set_trait, heal_all, quicksave, quit_game.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "action": {
                     "type": "string",
-                    "enum": ["give_item", "spawn_monster", "spawn_npc", "clear_monsters", "teleport_rel", "set_trait", "heal_all", "quicksave", "quit_game"],
+                    "enum": [
+                        "give_item",
+                        "spawn_monster",
+                        "spawn_npc",
+                        "clear_monsters",
+                        "teleport_rel",
+                        "set_trait",
+                        "heal_all",
+                        "quicksave",
+                        "quit_game",
+                    ],
                 },
                 "item_id": {"type": "string"},
                 "count": {"type": "integer"},
@@ -153,13 +261,22 @@ TOOLS_SPEC: list[dict[str, Any]] = [
     },
     {
         "name": "ccb_controller",
-        "description": "Inspect or control the session controller: status, list_actors, release_zeus, move_observer, possess_actor, restore_primary.",
+        "description": "Inspect or control the session controller: status, "
+        "list_actors, release_zeus, move_observer, possess_actor, "
+        "restore_primary.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "action": {
                     "type": "string",
-                    "enum": ["status", "list_actors", "release_zeus", "move_observer", "possess_actor", "restore_primary"],
+                    "enum": [
+                        "status",
+                        "list_actors",
+                        "release_zeus",
+                        "move_observer",
+                        "possess_actor",
+                        "restore_primary",
+                    ],
                 },
                 "actor_id": {"type": "integer"},
                 "dx": {"type": "integer"},
@@ -169,7 +286,11 @@ TOOLS_SPEC: list[dict[str, Any]] = [
                 "y": {"type": "integer"},
                 "z": {"type": "integer"},
                 "radius": {"type": "integer", "minimum": 1, "maximum": 120},
-                "view_radius": {"type": "integer", "minimum": 1, "maximum": 120},
+                "view_radius": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 120,
+                },
             },
             "required": ["action"],
             "additionalProperties": False,
@@ -177,7 +298,10 @@ TOOLS_SPEC: list[dict[str, Any]] = [
     },
     {
         "name": "ccb_play_command",
-        "description": "Dispatch a live gameplay command (move_rel, interact_tile, pickup_items, drop_item, wear_item, wield_item, use_item, melee_attack, fire_weapon, throw_item, craft_recipe, dialogue_reply) through the session command router.",
+        "description": "Dispatch a live gameplay command (move_rel, "
+        "interact_tile, pickup_items, drop_item, wear_item, wield_item, "
+        "use_item, melee_attack, fire_weapon, throw_item, craft_recipe, "
+        "dialogue_reply) through the session command router.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -222,11 +346,17 @@ TOOLS_SPEC: list[dict[str, Any]] = [
     },
     {
         "name": "ccb_step_turn",
-        "description": "Advance the headless game simulation by 1..100 turns without blocking on interactive UI input.",
+        "description": "Advance the headless game simulation by 1..100 turns "
+        "without blocking on interactive UI input.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "turns": {"type": "integer", "default": 1, "minimum": 1, "maximum": 100},
+                "turns": {
+                    "type": "integer",
+                    "default": 1,
+                    "minimum": 1,
+                    "maximum": 100,
+                },
                 "process_activities": {"type": "boolean", "default": True},
             },
             "additionalProperties": False,
@@ -234,13 +364,19 @@ TOOLS_SPEC: list[dict[str, Any]] = [
     },
     {
         "name": "ccb_prompt_control",
-        "description": "Inspect or control the headless UI prompt hook audit log, fallback policy, and scripted prompt response queue.",
+        "description": "Inspect or control the headless UI prompt hook audit "
+        "log, fallback policy, and scripted prompt response queue.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "action": {
                     "type": "string",
-                    "enum": ["get_audit", "clear_audit", "set_policy", "enqueue_response"],
+                    "enum": [
+                        "get_audit",
+                        "clear_audit",
+                        "set_policy",
+                        "enqueue_response",
+                    ],
                 },
                 "policy": {
                     "type": "string",
@@ -259,14 +395,29 @@ TOOLS_SPEC: list[dict[str, Any]] = [
     },
     {
         "name": "ccb_zeus_inspect",
-        "description": "Inspect a tile, entity, or actor property snapshot via the live Zeus inspector.",
+        "description": "Inspect a tile, entity, or actor property snapshot "
+        "via the live Zeus inspector.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "kind": {"type": "string", "enum": ["tile", "entity", "actor"]},
+                "kind": {
+                    "type": "string",
+                    "enum": ["tile", "entity", "actor"],
+                },
                 "entity_kind": {
                     "type": "string",
-                    "enum": ["monster", "character", "npc", "item", "item_stack", "vehicle", "terrain", "furniture", "field", "trap"],
+                    "enum": [
+                        "monster",
+                        "character",
+                        "npc",
+                        "item",
+                        "item_stack",
+                        "vehicle",
+                        "terrain",
+                        "furniture",
+                        "field",
+                        "trap",
+                    ],
                 },
                 "id": {"type": "integer", "minimum": 0},
                 "x": {"type": "integer"},
@@ -282,7 +433,10 @@ TOOLS_SPEC: list[dict[str, Any]] = [
     },
     {
         "name": "ccb_zeus_command",
-        "description": "Execute a Zeus GM sandbox command (spawn_entity, delete_entity, teleport_entity, set_terrain_brush, stamp_blueprint, export_blueprint, set_ai_order, edit_property, set_environment, undo_edit, redo_edit).",
+        "description": "Execute a Zeus GM sandbox command (spawn_entity, "
+        "delete_entity, teleport_entity, set_terrain_brush, "
+        "stamp_blueprint, export_blueprint, set_ai_order, edit_property, "
+        "set_environment, undo_edit, redo_edit).",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -304,11 +458,19 @@ TOOLS_SPEC: list[dict[str, Any]] = [
                 },
                 "authority": {
                     "type": "string",
-                    "enum": ["zeus_gm", "dev_mcp", "player", "script_director"],
+                    "enum": [
+                        "zeus_gm",
+                        "dev_mcp",
+                        "player",
+                        "script_director",
+                    ],
                     "default": "zeus_gm",
                 },
                 "kind": {"type": "string"},
-                "target_kind": {"type": "string", "enum": ["tile", "entity", "actor"]},
+                "target_kind": {
+                    "type": "string",
+                    "enum": ["tile", "entity", "actor"],
+                },
                 "entity_kind": {"type": "string"},
                 "id": {"type": "integer", "minimum": 0},
                 "actor_id": {"type": "integer"},
@@ -344,7 +506,13 @@ TOOLS_SPEC: list[dict[str, Any]] = [
                 "blueprint_id": {"type": "string"},
                 "order": {
                     "type": "string",
-                    "enum": ["idle", "move_to", "patrol", "guard_area", "attack_target"],
+                    "enum": [
+                        "idle",
+                        "move_to",
+                        "patrol",
+                        "guard_area",
+                        "attack_target",
+                    ],
                 },
                 "key": {"type": "string"},
                 "value_repr": {"type": "string"},
@@ -358,11 +526,17 @@ TOOLS_SPEC: list[dict[str, Any]] = [
     },
     {
         "name": "ccb_world_view",
-        "description": "Capture a bounded live world view snapshot (tiles and dynamic entities) around the active controller view center.",
+        "description": "Capture a bounded live world view snapshot (tiles and "
+        "dynamic entities) around the active controller view center.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "radius": {"type": "integer", "default": 6, "minimum": 1, "maximum": 20},
+                "radius": {
+                    "type": "integer",
+                    "default": 6,
+                    "minimum": 1,
+                    "maximum": 20,
+                },
             },
             "additionalProperties": False,
         },

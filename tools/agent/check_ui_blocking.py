@@ -314,7 +314,8 @@ def check_repository(
             if zero_tolerance:
                 if item.legacy_calls > 0 or item.headless_guards > 0:
                     report.errors.append(
-                        f"{item.path}: unbudgeted file violates zero_tolerance "
+                        f"{item.path}: unbudgeted file violates "
+                        "zero_tolerance "
                         f"(legacy_calls={item.legacy_calls}, "
                         f"headless_guards={item.headless_guards})"
                     )
@@ -397,10 +398,10 @@ def _file_audit_status(
     if item.headless_guards < min_guards:
         failures.append("guards")
     if zero_tolerance and (
-        max_legacy > 0
-        or min_guards > 0
-        or item.legacy_calls > 0
-        or item.headless_guards > 0
+        max_legacy > 0 or
+        min_guards > 0 or
+        item.legacy_calls > 0 or
+        item.headless_guards > 0
     ):
         if "legacy" not in failures and "guards" not in failures:
             failures.append("zero_tolerance")
@@ -445,9 +446,7 @@ def format_summary_table(report: AuditReport) -> str:
         entry = report.budget_files[rel]
         max_legacy = int(entry.get("max_legacy_calls", 0))
         min_guards = int(entry.get("min_headless_guards", 0))
-        rows.append(
-            (rel, "-", "-", f"{max_legacy} / {min_guards}", "MISSING")
-        )
+        rows.append((rel, "-", "-", f"{max_legacy} / {min_guards}", "MISSING"))
 
     status_width = max(
         len(col_status),

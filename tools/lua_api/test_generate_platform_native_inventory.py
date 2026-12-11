@@ -92,7 +92,7 @@ class PlatformNativeInventoryGeneratorTest(unittest.TestCase):
         self,
     ) -> None:
         registrations = parse_usertype_registrations(
-            r'''
+            r"""
             // lua.new_usertype<ignored>("Ignored", sol::no_constructor);
             lua.new_usertype<std::pair<int, std::vector<long>>>(
                 "FutureRoot", sol::no_constructor,
@@ -100,7 +100,7 @@ class PlatformNativeInventoryGeneratorTest(unittest.TestCase):
                     return std::string( "not,a,member" ) + self.value;
                 },
                 sol::meta_function::to_string, &future_root::to_string );
-            ''',
+            """,
             "fixture.cpp",
         )
         self.assertEqual(len(registrations), 1)
@@ -139,7 +139,8 @@ class PlatformNativeInventoryGeneratorTest(unittest.TestCase):
                 "src/scripting/lua_platform/lua_platform_content_character.cpp"
             ),
             "platform_v1.presentation_content_transaction.install_lua_api": (
-                "src/scripting/lua_platform/lua_platform_content_presentation.cpp"
+                "src/scripting/lua_platform/lua_platform_content_presentation."
+                "cpp"
             ),
             "platform_v1.worldgen_content_transaction.install_lua_api": (
                 "src/scripting/lua_platform/lua_platform_content_worldgen.cpp"
@@ -198,8 +199,8 @@ class PlatformNativeInventoryGeneratorTest(unittest.TestCase):
         }
         self.assertTrue(
             all(
-                ("platform_v1.install_runtime_api", installer_id)
-                in runtime_edges
+                ("platform_v1.install_runtime_api", installer_id) in
+                runtime_edges
                 for installer_id in expected_roots
             )
         )
@@ -208,8 +209,8 @@ class PlatformNativeInventoryGeneratorTest(unittest.TestCase):
                 (
                     "platform_v1.content_transaction.install_lua_api",
                     installer_id,
-                )
-                in runtime_edges
+                ) in
+                runtime_edges
                 for installer_id in expected_content_installers
             )
         )
@@ -228,8 +229,10 @@ class RepositoryNativeInventoryGeneratorTest(unittest.TestCase):
         self.assertEqual(len(inventory["event_types"]), 114)
         self.assertEqual(
             [event["type"] for event in inventory["event_types"][-2:]],
-            ["character_butchered_corpse",
-             "character_effect_intensity_changed"],
+            [
+                "character_butchered_corpse",
+                "character_effect_intensity_changed",
+            ],
         )
         self.assertEqual(
             [entry["id"] for entry in inventory["native_domains"]],
@@ -243,9 +246,7 @@ class RepositoryNativeInventoryGeneratorTest(unittest.TestCase):
             entry["id"]: set(entry["roots"])
             for entry in inventory["export_surfaces"]
         }
-        self.assertEqual(
-            set(surfaces), {"platform_v1"}
-        )
+        self.assertEqual(set(surfaces), {"platform_v1"})
         self.assertEqual(
             len(inventory["export_roots"]), len(surfaces["platform_v1"])
         )
@@ -253,8 +254,7 @@ class RepositoryNativeInventoryGeneratorTest(unittest.TestCase):
     def test_repository_inventory_records_alias_and_dispositions(self) -> None:
         inventory = self.inventory
         roots = {
-            entry["lua_name"]: entry
-            for entry in inventory["export_roots"]
+            entry["lua_name"]: entry for entry in inventory["export_roots"]
         }
         self.assertEqual(
             roots["ModDefinition"]["registration_name"],
@@ -337,9 +337,7 @@ class RepositoryNativeInventoryGeneratorTest(unittest.TestCase):
         ):
             token_members = {
                 entry["id"]: entry
-                for entry in roots[token_name]["member_disposition"][
-                    "members"
-                ]
+                for entry in roots[token_name]["member_disposition"]["members"]
             }
             self.assertEqual(
                 token_members["native.runtime_context"]["disposition"],

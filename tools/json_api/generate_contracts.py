@@ -37,18 +37,25 @@ def git_tracked_files(root: Path, *pathspecs: str) -> list[str]:
         capture_output=True,
     )
     return sorted(
-        item.decode("utf-8")
-        for item in completed.stdout.split(b"\0")
-        if item
+        item.decode("utf-8") for item in completed.stdout.split(b"\0") if item
     )
 
 
 @lru_cache(maxsize=None)
 def tracked_symlinks(root: Path) -> frozenset[str]:
     completed = subprocess.run(
-        ["git", "ls-files", "--stage", "-z", "--",
-         *CONTRACT_ROOTS, "doc/JSON"],
-        cwd=root, capture_output=True, check=False,
+        [
+            "git",
+            "ls-files",
+            "--stage",
+            "-z",
+            "--",
+            *CONTRACT_ROOTS,
+            "doc/JSON",
+        ],
+        cwd=root,
+        capture_output=True,
+        check=False,
     )
     return frozenset(
         record.split(b"\t", 1)[1].decode("utf-8")
@@ -203,7 +210,8 @@ def handler_metadata(expression: str) -> tuple[str, str | None]:
         called = re.findall(r"\b([A-Za-z_][A-Za-z0-9_:]*)\s*\(", normalized)
         ignored = {"if", "for", "while", "switch"}
         return "lambda", next(
-            (item for item in called if item not in ignored), None)
+            (item for item in called if item not in ignored), None
+        )
     callable_match = re.match(r"([A-Za-z_][A-Za-z0-9_:]*)", normalized)
     return "callable", callable_match.group(1) if callable_match else None
 
@@ -270,7 +278,8 @@ def tracked_json_scan(root: Path) -> dict[str, object]:
             payload = json.loads(read_text(root, path))
         except (OSError, UnicodeError, json.JSONDecodeError) as error:
             raise RuntimeError(
-                f"tracked JSON cannot be parsed: {path}: {error}") from error
+                f"tracked JSON cannot be parsed: {path}: {error}"
+            ) from error
         top_level = payload if isinstance(payload, list) else [payload]
         for index, item in enumerate(top_level):
             if not isinstance(item, dict):
@@ -281,7 +290,8 @@ def tracked_json_scan(root: Path) -> dict[str, object]:
             if isinstance(object_type, str):
                 type_counts[object_type] += 1
                 type_examples.setdefault(
-                    object_type, {"path": path, "pointer": pointer})
+                    object_type, {"path": path, "pointer": pointer}
+                )
             else:
                 missing_type += 1
     return {
@@ -295,7 +305,8 @@ def tracked_json_scan(root: Path) -> dict[str, object]:
 
 
 def empty_documentation_block() -> dict[str, object]:
-    """External CCB-Docs carries prose reference pages; keep schema block explicit."""
+    """External CCB-Docs carries prose reference pages; keep schema block
+    explicit."""
     return {
         "status": "not_found",
         "evidence": [],
@@ -314,7 +325,8 @@ def source_fingerprint(root: Path, paths: Iterable[str]) -> str:
 
 
 def build_contracts(
-        root: Path = REPOSITORY_ROOT) -> dict[str, dict[str, object]]:
+    root: Path = REPOSITORY_ROOT,
+) -> dict[str, dict[str, object]]:
     init_cpp = read_text(root, "src/domains/game/init.cpp")
     registrations = parse_json_registrations(init_cpp)
     grouped: dict[str, list[dict[str, object]]] = collections.defaultdict(list)
@@ -384,7 +396,8 @@ def build_contracts(
             "source_fingerprint": fingerprint,
             "contract_roots": list(CONTRACT_ROOTS),
             "discovery": "git ls-files",
-            "registrations": "src/domains/game/init.cpp#DynamicDataLoader::initialize",
+            "registrations": "src/domains/game/init.cpp#DynamicDataLoader::ini"
+            "tialize",
         },
         "summary": {
             "registration_calls": len(registrations),
@@ -449,10 +462,12 @@ def validate_source_reference(
     path = evidence.get("path")
     line = evidence.get("line")
     symbol = evidence.get("symbol")
-    valid = (isinstance(path, str) and
-             isinstance(line, int) and
-             isinstance(symbol, str) and
-             path in tracked_sources)
+    valid = (
+        isinstance(path, str) and
+        isinstance(line, int) and
+        isinstance(symbol, str) and
+        path in tracked_sources
+    )
     if not valid:
         raise RuntimeError(f"invalid source evidence: {evidence!r}")
     if path not in source_cache:
@@ -462,9 +477,7 @@ def validate_source_reference(
     if line < 1 or line > len(lines):
         raise RuntimeError(f"source evidence line is stale: {path}:{line}")
     if symbol not in contents:
-        raise RuntimeError(
-            f"source evidence symbol is stale: {path}#{symbol}"
-        )
+        raise RuntimeError(f"source evidence symbol is stale: {path}#{symbol}")
     if token not in lines[line - 1]:
         raise RuntimeError(
             f"source evidence token is stale: {path}:{line}: {token}"
@@ -482,9 +495,11 @@ def validate_data_reference(
         raise RuntimeError(f"invalid data evidence: {evidence!r}")
     path = evidence.get("path")
     pointer = evidence.get("pointer")
-    valid = (isinstance(path, str) and
-             isinstance(pointer, str) and
-             path in tracked_data)
+    valid = (
+        isinstance(path, str) and
+        isinstance(pointer, str) and
+        path in tracked_data
+    )
     if not valid:
         raise RuntimeError(f"invalid data evidence: {evidence!r}")
     if path not in data_cache:
@@ -517,7 +532,8 @@ def validate_summary(payload: dict[str, object]) -> None:
         raise RuntimeError("invalid inventory structure: json_object_types")
     registration_count = sum(len(entry["registrations"]) for entry in entries)
     observed = [
-        entry for entry in entries
+        entry
+        for entry in entries
         if entry["instance_evidence"]["occurrences"] > 0
     ]
     expected = {
@@ -526,13 +542,13 @@ def validate_summary(payload: dict[str, object]) -> None:
         "observed_types": len(observed),
         "registered_and_observed": len(observed),
         "registered_not_observed": sorted(
-            entry["type"] for entry in entries
+            entry["type"]
+            for entry in entries
             if entry["instance_evidence"]["occurrences"] == 0
         ),
         "observed_not_registered": [],
         "schema_complete_types": sum(
-            entry["schema"]["status"] == "complete"
-            for entry in entries
+            entry["schema"]["status"] == "complete" for entry in entries
         ),
     }
     for key, value in expected.items():
@@ -547,23 +563,31 @@ def validate_contracts(
         raise RuntimeError("contract payload set is incomplete")
     tracked_sources = set(git_tracked_files(root, "src"))
     tracked_data = {
-        path for path in git_tracked_files(root, *CONTRACT_ROOTS)
+        path
+        for path in git_tracked_files(root, *CONTRACT_ROOTS)
         if path.endswith(".json")
     }
     source_cache: dict[str, str] = {}
     data_cache: dict[str, object] = {}
     payload = payloads["json_object_types"]
-    if payload.get("schema_version") != 1 or payload.get(
-            "inventory_kind") != "json_object_types":
+    if (
+        payload.get("schema_version") != 1 or
+        payload.get("inventory_kind") != "json_object_types"
+    ):
         raise RuntimeError("invalid inventory header: json_object_types")
     entries = payload.get("entries")
     if not isinstance(entries, list) or not entries:
         raise RuntimeError("inventory has no entries: json_object_types")
     keys = [entry.get("type") for entry in entries if isinstance(entry, dict)]
-    if len(keys) != len(entries) or keys != sorted(
-            keys) or len(keys) != len(set(keys)):
+    if (
+        len(keys) != len(entries) or
+        keys != sorted(keys) or
+        len(keys) != len(set(keys))
+    ):
         raise RuntimeError(
-            "inventory keys are invalid or non-deterministic: json_object_types")
+            "inventory keys are invalid or non-deterministic: "
+            "json_object_types"
+        )
     validate_summary(payload)
     for entry in entries:
         key = str(entry["type"])
@@ -575,8 +599,9 @@ def validate_contracts(
         }:
             raise RuntimeError(f"invalid field status for {key}")
         field_names = [field.get("name") for field in fields]
-        if field_names != sorted(field_names) or len(
-                field_names) != len(set(field_names)):
+        if field_names != sorted(field_names) or len(field_names) != len(
+            set(field_names)
+        ):
             raise RuntimeError(
                 f"field evidence is invalid or unsorted for {key}"
             )
@@ -594,8 +619,11 @@ def validate_contracts(
             )
         for field in fields:
             validate_source_reference(
-                field["source"], str(field["name"]),
-                tracked_sources, source_cache, root,
+                field["source"],
+                str(field["name"]),
+                tracked_sources,
+                source_cache,
+                root,
             )
         for evidence in entry["instance_evidence"]["examples"]:
             validate_data_reference(
@@ -630,9 +658,8 @@ def write_or_check(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--check",
-        action="store_true",
-        help="fail if outputs are stale")
+        "--check", action="store_true", help="fail if outputs are stale"
+    )
     parser.add_argument(
         "--output-directory",
         type=Path,
@@ -643,9 +670,8 @@ def main() -> int:
     try:
         payloads = build_contracts()
         stale = write_or_check(
-            payloads,
-            arguments.output_directory,
-            arguments.check)
+            payloads, arguments.output_directory, arguments.check
+        )
     except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
         print(f"JSON contract generation failed: {error}", file=sys.stderr)
         return 1
