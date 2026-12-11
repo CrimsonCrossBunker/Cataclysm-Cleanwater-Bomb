@@ -5,6 +5,9 @@
 #version 450
 
 layout(set = 2, binding = 0) uniform sampler2D u_atlas;
+layout(set = 3, binding = 0) uniform CompositeUBO {
+    vec4 effect_params; // x = distant tilt-shift blur enabled
+};
 
 layout(location = 0) in vec4 v_vertex_color;
 layout(location = 1) in vec2 v_uv;
@@ -46,7 +49,7 @@ void main()
     float lod_mask = mask_alpha < 0.125 ? 1.0 : 0.0;
     float amount = smoothstep( 0.30, 0.82, edge ) * lod_mask;
     vec4 result = sharp;
-    if( amount > 0.001 ) {
+    if( effect_params.x > 0.5 && amount > 0.001 ) {
         vec2 offset = 2.0 / vec2( size );
         vec4 soft = sharp * 0.4;
         soft += texture( u_atlas, v_uv + vec2( offset.x, 0.0 ) ) * 0.1;

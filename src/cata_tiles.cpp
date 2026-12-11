@@ -3649,6 +3649,8 @@ bool cata_tiles::resolve_sprite_layers_3d( const std::string &id, TILE_CATEGORY 
     }
     const tile_type &ttype = res->tile();
     out.multitile = was_multitile;
+    out.subtile_scale = ttype.subtile_scale;
+    out.vehicle_z_order = ttype.vehicle_z_order;
     out.fg_variant_count = static_cast<int>( ttype.fg.size() );
     out.bg_variant_count = static_cast<int>( ttype.bg.size() );
     out.offset = ttype.offset;
@@ -3704,6 +3706,7 @@ bool cata_tiles::resolve_sprite_layers_3d( const std::string &id, TILE_CATEGORY 
                 // multiple orientation variants: pick by rota % size, no rotation
                 out.fg_index = use_rota % static_cast<int>( fg->size() );
             }
+            out.fg_sprite = ( *fg )[out.fg_index];
             out.fg = make_texture_draw_data_3d( grade( ( *fg )[out.fg_index] ),
                                                 &out.fg_owner );
             out.fg_found = out.fg.has_value();
@@ -3714,12 +3717,30 @@ bool cata_tiles::resolve_sprite_layers_3d( const std::string &id, TILE_CATEGORY 
         if( !bg->empty() ) {
             // a bg without manual rotations is never rotated (draw_sprite_at)
             out.bg_index = bg->size() == 1 ? 0 : use_rota % static_cast<int>( bg->size() );
+            out.bg_sprite = ( *bg )[out.bg_index];
             out.bg = make_texture_draw_data_3d( grade( ( *bg )[out.bg_index] ),
                                                 &out.bg_owner );
             out.bg_found = out.bg.has_value();
         }
     }
     return out.fg_found || out.bg_found;
+}
+
+std::optional<texture_draw_data> cata_tiles::resolve_tinted_sprite_3d( const int sprite_index,
+        const RGBColor &tint, std::shared_ptr<SDL_Texture> &owner )
+{
+    if( sprite_index < 0 || !tileset_ptr ) {
+        return std::nullopt;
+    }
+    // Exactly the recolor draw_sprite_at applies for a painted vehicle part;
+    // the tileset memoizes it per (source sprite, RGBA). 3D does its own
+    // lighting, so the unmodified sprite is the source here.
+    const texture *tinted = tileset_ptr->get_tinted_tile( renderer,
+                            static_cast<size_t>( sprite_index ), tint, nullptr );
+    if( !tinted ) {
+        return std::nullopt;
+    }
+    return make_texture_draw_data_3d( tinted, &owner );
 }
 
 bool cata_tiles::find_overlay_looks_like_3d( bool male, const std::string &overlay,

@@ -96,6 +96,9 @@ class mapbuffer
         bool evict_unmodified_submap( const tripoint_abs_sm &p, const map &resident );
         // Persist and release a generated OMT column that no resident map references.
         bool save_and_evict_omt_column( const tripoint_abs_omt &p, const map &resident );
+        // Directory holding the given OMT's map data. Renderers use it to keep
+        // their own files next to the data they describe.
+        cata_path find_dirname( const tripoint_abs_omt &om_addr );
         // Cheaper version of the above for when you only care about whether the
         // submap exists or not.
         bool submap_exists( const tripoint_abs_sm &p );
@@ -139,7 +142,6 @@ class mapbuffer
         submap *unserialize_submaps( const tripoint_abs_sm &p, bool restore_uniform = true );
         bool submap_file_exists( const tripoint_abs_sm &p );
         const map_storage_context &storage();
-        cata_path find_dirname( const tripoint_abs_omt &om_addr );
         bool add_uniform_submap( const tripoint_abs_sm &p, const ter_str_id &terrain );
 
         /** Guards all accesses to submaps that may overlap with background

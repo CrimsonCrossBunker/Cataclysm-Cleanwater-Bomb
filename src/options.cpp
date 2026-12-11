@@ -1124,6 +1124,11 @@ bool options_manager::cOpt::is_hidden() const
     return false;
 }
 
+bool options_manager::cOpt::is_visible() const
+{
+    return !is_hidden() && ( !hide_when_prerequisite_unmet || checkPrerequisite() );
+}
+
 std::string options_manager::cOpt::getName() const
 {
     return sName;
@@ -3135,16 +3140,6 @@ void options_manager::add_options_graphics()
              true, COPT_CURSES_HIDE
            );
 
-        add( "RENDER3D_EXPERIMENTAL", page_id, to_translation( "Experimental 3D renderer" ),
-             to_translation( "If true, renders the map with an experimental 3D backend instead of the 2D tileset.  Requires the GPU renderer and a restart; falls back to 2D tiles when unavailable." ),
-             false, COPT_CURSES_HIDE
-           );
-
-        add( "RENDER3D_FAR_TERRAIN", page_id, to_translation( "3D distant terrain" ),
-             to_translation( "Display already-generated terrain up to 256 tiles and map memory up to 128 tiles in the experimental 3D renderer.  Additional loading and rendering cost applies." ),
-             false, COPT_CURSES_HIDE
-           );
-
         add( "SWAP_ZOOM", page_id, to_translation( "Zoom Threshold" ),
              to_translation( "Choose when you should swap tileset (lower is more zoomed out)." ),
              1, 4, 2, COPT_CURSES_HIDE
@@ -3158,8 +3153,6 @@ void options_manager::add_options_graphics()
         get_option( "VEHICLE_EDIT_TILES" ).setPrerequisite( "USE_TILES" );
         get_option( "VEHICLE_PART_COLOR" ).setPrerequisite( "USE_TILES" );
         get_option( "USE_CHARACTER_PREVIEW" ).setPrerequisite( "USE_TILES" );
-        get_option( "RENDER3D_EXPERIMENTAL" ).setPrerequisite( "USE_TILES" );
-        get_option( "RENDER3D_FAR_TERRAIN" ).setPrerequisite( "RENDER3D_EXPERIMENTAL" );
 
         add( "USE_OVERMAP_TILES", page_id, to_translation( "Use tiles to display overmap" ),
              to_translation( "If true, replaces some TTF-rendered text with tiles for overmap display." ),
@@ -3183,6 +3176,71 @@ void options_manager::add_options_graphics()
            ); // populate the options dynamically
 
         get_option( "OVERMAP_TILES" ).setPrerequisite( "USE_OVERMAP_TILES" );
+    } );
+
+    add_empty_line();
+
+    add_option_group( "graphics", Group( "render3d_opts", to_translation( "3D renderer options" ),
+                                         to_translation( "Display options for the experimental 3D renderer.  Advanced visual effect toggles are shown only in 3D debug mode." ) ),
+    [&]( const std::string & page_id ) {
+        add( "RENDER3D_EXPERIMENTAL", page_id, to_translation( "Experimental 3D renderer" ),
+             to_translation( "If true, renders the map with an experimental 3D backend instead of the 2D tileset.  Requires the GPU renderer and a restart; falls back to 2D tiles when unavailable." ),
+             false, COPT_CURSES_HIDE
+           );
+
+        add( "RENDER3D_FAR_TERRAIN", page_id, to_translation( "3D distant terrain" ),
+             to_translation( "Display already-generated terrain up to 256 tiles and map memory up to 128 tiles in the experimental 3D renderer.  Additional loading and rendering cost applies." ),
+             false, COPT_CURSES_HIDE
+           );
+
+        add( "RENDER3D_TERRAIN_HEIGHT", page_id, to_translation( "3D terrain heightfield" ),
+             to_translation( "Deform outdoor ground and its attachments using the North America elevation data in the experimental 3D renderer.  Display only; gameplay and 2D rendering are unchanged." ),
+             false, COPT_CURSES_HIDE
+           );
+
+        add( "RENDER3D_DEBUG", page_id, to_translation( "3D visual effect debug controls" ),
+             to_translation( "Show advanced 3D visual effect toggles and allow them to change the normal presentation.  If false, every advanced effect stays enabled and its saved value is ignored." ),
+             false, COPT_CURSES_HIDE
+           );
+
+        get_option( "RENDER3D_EXPERIMENTAL" ).setPrerequisite( "USE_TILES" );
+        get_option( "RENDER3D_FAR_TERRAIN" ).setPrerequisite( "RENDER3D_EXPERIMENTAL" );
+        get_option( "RENDER3D_TERRAIN_HEIGHT" ).setPrerequisite( "RENDER3D_EXPERIMENTAL" );
+        get_option( "RENDER3D_DEBUG" ).setPrerequisite( "RENDER3D_EXPERIMENTAL" );
+
+        const auto add_effect = [&]( const std::string & id, const translation & name,
+        const translation & tooltip ) {
+            add( id, page_id, name, tooltip, true, COPT_CURSES_HIDE );
+            get_option( id ).setPrerequisite( "RENDER3D_DEBUG" );
+            get_option( id ).setHiddenWhenPrerequisiteUnmet();
+        };
+
+        add_effect( "RENDER3D_SKY", to_translation( "3D procedural sky" ),
+                    to_translation( "Render the procedural sky background.  If false, use the simple daylight clear color." ) );
+        add_effect( "RENDER3D_CLOUDS", to_translation( "3D clouds and cloud shadows" ),
+                    to_translation( "Render clouds and apply their shadows and sunlight attenuation to terrain and water, independently of the sky background." ) );
+        add_effect( "RENDER3D_FOG", to_translation( "3D atmospheric fog" ),
+                    to_translation( "Apply distance fog to terrain and include fog in the sky and water shaders." ) );
+        add_effect( "RENDER3D_LOCAL_LIGHTING", to_translation( "3D local lighting" ),
+                    to_translation( "Use the continuous local light map and colored light sources for 3D terrain lighting." ) );
+        add_effect( "RENDER3D_SHADOWS", to_translation( "3D sun shadows" ),
+                    to_translation( "Render sun shadows with percentage-closer soft shadows.  Also required for indirect sunlight." ) );
+        add_effect( "RENDER3D_GTAO", to_translation( "3D ambient occlusion (GTAO)" ),
+                    to_translation( "Render ground-truth ambient occlusion using the depth prepass and a blurred occlusion texture." ) );
+        add_effect( "RENDER3D_BOUNCE", to_translation( "3D indirect sunlight" ),
+                    to_translation( "Diffuse sunlight indoors and around transmitting openings.  Requires daylight and working 3D sun shadows." ) );
+        add_effect( "RENDER3D_WATER", to_translation( "3D advanced water" ),
+                    to_translation( "Render animated waves, reflections and refraction.  If false, water remains visible as ordinary static terrain." ) );
+        add_effect( "RENDER3D_PRECIPITATION", to_translation( "3D precipitation" ),
+                    to_translation( "Render rain and snow particles in the 3D view.  The general Animations and Rain animation options must also be enabled." ) );
+        add_effect( "RENDER3D_BLOOM", to_translation( "3D Bloom" ),
+                    to_translation( "Extract and blur bright emissive surfaces for a Bloom halo.  Emissive materials themselves remain visible when this is disabled." ) );
+        add_effect( "RENDER3D_COLOR_GRADING", to_translation( "3D color grading" ),
+                    to_translation( "Apply exposure, saturation, contrast and shadow/highlight color grading.  Required HDR tone mapping and output conversion remain active." ) );
+        add_effect( "RENDER3D_VIGNETTE", to_translation( "3D vignette" ),
+                    to_translation( "Darken the edges of the final 3D image independently of other color grading." ) );
+        add_effect( "RENDER3D_TILT_SHIFT", to_translation( "3D distant tilt-shift blur" ),
+                    to_translation( "Softly blur distant structural terrain near the top and bottom of the view.  Creature outlines are unaffected." ) );
     } );
 
     add_empty_line();
@@ -4351,7 +4409,7 @@ std::string options_manager::show( bool ingame, const bool world_options_only, b
         // The basic creation screen has its own selector; an existing world cannot change modes.
         return !( name == "WORLD_MAP_GENERATION" &&
                   ( ingame || ( world_options_only && !with_tabs ) ) ) &&
-               !get_options().get_option( name ).is_hidden();
+               get_options().get_option( name ).is_visible();
     };
 
     size_t sel_worldgen_tab = 1;
