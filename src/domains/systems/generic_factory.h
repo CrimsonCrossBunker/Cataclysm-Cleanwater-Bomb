@@ -479,6 +479,25 @@ class generic_factory
             DynamicDataLoader::get_instance().load_deferred( deferred, false );
         }
 
+        /**
+         * Reorder concrete entries after index 0 (preserving relative order) before finalize().
+         */
+        template<typename Pred>
+        void stable_partition_after_null( Pred pred ) {
+            resolve_deferred();
+            if( list.size() <= 2 ) {
+                return;
+            }
+            std::stable_partition( list.begin() + 1, list.end(), pred );
+            map.clear();
+            inc_version();
+            for( std::size_t index = 0; index < list.size(); ++index ) {
+                const int_id<T> cid( index );
+                list[index].id.set_cid_version( cid.to_i(), version );
+                map[list[index].id] = cid;
+            }
+        }
+
         /** Finalize all entries (derived classes should chain to this method) */
         virtual void finalize() {
             DynamicDataLoader::get_instance().load_deferred( deferred );

@@ -285,8 +285,8 @@ void map::actualize( const tripoint_rel_sm &grid, const map_simulation_regions *
     const bool do_funnels = grid.z() >= 0;
 
     // check spoiled stuff, and fill up funnels while we're at it
-    ccb::domains::maps::process_items_in_vehicles( *this,  *tmpsub );
-    ccb::domains::maps::process_items_in_submap( *this,  *tmpsub, grid );
+    ccb::domains::maps::process_items_in_vehicles( *this, *tmpsub, true );
+    ccb::domains::maps::process_items_in_submap( *this, *tmpsub, grid, true );
     if( world() != nullptr ) {
         explosion_handler::process_explosions( *world() );
     }

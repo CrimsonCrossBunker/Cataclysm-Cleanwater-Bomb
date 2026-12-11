@@ -40,7 +40,9 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_reload.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "sim/world/world_runtime.h"
 
@@ -112,11 +114,19 @@ static void scan_tool_charges( const T &self, const ccb::sim::WorldRuntime *&wr,
         if( ( id == e->typeId() || ( in_tools && id == e->ammo_current() ) ||
               ( id == itype_UPS && e->has_flag( flag_IS_UPS ) ) ) &&
             filter( *e ) && !e->is_broken() ) {
-            if( wr == nullptr && e->runtime_state().world != nullptr ) {
-                wr = e->runtime_state().world;
+            const ccb::sim::WorldRuntime *item_wr = e->runtime_state().world;
+            if( item_wr == nullptr && ccb::domains::items::has_link_data( *e ) ) {
+                const vehicle *const linked_veh = ccb::domains::items::link( *e ).t_veh.get();
+                if( linked_veh != nullptr ) {
+                    item_wr = linked_veh->world();
+                }
             }
-            const ccb::sim::WorldRuntime *const item_wr =
-                e->runtime_state().world != nullptr ? e->runtime_state().world : wr;
+            if( wr == nullptr && item_wr != nullptr ) {
+                wr = item_wr;
+            }
+            if( item_wr == nullptr ) {
+                item_wr = wr;
+            }
             const map *const here = ( item_wr != nullptr && item_wr->active_map_context() != nullptr ) ?
                                     &item_wr->current_map() : nullptr;
             if( id == itype_UPS && e->has_flag( flag_IS_UPS ) ) {
@@ -359,11 +369,11 @@ int temp_crafting_inventory::charges_of( const itype_id &what, int limit,
     if( !in_tools ) {
         if( const std::vector<item *> *matches = cached_items( what, true ) ) {
             return charges_of_internal( crafting_index_view{ *matches }, *this,
-                                        nullptr, what,
+                                        world_, what,
                                         limit, filter, visitor, false );
         }
     }
-    return read_only_visitable::charges_of( what, limit, filter, visitor, in_tools );
+    return read_only_visitable::charges_of_in_world( world_, what, limit, filter, visitor, in_tools );
 }
 
 /** @relates visitable */

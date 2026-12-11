@@ -671,14 +671,23 @@ repair_item_actor::attempt_hint repair_item_actor::repair( Character &pl, item &
         return AS_RETRY;
     }
 
-    if( roll_success && ( action == RT_REPAIR || action == RT_REFIT ||
-                          action == RT_DOWNSIZING || action == RT_UPSIZING ) ) {
-        if( !handle_components( pl, *fix, false, false, true, material ) || !lifetime || !fix ) {
-            return AS_CANT;
-        }
+    const bool consumes_components = roll_success && ( action == RT_REPAIR || action == RT_REFIT ||
+                                     action == RT_DOWNSIZING || action == RT_UPSIZING );
+    if( consumes_components &&
+        ( !handle_components( pl, *fix, false, true, true, material ) || !lifetime || !fix ) ) {
+        return AS_CANT;
     }
 
-    return apply_repair_outcome( pl, fix, action, roll_success );
+    // Consuming components can spill and relocate the workpiece, so apply the repair first.
+    const attempt_hint outcome = apply_repair_outcome( pl, fix, action, roll_success );
+    if( consumes_components && outcome == AS_SUCCESS ) {
+        if( !lifetime || !fix ) {
+            return AS_CANT;
+        }
+        return ( handle_components( pl, *fix, false, false, true, material ) && lifetime )
+               ? AS_SUCCESS : AS_CANT;
+    }
+    return outcome;
 }
 
 std::string repair_item_actor::action_description( repair_item_actor::repair_type rt )

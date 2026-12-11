@@ -50,9 +50,11 @@ std::pair<item *, tripoint_bub_ms> _add_item_or_charges( map &map_self, const tr
 int transfer_item_or_charges_impl( map &map_self, const tripoint_bub_ms &pos, item_location source, item prepared, Character *dropper, int source_range, bool overflow, item_location *placed, bool direct_map_source );
 void process_items( map &map_self, const map_simulation_regions *regions = nullptr );
 std::vector<item_reference> item_network_connections( map &map_self, vehicle *power_grid );
-void process_items_in_submap( map &map_self, submap &current_submap, const tripoint_rel_sm &gridp );
-void process_items_in_vehicles( map &map_self, submap &current_submap );
-void process_items_in_vehicle( map &map_self, vehicle &cur_veh, submap &current_submap );
+void process_items_in_submap( map &map_self, submap &current_submap, const tripoint_rel_sm &gridp,
+                              bool process_all = false );
+void process_items_in_vehicles( map &map_self, submap &current_submap, bool process_all = false );
+void process_items_in_vehicle( map &map_self, vehicle &cur_veh, submap &current_submap,
+                               bool process_all = false );
 std::list < item_location > get_active_items_in_radius( map &map_self, const tripoint_bub_ms &center, int radius );
 std::list < item_location > get_active_items_in_radius( map &map_self, const tripoint_bub_ms &center, int radius, special_item_type type );
 bool has_haulable_items( map &map_self, const tripoint_bub_ms &pos );

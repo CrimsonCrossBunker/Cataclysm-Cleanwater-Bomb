@@ -175,6 +175,8 @@ struct platform_mapgen_callback_transaction::impl {
         std::string serialized;
         bool reverted = false;
         bool player_adjusted_map = false;
+        bool was_uniform = false;
+        ter_id uniform_terrain;
     };
 
     mapgendata *data = nullptr;
@@ -233,6 +235,10 @@ platform_mapgen_callback_transaction::platform_mapgen_callback_transaction(
                 snapshot.serialized = serialize_callback_submap( *target );
                 snapshot.reverted = target->reverted;
                 snapshot.player_adjusted_map = target->player_adjusted_map;
+                snapshot.was_uniform = target->is_uniform();
+                if( snapshot.was_uniform ) {
+                    snapshot.uniform_terrain = target->get_ter( point_sm_ms::zero );
+                }
             }
         }
 
@@ -304,6 +310,9 @@ bool platform_mapgen_callback_transaction::rollback(
                 submap fresh;
                 for( JsonMember member : object ) {
                     fresh.load( member, member.name(), savegame_version );
+                }
+                if( snapshot.was_uniform ) {
+                    fresh.make_uniform( snapshot.uniform_terrain );
                 }
                 *snapshot.target = std::move( fresh );
                 snapshot.target->reverted = snapshot.reverted;
@@ -494,6 +503,51 @@ bool platform_transaction_safe(
 namespace
 {
 
+ret_val<void> execute_transactional_mapgen_apply(
+    ccb::sim::WorldRuntime *const rt,
+    const update_mapgen_id &update_mapgen_id, const tripoint_abs_omt &omt_pos,
+    const mapgen_arguments &args, const bool cancel_on_collision,
+    const bool mirror_horizontal, const bool mirror_vertical, const int rotation,
+    std::optional<tx_terrain_snapshot> &terrain,
+    const std::optional<oter_id> &terrain_publication )
+{
+    ret_val<void> outcome = ret_val<void>::make_success();
+    try {
+        const auto update_function = update_mapgens.find( update_mapgen_id );
+        if( update_function == update_mapgens.end() ||
+            update_function->second.funcs().size() != 1 ) {
+            outcome = ret_val<void>::make_failure(
+                          "Platform mapgen transaction operator changed after preflight" );
+        } else {
+            outcome = update_function->second.funcs().front()->update_map_platform_transaction(
+                          rt, omt_pos, args, tripoint_rel_ms::zero, nullptr, cancel_on_collision,
+                          mirror_horizontal, mirror_vertical, rotation );
+        }
+    } catch( const std::exception &exception ) {
+        outcome = ret_val<void>::make_failure( string_format(
+                "Platform mapgen transaction threw while applying: %s", exception.what() ) );
+    } catch( ... ) {
+        outcome = ret_val<void>::make_failure(
+                      "Platform mapgen transaction threw while applying" );
+    }
+    if( outcome.success() && terrain && terrain_publication ) {
+        terrain->publication_attempted = true;
+        try {
+            terrain->om->ter_set( terrain->local, *terrain_publication );
+            if( terrain->om->ter( terrain->local ) != *terrain_publication ) {
+                outcome = ret_val<void>::make_failure(
+                              "Platform terrain publication did not update the exact tile" );
+            }
+        } catch( const std::exception &exception ) {
+            outcome = ret_val<void>::make_failure( string_format(
+                    "Platform terrain publication threw: %s", exception.what() ) );
+        } catch( ... ) {
+            outcome = ret_val<void>::make_failure( "Platform terrain publication threw" );
+        }
+    }
+    return outcome;
+}
+
 ret_val<void> run_mapgen_update_func_transactional_in(
     ccb::sim::WorldRuntime *const rt,
     const update_mapgen_id &update_mapgen_id, const tripoint_abs_omt &omt_pos,
@@ -572,40 +626,9 @@ ret_val<void> run_mapgen_update_func_transactional_in(
                            _( "could not prepare transactional map update: %s" ), exception.what() ) );
     }
 
-    ret_val<void> outcome = ret_val<void>::make_success();
-    try {
-        const auto update_function = update_mapgens.find( update_mapgen_id );
-        if( update_function == update_mapgens.end() ||
-            update_function->second.funcs().size() != 1 ) {
-            outcome = ret_val<void>::make_failure(
-                          "Platform mapgen transaction operator changed after preflight" );
-        } else {
-            outcome = update_function->second.funcs().front()->update_map_platform_transaction(
-                          rt, omt_pos, args, tripoint_rel_ms::zero, nullptr, cancel_on_collision,
-                          mirror_horizontal, mirror_vertical, rotation );
-        }
-    } catch( const std::exception &exception ) {
-        outcome = ret_val<void>::make_failure( string_format(
-                "Platform mapgen transaction threw while applying: %s", exception.what() ) );
-    } catch( ... ) {
-        outcome = ret_val<void>::make_failure(
-                      "Platform mapgen transaction threw while applying" );
-    }
-    if( outcome.success() && terrain && terrain_publication ) {
-        terrain->publication_attempted = true;
-        try {
-            terrain->om->ter_set( terrain->local, *terrain_publication );
-            if( terrain->om->ter( terrain->local ) != *terrain_publication ) {
-                outcome = ret_val<void>::make_failure(
-                              "Platform terrain publication did not update the exact tile" );
-            }
-        } catch( const std::exception &exception ) {
-            outcome = ret_val<void>::make_failure( string_format(
-                    "Platform terrain publication threw: %s", exception.what() ) );
-        } catch( ... ) {
-            outcome = ret_val<void>::make_failure( "Platform terrain publication threw" );
-        }
-    }
+    const ret_val<void> outcome = execute_transactional_mapgen_apply(
+                                      rt, update_mapgen_id, omt_pos, args, cancel_on_collision,
+                                      mirror_horizontal, mirror_vertical, rotation, terrain, terrain_publication );
     if( outcome.success() ) {
         set_report( platform_mapgen_transaction_state::committed, "committed", "" );
         return outcome;

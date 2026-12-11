@@ -187,3 +187,7 @@ content.upsert_effect_type(content.EffectType {
     description = "",
     maximum_duration_turns = 1,
 })
+
+content.add(content.EffectType {
+    id = "smoke",
+})

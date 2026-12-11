@@ -69,6 +69,13 @@ inline bool fits_native_int( const std::int64_t value )
            value <= std::numeric_limits<int>::max();
 }
 
+template<typename Definition, typename = void>
+struct has_registered_flag : std::false_type {};
+
+template<typename Definition>
+struct has_registered_flag<Definition, std::void_t<decltype( std::declval<const Definition &>().registered )>>
+    : std::true_type {};
+
 template<typename Definition>
 void require_building_handle( const std::shared_ptr<owner_token> &token,
                               const Definition &definition, const std::string_view kind )
@@ -77,7 +84,14 @@ void require_building_handle( const std::shared_ptr<owner_token> &token,
         throw std::runtime_error( std::string( kind ) +
                                   " handle is no longer building" );
     }
-    static_cast<void>( definition );
+    if constexpr( has_registered_flag<Definition>::value ) {
+        if( definition.registered ) {
+            throw std::runtime_error( std::string( kind ) +
+                                      " definition is already registered" );
+        }
+    } else {
+        static_cast<void>( definition );
+    }
 }
 
 template<typename Definition>

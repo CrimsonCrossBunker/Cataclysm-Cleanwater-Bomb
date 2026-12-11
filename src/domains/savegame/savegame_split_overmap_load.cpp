@@ -15,6 +15,7 @@
 #include "domains/systems/achievement.h"
 #include "domains/camp/basecamp.h"
 #include "domains/systems/cata_path.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "domains/worldgen/city.h"
 #include "domains/systems/colony.h"
 #include "domains/systems/coordinates.h"
@@ -124,6 +125,7 @@ void overmap::load_legacy_monstergroups( const JsonArray &jsin )
 // throws std::exception
 void overmap::unserialize( const cata_path &file_name, std::istream &fin )
 {
+    const restore_on_out_of_scope<int> restore_version( savegame_loading_version );
     size_t json_offset = savegame_detail::chkversion( fin );
     JsonValue jsin = json_loader::from_path_at_offset( file_name, json_offset );
     jsin.bind_world( world() );
@@ -132,6 +134,7 @@ void overmap::unserialize( const cata_path &file_name, std::istream &fin )
 
 void overmap::unserialize( std::istream &fin )
 {
+    const restore_on_out_of_scope<int> restore_version( savegame_loading_version );
     savegame_detail::chkversion( fin );
     std::string s = std::string( std::istreambuf_iterator<char>( fin ),
                                  std::istreambuf_iterator<char>() );

@@ -18,9 +18,9 @@ ccb.runtime.handler("dda_mutagen_addiction_tick", function(payload)
     local intensity = payload.intensity
     local avatar = value(services.creatures.snapshot(character)).kind == "avatar"
     local morale_mutagen = services.types.id("morale", "morale_craving_mutagen")
-    local acted = false
+    local has_mut_junkie = value(services.mutations.has_id_text(character, "MUT_JUNKIE")) == true
 
-    if value(services.mutations.has_id_text(character, "MUT_JUNKIE")) then
+    if has_mut_junkie then
         if services.random.native_int(0, 600) <= addiction_rational(600, 50, intensity) then
             if avatar then
                 if services.random.native_int(0, 6) < intensity then
@@ -33,7 +33,6 @@ ccb.runtime.handler("dda_mutagen_addiction_tick", function(payload)
                 end
             end
             value(services.morale.add(character, morale_mutagen, -20, -200))
-            acted = true
         end
 
         local focus = value(services.characters.snapshot(character)).needs.focus
@@ -45,7 +44,6 @@ ccb.runtime.handler("dda_mutagen_addiction_tick", function(payload)
                     "warning"
                 )
             end
-            acted = true
         end
     else
         if services.random.native_int(0, 500) <= addiction_rational(500, 15, intensity) then
@@ -57,11 +55,10 @@ ccb.runtime.handler("dda_mutagen_addiction_tick", function(payload)
                 end
             end
             value(services.morale.add(character, morale_mutagen, -5, -50))
-            acted = true
         end
     end
 
-    return acted
+    return has_mut_junkie
 end, 1)
 
 do

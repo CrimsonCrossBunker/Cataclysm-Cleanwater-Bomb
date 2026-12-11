@@ -314,6 +314,9 @@ void body_part_type::reset()
 
 void body_part_type::finalize_all()
 {
+    body_part_factory.stable_partition_after_null( []( const body_part_type & part ) {
+        return part.token != body_part::num_bp;
+    } );
     body_part_factory.finalize();
     ccb::domains::registries::refresh_body_part_similarity_cache();
 }

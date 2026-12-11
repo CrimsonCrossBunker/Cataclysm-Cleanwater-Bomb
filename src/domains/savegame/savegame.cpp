@@ -15,6 +15,7 @@
 #include "domains/camp/basecamp.h"
 #include "domains/systems/cata_io.h"
 #include "domains/systems/cata_path.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "domains/worldgen/city.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature_tracker.h"
@@ -309,7 +310,10 @@ void unserialize_impl( ccb::sim::WorldRuntime &wr, const JsonObject &data )
     }
     calendar::set_start_of_game( wr, game_start_tp );
 
-    load_map( wr, project_combine( com, lev ), /*pump_events=*/true );
+    {
+        const restore_on_out_of_scope<int> restore_version( savegame_loading_version );
+        load_map( wr, project_combine( com, lev ), /*pump_events=*/true );
+    }
 
     sw.safe_mode = static_cast<safe_mode_type>( tmprun );
 

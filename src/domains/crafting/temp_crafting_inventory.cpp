@@ -242,6 +242,9 @@ void temp_crafting_inventory::add_all_ref( const read_only_visitable &v )
 
 void temp_crafting_inventory::add_all_ref( const Character &guy )
 {
+    if( world_ == nullptr ) {
+        world_ = guy.world();
+    }
     // we are getting item_location here which requires non-const
     Character &non_const_guy = const_cast<Character &>( guy );
     if( guy.is_armed() ) {

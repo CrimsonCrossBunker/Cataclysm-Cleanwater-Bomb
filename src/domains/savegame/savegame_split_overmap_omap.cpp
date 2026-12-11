@@ -11,6 +11,7 @@
 #include "domains/systems/achievement.h"
 #include "domains/camp/basecamp.h"
 #include "domains/systems/cata_path.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "domains/worldgen/city.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature_tracker.h"
@@ -49,6 +50,60 @@ static const oter_str_id oter_ocean_shore( "ocean_shore" );
 static const oter_str_id oter_ocean_surface( "ocean_surface" );
 static const oter_str_id oter_ocean_water_cube( "ocean_water_cube" );
 static const oter_str_id oter_omt_obsolete( "omt_obsolete" );
+
+namespace
+{
+
+bool has_omap_neighbor_outside( const std::unordered_set<tripoint_om_omt> &point_set,
+                                const tripoint_om_omt &p )
+{
+    for( int ni = -1; ni <= 1; ni++ ) {
+        for( int nj = -1; nj <= 1; nj++ ) {
+            const tripoint_om_omt n = p + point( ni, nj );
+            if( overmap::inbounds( n, 1 ) && point_set.find( n ) == point_set.end() ) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+template<typename SetRawSurface>
+void apply_omap_water_biome( overmap &om, const std::vector<tripoint_om_omt> &points,
+                             const int depth, const oter_str_id &shore_ter,
+                             const oter_str_id &surface_ter, const oter_str_id &cube_ter,
+                             const oter_str_id &bed_ter, SetRawSurface &&set_raw_surface )
+{
+    std::unordered_set<tripoint_om_omt> point_set( points.begin(), points.end() );
+    for( const tripoint_om_omt &p : points ) {
+        if( !overmap::inbounds( p ) ) {
+            continue;
+        }
+        const bool shore = has_omap_neighbor_outside( point_set, p );
+        om.ter_set( p, shore ? shore_ter : surface_ter );
+        if( !shore ) {
+            for( int z = -1; z > depth; z-- ) {
+                om.ter_set( tripoint_om_omt( p.xy(), z ), cube_ter );
+            }
+            om.ter_set( tripoint_om_omt( p.xy(), depth ), bed_ter );
+            set_raw_surface( p );
+        }
+    }
+}
+
+void apply_omap_forest_biome( overmap &om, const std::vector<tripoint_om_omt> &forest_points )
+{
+    std::unordered_set<tripoint_om_omt> forest_set( forest_points.begin(), forest_points.end() );
+    for( const tripoint_om_omt &p : forest_points ) {
+        if( !overmap::inbounds( p ) ) {
+            continue;
+        }
+        const bool forest_border = has_omap_neighbor_outside( forest_set, p );
+        om.ter_set( p, forest_border ? oter_forest : oter_forest_thick );
+    }
+}
+
+} // namespace
 
 // throws std::exception
 // This loads old-style overmaps and is only kept around in order to support
@@ -120,88 +175,19 @@ void overmap::unserialize_omap( const JsonValue &jsin, const cata_path &json_pat
         migrate_oter_ids( oter_id_migrations );
     }
 
-    std::unordered_set<tripoint_om_omt> lake_set;
-    for( auto &p : lake_points ) {
-        lake_set.emplace( p );
-    }
-
-    for( auto &p : lake_points ) {
-        if( !inbounds( p ) ) {
-            continue;
-        }
-
-        bool shore = false;
-        for( int ni = -1; ni <= 1 && !shore; ni++ ) {
-            for( int nj = -1; nj <= 1 && !shore; nj++ ) {
-                const tripoint_om_omt n = p + point( ni, nj );
-                if( inbounds( n, 1 ) && lake_set.find( n ) == lake_set.end() ) {
-                    shore = true;
-                }
-            }
-        }
-
-        ter_set( p, shore ? oter_lake_shore : oter_lake_surface );
-
-        // If this is not a shore, we'll make our subsurface lake cubes and beds.
-        if( !shore ) {
-            for( int z = -1; z > lake_depth; z-- ) {
-                ter_set( tripoint_om_omt( p.xy(), z ), oter_lake_water_cube );
-            }
-            ter_set( tripoint_om_omt( p.xy(), lake_depth ), oter_lake_bed );
-            layer[p.z() + OVERMAP_DEPTH].terrain[p.x()][p.y()] = oter_lake_surface;
-        }
-    }
-    std::unordered_set<tripoint_om_omt> ocean_set;
-    for( auto &p : ocean_points ) {
-        ocean_set.emplace( p );
-    }
-    for( auto &p : ocean_points ) {
-        if( !inbounds( p ) ) {
-            continue;
-        }
-
-        bool shore = false;
-        for( int ni = -1; ni <= 1 && !shore; ni++ ) {
-            for( int nj = -1; nj <= 1 && !shore; nj++ ) {
-                const tripoint_om_omt n = p + point( ni, nj );
-                if( inbounds( n, 1 ) && ocean_set.find( n ) == ocean_set.end() ) {
-                    shore = true;
-                }
-            }
-        }
-
-        ter_set( p, shore ? oter_ocean_shore : oter_ocean_surface );
-
-        // If this is not a shore, we'll make our subsurface ocean cubes and beds.
-        if( !shore ) {
-            for( int z = -1; z > ocean_depth; z-- ) {
-                ter_set( tripoint_om_omt( p.xy(), z ), oter_ocean_water_cube );
-            }
-            ter_set( tripoint_om_omt( p.xy(), ocean_depth ), oter_ocean_bed );
-            layer[p.z() + OVERMAP_DEPTH].terrain[p.x()][p.y()] = oter_ocean_surface;
-        }
-    }
-    std::unordered_set<tripoint_om_omt> forest_set;
-    for( auto &p : forest_points ) {
-        forest_set.emplace( p );
-    }
-
-    for( auto &p : forest_points ) {
-        if( !inbounds( p ) ) {
-            continue;
-        }
-        bool forest_border = false;
-        for( int ni = -1; ni <= 1 && !forest_border; ni++ ) {
-            for( int nj = -1; nj <= 1 && !forest_border; nj++ ) {
-                const tripoint_om_omt n = p + point( ni, nj );
-                if( inbounds( n, 1 ) && forest_set.find( n ) == forest_set.end() ) {
-                    forest_border = true;
-                }
-            }
-        }
-
-        ter_set( p, forest_border ? oter_forest : oter_forest_thick );
-    }
+    apply_omap_water_biome(
+        *this, lake_points, lake_depth,
+        oter_lake_shore, oter_lake_surface, oter_lake_water_cube, oter_lake_bed,
+    [this]( const tripoint_om_omt & p ) {
+        layer[p.z() + OVERMAP_DEPTH].terrain[p.x()][p.y()] = oter_lake_surface;
+    } );
+    apply_omap_water_biome(
+        *this, ocean_points, ocean_depth,
+        oter_ocean_shore, oter_ocean_surface, oter_ocean_water_cube, oter_ocean_bed,
+    [this]( const tripoint_om_omt & p ) {
+        layer[p.z() + OVERMAP_DEPTH].terrain[p.x()][p.y()] = oter_ocean_surface;
+    } );
+    apply_omap_forest_biome( *this, forest_points );
 }
 
 template<typename MdArray>
@@ -229,6 +215,7 @@ static void unserialize_array_from_compacted_sequence( JsonArray &ja, MdArray &a
 // throws std::exception
 void overmap::unserialize_view( const cata_path &file_name, std::istream &fin )
 {
+    const restore_on_out_of_scope<int> restore_version( savegame_loading_version );
     size_t json_offset = savegame_detail::chkversion( fin );
     JsonValue jsin = json_loader::from_path_at_offset( file_name, json_offset );
     unserialize_view( jsin.get_object() );

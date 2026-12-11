@@ -493,12 +493,14 @@ void ccb::domains::maps::process_items( map &map_self,  const map_simulation_reg
 }
 
 
-void ccb::domains::maps::process_items_in_submap( map &map_self,  submap &current_submap, const tripoint_rel_sm &gridp )
+void ccb::domains::maps::process_items_in_submap( map &map_self, submap &current_submap,
+        const tripoint_rel_sm &gridp, bool process_all )
 {
     // Get a COPY of the active item list for this submap.
     // If more are added as a side effect of processing, they are ignored this turn.
     // If they are destroyed before processing, they don't get processed.
-    std::vector<item_reference> active_items = current_submap.active_items.get_for_processing();
+    std::vector<item_reference> active_items =
+        process_all ? current_submap.active_items.get() : current_submap.active_items.get_for_processing();
     const point_bub_ms grid_offset( gridp.x() * SEEX, gridp.y() * SEEY );
     for( item_reference &active_item_ref : active_items ) {
         if( !active_item_ref.item_ref ) {
@@ -571,7 +573,8 @@ std::vector<item_reference> ccb::domains::maps::item_network_connections( map &m
 }
 
 
-void ccb::domains::maps::process_items_in_vehicles( map &map_self,  submap &current_submap )
+void ccb::domains::maps::process_items_in_vehicles( map &map_self, submap &current_submap,
+        bool process_all )
 {
     // a copy, important if the vehicle list changes because a
     // vehicle got destroyed by a bomb (an active item!), this list
@@ -589,12 +592,13 @@ void ccb::domains::maps::process_items_in_vehicles( map &map_self,  submap &curr
             continue;
         }
 
-        ccb::domains::maps::process_items_in_vehicle( map_self,  *cur_veh, current_submap );
+        ccb::domains::maps::process_items_in_vehicle( map_self, *cur_veh, current_submap, process_all );
     }
 }
 
 
-void ccb::domains::maps::process_items_in_vehicle( map &map_self,  vehicle &cur_veh, submap &current_submap )
+void ccb::domains::maps::process_items_in_vehicle( map &map_self, vehicle &cur_veh,
+        submap &current_submap, bool process_all )
 {
     const bool engine_heater_is_on = cur_veh.has_part( "E_HEATER", true ) && cur_veh.engine_on;
     for( const vpart_reference &vp : cur_veh.get_any_parts( VPFLAG_FLUIDTANK ) ) {
@@ -606,7 +610,9 @@ void ccb::domains::maps::process_items_in_vehicle( map &map_self,  vehicle &cur_
         process_vehicle_items( cur_veh, vp.part_index(), map_self );
     }
 
-    for( item_reference &active_item_ref : cur_veh.active_items.get_for_processing() ) {
+    std::vector<item_reference> active_items =
+        process_all ? cur_veh.active_items.get() : cur_veh.active_items.get_for_processing();
+    for( item_reference &active_item_ref : active_items ) {
         if( empty( cargo_parts ) ) {
             return;
         } else if( !active_item_ref.item_ref ) {

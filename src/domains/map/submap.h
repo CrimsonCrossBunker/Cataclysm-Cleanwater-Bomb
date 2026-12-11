@@ -223,6 +223,16 @@ class submap
             }
         }
 
+        void make_uniform( const ter_id &terr ) {
+            geometry_version_.changed();
+            m.reset();
+            terrain_growth.clear();
+            surface_grades.clear();
+            finite_liquids.clear();
+            cosmetics.clear();
+            uniform_ter = terr;
+        }
+
         int get_radiation( const point_sm_ms &p ) const {
             if( is_uniform() ) {
                 return 0;
