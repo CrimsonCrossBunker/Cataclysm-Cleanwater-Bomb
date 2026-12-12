@@ -1862,6 +1862,18 @@ bool item_contents::stacks_with( const item_contents &rhs, int depth, int maxdep
     } );
 }
 
+bool item_contents::same_snapshot( const item_contents &rhs, int depth, int maxdepth ) const
+{
+    if( contents.size() != rhs.contents.size() ) {
+        return false;
+    }
+    return ( empty() && rhs.empty() ) ||
+           std::equal( contents.begin(), contents.end(), rhs.contents.begin(), rhs.contents.end(),
+    [depth, maxdepth]( const item_pocket & a, const item_pocket & b ) {
+        return a.same_snapshot( b, depth, maxdepth );
+    } );
+}
+
 bool item_contents::same_contents( const item_contents &rhs ) const
 {
     if( contents.size() != rhs.contents.size() ) {

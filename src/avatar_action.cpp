@@ -119,6 +119,7 @@ static const efftype_id effect_winded( "winded" );
 
 static const furn_str_id furn_f_safe_c( "f_safe_c" );
 
+static const itype_id itype_disassembly( "disassembly" );
 static const itype_id itype_swim_fins( "swim_fins" );
 
 static const json_character_flag json_flag_CANNOT_ATTACK( "CANNOT_ATTACK" );
@@ -1927,6 +1928,13 @@ void avatar_action::use_item( avatar &you, item_location &loc, std::string const
 
     // Submit the original source before obtain/overflow can mutate the replica.
     // Native medication use already follows the consumption activity path.
+    if( loc->typeId() == itype_disassembly &&
+        ( selected_method.empty() || selected_method == "DISASSEMBLE" ) ) {
+        if( !you.cant_do_mounted() ) {
+            you.disassemble( loc, false );
+        }
+        return;
+    }
     if( cata_mp::is_client_mode() && loc->is_craft() ) {
         cata_mp::client_resume_craft( loc );
         return;

@@ -204,6 +204,7 @@ static const bionic_id bio_shockwave( "bio_shockwave" );
 static const bionic_id bio_teleport( "bio_teleport" );
 static const bionic_id bio_water_extractor( "bio_water_extractor" );
 
+static const itype_id itype_disassembly( "disassembly" );
 static const itype_id itype_foodperson_mask( "foodperson_mask" );
 static const itype_id itype_foodperson_mask_on( "foodperson_mask_on" );
 static const itype_id itype_guidebook( "guidebook" );
@@ -1027,7 +1028,7 @@ bool resume_craft( Character &who, map &here, const JsonObject &request )
     item_source identity;
     request.read( "source", identity, true );
     item_location workpiece = resolve_item_source( who, here, identity );
-    if( !workpiece || !workpiece->is_craft() ||
+    if( !workpiece || !workpiece->is_craft() || workpiece->typeId() == itype_disassembly ||
         square_dist( workpiece.pos_abs(), who.pos_abs() ) > 1 ||
         !craft_available_to( who, workpiece ) || !who.has_recipe( &workpiece->get_making() ) ||
         ( !workpiece->is_owned_by( who, true ) && !request.get_bool( "allow_theft", false ) ) ) {
@@ -3418,7 +3419,8 @@ void client_start_craft( const craft_command &command )
 void client_resume_craft( const item_location &source )
 {
     avatar &who = get_avatar();
-    if( !source || !source->is_craft() || !is_client_mode() || is_client_waiting_for_ack() ||
+    if( !source || !source->is_craft() || source->typeId() == itype_disassembly ||
+        !is_client_mode() || is_client_waiting_for_ack() ||
         who.get_moves() <= 0 || who.cant_do_mounted() ) {
         return;
     }

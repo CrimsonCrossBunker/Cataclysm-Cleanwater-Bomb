@@ -1069,6 +1069,61 @@ stacking_info item::stacks_with( const item &rhs, bool check_components, bool co
     return { bits };
 }
 
+bool item::same_snapshot( const item &rhs, int depth, int maxdepth ) const
+{
+    if( count() != rhs.count() || item_counter != rhs.item_counter ) {
+        return false;
+    }
+    if( static_cast<bool>( craft_data_ ) != static_cast<bool>( rhs.craft_data_ ) ) {
+        return false;
+    }
+    if( craft_data_ ) {
+        if( ( craft_data_->making == nullptr ) != ( rhs.craft_data_->making == nullptr ) ) {
+            return false;
+        }
+        if( craft_data_->making != nullptr ) {
+            if( ::serialize( *craft_data_ ) != ::serialize( *rhs.craft_data_ ) ) {
+                return false;
+            }
+        } else if( craft_data_->disassembly != rhs.craft_data_->disassembly ||
+                   craft_data_->batch_size != rhs.craft_data_->batch_size ) {
+            return false;
+        }
+    }
+    if( !components.empty() || !rhs.components.empty() ) {
+        if( components.size() != rhs.components.size() ) {
+            return false;
+        }
+        auto lhs_it = components.begin();
+        auto rhs_it = rhs.components.begin();
+        for( ; lhs_it != components.end() && rhs_it != rhs.components.end(); ++lhs_it, ++rhs_it ) {
+            if( lhs_it->first != rhs_it->first ||
+                lhs_it->second.size() != rhs_it->second.size() ) {
+                return false;
+            }
+            for( size_t i = 0; i < lhs_it->second.size(); ++i ) {
+                if( depth >= maxdepth ||
+                    !lhs_it->second[i].same_snapshot( rhs_it->second[i], depth + 1, maxdepth ) ) {
+                    return false;
+                }
+            }
+        }
+        if( lhs_it != components.end() || rhs_it != rhs.components.end() ) {
+            return false;
+        }
+    }
+    tname::segment_bitset bits = stacks_with( rhs, true, false, false, 0, 0, true ).bits;
+    // stacks_with clears CRAFT for in-progress crafts/disassemblies so they never stack
+    // in inventory (which also suppresses CONTENTS).  craft_data_ and components are
+    // checked above and contents are compared recursively with same_snapshot below.
+    bits.set( tname::segments::CRAFT );
+    bits |= tname::tname_contents;
+    if( !bits.all() ) {
+        return false;
+    }
+    return contents.same_snapshot( rhs.contents, depth, maxdepth );
+}
+
 bool item::merge_charges( const item &rhs )
 {
     // Display grouping may round damage and ignore crafting components, but
