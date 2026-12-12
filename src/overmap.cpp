@@ -2406,6 +2406,7 @@ void overmap::place_atlas_field_access()
         return point( i % OMAPX, i / OMAPX );
     };
     std::vector<bool> fields( OMAPX * OMAPY, false );
+    std::vector<int> field_costs( OMAPX * OMAPY, 3 );
     for( int y = 0; y < OMAPY; ++y ) {
         for( int x = 0; x < OMAPX; ++x ) {
             const tripoint_om_omt p( x, y, 0 );
@@ -2413,6 +2414,10 @@ void overmap::place_atlas_field_access()
                                            !is_atlas_road_reserved( p ) &&
                                            ter( p )->get_type_id().str().compare( 0, 8, "farmland" ) == 0 &&
                                            north_america::dry_road_site( origin + p.xy().raw() );
+            if( fields[index( p.xy().raw() )] &&
+                north_america::farm_boundary_at( origin + p.xy().raw() ) ) {
+                field_costs[index( p.xy().raw() )] = 1;
+            }
         }
     }
     if( std::find( fields.begin(), fields.end(), true ) == fields.end() ) {
@@ -2510,9 +2515,7 @@ void overmap::place_atlas_field_access()
                 !gentle_edge( p, next ) ) {
                 continue;
             }
-            const point absolute = ( origin + next ).raw();
-            // Prefer the margins of the existing three-by-four field parcels.
-            const int step_cost = absolute.x % 3 == 0 || absolute.y % 4 == 0 ? 1 : 3;
+            const int step_cost = field_costs[index( next )];
             const int next_index = index( next );
             if( cost + step_cost < costs[next_index] ) {
                 costs[next_index] = cost + step_cost;

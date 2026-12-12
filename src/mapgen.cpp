@@ -7282,6 +7282,7 @@ void map::draw_map( mapgendata &dat )
     north_america::place_wide_highway_surface( dat );
     dress_atlas_site( dat, function_key );
     north_america::place_native_vegetation( dat );
+    north_america::place_native_farm_cover( dat );
     north_america::shape_shoreline( dat );
     north_america::place_native_soil( dat );
     north_america::grade_generated_surface( dat );

@@ -29,6 +29,8 @@ struct ground_sample {
 std::array<ground_sample, 4> mapped_ground_samples_at( point_abs_ms position );
 // -1 means outside the agricultural atlas, zero is an observed non-crop cell.
 int cropland_coverage_at( point_abs_ms position );
+// Smooth visual density; the observed cell above remains the farm eligibility source.
+double cropland_fraction_at( point_abs_ms position );
 void place_native_soil( mapgendata &dat );
 
 // Use these for legacy exact terrain checks and transitions between the two

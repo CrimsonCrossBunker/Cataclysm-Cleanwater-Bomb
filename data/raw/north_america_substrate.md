@@ -97,7 +97,7 @@ straight, ordinary rural roads, with a target spacing of 18 overmap tiles
 (432 m) within an overmap. They avoid controlled-access highways, raised decks,
 urban streets, water and mapped road shoulders. Short approaches may cross up
 to three unclaimed field tiles. Internal routes stay in generated farmland,
-prefer the margins of the existing three-by-four parcels, and reject sampled
+prefer the margins of the regional parcels, and reject sampled
 edges above 10% grade. A shared routing tree serves destinations in 16-by-24
 tile (384-by-576 m) blocks, keeping access connected rather than filling every
 field with a road grid. Local paved mouths reach the actual mapped centreline
@@ -117,6 +117,69 @@ entries where natural obstructions prevent internal access. These sources
 support the layout principles, not the game's exact spacing or geometry.
 
 ## Sources and licences
+
+### Agricultural mosaics and shelterbelts
+
+`north_america_agriculture.json` is a private, manually maintained configuration,
+not a parcel survey. Crop density is interpolated between the four surrounding
+atlas cell centres. A deterministic parcel mask turns that density into fields;
+observed crop pockets remain eligible on otherwise poor ground. Unobserved
+wetland, shallow bedrock and permafrost do not become fields through smoothing.
+Existing special/building quotas and mapped road reservations are unchanged.
+
+The regional styles reuse the original straight and curved farmland mapgen.
+They include Canadian prairie broadacre and Red River ribbon lots, St Lawrence
+ribbon lots, Great Lakes mixed fields, Corn Belt rectangles, Mississippi alluvial
+blocks, New England small fields, Mid-Atlantic contour strips, Appalachian valley
+fields, southeastern mosaics, Florida blocks, California valley blocks, Palouse
+contours, High Plains/Columbia Basin pivot mosaics, Atlantic Canadian fields and
+Mexican Gulf/highland/northern-valley styles. The supplied Lancaster example is
+Mid-Atlantic, distinct from New England. Dimensions, regional bounding boxes,
+angles and pivot fractions are procedural approximations; an eligible pivot
+mosaic is not evidence that an individual real field is irrigated.
+
+Local field margins retain grass headlands, wider water buffers and a variable
+forest edge. Adjacent forest canopy thins over a short margin. Hilly contour
+styles use DEM height bands for grass filter strips. The same margin/contour
+pass applies to authored crop fields, including Isherwood, while preserving
+their buildings, fences, non-plant furniture, access surfaces and mission layout.
+Surviving crops keep their original seeds and seasonal/history metadata.
+
+New shelterbelts reuse `special_forest_thick`; linear authored belts also adapt
+to the regional tree/shrub palette. Field belts have one to three staggered rows,
+windward placement, spaced internal lines where appropriate, and machinery gaps.
+They do not occupy mapped road corridors. Prairie north/west boundaries follow
+[Manitoba's soil-management guidance](https://www.gov.mb.ca/agriculture/environment/soil-management/soil-management-guide/soil-erosion.html);
+Texas south/west placement follows [NRCS Texas 380](https://efotg.sc.egov.usda.gov/api/CPSFile/16613/380_TX_PS_Windbreak-Shelterbelt_Establishment_2008).
+The [national NRCS 380 standard](https://www.nrcs.usda.gov/sites/default/files/2022-10/Windbreak-Shelterbelt_Establishment_380_NHCP_CPS_2021.pdf)
+and [stripcropping standard](https://www.nrcs.usda.gov/sites/default/files/2022-10/Stripcropping_585_CPS_Oct_2017.pdf)
+support wind-oriented rows and contour conservation strips. Exact game spacing,
+width and gaps are model choices, not engineering measurements.
+
+Shelterbelt statistics weight the chance of a generated parcel receiving a belt;
+they are **not percentages of land converted to trees**. Canadian provincial
+rates use the [2011 census table](https://www150.statcan.gc.ca/n1/en/pub/16-201-x/2014000/t009-eng.htm),
+with Alberta and Manitoba updated to 2020 from their official 2021 census
+articles (linked in the configuration); the other provinces deliberately retain
+their older observation year. These include natural and planted windbreaks.
+US occurrence weights combine the 2022 all-farm agroforestry proportion with
+the 2021 survey's conditional share reporting windbreaks. These are different
+surveys and definitions, so the product is a modelling inference, not a measured
+state windbreak coverage estimate. State agroforestry rates absent from the
+consulted publication use the national baseline, and disclosure-suppressed
+conditional rates use the national conditional baseline rather than zero.
+Sources: [Kellerman et al., 2025](https://doi.org/10.1007/s10457-024-01096-2)
+and [Smith et al., 2026, Figure 2](https://doi.org/10.1007/s10457-026-01478-8).
+Canada/US values are not directly comparable land-cover measurements.
+No new Mexican occurrence rate is invented: existing belts receive the regional
+layout treatment, while extra planted belts await comparable coverage data.
+Mexican planting guidance and all observation years remain in the configuration.
+
+The [NASA High Plains imagery explanation](https://science.nasa.gov/missions/landsat/the-shifting-irrigation-patterns-of-the-us-high-plains-aquifer/)
+supports the circular-field variant, and [NPS New England landscape history](https://home.nps.gov/articles/000/stone-walls-of-minute-man.htm)
+supports the small-field/woodland-edge distinction. User-supplied satellite
+examples inform the regional morphology; the configuration does not claim
+cadastral accuracy. Existing generated maps are not rewritten.
 
 - **Canada1Water Depth to Bedrock v1**, NRCan/GSC and Aquanty, 2025,
   [record and 500 m WGS84 GeoTIFF](https://doi.org/10.5281/zenodo.17807526),

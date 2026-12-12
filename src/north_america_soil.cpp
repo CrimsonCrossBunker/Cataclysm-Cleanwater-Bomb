@@ -176,6 +176,12 @@ const ground_atlas &get_ground_atlas()
     return atlas;
 }
 
+const soil_atlas &get_cropland_atlas()
+{
+    static const soil_atlas atlas = load_grid( "north_america.cropland" );
+    return atlas;
+}
+
 } // namespace
 
 ter_str_id mapped_soil_at( point_abs_ms position )
@@ -216,10 +222,29 @@ std::array<ground_sample, 4> mapped_ground_samples_at( point_abs_ms position )
 
 int cropland_coverage_at( point_abs_ms position )
 {
-    static const soil_atlas atlas = load_grid( "north_america.cropland" );
+    const soil_atlas &atlas = get_cropland_atlas();
     static constexpr std::array<int, 7> coverage = { 0, 3, 12, 30, 50, 70, 90 };
     const int index = atlas.sample( location( position ) ) - 'A';
     return index >= 0 && index < static_cast<int>( coverage.size() ) ? coverage[index] : -1;
+}
+
+double cropland_fraction_at( point_abs_ms position )
+{
+    const soil_atlas &atlas = get_cropland_atlas();
+    static constexpr std::array<double, 7> coverage = { 0, 0.03, 0.12, 0.30, 0.50, 0.70, 0.90 };
+    if( cropland_coverage_at( position ) < 0 ) {
+        return -1;
+    }
+    double sum = 0;
+    double weight = 0;
+    for( const auto &sample : atlas.samples_at( location( position ) ) ) {
+        const int value = atlas.sample( sample.location ) - 'A';
+        if( value >= 0 && value < static_cast<int>( coverage.size() ) ) {
+            sum += sample.weight * coverage[value];
+            weight += sample.weight;
+        }
+    }
+    return weight > 0 ? sum / weight : -1;
 }
 
 int permafrost_coverage_at( point_abs_ms position )
