@@ -2423,7 +2423,7 @@ void overmap::place_atlas_field_access()
         return !grade_roads || north_america::road_edge_grade( origin + from, origin + to ) <= 0.10;
     };
     const auto open_approach = [&]( point p ) {
-        const tripoint_om_omt tile( p, 0 );
+        const tripoint_om_omt tile( p.x, p.y, 0 );
         return inbounds( tile, 1 ) && !overmap_special_placements.count( tile ) &&
                !is_atlas_road_reserved( tile ) &&
                ( fields[index( p )] || ter( tile )->get_type_id().str() == "field" ) &&
@@ -2434,7 +2434,7 @@ void overmap::place_atlas_field_access()
     for( int y = 1; y < OMAPY - 1; ++y ) {
         for( int x = 1; x < OMAPX - 1; ++x ) {
             const point road( x, y );
-            const tripoint_om_omt tile( road, 0 );
+            const tripoint_om_omt tile( x, y, 0 );
             const oter_id terrain = ter( tile );
             if( terrain->get_type_id() != oter_type_road ||
                 terrain->has_flag( oter_flags::has_sidewalk ) ||
@@ -2506,7 +2506,7 @@ void overmap::place_atlas_field_access()
         const point p = position( current );
         for( const point &step : four_cardinal_directions ) {
             const point next = p + step;
-            if( !inbounds( tripoint_om_omt( next, 0 ), 1 ) || !fields[index( next )] ||
+            if( !inbounds( tripoint_om_omt( next.x, next.y, 0 ), 1 ) || !fields[index( next )] ||
                 !gentle_edge( p, next ) ) {
                 continue;
             }
@@ -2559,7 +2559,8 @@ void overmap::place_atlas_field_access()
         if( links[i] == 0 ) {
             continue;
         }
-        const tripoint_om_omt p( position( i ), 0 );
+        const point local = position( i );
+        const tripoint_om_omt p( local.x, local.y, 0 );
         const oter_id original = ter( p );
         ter_set( p, original->get_type_id() == oter_type_road ?
                  oter_type_road->get_linear( original->get_line() | links[i] ) :
