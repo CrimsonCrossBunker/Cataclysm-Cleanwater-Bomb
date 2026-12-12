@@ -1267,7 +1267,7 @@ void overmap::generate( const std::vector<const overmap *> &neighbor_overmaps,
             for( int x = 0; x < OMAPX; ++x ) {
                 const tripoint_om_omt p( x, y, 0 );
                 const oter_id original = ter( p );
-                if( overmap_special_placements.count( p ) ) {
+                if( overmap_special_placements.count( p ) || is_atlas_road_reserved( p ) ) {
                     continue;
                 }
                 const oter_id habitat = north_america::wilderness_terrain( origin + p.xy().raw(), original );

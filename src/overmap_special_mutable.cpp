@@ -893,30 +893,30 @@ special_placement_result mutable_overmap_special_data::place(
                 unresolved.postpone( unresolved.pick_top_priority() );
             }
         }
-    }
-    if( unresolved.any_unresolved() ) {
-        // This is an error in the JSON; extract some useful info to help
-        // the user debug it
-        tripoint_om_omt p = unresolved.pick_top_priority();
+        if( unresolved.any_unresolved() ) {
+            // This is an error in the JSON; extract some useful info to help
+            // the user debug it
+            tripoint_om_omt p = unresolved.pick_top_priority();
 
-        const oter_id &current_terrain = om.ter( p );
-        std::string joins = enumerate_as_string( unresolved.all_unresolved_at( p ),
-        []( const joins_tracker::join * dir_join ) {
-            // NOLINTNEXTLINE(cata-translate-string-literal)
-            return string_format( "%s: %s", io::enum_to_string( dir_join->where.dir ),
-                                  dir_join->join->id );
-        } );
-
-        debugmsg( "Spawn of mutable special %s had unresolved joins.  Existing terrain "
-                  "at %s was %s; joins were %s\nComplete record of placement follows:\n%s",
-                  parent_id.str(), p.to_string(), current_terrain.id().str(), joins,
-                  string_join( descriptions, "\n" ) );
-
-        om.add_note(
-            p, string_format(
+            const oter_id &current_terrain = om.ter( p );
+            std::string joins = enumerate_as_string( unresolved.all_unresolved_at( p ),
+            []( const joins_tracker::join * dir_join ) {
                 // NOLINTNEXTLINE(cata-translate-string-literal)
-                "U:R;DEBUG: unresolved joins %s at %s placing %s",
-                joins, p.to_string(), parent_id.str() ) );
+                return string_format( "%s: %s", io::enum_to_string( dir_join->where.dir ),
+                                      dir_join->join->id );
+            } );
+
+            debugmsg( "Spawn of mutable special %s had unresolved joins.  Existing terrain "
+                      "at %s was %s; joins were %s\nComplete record of placement follows:\n%s",
+                      parent_id.str(), p.to_string(), current_terrain.id().str(), joins,
+                      string_join( descriptions, "\n" ) );
+
+            om.add_note(
+                p, string_format(
+                    // NOLINTNEXTLINE(cata-translate-string-literal)
+                    "U:R;DEBUG: unresolved joins %s at %s placing %s",
+                    joins, p.to_string(), parent_id.str() ) );
+        }
     }
 
     // Deal with connections

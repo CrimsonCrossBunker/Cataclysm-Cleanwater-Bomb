@@ -5562,7 +5562,8 @@ void place_wide_highway_surface( mapgendata &dat )
             }
             const int stripe = static_cast<int>( sample.distance );
             const tripoint_bub_ms tile( pos, 0 );
-            if( natural_corridor && !dat.m.has_flag_ter( ter_furn_flag::TFLAG_ROAD, pos ) ) {
+            if( ( natural_corridor || ( ordinary_road && had_mapped_narrow ) ) &&
+                !dat.m.has_flag_ter( ter_furn_flag::TFLAG_ROAD, pos ) ) {
                 dat.m.i_clear( pos );
                 dat.m.remove_trap( tile );
                 dat.m.clear_fields( tile );

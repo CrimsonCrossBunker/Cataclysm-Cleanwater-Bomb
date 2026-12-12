@@ -68,7 +68,11 @@ reserves the full mapped pavement and shoulder footprint before campuses or
 other specials choose their sites. Incompatible fixed and mutable special
 footprints and blob spill cannot occupy those tiles. Explicit road connection
 locations remain eligible. Local surface generation clears natural vegetation
-from the pavement and shoulders.
+from the pavement and shoulders, including natural loose items where a mapped
+narrow road replaces non-road ground. The final wilderness/crop enrichment pass
+also excludes reserved corridors. Procedural streams blocked by a reserved road
+are treated as intentionally terminated rather than reporting an unresolved-join
+JSON error; other unresolved placements retain their diagnostics.
 Mapped narrow roads retain their source polylines instead of taking terrain-cost
 detours. The overmap network, surface painter and bridge approaches use that same
 geometry, including the complete road beyond a planned span's clipped ramp.
