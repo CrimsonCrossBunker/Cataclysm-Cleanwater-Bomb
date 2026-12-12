@@ -31,10 +31,12 @@ struct road_cell {
     urban_road street = urban_road::none;
 };
 
-// Connection masks use north, east, south, west. Only the second function
-// downsamples geometry, for the continent-scale map.
+// Connection masks use north, east, south, west. chart_roads downsamples
+// geometry for the continent-scale map.
 std::vector<road_cell> road_network( point_abs_omt origin, int width, int height,
                                      bool include_local_streets = true );
+std::vector<bool> mapped_road_footprint( point_abs_omt origin, int width, int height,
+                                       unsigned minimum_lanes );
 std::vector<unsigned> chart_roads( point_abs_omt origin, int width, int height, int stride );
 oter_id avenue_flank( bool north_south );
 bool is_avenue_flank( const oter_id &terrain );

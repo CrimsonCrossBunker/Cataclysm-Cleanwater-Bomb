@@ -1,0 +1,72 @@
+[
+  {
+    "type": "overmap_terrain",
+    "id": "na_biome_shield_bog",
+    "copy-from": "forest_water",
+    "looks_like": "forest_water",
+    "name": "black spruce bog",
+    "sym": "F",
+    "color": "cyan",
+    "mapgen": [ { "builtin": "forest" } ]
+  },
+  {
+    "type": "overmap_terrain",
+    "id": "na_biome_shield_fen",
+    "copy-from": "forest_water",
+    "looks_like": "forest_water",
+    "name": "tamarack and sedge fen",
+    "sym": "F",
+    "color": "cyan",
+    "mapgen": [ { "builtin": "forest" } ]
+  },
+  {
+    "type": "overmap_terrain",
+    "id": "na_biome_shield_swamp",
+    "copy-from": "forest_water",
+    "looks_like": "forest_water",
+    "name": "Shield wooded swamp",
+    "sym": "F",
+    "color": "cyan",
+    "mapgen": [ { "builtin": "forest" } ]
+  },
+  {
+    "type": "overmap_terrain",
+    "id": "na_biome_shield_marsh",
+    "copy-from": "forest_water",
+    "looks_like": "forest_water",
+    "name": "Shield sedge marsh",
+    "sym": "F",
+    "color": "cyan",
+    "mapgen": [ { "builtin": "forest" } ]
+  },
+  {
+    "type": "overmap_terrain",
+    "id": "na_biome_shield_lichen",
+    "copy-from": "forest",
+    "looks_like": "forest",
+    "name": "Taiga Shield lichen woodland",
+    "sym": "F",
+    "color": "green",
+    "mapgen": [ { "builtin": "forest" } ]
+  },
+  {
+    "type": "overmap_terrain",
+    "id": "na_biome_shield_rock_pine",
+    "copy-from": "forest",
+    "looks_like": "forest",
+    "name": "Shield jack pine rock woodland",
+    "sym": "F",
+    "color": "green",
+    "mapgen": [ { "builtin": "forest" } ]
+  },
+  {
+    "type": "oter_id_migration",
+    "oter_ids": {
+      "na_cropland": "farmland_straight_north",
+      "na_cropland_north": "farmland_straight_north",
+      "na_cropland_east": "farmland_straight_east",
+      "na_cropland_south": "farmland_straight_south",
+      "na_cropland_west": "farmland_straight_west"
+    }
+  }
+]

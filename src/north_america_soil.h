@@ -2,6 +2,8 @@
 #ifndef CATA_SRC_NORTH_AMERICA_SOIL_H
 #define CATA_SRC_NORTH_AMERICA_SOIL_H
 
+#include <array>
+
 #include "coordinates.h"
 #include "type_id.h"
 
@@ -12,6 +14,23 @@ namespace north_america
 
 ter_str_id mapped_soil_at( point_abs_ms position );
 int permafrost_coverage_at( point_abs_ms position );
+struct ground_profile {
+    int bedrock_depth_m = -1;
+    char deposit = '.';
+    char wetland = '.';
+};
+
+ground_profile mapped_ground_at( point_abs_ms position );
+struct ground_sample {
+    ground_profile ground;
+    double weight = 0;
+};
+
+std::array<ground_sample, 4> mapped_ground_samples_at( point_abs_ms position );
+// -1 means outside the agricultural atlas, zero is an observed non-crop cell.
+int cropland_coverage_at( point_abs_ms position );
+// Smooth visual density; the observed cell above remains the farm eligibility source.
+double cropland_fraction_at( point_abs_ms position );
 void place_native_soil( mapgendata &dat );
 
 // Use these for legacy exact terrain checks and transitions between the two

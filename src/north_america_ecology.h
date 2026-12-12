@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "coordinates.h"
+#include "point.h"
 #include "type_id.h"
 
 class mapgendata;
@@ -47,8 +48,10 @@ const std::array<city_zone_center, 4> &city_zone_centers( std::size_t city_index
 std::string ecoregion_code( point_abs_omt pos );
 ter_id street_tree_at( point_abs_omt pos );
 oter_id wilderness_terrain( point_abs_omt pos, const oter_id &original );
+bool farm_boundary_at( point_abs_omt pos );
 bool draw_native_habitat( mapgendata &dat );
 void place_native_vegetation( mapgendata &dat );
+void place_native_farm_cover( mapgendata &dat );
 } // namespace north_america
 
 #endif // CATA_SRC_NORTH_AMERICA_ECOLOGY_H

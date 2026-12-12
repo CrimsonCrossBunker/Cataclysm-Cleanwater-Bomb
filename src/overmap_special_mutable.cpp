@@ -92,6 +92,10 @@ mutable_overmap_phase_remainder::can_place(
         if( !overmap::inbounds( piece.pos ) ) {
             return std::nullopt;
         }
+        if( om.is_atlas_road_reserved( piece.pos ) &&
+            !overmap::is_amongst_locations( oter_id( "road_nesw" ), piece.overmap->locations ) ) {
+            return std::nullopt;
+        }
         if( !overmap::is_amongst_locations( om.ter( piece.pos ), piece.overmap->locations ) ) {
             return std::nullopt;
         }
@@ -134,6 +138,10 @@ mutable_overmap_phase_remainder::can_place(
         // suitable locations
         tripoint_om_omt neighbour = pos_d.p + displace( pos_d.dir );
         if( !overmap::inbounds( neighbour ) ) {
+            return std::nullopt;
+        }
+        if( om.is_atlas_road_reserved( neighbour ) &&
+            !overmap::is_amongst_locations( oter_id( "road_nesw" ), join.into_locations ) ) {
             return std::nullopt;
         }
         const oter_id &neighbour_terrain = om.ter( neighbour );
@@ -881,29 +889,38 @@ special_placement_result mutable_overmap_special_data::place(
     }
 
     if( unresolved.any_postponed() ) {
-        // This is an error in the JSON; extract some useful info to help
-        // the user debug it
         unresolved.restore_postponed();
-        tripoint_om_omt p = unresolved.pick_top_priority();
+        if( parent_id->has_flag( "WILDERNESS" ) && !parent_id->has_flag( "MAN_MADE" ) ) {
+            // Atlas road reservations intentionally bound natural features.
+            while( unresolved.any_unresolved() &&
+                   om.is_atlas_road_reserved( unresolved.pick_top_priority() ) ) {
+                unresolved.postpone( unresolved.pick_top_priority() );
+            }
+        }
+        if( unresolved.any_unresolved() ) {
+            // This is an error in the JSON; extract some useful info to help
+            // the user debug it
+            tripoint_om_omt p = unresolved.pick_top_priority();
 
-        const oter_id &current_terrain = om.ter( p );
-        std::string joins = enumerate_as_string( unresolved.all_unresolved_at( p ),
-        []( const joins_tracker::join * dir_join ) {
-            // NOLINTNEXTLINE(cata-translate-string-literal)
-            return string_format( "%s: %s", io::enum_to_string( dir_join->where.dir ),
-                                  dir_join->join->id );
-        } );
-
-        debugmsg( "Spawn of mutable special %s had unresolved joins.  Existing terrain "
-                  "at %s was %s; joins were %s\nComplete record of placement follows:\n%s",
-                  parent_id.str(), p.to_string(), current_terrain.id().str(), joins,
-                  string_join( descriptions, "\n" ) );
-
-        om.add_note(
-            p, string_format(
+            const oter_id &current_terrain = om.ter( p );
+            std::string joins = enumerate_as_string( unresolved.all_unresolved_at( p ),
+            []( const joins_tracker::join * dir_join ) {
                 // NOLINTNEXTLINE(cata-translate-string-literal)
-                "U:R;DEBUG: unresolved joins %s at %s placing %s",
-                joins, p.to_string(), parent_id.str() ) );
+                return string_format( "%s: %s", io::enum_to_string( dir_join->where.dir ),
+                                      dir_join->join->id );
+            } );
+
+            debugmsg( "Spawn of mutable special %s had unresolved joins.  Existing terrain "
+                      "at %s was %s; joins were %s\nComplete record of placement follows:\n%s",
+                      parent_id.str(), p.to_string(), current_terrain.id().str(), joins,
+                      string_join( descriptions, "\n" ) );
+
+            om.add_note(
+                p, string_format(
+                    // NOLINTNEXTLINE(cata-translate-string-literal)
+                    "U:R;DEBUG: unresolved joins %s at %s placing %s",
+                    joins, p.to_string(), parent_id.str() ) );
+        }
     }
 
     // Deal with connections

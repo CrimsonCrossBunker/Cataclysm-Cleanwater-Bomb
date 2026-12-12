@@ -3,17 +3,25 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <functional>
+#include <stddef.h>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include "cata_path.h"
 #include "cata_utility.h"
+#include "coordinates.h"
 #include "flexbuffer_json.h"
 #include "map.h"
 #include "map_scale_constants.h"
 #include "mapgendata.h"
 #include "north_america.h"
 #include "path_info.h"
+#include "point.h"
+#include "regional_climate.h"
+#include "type_id.h"
 
 namespace north_america
 {
@@ -55,14 +63,48 @@ struct soil_atlas {
     std::vector<ter_str_id> types;
     std::vector<std::string> rows;
 
+    char cell( int x, int y ) const {
+        return y >= 0 && y < static_cast<int>( rows.size() ) &&
+               x >= 0 && x < static_cast<int>( rows[y].size() ) ? rows[y][x] : '.';
+    }
+
     char sample( regional_climate::coordinates location ) const {
         if( rows.empty() || step <= 0 ) {
             return '.';
         }
         const int y = static_cast<int>( std::floor( ( north - location.latitude ) / step ) );
         const int x = static_cast<int>( std::floor( ( location.longitude - west ) / step ) );
-        return y >= 0 && y < static_cast<int>( rows.size() ) &&
-               x >= 0 && x < static_cast<int>( rows[y].size() ) ? rows[y][x] : '.';
+        return cell( x, y );
+    }
+
+    struct sample_point {
+        regional_climate::coordinates location;
+        double weight;
+    };
+
+    std::array<sample_point, 4> samples_at( regional_climate::coordinates geo ) const {
+        std::array<sample_point, 4> result{};
+        if( rows.empty() || step <= 0 ) {
+            return result;
+        }
+        const double gx = ( geo.longitude - west ) / step - 0.5;
+        const double gy = ( north - geo.latitude ) / step - 0.5;
+        const int x0 = static_cast<int>( std::floor( gx ) );
+        const int y0 = static_cast<int>( std::floor( gy ) );
+        const auto smooth = []( double t ) {
+            return t * t * ( 3 - 2 * t );
+        };
+        const double tx = smooth( gx - x0 );
+        const double ty = smooth( gy - y0 );
+        for( int y = 0; y < 2; ++y ) {
+            for( int x = 0; x < 2; ++x ) {
+                result[y * 2 + x] = {
+                    { north - ( y0 + y + 0.5 ) * step, west + ( x0 + x + 0.5 ) * step },
+                    ( x ? tx : 1 - tx ) * ( y ? ty : 1 - ty )
+                };
+            }
+        }
+        return result;
     }
 };
 
@@ -85,21 +127,124 @@ soil_atlas load_grid( const char *file )
                 result.types.emplace_back( "t_atlas_soil_" + type.get_string() );
             }
         }
+        const bool rle = root.get_string( "encoding", "" ) == "rle";
+        const int width = root.get_int( "width", 0 );
         for( const JsonValue row : root.get_array( "rows" ) ) {
-            result.rows.push_back( row.get_string() );
+            if( !rle ) {
+                result.rows.push_back( row.get_string() );
+                continue;
+            }
+            std::string decoded;
+            const JsonArray runs = row.get_array();
+            if( runs.size() % 2 != 0 ) {
+                runs.throw_error( "Incomplete ground atlas run" );
+            }
+            for( size_t i = 0; i < runs.size(); i += 2 ) {
+                const int count = runs.get_int( i );
+                const std::string cell = runs.get_string( i + 1 );
+                if( count <= 0 || cell.size() != 1 ||
+                    count > width - static_cast<int>( decoded.size() ) ) {
+                    runs.throw_error( "Invalid ground atlas run" );
+                }
+                decoded.append( count, cell.front() );
+            }
+            if( static_cast<int>( decoded.size() ) != width ) {
+                runs.throw_error( "Invalid ground atlas row width" );
+            }
+            result.rows.push_back( std::move( decoded ) );
         }
     } );
     return result;
+}
+
+struct ground_atlas {
+    soil_atlas depths = load_grid( "north_america.bedrock" );
+    soil_atlas deposits = load_grid( "north_america.surficial" );
+    soil_atlas wetlands = load_grid( "north_america.wetlands" );
+
+    ground_profile sample( regional_climate::coordinates geo ) const {
+        static constexpr std::array<int, 9> depth_m = { 1, 2, 4, 8, 16, 32, 64, 128, 100000 };
+        const int depth = depths.sample( geo ) - 'A';
+        return { depth >= 0 && depth < static_cast<int>( depth_m.size() ) ? depth_m[depth] : -1,
+                 deposits.sample( geo ), wetlands.sample( geo ) };
+    }
+};
+
+const ground_atlas &get_ground_atlas()
+{
+    static const ground_atlas atlas;
+    return atlas;
+}
+
+const soil_atlas &get_cropland_atlas()
+{
+    static const soil_atlas atlas = load_grid( "north_america.cropland" );
+    return atlas;
 }
 
 } // namespace
 
 ter_str_id mapped_soil_at( point_abs_ms position )
 {
+    const ground_profile ground = mapped_ground_at( position );
+    if( ground.deposit == 'O' || ground.wetland == 'B' || ground.wetland == 'F' ) {
+        return ter_str_id( "t_atlas_soil_organic" );
+    }
+    if( ground.deposit == 'L' ) {
+        return ter_str_id( "t_atlas_soil_heavy_clay" );
+    }
+    if( ground.deposit == 'S' ||
+        ( ground.bedrock_depth_m >= 0 && ground.bedrock_depth_m <= 2 ) ) {
+        return ter_str_id( "t_atlas_soil_gravelly" );
+    }
     static const soil_atlas atlas = load_grid( "north_america.soils" );
     const int type = atlas.sample( location( position ) ) - 'A';
     return type >= 0 && type < static_cast<int>( atlas.types.size() ) &&
            atlas.types[type].is_valid() ? atlas.types[type] : dirt;
+}
+
+ground_profile mapped_ground_at( point_abs_ms position )
+{
+    return get_ground_atlas().sample( location( position ) );
+}
+
+std::array<ground_sample, 4> mapped_ground_samples_at( point_abs_ms position )
+{
+    const ground_atlas &atlas = get_ground_atlas();
+    std::array<ground_sample, 4> result{};
+    const auto samples = atlas.deposits.samples_at( location( position ) );
+    for( size_t i = 0; i < samples.size(); ++i ) {
+        const auto &sample = samples[i];
+        result[i] = { atlas.sample( sample.location ), sample.weight };
+    }
+    return result;
+}
+
+int cropland_coverage_at( point_abs_ms position )
+{
+    const soil_atlas &atlas = get_cropland_atlas();
+    static constexpr std::array<int, 7> coverage = { 0, 3, 12, 30, 50, 70, 90 };
+    const int index = atlas.sample( location( position ) ) - 'A';
+    return index >= 0 && index < static_cast<int>( coverage.size() ) ? coverage[index] : -1;
+}
+
+double cropland_fraction_at( point_abs_ms position )
+{
+    const soil_atlas &atlas = get_cropland_atlas();
+    static constexpr std::array<double, 7> coverage = { 0, 0.03, 0.12, 0.30, 0.50, 0.70, 0.90 };
+    if( cropland_coverage_at( position ) < 0 ) {
+        return -1;
+    }
+    double sum = 0;
+    double weight = 0;
+    for( const auto &sample : atlas.samples_at( location( position ) ) ) {
+        const int value = atlas.sample( sample.location ) - 'A';
+        if( value >= 0 && value < static_cast<int>( coverage.size() ) ) {
+            sum += sample.weight * coverage[value];
+            weight += sample.weight;
+        }
+    }
+    return weight > 0 ? sum / weight : -1;
 }
 
 int permafrost_coverage_at( point_abs_ms position )
@@ -107,7 +252,7 @@ int permafrost_coverage_at( point_abs_ms position )
     static const soil_atlas atlas = load_grid( "north_america.permafrost" );
     switch( atlas.sample( location( position ) ) ) {
         case 'C':
-            return 95;
+            return 100;
         case 'D':
             return 70;
         case 'S':
@@ -121,13 +266,14 @@ int permafrost_coverage_at( point_abs_ms position )
 
 void place_native_soil( mapgendata &dat )
 {
-    if( ( dat.zlevel() != 0 && dat.zlevel() != -1 ) || !active() ) {
+    if( dat.zlevel() > 0 || !active() ) {
         return;
     }
     const point_abs_ms center = project_to<coords::ms>( dat.pos().xy() ) + point( SEEX, SEEY );
-    if( dat.zlevel() == -1 ) {
+    if( dat.zlevel() < 0 ) {
+        const ground_profile ground = mapped_ground_at( center );
         const int coverage = permafrost_coverage_at( center );
-        if( coverage == 0 ) {
+        if( ground.bedrock_depth_m < 0 && coverage == 0 ) {
             return;
         }
         // Patch size approximates continuous pockets without consuming the worldgen RNG.
@@ -137,17 +283,29 @@ void place_native_soil( mapgendata &dat )
         hash ^= hash >> 16;
         hash *= 0x7feb352dU;
         hash ^= hash >> 15;
-        if( hash % 100 >= static_cast<unsigned>( coverage ) ||
-            raster( dat.pos().xy(), 1, 1 ).front() != terrain::land ) {
+        if( raster( dat.pos().xy(), 1, 1 ).front() != terrain::land ) {
             return;
         }
+        const bool frozen = hash % 100 < static_cast<unsigned>( coverage );
+        const bool bedrock = ground.bedrock_depth_m >= 0 &&
+                             -dat.zlevel() * 4 >= ground.bedrock_depth_m;
         static const ter_str_id rock( "t_rock" );
-        static const ter_str_id frozen( "t_atlas_permafrost" );
+        static const ter_str_id sediment( "t_soil" );
+        static const ter_str_id frozen_earth( "t_atlas_permafrost" );
+        static const ter_str_id frozen_rock( "t_atlas_frozen_bedrock" );
         for( int y = 0; y < 2 * SEEY; ++y ) {
             for( int x = 0; x < 2 * SEEX; ++x ) {
                 const point_bub_ms pos( x, y );
-                if( dat.m.ter( pos ) == rock ) {
-                    dat.m.ter_set( pos, frozen.id() );
+                const ter_id original = dat.m.ter( pos );
+                if( original != rock && original != sediment ) {
+                    continue;
+                }
+                // Convert only unexcavated substrate; rooms, tunnels and foundations survive.
+                const bool solid_rock = ground.bedrock_depth_m >= 0 ? bedrock : original == rock;
+                if( frozen ) {
+                    dat.m.ter_set( pos, ( solid_rock ? frozen_rock : frozen_earth ).id() );
+                } else if( ground.bedrock_depth_m >= 0 ) {
+                    dat.m.ter_set( pos, ( solid_rock ? rock : sediment ).id() );
                 }
             }
         }

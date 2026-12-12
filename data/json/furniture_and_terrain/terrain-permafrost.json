@@ -16,5 +16,14 @@
       "ter_set_bashed_from_above": "t_rock_floor_no_roof",
       "items": [ { "item": "material_soil", "count": [ 30, 80 ] } ]
     }
+  },
+  {
+    "type": "terrain",
+    "id": "t_atlas_frozen_bedrock",
+    "copy-from": "t_rock",
+    "name": "frozen bedrock",
+    "description": "Solid bedrock within permanently frozen ground. Ice fills its cracks, but the underlying material is rock rather than frozen soil.",
+    "looks_like": "t_rock",
+    "color": "light_blue"
   }
 ]

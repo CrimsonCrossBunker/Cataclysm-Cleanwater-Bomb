@@ -638,6 +638,7 @@ class overmap
         void flood_fill_city_tiles();
         void reconcile_road_links( const std::vector<north_america::road_cell> *precomputed_streets =
                                        nullptr );
+        std::vector<bool> atlas_road_reservations; // NOLINT(cata-serialize)
         void build_atlas_neighborhoods( const overmap_connection &road,
                                         const std::vector<north_america::road_cell> &streets );
         std::multimap<tripoint_om_sm, mongroup> zg; // NOLINT(cata-serialize)
@@ -958,6 +959,7 @@ class overmap
         bool check_overmap_special_type( const overmap_special_id &id,
                                          const tripoint_om_omt &location ) const;
         std::optional<overmap_special_id> overmap_special_at( const tripoint_om_omt &p ) const;
+        bool is_atlas_road_reserved( const tripoint_om_omt &p ) const;
 
         //gets border OMT points of this overmap in cardinal direction
         std::vector<tripoint_om_omt> get_border( const point_rel_om &direction, int z,
@@ -1001,6 +1003,7 @@ class overmap
                                    const std::vector<north_america::terrain> &coast );
         void place_atlas_roads( const std::vector<north_america::road_cell> &network,
                                 const std::vector<north_america::terrain> &coast );
+        void place_atlas_field_access();
         /**
          * Walk over the overmap and attempt to place specials.
          * @param enabled_specials vector of objects that track specials being placed.
