@@ -1188,16 +1188,8 @@ oter_id wilderness_terrain( point_abs_omt pos, const oter_id &original )
                 if( farm_belt_at( style, plot, pos ) && belt.is_valid() ) {
                     return belt.id();
                 }
-                const bool west = plot.x < 1;
-                const bool east = style.parcel.x - plot.x < 1;
-                const bool north = plot.y < 1;
-                const bool south = style.parcel.y - plot.y < 1;
-                const oter_str_id field( north && west ? "farmland_turn_north" :
-                                         north && east ? "farmland_turn_east" :
-                                         south && west ? "farmland_turn_west" :
-                                         south && east ? "farmland_turn_south" :
-                                         north || south ? "farmland_straight_east" :
-                                         "farmland_straight_north" );
+                const oter_str_id field( style.parcel.x > style.parcel.y ?
+                                         "farmland_straight_east" : "farmland_straight_north" );
                 return field.is_valid() ? field.id() : original;
             }
         }

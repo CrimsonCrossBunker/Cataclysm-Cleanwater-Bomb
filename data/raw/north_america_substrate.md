@@ -127,7 +127,9 @@ observed crop pockets remain eligible on otherwise poor ground. Unobserved
 wetland, shallow bedrock and permafrost do not become fields through smoothing.
 Existing special/building quotas and mapped road reservations are unchanged.
 
-The regional styles reuse the original straight and curved farmland mapgen.
+The regional styles reuse the original straight farmland mapgen with a consistent
+row direction throughout each parcel. Grass headlands and the regional crop mask
+shape the perimeter; edge/corner tiles do not rotate the rows through 90 degrees.
 They include Canadian prairie broadacre and Red River ribbon lots, St Lawrence
 ribbon lots, Great Lakes mixed fields, Corn Belt rectangles, Mississippi alluvial
 blocks, New England small fields, Mid-Atlantic contour strips, Appalachian valley
