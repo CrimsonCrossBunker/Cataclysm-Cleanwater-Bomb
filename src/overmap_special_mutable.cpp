@@ -140,6 +140,10 @@ mutable_overmap_phase_remainder::can_place(
         if( !overmap::inbounds( neighbour ) ) {
             return std::nullopt;
         }
+        if( om.is_atlas_road_reserved( neighbour ) &&
+            !overmap::is_amongst_locations( oter_id( "road_nesw" ), join.into_locations ) ) {
+            return std::nullopt;
+        }
         const oter_id &neighbour_terrain = om.ter( neighbour );
         if( !overmap::is_amongst_locations( neighbour_terrain, join.into_locations ) ) {
             return std::nullopt;
@@ -886,8 +890,8 @@ special_placement_result mutable_overmap_special_data::place(
 
     if( unresolved.any_postponed() ) {
         unresolved.restore_postponed();
-        if( parent_id.str() == "stream_mutable" ) {
-            // Atlas road reservations are intentional stream boundaries, not broken JSON.
+        if( parent_id->has_flag( "WILDERNESS" ) && !parent_id->has_flag( "MAN_MADE" ) ) {
+            // Atlas road reservations intentionally bound natural features.
             while( unresolved.any_unresolved() &&
                    om.is_atlas_road_reserved( unresolved.pick_top_priority() ) ) {
                 unresolved.postpone( unresolved.pick_top_priority() );

@@ -5371,12 +5371,28 @@ void place_wide_highway_surface( mapgendata &dat )
                                    wide_links == 0;
     const bool had_bridge_connection = ( found && !had_wide_route ) || had_ramp_outlet;
     bool had_mapped_narrow = false;
+    std::optional<point> mapped_junction;
+    double junction_distance = std::numeric_limits<double>::max();
     if( dat.region.place_roads ) {
         visit_mapped_narrow_routes( dat.pos().xy() - halo, 2 * halo.x + 1, 2 * halo.y + 1,
         [&]( const wide_route &route ) {
             const std::size_t before = corridors.size();
             sample_route( route );
             had_mapped_narrow |= corridors.size() != before;
+            if( ordinary_road && !street_underpass ) {
+                const highway_stroke stroke = make_highway_stroke( route );
+                const point center = origin + point( SEEX, SEEY );
+                const point offset = center - route.begin;
+                const double along = std::clamp( offset.x * stroke.east + offset.y * stroke.south,
+                                                0.0, stroke.length );
+                const point junction = route.begin + point( std::lround( along * stroke.east ),
+                                       std::lround( along * stroke.south ) );
+                const double distance = std::hypot( center.x - junction.x, center.y - junction.y );
+                if( distance < junction_distance ) {
+                    mapped_junction = junction;
+                    junction_distance = distance;
+                }
+            }
         } );
     }
     if( !found && !has_embankment && !road_end_clean && !superseded_corner &&
@@ -5455,6 +5471,10 @@ void place_wide_highway_surface( mapgendata &dat )
         const point center = dat.pos().xy().raw() * road_span + point( SEEX, SEEY );
         const std::size_t local_arms = had_mapped_narrow ?
                                        local_links & ~road.mapped_narrow_connections : local_links;
+        if( local_arms != 0 && had_mapped_narrow && mapped_junction && *mapped_junction != center ) {
+            sample_route( wide_route{ std::min( center, *mapped_junction ),
+                                      std::max( center, *mapped_junction ), 2, false, 8 } );
+        }
         int local_count = 0;
         for( const om_direction::type dir : om_direction::all ) {
             if( om_lines::has_segment( local_arms, dir ) ) {

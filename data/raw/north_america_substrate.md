@@ -70,9 +70,12 @@ footprints and blob spill cannot occupy those tiles. Explicit road connection
 locations remain eligible. Local surface generation clears natural vegetation
 from the pavement and shoulders, including natural loose items where a mapped
 narrow road replaces non-road ground. The final wilderness/crop enrichment pass
-also excludes reserved corridors. Procedural streams blocked by a reserved road
-are treated as intentionally terminated rather than reporting an unresolved-join
-JSON error; other unresolved placements retain their diagnostics.
+also excludes reserved corridors. Mutable placement checks required outgoing
+joins against those reservations before selecting a piece, allowing a closing
+piece instead of one that demands an impossible continuation. Natural specials
+(`WILDERNESS` without `MAN_MADE`), including streams and meadows, treat a remaining
+join on a reserved road as an intentional boundary. Other unresolved placements
+retain their diagnostics.
 Mapped narrow roads retain their source polylines instead of taking terrain-cost
 detours. The overmap network, surface painter and bridge approaches use that same
 geometry, including the complete road beyond a planned span's clipped ramp.
@@ -84,6 +87,34 @@ bank. They do not replace a bend with a straight bridgehead. Water-level and
 bank grades provide the physical deck height; planned wide highway spans and
 grade-separated crossings keep their raised decks. Shore trimming may remove
 procedural street stubs but must not erase mapped narrow-road pavement.
+
+## Field access
+
+After enrichment, generated farmland can receive connected farm access lanes.
+These reuse the existing linear `rural_road` dirt/gravel mapgen; farm building
+and field tiles belonging to specials are preserved. Entries branch from
+straight, ordinary rural roads, with a target spacing of 18 overmap tiles
+(432 m) within an overmap. They avoid controlled-access highways, raised decks,
+urban streets, water and mapped road shoulders. Short approaches may cross up
+to three unclaimed field tiles. Internal routes stay in generated farmland,
+prefer the margins of the existing three-by-four parcels, and reject sampled
+edges above 10% grade. A shared routing tree serves destinations in 16-by-24
+tile (384-by-576 m) blocks, keeping access connected rather than filling every
+field with a road grid. Local paved mouths reach the actual mapped centreline
+when it differs from the overmap tile centre.
+
+This is procedural access inferred from observed cropland, not a cadastral
+survey or a newly imported farm-track dataset. Spacing, parcel boundaries and
+lane widths are gameplay approximations. No isolated track network is added
+where the generated fields have no suitable road entrance in the overmap.
+The design follows the purpose, drainage and moderate-grade guidance in
+[USDA NRCS Access Road 560 (2020)](https://www.nrcs.usda.gov/sites/default/files/2022-08/Access_Road_560_CPS_9_2020.pdf),
+and the distinction between farm entrances and seasonal machinery field
+entrances in [York Region's entrance guidance](https://www.york.ca/york-region/permits/road-use-and-road-sign-permits).
+[Norfolk County's guidance](https://www.norfolkcounty.ca/council-administration-and-government/by-laws-and-policies/by-law-directory/entrance-by-law/)
+also limits entries to those needed for field access, allowing additional
+entries where natural obstructions prevent internal access. These sources
+support the layout principles, not the game's exact spacing or geometry.
 
 ## Sources and licences
 
@@ -148,4 +179,5 @@ version 1, WGS84 cells at 0.025 degrees, and per-row `[count, character, ...]`
 run-length encoding. The final grid is about 1–3 km, so source resolution must
 not be confused with in-game positional accuracy. GALF fractions are averaged;
 categorical geology, wetland and cover classes use nearest-neighbour sampling.
-All sources were accessed on 2026-12-11.
+Atlas sources were accessed on 2026-12-11. Field-access guidance was consulted
+on 2026-12-12.

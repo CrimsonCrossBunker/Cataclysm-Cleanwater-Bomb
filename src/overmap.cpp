@@ -23,8 +23,11 @@
 #include <cstdint>
 #include <exception>
 #include <filesystem>
+#include <functional>
 #include <initializer_list>
+#include <limits>
 #include <optional>
+#include <queue>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -1276,6 +1279,9 @@ void overmap::generate( const std::vector<const overmap *> &neighbor_overmaps,
                 }
             }
         }
+        if( settings->place_roads ) {
+            place_atlas_field_access();
+        }
     }
 
     // Place the monsters, now that the terrain is laid out
@@ -2383,6 +2389,181 @@ void overmap::place_forest_trailheads()
                 try_place_trailhead_special( p, static_cast<om_direction::type>( oter->get_rotation() ) );
             }
         }
+    }
+}
+
+void overmap::place_atlas_field_access()
+{
+    const oter_type_str_id farm_road( "rural_road" );
+    if( !farm_road.is_valid() ) {
+        return;
+    }
+    const point_abs_omt origin = global_base_point();
+    const auto index = []( point p ) {
+        return p.y * OMAPX + p.x;
+    };
+    const auto position = []( int i ) {
+        return point( i % OMAPX, i / OMAPX );
+    };
+    std::vector<bool> fields( OMAPX * OMAPY, false );
+    for( int y = 0; y < OMAPY; ++y ) {
+        for( int x = 0; x < OMAPX; ++x ) {
+            const tripoint_om_omt p( x, y, 0 );
+            fields[index( p.xy().raw() )] = !overmap_special_placements.count( p ) &&
+                                           !is_atlas_road_reserved( p ) &&
+                                           ter( p )->get_type_id().str().compare( 0, 8, "farmland" ) == 0 &&
+                                           north_america::dry_road_site( origin + p.xy().raw() );
+        }
+    }
+    if( std::find( fields.begin(), fields.end(), true ) == fields.end() ) {
+        return;
+    }
+    const bool grade_roads = north_america::elevation_active();
+    const auto gentle_edge = [&]( point from, point to ) {
+        return !grade_roads || north_america::road_edge_grade( origin + from, origin + to ) <= 0.10;
+    };
+    const auto open_approach = [&]( point p ) {
+        const tripoint_om_omt tile( p, 0 );
+        return inbounds( tile, 1 ) && !overmap_special_placements.count( tile ) &&
+               !is_atlas_road_reserved( tile ) &&
+               ( fields[index( p )] || ter( tile )->get_type_id().str() == "field" ) &&
+               north_america::dry_road_site( origin + p );
+    };
+    std::vector<std::vector<point>> approaches;
+    std::vector<point> entrances;
+    for( int y = 1; y < OMAPY - 1; ++y ) {
+        for( int x = 1; x < OMAPX - 1; ++x ) {
+            const point road( x, y );
+            const tripoint_om_omt tile( road, 0 );
+            const oter_id terrain = ter( tile );
+            if( terrain->get_type_id() != oter_type_road ||
+                terrain->has_flag( oter_flags::has_sidewalk ) ||
+                overmap_special_placements.count( tile ) ||
+                ter( tile + tripoint::above )->has_flag( oter_flags::bridge ) ||
+                north_america::in_urban_footprint( origin + road ) ||
+                north_america::controlled_highway_at( origin + road, true ) ) {
+                continue;
+            }
+            const bool nearby_entrance = std::any_of( entrances.begin(), entrances.end(),
+            [&]( point entry ) {
+                return square_dist( road, entry ) < 18;
+            } );
+            if( nearby_entrance ) {
+                continue;
+            }
+            const std::size_t existing = terrain->get_line();
+            const bool straight = om_lines::is_straight( existing ) &&
+                                  ( ( om_lines::has_segment( existing, om_direction::type::north ) &&
+                                      om_lines::has_segment( existing, om_direction::type::south ) ) ||
+                                    ( om_lines::has_segment( existing, om_direction::type::east ) &&
+                                      om_lines::has_segment( existing, om_direction::type::west ) ) );
+            if( !straight ) {
+                continue;
+            }
+            for( const om_direction::type dir : om_direction::all ) {
+                if( om_lines::has_segment( existing, dir ) ) {
+                    continue;
+                }
+                const point step = om_direction::displace( dir ).raw();
+                std::vector<point> approach{ road };
+                for( int distance = 1; distance <= 3; ++distance ) {
+                    const point next = road + step * distance;
+                    if( !open_approach( next ) || !gentle_edge( approach.back(), next ) ) {
+                        break;
+                    }
+                    approach.push_back( next );
+                    if( fields[index( next )] ) {
+                        approaches.push_back( approach );
+                        break;
+                    }
+                }
+            }
+            if( !approaches.empty() && approaches.back().front() == road ) {
+                entrances.push_back( road );
+            }
+        }
+    }
+    if( approaches.empty() ) {
+        return;
+    }
+    constexpr int unreachable = std::numeric_limits<int>::max();
+    std::vector<int> costs( OMAPX * OMAPY, unreachable );
+    std::vector<int> parents( OMAPX * OMAPY, -1 );
+    using candidate = std::pair<int, int>;
+    std::priority_queue<candidate, std::vector<candidate>, std::greater<>> pending;
+    for( const auto &approach : approaches ) {
+        const int seed = index( approach.back() );
+        costs[seed] = 0;
+        parents[seed] = -2;
+        pending.emplace( 0, seed );
+    }
+    while( !pending.empty() ) {
+        const auto [cost, current] = pending.top();
+        pending.pop();
+        if( cost != costs[current] ) {
+            continue;
+        }
+        const point p = position( current );
+        for( const point &step : four_cardinal_directions ) {
+            const point next = p + step;
+            if( !inbounds( tripoint_om_omt( next, 0 ), 1 ) || !fields[index( next )] ||
+                !gentle_edge( p, next ) ) {
+                continue;
+            }
+            const point absolute = ( origin + next ).raw();
+            // Prefer the margins of the existing three-by-four field parcels.
+            const int step_cost = absolute.x % 3 == 0 || absolute.y % 4 == 0 ? 1 : 3;
+            const int next_index = index( next );
+            if( cost + step_cost < costs[next_index] ) {
+                costs[next_index] = cost + step_cost;
+                parents[next_index] = current;
+                pending.emplace( costs[next_index], next_index );
+            }
+        }
+    }
+    std::map<point, int> destinations;
+    for( int i = 0; i < OMAPX * OMAPY; ++i ) {
+        if( !fields[i] || costs[i] == unreachable || costs[i] < 3 ) {
+            continue;
+        }
+        const point absolute = ( origin + position( i ) ).raw();
+        const point block( divide_round_to_minus_infinity( absolute.x, 16 ),
+                           divide_round_to_minus_infinity( absolute.y, 24 ) );
+        const auto found = destinations.find( block );
+        if( found == destinations.end() || costs[i] > costs[found->second] ) {
+            destinations[block] = i;
+        }
+    }
+    std::vector<std::size_t> links( OMAPX * OMAPY, 0 );
+    const auto connect = [&]( point from, point to ) {
+        for( const om_direction::type dir : om_direction::all ) {
+            if( from + om_direction::displace( dir ).raw() == to ) {
+                links[index( from )] = om_lines::set_segment( links[index( from )], dir );
+                links[index( to )] = om_lines::set_segment( links[index( to )],
+                                    om_direction::opposite( dir ) );
+                break;
+            }
+        }
+    };
+    for( const auto &approach : approaches ) {
+        for( std::size_t i = 1; i < approach.size(); ++i ) {
+            connect( approach[i - 1], approach[i] );
+        }
+    }
+    for( const auto &[block, target] : destinations ) {
+        for( int current = target; parents[current] >= 0; current = parents[current] ) {
+            connect( position( current ), position( parents[current] ) );
+        }
+    }
+    for( int i = 0; i < OMAPX * OMAPY; ++i ) {
+        if( links[i] == 0 ) {
+            continue;
+        }
+        const tripoint_om_omt p( position( i ), 0 );
+        const oter_id original = ter( p );
+        ter_set( p, original->get_type_id() == oter_type_road ?
+                 oter_type_road->get_linear( original->get_line() | links[i] ) :
+                 farm_road->get_linear( links[i] ) );
     }
 }
 
