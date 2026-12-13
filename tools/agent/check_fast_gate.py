@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-from collections import Counter
 from dataclasses import dataclass, field
 import json
 from pathlib import Path
@@ -14,8 +13,8 @@ import sys
 
 try:
     from check_arch_boundaries import (
-        AUDITED_PROCESS_STATIC_ALLOWLIST,
-        AUDITED_THREAD_LOCAL_FILES,
+        AUDITED_PROCESS_STATIC_ALLOWLIST,  # noqa: F401
+        AUDITED_THREAD_LOCAL_FILES,  # noqa: F401
         BoundaryReport,
         LAYER_RANKS,
         LEGACY_RUNTIME_CALL_RE,
@@ -31,6 +30,11 @@ try:
         find_thread_id_map_evasions,
         strip_comments_and_strings,
         strip_preproc_directives,
+    )
+    from check_fast_gate_lua import (
+        check_lua_eoc_ratchet,
+        check_lua_file,
+        discover_mod_prefixes,
     )
     from check_ui_blocking import (
         GLOBAL_ENTRY_POINTS,
@@ -41,8 +45,8 @@ try:
     from function_metrics import measure_file_heuristic
 except ImportError:  # pragma: no cover
     from tools.agent.check_arch_boundaries import (
-        AUDITED_PROCESS_STATIC_ALLOWLIST,
-        AUDITED_THREAD_LOCAL_FILES,
+        AUDITED_PROCESS_STATIC_ALLOWLIST,  # noqa: F401
+        AUDITED_THREAD_LOCAL_FILES,  # noqa: F401
         BoundaryReport,
         LAYER_RANKS,
         LEGACY_RUNTIME_CALL_RE,
@@ -58,6 +62,11 @@ except ImportError:  # pragma: no cover
         find_thread_id_map_evasions,
         strip_comments_and_strings,
         strip_preproc_directives,
+    )
+    from tools.agent.check_fast_gate_lua import (
+        check_lua_eoc_ratchet,
+        check_lua_file,
+        discover_mod_prefixes,
     )
     from tools.agent.check_ui_blocking import (
         GLOBAL_ENTRY_POINTS,
@@ -106,9 +115,6 @@ FUNCTION_SUFFIX_RE = re.compile(
 SLICE_FILENAME_RE = re.compile(
     r"(?:(?:_split_|_hdr_)[^/]*|_part\d+|_\d\d|_[ab])\.(?:h|hpp|c|cc|cpp)$"
 )
-LUA_RUN_EOC_RE = re.compile(r"\bH\.run_eoc\s*\(")
-LUA_MACHINE_HASH_RE = re.compile(r"\b[a-z][a-z0-9_]*_[0-9a-f]{12}\b")
-LUA_EOC_EVASION_RE = re.compile(r"\bH\.run_eoc\s*\(|\b[a-z][a-z0-9_]*_[0-9a-f]{12}\b")
 LUA_SLICE_FILENAME_RE = re.compile(r"(?:^eoc_handlers_\d+\.lua$|_wave\d+.*\.lua$)")
 DATA_JSON_ALLOWED_NAMES = frozenset(
     {"modinfo.json", "tileset.json", "tile_config.json", "soundset.json", "fontdata.json"}
@@ -293,56 +299,6 @@ def _iter_added_diff_lines(
     return added
 
 
-def _extract_run_eoc_calls(line: str) -> tuple[int, list[str]]:
-    raw_hits = list(LUA_RUN_EOC_RE.finditer(line))
-    calls: list[str] = []
-    for match in raw_hits:
-        depth = 0
-        end_pos = -1
-        for pos in range(match.end() - 1, len(line)):
-            if line[pos] == "(":
-                depth += 1
-            elif line[pos] == ")":
-                depth -= 1
-                if depth == 0:
-                    end_pos = pos + 1
-                    break
-        if end_pos != -1:
-            calls.append(" ".join(line[match.start():end_pos].split()))
-    return len(raw_hits), calls
-
-
-def _collect_removed_lua_run_eoc_calls(root: Path, base: str | None) -> Counter[str]:
-    removed: Counter[str] = Counter()
-    if not (root / ".git").exists():
-        return removed
-    diff_ref = base if base else "HEAD"
-    proc = subprocess.run(
-        ["git", "--no-optional-locks", "diff", "--no-renames", "-U0", diff_ref, "--", "data/"],
-        cwd=root,
-        check=False,
-        stdout=subprocess.PIPE,
-        text=True,
-    )
-    if proc.returncode != 0:
-        return removed
-    in_lua = False
-    for raw in proc.stdout.splitlines():
-        if raw.startswith("--- "):
-            src_path = raw[4:].strip()
-            in_lua = src_path != "/dev/null" and src_path.endswith(".lua")
-        elif raw.startswith("+++ ") or raw.startswith("@@ "):
-            continue
-        elif in_lua and raw.startswith("-"):
-            line = raw[1:]
-            if line.lstrip().startswith("--"):
-                continue
-            _, calls = _extract_run_eoc_calls(line)
-            for call in calls:
-                removed[call] += 1
-    return removed
-
-
 def _check_line_caps(rel: str, line_count: int, warnings: list[str]) -> None:
     suffix = Path(rel).suffix
     if rel.startswith("src/") and not _is_vendored_src(rel):
@@ -461,7 +417,7 @@ def run_fast_gate(
     allow_path = resolved / "ai/refactor/legacy-runtime-allowlist.txt"
     has_allow = allow_path.is_file()
     allowlist = set(_load_list_file(allow_path))
-    removed_run_eoc = _collect_removed_lua_run_eoc_calls(resolved, base) if files is None else Counter()
+    dir_to_prefix, valid_prefixes = discover_mod_prefixes(resolved)
 
     for rel in targets:
         text = (resolved / rel).read_text(encoding="utf-8", errors="replace")
@@ -482,36 +438,22 @@ def run_fast_gate(
                 f"{rel}: new numbered EOC slice / migration wave Lua filename is forbidden"
             )
         if rel.startswith("data/") and Path(rel).suffix == ".lua":
-            for lineno, line in _iter_added_diff_lines(
+            added_diff_lines = _iter_added_diff_lines(
                 resolved, rel, text, base, rel in untracked_set
-            ):
-                if line.lstrip().startswith("--"):
-                    continue
-                if LUA_MACHINE_HASH_RE.search(line):
-                    report.errors.append(
-                        f"{rel}:{lineno}: new EOC handler / machine-hashed identifier pattern forbidden in Lua"
-                    )
-                    continue
-                raw_hits, calls = _extract_run_eoc_calls(line)
-                if raw_hits == 0:
-                    continue
-                if len(calls) != raw_hits:
-                    report.errors.append(
-                        f"{rel}:{lineno}: new EOC handler / machine-hashed identifier pattern forbidden in Lua"
-                    )
-                    continue
-                for call in calls:
-                    if removed_run_eoc[call] > 0:
-                        removed_run_eoc[call] -= 1
-                    else:
-                        report.errors.append(
-                            f"{rel}:{lineno}: new EOC handler / machine-hashed identifier pattern forbidden in Lua"
-                        )
-                        break
+            )
+            check_lua_file(
+                rel,
+                text,
+                added_diff_lines,
+                valid_prefixes,
+                dir_to_prefix,
+                report.errors,
+            )
         if rel.startswith("src/"):
             _check_src_file(
                 resolved, rel, text, l1_promoted, allowlist, has_allow, report.errors, report.warnings
             )
+    check_lua_eoc_ratchet(resolved, targets, report.errors)
     return report
 
 

@@ -305,5 +305,73 @@
         "WorldRuntime": 5620
       }
     }
+  },
+  "lua_eoc_ratchet": {
+    "baseline_ref": "v2-rc5-clean-base",
+    "mods": {
+      "Backrooms": 2,
+      "BombasticPerks": 278,
+      "CrazyCataclysm": 0,
+      "Defense_Mode": 93,
+      "DinoMod": 0,
+      "FuturismCataclysmLegacy": 0,
+      "Generic_Guns": 0,
+      "Isolation-Protocol": 124,
+      "Limb_WIP": 24,
+      "Lua_First_Example": 0,
+      "MA": 0,
+      "MMA": 0,
+      "Magiclysm": 598,
+      "Megafauna": 0,
+      "Migrated_Core": 0,
+      "MindOverMatter": 2545,
+      "MindOverMatterNoKnacks": 0,
+      "My_Sweet_Cataclysm": 0,
+      "Mythos-Creatures": 0,
+      "No_Hope": 3,
+      "No_NPC_Food": 0,
+      "Only_Wildlife": 0,
+      "PLAYER_MAX_ATTR_VALUE": 0,
+      "Perk_melee": 2,
+      "Personal_Portal_Storms": 0,
+      "Rummaging": 0,
+      "Sky_Island": 0,
+      "Sorcerer": 0,
+      "Standard_Combat_Tests": 0,
+      "TEST_DATA": 2,
+      "Tamable_Wildlife": 0,
+      "TropiCataclysm": 0,
+      "XedraWood": 75,
+      "Xedra_Evolved": 1934,
+      "aftershock_exoplanet": 659,
+      "alt_map_key": 0,
+      "cata_Delight": 0,
+      "cbm_slots": 0,
+      "classic_zombies": 4,
+      "dda": 2065,
+      "dda_tutorial": 0,
+      "deadly_bites": 0,
+      "default": 0,
+      "desert_region": 55,
+      "extra_mut_scen": 0,
+      "hunvre": 16,
+      "immortal_path": 0,
+      "innawood": 4,
+      "package_bionic_professions": 0,
+      "pride_items": 0,
+      "railroads": 0,
+      "rural_biome": 0,
+      "status_by_skill": 0,
+      "translate-dialogue": 0,
+      "vehicle_degradation": 0
+    },
+    "lua_helpers": {
+      "data/lua/ccb_lua_idioms.lua": 1,
+      "data/lua/ccb_runtime_helpers.lua": 26
+    },
+    "transition_bridge": {
+      "path": "data/lua/ccb_hooks_transition.lua",
+      "max_count": 19
+    }
   }
 }

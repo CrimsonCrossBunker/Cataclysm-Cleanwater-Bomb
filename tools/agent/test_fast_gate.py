@@ -181,7 +181,12 @@ class FastGateTest(unittest.TestCase):
         self.assertIn("adding new gameplay .json under data/json or data/mods is forbidden", joined)
         self.assertEqual(
             joined.count("new EOC handler / machine-hashed identifier pattern forbidden in Lua"),
-            3,
+            2,
+            joined,
+        )
+        self.assertEqual(
+            joined.count("legacy EOC pattern forbidden on added/modified Lua line"),
+            1,
             joined,
         )
         self.assertNotIn("__000111111234", joined)
@@ -246,7 +251,7 @@ class FastGateTest(unittest.TestCase):
             joined,
         )
 
-    def test_run_eoc_allows_verbatim_1_for_1_relocation_only_and_always_rejects_hashes(self) -> None:
+    def test_rejects_all_legacy_eoc_patterns_including_relocations(self) -> None:
         import subprocess
 
         root = self.make_repo()
@@ -256,43 +261,167 @@ class FastGateTest(unittest.TestCase):
         old_lua = self.write(
             root,
             "data/mods/dda/eoc_handlers_1.lua",
-            "local function f(ctx) return H.run_eoc('EOC_OLD', ctx) end\n"
-            "local function dlg_p_dda_0123456789ab() return true end\n",
+            "local function f(ctx) return H.run_eoc('EOC_OLD', ctx) end\n",
         )
         subprocess.run(["git", "add", "-A"], cwd=root, check=True)
         subprocess.run(["git", "commit", "-q", "-m", "base"], cwd=root, check=True)
 
-        # Verbatim 1-for-1 relocation of H.run_eoc('EOC_OLD', ctx) passes.
         (root / old_lua).unlink()
         self.write(
             root,
             "data/mods/dda/eoc_portal.lua",
-            "local function f(ctx) return H.run_eoc('EOC_OLD', ctx) end\n",
+            "local function f(ctx) return H.run_eoc('EOC_OLD', ctx) end\n"
+            "local function g(ctx) return H.test_eoc('EOC_T', ctx) end\n"
+            "local function h(ctx) return H.schedule_eoc(1, 'eoc:X') end\n"
+            "E.run['A'] = function() end\n"
+            "E.cond['B'] = function() return true end\n"
+            "COND['C'] = function() return true end\n"
+            "EOC['D'] = function(ctx) ctx.vars.x = 1 end\n"
+            'local function s(ctx) H.set_var("context", nil, ctx, "k", 1) end\n'
+            "local function s2(ctx) H.set_var('context', nil, ctx, 'k', 2) end\n"
+            'local eg = "eoc_glob:TICK"\n',
         )
-        ok_report = run_fast_gate(root, files=None, base="HEAD")
+        report = run_fast_gate(root, files=None, base="HEAD")
+        self.assertFalse(report.passed)
+        self.assertEqual(len(report.errors), 10, report.errors)
+
+        # Comments and non-legacy keys (eoc_glob_started:, eoc_deact:) must pass.
+        self.write(
+            root,
+            "data/mods/dda/eoc_portal.lua",
+            "-- H.run_eoc('EOC_OLD')\n"
+            "local hooks = require('ccb_hooks')\n"
+            "hooks.every {\n"
+            "    id = 'dda:portal_storm.tick',\n"
+            "    scope = 'world',\n"
+            "    interval = 10,\n"
+            "    start_key = 'eoc_glob_started:PORTAL_TICK',\n"
+            "    deact_key = 'eoc_deact:PORTAL_TICK',\n"
+            "}\n",
+        )
+        clean_report = run_fast_gate(root, files=None, base="HEAD")
+        self.assertTrue(clean_report.passed, clean_report.errors)
+
+    def test_validates_hook_ids_prefixes_params_migrations_and_ratchet(self) -> None:
+        import json
+
+        root = self.make_repo()
+        self.write(
+            root,
+            "ai/refactor/ratchet.json",
+            json.dumps(
+                {
+                    "schema_version": 2,
+                    "lua_eoc_ratchet": {
+                        "mods": {"dda": 1},
+                        "transition_bridge": {
+                            "path": "data/lua/ccb_hooks_transition.lua",
+                            "max_count": 2,
+                        },
+                    },
+                }
+            ),
+        )
+        self.write(
+            root,
+            "data/mods/dda/mod.lua",
+            'local ccb = require("ccb")\nreturn ccb.ModDefinition { id = "ccb" }\n',
+        )
+        valid_dda = self.write(
+            root,
+            "data/mods/dda/logic/portal.lua",
+            "local hooks = require('ccb_hooks')\n"
+            "hooks.define {\n"
+            "    id = 'dda:portal_storm.worsen',\n"
+            "    kind = 'action',\n"
+            "    params = { actor = 'creature' },\n"
+            "    run = function(p) return true end,\n"
+            "}\n"
+            "hooks.override('xedra:fae.stare', { run = function(p) return true end })\n"
+            "hooks.wrap('mom:psi.focus', function(next, p) return next(p) end)\n"
+            "hooks.on('isolation_protocol:core.ready', function() end)\n"
+            "hooks.emit('desert_region:sand.blow', { level = 1 })\n"
+            "hooks.call('perk_melee:strike.hit', { actor = nil })\n"
+            "hooks.query('xedrawood:fae.can_sing', { actor = nil })\n"
+            "hooks.schedule(5, 'dda:portal_storm.worsen', { level = 2 })\n",
+        )
+        valid_mig = self.write(
+            root,
+            "data/mods/dda/migrations/task_handlers.lua",
+            "local ccb = require('ccb')\n"
+            "local transition = require('ccb_hooks_transition')\n"
+            "ccb.runtime.migrate_task_handler('ccb', 'eoc:OLD', function(old)\n"
+            "    return { handler_id = '__ccb_hook_task', payload_version = 1,\n"
+            "             payload = { hook_id = 'dda:portal_storm.worsen', args = old } }\n"
+            "end)\n"
+            "transition.retire_tasks({ { 'no_hope', 'eoc:SHADOW_OLD' } })\n",
+        )
+        valid_bridge = self.write(
+            root,
+            "data/lua/ccb_hooks_transition.lua",
+            "local function call_old(ctx) return H.run_eoc('EOC_A', ctx) end\n",
+        )
+        ok_report = run_fast_gate(
+            root,
+            files=[valid_dda, valid_mig, valid_bridge],
+            added_files=set(),
+        )
         self.assertTrue(ok_report.passed, ok_report.errors)
 
-        # Duplicating the relocated call (2 added vs 1 removed) or adding a new target fails.
-        self.write(
+        bad_hooks = self.write(
             root,
-            "data/mods/dda/eoc_portal.lua",
-            "local function f(ctx) return H.run_eoc('EOC_OLD', ctx) end\n"
-            "local function g(ctx) return H.run_eoc('EOC_OLD', ctx) end\n"
-            "local function h(ctx) return H.run_eoc('EOC_NEW', ctx) end\n",
+            "data/mods/dda/logic/bad_hooks.lua",
+            "local hk = require('ccb_hooks')\n"
+            "hk.define { id = 'dda:missing_params.act', run = function() end }\n"
+            "hk.define { id = 'ccb:bad_alias.act', params = {} }\n"
+            "hk.define { id = 'xedra:wrong_owner.act', params = {} }\n"
+            "hk.call('BadUpper:dom.act', {})\n"
+            "hk.query('dda:no_dot', {})\n"
+            "hk.schedule(10, 'mindovermatter:not_normalized.act', {})\n"
+            "hk.every { id = 'unknown_mod:tick.loop', interval = 10 }\n",
         )
-        dup_report = run_fast_gate(root, files=None, base="HEAD")
-        self.assertFalse(dup_report.passed)
-        self.assertEqual(len(dup_report.errors), 2, dup_report.errors)
-
-        # Relocating a 12-hex hash STILL fails unconditionally.
-        self.write(
+        bad_mig = self.write(
             root,
-            "data/mods/dda/eoc_portal.lua",
-            "local function dlg_p_dda_0123456789ab() return true end\n",
+            "data/mods/Magiclysm/migrations/task_handlers.lua",
+            "local hooks = require('ccb_hooks')\n"
+            "hooks.define { id = 'magiclysm:bad.hook', params = {} }\n"
+            "ccb.tasks.after(1, 'tick', {}, 1, 'world')\n"
+            "H.run_eoc('EOC_BAD')\n"
+            "some_gameplay_fn()\n",
         )
-        hash_report = run_fast_gate(root, files=None, base="HEAD")
-        self.assertFalse(hash_report.passed)
-        self.assertIn("new EOC handler / machine-hashed identifier pattern forbidden", "\n".join(hash_report.errors))
+        bad_ratchet_mod = self.write(
+            root,
+            "data/mods/dda/legacy_existing.lua",
+            "local function x() return H.run_eoc('E1') end\n"
+            "local function y() return H.run_eoc('E2') end\n",
+        )
+        bad_bridge = self.write(
+            root,
+            "data/lua/ccb_hooks_transition.lua",
+            "local a = H.run_eoc('A')\n"
+            "local b = H.test_eoc('B')\n"
+            "local c = H.schedule_eoc(1, 'eoc:C')\n",
+        )
+        bad_report = run_fast_gate(
+            root,
+            files=[bad_hooks, bad_mig, bad_ratchet_mod, bad_bridge],
+            added_files=set(),
+        )
+        self.assertFalse(bad_report.passed)
+        joined = "\n".join(bad_report.errors)
+        self.assertIn("requires a non-nil 'params' table", joined)
+        self.assertIn("unknown/unnormalized hook prefix 'ccb'", joined)
+        self.assertIn("must use owning mod prefix 'dda:'", joined)
+        self.assertIn("invalid hook ID 'BadUpper:dom.act'", joined)
+        self.assertIn("invalid hook ID 'dda:no_dot'", joined)
+        self.assertIn("unknown/unnormalized hook prefix 'mindovermatter'", joined)
+        self.assertIn("unknown/unnormalized hook prefix 'unknown_mod'", joined)
+        self.assertIn("hooks.define forbidden in migrations/task_handlers.lua", joined)
+        self.assertIn("'ccb.tasks.after' forbidden in migrations/task_handlers.lua", joined)
+        self.assertIn("legacy EOC logic forbidden inside migrations/task_handlers.lua", joined)
+        self.assertIn("only allows migrate_task_handler/retirement rules, got 'some_gameplay_fn'", joined)
+        self.assertIn("data/mods/dda: legacy EOC count 2 exceeds ratchet max 1", joined)
+        self.assertIn("data/lua/ccb_hooks_transition.lua: legacy EOC count 4 exceeds ratchet max 2", joined)
 
 
 if __name__ == "__main__":
