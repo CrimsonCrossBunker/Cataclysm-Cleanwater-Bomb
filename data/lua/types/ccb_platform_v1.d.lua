@@ -12331,8 +12331,8 @@ function CcbPlatformRuntime.character_recurring(effect_handler, interval_handler
 ---change or stop other observers. Construction, loading, character creation,
 ---and initial multiplayer snapshots do not notify. Later local replica changes
 ---notify locally; this subscription does not itself transmit network events.
----@param event_name string `world_ready`, `before_save`, `after_save`, `shutdown`, `character_ready`, `character_conditions_changed`, `avatar_death`, `game:befor_installs_cbm`, `game:character_gender_changed`, or `game:<event>`.
----@param handler_id string
+---@param event_name string `world_ready`, `hooks_frozen`, `before_save`, `after_save`, `shutdown`, `character_ready`, `character_conditions_changed`, `avatar_death`, `game:befor_installs_cbm`, `game:character_gender_changed`, or `game:<event>`.
+---@param handler_id string|fun(payload?: any): any
 function CcbPlatformRuntime.on(event_name, handler_id) end
 
 ---@class CcbNativeHookOptions
@@ -12618,6 +12618,47 @@ function CcbPlatformDialogueApi.limits() end
 ---@field reason string Dialogue reason, possibly empty.
 ---@field topic string Topic currently being rendered.
 ---@field phase 'line'|'responses' Return a string for `line`, or CcbPlatformDialogueResponse[] for `responses`.
+
+---@class PlatformTaskHandlerRewriteInput
+---@field task_id integer
+---@field handler_id string
+---@field owner string
+---@field scope? 'world'|'character'
+---@field payload? table<string, any>
+
+---@class PlatformTaskHandlerRewriteOutput
+---@field hook_id? string Target Native Hook ID executed via `__ccb_hook_task`.
+---@field args? table<string, any> Rewritten persistent payload args table.
+---@field owner? string Target owning Mod runtime ID.
+---@field handler_id? string Target handler ID (defaults to `__ccb_hook_task` when `hook_id` is supplied).
+---@field retire? boolean True to retire the task silently.
+
+---Register a load-time task migration or silent retirement rule executed before invalid task retirement.
+---Passing nil (or returning nil, false, or { retire = true }) drops obsolete saved tasks silently without player popups.
+---@param old_owner string
+---@param old_handler string
+---@param fn? fun(task: PlatformTaskHandlerRewriteInput): (PlatformTaskHandlerRewriteOutput|boolean|nil)
+function CcbPlatformRuntime.migrate_task_handler(old_owner, old_handler, fn) end
+
+---Temporary transition primitive returning the numeric 0-based world load order index of a loaded Mod (TODO(L2-6): delete).
+---@param mod_id string
+---@return integer|nil
+function CcbPlatformRuntime.mod_load_index(mod_id) end
+
+---Temporary transition primitive invoking a legacy EOC handler in a specific Mod runtime (TODO(L2-6): delete).
+---@param mod_id string
+---@param handler_id string
+---@param payload? PlatformCallEocOptions
+---@return any
+function CcbPlatformRuntime.call_eoc_in_mod(mod_id, handler_id, payload) end
+
+---Temporary transition primitive scheduling a persistent legacy EOC task in a specific Mod runtime (TODO(L2-6): delete).
+---@param mod_id string
+---@param turns integer
+---@param handler_id string
+---@param payload? table<string, any>
+---@return integer
+function CcbPlatformRuntime.schedule_eoc_in_mod(mod_id, turns, handler_id, payload) end
 
 ---@class PlatformTaskMigration
 ---@field task_id integer
@@ -20188,11 +20229,181 @@ function CcbNeedsApi.modify_pain(character, delta) end
 function CcbCharactersApi.consumption_count(character, item, window) end
 end
 
+---@class CcbNativeHookDefineSpec
+---@field id string Canonical hook ID (`<prefix>:<domain>.<action>`).
+---@field kind 'action'|'query'|'event'
+---@field params table<string, any> Parameter schema table (required; `{}` when parameterless).
+---@field when? fun(p: table<string, any>): boolean
+---@field run? fun(p: table<string, any>): ...
+
+---@class CcbNativeHookOverrideSpec
+---@field when? fun(p: table<string, any>): boolean
+---@field run? fun(p: table<string, any>): ...
+
+---@class CcbNativeHookCharacterRecurringSpec
+---@field hook_id string
+---@field interval integer|fun(p: table<string, any>): integer
+---@field deact_key? string
+---@field legacy_due_key? string
+---@field avatar_only? boolean
+
+---@class CcbNativeHookScheduleOpts
+---@field scope? 'world'|'character'
+---@field actor? GameHandle
+---@field participants? table<string, GameHandle>
+---@field interval_turns? integer
+
+---@class CcbNativeHookFrozenEntry
+---@field id string
+---@field slot_id integer
+---@field kind 'action'|'query'|'event'
+---@field params table<string, any>
+---@field owner_mod_id string
+---@field when_owner_mod_id string
+---@field run_owner_mod_id string
+---@field single_state boolean
+---@field when_fn? fun(p: table<string, any>): boolean
+---@field run_fn? fun(p: table<string, any>): ...
+---@field wrappers? (fun(next_fn: fun(p: table<string, any>): ..., p: table<string, any>): ...)[]
+---@field listeners? (fun(p: table<string, any>))[]
+---@field has_conflicts boolean
+
+---@class CcbNativeHookFrozenSnapshot
+---@field caller_mod_id string
+---@field hooks table<string, CcbNativeHookFrozenEntry>
+
+---@class CcbHooksNative
+local CcbHooksNative = {}
+
+---@param spec CcbNativeHookDefineSpec
+function CcbHooksNative.register_define(spec) end
+
+---@param id string
+---@param spec CcbNativeHookOverrideSpec
+function CcbHooksNative.register_override(id, spec) end
+
+---@param id string
+---@param fn fun(next_fn: fun(p: table<string, any>): ..., p: table<string, any>): ...
+function CcbHooksNative.register_wrap(id, fn) end
+
+---@param id string
+---@param fn fun(p: table<string, any>)
+function CcbHooksNative.register_on(id, fn) end
+
+---@return boolean
+function CcbHooksNative.is_frozen() end
+
+---@return boolean
+function CcbHooksNative.is_dev_mode() end
+
+---@param mod_id string
+---@return string
+function CcbHooksNative.normalize_prefix(mod_id) end
+
+---@param id string
+---@return integer|nil
+function CcbHooksNative.slot_of(id) end
+
+---@return integer
+function CcbHooksNative.max_depth() end
+
+---@param sink fun(depth: integer, chain?: string[])
+function CcbHooksNative.set_entry_depth_sink(sink) end
+
+---@param chain string[]|string
+---@param overflow_hook? string
+function CcbHooksNative.throw_depth_error(chain, overflow_hook) end
+
+---@param fn fun(): ...
+---@return ...
+function CcbHooksNative.with_purity(fn) end
+
+---@param slot_id integer
+---@param p table<string, any>
+---@param caller_chain? string[]
+---@return ...
+function CcbHooksNative.call_slot(slot_id, p, caller_chain) end
+
+---@param id string
+---@param p table<string, any>
+---@param caller_chain? string[]
+---@return ...
+function CcbHooksNative.call_by_id(id, p, caller_chain) end
+
+---@param slot_id integer
+---@param p table<string, any>
+---@param caller_chain? string[]
+---@return ...
+function CcbHooksNative.query_slot(slot_id, p, caller_chain) end
+
+---@param id string
+---@param p table<string, any>
+---@param caller_chain? string[]
+---@return ...
+function CcbHooksNative.query_by_id(id, p, caller_chain) end
+
+---@param slot_id integer
+---@param p table<string, any>
+---@param caller_chain? string[]
+---@return any
+function CcbHooksNative.eval_when_slot(slot_id, p, caller_chain) end
+
+---@param id string
+---@param p table<string, any>
+---@param caller_chain? string[]
+---@return any
+function CcbHooksNative.eval_when_by_id(id, p, caller_chain) end
+
+---@param slot_id integer
+---@param p table<string, any>
+---@param caller_chain? string[]
+function CcbHooksNative.emit_slot(slot_id, p, caller_chain) end
+
+---@param id string
+---@param p table<string, any>
+---@param caller_chain? string[]
+function CcbHooksNative.emit_by_id(id, p, caller_chain) end
+
+---@param opts CcbNativeHookCharacterRecurringSpec
+function CcbHooksNative.register_character_recurring(opts) end
+
+---@class CcbNativeTransitionAliasSpec
+---@field hook_id string
+---@field query_hook_id? string
+---@field migrating_mod_id? string
+
+---@class CcbNativeTransitionResolution
+---@field mode 'hook'|'legacy'
+---@field load_index integer
+---@field hook_id? string
+---@field hook_kind? 'action'|'query'|'event'
+---@field mod_id? string
+---@field handler_id? string
+
+---@param turns integer
+---@param hook_id string
+---@param args? table<string, any>
+---@param opts? CcbNativeHookScheduleOpts
+---@return integer
+function CcbHooksNative.schedule_hook_task(turns, hook_id, args, opts) end
+
+---Temporary transition alias registration (TODO(L2-6): delete).
+---@param old_eoc_id string
+---@param spec CcbNativeTransitionAliasSpec
+function CcbHooksNative.register_transition_alias(old_eoc_id, spec) end
+
+---Temporary load-order-aware cross-state transition lookup (TODO(L2-6): delete).
+---@param old_eoc_id string
+---@param kind? 'run'|'test'|'schedule'
+---@return CcbNativeTransitionResolution|nil
+function CcbHooksNative.resolve_transition_target(old_eoc_id, kind) end
+
 ---@class CcbPlatformV1
 ---@field platform_version 1
 ---@field ModDefinition fun(options: ModDefinitionOptions): ModDefinition
 ---@field content CcbPlatformContent
 ---@field runtime CcbPlatformRuntime
+---@field _hooks_native CcbHooksNative
 ---@field dialogue CcbPlatformDialogueApi
 ---@field state CcbPlatformState
 ---@field tasks CcbPlatformTasks
