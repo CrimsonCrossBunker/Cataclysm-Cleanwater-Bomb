@@ -21,6 +21,7 @@
 #include "scripting/lua_platform/lua_platform_trade.h"
 #include "scripting/lua_platform/lua_platform_world.h"
 #include "domains/worldgen/mod_tileset.h"
+#include "scripting/lua_platform/hook_registry.h"
 #include "scripting/lua_platform/lua_script_hook_adapter.h"
 #include "sim/world/world_runtime.h"
 
@@ -131,7 +132,7 @@ std::string runtime_fingerprint( const std::shared_ptr<runtime> &value )
     }
     std::uint64_t state = fnv1a( content_fingerprint );
     const auto hash_variations = [&state](
-    const std::vector<mod_tileset_sprite_variation> &variations ) {
+                                     const std::vector<mod_tileset_sprite_variation> &variations ) {
         hash_part( state, std::to_string( variations.size() ) );
         for( const mod_tileset_sprite_variation &variation : variations ) {
             hash_part( state, std::to_string( variation.weight ) );
@@ -143,7 +144,7 @@ std::string runtime_fingerprint( const std::shared_ptr<runtime> &value )
     };
     std::function<void( const mod_tileset_tile_definition & )> hash_tile;
     hash_tile = [&state, &hash_variations, &hash_tile](
-    const mod_tileset_tile_definition & tile ) {
+                    const mod_tileset_tile_definition & tile ) {
         hash_part( state, std::to_string( tile.ids.size() ) );
         for( const std::string &id : tile.ids ) {
             hash_part( state, id );
@@ -276,11 +277,17 @@ void set_active_runtimes( const std::vector<std::shared_ptr<runtime>> &values,
     }
     if( active_runtimes.empty() ) {
         ccb::sim::WorldRuntime *const target_world = world != nullptr ? world : previous_world;
-        if( target_world != nullptr &&
-            target_world->script_hooks() == &shared_lua_script_hook_adapter() ) {
-            target_world->set_script_hooks( nullptr );
+        if( target_world != nullptr ) {
+            target_world->set_domain_slot( ccb::sim::WorldDomainSlot::lua_hook_registry, nullptr );
+            if( target_world->script_hooks() == &shared_lua_script_hook_adapter() ) {
+                target_world->set_script_hooks( nullptr );
+            }
         }
     } else {
+        ccb::sim::WorldRuntime *const target_world =
+            active_runtimes.front() && active_runtimes.front()->world_runtime != nullptr ?
+            active_runtimes.front()->world_runtime : world;
+        ensure_session_hook_registry( active_runtimes, target_world );
         mount_lua_script_hook_registry( active_runtimes.front()->world_runtime );
     }
 }
@@ -342,6 +349,12 @@ void hot_swap_active_runtimes(
         old.tileset_registry_generation.reset();
     }
     active_runtimes = values;
+    ccb::sim::WorldRuntime *swap_world = world;
+    if( swap_world == nullptr && !active_runtimes.empty() && active_runtimes.front() ) {
+        swap_world = active_runtimes.front()->world_runtime;
+    }
+    ensure_session_hook_registry( active_runtimes, swap_world );
+    detail::freeze_and_dispatch_hooks( swap_world );
     for( const std::shared_ptr<runtime> &owner : active_runtimes ) {
         if( !owner || !owner->world_is_ready ) {
             continue;
@@ -363,6 +376,9 @@ void clear_active_runtimes()
     cata::lua_platform::retire_trade_quote_registry();
     cata::lua_platform::dialogue::clear_response_callbacks(
         cata::lua_platform::dialogue::response_callback_origin::platform );
+    ccb::sim::WorldRuntime *const previous_world =
+        !active_runtimes.empty() && active_runtimes.front()
+        ? active_runtimes.front()->world_runtime : nullptr;
     const bool had_active_world = !active_runtimes.empty();
     for( auto owner = active_runtimes.rbegin(); owner != active_runtimes.rend(); ++owner ) {
         const std::shared_ptr<runtime> &value = *owner;
@@ -387,6 +403,9 @@ void clear_active_runtimes()
     }
     detail::stop_runtime_event_bridge();
     active_runtimes.clear();
+    if( previous_world != nullptr ) {
+        previous_world->set_domain_slot( ccb::sim::WorldDomainSlot::lua_hook_registry, nullptr );
+    }
     detail::clear_orphan_runtime_records();
     if( had_active_world ) {
         const std::size_t previous_world_generation = active_world_generation;

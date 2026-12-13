@@ -22,6 +22,7 @@
 #include "domains/creatures/creature.h"
 #include "domains/dialogue/dialogue.h"
 #include "domains/systems/global_vars.h"
+#include "scripting/lua_platform/hook_registry.h"
 #include "scripting/lua_platform/lua_platform_handle.h"
 #include "scripting/lua_platform/lua_platform_values.h"
 #include "domains/systems/magic.h"
@@ -183,6 +184,9 @@ void require_snippet_key( std::string_view value,
 unsigned int next_snippet_seed( const std::weak_ptr<runtime> &weak )
 {
     const std::shared_ptr<runtime> owner = weak.lock();
+    if( owner ) {
+        require_hook_purity( owner.get(), "services.snippets" );
+    }
     if( !owner || !owner->world_is_ready || owner->callback_depth <= 0 ) {
         throw std::runtime_error(
             "Platform snippet randomness is only available inside a runtime callback" );
@@ -193,6 +197,9 @@ unsigned int next_snippet_seed( const std::weak_ptr<runtime> &weak )
 const ccb::sim::WorldRuntime *require_native_snippet_world( const std::weak_ptr<runtime> &weak )
 {
     const std::shared_ptr<runtime> owner = weak.lock();
+    if( owner ) {
+        require_hook_purity( owner.get(), "services.snippets" );
+    }
     if( !owner || !owner->world_is_ready || owner->callback_depth <= 0 ) {
         throw std::runtime_error(
             "Native snippet randomness is only available inside a runtime callback" );
@@ -220,6 +227,9 @@ std::shared_ptr<runtime> require_random_runtime(
     const bool native_enchantment = false )
 {
     const std::shared_ptr<runtime> owner = weak.lock();
+    if( owner ) {
+        require_hook_purity( owner.get(), "services.random" );
+    }
     if( !owner || owner->callback_depth <= 0 ||
         ( !owner->world_is_ready && !( native_enchantment && owner->native_enchantment_random ) ) ) {
         throw std::runtime_error(
@@ -251,7 +261,7 @@ void install_snippets_service( sol::state &lua, sol::table &services,
 
     sol::table snippets = lua.create_table();
     snippets.set_function( "has_category", [require_read](
-    const std::string & category ) {
+                               const std::string & category ) {
         require_read();
         require_snippet_key( category, "services.snippets.has_category" );
         return SNIPPET.has_category( category );
@@ -262,7 +272,7 @@ void install_snippets_service( sol::state &lua, sol::table &services,
         return SNIPPET.has_snippet_with_id( snippet_id( id ) );
     } );
     snippets.set_function( "get", [require_read](
-    sol::this_state state, const std::string & id ) {
+                               sol::this_state state, const std::string & id ) {
         require_read();
         require_snippet_key( id, "services.snippets.get" );
         sol::state_view lua_state( state );
@@ -282,7 +292,7 @@ void install_snippets_service( sol::state &lua, sol::table &services,
         return SNIPPET.expand( text, next_snippet_seed( weak ) );
     } );
     snippets.set_function( "random", [require_read, weak](
-    sol::this_state state, const std::string & category ) {
+                               sol::this_state state, const std::string & category ) {
         require_read();
         require_snippet_key( category, "services.snippets.random" );
         sol::state_view lua_state( state );
@@ -296,7 +306,7 @@ void install_snippets_service( sol::state &lua, sol::table &services,
                        selected->translated(), next_snippet_seed( weak ) ) );
     } );
     snippets.set_function( "native_random", [require_read, weak](
-    sol::this_state state, const std::string & category ) {
+                               sol::this_state state, const std::string & category ) {
         require_read();
         const ccb::sim::WorldRuntime *const world = require_native_snippet_world( weak );
         sol::state_view lua_state( state );
@@ -307,7 +317,7 @@ void install_snippets_service( sol::state &lua, sol::table &services,
         return sol::make_object( lua_state, SNIPPET.expand( selected->translated(), world ) );
     } );
     snippets.set_function( "native_random_id", [require_read, weak](
-    const std::string & category ) {
+                               const std::string & category ) {
         require_read();
         const ccb::sim::WorldRuntime *const world = require_native_snippet_world( weak );
         return std::string( SNIPPET.random_id_from_category( category, world ).str() );
@@ -318,7 +328,7 @@ void install_snippets_service( sol::state &lua, sol::table &services,
         return SNIPPET.expand( text, world );
     } );
     snippets.set_function( "random_named", [require_read, weak](
-    sol::this_state state, const std::string & category ) {
+                               sol::this_state state, const std::string & category ) {
         require_read();
         require_snippet_key( category, "services.snippets.random_named" );
         sol::state_view lua_state( state );
@@ -347,7 +357,7 @@ void install_text_service( sol::state &lua, sol::table &services,
                                     const sol::object & speaker_argument,
                                     const sol::object & interlocutor_argument,
                                     const sol::object & item_argument, const sol::object & context_argument,
-    const sol::optional<bool> &fallback_to_avatar ) {
+                                    const sol::optional<bool> &fallback_to_avatar ) {
         require_read();
         sol::state_view lua_state( state );
         sol::optional<cata::lua_platform::game_handle> interlocutor_handle;
@@ -472,7 +482,7 @@ void install_lore_and_messages_services( sol::state &lua, sol::table &services,
         const std::vector<std::string> known =
             ( owner && owner->world_runtime != nullptr &&
               owner->world_runtime->sim_ops() != nullptr ) ?
-            owner->world_runtime->sim_ops()->known_snippets() : std::vector<std::string>{};
+            owner->world_runtime->sim_ops()->known_snippets() : std::vector<std::string> {};
         sol::table result = lua_state.create_table(
                                 static_cast<int>( known.size() ), 0 );
         std::size_t index = 0;
@@ -489,7 +499,7 @@ void install_lore_and_messages_services( sol::state &lua, sol::table &services,
     const auto add_audible_message = [weak, require_write,
                                       platform_message_type]( const std::string & message,
                                           const sol::optional<std::string> &type,
-    const bool from_outdoors ) {
+                                          const bool from_outdoors ) {
         require_write();
         if( message.size() > 8192 ||
             message.find( '\0' ) != std::string::npos ) {
@@ -526,27 +536,28 @@ void install_lore_and_messages_services( sol::state &lua, sol::table &services,
     };
     sol::table platform_messages = services["messages"];
     platform_messages.set_function( "add", [weak, platform_message_type](
-    const std::string & message, const sol::optional<std::string> &type ) {
+                                        const std::string & message, const sol::optional<std::string> &type ) {
         const std::shared_ptr<runtime> owner = weak.lock();
         if( !owner || !owner->world_is_ready ) {
             throw std::runtime_error(
                 "services.messages.add is only available after world_ready" );
         }
+        require_hook_purity( owner.get(), "services.messages.add" );
         if( message.size() > 8192 || message.find( '\0' ) != std::string::npos ) {
             throw std::invalid_argument(
                 "services.messages.add message exceeds its native string limit" );
         }
         ccb::sim::messages::push( owner->world_runtime,
-            game_message_params( platform_message_type(
-                                     type.value_or( "neutral" ) ) ), message );
+                                  game_message_params( platform_message_type(
+                                              type.value_or( "neutral" ) ) ), message );
         return true;
     } );
     platform_messages.set_function( "add_if_audible", [add_audible_message](
-    const std::string & message, const sol::optional<std::string> &type ) {
+                                        const std::string & message, const sol::optional<std::string> &type ) {
         return add_audible_message( message, type, false );
     } );
     platform_messages.set_function( "add_from_outdoors", [add_audible_message](
-    const std::string & message, const sol::optional<std::string> &type ) {
+                                        const std::string & message, const sol::optional<std::string> &type ) {
         return add_audible_message( message, type, true );
     } );
     services["messages"] = std::move( platform_messages );
@@ -556,11 +567,11 @@ void install_random_core_functions( sol::table &random,
                                     const std::weak_ptr<runtime> &weak )
 {
     random.set_function( "int", [weak]( const std::int64_t minimum,
-    const std::int64_t maximum ) {
+                                        const std::int64_t maximum ) {
         return platform_random_integer( weak, minimum, maximum );
     } );
     random.set_function( "native_int", [weak]( const std::int64_t minimum,
-    const std::int64_t maximum ) {
+            const std::int64_t maximum ) {
         if( minimum < std::numeric_limits<int>::min() ||
             minimum > std::numeric_limits<int>::max() ||
             maximum < std::numeric_limits<int>::min() ||
@@ -573,14 +584,14 @@ void install_random_core_functions( sol::table &random,
                                         static_cast<int>( maximum ) );
     } );
     random.set_function( "native_float", [weak]( const double minimum,
-    const double maximum ) {
+            const double maximum ) {
         const std::shared_ptr<runtime> owner = require_random_runtime( weak, true );
         // Reuse the native distribution, reversed-range handling, diagnostics
         // and draw count instead of advancing the Mod's isolated stream.
         return rng_float( owner->world_runtime, minimum, maximum );
     } );
     random.set_function( "native_probability", [weak]( const double numerator,
-    const double denominator ) {
+            const double denominator ) {
         const std::shared_ptr<runtime> owner = require_random_runtime( weak, true );
         return ccb::sim::random::ratio( owner->world_runtime, numerator, denominator );
     } );
@@ -590,7 +601,7 @@ void install_random_core_functions( sol::table &random,
         return platform_random_weighted_index( native_weights, owner->world_runtime );
     } );
     random.set_function( "chance", [weak]( const std::int64_t numerator,
-    const std::int64_t denominator ) {
+                                           const std::int64_t denominator ) {
         const std::shared_ptr<runtime> owner = require_random_runtime( weak );
         if( denominator <= 0 || denominator > 1000000000LL || numerator < 0 ||
             numerator > denominator ) {
@@ -627,7 +638,7 @@ void install_random_sampling_functions( sol::table &random,
         return distribution( owner->random_engine ) == 0;
     } );
     random.set_function( "probability", [weak]( const double numerator,
-    const double denominator ) {
+            const double denominator ) {
         const std::shared_ptr<runtime> owner = require_random_runtime( weak );
         if( !std::isfinite( numerator ) || !std::isfinite( denominator ) ||
             denominator <= 0.0 || numerator < 0.0 || numerator > denominator ) {
@@ -645,7 +656,7 @@ void install_random_sampling_functions( sol::table &random,
     } );
     random.set_function( "sample_integers", [weak](
                              sol::this_state state, const std::int64_t minimum, const std::int64_t maximum,
-    const std::int64_t requested_count, const sol::optional<bool> &with_replacement ) {
+                             const std::int64_t requested_count, const sol::optional<bool> &with_replacement ) {
         if( minimum < -1000000000LL || maximum > 1000000000LL || minimum > maximum ||
             requested_count < 0 || requested_count > 1024 ) {
             throw std::invalid_argument(
@@ -674,7 +685,7 @@ void install_random_sampling_functions( sol::table &random,
         return result;
     } );
     random.set_function( "contested", [weak]( const double check,
-    const double difficulty, const sol::optional<std::int64_t> &optional_die_size ) {
+            const double difficulty, const sol::optional<std::int64_t> &optional_die_size ) {
         const std::int64_t die_size = optional_die_size.value_or( 10 );
         if( !std::isfinite( check ) || !std::isfinite( difficulty ) ||
             die_size <= 0 || die_size > 1000000000LL ) {
@@ -699,7 +710,7 @@ void install_progression_service( sol::state &lua, sol::table &services,
                                   sol::this_state state,
                                   const cata::lua_platform::game_handle & handle,
                                   const std::string & raw_kind,
-    const sol::table & ids ) {
+                                  const sol::table & ids ) {
         require_write();
         const progression_kind kind = parse_progression_kind( raw_kind );
         const std::size_t count = require_dense_array(

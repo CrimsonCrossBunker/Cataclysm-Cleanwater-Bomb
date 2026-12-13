@@ -22,6 +22,8 @@
 namespace cata::lua_platform
 {
 
+class HookRegistry;
+
 void install_mod_definition( sol::table &ccb );
 void initialize_state( sol::state &lua, const std::filesystem::path &requested_root,
                        const std::shared_ptr<runtime> &platform = nullptr,
@@ -50,6 +52,9 @@ struct test_baseline_stash {
 };
 
 struct loader_session_state {
+    loader_session_state() = default;
+    ~loader_session_state();
+
     std::vector<runtime_state> active_states;
     std::vector<runtime_state> prepared_states;
     test_baseline_stash baseline_stash;
@@ -59,6 +64,12 @@ struct loader_session_state {
     bool script_reload_in_progress = false;
     std::size_t generation_counter = 0;
 };
+
+void clear_runtime_states_hook_refs( std::vector<runtime_state> &states ) noexcept;
+void release_runtime_states( std::vector<runtime_state> &states ) noexcept;
+void replace_runtime_states( std::vector<runtime_state> &dst,
+                             std::vector<runtime_state> src ) noexcept;
+void discard_and_clear_runtime_states( std::vector<runtime_state> &states );
 
 loader_session_state &session_state();
 std::string active_ordered_mod_id();
@@ -210,7 +221,9 @@ void invoke_static_fb_loader( Loader load, const JsonObject &definition, const s
 
 runtime_state load_source(
     const mod_source &source,
-    const std::shared_ptr<const std::set<std::string>> &selected_mod_ids );
+    const std::shared_ptr<const std::set<std::string>> &selected_mod_ids,
+    const std::shared_ptr<HookRegistry> &hook_registry = nullptr,
+    std::size_t load_index = 0 );
 void install_ordered_data_api( sol::state &lua, sol::table &content,
                                const std::string &source_id,
                                const std::set<std::string> &selected_mod_ids );

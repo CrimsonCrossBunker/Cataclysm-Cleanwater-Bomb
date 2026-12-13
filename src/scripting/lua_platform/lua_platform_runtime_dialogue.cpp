@@ -32,6 +32,7 @@ extern "C" {
 #include "domains/dialogue/dialogue_helpers.h"
 #include "domains/items/item_category.h"
 #include "domains/items/itype.h"
+#include "scripting/lua_platform/hook_registry.h"
 #include "scripting/lua_platform/lua_platform_bindings_coords.h"
 // Sol instantiates the bound member signatures, which need the complete ID type.
 #include "scripting/lua_platform/lua_platform_bindings_values.h" // IWYU pragma: keep
@@ -57,6 +58,8 @@ namespace
 void require_presentation_callback( const std::weak_ptr<runtime> &weak )
 {
     detail::require_live_runtime( weak, "Platform presentation" );
+    const std::shared_ptr<runtime> owner = weak.lock();
+    require_hook_purity( owner.get(), "presentation" );
     if( !detail::runtime_callback_is_active( weak ) ) {
         throw std::runtime_error(
             "Platform presentation is only available inside a runtime callback" );
@@ -103,7 +106,7 @@ void install_presentation_canvas_api(
     const std::weak_ptr<runtime> &weak )
 {
     presentation.set_function( "canvas", [weak](
-    const sol::table & options, sol::protected_function draw ) {
+                                   const sol::table & options, sol::protected_function draw ) {
         require_presentation_callback( weak );
         const std::shared_ptr<runtime> owner = weak.lock();
         if( !owner || !owner->world_is_ready ) {
@@ -123,17 +126,19 @@ void install_presentation_canvas_api(
         if( !ccb::sim::prompts::canvas_ui_available() ) {
             return false;
         }
-        static bool canvas_open = false;
-        if( canvas_open ) {
+        const auto &runtimes = detail::active_runtime_values();
+        if( std::any_of( runtimes.begin(), runtimes.end(), []( const std::shared_ptr<runtime> &rt ) {
+            return rt && rt->presentation_canvas_open;
+        } ) ) {
             throw std::runtime_error( "Platform canvases cannot be nested" );
         }
-        const restore_on_out_of_scope<bool> restore_open( canvas_open );
-        canvas_open = true;
+        const restore_on_out_of_scope<bool> restore_open( owner->presentation_canvas_open );
+        owner->presentation_canvas_open = true;
         const std::size_t generation = detail::active_world_generation;
         return ccb::sim::prompts::run_platform_canvas_window_ui(
                    title, width, height, allow_quit, asset,
                    [&owner, generation, &draw]( const ccb::sim::prompts::ScriptingCanvasFrameParams & params,
-        bool & keep_open, std::string & error_message ) {
+                                                bool & keep_open, std::string & error_message ) {
             if( !owner->world_is_ready || generation != detail::active_world_generation ) {
                 error_message = "stale Platform canvas world";
                 keep_open = false;
@@ -164,7 +169,7 @@ void install_presentation_prompt_apis(
     const std::weak_ptr<runtime> &weak )
 {
     presentation.set_function( "play_sound", [weak](
-    const std::string & file, const sol::optional<int> &volume ) {
+                                   const std::string & file, const sol::optional<int> &volume ) {
         require_presentation_callback( weak );
         const int loudness = volume.value_or( 100 );
         if( loudness < 0 || loudness > 128 ) {
@@ -179,21 +184,21 @@ void install_presentation_prompt_apis(
             "lua_platform::presentation.notice", message );
     } );
     presentation.set_function( "notice_any_key", [weak](
-    const std::string & message ) {
+                                   const std::string & message ) {
         require_presentation_callback( weak );
         require_presentation_text( message, "any-key notice" );
         return ccb::sim::prompts::presentation_notice_any_key_ui(
                    "lua_platform::presentation.notice_any_key", message );
     } );
     presentation.set_function( "notice_top", [weak](
-    const std::string & message ) {
+                                   const std::string & message ) {
         require_presentation_callback( weak );
         require_presentation_text( message, "top notice" );
         return ccb::sim::prompts::presentation_notice_top_ui(
                    "lua_platform::presentation.notice_top", message );
     } );
     presentation.set_function( "notice_large", [weak](
-    const std::string & message ) {
+                                   const std::string & message ) {
         require_presentation_callback( weak );
         require_presentation_text( message, "large notice" );
         return ccb::sim::prompts::presentation_notice_large_ui(
@@ -206,7 +211,7 @@ void install_presentation_prompt_apis(
                    "lua_platform::presentation.confirm", question );
     } );
     presentation.set_function( "choose", [weak](
-    sol::this_state state, const std::string & prompt, const sol::table & entries ) {
+                                   sol::this_state state, const std::string & prompt, const sol::table & entries ) {
         require_presentation_callback( weak );
         require_presentation_text( prompt, "choice prompt" );
         const std::shared_ptr<runtime> owner = weak.lock();
@@ -222,7 +227,7 @@ void install_presentation_prompt_apis(
     } );
     presentation.set_function( "input_text", [weak](
                                    sol::this_state state, const std::string & prompt,
-    const sol::optional<sol::table> &options ) {
+                                   const sol::optional<sol::table> &options ) {
         require_presentation_callback( weak );
         require_presentation_text( prompt, "input prompt", 4096 );
         std::string initial;
@@ -273,7 +278,7 @@ void detail::install_runtime_dialogue_presentation_api(
         "sprite", &platform_canvas_context::sprite,
         "button", []( platform_canvas_context & context, const std::string & id,
                       const std::string & label, const float x, const float y,
-    const float w, const float h, const sol::optional<bool> &focus ) {
+                      const float w, const float h, const sol::optional<bool> &focus ) {
         return context.button( id, label, x, y, w, h, focus.value_or( false ) );
     } );
     ccb["PlatformCanvasContext"] = sol::lua_nil;
@@ -313,38 +318,38 @@ void detail::install_runtime_dialogue_presentation_api(
         "trial_chance",
         []( const platform_dialogue_context & context,
             const std::string & kind, const int difficulty,
-    const sol::optional<std::string> &skill ) {
+            const sol::optional<std::string> &skill ) {
         return context.trial_chance(
                    kind, difficulty,
                    skill.value_or( std::string() ) );
     },
-    "roll_trial",
-    []( const platform_dialogue_context & context,
-        const std::string & kind, const int difficulty,
-        const sol::optional<std::string> &skill ) {
+        "roll_trial",
+        []( const platform_dialogue_context & context,
+            const std::string & kind, const int difficulty,
+            const sol::optional<std::string> &skill ) {
         return context.roll_trial(
                    kind, difficulty,
                    skill.value_or( std::string() ) );
     },
-    "expand_text",
-    []( const platform_dialogue_context & context,
-        const std::string & text,
-        const sol::optional<std::string> &item_id ) {
+        "expand_text",
+        []( const platform_dialogue_context & context,
+            const std::string & text,
+            const sol::optional<std::string> &item_id ) {
         return context.expand_text(
                    text, item_id.value_or( std::string() ) );
     },
-    "gendered_text", &platform_dialogue_context::gendered_text,
-    "speaker", &platform_dialogue_context::speaker,
-    "interlocutor", &platform_dialogue_context::interlocutor,
-    "get", &platform_dialogue_context::get,
-    "get_string", &platform_dialogue_context::get_string,
-    "get_number", &platform_dialogue_context::get_number,
-    "speaker_variable_string", &platform_dialogue_context::speaker_variable_string,
-    "interlocutor_variable_string", &platform_dialogue_context::interlocutor_variable_string,
-    "set", &platform_dialogue_context::set,
-    "remove", &platform_dialogue_context::remove,
-    "set_conditional", &platform_dialogue_context::set_conditional,
-    "evaluate_conditional", &platform_dialogue_context::evaluate_conditional );
+        "gendered_text", &platform_dialogue_context::gendered_text,
+        "speaker", &platform_dialogue_context::speaker,
+        "interlocutor", &platform_dialogue_context::interlocutor,
+        "get", &platform_dialogue_context::get,
+        "get_string", &platform_dialogue_context::get_string,
+        "get_number", &platform_dialogue_context::get_number,
+        "speaker_variable_string", &platform_dialogue_context::speaker_variable_string,
+        "interlocutor_variable_string", &platform_dialogue_context::interlocutor_variable_string,
+        "set", &platform_dialogue_context::set,
+        "remove", &platform_dialogue_context::remove,
+        "set_conditional", &platform_dialogue_context::set_conditional,
+        "evaluate_conditional", &platform_dialogue_context::evaluate_conditional );
     ccb["PlatformDialogueContext"] = sol::lua_nil;
 
     install_dialogue_table_api( lua, ccb, weak );

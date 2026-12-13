@@ -314,6 +314,13 @@ std::size_t value_storage_size( const script_persistent_value &value )
         }
         return size;
     }
+    if( const auto *map_val = std::get_if<script_map_value>( &value ) ) {
+        std::size_t size = sizeof( value );
+        for( const auto &[key, child] : map_val->get().values ) {
+            size += key.size() + value_storage_size( child );
+        }
+        return size;
+    }
     return sizeof( value );
 }
 
@@ -337,7 +344,90 @@ sol::object script_diag_value_to_lua(
 }
 
 static script_persistent_value read_value( const sol::object &value, const std::string &api_name,
-        const std::size_t string_bytes, const int depth, std::size_t &nodes )
+        const std::size_t string_bytes, const int depth, std::size_t &nodes,
+        const bool allow_nested_maps, std::vector<const void *> &ancestors );
+
+static const void *lua_table_pointer( const sol::table &table )
+{
+    lua_State *const state = table.lua_state();
+    const int stack_top = lua_gettop( state );
+    table.push();
+    const void *const identity = lua_topointer( state, -1 );
+    lua_settop( state, stack_top );
+    return identity;
+}
+
+static script_persistent_value read_persistent_table_value(
+    const sol::table &table, const std::string &api_name,
+    const std::size_t string_bytes, const int depth, std::size_t &nodes,
+    const bool allow_nested_maps, std::vector<const void *> &ancestors )
+{
+    const void *const identity = lua_table_pointer( table );
+    if( identity != nullptr &&
+        std::find( ancestors.begin(), ancestors.end(), identity ) != ancestors.end() ) {
+        throw std::invalid_argument( api_name + " cannot contain table cycles" );
+    }
+    ancestors.push_back( identity );
+    struct ancestor_pop {
+        std::vector<const void *> &vec;
+        ~ancestor_pop() {
+            vec.pop_back();
+        }
+    } pop_guard{ ancestors };
+
+    bool has_string_keys = false;
+    bool has_number_keys = false;
+    std::size_t count = 0;
+    for( const auto &entry : table ) {
+        ++count;
+        const sol::type key_type = entry.first.get_type();
+        if( key_type == sol::type::number ) {
+            has_number_keys = true;
+            const double index = entry.first.as<double>();
+            if( count > 512 || index < 1 || index > 512 || std::floor( index ) != index ) {
+                throw std::invalid_argument( api_name + " requires dense array keys" );
+            }
+        } else if( allow_nested_maps && key_type == sol::type::string ) {
+            has_string_keys = true;
+            if( count > 512 ) {
+                throw std::invalid_argument( api_name + " exceeds map limits" );
+            }
+        } else {
+            throw std::invalid_argument( api_name + " requires dense array keys" );
+        }
+    }
+    if( has_string_keys && has_number_keys ) {
+        throw std::invalid_argument( api_name + " cannot mix string and integer keys" );
+    }
+    if( has_string_keys ) {
+        script_persistent_map map_val;
+        for( const auto &entry : table ) {
+            const std::string key = entry.first.as<std::string>();
+            if( key.empty() || key.size() > persistent_state_max_key_bytes ) {
+                throw std::invalid_argument( api_name + " map key exceeds limits" );
+            }
+            map_val.values.emplace(
+                key, read_value( entry.second, api_name, string_bytes, depth + 1,
+                                 nodes, allow_nested_maps, ancestors ) );
+        }
+        return script_map_value( std::move( map_val ) );
+    }
+    script_persistent_array array;
+    array.values.reserve( count );
+    for( std::size_t index = 1; index <= count; ++index ) {
+        const sol::object child = table.raw_get<sol::object>( index );
+        if( child.get_type() == sol::type::nil ) {
+            throw std::invalid_argument( api_name + " requires dense array keys" );
+        }
+        array.values.push_back( read_value( child, api_name, string_bytes, depth + 1,
+                                            nodes, allow_nested_maps, ancestors ) );
+    }
+    return script_array_value( std::move( array ) );
+}
+
+static script_persistent_value read_value( const sol::object &value, const std::string &api_name,
+        const std::size_t string_bytes, const int depth, std::size_t &nodes,
+        const bool allow_nested_maps, std::vector<const void *> &ancestors )
 {
     if( ++nodes > 512 || depth > 8 ) {
         throw std::invalid_argument( api_name + " exceeds array structural limits" );
@@ -372,36 +462,22 @@ static script_persistent_value read_value( const sol::object &value, const std::
             }
             return text;
         }
-        case sol::type::table: {
-            const sol::table table = value.as<sol::table>();
-            std::size_t count = 0;
-            for( const auto &entry : table ) {
-                if( ++count > 512 || entry.first.get_type() != sol::type::number ) {
-                    throw std::invalid_argument( api_name + " requires dense array keys" );
-                }
-                const double index = entry.first.as<double>();
-                if( index < 1 || index > 512 || std::floor( index ) != index ) {
-                    throw std::invalid_argument( api_name + " requires dense array keys" );
-                }
-            }
-            script_persistent_array array;
-            array.values.reserve( count );
-            for( std::size_t index = 1; index <= count; ++index ) {
-                const sol::object child = table.raw_get<sol::object>( index );
-                array.values.push_back( read_value( child, api_name, string_bytes, depth + 1, nodes ) );
-            }
-            return script_array_value( std::move( array ) );
-        }
+        case sol::type::table:
+            return read_persistent_table_value(
+                       value.as<sol::table>(), api_name, string_bytes, depth,
+                       nodes, allow_nested_maps, ancestors );
         default:
             throw std::invalid_argument( api_name + " only accepts scalar values, NullValue, or dense arrays" );
     }
 }
 
 script_persistent_value script_persistent_value_from_lua( const sol::object &value,
-        const std::string &api_name, const std::size_t string_bytes )
+        const std::string &api_name, const std::size_t string_bytes,
+        const bool allow_nested_maps )
 {
     std::size_t nodes = 0;
-    return read_value( value, api_name, string_bytes, 0, nodes );
+    std::vector<const void *> ancestors;
+    return read_value( value, api_name, string_bytes, 0, nodes, allow_nested_maps, ancestors );
 }
 
 sol::object script_persistent_value_to_lua( sol::state_view lua,
@@ -415,6 +491,13 @@ sol::object script_persistent_value_to_lua( sol::state_view lua,
             std::size_t index = 1;
             for( const auto &child : entry.get().values ) {
                 result[index++] = script_persistent_value_to_lua( lua, child );
+            }
+            return sol::make_object( lua, result );
+        } else if constexpr( std::is_same_v<value_type, script_map_value> )
+        {
+            sol::table result = lua.create_table();
+            for( const auto &[key, child] : entry.get().values ) {
+                result[key] = script_persistent_value_to_lua( lua, child );
             }
             return sol::make_object( lua, result );
         } else if constexpr( std::is_same_v<value_type, script_persistent_tripoint> )

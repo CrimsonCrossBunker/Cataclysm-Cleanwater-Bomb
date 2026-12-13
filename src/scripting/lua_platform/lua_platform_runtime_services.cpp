@@ -20,6 +20,7 @@
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
 #include "domains/items/item_location.h"
+#include "scripting/lua_platform/hook_registry.h"
 #include "scripting/lua_platform/lua_platform_achievements.h"
 #include "scripting/lua_platform/lua_platform_activities.h"
 #include "scripting/lua_platform/lua_platform_addictions.h"
@@ -193,7 +194,8 @@ struct use_context_data {
         }
         cata::lua_platform::retire_item_handle_identity( used_item );
         used_item.convert( itype_id( target.value() ), used_item_location.carrier() );
-        used_item.active = active_state.value_or( false ) || ccb::domains::items::has_temperature( used_item );
+        used_item.active = active_state.value_or( false ) ||
+                           ccb::domains::items::has_temperature( used_item );
     }
 
     void set_charges( std::int64_t value ) const {
@@ -448,7 +450,9 @@ rt_services_detail::service_install_context make_service_install_context(
         require_live_runtime( weak, "Platform domain services" );
     };
     auto require_write = [weak]() {
+        const std::shared_ptr<runtime> owner = weak.lock();
         require_live_runtime( weak, "Platform domain mutations" );
+        require_hook_purity( owner.get(), "Platform domain mutation" );
         if( !runtime_callback_is_active( weak ) ) {
             throw std::runtime_error(
                 "Platform domain mutations are only available inside a runtime callback" );
@@ -464,6 +468,9 @@ rt_services_detail::service_install_context make_service_install_context(
     };
     auto random_index = [weak]( const std::size_t count ) {
         const std::shared_ptr<runtime> owner = weak.lock();
+        if( owner ) {
+            require_hook_purity( owner.get(), "services.random" );
+        }
         if( !owner || !owner->world_is_ready || owner->callback_depth <= 0 ) {
             throw std::runtime_error(
                 "Platform gameplay randomness is only available inside a runtime callback" );

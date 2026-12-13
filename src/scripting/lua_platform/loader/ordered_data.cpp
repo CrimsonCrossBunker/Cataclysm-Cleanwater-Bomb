@@ -1,11 +1,16 @@
 #include "scripting/lua_platform/loader/static_writers.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <set>
 #include <stdexcept>
 #include <system_error>
 #include <utility>
+
+#include "domains/systems/cata_path.h"
+#include "domains/systems/json_loader.h"
+#include "scripting/lua_platform/hook_registry.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -31,6 +36,7 @@ extern "C" {
 #include "domains/systems/debug.h"
 #include "domains/game/init.h"
 #include "scripting/lua_platform/lua_platform_content.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
 #include "domains/character/martialarts.h"
 #include "domains/missions/mission.h"
 #include "domains/systems/native_file_path.h"
@@ -78,8 +84,115 @@ auto tainted_catalog_definition( const std::string &source, const char *type,
 }
 } // namespace
 
+namespace
+{
+
+void append_unique_dep( std::vector<std::string> &deps, const std::string &dep )
+{
+    if( !dep.empty() &&
+        std::find( deps.begin(), deps.end(), dep ) == deps.end() ) {
+        deps.push_back( dep );
+    }
+}
+
+void read_modinfo_dependencies(
+    const std::filesystem::path &root, std::vector<std::string> &deps )
+{
+    std::error_code ec;
+    const std::filesystem::path modinfo = root / "modinfo.json";
+    if( !std::filesystem::is_regular_file( modinfo, ec ) ) {
+        return;
+    }
+    const cata_path cpath( cata_path::root_path::unknown, modinfo );
+    const std::optional<JsonValue> parsed = json_loader::from_path_opt( cpath );
+    if( !parsed ) {
+        return;
+    }
+    auto collect_from_obj = [&deps]( const JsonObject & obj ) {
+        if( !obj.has_array( "dependencies" ) ) {
+            obj.allow_omitted_members();
+            return;
+        }
+        for( const std::string dep : obj.get_array( "dependencies" ) ) {
+            append_unique_dep( deps, dep );
+        }
+        obj.allow_omitted_members();
+    };
+    if( parsed->test_object() ) {
+        collect_from_obj( parsed->get_object() );
+    } else if( parsed->test_array() ) {
+        for( const JsonObject obj : parsed->get_array() ) {
+            collect_from_obj( obj );
+        }
+    }
+}
+
+void populate_source_dependencies( const mod_source &resolved, runtime &platform )
+{
+    platform.mod_dependencies.clear();
+    if( resolved.type != mod_source_type::mod ) {
+        return;
+    }
+    std::error_code ec;
+    if( std::filesystem::is_regular_file( resolved.root / "mod.lua", ec ) ) {
+        mod_definition mod_def;
+        std::string mod_err;
+        if( read_mod_definition( resolved.root, mod_def, mod_err ) ) {
+            for( const std::string &dep : mod_def.dependencies ) {
+                append_unique_dep( platform.mod_dependencies, dep );
+            }
+        }
+    }
+    read_modinfo_dependencies( resolved.root, platform.mod_dependencies );
+}
+
+} // namespace
+
+void clear_runtime_states_hook_refs( std::vector<runtime_state> &states ) noexcept
+{
+    for( runtime_state &state : states ) {
+        if( state.platform && state.platform->hook_registry ) {
+            state.platform->hook_registry->clear_lua_refs();
+            state.platform->hook_registry.reset();
+        }
+    }
+}
+
+void release_runtime_states( std::vector<runtime_state> &states ) noexcept
+{
+    clear_runtime_states_hook_refs( states );
+    states.clear();
+}
+
+void replace_runtime_states( std::vector<runtime_state> &dst,
+                             std::vector<runtime_state> src ) noexcept
+{
+    clear_runtime_states_hook_refs( dst );
+    dst = std::move( src );
+}
+
+void discard_and_clear_runtime_states( std::vector<runtime_state> &states )
+{
+    for( auto it = states.rbegin(); it != states.rend(); ++it ) {
+        discard_runtime( it->platform );
+    }
+    release_runtime_states( states );
+}
+
+loader_session_state::~loader_session_state()
+{
+    clear_runtime_states_hook_refs( prepared_states );
+    prepared_states.clear();
+    clear_runtime_states_hook_refs( active_states );
+    active_states.clear();
+    clear_runtime_states_hook_refs( baseline_stash.states );
+    baseline_stash.states.clear();
+}
+
 runtime_state load_source( const mod_source &source,
-                           const std::shared_ptr<const std::set<std::string>> &selected_mod_ids )
+                           const std::shared_ptr<const std::set<std::string>> &selected_mod_ids,
+                           const std::shared_ptr<HookRegistry> &hook_registry,
+                           const std::size_t load_index )
 {
     const mod_source resolved = resolve_source( source );
     DebugLog( D_WARNING, D_MAIN )
@@ -95,6 +208,11 @@ runtime_state load_source( const mod_source &source,
     result.lua = std::make_unique<sol::state>();
     result.platform = make_runtime( resolved.id, session_state().generation_counter + 1,
                                     *result.lua, resolved.root, nullptr );
+    populate_source_dependencies( resolved, *result.platform );
+    result.platform->mod_load_index = load_index;
+    if( hook_registry ) {
+        result.platform->hook_registry = hook_registry;
+    }
     initialize_state( *result.lua, resolved.root, result.platform, result.selected_mod_ids,
                       result.type, true );
     // Pause GC while executing the Mod entry script: avoids GC churn during
@@ -106,7 +224,15 @@ runtime_state load_source( const mod_source &source,
         lua_gc( L, LUA_GCCOLLECT );
         lua_gc( L, LUA_GCRESTART );
     } );
-    execute_file( *result.lua, resolved.entry, "Lua-first Mod '" + resolved.id + "' entry" );
+    try {
+        execute_file( *result.lua, resolved.entry, "Lua-first Mod '" + resolved.id + "' entry" );
+    } catch( ... ) {
+        if( result.platform && result.platform->hook_registry ) {
+            result.platform->hook_registry->clear_lua_refs();
+            result.platform->hook_registry.reset();
+        }
+        throw;
+    }
     return result;
 }
 
@@ -208,7 +334,7 @@ void install_ordered_world_and_region_api( sol::table &content, const std::strin
                               write_static_region_settings_map_extras ) );
     content.set_function( "define_monster_attack", static_catalog_definition(
                               source_id, "monster_attack", static_fb_loader::monster_attack,
-    []( native_flex_writer & json, const sol::table & attack ) {
+                              []( native_flex_writer & json, const sol::table & attack ) {
         write_static_monster_attack_fields( json, attack, "attack_type" );
     } ) );
     content.set_function( "define_magic_type", static_catalog_definition(
@@ -325,7 +451,7 @@ void install_ordered_catalog_and_tile_api( sol::table &content, const std::strin
                               write_static_start_location ) );
     content.set_function( "define_mission", tainted_catalog_definition(
                               source_id, "mission_definition", [&source_id]( native_flex_writer & json,
-    const sol::table & options ) {
+                                      const sol::table & options ) {
         write_static_mission( json, options, source_id );
     }, mission_type::load_mission_type ) );
 }
@@ -360,7 +486,7 @@ void install_ordered_character_and_entity_api( sol::table &content, const std::s
                               source_id, "conduct", static_fb_loader::achievement,
                               write_static_achievement ) );
     content.set_function( "set_martial_art_handler",
-    [&source_id]( const std::string & id, const std::string & phase, const std::string & handler ) {
+                          [&source_id]( const std::string & id, const std::string & phase, const std::string & handler ) {
         taint_static_fb_capture();
         set_ordered_martial_art_handler( matype_id( id ), phase, source_id, handler );
     } );
@@ -368,7 +494,7 @@ void install_ordered_character_and_entity_api( sol::table &content, const std::s
                               source_id, "npc", static_fb_loader::npc,
                               write_static_npc ) );
     content.set_function( "define_npc_class", tainted_catalog_definition(
-    source_id, "npc_class", [&source_id]( native_flex_writer & json, const sol::table & options ) {
+                              source_id, "npc_class", [&source_id]( native_flex_writer & json, const sol::table & options ) {
         write_static_npc_class( json, options, source_id );
     }, npc_class::load_npc_class ) );
 }

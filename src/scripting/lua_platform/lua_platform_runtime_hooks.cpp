@@ -14,8 +14,12 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
+#include "scripting/lua_platform/hook_marshalling.h"
+#include "scripting/lua_platform/hook_registry.h"
+#include "scripting/lua_platform/hook_registry_api.h"
 #include "scripting/lua_platform/lua_platform_bindings_coords.h"
 #include "scripting/lua_platform/lua_platform_handle.h"
 #include "scripting/lua_platform/lua_platform_hooks.h"
@@ -33,7 +37,7 @@ void install_handler_and_number_call_apis(
     const std::weak_ptr<runtime> &weak )
 {
     runtime_api.set_function( "handler", [weak]( const std::string & id,
-    const sol::object & callback, const sol::optional<std::int64_t> &payload_version ) {
+            const sol::object & callback, const sol::optional<std::int64_t> &payload_version ) {
         const std::shared_ptr<runtime> owner = weak.lock();
         if( !owner ) {
             throw std::runtime_error( "stale Platform runtime" );
@@ -50,21 +54,23 @@ void install_handler_and_number_call_apis(
         }
         const int version = static_cast<int>( requested_version );
         if( !owner->handlers.emplace( id, handler_definition{
-        version, callback.as<sol::protected_function>()
-    } ).second ) {
+            version, callback.as<sol::protected_function>()
+        } ).second ) {
             throw std::runtime_error( "duplicate handler id '" + id + "'" );
         }
     } );
     runtime_api.set_function( "call_number", [weak]( const std::string & id,
-    const sol::variadic_args & arguments ) -> double {
+            const sol::variadic_args & arguments ) -> double {
         const std::shared_ptr<runtime> caller = weak.lock();
         if( !caller || caller->callback_depth <= 0 ||
-            find_active_runtime( caller->mod_id ) != caller ) {
+            find_active_runtime( caller->mod_id ) != caller )
+        {
             throw std::runtime_error( "runtime.call_number requires an active runtime callback" );
         }
         std::vector<double> numbers;
         numbers.reserve( arguments.size() );
-        for( const auto argument : arguments ) {
+        for( const auto argument : arguments )
+        {
             if( argument.get_type() != sol::type::number ) {
                 throw std::runtime_error( "runtime.call_number accepts only finite numbers" );
             }
@@ -76,7 +82,8 @@ void install_handler_and_number_call_apis(
         }
         // Resolve on each call so Mod order, rollback and hot reload all use
         // the same live owners as the other named runtime callbacks.
-        for( auto entry = active_runtimes.rbegin(); entry != active_runtimes.rend(); ++entry ) {
+        for( auto entry = active_runtimes.rbegin(); entry != active_runtimes.rend(); ++entry )
+        {
             const std::shared_ptr<runtime> provider = *entry;
             if( !provider ) {
                 continue;
@@ -114,7 +121,7 @@ void install_actor_call_apis(
     const std::weak_ptr<runtime> &weak )
 {
     const auto call_actor = [weak]( const std::string & id,
-    const sol::optional<game_handle> &handle, bool character_only ) {
+                                    const sol::optional<game_handle> &handle, bool character_only ) {
         const std::string api = character_only ? "runtime.call_character" : "runtime.call_creature";
         const std::shared_ptr<runtime> caller = weak.lock();
         if( !caller || !caller->world_is_ready || caller->callback_depth <= 0 ||
@@ -129,7 +136,7 @@ void install_actor_call_apis(
                                                  runtime_world_generation_storage(), actor_error );
             } else {
                 const auto resolved = handle->resolve_creature( caller->handle_runtime(),
-                                      runtime_world_generation_storage() );
+                    runtime_world_generation_storage() );
                 actor = resolved.value;
                 actor_error = resolved.error;
             }
@@ -168,11 +175,11 @@ void install_actor_call_apis(
         throw std::runtime_error( api + " references missing handler '" + id + "'" );
     };
     runtime_api.set_function( "call_character", [call_actor]( const std::string & id,
-    const game_handle & handle ) {
+            const game_handle & handle ) {
         call_actor( id, sol::optional<game_handle>( handle ), true );
     } );
     runtime_api.set_function( "call_creature", [call_actor]( const std::string & id,
-    const sol::optional<game_handle> &handle ) {
+            const sol::optional<game_handle> &handle ) {
         call_actor( id, handle, false );
     } );
 }
@@ -324,21 +331,118 @@ bool invoke_eoc_provider(
                               id + "' must return nil or a boolean" );
 }
 
+// TODO(L2-6): delete once all mods migrate off legacy EOC bridges.
+bool is_reserved_eoc_param_key( const std::string_view key ) noexcept
+{
+    return key == "actor" || key == "target" || key == "u" || key == "npc" ||
+           key == "character" || key == "beta" || key == "vars";
+}
+
+bool hook_value_to_eoc_bool( const HookValue &value, const bool default_when_nil ) noexcept
+{
+    if( std::holds_alternative<std::monostate>( value ) ||
+        std::holds_alternative<script_null_value>( value ) ) {
+        return default_when_nil;
+    }
+    if( const auto *flag = std::get_if<bool>( &value ) ) {
+        return *flag;
+    }
+    return true;
+}
+
+std::optional<bool> try_dispatch_transition_call_eoc(
+    runtime &caller, const std::string &id,
+    Creature *const u_actor, Creature *const npc_actor,
+    std::optional<sol::table> &caller_vars )
+{
+    if( !caller.hook_registry || !caller.hook_registry->is_frozen() ) {
+        return std::nullopt;
+    }
+    std::string_view old_eoc_id;
+    std::string_view kind;
+    if( id.compare( 0, 4, "eoc:" ) == 0 ) {
+        old_eoc_id = std::string_view( id ).substr( 4 );
+        kind = "run";
+    } else if( id.compare( 0, 9, "eoc_test:" ) == 0 ) {
+        old_eoc_id = std::string_view( id ).substr( 9 );
+        kind = "test";
+    } else {
+        return std::nullopt;
+    }
+    if( old_eoc_id.empty() ) {
+        return std::nullopt;
+    }
+    const std::optional<HookTransitionResolution> resolution =
+        caller.hook_registry->resolve_transition_target( old_eoc_id, kind );
+    if( !resolution ) {
+        return std::nullopt;
+    }
+    if( resolution->mode == HookTransitionResolution::Mode::legacy ) {
+        const std::shared_ptr<runtime> provider = find_active_runtime( resolution->mod_id );
+        if( !provider || !provider->world_is_ready || provider->callback_depth >= 32 ) {
+            throw std::runtime_error( "runtime.call_eoc provider is unavailable for '" + id + "'" );
+        }
+        const auto handler = provider->handlers.find( resolution->handler_id );
+        if( handler == provider->handlers.end() ) {
+            throw std::runtime_error( "runtime.call_eoc references missing handler '" + id + "'" );
+        }
+        return invoke_eoc_provider(
+                   caller, *provider, resolution->handler_id, handler->second.callback,
+                   u_actor, npc_actor, caller_vars );
+    }
+    const ResolvedHook *const hook = caller.hook_registry->find_by_id( resolution->hook_id );
+    if( hook == nullptr || !caller.lua ) {
+        return std::nullopt;
+    }
+    sol::table params = caller.lua->create_table();
+    if( u_actor != nullptr ) {
+        params["actor"] = platform_creature_handle( caller, *u_actor );
+    }
+    if( npc_actor != nullptr ) {
+        params["target"] = platform_creature_handle( caller, *npc_actor );
+    }
+    if( caller_vars ) {
+        for( const auto &kv : *caller_vars ) {
+            if( kv.first.get_type() != sol::type::string ) {
+                continue;
+            }
+            const std::string key = kv.first.as<std::string>();
+            if( !is_reserved_eoc_param_key( key ) ) {
+                params[key] = kv.second;
+            }
+        }
+    }
+    if( kind == "test" ) {
+        const std::vector<HookValue> out =
+            caller.hook_registry->query_slot( hook->slot_id, caller, params );
+        return !out.empty() && hook_value_to_eoc_bool( out[0], false );
+    }
+    if( hook->kind == HookKind::event ) {
+        caller.hook_registry->emit_slot( hook->slot_id, caller, params );
+        return true;
+    }
+    const std::vector<HookValue> out =
+        caller.hook_registry->call_slot( hook->slot_id, caller, params );
+    return out.empty() || hook_value_to_eoc_bool( out[0], true );
+}
+
 void install_call_eoc_api(
     sol::table &runtime_api,
     const std::weak_ptr<runtime> &weak )
 {
     runtime_api.set_function( "call_eoc", [weak]( const std::string & id,
-    const sol::optional<sol::table> &options ) -> bool {
+            const sol::optional<sol::table> &options ) -> bool {
         const std::shared_ptr<runtime> caller = weak.lock();
         if( !caller || !caller->world_is_ready || caller->callback_depth <= 0 ||
-            find_active_runtime( caller->mod_id ) != caller ) {
+            find_active_runtime( caller->mod_id ) != caller )
+        {
             throw std::runtime_error( "runtime.call_eoc requires a live runtime callback" );
         }
         Creature *const u_actor = resolve_optional_eoc_actor( *caller, options, "u" );
         Creature *const npc_actor = resolve_optional_eoc_actor( *caller, options, "npc" );
         std::optional<sol::table> caller_vars;
-        if( options ) {
+        if( options )
+        {
             const sol::object vobj = options->raw_get<sol::object>( "vars" );
             if( vobj.valid() && vobj.get_type() != sol::type::nil ) {
                 if( vobj.get_type() != sol::type::table ) {
@@ -347,7 +451,13 @@ void install_call_eoc_api(
                 caller_vars = vobj.as<sol::table>();
             }
         }
-        for( auto entry = active_runtimes.rbegin(); entry != active_runtimes.rend(); ++entry ) {
+        if( const std::optional<bool> routed = try_dispatch_transition_call_eoc(
+                *caller, id, u_actor, npc_actor, caller_vars ) )
+        {
+            return *routed;
+        }
+        for( auto entry = active_runtimes.rbegin(); entry != active_runtimes.rend(); ++entry )
+        {
             const std::shared_ptr<runtime> provider = *entry;
             if( !provider ) {
                 continue;
@@ -360,8 +470,8 @@ void install_call_eoc_api(
                 throw std::runtime_error( "runtime.call_eoc provider is unavailable for '" + id + "'" );
             }
             return invoke_eoc_provider(
-                *caller, *provider, id, handler->second.callback,
-                u_actor, npc_actor, caller_vars );
+                       *caller, *provider, id, handler->second.callback,
+                       u_actor, npc_actor, caller_vars );
         }
         throw std::runtime_error( "runtime.call_eoc references missing handler '" + id + "'" );
     } );
@@ -373,7 +483,7 @@ void install_recurring_and_event_apis(
 {
     runtime_api.set_function( "character_recurring", [weak](
                                   const std::string & effect_handler,
-    const std::string & interval_handler ) {
+                                  const std::string & interval_handler ) {
         const std::shared_ptr<runtime> owner = weak.lock();
         if( !owner ) {
             throw std::runtime_error( "stale Platform runtime" );
@@ -400,9 +510,9 @@ void install_recurring_and_event_apis(
         if( std::any_of(
                 owner->character_recurring_handlers.begin(),
                 owner->character_recurring_handlers.end(),
-        [&effect_handler]( const runtime::character_recurring_registration & entry ) {
-        return entry.effect_handler == effect_handler;
-    } ) ) {
+                [&effect_handler]( const runtime::character_recurring_registration & entry ) {
+            return entry.effect_handler == effect_handler;
+        } ) ) {
             throw std::runtime_error(
                 "duplicate character recurring effect handler '" +
                 effect_handler + "'" );
@@ -417,9 +527,9 @@ void install_recurring_and_event_apis(
         if( std::any_of(
                 owner->character_recurring_handlers.begin(),
                 owner->character_recurring_handlers.end(),
-        [&registration]( const runtime::character_recurring_registration & entry ) {
-        return entry.due_variable == registration.due_variable;
-    } ) ) {
+                [&registration]( const runtime::character_recurring_registration & entry ) {
+            return entry.due_variable == registration.due_variable;
+        } ) ) {
             throw std::runtime_error(
                 "character recurring state-key collision" );
         }
@@ -427,24 +537,42 @@ void install_recurring_and_event_apis(
             std::move( registration ) );
     } );
     runtime_api.set_function( "on", [weak]( const std::string & event_name,
-    const std::string & handler_id ) {
+                                            const sol::object & handler_or_fn ) {
         const std::shared_ptr<runtime> owner = weak.lock();
         if( !owner ) {
             throw std::runtime_error( "stale Platform runtime" );
         }
-        if( event_name.empty() || handler_id.empty() ) {
+        if( event_name.empty() ) {
             throw std::runtime_error( "event and handler ids cannot be empty" );
         }
         const bool lifecycle = event_name == "world_ready" || event_name == "before_save" ||
                                event_name == "after_save" || event_name == "shutdown" ||
                                event_name == "character_ready" || event_name == "character_conditions_changed" ||
-                               event_name == "avatar_death";
+                               event_name == "avatar_death" || event_name == "hooks_frozen";
         if( !lifecycle && ( event_name.size() <= 5 || event_name.compare( 0, 5, "game:" ) != 0 ) ) {
             throw std::runtime_error( "event must be a lifecycle name or game:<event>" );
         }
         if( !lifecycle && !platform_event_contract_exists(
                 std::string_view( event_name ).substr( 5 ) ) ) {
             throw std::runtime_error( "unknown native event '" + event_name + "'" );
+        }
+        std::string handler_id;
+        if( handler_or_fn.get_type() == sol::type::string ) {
+            handler_id = handler_or_fn.as<std::string>();
+            if( handler_id.empty() ) {
+                throw std::runtime_error( "event and handler ids cannot be empty" );
+            }
+        } else if( handler_or_fn.get_type() == sol::type::function ) {
+            std::size_t suffix = owner->handlers.size() + 1;
+            do {
+                handler_id = "__ccb_on_" + event_name + "_" + std::to_string( suffix++ );
+            } while( owner->handlers.count( handler_id ) != 0 );
+            handler_definition def;
+            def.payload_version = 1;
+            def.callback = handler_or_fn.as<sol::protected_function>();
+            owner->handlers.emplace( handler_id, std::move( def ) );
+        } else {
+            throw std::runtime_error( "event handler must be a registered handler id or function" );
         }
         std::vector<std::string> &subscriptions = owner->subscriptions[event_name];
         if( std::find( subscriptions.begin(), subscriptions.end(), handler_id ) !=
@@ -462,7 +590,7 @@ void install_migration_hook_dialogue_apis(
 {
     runtime_api.set_function( "migrate_task_payload", [weak](
                                   const std::string & handler_id, const std::int64_t from_version,
-    const std::int64_t to_version, const sol::object & callback ) {
+                                  const std::int64_t to_version, const sol::object & callback ) {
         const std::shared_ptr<runtime> owner = weak.lock();
         if( !owner ) {
             throw std::runtime_error( "stale Platform runtime" );
@@ -484,8 +612,8 @@ void install_migration_hook_dialogue_apis(
             owner->task_migrations[handler_id];
         const int source = static_cast<int>( from_version );
         if( !migrations.emplace( source, task_payload_migration{
-        static_cast<int>( to_version ), callback.as<sol::protected_function>()
-    } ).second ) {
+            static_cast<int>( to_version ), callback.as<sol::protected_function>()
+        } ).second ) {
             throw std::runtime_error(
                 "duplicate task payload migration for handler '" + handler_id +
                 "' from version " + std::to_string( from_version ) );
@@ -493,7 +621,7 @@ void install_migration_hook_dialogue_apis(
     } );
     runtime_api.set_function( "hook", [weak]( const std::string & hook_name,
             const std::string & handler_id,
-    const sol::optional<sol::table> &options ) {
+            const sol::optional<sol::table> &options ) {
         const std::shared_ptr<runtime> owner = weak.lock();
         if( !owner ) {
             throw std::runtime_error( "stale Platform runtime" );
@@ -521,15 +649,15 @@ void install_migration_hook_dialogue_apis(
         }
         std::vector<runtime::hook_subscription> &handlers = owner->hooks[hook_name];
         if( std::any_of( handlers.begin(), handlers.end(), [&]( const auto & entry ) {
-        return entry.handler_id == handler_id;
-    } ) ) {
+            return entry.handler_id == handler_id;
+        } ) ) {
             throw std::runtime_error( "duplicate native hook subscription '" + hook_name +
                                       "' for handler '" + handler_id + "'" );
         }
         handlers.push_back( { handler_id, priority } );
     } );
     runtime_api.set_function( "dialogue_topic", [weak]( const std::string & topic_id,
-    const std::string & handler_id ) {
+            const std::string & handler_id ) {
         const std::shared_ptr<runtime> owner = weak.lock();
         if( !owner ) {
             throw std::runtime_error( "stale Platform runtime" );
@@ -567,6 +695,7 @@ void install_runtime_callback_api(
     install_call_eoc_api( runtime_api, weak );
     install_recurring_and_event_apis( runtime_api, weak );
     install_migration_hook_dialogue_apis( runtime_api, weak );
+    install_hook_registry_api( value, lua, ccb, runtime_api );
     ccb["runtime"] = std::move( runtime_api );
 }
 

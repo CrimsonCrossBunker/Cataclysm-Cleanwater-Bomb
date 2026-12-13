@@ -2,6 +2,8 @@
 #include "scripting/lua_platform/lua_platform_runtime.h"
 #include "scripting/lua_platform/lua_platform_runtime_internal.h"
 
+#include "scripting/lua_platform/hook_registry.h"
+
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #ifdef __clang__
@@ -458,7 +460,7 @@ std::shared_ptr<runtime> find_active_runtime( const std::string_view id )
     const std::string_view runtime_id =
         separator == std::string_view::npos ? id : id.substr( 0, separator );
     const auto found = std::find_if( active_runtimes.begin(), active_runtimes.end(),
-    [runtime_id]( const std::shared_ptr<runtime> &value ) {
+                                     [runtime_id]( const std::shared_ptr<runtime> &value ) {
         return value && value->mod_id == runtime_id;
     } );
     return found == active_runtimes.end() ? nullptr : *found;
@@ -473,6 +475,7 @@ std::shared_ptr<runtime> make_runtime( const std::string &mod_id,
                                        ccb::sim::WorldRuntime *const world )
 {
     std::shared_ptr<runtime> created = std::make_shared<runtime>( mod_id, generation, lua, mod_root );
+    created->hook_registry = std::make_shared<HookRegistry>();
     if( world != nullptr ) {
         created->world_runtime = world;
         created->game_handle_owner->set_world_runtime( created->world_runtime );
@@ -498,7 +501,7 @@ bool detail::runtime_has_dialogue_topic(
     }
     const auto owner = std::find_if(
                            active_runtimes.begin(), active_runtimes.end(),
-    [&current_runtime]( const std::shared_ptr<runtime> &candidate ) {
+                           [&current_runtime]( const std::shared_ptr<runtime> &candidate ) {
         return candidate && candidate->lua != nullptr &&
                candidate->handle_runtime().is_active_match( current_runtime );
     } );
@@ -582,7 +585,7 @@ bool validate_runtime_mapgen_palettes_and_defs( const runtime &value,
     std::set<std::string> resolved_palettes;
     std::set<std::string> resolving_palettes;
     std::function<bool( const std::string & )> validate_palette =
-    [&]( const std::string & id ) {
+        [&]( const std::string & id ) {
         if( resolved_palettes.count( id ) != 0 ) {
             return true;
         }

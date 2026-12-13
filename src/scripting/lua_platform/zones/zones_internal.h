@@ -2,8 +2,10 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_ZONES_ZONES_INTERNAL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_ZONES_ZONES_INTERNAL_H
 
+#include <algorithm> // IWYU pragma: export
 #include <cstddef> // IWYU pragma: export
 #include <cstdint> // IWYU pragma: export
+#include <memory> // IWYU pragma: export
 #include <optional> // IWYU pragma: export
 #include <stdexcept> // IWYU pragma: export
 #include <string> // IWYU pragma: export
@@ -11,6 +13,9 @@
 #include <vector> // IWYU pragma: export
 
 #include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_bindings_coords.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_handle.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_sol.h" // IWYU pragma: export
 
 class zone_data;

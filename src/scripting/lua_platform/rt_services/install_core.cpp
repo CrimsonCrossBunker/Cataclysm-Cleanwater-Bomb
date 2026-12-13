@@ -16,6 +16,7 @@
 
 #include "domains/systems/calendar.h"
 #include "domains/systems/debug.h"
+#include "scripting/lua_platform/hook_registry.h"
 #include "scripting/lua_platform/lua_platform_mapgen.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/translation.h"
@@ -36,7 +37,7 @@ std::string format_platform_text( const std::weak_ptr<runtime> &weak, const std:
         throw std::runtime_error( "format text must not contain NUL" );
     }
     const std::size_t count = require_dense_array( arguments, "services.format arguments",
-                              0, std::numeric_limits<std::size_t>::max() );
+        0, std::numeric_limits<std::size_t>::max() );
     fmt::dynamic_format_arg_store<fmt::printf_context> values;
     for( std::size_t index = 1; index <= count; ++index ) {
         const sol::object value = arguments.raw_get<sol::object>( index );
@@ -161,12 +162,12 @@ void install_mapgen_and_tileset_services( sol::state &lua, sol::table &services,
 {
     sol::table mapgen = lua.create_table();
     mapgen.set_function( "on_generate", [weak](
-    const std::string & handler_id, const sol::optional<sol::table> &options ) {
+                             const std::string & handler_id, const sol::optional<sol::table> &options ) {
         register_platform_mapgen_handler( weak, handler_id, options, true,
                                           "services.mapgen.on_generate" );
     } );
     mapgen.set_function( "on_postprocess", [weak](
-    const std::string & handler_id, const sol::optional<sol::table> &options ) {
+                             const std::string & handler_id, const sol::optional<sol::table> &options ) {
         register_platform_mapgen_handler( weak, handler_id, options, false,
                                           "services.mapgen.on_postprocess" );
     } );
@@ -226,13 +227,14 @@ void install_services_core( sol::state &lua, sol::table &services,
 {
     const std::weak_ptr<runtime> &weak = ctx.weak;
     services.set_function( "format", [weak]( const std::string & text,
-    const sol::table & arguments ) -> std::string {
+            const sol::table & arguments ) -> std::string {
         return format_platform_text( weak, text, arguments );
     } );
     services.set_function( "translate", [weak]( const std::string & text,
-    const sol::optional<std::string> &context ) -> std::string {
+            const sol::optional<std::string> &context ) -> std::string {
         require_live_runtime( weak, "services.translate" );
-        if( !context ) {
+        if( !context )
+        {
             // Match native translation objects, including empty text and
             // embedded NUL. LOCALIZE's catalog lookup uses the C-string prefix;
             // disabled localization preserves the complete source bytes.
@@ -244,7 +246,7 @@ void install_services_core( sol::state &lua, sol::table &services,
     } );
     services.set_function( "translate_plural", [weak]( const std::string & singular,
             const std::string & plural, const std::int64_t count,
-    const sol::optional<std::string> &context ) -> std::string {
+            const sol::optional<std::string> &context ) -> std::string {
         return translate_platform_plural( weak, singular, plural, count, context );
     } );
     services.set_function( "message", [weak]( const std::string & message ) {
@@ -252,6 +254,7 @@ void install_services_core( sol::state &lua, sol::table &services,
         if( !owner || !owner->world_is_ready ) {
             throw std::runtime_error( "services are only available after world_ready" );
         }
+        require_hook_purity( owner.get(), "services.message" );
         ccb::sim::messages::push( owner->world_runtime, message );
     } );
     services.set_function( "diagnostic", [weak]( const std::string & message ) {

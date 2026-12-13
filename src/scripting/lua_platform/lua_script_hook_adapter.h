@@ -219,6 +219,9 @@ class LuaDomainScriptPortAdapter final : public ccb::sim::scripting::IDomainScri
         bool validate_mods(
             const std::vector<ccb::sim::scripting::ModSource> &sources,
             std::string &error ) override;
+        bool list_registered_hooks(
+            const std::vector<std::string> &filter_mods,
+            bool json_output, std::ostream &out, std::string &error ) override;
         std::vector<std::string> loaded_mod_ids() const override;
         bool has_primary_mapgen_for( std::string_view terrain_id ) const override;
         bool reload_active_mods( std::string &error ) override;
