@@ -160,27 +160,27 @@ hooks.every {
         xedra_dir.write( std::filesystem::u8path( "main.lua" ),
                          "package.path = package.path .. ';' .. " + lua_quote( xedra_path + "/?.lua" ) + "\n" +
                          R"lua(
-local H = {}
-local E = { run = {}, cond = {}, dyn_cond = {}, H = H }
-require("ccb_runtime_helpers").attach(H, E)
-require("eoc_dreams_inventors")(E, H)
-require("eoc_hedge_magic")(E, H)
-_G.__test_E = E
-_G.__test_H = H
+local transition = require("ccb_hooks_transition")
+require("logic.dreams_inventors")
+require("logic.hedge_magic")
+_G.__test_E = {
+    run = {
+        EOC_DREAMS_OR_NIGHTMARES_MANA = function(ctx)
+            return transition.call_eoc("EOC_DREAMS_OR_NIGHTMARES_MANA", {
+                actor = type(ctx) == "table" and (ctx.actor or ctx.u) or nil,
+            })
+        end,
+    },
+}
+_G.__test_H = { ctx_new = function(u) return { u = u, actor = u } end }
 )lua" );
 
         afs_dir.write( std::filesystem::u8path( "main.lua" ),
                        "package.path = package.path .. ';' .. " + lua_quote( afs_path + "/?.lua" ) + "\n" +
                        R"lua(
-local H = {}
-local E = { run = {}, cond = {}, dyn_cond = {}, H = H }
-require("ccb_runtime_helpers").attach(H, E)
-H._jm_afs_hack_skill = function() return 2 end
-H._jm_afs_hack_bonus = function() return 1 end
-H._jm_afs_hack_time_adjust = function(_, t) return t end
-require("eoc_cybernetics_hacking")(E, H)
-_G.__test_E = E
-_G.__test_H = H
+require("logic.cybernetics_hacking")
+_G.__test_E = { run = {} }
+_G.__test_H = { ctx_new = function(u) return { u = u, actor = u } end }
 )lua" );
 
         mom_dir.write( std::filesystem::u8path( "main.lua" ), "require('ccb')\n" );
