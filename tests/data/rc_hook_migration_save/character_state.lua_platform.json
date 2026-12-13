@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "scope": "character",
+  "mods": {
+    "aftershock_exoplanet": {
+      "last_task_id": 1,
+      "values": {},
+      "tasks": [
+        {
+          "id": 1,
+          "handler": "eoc:EOC_afs_hack_unlock",
+          "due_turn": 10,
+          "interval_turns": 0,
+          "owner_mod_id": "aftershock_exoplanet",
+          "state_character_id": 4801,
+          "actor_character_id": 4801,
+          "payload_version": 1,
+          "payload": {
+            "furn_pos": { "type": "tripoint_abs_ms", "value": [ 10, 20, 0 ] },
+            "difficulty": { "type": "integer", "value": 3 },
+            "t_radius": { "type": "integer", "value": 1 }
+          }
+        }
+      ]
+    },
+    "ccb": {
+      "last_task_id": 2,
+      "values": {},
+      "tasks": [
+        {
+          "id": 1,
+          "handler": "eoc:EOC_Nunez_Travel_To_Tacoma",
+          "due_turn": 10,
+          "interval_turns": 0,
+          "owner_mod_id": "ccb",
+          "state_character_id": 4801,
+          "actor_character_id": 4801,
+          "payload_version": 1,
+          "payload": {
+            "refcenter_nunez_departure": { "type": "tripoint_abs_ms", "value": [ 12, 14, 0 ] },
+            "tacoma_nunez_trailer_arrive": { "type": "tripoint_abs_ms", "value": [ 40, 50, 0 ] }
+          }
+        },
+        {
+          "id": 2,
+          "handler": "eoc:EOC_LIEUTENANT_ACTIVATE_SHADOW",
+          "due_turn": 20,
+          "interval_turns": 0,
+          "owner_mod_id": "ccb",
+          "state_character_id": 4801,
+          "actor_character_id": 4801,
+          "payload_version": 1,
+          "payload": {}
+        }
+      ]
+    }
+  }
+}
