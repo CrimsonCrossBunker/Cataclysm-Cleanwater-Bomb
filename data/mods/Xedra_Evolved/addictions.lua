@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 
@@ -40,14 +41,10 @@ do
     content.add(definition)
 end
 
--- WAVE16B_START
-local services = ccb.services
-local E = require("eoc_runtime")
-local H = E.H
-
 ccb.runtime.handler("addict_blood_addiction", function(payload)
-    local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
-    return E.H.run_eoc("EOC_BLOOD_ADDICTION", ctx) == true
+    return hooks.call("xedra:vampire.blood_addiction", {
+        actor = payload and payload.character or nil,
+    }) == true
 end, 1)
 do
     local definition = content.AddictionType {
@@ -61,8 +58,9 @@ do
 end
 
 ccb.runtime.handler("addict_faewild_addiction", function(payload)
-    local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
-    return E.H.run_eoc("EOC_FAEWILD_ADDICTION", ctx) == true
+    return hooks.call("xedra:changeling_folk.faewild_addiction", {
+        actor = payload and payload.character or nil,
+    }) == true
 end, 1)
 do
     local definition = content.AddictionType {
@@ -75,4 +73,3 @@ do
     definition:tick_policy("addict_faewild_addiction")
     content.add(definition)
 end
--- WAVE16B_END

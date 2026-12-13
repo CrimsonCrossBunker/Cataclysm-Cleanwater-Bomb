@@ -1,8 +1,9 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
+local core = require("logic.shared.core")
 local services = ccb.services
-local E = require("eoc_runtime")
-local H = E.H
 
+-- Bionics definitions (preserved from eoc_bionics.lua)
 ccb.content.add(ccb.content.Bionic {
     id = "bio_inventor_calorie_storage",
     name = "Calorie Etherealization System",
@@ -15,6 +16,7 @@ ccb.content.add(ccb.content.Bionic {
     },
     flags = { "BIONIC_TOGGLED", "BIONIC_SLEEP_FRIENDLY" },
 })
+
 ccb.content.add(ccb.content.Bionic {
     id = "bio_inventor_creative_fuel",
     name = "Creative-Electric Converter",
@@ -25,6 +27,7 @@ ccb.content.add(ccb.content.Bionic {
     },
     flags = { "BIONIC_FUEL_SOURCE" },
 })
+
 ccb.content.add(ccb.content.Bionic {
     id = "bio_inventor_book_burn_boost",
     name = "Book Burner's Buddy",
@@ -65,29 +68,131 @@ ccb.content.add(ccb.content.Bionic {
         "BIONIC_ENCH_bio_inventor_book_burn_boost_28",
     },
 })
+
 ccb.runtime.handler("w16b_xedra_evolved_on_bionic_activated", function(payload)
     local bid = payload and payload.bionic and payload.bionic.value
-    if not bid then return end
+    if not bid then
+        return
+    end
     local ch = payload.character
     if bid == "bio_inventor_calorie_storage" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("EOC_bio_inventor_calorie_storage_activated", ctx)
+        hooks.call("xedra:dreams_inventors.bio_inventor_calorie_storage_activated", { actor = ch })
     elseif bid == "bio_inventor_creative_fuel" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("EOC_inventor_creative_fuel", ctx)
+        hooks.call("xedra:dreams_inventors.inventor_creative_fuel", { actor = ch })
     elseif bid == "bio_inventor_book_burn_boost" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("EOC_bio_inventor_book_burn_boost_activated", ctx)
+        hooks.call("xedra:dreams_inventors.bio_inventor_book_burn_boost_activated", { actor = ch })
     end
 end)
 ccb.runtime.hook("on_bionic_activated", "w16b_xedra_evolved_on_bionic_activated")
+
 ccb.runtime.handler("w16b_xedra_evolved_on_bionic_deactivated", function(payload)
     local bid = payload and payload.bionic and payload.bionic.value
-    if not bid then return end
+    if not bid then
+        return
+    end
     local ch = payload.character
     if bid == "bio_inventor_calorie_storage" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("EOC_bio_inventor_calorie_storage_deactivated", ctx)
+        hooks.call("xedra:dreams_inventors.bio_inventor_calorie_storage_deactivated", { actor = ch })
     end
 end)
 ccb.runtime.hook("on_bionic_deactivated", "w16b_xedra_evolved_on_bionic_deactivated")
+
+-- Item hooks and item_use handlers (preserved from eoc_items.lua)
+hooks.define({
+    id = "xedra:hedge_magic.item_hedge_witchlight_dismiss",
+    kind = "action",
+    params = { actor = "creature?" },
+    run = function(p)
+        local actor = core.resolve_actor(p)
+        hooks.schedule(1, "xedra:hedge_magic.item_hedge_witchlight_dismiss_actual", { actor = actor }, actor and {
+            scope = "character",
+            actor = actor,
+        } or nil)
+        return true
+    end,
+})
+
+hooks.define({
+    id = "xedra:items.cqc_attack",
+    kind = "action",
+    params = { actor = "creature?", target = "creature?" },
+    run = function(p)
+        local actor = core.resolve_actor(p)
+        local target = core.resolve_target(p)
+        if actor and target and core.creature_snap(target) then
+            services.characters.attack(actor, target, "CQB_BRUTAL", nil)
+        end
+        return true
+    end,
+})
+
+ccb.runtime.handler("item_use_winch_teleport", function(payload)
+    hooks.call("xedra:teleportation.winch_teleport", {
+        actor = payload and payload.character or nil,
+        item = payload and payload.item or nil,
+    })
+    return 1
+end)
+
+ccb.runtime.handler("item_use_item_hedge_witchlight_dismiss", function(payload)
+    hooks.call("xedra:hedge_magic.item_hedge_witchlight_dismiss", {
+        actor = payload and payload.character or nil,
+    })
+    return 0
+end)
+
+ccb.runtime.handler("item_use_cqc_attack", function(payload)
+    hooks.call("xedra:items.cqc_attack", {
+        actor = payload and payload.character or nil,
+    })
+    return 0
+end)
+
+ccb.runtime.handler("item_use_xedra_damage_reversal", function(payload)
+    if not payload or not payload.character or not payload.item then
+        return nil
+    end
+    local worn_res = services.inventory.worn_items(payload.character)
+    local snap = core.item_snap(payload.item)
+    local tid = snap and snap.id and snap.id.value or nil
+    local is_worn = false
+    if worn_res and worn_res.ok and worn_res.value then
+        for _, w in ipairs(worn_res.value) do
+            local ws = core.item_snap(w)
+            if w == payload.item or (tid and ws and ws.id and ws.id.value == tid) then
+                is_worn = true
+                break
+            end
+        end
+    end
+    if not is_worn then
+        services.messages.add(services.translate("You must be wearing this to activate it."), "info")
+        return nil
+    end
+    hooks.call("xedra:chronomancer.damage_reversal", {
+        actor = payload.character,
+    })
+    return 0
+end)
+
+ccb.runtime.handler("item_use_check_to_summon_revenant", function(payload)
+    hooks.call("xedra:lilin_werewolf.check_to_summon_revenant", {
+        actor = payload and payload.character or nil,
+        item = payload and payload.item or nil,
+    })
+    return 1
+end)
+
+local ITEM_ON_USE_SPECS = {
+    { id = "winch_stone", handler = "item_use_winch_teleport", name = "Activate", desc = "Jump." },
+    { id = "item_hedge_witchlight", handler = "item_use_item_hedge_witchlight_dismiss", name = "Activate", desc = "Dismiss the witchlight" },
+    { id = "inventor_fists_plus", handler = "item_use_cqc_attack", name = "Activate", desc = "Activate to read the file." },
+    { id = "xedra_inventor_damage_reversal_device", handler = "item_use_xedra_damage_reversal", name = "Activate", desc = "Reverse your last injury." },
+    { id = "revenant_effigy", handler = "item_use_check_to_summon_revenant", name = "Activate", desc = "Complete the ritual." },
+}
+
+for _, spec in ipairs(ITEM_ON_USE_SPECS) do
+    local item = ccb.content.Item { id = spec.id, copy_from = spec.id }
+    item:on_use(spec.handler, spec.name, spec.desc)
+    ccb.content.replace(item)
+end

@@ -1,4 +1,6 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
+local core = require("logic.shared.core")
 local content = ccb.content
 
 local random = ccb.services.random
@@ -89,4 +91,26 @@ ccb.runtime.handler("perk_grack_pack", function(context)
     local cast = services.characters.cast_spell(
         character, id("spell", "perk_GRACKEN_FRIENDSHIP_spell"), { targeted = true })
     if not cast.ok then error(cast.error.message) end
+end)
+
+-- Extend BombasticPerks Absit Invidia hooks with Xedra's effect_evil_eye handling.
+hooks.wrap("bombastic_perks:perk_combat.absit_invidia_holy_symbol", function(next_fn, p)
+    local res = next_fn(p)
+    local actor = core.resolve_actor(p)
+    if core.has_trait_bool(actor, "perk_absit_invidia")
+        and type(p) == "table" and p.effect == "effect_evil_eye"
+        and core.worn_has_flag(actor, "ANTI_EVIL_EYE_GEAR")
+    then
+        core.remove_effect(actor, "effect_evil_eye")
+        return true
+    end
+    return res
+end)
+
+hooks.wrap("bombastic_perks:perk_combat.absit_invidia_salt", function(next_fn, p)
+    local actor = core.resolve_actor(p)
+    if core.has_trait_bool(actor, "perk_absit_invidia") then
+        core.remove_effect(actor, "effect_evil_eye")
+    end
+    return next_fn(p)
 end)
