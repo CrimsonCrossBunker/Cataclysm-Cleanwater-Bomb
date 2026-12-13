@@ -12,6 +12,7 @@ local attached_E = nil
 local attached_helpers = setmetatable({}, { __mode = "k" })
 local default_migrations_installed = false
 local rc5_aliases_installed = false
+local stage2_aliases_installed = false
 local active_bridge_calls = {}
 
 local RESERVED_PARAM_KEYS = {
@@ -219,15 +220,34 @@ local function normalize_eoc_handler_name(eoc_id_or_handler, is_cond)
     return "eoc:" .. eoc_id_or_handler
 end
 
+local function normalize_call_params(params_or_ctx)
+    if type(params_or_ctx) == "userdata"
+        or (type(params_or_ctx) == "table" and params_or_ctx.alpha ~= nil)
+    then
+        return transition.marshal_ctx_to_params(params_or_ctx)
+    end
+    if type(params_or_ctx) == "table" then
+        return params_or_ctx
+    end
+    return {}
+end
+
+local function strip_eoc_prefix(id_or_handler)
+    if type(id_or_handler) ~= "string" then
+        return ""
+    end
+    return id_or_handler:match("^eoc_glob:(.+)$")
+        or id_or_handler:match("^eoc_test:(.+)$")
+        or id_or_handler:match("^eoc:(.+)$")
+        or id_or_handler
+end
+
 function transition.call_legacy_eoc(mod_id, eoc_id_or_handler, params_or_ctx, is_cond)
     if not (runtime and runtime.call_eoc_in_mod) then
         error("ccb.runtime.call_eoc_in_mod is unavailable", 2)
     end
     local handler_id = normalize_eoc_handler_name(eoc_id_or_handler, is_cond == true)
-    local params = params_or_ctx
-    if type(params_or_ctx) == "userdata" or (type(params_or_ctx) == "table" and params_or_ctx.alpha ~= nil) then
-        params = transition.marshal_ctx_to_params(params_or_ctx)
-    end
+    local params = normalize_call_params(params_or_ctx)
     local payload = transition.marshal_params_to_legacy_payload(params)
     return runtime.call_eoc_in_mod(mod_id, handler_id, payload)
 end
@@ -515,12 +535,82 @@ function transition.install_rc5_task_migrations()
     end
 end
 
+local STAGE2_TRANSITION_ALIASES = {
+    {
+        old_eoc_id = "EOC_BALTHAZAR_CHECK_PROGRESS",
+        hook_id = "backrooms:exodii_robofac.balthazar_check_progress",
+        migrating_mod_id = "backrooms",
+    },
+    {
+        old_eoc_id = "EOC_BALTHAZAR_CHECK_PROGRESS",
+        hook_id = "innawood:exodii_robofac.balthazar_check_progress",
+        migrating_mod_id = "innawood",
+    },
+    {
+        old_eoc_id = "EOC_BALTHAZAR_CHECK_PROGRESS",
+        hook_id = "isolation_protocol:exodii_robofac.balthazar_check_progress",
+        migrating_mod_id = "Isolation_Protocol",
+    },
+    {
+        old_eoc_id = "EOC_FACTION_SUCCESSION_CHANGE_REINIT",
+        hook_id = "test_data:refugee_factions.faction_succession_change_reinit",
+        migrating_mod_id = "test_data",
+    },
+    {
+        old_eoc_id = "EOC_VITAKIN_RESTORE_LIMB_SELECTOR",
+        hook_id = "limb_wip:prosthetic_limbs.vitakin_restore_limb_selector",
+        migrating_mod_id = "limb_wip",
+    },
+    {
+        old_eoc_id = "EOC_RandEnc_Roadstop_camper_add",
+        hook_id = "xedrawood:refugee_factions.randenc_roadstop_camper_add",
+        migrating_mod_id = "xedra_evolved_innawoods",
+    },
+    {
+        old_eoc_id = "DEFENSE_MODE_WAVE_CONTROL",
+        hook_id = "defense_mode:defense_waves.wave_control",
+        migrating_mod_id = "defense_mode",
+    },
+    {
+        old_eoc_id = "EOC_DEFENSE_MODE_BANDIT_ATTACK",
+        hook_id = "defense_mode:defense_waves.bandit_attack",
+        migrating_mod_id = "defense_mode",
+    },
+    {
+        old_eoc_id = "EOC_DEFENSE_MODE_RANDOM_NPC_ROBBER",
+        hook_id = "defense_mode:defense_waves.random_npc_robber",
+        migrating_mod_id = "defense_mode",
+    },
+    {
+        old_eoc_id = "DEFENSE_MODE_WAVE_SPECIAL_DECIDER",
+        hook_id = "defense_mode:defense_waves.wave_special_decider",
+        migrating_mod_id = "defense_mode",
+    },
+}
+
+local function install_stage2_transition_aliases()
+    if stage2_aliases_installed or not (native and native.register_transition_alias)
+        or (native.is_frozen and native.is_frozen())
+    then
+        return
+    end
+    stage2_aliases_installed = true
+    for i = 1, #STAGE2_TRANSITION_ALIASES do
+        local entry = STAGE2_TRANSITION_ALIASES[i]
+        transition.register_alias(entry.old_eoc_id, {
+            hook_id = entry.hook_id,
+            migrating_mod_id = entry.migrating_mod_id,
+        })
+    end
+end
+
 function transition.install_default_migrations()
     if not default_migrations_installed and runtime and runtime.migrate_task_handler then
         default_migrations_installed = true
         transition.install_retired_shadow_reclaimer_tasks()
     end
     transition.install_rc5_task_migrations()
+    install_stage2_transition_aliases()
 end
 
 local function has_local_proxy_hooks(ctx)
@@ -548,6 +638,117 @@ local function dispatch_hook_with_guard(hook_id, fn, args)
     return finish(pcall(fn, hook_id, args))
 end
 
+local function dispatch_resolved_hook(resolved, params)
+    local fn = (resolved.hook_kind == "event") and hooks.emit or hooks.call
+    local out = dispatch_hook_with_guard(resolved.hook_id, fn, params)
+    if resolved.hook_kind == "event" then
+        return true
+    end
+    return out
+end
+
+local function dispatch_resolved_schedule(resolved, turns, is_glob, args_or_nil, opts_or_nil)
+    local resolved_turns = math.max(1, math.floor(tonumber(turns) or 1))
+    if resolved.mode == "hook" then
+        local sched_args = {}
+        if type(args_or_nil) == "table" then
+            for k, v in pairs(args_or_nil) do
+                sched_args[k] = v
+            end
+        end
+        if is_glob then
+            sched_args.__ccb_every_tick = true
+        end
+        return hooks.schedule(resolved_turns, resolved.hook_id, sched_args, opts_or_nil)
+    end
+    if runtime and runtime.schedule_eoc_in_mod then
+        local payload = type(args_or_nil) == "table" and args_or_nil or nil
+        return runtime.schedule_eoc_in_mod(resolved.mod_id, resolved_turns, resolved.handler_id, payload)
+    end
+    return nil
+end
+
+function transition.call_eoc(old_eoc_id, params_or_ctx, opts)
+    local eid = strip_eoc_prefix(old_eoc_id)
+    if eid == "" then
+        error("transition.call_eoc requires non-empty EOC id string", 2)
+    end
+    local params = normalize_call_params(params_or_ctx)
+    if native and native.resolve_transition_target then
+        local resolved = native.resolve_transition_target(eid, "run")
+        if resolved then
+            if resolved.mode == "hook" then
+                return dispatch_resolved_hook(resolved, params)
+            end
+            local payload = transition.marshal_params_to_legacy_payload(params)
+            return runtime.call_eoc_in_mod(resolved.mod_id, resolved.handler_id, payload)
+        end
+    end
+    if runtime and runtime.call_eoc then
+        local payload = transition.marshal_params_to_legacy_payload(params)
+        local handler_id = normalize_eoc_handler_name(eid, false)
+        if type(opts) == "table" and opts.optional then
+            local ok, res = pcall(runtime.call_eoc, handler_id, payload)
+            return ok and res or false
+        end
+        return runtime.call_eoc(handler_id, payload)
+    end
+    error("ccb.runtime.call_eoc is unavailable", 2)
+end
+
+function transition.test_eoc(old_eoc_id, params_or_ctx)
+    local eid = strip_eoc_prefix(old_eoc_id)
+    if eid == "" then
+        return false
+    end
+    local params = normalize_call_params(params_or_ctx)
+    if native and native.resolve_transition_target then
+        local resolved = native.resolve_transition_target(eid, "test")
+        if resolved then
+            if resolved.mode == "hook" then
+                return dispatch_hook_with_guard(resolved.hook_id, hooks.query, params) == true
+            end
+            local payload = transition.marshal_params_to_legacy_payload(params)
+            return runtime.call_eoc_in_mod(resolved.mod_id, resolved.handler_id, payload) == true
+        end
+    end
+    if runtime and runtime.call_eoc then
+        local payload = transition.marshal_params_to_legacy_payload(params)
+        local ok, res = pcall(runtime.call_eoc, normalize_eoc_handler_name(eid, true), payload)
+        return ok and res == true
+    end
+    return false
+end
+
+local function is_eoc_glob_key(handler_key)
+    return type(handler_key) == "string" and handler_key:sub(1, 9) == "eoc_glob:"
+end
+
+function transition.schedule_eoc(turns, handler_key_or_eoc_id, args_or_nil, opts_or_nil)
+    if type(handler_key_or_eoc_id) ~= "string" or handler_key_or_eoc_id == "" then
+        error("transition.schedule_eoc requires non-empty handler or EOC id", 2)
+    end
+    local is_glob = is_eoc_glob_key(handler_key_or_eoc_id)
+    local eid = strip_eoc_prefix(handler_key_or_eoc_id)
+    if native and native.resolve_transition_target and eid ~= "" then
+        local resolved = native.resolve_transition_target(eid, "schedule")
+        if resolved then
+            local task_id = dispatch_resolved_schedule(resolved, turns, is_glob, args_or_nil, opts_or_nil)
+            if task_id ~= nil then
+                return task_id
+            end
+        end
+    end
+    local resolved_turns = math.max(1, math.floor(tonumber(turns) or 1))
+    local target_handler = handler_key_or_eoc_id:find(":", 1, true)
+        and handler_key_or_eoc_id
+        or normalize_eoc_handler_name(eid, false)
+    if ccb.tasks and ccb.tasks.after then
+        return ccb.tasks.after(resolved_turns, target_handler, args_or_nil, opts_or_nil)
+    end
+    error("ccb.tasks.after is unavailable", 2)
+end
+
 local function wrap_legacy_helpers(H, E)
     if type(H) ~= "table" or attached_helpers[H] then
         return
@@ -572,8 +773,7 @@ local function wrap_legacy_helpers(H, E)
                 if active_bridge_calls[resolved.hook_id] then
                     return orig_run(eid, ctx, vars_ovr, alpha_ovr, beta_ovr)
                 end
-                local params = transition.marshal_ctx_to_params(sub)
-                return dispatch_hook_with_guard(resolved.hook_id, hooks.call, params)
+                return dispatch_resolved_hook(resolved, transition.marshal_ctx_to_params(sub))
             end
             if has_local_proxy_hooks(ctx) and type(E) == "table" and type(E.run) == "table" and type(E.run[eid]) == "function" then
                 return E.run[eid](sub)
@@ -596,8 +796,7 @@ local function wrap_legacy_helpers(H, E)
                 if active_bridge_calls[resolved.hook_id] then
                     return orig_test(eid, ctx)
                 end
-                local params = transition.marshal_ctx_to_params(ctx)
-                return dispatch_hook_with_guard(resolved.hook_id, hooks.query, params) == true
+                return dispatch_hook_with_guard(resolved.hook_id, hooks.query, transition.marshal_ctx_to_params(ctx)) == true
             end
             local payload = transition.marshal_params_to_legacy_payload(transition.marshal_ctx_to_params(ctx))
             return runtime.call_eoc_in_mod(resolved.mod_id, resolved.handler_id, payload) == true
@@ -617,22 +816,9 @@ local function wrap_legacy_helpers(H, E)
             if not resolved then
                 return orig_schedule(turns, handler_key, args_or_nil, opts_or_nil)
             end
-            local resolved_turns = math.max(1, math.floor(tonumber(turns) or 1))
-            if resolved.mode == "hook" then
-                local sched_args = {}
-                if type(args_or_nil) == "table" then
-                    for k, v in pairs(args_or_nil) do
-                        sched_args[k] = v
-                    end
-                end
-                if handler_key:sub(1, 9) == "eoc_glob:" then
-                    sched_args.__ccb_every_tick = true
-                end
-                return hooks.schedule(resolved_turns, resolved.hook_id, sched_args, opts_or_nil)
-            end
-            if runtime and runtime.schedule_eoc_in_mod then
-                local payload = type(args_or_nil) == "table" and args_or_nil or nil
-                return runtime.schedule_eoc_in_mod(resolved.mod_id, resolved_turns, resolved.handler_id, payload)
+            local task_id = dispatch_resolved_schedule(resolved, turns, is_eoc_glob_key(handler_key), args_or_nil, opts_or_nil)
+            if task_id ~= nil then
+                return task_id
             end
             return orig_schedule(turns, handler_key, args_or_nil, opts_or_nil)
         end

@@ -62,6 +62,24 @@ function ccb_hooks_transition.resolve_winner(spec, for_query) end
 ---@return any
 function ccb_hooks_transition.call_legacy_eoc(mod_id, eoc_id_or_handler, params_or_ctx, is_cond) end
 
+---@param old_eoc_id string
+---@param params_or_ctx? table<string, any>|any
+---@param opts? { optional?: boolean }
+---@return any
+function ccb_hooks_transition.call_eoc(old_eoc_id, params_or_ctx, opts) end
+
+---@param old_eoc_id string
+---@param params_or_ctx? table<string, any>|any
+---@return boolean
+function ccb_hooks_transition.test_eoc(old_eoc_id, params_or_ctx) end
+
+---@param turns integer
+---@param handler_key_or_eoc_id string
+---@param args_or_nil? table<string, any>
+---@param opts_or_nil? CcbHookScheduleOptions
+---@return integer
+function ccb_hooks_transition.schedule_eoc(turns, handler_key_or_eoc_id, args_or_nil, opts_or_nil) end
+
 ---@param spec CcbHookTransitionBridgeSpec
 function ccb_hooks_transition.bridge_hook(spec) end
 
