@@ -87,6 +87,10 @@ mutable_overmap_phase_remainder::can_place(
         if( !overmap::inbounds( piece.pos ) ) {
             return std::nullopt;
         }
+        if( om.is_atlas_road_reserved( piece.pos ) &&
+            !overmap::is_amongst_locations( oter_id( "road_nesw" ), piece.overmap->locations ) ) {
+            return std::nullopt;
+        }
         if( !overmap::is_amongst_locations( om.ter( piece.pos ), piece.overmap->locations ) ) {
             return std::nullopt;
         }
@@ -131,6 +135,10 @@ mutable_overmap_phase_remainder::can_place(
         if( !overmap::inbounds( neighbour ) ) {
             return std::nullopt;
         }
+        if( om.is_atlas_road_reserved( neighbour ) &&
+            !overmap::is_amongst_locations( oter_id( "road_nesw" ), join.into_locations ) ) {
+            return std::nullopt;
+        }
         const oter_id &neighbour_terrain = om.ter( neighbour );
         if( !overmap::is_amongst_locations( neighbour_terrain, join.into_locations ) ) {
             return std::nullopt;
@@ -154,15 +162,17 @@ mutable_overmap_phase_remainder::satisfy_result mutable_overmap_phase_remainder:
             for( const tripoint_rel_omt &piece_pos : rule.positions( dir ) ) {
                 tripoint_om_omt origin = pos - piece_pos;
 
-                if( std::optional<can_place_result> result = can_place(
-                            om, rule, origin, dir, unresolved ) ) {
-                    if( best_result < *result ) {
-                        pos_dir_options.clear();
-                        best_result = *result;
-                    }
-                    if( *result == best_result ) {
-                        pos_dir_options.emplace_back( origin, dir, &rule, result.value().supressed_joins, std::string{} );
-                    }
+                std::optional<can_place_result> result = can_place(
+                            om, rule, origin, dir, unresolved );
+                if( !result ) {
+                    continue;
+                }
+                if( best_result < *result ) {
+                    pos_dir_options.clear();
+                    best_result = *result;
+                }
+                if( *result == best_result ) {
+                    pos_dir_options.emplace_back( origin, dir, &rule, result.value().supressed_joins, std::string{} );
                 }
             }
         }

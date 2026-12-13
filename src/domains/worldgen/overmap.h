@@ -261,6 +261,7 @@ class overmap
         std::unordered_set<point_om_omt> city_tiles;
         // Fill in any gaps in city_tiles that don't connect to the map edge
         void flood_fill_city_tiles();
+        std::vector<bool> atlas_road_reservations; // NOLINT(cata-serialize)
         void build_atlas_neighborhoods( const overmap_connection &road,
                                         const std::vector<north_america::road_cell> &streets );
         std::multimap<tripoint_om_sm, mongroup> zg; // NOLINT(cata-serialize)
@@ -589,6 +590,7 @@ class overmap
         bool check_overmap_special_type( const overmap_special_id &id,
                                          const tripoint_om_omt &location ) const;
         std::optional<overmap_special_id> overmap_special_at( const tripoint_om_omt &p ) const;
+        bool is_atlas_road_reserved( const tripoint_om_omt &p ) const;
 
         //gets border OMT points of this overmap in cardinal direction
         std::vector<tripoint_om_omt> get_border( const point_rel_om &direction, int z,
@@ -644,6 +646,7 @@ class overmap
                                    const std::vector<north_america::terrain> &coast );
         void place_atlas_roads( const std::vector<north_america::road_cell> &network,
                                 const std::vector<north_america::terrain> &coast );
+        void place_atlas_field_access();
         void place_atlas_intercity_roads( const std::vector<north_america::road_cell> &atlas_streets );
         bool build_atlas_rural_special_connection( const tripoint_om_omt &entrance,
                 const overmap_connection &connection, bool must_be_unexplored,

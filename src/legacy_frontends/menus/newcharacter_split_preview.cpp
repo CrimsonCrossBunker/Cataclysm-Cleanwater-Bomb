@@ -288,7 +288,7 @@ void draw_adaptive_character_creator_details( const character_creator_tab tab,
                 draw_colored_text_wrap( selected_skill->description(), c_white );
                 draw_spacer();
                 std::map<skill_id, int> profession_skills;
-                std::copy( you.prof->skills().begin(), you.prof->skills().end(),
+                std::copy( you.identity().prof->skills().begin(), you.identity().prof->skills().end(),
                            std::inserter( profession_skills, profession_skills.begin() ) );
                 char_creation::draw_skill_details( you, profession_skills, selected_skill );
             }
@@ -336,11 +336,12 @@ adaptive_character_creator_snapshot make_adaptive_character_creator_snapshot(
     adaptive_character_creator_snapshot result;
     result.tab = cc_uistate.selected_tab;
     const avatar &you = get_avatar();
-    result.name = you.name;
+    result.name = you.identity().name;
     result.gender = remove_color_tags( char_creation::get_gender_string( you.get_gender() ) );
     result.age = you.base_age();
     result.height = you.base_height();
-    result.blood = io::enum_to_string( you.my_blood_type ) + ( you.blood_rh_factor ? "+" : "-" );
+    result.blood = io::enum_to_string( you.body_state().my_blood_type ) +
+                   ( you.body_state().blood_rh_factor ? "+" : "-" );
     result.start_outskirts = you.identity().start_outskirts;
 #if defined(TILES)
     result.preview_available = character_preview_active();
@@ -363,11 +364,11 @@ adaptive_character_creator_snapshot make_adaptive_character_creator_snapshot(
                     break;
                 case CHARCREATOR_PROFESSION:
                     active = static_cast<int>( index ) == cc_uistate.selected_profession_index &&
-                             cc_uistate.get_selected_profession() == you.prof->ident();
+                             cc_uistate.get_selected_profession() == you.identity().prof->ident();
                     break;
                 case CHARCREATOR_BACKGROUND:
                     active = index < cc_uistate.sorted_hobbies.size() &&
-                             you.hobbies.count( &*cc_uistate.sorted_hobbies[index] ) != 0;
+                             you.identity().hobbies.count( &*cc_uistate.sorted_hobbies[index] ) != 0;
                     break;
                 case CHARCREATOR_TRAITS:
                     active = index < cc_uistate.sorted_traits.size() &&

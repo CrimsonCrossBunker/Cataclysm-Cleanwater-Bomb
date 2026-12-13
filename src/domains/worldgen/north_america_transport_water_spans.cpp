@@ -44,14 +44,6 @@ struct span_junction_state {
     bool local = false;
 };
 
-wide_route mapped_route_from_segment( const road_segment &road )
-{
-    const point offset = point( SEEX, SEEY ) +
-                         ( road.lanes >= 4 ? highway_alignment( road ) : point::zero );
-    return wide_route{ road.begin *road_span + offset, road.end *road_span + offset,
-                       road.lanes, road.lanes >= 4, road.lanes < 4 ? 8 : 0 };
-}
-
 void append_local_cross_junction( std::vector<span_junction_state> &out,
                                   const wide_bridge_span &span, const wide_route &jr,
                                   const highway_stroke &other, bool is_local,
@@ -285,7 +277,8 @@ void collect_crossing_paths( const ccb::sim::WorldRuntime *const world, point_ab
         return;
     }
     const auto roads = road_network_impl( world, origin, side, side, true, 4 );
-    append_procedural_junction_roads( world, origin, side, side, roads, junction_roads, junction_is_local );
+    append_procedural_junction_roads( world, origin, side, side, roads, junction_roads,
+                                      junction_is_local );
     std::set<std::size_t> owners;
     const point_abs_om lo = project_to<coords::om>( origin );
     const point_abs_om hi = project_to<coords::om>( origin + point( side - 1, side - 1 ) );
@@ -326,7 +319,8 @@ std::vector<point> build_path_samples( const crossing_path &path, const highway_
     }
     for( std::size_t i = 1; i < path.points.size(); ++i ) {
         const point delta = path.points[i] - path.points[i - 1];
-        const int steps = std::max( 1, static_cast<int>( std::ceil( std::hypot( delta.x, delta.y ) / 6.0 ) ) );
+        const int steps = std::max( 1, static_cast<int>( std::ceil( std::hypot( delta.x,
+                                    delta.y ) / 6.0 ) ) );
         for( int step = 1; step <= steps; ++step ) {
             samples.push_back( path.points[i - 1] + point(
                                    std::lround( delta.x * step / static_cast<double>( steps ) ),
@@ -390,8 +384,10 @@ void build_span_for_wet_interval( const ccb::sim::WorldRuntime *const world,
     span.deck_height = compute_deck_height();
     compute_local_approach( world, span, cross_juncs, true );
     compute_local_approach( world, span, cross_juncs, false );
-    span.low_height = surface_elevation( world, point_abs_ms( span.at( span.low - span.low_approach ) ) );
-    span.high_height = surface_elevation( world, point_abs_ms( span.at( span.high + span.high_approach ) ) );
+    span.low_height = surface_elevation( world,
+                                         point_abs_ms( span.at( span.low - span.low_approach ) ) );
+    span.high_height = surface_elevation( world,
+                                          point_abs_ms( span.at( span.high + span.high_approach ) ) );
     wide_route crossing = path.route;
     crossing.begin = span.at( span.low - span.low_approach );
     crossing.end = span.at( span.high + span.high_approach );

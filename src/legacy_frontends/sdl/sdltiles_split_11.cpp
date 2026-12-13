@@ -47,10 +47,10 @@ bool is_invlet_in_possession( const int key )
         return false;
     }
     Character &player_character = get_player_character();
-    if( player_character.inv->invlet_to_position( key ) != INT_MIN ) {
+    if( player_character.inventory_state().inv->invlet_to_position( key ) != INT_MIN ) {
         return true;
     }
-    if( player_character.worn.item_worn_with_inv_let( key ) ) {
+    if( player_character.inventory_state().worn.item_worn_with_inv_let( key ) ) {
         return true;
     }
     const item_location wielded = player_character.get_wielded_item();
@@ -88,10 +88,12 @@ std::string resolve_quick_shortcut_hint( const int key, const input_event &event
     std::string hint_text;
     if( touch_input_context.get_category() == "INVENTORY" && inv_chars.valid( key ) ) {
         Character &player_character = get_player_character();
-        hint_text = player_character.inv->find_item( player_character.inv->invlet_to_position(
-                key ) ).display_name();
+        hint_text = player_character.inventory_state().inv->find_item(
+                        player_character.inventory_state().inv->invlet_to_position(
+                            key ) ).display_name();
         if( hint_text == "none" ) {
-            if( const std::optional<const item *> it = player_character.worn.item_worn_with_inv_let( key ) ) {
+            if( const std::optional<const item *> it =
+                    player_character.inventory_state().worn.item_worn_with_inv_let( key ) ) {
                 hint_text = it.value()->display_name();
             }
         }
@@ -223,7 +225,7 @@ void handle_finger_swipe( const float delta_x, const float delta_y, const bool h
 void handle_finger_tap( const uint32_t ticks, const bool is_default_mode )
 {
     const bool interrupting = is_default_mode &&
-                              ( get_avatar().has_destination() || get_avatar().activity );
+                              ( get_avatar().has_destination() || get_avatar().mind().activity );
     const int interrupt_key = interrupting ?
                               choose_best_key_for_action( "pause", "DEFAULTMODE" ) : -1;
     if( interrupt_key >= 0 ) {

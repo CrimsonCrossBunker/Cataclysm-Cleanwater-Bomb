@@ -19,6 +19,7 @@
 
 #if defined(__ANDROID__)
     #include "avatar.h"
+    #include "domains/character/char_progression_social_ops.h"
     #include "domains/systems/catacharset.h"
     #include "domains/systems/color.h"
     #include "domains/systems/coordinates.h"
@@ -244,7 +245,7 @@ hud_rich_text parse_formatted_text( const std::string &formatted )
         }
         if( segment.front() == '<' ) {
             const color_tag_parse_result::tag_type tag = update_color_stack(
-                    colors, segment, report_color_error::no );
+                        colors, segment, report_color_error::no );
             if( tag != color_tag_parse_result::non_color_tag ) {
                 segment = rm_prefix( std::move( segment ) );
             }
@@ -521,17 +522,15 @@ void add_special_source( std::vector<hud_info_source> &result,
     result.push_back( std::move( source ) );
 }
 
-std::vector<hud_info_source> make_source_catalog()
+std::unordered_map<std::string, std::vector<sidebar_context>> append_sidebar_sources(
+            std::vector<hud_info_source> &result )
 {
-    std::vector<hud_info_source> result;
-    result.reserve( widget::get_all().size() + 256 );
-
     // The common catalog is generated from the same loaded Widget factory as
     // the desktop sidebar manager.  This retains mod sidebars, duplicate rows,
     // separators and W_DISABLED_BY_DEFAULT entries without maintaining a
     // second hard-coded Android list.
     std::unordered_map<std::string, std::vector<sidebar_context>>
-    direct_contexts;
+            direct_contexts;
     int sidebar_order = 0;
     for( const widget &sidebar : widget::get_all() ) {
         if( sidebar._style != "sidebar" ) {
@@ -573,7 +572,11 @@ std::vector<hud_info_source> make_source_catalog()
         }
         ++sidebar_order;
     }
+    return direct_contexts;
+}
 
+void append_core_stat_sources( std::vector<hud_info_source> &result )
+{
     const std::string location = _( "Location and environment" );
     const std::string character = _( "Character" );
     const std::string needs = _( "Needs and load" );
@@ -581,7 +584,6 @@ std::vector<hud_info_source> make_source_catalog()
     const std::string activity = _( "Activity and fatigue" );
     const std::string combat = _( "Combat" );
     const std::string vehicle = _( "Vehicle" );
-    const std::string body = _( "Body parts" );
 
     add_widget_source( result, "location.place", _( "Current location" ), location,
                        "i_place_text", 23, 460, 76 );
@@ -664,7 +666,11 @@ std::vector<hud_info_source> make_source_catalog()
                        "w_compass", 27, 460, 230, true );
     add_widget_source( result, "vehicle.summary", _( "Vehicle status" ), vehicle,
                        "vehicle_acf_no_label_layout", 18, 360, 140, true );
+}
 
+void append_body_and_panel_sources( std::vector<hud_info_source> &result )
+{
+    const std::string body = _( "Body parts" );
     struct body_source {
         const char *key;
         const char *title;
@@ -706,7 +712,12 @@ std::vector<hud_info_source> make_source_catalog()
                         _( "Maps and radar" ), "overmap_grid", 350, 350, true, true );
     add_special_source( result, "radar.threat_grid", _( "Local threat grid" ),
                         _( "Maps and radar" ), "threat_grid", 350, 350, true, true );
+}
 
+void append_advanced_widget_sources(
+    std::vector<hud_info_source> &result,
+    const std::unordered_map<std::string, std::vector<sidebar_context>> &direct_contexts )
+{
     const std::string advanced = _( "Advanced raw widgets" );
     for( const widget &raw : widget::get_all() ) {
         const std::string widget_id = raw.getId().str();
@@ -756,6 +767,17 @@ std::vector<hud_info_source> make_source_catalog()
         source.default_height = height;
         result.push_back( std::move( source ) );
     }
+}
+
+std::vector<hud_info_source> make_source_catalog()
+{
+    std::vector<hud_info_source> result;
+    result.reserve( widget::get_all().size() + 256 );
+    const std::unordered_map<std::string, std::vector<sidebar_context>> direct_contexts =
+                append_sidebar_sources( result );
+    append_core_stat_sources( result );
+    append_body_and_panel_sources( result );
+    append_advanced_widget_sources( result, direct_contexts );
     return result;
 }
 
@@ -888,7 +910,7 @@ void append_overmap( hud_snapshot &next, const avatar &player )
 void append_hostiles( hud_snapshot &next, const avatar &player )
 {
     const tripoint_bub_ms player_pos = player.pos_bub();
-    for( Creature *const creature : player.get_hostile_creatures( 60 ) ) {
+    for( Creature *const creature : ccb::domains::character::get_hostile_creatures( player, 60 ) ) {
         if( creature == nullptr || next.hostile_contacts.size() >= 64 ) {
             continue;
         }
@@ -1050,105 +1072,111 @@ static bool safe_node_path( const std::string &path )
     } );
 }
 
+void parse_node_override_entry(
+    const TextJsonValue &override_entry, widget_hud_layout &layout, int &override_count )
+{
+    const TextJsonObject encoded_override = override_entry.get_object();
+    const std::string path = encoded_override.get_string( "path", "" );
+    if( !safe_node_path( path ) ) {
+        return;
+    }
+    widget_hud_node_override node;
+    if( encoded_override.has_int( "widthColumns" ) ) {
+        node.width_columns = std::clamp(
+                                 encoded_override.get_int( "widthColumns" ), 1, 80 );
+    }
+    if( encoded_override.has_int( "labelColumns" ) ) {
+        node.label_columns = std::clamp(
+                                 encoded_override.get_int( "labelColumns" ), 0, 40 );
+    }
+    if( encoded_override.has_int( "gapColumns" ) ) {
+        node.gap_columns = std::clamp(
+                               encoded_override.get_int( "gapColumns" ), 0, 8 );
+    }
+    if( encoded_override.has_string( "separator" ) ) {
+        const std::string separator = encoded_override.get_string( "separator" );
+        if( separator.size() <= 32 && separator.find_first_of( "\r\n" ) == std::string::npos ) {
+            node.separator = separator;
+        }
+    }
+    layout.node_overrides.emplace( path, std::move( node ) );
+    ++override_count;
+}
+
+std::optional<hud_subscription> parse_subscription_request(
+    const TextJsonValue &entry, std::unordered_set<std::string> &seen )
+{
+    const TextJsonObject request = entry.get_object();
+    const std::string request_key = request.get_string( "key", "" );
+    const std::string source_id = request.get_string( "sourceId", "" );
+    if( !safe_request_key( request_key ) ||
+        !safe_source_id( source_id ) ||
+        !seen.insert( request_key ).second ) {
+        return std::nullopt;
+    }
+
+    hud_subscription subscription;
+    subscription.request_key = request_key;
+    subscription.source_id = source_id;
+    const std::string mode = request.get_string( "layoutMode", "original" );
+    if( mode == "custom" ) {
+        subscription.layout.mode = widget_hud_layout_mode::custom;
+    } else if( mode == "loose" ) {
+        subscription.layout.mode = widget_hud_layout_mode::loose;
+    } else {
+        subscription.layout.mode = widget_hud_layout_mode::original;
+    }
+    if( request.has_int( "columns" ) ) {
+        subscription.layout.columns =
+            static_cast<unsigned int>( std::clamp(
+                                           request.get_int( "columns" ), 8, 80 ) );
+    }
+
+    int override_count = 0;
+    for( const TextJsonValue override_entry : request.get_array( "nodeOverrides" ) ) {
+        if( override_count >= 256 || !override_entry.test_object() ) {
+            break;
+        }
+        parse_node_override_entry( override_entry, subscription.layout, override_count );
+    }
+    return subscription;
+}
+
+std::vector<hud_subscription> parse_subscription_requests( const std::string_view requests_json )
+{
+    std::vector<hud_subscription> accepted;
+    if( requests_json.size() > 1024 * 1024 ) {
+        return accepted;
+    }
+    std::unordered_set<std::string> seen;
+    try {
+        std::istringstream input{ std::string( requests_json ) };
+        TextJsonIn json( input );
+        TextJsonObject root = json.get_object();
+        if( root.get_int( "schema", 0 ) != 2 ) {
+            return accepted;
+        }
+        for( const TextJsonValue entry : root.get_array( "requests" ) ) {
+            if( accepted.size() >= 512 || !entry.test_object() ) {
+                break;
+            }
+            if( std::optional<hud_subscription> subscription =
+                    parse_subscription_request( entry, seen ) ) {
+                accepted.push_back( std::move( *subscription ) );
+            }
+        }
+    } catch( const std::exception & ) {
+        accepted.clear();
+    }
+    return accepted;
+}
+
 void set_subscriptions( const std::string_view requests_json )
 {
     if( !android_ui_mode::is_new_ui_build() ) {
         return;
     }
-    std::vector<hud_subscription> accepted;
-    std::unordered_set<std::string> seen;
-    if( requests_json.size() <= 1024 * 1024 ) {
-        try {
-            std::istringstream input{ std::string( requests_json ) };
-            TextJsonIn json( input );
-            TextJsonObject root = json.get_object();
-            if( root.get_int( "schema", 0 ) == 2 ) {
-                for( const TextJsonValue entry : root.get_array( "requests" ) ) {
-                    if( accepted.size() >= 512 || !entry.test_object() ) {
-                        break;
-                    }
-                    const TextJsonObject request = entry.get_object();
-                    const std::string request_key =
-                        request.get_string( "key", "" );
-                    const std::string source_id =
-                        request.get_string( "sourceId", "" );
-                    if( !safe_request_key( request_key ) ||
-                        !safe_source_id( source_id ) ||
-                        !seen.insert( request_key ).second ) {
-                        continue;
-                    }
-
-                    hud_subscription subscription;
-                    subscription.request_key = request_key;
-                    subscription.source_id = source_id;
-                    const std::string mode =
-                        request.get_string( "layoutMode", "original" );
-                    if( mode == "custom" ) {
-                        subscription.layout.mode =
-                            widget_hud_layout_mode::custom;
-                    } else if( mode == "loose" ) {
-                        subscription.layout.mode =
-                            widget_hud_layout_mode::loose;
-                    } else {
-                        subscription.layout.mode =
-                            widget_hud_layout_mode::original;
-                    }
-                    if( request.has_int( "columns" ) ) {
-                        subscription.layout.columns =
-                            static_cast<unsigned int>( std::clamp(
-                                                           request.get_int( "columns" ), 8, 80 ) );
-                    }
-
-                    int override_count = 0;
-                    for( const TextJsonValue override_entry :
-                         request.get_array( "nodeOverrides" ) ) {
-                        if( override_count >= 256 ||
-                            !override_entry.test_object() ) {
-                            break;
-                        }
-                        const TextJsonObject encoded_override =
-                            override_entry.get_object();
-                        const std::string path =
-                            encoded_override.get_string( "path", "" );
-                        if( !safe_node_path( path ) ) {
-                            continue;
-                        }
-                        widget_hud_node_override node;
-                        if( encoded_override.has_int( "widthColumns" ) ) {
-                            node.width_columns = std::clamp(
-                                                     encoded_override.get_int(
-                                                         "widthColumns" ), 1, 80 );
-                        }
-                        if( encoded_override.has_int( "labelColumns" ) ) {
-                            node.label_columns = std::clamp(
-                                                     encoded_override.get_int(
-                                                         "labelColumns" ), 0, 40 );
-                        }
-                        if( encoded_override.has_int( "gapColumns" ) ) {
-                            node.gap_columns = std::clamp(
-                                                   encoded_override.get_int(
-                                                       "gapColumns" ), 0, 8 );
-                        }
-                        if( encoded_override.has_string( "separator" ) ) {
-                            const std::string separator =
-                                encoded_override.get_string( "separator" );
-                            if( separator.size() <= 32 &&
-                                separator.find_first_of( "\r\n" ) ==
-                                std::string::npos ) {
-                                node.separator = separator;
-                            }
-                        }
-                        subscription.layout.node_overrides.emplace(
-                            path, std::move( node ) );
-                        ++override_count;
-                    }
-                    accepted.push_back( std::move( subscription ) );
-                }
-            }
-        } catch( const std::exception & ) {
-            accepted.clear();
-        }
-    }
+    std::vector<hud_subscription> accepted = parse_subscription_requests( requests_json );
     std::lock_guard<std::mutex> lock( hud_mutex );
     active_subscriptions = std::move( accepted );
     last_snapshot_refresh = {};
@@ -1223,6 +1251,120 @@ void clear_snapshot()
     last_snapshot_refresh = {};
 }
 
+void sync_snapshot_context_if_changed(
+    const cata::input_context_actions::context_snapshot &context )
+{
+    if( !latest_snapshot.ready || context.category.empty() ) {
+        return;
+    }
+    if( context.revision == latest_snapshot.context_revision &&
+        context.category == latest_snapshot.input_category &&
+        context.hud_scene_id == latest_snapshot.scene_id &&
+        context.hud_scene_title == latest_snapshot.scene_title ) {
+        return;
+    }
+    latest_snapshot.context_revision = context.revision;
+    latest_snapshot.input_category = context.category;
+    latest_snapshot.scene_id = context.hud_scene_id.empty() ?
+                               context.category : context.hud_scene_id;
+    latest_snapshot.scene_title = context.hud_scene_title.empty() ?
+                                  latest_snapshot.scene_id : context.hud_scene_title;
+    latest_snapshot.actions.clear();
+    for( const cata::input_context_actions::action_descriptor &action : context.actions ) {
+        latest_snapshot.actions.push_back( {
+            action.id, action.label, action.group, action.repeatable, action.dangerous
+        } );
+    }
+    ++latest_snapshot.revision;
+}
+
+void write_snapshot_sources( JsonOut &json, const std::vector<hud_info_source> &sources )
+{
+    json.member( "infoSources" );
+    json.start_array();
+    for( const hud_info_source &source : sources ) {
+        json.start_object();
+        json.member( "id", source.id );
+        json.member( "title", source.title );
+        json.member( "category", source.category );
+        json.member( "renderer", source.renderer );
+        json.member( "catalogTier", source.catalog_tier );
+        json.member( "defaultEnabled", source.default_enabled );
+        json.member( "defaultWidth", source.default_width );
+        json.member( "defaultHeight", source.default_height );
+        json.member( "multiline", source.multiline );
+        json.member( "square", source.square );
+        if( source.configurable_widget_layout ) {
+            json.member( "terminalConfigurable", true );
+            json.member( "defaultColumns", source.default_widget_columns );
+            if( source.default_label_columns >= 0 ) {
+                json.member( "defaultLabelColumns", source.default_label_columns );
+            }
+        }
+        if( source.composite ) {
+            json.member( "composite", true );
+        }
+        if( !source.sidebar_id.empty() ) {
+            json.member( "sidebarId", source.sidebar_id );
+            json.member( "sidebarTitle", source.sidebar_title );
+            json.member( "sidebarOrder", source.sidebar_order );
+            json.member( "groupOrder", source.group_order );
+            json.member( "occurrence", source.occurrence );
+        }
+        if( source.context_ambiguous ) {
+            json.member( "contextAmbiguous", true );
+            json.member( "contextWarning", source.context_warning );
+        }
+        json.end_object();
+    }
+    json.end_array();
+}
+
+void write_snapshot_telemetry( JsonOut &json, const hud_snapshot &snap )
+{
+    json.member( "values" );
+    json.start_array();
+    for( const hud_info_value &value : snap.values ) {
+        json.start_object();
+        json.member( "requestKey", value.request_key );
+        json.member( "sourceId", value.source_id );
+        write_terminal_members( json, value.content );
+        json.end_object();
+    }
+    json.end_array();
+
+    json.member( "messages" );
+    json.start_array();
+    for( const hud_rich_text &message : snap.messages ) {
+        json.start_object();
+        write_rich_text_members( json, message );
+        json.end_object();
+    }
+    json.end_array();
+
+    json.member( "overmap" );
+    json.start_array();
+    for( const hud_overmap_cell &cell : snap.overmap_cells ) {
+        json.start_object();
+        json.member( "symbol", cell.symbol );
+        json.member( "color", cell.color );
+        json.end_object();
+    }
+    json.end_array();
+
+    json.member( "hostiles" );
+    json.start_array();
+    for( const hud_contact &contact : snap.hostile_contacts ) {
+        json.start_object();
+        json.member( "name", contact.name );
+        json.member( "dx", contact.dx );
+        json.member( "dy", contact.dy );
+        json.member( "distance", contact.distance );
+        json.end_object();
+    }
+    json.end_array();
+}
+
 std::string snapshot_json( const int known_catalog_revision )
 {
     if( !android_ui_mode::is_new_ui_build() ) {
@@ -1235,25 +1377,7 @@ std::string snapshot_json( const int known_catalog_revision )
     const cata::input_context_actions::context_snapshot context =
         cata::input_context_actions::snapshot();
     std::lock_guard<std::mutex> lock( hud_mutex );
-    if( latest_snapshot.ready && !context.category.empty() &&
-        ( context.revision != latest_snapshot.context_revision ||
-          context.category != latest_snapshot.input_category ||
-          context.hud_scene_id != latest_snapshot.scene_id ||
-          context.hud_scene_title != latest_snapshot.scene_title ) ) {
-        latest_snapshot.context_revision = context.revision;
-        latest_snapshot.input_category = context.category;
-        latest_snapshot.scene_id = context.hud_scene_id.empty() ?
-                                   context.category : context.hud_scene_id;
-        latest_snapshot.scene_title = context.hud_scene_title.empty() ?
-                                      latest_snapshot.scene_id : context.hud_scene_title;
-        latest_snapshot.actions.clear();
-        for( const cata::input_context_actions::action_descriptor &action : context.actions ) {
-            latest_snapshot.actions.push_back( {
-                action.id, action.label, action.group, action.repeatable, action.dangerous
-            } );
-        }
-        ++latest_snapshot.revision;
-    }
+    sync_snapshot_context_if_changed( context );
     std::ostringstream out;
     JsonOut json( out );
     json.start_object();
@@ -1280,88 +1404,9 @@ std::string snapshot_json( const int known_catalog_revision )
     json.end_array();
 
     if( known_catalog_revision != latest_snapshot.catalog_revision ) {
-        json.member( "infoSources" );
-        json.start_array();
-        for( const hud_info_source &source : latest_snapshot.sources ) {
-            json.start_object();
-            json.member( "id", source.id );
-            json.member( "title", source.title );
-            json.member( "category", source.category );
-            json.member( "renderer", source.renderer );
-            json.member( "catalogTier", source.catalog_tier );
-            json.member( "defaultEnabled", source.default_enabled );
-            json.member( "defaultWidth", source.default_width );
-            json.member( "defaultHeight", source.default_height );
-            json.member( "multiline", source.multiline );
-            json.member( "square", source.square );
-            if( source.configurable_widget_layout ) {
-                json.member( "terminalConfigurable", true );
-                json.member( "defaultColumns", source.default_widget_columns );
-                if( source.default_label_columns >= 0 ) {
-                    json.member( "defaultLabelColumns",
-                                 source.default_label_columns );
-                }
-            }
-            if( source.composite ) {
-                json.member( "composite", true );
-            }
-            if( !source.sidebar_id.empty() ) {
-                json.member( "sidebarId", source.sidebar_id );
-                json.member( "sidebarTitle", source.sidebar_title );
-                json.member( "sidebarOrder", source.sidebar_order );
-                json.member( "groupOrder", source.group_order );
-                json.member( "occurrence", source.occurrence );
-            }
-            if( source.context_ambiguous ) {
-                json.member( "contextAmbiguous", true );
-                json.member( "contextWarning", source.context_warning );
-            }
-            json.end_object();
-        }
-        json.end_array();
+        write_snapshot_sources( json, latest_snapshot.sources );
     }
-
-    json.member( "values" );
-    json.start_array();
-    for( const hud_info_value &value : latest_snapshot.values ) {
-        json.start_object();
-        json.member( "requestKey", value.request_key );
-        json.member( "sourceId", value.source_id );
-        write_terminal_members( json, value.content );
-        json.end_object();
-    }
-    json.end_array();
-
-    json.member( "messages" );
-    json.start_array();
-    for( const hud_rich_text &message : latest_snapshot.messages ) {
-        json.start_object();
-        write_rich_text_members( json, message );
-        json.end_object();
-    }
-    json.end_array();
-
-    json.member( "overmap" );
-    json.start_array();
-    for( const hud_overmap_cell &cell : latest_snapshot.overmap_cells ) {
-        json.start_object();
-        json.member( "symbol", cell.symbol );
-        json.member( "color", cell.color );
-        json.end_object();
-    }
-    json.end_array();
-
-    json.member( "hostiles" );
-    json.start_array();
-    for( const hud_contact &contact : latest_snapshot.hostile_contacts ) {
-        json.start_object();
-        json.member( "name", contact.name );
-        json.member( "dx", contact.dx );
-        json.member( "dy", contact.dy );
-        json.member( "distance", contact.distance );
-        json.end_object();
-    }
-    json.end_array();
+    write_snapshot_telemetry( json, latest_snapshot );
     json.end_object();
     return out.str();
 }

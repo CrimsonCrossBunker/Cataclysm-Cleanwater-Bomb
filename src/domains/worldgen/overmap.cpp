@@ -265,7 +265,7 @@ bool overmap::passable( const tripoint_om_ms &p )
         return false;
     }
     std::shared_ptr<map_data_summary> &ptr = layer[index.z() +
-        OVERMAP_DEPTH].map_cache[omt_origin];
+            OVERMAP_DEPTH].map_cache[omt_origin];
     if( !ptr ) {
         // Oh no we aren't populated???
         // Promote to error later.
@@ -283,7 +283,7 @@ std::shared_ptr<map_data_summary> overmap::get_omt_summary( const tripoint_om_om
         return nullptr;
     }
     std::shared_ptr<map_data_summary> &ptr = layer[p.z() +
-        OVERMAP_DEPTH].map_cache[p.xy()];
+            OVERMAP_DEPTH].map_cache[p.xy()];
     if( !ptr ) {
         // Oh no we aren't populated???
         // Promote to error later.
@@ -301,7 +301,7 @@ void overmap::set_passable( const tripoint_om_ms &p, bool new_passable )
         return;
     }
     std::shared_ptr<map_data_summary> &ptr = layer[index.z() +
-        OVERMAP_DEPTH].map_cache[omt_origin];
+            OVERMAP_DEPTH].map_cache[omt_origin];
     if( !ptr ) {
         // Oh no we aren't populated???
         // Promote to error later.
@@ -337,12 +337,12 @@ void overmap::set_passable( const tripoint_abs_omt &p,
         return;
     }
     std::shared_ptr<map_data_summary> &ptr = layer[omt_coord.z() +
-        OVERMAP_DEPTH].map_cache[omt_coord.xy()];
+            OVERMAP_DEPTH].map_cache[omt_coord.xy()];
     // overmap pinky promises to never write to this map_data_summary.
     // This is enforced by all writes to map_cache[] checking for placeholder == true.
     // If so, we CoW to a new map_data_summary then edit that.
     ptr = std::const_pointer_cast<map_data_summary>( map_data_placeholders::get_ptr(
-            new_passable ) );
+                new_passable ) );
 }
 
 void overmap::set_passable( const tripoint_abs_omt &p, const std::bitset<24 * 24> &new_passable )
@@ -354,7 +354,7 @@ void overmap::set_passable( const tripoint_abs_omt &p, const std::bitset<24 * 24
         return;
     }
     std::shared_ptr<map_data_summary> &ptr = layer[omt_coord.z() +
-        OVERMAP_DEPTH].map_cache[omt_coord.xy()];
+            OVERMAP_DEPTH].map_cache[omt_coord.xy()];
     if( !ptr ) {
         // Oh no we aren't populated???
         // Promote to error later.
@@ -505,6 +505,12 @@ std::optional<overmap_special_id> overmap::overmap_special_at( const tripoint_om
     }
 
     return it->second;
+}
+
+bool overmap::is_atlas_road_reserved( const tripoint_om_omt &p ) const
+{
+    return p.z() == 0 && inbounds( p ) && !atlas_road_reservations.empty() &&
+           atlas_road_reservations[p.y() * OMAPX + p.x()];
 }
 
 bool overmap::is_river_node( const point_om_omt &p ) const

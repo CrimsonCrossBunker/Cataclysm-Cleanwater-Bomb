@@ -5,10 +5,8 @@
 #include <cmath>
 #include <cstddef>
 #include <functional>
-#include <limits>
-#include <memory>
+#include <map>
 #include <optional>
-#include <queue>
 #include <set>
 #include <unordered_map>
 #include <utility>
@@ -23,8 +21,6 @@
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/path_info.h"
 #include "domains/worldgen/north_america.h"
-#include "domains/worldgen/north_america_elevation.h"
-#include "sim/world/world_runtime.h"
 
 namespace north_america
 {
@@ -32,136 +28,6 @@ namespace transport_detail
 {
 namespace
 {
-std::vector<road_segment> build_contour_path( const road_segment &segment, point low, point extent,
-        const std::vector<terrain> &water, const std::vector<int> &parents )
-{
-    const auto position = [low, extent]( int i ) {
-        return low + point( i % extent.x, i / extent.x );
-    };
-    const int source = ( segment.begin.y - low.y ) * extent.x + ( segment.begin.x - low.x );
-    const int target = ( segment.end.y - low.y ) * extent.x + ( segment.end.x - low.x );
-    if( parents[target] < 0 ) {
-        return { segment };
-    }
-    ( void )water;
-    std::vector<point> path;
-    for( int i = target; i != source; i = parents[i] ) {
-        path.push_back( position( i ) );
-    }
-    path.push_back( segment.begin );
-    std::reverse( path.begin(), path.end() );
-    std::vector<road_segment> result;
-    point direction;
-    for( std::size_t i = 1; i < path.size(); ++i ) {
-        const point step = path[i] - path[i - 1];
-        if( !result.empty() && step == direction ) {
-            result.back().end = path[i];
-        } else {
-            result.push_back( { path[i - 1], path[i], segment.lanes } );
-            direction = step;
-        }
-    }
-    return result;
-}
-
-std::vector<road_segment> contour_road_section( const ccb::sim::WorldRuntime *const world,
-        const road_segment &segment )
-{
-    const point low = segment.min() - point( terrain_route_margin, terrain_route_margin );
-    const point extent = segment.max() - low +
-                         point( terrain_route_margin + 1, terrain_route_margin + 1 );
-    const auto index = [low, extent]( point p ) {
-        const point local = p - low;
-        return local.y * extent.x + local.x;
-    };
-    constexpr double preferred_grade = 0.08;
-    point previous = segment.begin;
-    bool steep = false;
-    for( const point &p : line_to( segment.begin, segment.end ) ) {
-        steep |= road_edge_grade( world, point_abs_omt( previous ), point_abs_omt( p ) ) >
-                 preferred_grade;
-        previous = p;
-    }
-    if( !steep ) {
-        return { segment };
-    }
-    const auto water = raster( point_abs_omt( low ), extent.x, extent.y );
-    previous = segment.begin;
-    for( const point &p : line_to( segment.begin, segment.end ) ) {
-        if( water[index( p )] != terrain::land || water[index( previous )] != terrain::land ) {
-            return { segment };
-        }
-        previous = p;
-    }
-    const int size = extent.x * extent.y;
-    std::vector<double> costs( size, std::numeric_limits<double>::max() );
-    std::vector<int> parents( size, -1 );
-    using candidate = std::pair<double, int>;
-    std::priority_queue<candidate, std::vector<candidate>, std::greater<>> pending;
-    const int source = index( segment.begin );
-    const int target = index( segment.end );
-    costs[source] = 0.0;
-    pending.emplace( manhattan_dist( segment.begin, segment.end ), source );
-    const auto position = [low, extent]( int i ) {
-        return low + point( i % extent.x, i / extent.x );
-    };
-    int expanded = 0;
-    while( !pending.empty() ) {
-        const auto [priority, current] = pending.top();
-        pending.pop();
-        const point p = position( current );
-        if( priority > costs[current] + manhattan_dist( p, segment.end ) ) {
-            continue;
-        }
-        if( current == target ) {
-            break;
-        }
-        if( ++expanded > 512 ) {
-            return { segment };
-        }
-        for( const point &step : four_cardinal_directions ) {
-            const point next = p + step;
-            const point local = next - low;
-            if( local.x < 0 || local.y < 0 || local.x >= extent.x || local.y >= extent.y ) {
-                continue;
-            }
-            const int next_index = index( next );
-            if( water[next_index] != terrain::land ) {
-                continue;
-            }
-            const double grade = road_edge_grade( world, point_abs_omt( p ), point_abs_omt( next ) );
-            const double excess = std::max( 0.0, grade / preferred_grade - 1.0 );
-            const double cost = costs[current] + 1.0 + 4.0 * excess * excess +
-                                80.0 * std::max( 0.0, grade - 0.12 );
-            if( cost < costs[next_index] ) {
-                costs[next_index] = cost;
-                parents[next_index] = current;
-                pending.emplace( cost + manhattan_dist( next, segment.end ), next_index );
-            }
-        }
-    }
-    return build_contour_path( segment, low, extent, water, parents );
-}
-
-std::shared_ptr<const std::vector<road_segment>> contour_road(
-            const ccb::sim::WorldRuntime *const world, std::size_t id, int section,
-            const road_segment &segment )
-{
-    TransportWorldCache *const cache_owner = get_transport_cache( world );
-    const tripoint key( static_cast<int>( id ), section, 0 );
-    if( cache_owner != nullptr ) {
-        if( auto cached = cache_owner->contour_roads.get( key, {} ) ) {
-            return cached;
-        }
-    }
-    auto computed = std::make_shared<const std::vector<road_segment>>(
-                        contour_road_section( world, segment ) );
-    if( cache_owner != nullptr ) {
-        cache_owner->contour_roads.insert( 16384, key, computed );
-    }
-    return computed;
-}
-
 void visit_road_indices( point search_from, point search_to,
                          const std::function<void( std::size_t )> &visit )
 {
@@ -187,58 +53,6 @@ void visit_road_indices( point search_from, point search_to,
     relevant.erase( std::unique( relevant.begin(), relevant.end() ), relevant.end() );
     for( std::size_t index : relevant ) {
         visit( index );
-    }
-}
-
-void visit_contoured_segment( const ccb::sim::WorldRuntime *const world, std::size_t id,
-                              const road_segment &segment, point search_from, point search_to,
-                              point from, point to,
-                              const std::function<void( const road_segment & )> &visit )
-{
-    const auto intersects = [&from, &to]( const road_segment & s ) {
-        return s.min().x <= to.x && s.min().y <= to.y && s.max().x >= from.x && s.max().y >= from.y;
-    };
-    if( segment.min().x > search_to.x || segment.min().y > search_to.y ||
-        segment.max().x < search_from.x || segment.max().y < search_from.y ) {
-        return;
-    }
-    const point delta = segment.end - segment.begin;
-    double first = 0.0;
-    double last = 1.0;
-    for( int axis = 0; axis < 2; ++axis ) {
-        const int start = axis == 0 ? segment.begin.x : segment.begin.y;
-        const int step = axis == 0 ? delta.x : delta.y;
-        const int low = axis == 0 ? search_from.x : search_from.y;
-        const int high = axis == 0 ? search_to.x : search_to.y;
-        if( step == 0 ) {
-            if( start < low || start > high ) {
-                return;
-            }
-        } else {
-            const double a = static_cast<double>( low - start ) / step;
-            const double b = static_cast<double>( high - start ) / step;
-            first = std::max( first, std::min( a, b ) );
-            last = std::min( last, std::max( a, b ) );
-        }
-    }
-    if( first > last ) {
-        return;
-    }
-    const int sections = std::max( 1, ( std::max( std::abs( delta.x ), std::abs( delta.y ) ) + 31 ) / 32 );
-    const int begin = std::max( 0, static_cast<int>( std::floor( first * sections ) ) - 1 );
-    const int end = std::min( sections - 1, static_cast<int>( std::floor( last * sections ) ) + 1 );
-    const auto at = [&]( int i ) {
-        const double fraction = static_cast<double>( i ) / sections;
-        return segment.begin + point( std::lround( delta.x * fraction ),
-                                      std::lround( delta.y * fraction ) );
-    };
-    for( int i = begin; i <= end; ++i ) {
-        const road_segment section{ at( i ), at( i + 1 ), segment.lanes };
-        for( const road_segment &part : *contour_road( world, id, i, section ) ) {
-            if( intersects( part ) ) {
-                visit( part );
-            }
-        }
     }
 }
 } // namespace
@@ -327,8 +141,8 @@ void transport_atlas::add_segment( const road_segment &segment )
 namespace
 {
 std::optional<std::pair<point, unsigned>> find_highway_gap_target(
-    const transport_atlas &atlas, const point &endpoint, const road_segment &source,
-    const int max_gap )
+        const transport_atlas &atlas, const point &endpoint, const road_segment &source,
+        const int max_gap )
 {
     const point outward = endpoint - ( source.begin == endpoint ? source.end : source.begin );
     const double source_length = std::hypot( outward.x, outward.y );
@@ -350,7 +164,9 @@ std::optional<std::pair<point, unsigned>> find_highway_gap_target(
                 if( other.lanes < 4 ) {
                     continue;
                 }
-                for( const point &target : { other.begin, other.end } ) {
+                for( const point &target : {
+                         other.begin, other.end
+                     } ) {
                     const point gap = target - endpoint;
                     const double distance = std::hypot( gap.x, gap.y );
                     if( distance == 0 || distance > nearest ||
@@ -429,25 +245,25 @@ const transport_atlas &get_transport_atlas()
     return atlas;
 }
 
-void visit_roads( const ccb::sim::WorldRuntime *const world, point from, point to,
+wide_route mapped_route_from_segment( const road_segment &road )
+{
+    const point offset = point( SEEX, SEEY ) +
+                         ( road.lanes >= 4 ? highway_alignment( road ) : point::zero );
+    return wide_route{ road.begin *road_span + offset, road.end *road_span + offset,
+                       road.lanes, road.lanes >= 4, road.lanes < 4 ? 8 : 0 };
+}
+
+void visit_roads( point from, point to,
                   const std::function<void( const road_segment & )> &visit,
-                  unsigned minimum_lanes, bool refine )
+                  unsigned minimum_lanes )
 {
     const transport_atlas &atlas = get_transport_atlas();
-    const bool contours = refine && elevation_active( world ) &&
-                          to.x - from.x <= 512 && to.y - from.y <= 512;
-    const point margin( terrain_route_margin, terrain_route_margin );
-    const point search_from = contours ? from - margin : from;
-    const point search_to = contours ? to + margin : to;
-    visit_road_indices( search_from, search_to, [&]( std::size_t id ) {
+    visit_road_indices( from, to, [&]( std::size_t id ) {
         const road_segment &segment = atlas.segments[id];
-        if( segment.lanes < minimum_lanes ) {
-            return;
-        }
-        if( contours && segment.lanes < 4 ) {
-            visit_contoured_segment( world, id, segment, search_from, search_to, from, to, visit );
-        } else if( segment.min().x <= to.x && segment.min().y <= to.y &&
-                   segment.max().x >= from.x && segment.max().y >= from.y ) {
+        const point low = segment.min();
+        const point high = segment.max();
+        if( segment.lanes >= minimum_lanes && low.x <= to.x && low.y <= to.y &&
+            high.x >= from.x && high.y >= from.y ) {
             visit( segment );
         }
     } );

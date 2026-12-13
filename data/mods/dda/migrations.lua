@@ -1022,6 +1022,11 @@ add_migrations("oter", {
     { "outpost_cross_roof_south", "outpost_roof_south" },
     { "outpost_cross_roof_east", "outpost_roof_east" },
     { "outpost_cross_roof_west", "outpost_roof_west" },
+    { "na_cropland", "farmland_straight_north" },
+    { "na_cropland_north", "farmland_straight_north" },
+    { "na_cropland_east", "farmland_straight_east" },
+    { "na_cropland_south", "farmland_straight_south" },
+    { "na_cropland_west", "farmland_straight_west" },
 })
 
 -- Native overmap-special migrations

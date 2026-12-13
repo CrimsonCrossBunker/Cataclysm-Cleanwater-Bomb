@@ -538,10 +538,10 @@ std::optional<int> query_step_attention_choice( const Character &crafter, const 
                                       _( "Step: %s (%s)\nWhat do you want to do?" ),
                                       step.name.translated(),
                                       to_string_approx( crafter.world(), step_dur ) );
-    std::vector<ccb::protocol::ChoiceOption> menu_opts = {
-        { "wait", _( "Wait for it to finish" ), true },
-        { "do_something", _( "Do something else" ), true }
-    };
+    std::vector<ccb::protocol::ChoiceOption> menu_opts;
+    menu_opts.reserve( has_timepiece ? 3 : 2 );
+    menu_opts.push_back( { "wait", _( "Wait for it to finish" ), true } );
+    menu_opts.push_back( { "do_something", _( "Do something else" ), true } );
     if( has_timepiece ) {
         menu_opts.push_back( { "set_timer", _( "Set a timer" ), true } );
     }
@@ -569,19 +569,19 @@ bool query_step_alarm_plan( const Character &crafter, const size_t step_idx,
     const bool five_before_enabled = is_inflight
                                      ? inflight.five_before_enabled
                                      : step_dur > 5_minutes;
-    const std::vector<ccb::protocol::ChoiceOption> alarm_opts = {
-        {
-            "finish",
-            string_format( _( "When the step finishes (%s)" ), to_string( crafter.world(), step_dur ) ),
-            finish_enabled
-        },
-        {
-            "five_before",
-            string_format( _( "5 minutes before (%s in)" ),
-                           to_string( crafter.world(), step_dur - 5_minutes ) ),
-            five_before_enabled
-        }
-    };
+    std::vector<ccb::protocol::ChoiceOption> alarm_opts;
+    alarm_opts.reserve( 2 );
+    alarm_opts.push_back( {
+        "finish",
+        string_format( _( "When the step finishes (%s)" ), to_string( crafter.world(), step_dur ) ),
+        finish_enabled
+    } );
+    alarm_opts.push_back( {
+        "five_before",
+        string_format( _( "5 minutes before (%s in)" ),
+                       to_string( crafter.world(), step_dur - 5_minutes ) ),
+        five_before_enabled
+    } );
     const ccb::protocol::ChoiceAnswer *alarm_ans = ccb::sim::ChoiceSession::query_active(
             crafter.world(), ccb::protocol::ChoiceSpec::select_one(
                 "crafting::plan_alarm_" + std::to_string( step_idx ),

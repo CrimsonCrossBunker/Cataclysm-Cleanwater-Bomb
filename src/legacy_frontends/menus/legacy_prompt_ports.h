@@ -41,6 +41,7 @@ bool camera_screen_to_map_delta( int &dx, int &dy );
 
 void register_legacy_prompt_ports() noexcept;
 void register_legacy_prompt_ports_ext() noexcept;
+void register_legacy_gameplay_bridge_port() noexcept;
 void register_legacy_prompt_ports_inv_veh() noexcept;
 void register_legacy_prompt_ports_session() noexcept;
 void register_legacy_viewport_presentation() noexcept;

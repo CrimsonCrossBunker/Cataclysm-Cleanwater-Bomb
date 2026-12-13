@@ -355,7 +355,8 @@ std::optional<double> mapped_crossing_height( const ccb::sim::WorldRuntime *cons
         }
     }
     const auto store_and_return = [&]( double val ) -> std::optional<double> {
-        if( cache_owner != nullptr ) {
+        if( cache_owner != nullptr )
+        {
             cache_owner->crossing_heights.insert( 2048, tile, val );
         }
         return val == missing ? std::nullopt : std::optional<double>( val );
@@ -521,6 +522,10 @@ bool draw_wide_bridge( mapgendata &dat )
                        mapped, arterials, true, collect );
     visit_local_road_routes( dat.m.world(), dat.pos().xy() - halo, 2 * halo.x + 1, 2 * halo.y + 1,
                              mapped, arterials, true, collect );
+    if( dat.region.place_roads ) {
+        visit_mapped_narrow_routes( dat.pos().xy() - halo, 2 * halo.x + 1, 2 * halo.y + 1,
+                                    collect );
+    }
     for( const wide_bridge_span *span : bridges.candidates ) {
         if( !span->overpass ) {
             for( const wide_route &route : span->connections ) {
@@ -565,26 +570,51 @@ void grade_water_crossing( mapgendata &dat )
     const bool approach = type == oter_type_bridgehead_ground || type == oter_type_bridgehead_ramp;
     const bool deck_tile = type == oter_type_bridge_road ||
                            type == oter_type_atlas_raised_bridge_deck;
-    if( !approach && !( deck_tile && dat.zlevel() == 1 ) ) {
+    const bool ground_bridge = dat.zlevel() == 0 && type == oter_type_atlas_road_bridge;
+    std::vector<point> water_directions;
+    if( dat.zlevel() == 0 && type == oter_type_road && dat.region.place_roads ) {
+        const road_cell road = road_network( dat.m.world(), dat.pos().xy(), 1, 1 ).front();
+        for( const om_direction::type dir : om_direction::all ) {
+            if( om_lines::has_segment( road.mapped_narrow_connections, dir ) &&
+                transport_detail::road_neighbor( dat, dir )->get_type_id() ==
+                oter_type_atlas_road_bridge ) {
+                water_directions.push_back( om_direction::displace( dir ).raw() );
+            }
+        }
+    }
+    const bool narrow_bank = !water_directions.empty();
+    const bool narrow_crossing = ground_bridge || narrow_bank;
+    if( !approach && !narrow_crossing && !( deck_tile && dat.zlevel() == 1 ) ) {
         return;
     }
-    if( dat.m.get_surface_grade( tripoint_bub_ms( SEEX, SEEY, dat.zlevel() ) ) ) {
-        return;
-    }
-    const std::optional<double> deck =
-        transport_detail::mapped_crossing_height( dat.m.world(), dat.pos().xy() );
-    if( !deck ) {
+    if( !narrow_crossing &&
+        dat.m.get_surface_grade( tripoint_bub_ms( SEEX, SEEY, dat.zlevel() ) ) ) {
         return;
     }
     const point_abs_ms origin = project_to<coords::ms>( dat.pos().xy() );
-    const point outward = approach ? om_direction::displace( terrain->get_dir() ).raw() : point::zero;
-    const double land = approach ? surface_elevation( dat.m.world(), origin + point( SEEX, SEEY ) +
-                        outward * SEEX ) : *deck;
+    std::optional<double> deck =
+        transport_detail::mapped_crossing_height( dat.m.world(), dat.pos().xy() );
+    if( !deck && narrow_crossing ) {
+        const point water = narrow_bank ?
+                            water_directions.front() * transport_detail::road_span : point::zero;
+        if( const auto level = generated_water_surface(
+                                   dat.m.world(), origin + point( SEEX, SEEY ) + water ) ) {
+            deck = level->metres + 5.0;
+        }
+    }
+    if( !deck ) {
+        return;
+    }
+    const point outward = approach ? om_direction::displace( terrain->get_dir() ).raw() :
+                          narrow_bank ? -water_directions.front() : point::zero;
+    const double land = approach || narrow_bank ?
+                        surface_elevation( dat.m.world(), origin + point( SEEX, SEEY ) +
+                                           outward * SEEX ) : *deck;
     for( int y = 0; y < 2 * SEEY; ++y ) {
         for( int x = 0; x < 2 * SEEX; ++x ) {
             const tripoint_bub_ms p( x, y, dat.zlevel() );
             const ter_id id = dat.m.ter( p );
-            if( dat.m.get_surface_grade( p ) ||
+            if( ( !narrow_crossing && dat.m.get_surface_grade( p ) ) ||
                 !( id->has_flag( ter_furn_flag::TFLAG_ROAD ) ||
                    id->has_flag( ter_furn_flag::TFLAG_RAMP ) ||
                    id->has_flag( ter_furn_flag::TFLAG_RAMP_UP ) ||
@@ -592,9 +622,17 @@ void grade_water_crossing( mapgendata &dat )
                    id == ter_t_guardrail || id == ter_t_guardrail_hw_air ) ) {
                 continue;
             }
-            const double fraction = approach ? std::clamp( 0.5 -
-                                    ( ( x - SEEX ) * outward.x + ( y - SEEY ) * outward.y ) /
-                                    static_cast<double>( transport_detail::road_span ), 0.0, 1.0 ) : 1.0;
+            double fraction = approach ? std::clamp( 0.5 -
+                              ( ( x - SEEX ) * outward.x + ( y - SEEY ) * outward.y ) /
+                              static_cast<double>( transport_detail::road_span ), 0.0, 1.0 ) : 1.0;
+            if( narrow_bank ) {
+                fraction = 0;
+                for( const point &direction : water_directions ) {
+                    fraction = std::max( fraction, std::clamp( 0.5 +
+                                         ( ( x - SEEX ) * direction.x + ( y - SEEY ) * direction.y ) /
+                                         static_cast<double>( transport_detail::road_span ), 0.0, 1.0 ) );
+                }
+            }
             const double height = land + fraction * ( *deck - land );
             dat.m.set_surface_grade( p, {
                 static_cast<int>( std::lround( ( height - dat.zlevel() * floor_height_m ) * 100 ) ), 0

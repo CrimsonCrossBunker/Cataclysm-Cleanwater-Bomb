@@ -205,7 +205,7 @@ class ma_style_callback : public uilist_callback
 #if defined(__ANDROID__)
 void draw_adaptive_character_preview( const ImVec2 &available );
 void draw_adaptive_character_creator_details( character_creator_tab tab,
-        const ImVec2 &available );
+        const std::function<void()> &draw_description );
 adaptive_character_creator_snapshot make_adaptive_character_creator_snapshot(
     character_creator_ui &ui );
 #endif

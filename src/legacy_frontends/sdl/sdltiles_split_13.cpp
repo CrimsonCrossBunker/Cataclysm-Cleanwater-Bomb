@@ -14,9 +14,11 @@
 
 #include "avatar.h"
 #include "core/android_ui_mode.h"
+#include "domains/character/char_progression_social_ops.h"
 #include "domains/character/character.h"
 #include "domains/combat/sling.h"
 #include "domains/game/action.h"
+#include "domains/game/sim_world.h"
 #include "domains/game/worldfactory.h"
 #include "domains/items/flag.h"
 #include "domains/items/item_location.h"
@@ -32,6 +34,7 @@
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context_actions.h"
 #include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/sdl/sdltiles.h"
 
 using namespace sdltiles_shared;
@@ -102,8 +105,8 @@ void android_autoadd_surrounding_shortcuts( quick_shortcuts_t &qsl )
     std::set<action_id> actions_remove;
     Character &player_character = get_player_character();
 
-    if( !player_character.get_hostile_creatures( MAX_VIEW_DISTANCE ).empty() ) {
-        if( !player_character.controlling_vehicle ) {
+    if( !ccb::domains::character::get_hostile_creatures( player_character, MAX_VIEW_DISTANCE ).empty() ) {
+        if( !player_character.body_state().controlling_vehicle ) {
             actions.insert( ACTION_CYCLE_MOVE );
         }
         if( const item_location wielded = player_character.get_wielded_item() ) {

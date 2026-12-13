@@ -566,6 +566,10 @@ int resolve_inv_menu_choice( uilist &action_menu, int prev_selected )
 
 } // namespace
 
+#if defined(__ANDROID__)
+extern bool add_key_to_quick_shortcuts( int key, const std::string &category, bool back );
+#endif
+
 /**
  * @param iWidth width of the item info window (height = height of terminal)
  */

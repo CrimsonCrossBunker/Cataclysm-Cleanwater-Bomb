@@ -38,7 +38,6 @@ inline constexpr int bucket_width = 256;
 inline constexpr int road_span = 2 * SEEX;
 inline constexpr int wide_highway_halo = 4;
 inline constexpr int highway_shoulder = 2;
-inline constexpr int terrain_route_margin = 24;
 inline constexpr double embankment_skirt_width = 16.0;
 inline constexpr double urban_viaduct_grade = 0.055;
 inline constexpr double urban_viaduct_ramp = 5.0 / urban_viaduct_grade;
@@ -291,7 +290,6 @@ struct planned_crosswalk {
 using crossing_plans = std::vector<std::optional<planned_crosswalk>>;
 
 struct TransportWorldCache {
-    lru_cache<tripoint, std::shared_ptr<const std::vector<road_segment>>> contour_roads;
     lru_cache<tripoint, std::shared_ptr<const std::vector<unsigned char>>> highway_footprint;
     lru_cache<point, std::shared_ptr<const std::vector<terrain>>> atlas_terrain;
     lru_cache<point_abs_omt, std::shared_ptr<const shore_entry>> atlas_shore;
@@ -319,10 +317,15 @@ std::optional<std::pair<point, point>> clip_highway_stroke( const wide_route &ro
                                     const highway_stroke &stroke, point low, point high );
 void visit_road_raster( point begin, point end, point low, point high,
                         const std::function<void( point, point )> &visit );
-void visit_roads( const ccb::sim::WorldRuntime *world, point from, point to,
+void visit_roads( point from, point to,
                   const std::function<void( const road_segment & )> &visit,
-                  unsigned minimum_lanes = 0, bool refine = true );
+                  unsigned minimum_lanes = 0 );
 void visit_all_roads( const std::function<void( const road_segment & )> &visit );
+wide_route mapped_route_from_segment( const road_segment &road );
+double highway_tile_distance( const wide_route &route, const highway_stroke &stroke, point tile );
+const oter_id &road_neighbor( const mapgendata &dat, om_direction::type direction );
+void visit_mapped_narrow_routes( point_abs_omt origin, int width, int height,
+                                 const std::function<void( const wide_route & )> &visit );
 void visit_wide_routes( const ccb::sim::WorldRuntime *world, point_abs_omt origin, int width,
                         int height, bool mapped, bool arterials, bool use_placed_streets,
                         const std::function<void( const wide_route & )> &visit,

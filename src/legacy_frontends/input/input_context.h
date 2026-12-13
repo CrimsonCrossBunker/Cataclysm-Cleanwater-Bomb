@@ -568,6 +568,7 @@ class input_context
          * @return true if cleared (user agreed) or if no conflicts found
          */
         bool resolve_conflicts( const std::vector<input_event> &events, const std::string &ignore_action );
+    public:
         /**
          * Filter a vector of strings by a phrase, returning only strings that contain the phrase.
          *

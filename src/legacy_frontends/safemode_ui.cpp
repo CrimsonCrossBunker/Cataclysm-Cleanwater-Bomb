@@ -359,96 +359,63 @@ class adaptive_safemode_ui : public cataimgui::window
 } // namespace
 #endif
 
-void safemode::show()
+namespace
 {
-    show( _( "Safe mode manager" ), true );
-}
+constexpr int safemode_header_height = 5;
+constexpr int safemode_num_columns = 6;
 
-void safemode::show( const std::string &custom_name_in, bool is_safemode_in )
-{
-#if defined(__ANDROID__)
-    if( android_ui_mode::is_new_ui_build() ) {
-        show_imgui( custom_name_in, is_safemode_in );
-        return;
-    }
-#endif
-    auto global_rules_old = global_rules;
-    auto character_rules_old = character_rules;
+enum safemode_column : int {
+    COLUMN_RULE,
+    COLUMN_ATTITUDE,
+    COLUMN_PROXIMITY,
+    COLUMN_WHITE_BLACKLIST,
+    COLUMN_CATEGORY,
+    COLUMN_MOVEMENT_MODE
+};
 
-    const int header_height = 5;
+struct safemode_curses_state {
+    std::string custom_name;
     int content_height = 0;
-    const int num_columns = 6;
-
-    enum Columns : int {
-        COLUMN_RULE,
-        COLUMN_ATTITUDE,
-        COLUMN_PROXIMITY,
-        COLUMN_WHITE_BLACKLIST,
-        COLUMN_CATEGORY,
-        COLUMN_MOVEMENT_MODE
-    };
-
     catacurses::window w_border;
     catacurses::window w_header;
     catacurses::window w;
-
     ui_adaptor ui;
-
-    const auto init_windows = [&]( ui_adaptor & ui ) {
-        content_height = TERMY - 2 - header_height;
-        const int min_screen_width = std::max( FULL_SCREEN_WIDTH, TERMX / 2 );
-        const int offset = TERMX > FULL_SCREEN_WIDTH ? ( TERMX - min_screen_width ) / 2 : 0;
-
-        w_border = catacurses::newwin( TERMY, min_screen_width, point( offset, 0 ) );
-        w_header = catacurses::newwin( 10, min_screen_width - 2, point( 1 + offset, 1 ) );
-        w = catacurses::newwin( content_height, min_screen_width - 2,
-                                point( 1 + offset, header_height + 1 ) );
-
-        ui.position_from_window( w_border );
-    };
-    init_windows( ui );
-    ui.on_screen_resize( init_windows );
-
-    int tab = GLOBAL_TAB;
+    int tab = 0;
     int line = 0;
     int column = 0;
     int start_pos = 0;
     bool changes_made = false;
-    input_context ctxt( "SAFEMODE" );
-    ctxt.register_navigate_ui_list();
-    ctxt.register_leftright();
-    ctxt.register_action( "CONFIRM" );
-    ctxt.register_action( "QUIT" );
-    ctxt.register_action( "NEXT_TAB" );
-    ctxt.register_action( "PREV_TAB" );
-    ctxt.register_action( "ADD_DEFAULT_RULESET" );
-    ctxt.register_action( "ADD_RULE" );
-    ctxt.register_action( "REMOVE_RULE" );
-    ctxt.register_action( "COPY_RULE" );
-    ctxt.register_action( "ENABLE_RULE" );
-    ctxt.register_action( "DISABLE_RULE" );
-    ctxt.register_action( "MOVE_RULE_UP" );
-    ctxt.register_action( "MOVE_RULE_DOWN" );
-    ctxt.register_action( "TEST_RULE" );
-    ctxt.register_action( "HELP_KEYBINDINGS" );
+    Character &player_character;
 
-    if( is_safemode_in ) {
-        ctxt.register_action( "SWAP_RULE_GLOBAL_CHAR" );
+    safemode_curses_state( std::string name_in, Character &pc_in ) :
+        custom_name( std::move( name_in ) ), player_character( pc_in ) {}
+};
+} // namespace
+
+struct safemode_ui_access {
+    static void init_curses_windows( safemode_curses_state &st, ui_adaptor &ui ) {
+        st.content_height = TERMY - 2 - safemode_header_height;
+        const int min_screen_width = std::max( FULL_SCREEN_WIDTH, TERMX / 2 );
+        const int offset = TERMX > FULL_SCREEN_WIDTH ? ( TERMX - min_screen_width ) / 2 : 0;
+
+        st.w_border = catacurses::newwin( TERMY, min_screen_width, point( offset, 0 ) );
+        st.w_header = catacurses::newwin( 10, min_screen_width - 2, point( 1 + offset, 1 ) );
+        st.w = catacurses::newwin( st.content_height, min_screen_width - 2,
+                                   point( 1 + offset, safemode_header_height + 1 ) );
+
+        ui.position_from_window( st.w_border );
     }
 
-    Character &player_character = get_player_character();
-    ui.on_redraw( [&]( const ui_adaptor & ) {
-
-        int free_space = ( getmaxx( w_border ) - FULL_SCREEN_WIDTH ) / 5;
-
-        std::map<int, int> column_width;
+    static void draw_curses_chrome(
+        const safemode_curses_state &st, std::map<int, int> &column_pos,
+        std::map<int, int> &column_width ) {
+        const int free_space = ( getmaxx( st.w_border ) - FULL_SCREEN_WIDTH ) / 5;
         column_width[COLUMN_RULE] = std::min( 30, 27 + free_space );
         column_width[COLUMN_ATTITUDE] = std::min( 15, 11 + free_space );
         column_width[COLUMN_PROXIMITY] = 6;
         column_width[COLUMN_WHITE_BLACKLIST] = std::min( 16, 11 + free_space );
         column_width[COLUMN_CATEGORY] = std::min( 15, 11 + free_space );
 
-        std::map<int, int> column_pos;
         column_pos[COLUMN_RULE] = 4;
         column_pos[COLUMN_ATTITUDE] = column_pos[COLUMN_RULE] + column_width[COLUMN_RULE];
         column_pos[COLUMN_PROXIMITY] = column_pos[COLUMN_ATTITUDE] + column_width[COLUMN_ATTITUDE];
@@ -456,21 +423,17 @@ void safemode::show( const std::string &custom_name_in, bool is_safemode_in )
         column_pos[COLUMN_CATEGORY] = column_pos[COLUMN_WHITE_BLACKLIST] +
                                       column_width[COLUMN_WHITE_BLACKLIST];
         column_pos[COLUMN_MOVEMENT_MODE] = column_pos[COLUMN_CATEGORY] + column_width[COLUMN_CATEGORY];
+        column_width[COLUMN_MOVEMENT_MODE] = getmaxx( st.w_border ) - column_pos[COLUMN_MOVEMENT_MODE] - 2;
 
-        column_width[COLUMN_MOVEMENT_MODE] = getmaxx( w_border ) - column_pos[COLUMN_MOVEMENT_MODE] - 2;
-
-        draw_border( w_border, BORDER_COLOR, custom_name_in );
-
-        wattron( w_border, c_light_gray );
-        mvwaddch( w_border, point( 0, 4 ), LINE_XXXO ); // |-
-        mvwaddch( w_border, point( getmaxx( w_border ) - 1, 4 ), LINE_XOXX ); // -|
-
-        for( auto &column : column_pos ) {
-            mvwaddch( w_border, point( column.second + 1, TERMY - 1 ), LINE_XXOX ); // _|_
+        draw_border( st.w_border, BORDER_COLOR, st.custom_name );
+        wattron( st.w_border, c_light_gray );
+        mvwaddch( st.w_border, point( 0, 4 ), LINE_XXXO ); // |-
+        mvwaddch( st.w_border, point( getmaxx( st.w_border ) - 1, 4 ), LINE_XOXX ); // -|
+        for( auto &col : column_pos ) {
+            mvwaddch( st.w_border, point( col.second + 1, TERMY - 1 ), LINE_XXOX ); // _|_
         }
-        wattroff( w_border, c_light_gray );
-
-        wnoutrefresh( w_border );
+        wattroff( st.w_border, c_light_gray );
+        wnoutrefresh( st.w_border );
 
         static const std::vector<std::string> hotkeys = {{
                 translate_marker( "<A>dd" ), translate_marker( "<R>emove" ),
@@ -479,355 +442,359 @@ void safemode::show( const std::string &custom_name_in, bool is_safemode_in )
                 translate_marker( "<T>est" )
             }
         };
-
         int tmpx = 0;
         for( const std::string &hotkey : hotkeys ) {
-            tmpx += shortcut_print( w_header, point( tmpx, 0 ), c_white, c_light_green, _( hotkey ) ) + 2;
+            tmpx += shortcut_print( st.w_header, point( tmpx, 0 ), c_white, c_light_green, _( hotkey ) ) + 2;
         }
-
         tmpx = 0;
-        tmpx += shortcut_print( w_header, point( tmpx, 1 ), c_white, c_light_green,
+        tmpx += shortcut_print( st.w_header, point( tmpx, 1 ), c_white, c_light_green,
                                 _( "<+-> Move up/down" ) ) + 2;
-        tmpx += shortcut_print( w_header, point( tmpx, 1 ), c_white, c_light_green,
+        tmpx += shortcut_print( st.w_header, point( tmpx, 1 ), c_white, c_light_green,
                                 _( "<Enter>-Edit" ) ) + 2;
-        shortcut_print( w_header, point( tmpx, 1 ), c_white, c_light_green, _( "<Tab>-Switch Page" ) );
-
-        mvwhline( w_header, point( 0, 3 ), c_light_gray, LINE_OXOX,
-                  getmaxx( w_header ) ); // Draw line under header
+        shortcut_print( st.w_header, point( tmpx, 1 ), c_white, c_light_green, _( "<Tab>-Switch Page" ) );
+        mvwhline( st.w_header, point( 0, 3 ), c_light_gray, LINE_OXOX,
+                  getmaxx( st.w_header ) ); // Draw line under header
 
         int locx = 0;
         const std::string safe_mode_enabled_text = _( "Safe mode enabled:" );
-        mvwprintz( w_header, point( locx, 2 ), c_white, safe_mode_enabled_text );
+        mvwprintz( st.w_header, point( locx, 2 ), c_white, safe_mode_enabled_text );
         locx += utf8_width( safe_mode_enabled_text );
-        locx += shortcut_print( w_header, point( locx + 1, 2 ),
-                                ( g->sim_world().safe_mode == SAFE_MODE_ON ? c_light_green : c_light_red ), c_white,
-                                ( g->sim_world().safe_mode == SAFE_MODE_ON ? _( "True" ) : _( "False" ) ) );
+        shortcut_print( st.w_header, point( locx + 1, 2 ),
+                        ( g->sim_world().safe_mode == SAFE_MODE_ON ? c_light_green : c_light_red ), c_white,
+                        ( g->sim_world().safe_mode == SAFE_MODE_ON ? _( "True" ) : _( "False" ) ) );
 
-        wattron( w_header, c_light_gray );
+        wattron( st.w_header, c_light_gray );
         for( auto &pos : column_pos ) {
-            mvwaddch( w_header, point( pos.second, 3 ), LINE_OXXX ); // ^|^
-            mvwaddch( w_header, point( pos.second, 4 ), LINE_XOXO ); // |
+            mvwaddch( st.w_header, point( pos.second, 3 ), LINE_OXXX ); // ^|^
+            mvwaddch( st.w_header, point( pos.second, 4 ), LINE_XOXO ); // |
         }
-        wattroff( w_header, c_light_gray );
+        wattroff( st.w_header, c_light_gray );
 
-        locx = getmaxx( w_header ) / 2 - 15;
-        locx += shortcut_print( w_header, point( locx, 3 ), c_white,
-                                ( tab == GLOBAL_TAB ) ? hilite( c_white ) : c_white, _( "[<Global>]" ) ) + 1;
-        shortcut_print( w_header, point( locx, 3 ), c_white,
-                        ( tab == CHARACTER_TAB ) ? hilite( c_white ) : c_white, _( "[<Character>]" ) );
+        locx = getmaxx( st.w_header ) / 2 - 15;
+        locx += shortcut_print( st.w_header, point( locx, 3 ), c_white,
+                                ( st.tab == safemode::GLOBAL_TAB ) ? hilite( c_white ) : c_white,
+                                _( "[<Global>]" ) ) + 1;
+        shortcut_print( st.w_header, point( locx, 3 ), c_white,
+                        ( st.tab == safemode::CHARACTER_TAB ) ? hilite( c_white ) : c_white,
+                        _( "[<Character>]" ) );
 
-        mvwprintz( w_header, point( 1, 4 ), c_white, " #" );
-        mvwprintz( w_header, point( column_pos[COLUMN_RULE] + 4, 4 ), c_white, _( "Rules" ) );
-        mvwprintz( w_header, point( column_pos[COLUMN_ATTITUDE] + 2, 4 ), c_white, _( "Attitude" ) );
-        mvwprintz( w_header, point( column_pos[COLUMN_PROXIMITY] + 2, 4 ), c_white, _( "Dist" ) );
-        mvwprintz( w_header, point( column_pos[COLUMN_WHITE_BLACKLIST] + 2, 4 ), c_white, _( "B/W" ) );
-        mvwprintz( w_header, point( column_pos[COLUMN_CATEGORY] + 2, 4 ), c_white, _( "Category" ) );
-        mvwprintz( w_header, point( column_pos[COLUMN_MOVEMENT_MODE] + 2, 4 ), c_white, _( "Mode" ) );
+        mvwprintz( st.w_header, point( 1, 4 ), c_white, " #" );
+        mvwprintz( st.w_header, point( column_pos[COLUMN_RULE] + 4, 4 ), c_white, _( "Rules" ) );
+        mvwprintz( st.w_header, point( column_pos[COLUMN_ATTITUDE] + 2, 4 ), c_white, _( "Attitude" ) );
+        mvwprintz( st.w_header, point( column_pos[COLUMN_PROXIMITY] + 2, 4 ), c_white, _( "Dist" ) );
+        mvwprintz( st.w_header, point( column_pos[COLUMN_WHITE_BLACKLIST] + 2, 4 ), c_white, _( "B/W" ) );
+        mvwprintz( st.w_header, point( column_pos[COLUMN_CATEGORY] + 2, 4 ), c_white, _( "Category" ) );
+        mvwprintz( st.w_header, point( column_pos[COLUMN_MOVEMENT_MODE] + 2, 4 ), c_white, _( "Mode" ) );
+        wnoutrefresh( st.w_header );
+    }
 
-        wnoutrefresh( w_header );
+    static void draw_curses_rows( safemode &self, safemode_curses_state &st ) {
+        std::map<int, int> column_width;
+        std::map<int, int> column_pos;
+        draw_curses_chrome( st, column_pos, column_width );
 
         // Clear the lines
-        mvwrectf( w, point::zero, c_black, ' ', getmaxx( w ) - 1, content_height );
+        mvwrectf( st.w, point::zero, c_black, ' ', getmaxx( st.w ) - 1, st.content_height );
         for( auto &pos : column_pos ) {
-            mvwvline( w, point( pos.second, 0 ), c_light_gray, LINE_XOXO, content_height ); // |
+            mvwvline( st.w, point( pos.second, 0 ), c_light_gray, LINE_XOXO, st.content_height ); // |
         }
 
-        auto &current_tab = tab == GLOBAL_TAB ? global_rules : character_rules;
+        auto &current_tab = st.tab == safemode::GLOBAL_TAB ? self.global_rules : self.character_rules;
 
-        if( tab == CHARACTER_TAB && player_character.identity().name.empty() ) {
-            character_rules.clear();
-            mvwprintz( w, point( 15, 8 ), c_white, _( "Please load a character first to use this page!" ) );
-        } else if( empty() ) {
-            mvwprintz( w, point( 15, 8 ), c_white, _( "Safe mode manager is currently inactive." ) );
-            mvwprintz( w, point( 15, 9 ), c_white, _( "Default rules are used.  Add a rule to activate." ) );
-            mvwprintz( w, point( 15, 10 ), c_white, _( "Press ~ to add a default ruleset to get started." ) );
+        if( st.tab == safemode::CHARACTER_TAB && st.player_character.identity().name.empty() ) {
+            self.character_rules.clear();
+            mvwprintz( st.w, point( 15, 8 ), c_white, _( "Please load a character first to use this page!" ) );
+        } else if( self.empty() ) {
+            mvwprintz( st.w, point( 15, 8 ), c_white, _( "Safe mode manager is currently inactive." ) );
+            mvwprintz( st.w, point( 15, 9 ), c_white, _( "Default rules are used.  Add a rule to activate." ) );
+            mvwprintz( st.w, point( 15, 10 ), c_white,
+                       _( "Press ~ to add a default ruleset to get started." ) );
         }
 
-        draw_scrollbar( w_border, line, content_height, current_tab.size(), point( 0, 6 ) );
-        wnoutrefresh( w_border );
+        draw_scrollbar( st.w_border, st.line, st.content_height, current_tab.size(), point( 0, 6 ) );
+        wnoutrefresh( st.w_border );
 
-        calcStartPos( start_pos, line, content_height, current_tab.size() );
+        calcStartPos( st.start_pos, st.line, st.content_height, current_tab.size() );
 
-        // display safe mode
-        for( int i = start_pos; i < static_cast<int>( current_tab.size() ); i++ ) {
-            if( i >= start_pos &&
-                i < start_pos + std::min( content_height, static_cast<int>( current_tab.size() ) ) ) {
+        const int end_i = std::min( static_cast<int>( current_tab.size() ),
+                                    st.start_pos + std::min( st.content_height, static_cast<int>( current_tab.size() ) ) );
+        for( int i = st.start_pos; i < end_i; i++ ) {
+            const safemode::rules_class &rule = current_tab[i];
+            const nc_color line_color = rule.active ? c_white : c_light_gray;
+            mvwprintz( st.w, point( 0, i - st.start_pos ), line_color, "%3d", i + 1 );
+            mvwprintz( st.w, point( 5, i - st.start_pos ), c_yellow, st.line == i ? ">> " : "   " );
 
-                safemode::rules_class rule = current_tab[i];
+            auto draw_column = [&]( safemode_column column_in, const std::string & text_in ) {
+                trim_and_print( st.w, point( column_pos[column_in] + 2, i - st.start_pos ),
+                                column_width[column_in] - 2,
+                                ( st.line == i && st.column == column_in ) ? hilite( line_color ) : line_color,
+                                text_in );
+            };
 
-                nc_color line_color = ( rule.active ) ? c_white : c_light_gray;
+            draw_column( COLUMN_RULE, rule.rule.empty() ? _( "<empty rule>" ) : rule.rule );
+            draw_column( COLUMN_ATTITUDE, ( rule.category == safemode::Categories::HOSTILE_SPOTTED ) ?
+                         Creature::get_attitude_ui_data( rule.attitude ).first.translated() : "---" );
+            draw_column( COLUMN_PROXIMITY, ( ( rule.category == safemode::Categories::SOUND ) ||
+                                             !rule.whitelist ) ? std::to_string( rule.proximity ) : "---" );
+            draw_column( COLUMN_WHITE_BLACKLIST, rule.whitelist ? _( "Whitelist" ) : _( "Blacklist" ) );
+            draw_column( COLUMN_CATEGORY, ( rule.category == safemode::Categories::SOUND ) ? _( "Sound" ) :
+                         _( "Hostile" ) );
+            draw_column( COLUMN_MOVEMENT_MODE,
+                         ( rule.movement_mode == safemode::MovementModes::WALKING ) ? _( "Walking" ) :
+                         ( ( rule.movement_mode == safemode::MovementModes::DRIVING ) ? _( "Driving" ) : _( "Both" ) ) );
+        }
+        wnoutrefresh( st.w );
+    }
 
-                mvwprintz( w, point( 0, i - start_pos ), line_color, "%3d", i + 1 );
-                mvwprintz( w, point( 5, i - start_pos ), c_yellow, line == i ? ">> " : "   " );
+    static std::string prompt_curses_rule_string( safemode::rules_class &target ) {
+        catacurses::window w_help;
+        ui_adaptor help_ui;
+        const auto init_help_window = [&]( ui_adaptor & h_ui ) {
+            const point offset( TERMX > FULL_SCREEN_WIDTH ? ( TERMX - FULL_SCREEN_WIDTH ) / 2 : 0,
+                                TERMY > FULL_SCREEN_HEIGHT ? ( TERMY - FULL_SCREEN_HEIGHT ) / 2 : 0 );
+            w_help = catacurses::newwin( FULL_SCREEN_HEIGHT / 2 - 2, FULL_SCREEN_WIDTH * 3 / 4,
+                                         offset + point( 19 / 2, 7 + FULL_SCREEN_HEIGHT / 2 / 2 ) );
+            h_ui.position_from_window( w_help );
+        };
+        init_help_window( help_ui );
+        help_ui.on_screen_resize( init_help_window );
 
-                auto draw_column = [&]( Columns column_in, const std::string & text_in ) {
-                    trim_and_print( w, point( column_pos[column_in] + 2, i - start_pos ), column_width[column_in] - 2,
-                                    ( line == i && column == column_in ) ? hilite( line_color ) : line_color, text_in );
-                };
-
-                draw_column( COLUMN_RULE, rule.rule.empty() ? _( "<empty rule>" ) : rule.rule );
-                draw_column( COLUMN_ATTITUDE, ( rule.category == Categories::HOSTILE_SPOTTED ) ?
-                             Creature::get_attitude_ui_data( rule.attitude ).first.translated() : "---" );
-                draw_column( COLUMN_PROXIMITY, ( ( rule.category == Categories::SOUND ) ||
-                                                 !rule.whitelist ) ? std::to_string( rule.proximity ) : "---" );
-                draw_column( COLUMN_WHITE_BLACKLIST, rule.whitelist ? _( "Whitelist" ) : _( "Blacklist" ) );
-                draw_column( COLUMN_CATEGORY, ( rule.category == Categories::SOUND ) ? _( "Sound" ) :
-                             _( "Hostile" ) );
-                draw_column( COLUMN_MOVEMENT_MODE,
-                             ( rule.movement_mode == MovementModes::WALKING ) ? _( "Walking" ) :
-                             ( ( rule.movement_mode == MovementModes::DRIVING ) ? _( "Driving" ) : _( "Both" ) ) );
+        help_ui.on_redraw( [&]( const ui_adaptor & ) {
+            if( target.category == safemode::Categories::HOSTILE_SPOTTED ) {
+                // NOLINTNEXTLINE(cata-use-named-point-constants)
+                fold_and_print( w_help, point( 1, 1 ), 999, c_white,
+                                _( "* is used as a Wildcard.  A few Examples:\n"
+                                   "\n"
+                                   "human          matches every NPC\n"
+                                   "zombie         matches the monster name exactly\n"
+                                   "acidic zo*     matches monsters beginning with 'acidic zo'\n"
+                                   "*mbie          matches monsters ending with 'mbie'\n"
+                                   "*cid*zo*ie     multiple * are allowed\n"
+                                   "AcI*zO*iE      case insensitive search" ) );
+            } else if( target.category == safemode::Categories::SOUND ) {
+                // NOLINTNEXTLINE(cata-use-named-point-constants)
+                fold_and_print( w_help, point( 1, 1 ), 999, c_white,
+                                _( "* is used as a Wildcard.  A few Examples:\n"
+                                   "\n"
+                                   "footsteps      matches the sound name exactly\n"
+                                   "a loud ba*     matches sounds beginning with 'a loud ba'\n"
+                                   "*losion!       matches sounds ending with 'losion!'\n"
+                                   "a *oud*ba*     multiple * are allowed\n"
+                                   "*LoU*bA*       case insensitive search" ) );
             }
+            draw_border( w_help );
+            wnoutrefresh( w_help );
+        } );
+
+        return wildcard_trim_rule( string_input_popup()
+                                   .title( _( "Safe Mode Rule:" ) )
+                                   .width( 30 )
+                                   .text( target.rule )
+                                   .query_string() );
+    }
+
+    static Creature::Attitude cycle_attitude( const Creature::Attitude attitude ) {
+        switch( attitude ) {
+            case Creature::Attitude::HOSTILE:
+                return Creature::Attitude::NEUTRAL;
+            case Creature::Attitude::NEUTRAL:
+                return Creature::Attitude::FRIENDLY;
+            case Creature::Attitude::FRIENDLY:
+                return Creature::Attitude::ANY;
+            case Creature::Attitude::ANY:
+                return Creature::Attitude::HOSTILE;
         }
+        return Creature::Attitude::HOSTILE;
+    }
 
-        wnoutrefresh( w );
-    } );
+    static safemode::MovementModes cycle_movement( const safemode::MovementModes mode ) {
+        switch( mode ) {
+            case safemode::MovementModes::WALKING:
+                return safemode::MovementModes::DRIVING;
+            case safemode::MovementModes::DRIVING:
+                return safemode::MovementModes::BOTH;
+            case safemode::MovementModes::BOTH:
+                return safemode::MovementModes::WALKING;
+        }
+        return safemode::MovementModes::WALKING;
+    }
 
-    while( true ) {
-        auto &current_tab = tab == GLOBAL_TAB ? global_rules : character_rules;
+    static void confirm_curses_cell(
+        safemode_curses_state &st, std::vector<safemode::rules_class> &current_tab ) {
+        st.changes_made = true;
+        safemode::rules_class &entry = current_tab[st.line];
+        if( st.column == COLUMN_RULE ) {
+            entry.rule = prompt_curses_rule_string( entry );
+        } else if( st.column == COLUMN_WHITE_BLACKLIST ) {
+            entry.whitelist = !entry.whitelist;
+        } else if( st.column == COLUMN_CATEGORY ) {
+            entry.category = entry.category == safemode::Categories::HOSTILE_SPOTTED ?
+                             safemode::Categories::SOUND : safemode::Categories::HOSTILE_SPOTTED;
+        } else if( st.column == COLUMN_ATTITUDE ) {
+            entry.attitude = cycle_attitude( entry.attitude );
+        } else if( st.column == COLUMN_PROXIMITY && ( entry.category == safemode::Categories::SOUND ||
+                   !entry.whitelist ) ) {
+            const std::string text = string_input_popup()
+                                     .title( _( "Proximity Distance (0=max view distance)" ) )
+                                     .width( 4 )
+                                     .text( std::to_string( entry.proximity ) )
+                                     .description( _( "Option: " ) + std::to_string( get_option<int>( "SAFEMODEPROXIMITY" ) ) +
+                                                   " " + get_options().get_option( "SAFEMODEPROXIMITY" ).getDefaultText() )
+                                     .max_length( 3 )
+                                     .only_digits( true )
+                                     .query_string();
+            if( text.empty() ) {
+                entry.proximity = get_option<int>( "SAFEMODEPROXIMITY" );
+            } else {
+                //Let the options class handle the validity of the new value
+                options_manager::cOpt temp_option = get_options().get_option( "SAFEMODEPROXIMITY" );
+                temp_option.setValue( text );
+                entry.proximity = temp_option.value_as<int>();
+            }
+        } else if( st.column == COLUMN_MOVEMENT_MODE ) {
+            entry.movement_mode = cycle_movement( entry.movement_mode );
+        }
+    }
 
-        ui_manager::redraw();
-
-        const std::string action = ctxt.handle_input();
+    static bool handle_curses_action(
+        safemode &self, safemode_curses_state &st, const std::string &action ) {
+        auto &current_tab = st.tab == safemode::GLOBAL_TAB ? self.global_rules : self.character_rules;
         const int recmax = static_cast<int>( current_tab.size() );
         const int scroll_rate = recmax > 20 ? 10 : 3;
 
         if( action == "NEXT_TAB" ) {
-            tab++;
-            if( tab >= MAX_TAB ) {
-                tab = 0;
-            }
-            line = 0;
+            st.tab = ( st.tab + 1 ) % safemode::MAX_TAB;
+            st.line = 0;
         } else if( action == "PREV_TAB" ) {
-            tab--;
-            if( tab < 0 ) {
-                tab = MAX_TAB - 1;
-            }
-            line = 0;
+            st.tab = st.tab > 0 ? st.tab - 1 : safemode::MAX_TAB - 1;
+            st.line = 0;
         } else if( action == "QUIT" ) {
-            break;
-        } else if( ( tab == CHARACTER_TAB && player_character.identity().name.empty() )
-                   || navigate_ui_list( action, line, scroll_rate, recmax, true ) ) {
+            return true;
+        } else if( ( st.tab == safemode::CHARACTER_TAB && st.player_character.identity().name.empty() )
+                   || navigate_ui_list( action, st.line, scroll_rate, recmax, true ) ) {
             // NO FURTHER ACTION REQUIRED
         } else if( action == "ADD_DEFAULT_RULESET" ) {
-            changes_made = true;
+            st.changes_made = true;
             current_tab.emplace_back( "*", true, false, Creature::Attitude::HOSTILE,
-                                      get_option<int>( "SAFEMODEPROXIMITY" )
-                                      , Categories::HOSTILE_SPOTTED, MovementModes::BOTH );
+                                      get_option<int>( "SAFEMODEPROXIMITY" ),
+                                      safemode::Categories::HOSTILE_SPOTTED, safemode::MovementModes::BOTH );
             current_tab.emplace_back( "*", true, true, Creature::Attitude::HOSTILE, 5,
-                                      Categories::SOUND, MovementModes::BOTH );
-            line = current_tab.size() - 1;
+                                      safemode::Categories::SOUND, safemode::MovementModes::BOTH );
+            st.line = current_tab.size() - 1;
         } else if( action == "ADD_RULE" ) {
-            changes_made = true;
+            st.changes_made = true;
             current_tab.emplace_back( "", true, false, Creature::Attitude::HOSTILE,
-                                      get_option<int>( "SAFEMODEPROXIMITY" ), Categories::HOSTILE_SPOTTED, MovementModes::BOTH );
-            line = current_tab.size() - 1;
+                                      get_option<int>( "SAFEMODEPROXIMITY" ),
+                                      safemode::Categories::HOSTILE_SPOTTED, safemode::MovementModes::BOTH );
+            st.line = current_tab.size() - 1;
         } else if( action == "REMOVE_RULE" && !current_tab.empty() ) {
-            changes_made = true;
-            current_tab.erase( current_tab.begin() + line );
-            if( line > static_cast<int>( current_tab.size() ) - 1 ) {
-                line--;
-            }
-            if( line < 0 ) {
-                line = 0;
-            }
+            st.changes_made = true;
+            current_tab.erase( current_tab.begin() + st.line );
+            st.line = std::max( 0, std::min( st.line, static_cast<int>( current_tab.size() ) - 1 ) );
         } else if( action == "COPY_RULE" && !current_tab.empty() ) {
-            changes_made = true;
-            current_tab.push_back( current_tab[line] );
-            line = current_tab.size() - 1;
+            st.changes_made = true;
+            current_tab.push_back( current_tab[st.line] );
+            st.line = current_tab.size() - 1;
         } else if( action == "SWAP_RULE_GLOBAL_CHAR" && !current_tab.empty() ) {
-            if( ( tab == GLOBAL_TAB && !player_character.identity().name.empty() ) || tab == CHARACTER_TAB ) {
-                changes_made = true;
-                //copy over
-                auto &temp_rules_from = ( tab == GLOBAL_TAB ) ? global_rules : character_rules;
-                auto &temp_rules_to = ( tab == GLOBAL_TAB ) ? character_rules : global_rules;
-
-                temp_rules_to.push_back( temp_rules_from[line] );
-
-                //remove old
-                temp_rules_from.erase( temp_rules_from.begin() + line );
-                line = temp_rules_to.size() - 1;
-                tab = ( tab == GLOBAL_TAB ) ? CHARACTER_TAB : GLOBAL_TAB;
+            if( ( st.tab == safemode::GLOBAL_TAB && !st.player_character.identity().name.empty() ) ||
+                st.tab == safemode::CHARACTER_TAB ) {
+                st.changes_made = true;
+                auto &to_rules = st.tab == safemode::GLOBAL_TAB ? self.character_rules : self.global_rules;
+                to_rules.push_back( current_tab[st.line] );
+                current_tab.erase( current_tab.begin() + st.line );
+                st.line = to_rules.size() - 1;
+                st.tab = st.tab == safemode::GLOBAL_TAB ? safemode::CHARACTER_TAB : safemode::GLOBAL_TAB;
             }
         } else if( action == "CONFIRM" && !current_tab.empty() ) {
-            changes_made = true;
-            if( column == COLUMN_RULE ) {
-                catacurses::window w_help;
-                ui_adaptor help_ui;
-                const auto init_help_window = [&]( ui_adaptor & help_ui ) {
-                    const point offset( TERMX > FULL_SCREEN_WIDTH ? ( TERMX - FULL_SCREEN_WIDTH ) / 2 : 0,
-                                        TERMY > FULL_SCREEN_HEIGHT ? ( TERMY - FULL_SCREEN_HEIGHT ) / 2 : 0 );
-
-                    w_help = catacurses::newwin( FULL_SCREEN_HEIGHT / 2 - 2, FULL_SCREEN_WIDTH * 3 / 4,
-                                                 offset + point( 19 / 2, 7 + FULL_SCREEN_HEIGHT / 2 / 2 ) );
-
-                    help_ui.position_from_window( w_help );
-                };
-                init_help_window( help_ui );
-                help_ui.on_screen_resize( init_help_window );
-
-                help_ui.on_redraw( [&]( const ui_adaptor & ) {
-                    switch( current_tab[line].category ) {
-                        case Categories::HOSTILE_SPOTTED:
-                            // NOLINTNEXTLINE(cata-use-named-point-constants)
-                            fold_and_print( w_help, point( 1, 1 ), 999, c_white,
-                                            _(
-                                                "* is used as a Wildcard.  A few Examples:\n"
-                                                "\n"
-                                                "human          matches every NPC\n"
-                                                "zombie         matches the monster name exactly\n"
-                                                "acidic zo*     matches monsters beginning with 'acidic zo'\n"
-                                                "*mbie          matches monsters ending with 'mbie'\n"
-                                                "*cid*zo*ie     multiple * are allowed\n"
-                                                "AcI*zO*iE      case insensitive search" )
-                                          );
-                            break;
-                        case Categories::SOUND:
-                            // NOLINTNEXTLINE(cata-use-named-point-constants)
-                            fold_and_print( w_help, point( 1, 1 ), 999, c_white,
-                                            _(
-                                                "* is used as a Wildcard.  A few Examples:\n"
-                                                "\n"
-                                                "footsteps      matches the sound name exactly\n"
-                                                "a loud ba*     matches sounds beginning with 'a loud ba'\n"
-                                                "*losion!       matches sounds ending with 'losion!'\n"
-                                                "a *oud*ba*     multiple * are allowed\n"
-                                                "*LoU*bA*       case insensitive search" )
-                                          );
-                            break;
-                        default:
-                            break;
-                    }
-                    draw_border( w_help );
-                    wnoutrefresh( w_help );
-                } );
-
-                current_tab[line].rule = wildcard_trim_rule( string_input_popup()
-                                         .title( _( "Safe Mode Rule:" ) )
-                                         .width( 30 )
-                                         .text( current_tab[line].rule )
-                                         .query_string() );
-            } else if( column == COLUMN_WHITE_BLACKLIST ) {
-                current_tab[line].whitelist = !current_tab[line].whitelist;
-            } else if( column == COLUMN_CATEGORY ) {
-                if( current_tab[line].category == Categories::HOSTILE_SPOTTED ) {
-                    current_tab[line].category = Categories::SOUND;
-                } else if( current_tab[line].category == Categories::SOUND ) {
-                    current_tab[line].category = Categories::HOSTILE_SPOTTED;
-                }
-            } else if( column == COLUMN_ATTITUDE ) {
-                Creature::Attitude &attitude = current_tab[line].attitude;
-                switch( attitude ) {
-                    case Creature::Attitude::HOSTILE:
-                        attitude = Creature::Attitude::NEUTRAL;
-                        break;
-                    case Creature::Attitude::NEUTRAL:
-                        attitude = Creature::Attitude::FRIENDLY;
-                        break;
-                    case Creature::Attitude::FRIENDLY:
-                        attitude = Creature::Attitude::ANY;
-                        break;
-                    case Creature::Attitude::ANY:
-                        attitude = Creature::Attitude::HOSTILE;
-                }
-            } else if( column == COLUMN_PROXIMITY && ( current_tab[line].category == Categories::SOUND ||
-                       !current_tab[line].whitelist ) ) {
-                const std::string text = string_input_popup()
-                                         .title( _( "Proximity Distance (0=max view distance)" ) )
-                                         .width( 4 )
-                                         .text( std::to_string( current_tab[line].proximity ) )
-                                         .description( _( "Option: " ) + std::to_string( get_option<int>( "SAFEMODEPROXIMITY" ) ) +
-                                                       " " + get_options().get_option( "SAFEMODEPROXIMITY" ).getDefaultText() )
-                                         .max_length( 3 )
-                                         .only_digits( true )
-                                         .query_string();
-                if( text.empty() ) {
-                    current_tab[line].proximity = get_option<int>( "SAFEMODEPROXIMITY" );
-                } else {
-                    //Let the options class handle the validity of the new value
-                    options_manager::cOpt temp_option = get_options().get_option( "SAFEMODEPROXIMITY" );
-                    temp_option.setValue( text );
-                    current_tab[line].proximity = temp_option.value_as<int>();
-                }
-            } else if( column == COLUMN_MOVEMENT_MODE ) {
-                safemode::MovementModes &mode = current_tab[line].movement_mode;
-                switch( mode ) {
-                    case MovementModes::WALKING:
-                        mode = MovementModes::DRIVING;
-                        break;
-                    default:
-                    case MovementModes::DRIVING:
-                        mode = MovementModes::BOTH;
-                        break;
-                    case MovementModes::BOTH:
-                        mode = MovementModes::WALKING;
-                        break;
-                }
-            }
+            confirm_curses_cell( st, current_tab );
         } else if( action == "ENABLE_RULE" && !current_tab.empty() ) {
-            changes_made = true;
-            current_tab[line].active = true;
+            st.changes_made = true;
+            current_tab[st.line].active = true;
         } else if( action == "DISABLE_RULE" && !current_tab.empty() ) {
-            changes_made = true;
-            current_tab[line].active = false;
+            st.changes_made = true;
+            current_tab[st.line].active = false;
         } else if( action == "LEFT" || action == "RIGHT" ) {
-            column = inc_clamp_wrap( column, action == "RIGHT", num_columns );
+            st.column = inc_clamp_wrap( st.column, action == "RIGHT", safemode_num_columns );
         } else if( action == "MOVE_RULE_UP" && !current_tab.empty() ) {
-            changes_made = true;
-            if( line < static_cast<int>( current_tab.size() ) - 1 ) {
-                std::swap( current_tab[line], current_tab[line + 1] );
-                line++;
-                column = 0;
+            st.changes_made = true;
+            if( st.line + 1 < static_cast<int>( current_tab.size() ) ) {
+                std::swap( current_tab[st.line], current_tab[st.line + 1] );
+                st.line++;
+                st.column = 0;
             }
         } else if( action == "MOVE_RULE_DOWN" && !current_tab.empty() ) {
-            changes_made = true;
-            if( line > 0 ) {
-                std::swap( current_tab[line],  current_tab[line - 1] );
-                line--;
-                column = 0;
+            st.changes_made = true;
+            if( st.line > 0 ) {
+                std::swap( current_tab[st.line], current_tab[st.line - 1] );
+                st.line--;
+                st.column = 0;
             }
         } else if( action == "TEST_RULE" && !current_tab.empty() ) {
-            test_pattern( tab, line );
+            self.test_pattern( st.tab, st.line );
         }
+        return false;
     }
 
-    if( !changes_made ) {
-        return;
-    }
-
-    if( query_yn( _( "Save changes?" ) ) ) {
-        if( is_safemode_in ) {
-            save_global();
-            if( !player_character.identity().name.empty() ) {
-                save_character( g != nullptr ? &g->runtime() : nullptr );
+    static void commit_changes(
+        safemode &self, const bool is_safemode_in, const bool character_available,
+        const std::vector<safemode::rules_class> &global_rules_old,
+        const std::vector<safemode::rules_class> &character_rules_old ) {
+        if( query_yn( _( "Save changes?" ) ) ) {
+            if( is_safemode_in ) {
+                self.save_global();
+                if( character_available ) {
+                    self.save_character( g != nullptr ? &g->runtime() : nullptr );
+                }
+            } else {
+                self.create_rules();
             }
         } else {
-            create_rules();
+            self.global_rules = global_rules_old;
+            self.character_rules = character_rules_old;
         }
-    } else {
-        global_rules = global_rules_old;
-        character_rules = character_rules_old;
     }
-}
 
 #if defined(__ANDROID__)
-void safemode::show_imgui( const std::string &custom_name, bool is_safemode )
-{
-    const auto global_rules_old = global_rules;
-    const auto character_rules_old = character_rules;
-    Character &player_character = get_player_character();
-    const bool character_available = !player_character.name.empty();
-    int selected_tab = GLOBAL_TAB;
-    int selected_row = 0;
-    bool changes_made = false;
-    bool done = false;
+    struct adaptive_state {
+        int selected_tab = safemode::GLOBAL_TAB;
+        int selected_row = 0;
+        bool changes_made = false;
+        bool done = false;
+        bool character_available = false;
+        bool is_safemode = true;
+    };
 
-    adaptive_safemode_ui viewer;
-    input_context ctxt( "SAFEMODE" );
-    ctxt.register_action( "QUIT" );
-    ctxt.register_action( "SELECT" );
-    ctxt.register_action( "MOUSE_MOVE" );
+    static adaptive_safemode_snapshot build_adaptive_snapshot(
+        const safemode &self, const adaptive_state &st, const std::string &custom_name ) {
+        const auto &current_rules = st.selected_tab == safemode::GLOBAL_TAB ?
+                                    self.global_rules : self.character_rules;
+        adaptive_safemode_snapshot snapshot;
+        snapshot.title = custom_name;
+        snapshot.tabs = { _( "Global" ), _( "Character" ) };
+        snapshot.selected_tab = st.selected_tab;
+        snapshot.selected_row = st.selected_row;
+        snapshot.character_available = st.character_available;
+        snapshot.can_swap = st.is_safemode && st.character_available && !current_rules.empty();
+        for( size_t index = 0; index < current_rules.size(); ++index ) {
+            const safemode::rules_class &entry = current_rules[index];
+            const bool hostile = entry.category == safemode::Categories::HOSTILE_SPOTTED;
+            snapshot.rows.push_back( {
+                static_cast<int>( index ),
+                entry.rule,
+                hostile ? Creature::get_attitude_ui_data( entry.attitude ).first.translated() : "---",
+                ( entry.category == safemode::Categories::SOUND || !entry.whitelist ) ?
+                std::to_string( entry.proximity ) : "---",
+                entry.whitelist ? _( "Whitelist" ) : _( "Blacklist" ),
+                entry.category == safemode::Categories::SOUND ? _( "Sound" ) : _( "Hostile" ),
+                entry.movement_mode == safemode::MovementModes::WALKING ? _( "Walking" ) :
+                entry.movement_mode == safemode::MovementModes::DRIVING ? _( "Driving" ) : _( "Both" ),
+                entry.active
+            } );
+        }
+        return snapshot;
+    }
 
-    const auto edit_rule = [&]( rules_class & target ) {
+    static bool edit_adaptive_rule( safemode::rules_class &target, bool &changes_made ) {
 #if defined(__ANDROID__)
         const std::optional<std::string> value = android_native_ui::text_input(
                     _( "Safe Mode Rule:" ), target.rule, 120 );
@@ -846,226 +813,267 @@ void safemode::show_imgui( const std::string &custom_name, bool is_safemode )
             }
         }
         return value.has_value();
-    };
+    }
 
-    while( !done ) {
-        auto &current_rules = selected_tab == GLOBAL_TAB ? global_rules : character_rules;
-        if( current_rules.empty() ) {
-            selected_row = 0;
-        } else {
-            selected_row = std::clamp( selected_row, 0,
-                                       static_cast<int>( current_rules.size() ) - 1 );
+    static void edit_adaptive_proximity( safemode::rules_class &entry, bool &changes_made ) {
+        if( entry.category != safemode::Categories::SOUND && entry.whitelist ) {
+            return;
         }
+#if defined(__ANDROID__)
+        const std::optional<std::string> value = android_native_ui::text_input(
+                    _( "Proximity Distance (0=max view distance)" ),
+                    std::to_string( entry.proximity ), 3 );
+#else
+        string_input_popup popup;
+        popup.title( _( "Proximity Distance (0=max view distance)" ) )
+        .text( std::to_string( entry.proximity ) ).max_length( 3 ).only_digits( true );
+        const std::string edited = popup.query_string();
+        const std::optional<std::string> value = popup.canceled() ? std::nullopt :
+                std::optional<std::string>( edited );
+#endif
+        if( !value ) {
+            return;
+        }
+        options_manager::cOpt option = get_options().get_option( "SAFEMODEPROXIMITY" );
+        option.setValue( value->empty() ?
+                         std::to_string( get_option<int>( "SAFEMODEPROXIMITY" ) ) : *value );
+        const int proximity = option.value_as<int>();
+        if( proximity != entry.proximity ) {
+            entry.proximity = proximity;
+            changes_made = true;
+        }
+    }
 
-        adaptive_safemode_snapshot snapshot;
-        snapshot.title = custom_name;
-        snapshot.tabs = { _( "Global" ), _( "Character" ) };
-        snapshot.selected_tab = selected_tab;
-        snapshot.selected_row = selected_row;
-        snapshot.character_available = character_available;
-        snapshot.can_swap = is_safemode && character_available && !current_rules.empty();
-        const bool can_swap = snapshot.can_swap;
-        for( size_t index = 0; index < current_rules.size(); ++index ) {
-            const rules_class &entry = current_rules[index];
-            const bool hostile = entry.category == Categories::HOSTILE_SPOTTED;
-            snapshot.rows.push_back( {
-                static_cast<int>( index ),
-                entry.rule,
-                hostile ? Creature::get_attitude_ui_data( entry.attitude ).first.translated() : "---",
-                ( entry.category == Categories::SOUND || !entry.whitelist ) ?
-                std::to_string( entry.proximity ) : "---",
-                entry.whitelist ? _( "Whitelist" ) : _( "Blacklist" ),
-                entry.category == Categories::SOUND ? _( "Sound" ) : _( "Hostile" ),
-                entry.movement_mode == MovementModes::WALKING ? _( "Walking" ) :
-                entry.movement_mode == MovementModes::DRIVING ? _( "Driving" ) : _( "Both" ),
-                entry.active
-            } );
+    static void apply_adaptive_rule_field_action(
+        std::vector<safemode::rules_class> &current_rules, adaptive_state &st,
+        const adaptive_safemode_action_type type ) {
+        safemode::rules_class &entry = current_rules[st.selected_row];
+        switch( type ) {
+            case adaptive_safemode_action_type::edit_rule:
+                edit_adaptive_rule( entry, st.changes_made );
+                break;
+            case adaptive_safemode_action_type::toggle_active:
+                entry.active = !entry.active;
+                st.changes_made = true;
+                break;
+            case adaptive_safemode_action_type::toggle_list:
+                entry.whitelist = !entry.whitelist;
+                st.changes_made = true;
+                break;
+            case adaptive_safemode_action_type::toggle_category:
+                entry.category = entry.category == safemode::Categories::HOSTILE_SPOTTED ?
+                                 safemode::Categories::SOUND : safemode::Categories::HOSTILE_SPOTTED;
+                st.changes_made = true;
+                break;
+            case adaptive_safemode_action_type::toggle_attitude:
+                if( entry.category == safemode::Categories::HOSTILE_SPOTTED ) {
+                    entry.attitude = cycle_attitude( entry.attitude );
+                    st.changes_made = true;
+                }
+                break;
+            case adaptive_safemode_action_type::edit_proximity:
+                edit_adaptive_proximity( entry, st.changes_made );
+                break;
+            case adaptive_safemode_action_type::toggle_movement:
+                entry.movement_mode = cycle_movement( entry.movement_mode );
+                st.changes_made = true;
+                break;
+            default:
+                break;
         }
-        viewer.set_snapshot( std::move( snapshot ) );
+    }
+
+    static void apply_adaptive_action(
+        safemode &self, adaptive_state &st, const adaptive_safemode_action &ui_action ) {
+        auto &current_rules = st.selected_tab == safemode::GLOBAL_TAB ?
+                              self.global_rules : self.character_rules;
+        const bool can_swap = st.is_safemode && st.character_available && !current_rules.empty();
+        switch( ui_action.type ) {
+            case adaptive_safemode_action_type::select_tab:
+                if( ui_action.index == safemode::GLOBAL_TAB || st.character_available ) {
+                    st.selected_tab = std::clamp( ui_action.index,
+                                                  static_cast<int>( safemode::GLOBAL_TAB ),
+                                                  static_cast<int>( safemode::CHARACTER_TAB ) );
+                    st.selected_row = 0;
+                }
+                break;
+            case adaptive_safemode_action_type::select_row:
+                st.selected_row = ui_action.index;
+                break;
+            case adaptive_safemode_action_type::add_default:
+                current_rules.emplace_back( "*", true, false, Creature::Attitude::HOSTILE,
+                                            get_option<int>( "SAFEMODEPROXIMITY" ),
+                                            safemode::Categories::HOSTILE_SPOTTED, safemode::MovementModes::BOTH );
+                current_rules.emplace_back( "*", true, true, Creature::Attitude::HOSTILE, 5,
+                                            safemode::Categories::SOUND, safemode::MovementModes::BOTH );
+                st.selected_row = static_cast<int>( current_rules.size() ) - 1;
+                st.changes_made = true;
+                break;
+            case adaptive_safemode_action_type::add: {
+                safemode::rules_class new_rule( "", true, false, Creature::Attitude::HOSTILE,
+                                                get_option<int>( "SAFEMODEPROXIMITY" ),
+                                                safemode::Categories::HOSTILE_SPOTTED, safemode::MovementModes::BOTH );
+                if( edit_adaptive_rule( new_rule, st.changes_made ) && !new_rule.rule.empty() ) {
+                    current_rules.push_back( std::move( new_rule ) );
+                    st.selected_row = static_cast<int>( current_rules.size() ) - 1;
+                    st.changes_made = true;
+                }
+                break;
+            }
+            case adaptive_safemode_action_type::remove:
+                if( !current_rules.empty() ) {
+                    current_rules.erase( current_rules.begin() + st.selected_row );
+                    st.selected_row = std::max( 0, st.selected_row - 1 );
+                    st.changes_made = true;
+                }
+                break;
+            case adaptive_safemode_action_type::copy:
+                if( !current_rules.empty() ) {
+                    current_rules.push_back( current_rules[st.selected_row] );
+                    st.selected_row = static_cast<int>( current_rules.size() ) - 1;
+                    st.changes_made = true;
+                }
+                break;
+            case adaptive_safemode_action_type::move_up:
+                if( st.selected_row > 0 ) {
+                    std::swap( current_rules[st.selected_row], current_rules[st.selected_row - 1] );
+                    --st.selected_row;
+                    st.changes_made = true;
+                }
+                break;
+            case adaptive_safemode_action_type::move_down:
+                if( st.selected_row + 1 < static_cast<int>( current_rules.size() ) ) {
+                    std::swap( current_rules[st.selected_row], current_rules[st.selected_row + 1] );
+                    ++st.selected_row;
+                    st.changes_made = true;
+                }
+                break;
+            case adaptive_safemode_action_type::swap_tab:
+                if( can_swap ) {
+                    const int destination = st.selected_tab == safemode::GLOBAL_TAB ?
+                                            safemode::CHARACTER_TAB : safemode::GLOBAL_TAB;
+                    auto &destination_rules = destination == safemode::GLOBAL_TAB ?
+                                              self.global_rules : self.character_rules;
+                    destination_rules.push_back( current_rules[st.selected_row] );
+                    current_rules.erase( current_rules.begin() + st.selected_row );
+                    st.selected_tab = destination;
+                    st.selected_row = static_cast<int>( destination_rules.size() ) - 1;
+                    st.changes_made = true;
+                }
+                break;
+            case adaptive_safemode_action_type::close:
+                st.done = true;
+                break;
+            default:
+                if( !current_rules.empty() ) {
+                    apply_adaptive_rule_field_action( current_rules, st, ui_action.type );
+                }
+                break;
+        }
+    }
+#endif
+};
+
+void safemode::show()
+{
+    show( _( "Safe mode manager" ), true );
+}
+
+void safemode::show( const std::string &custom_name_in, bool is_safemode_in )
+{
+#if defined(__ANDROID__)
+    if( android_ui_mode::is_new_ui_build() ) {
+        show_imgui( custom_name_in, is_safemode_in );
+        return;
+    }
+#endif
+    const auto global_rules_old = global_rules;
+    const auto character_rules_old = character_rules;
+    safemode_curses_state st( custom_name_in, get_player_character() );
+    st.tab = GLOBAL_TAB;
+
+    safemode_ui_access::init_curses_windows( st, st.ui );
+    st.ui.on_screen_resize( [&st]( ui_adaptor & ui ) {
+        safemode_ui_access::init_curses_windows( st, ui );
+    } );
+
+    input_context ctxt( "SAFEMODE" );
+    ctxt.register_navigate_ui_list();
+    ctxt.register_leftright();
+    ctxt.register_action( "CONFIRM" );
+    ctxt.register_action( "QUIT" );
+    ctxt.register_action( "NEXT_TAB" );
+    ctxt.register_action( "PREV_TAB" );
+    ctxt.register_action( "ADD_DEFAULT_RULESET" );
+    ctxt.register_action( "ADD_RULE" );
+    ctxt.register_action( "REMOVE_RULE" );
+    ctxt.register_action( "COPY_RULE" );
+    ctxt.register_action( "ENABLE_RULE" );
+    ctxt.register_action( "DISABLE_RULE" );
+    ctxt.register_action( "MOVE_RULE_UP" );
+    ctxt.register_action( "MOVE_RULE_DOWN" );
+    ctxt.register_action( "TEST_RULE" );
+    ctxt.register_action( "HELP_KEYBINDINGS" );
+    if( is_safemode_in ) {
+        ctxt.register_action( "SWAP_RULE_GLOBAL_CHAR" );
+    }
+
+    st.ui.on_redraw( [this, &st]( const ui_adaptor & ) {
+        safemode_ui_access::draw_curses_rows( *this, st );
+    } );
+
+    while( true ) {
+        ui_manager::redraw();
+        if( safemode_ui_access::handle_curses_action( *this, st, ctxt.handle_input() ) ) {
+            break;
+        }
+    }
+
+    if( st.changes_made ) {
+        safemode_ui_access::commit_changes(
+            *this, is_safemode_in, !st.player_character.identity().name.empty(),
+            global_rules_old, character_rules_old );
+    }
+}
+
+#if defined(__ANDROID__)
+void safemode::show_imgui( const std::string &custom_name, bool is_safemode )
+{
+    const auto global_rules_old = global_rules;
+    const auto character_rules_old = character_rules;
+    safemode_ui_access::adaptive_state st;
+    st.selected_tab = GLOBAL_TAB;
+    st.character_available = !get_player_character().identity().name.empty();
+    st.is_safemode = is_safemode;
+
+    adaptive_safemode_ui viewer;
+    input_context ctxt( "SAFEMODE" );
+    ctxt.register_action( "QUIT" );
+    ctxt.register_action( "SELECT" );
+    ctxt.register_action( "MOUSE_MOVE" );
+
+    while( !st.done ) {
+        auto &current_rules = st.selected_tab == GLOBAL_TAB ? global_rules : character_rules;
+        st.selected_row = current_rules.empty() ? 0 :
+                          std::clamp( st.selected_row, 0, static_cast<int>( current_rules.size() ) - 1 );
+
+        viewer.set_snapshot( safemode_ui_access::build_adaptive_snapshot( *this, st, custom_name ) );
         ui_manager::redraw();
 
         const std::optional<adaptive_safemode_action> ui_action = viewer.take_action();
         if( !ui_action ) {
             if( ctxt.handle_input() == "QUIT" ) {
-                done = true;
+                st.done = true;
             }
             continue;
         }
-
-        switch( ui_action->type ) {
-            case adaptive_safemode_action_type::select_tab:
-                if( ui_action->index == GLOBAL_TAB || character_available ) {
-                    selected_tab = std::clamp( ui_action->index, static_cast<int>( GLOBAL_TAB ),
-                                               static_cast<int>( CHARACTER_TAB ) );
-                    selected_row = 0;
-                }
-                break;
-            case adaptive_safemode_action_type::select_row:
-                selected_row = ui_action->index;
-                break;
-            case adaptive_safemode_action_type::add_default:
-                current_rules.emplace_back( "*", true, false, Creature::Attitude::HOSTILE,
-                                            get_option<int>( "SAFEMODEPROXIMITY" ),
-                                            Categories::HOSTILE_SPOTTED, MovementModes::BOTH );
-                current_rules.emplace_back( "*", true, true, Creature::Attitude::HOSTILE, 5,
-                                            Categories::SOUND, MovementModes::BOTH );
-                selected_row = static_cast<int>( current_rules.size() ) - 1;
-                changes_made = true;
-                break;
-            case adaptive_safemode_action_type::add: {
-                rules_class new_rule( "", true, false, Creature::Attitude::HOSTILE,
-                                      get_option<int>( "SAFEMODEPROXIMITY" ),
-                                      Categories::HOSTILE_SPOTTED, MovementModes::BOTH );
-                if( edit_rule( new_rule ) && !new_rule.rule.empty() ) {
-                    current_rules.push_back( std::move( new_rule ) );
-                    selected_row = static_cast<int>( current_rules.size() ) - 1;
-                    changes_made = true;
-                }
-                break;
-            }
-            case adaptive_safemode_action_type::edit_rule:
-                if( !current_rules.empty() ) {
-                    edit_rule( current_rules[selected_row] );
-                }
-                break;
-            case adaptive_safemode_action_type::remove:
-                if( !current_rules.empty() ) {
-                    current_rules.erase( current_rules.begin() + selected_row );
-                    selected_row = std::max( 0, selected_row - 1 );
-                    changes_made = true;
-                }
-                break;
-            case adaptive_safemode_action_type::copy:
-                if( !current_rules.empty() ) {
-                    current_rules.push_back( current_rules[selected_row] );
-                    selected_row = static_cast<int>( current_rules.size() ) - 1;
-                    changes_made = true;
-                }
-                break;
-            case adaptive_safemode_action_type::move_up:
-                if( selected_row > 0 ) {
-                    std::swap( current_rules[selected_row], current_rules[selected_row - 1] );
-                    --selected_row;
-                    changes_made = true;
-                }
-                break;
-            case adaptive_safemode_action_type::move_down:
-                if( selected_row + 1 < static_cast<int>( current_rules.size() ) ) {
-                    std::swap( current_rules[selected_row], current_rules[selected_row + 1] );
-                    ++selected_row;
-                    changes_made = true;
-                }
-                break;
-            case adaptive_safemode_action_type::swap_tab:
-                if( can_swap && !current_rules.empty() ) {
-                    const int destination = selected_tab == GLOBAL_TAB ? CHARACTER_TAB : GLOBAL_TAB;
-                    auto &destination_rules = destination == GLOBAL_TAB ? global_rules : character_rules;
-                    destination_rules.push_back( current_rules[selected_row] );
-                    current_rules.erase( current_rules.begin() + selected_row );
-                    selected_tab = destination;
-                    selected_row = static_cast<int>( destination_rules.size() ) - 1;
-                    changes_made = true;
-                }
-                break;
-            case adaptive_safemode_action_type::toggle_active:
-                if( !current_rules.empty() ) {
-                    current_rules[selected_row].active = !current_rules[selected_row].active;
-                    changes_made = true;
-                }
-                break;
-            case adaptive_safemode_action_type::toggle_list:
-                if( !current_rules.empty() ) {
-                    current_rules[selected_row].whitelist = !current_rules[selected_row].whitelist;
-                    changes_made = true;
-                }
-                break;
-            case adaptive_safemode_action_type::toggle_category:
-                if( !current_rules.empty() ) {
-                    rules_class &entry = current_rules[selected_row];
-                    entry.category = entry.category == Categories::HOSTILE_SPOTTED ?
-                                     Categories::SOUND : Categories::HOSTILE_SPOTTED;
-                    changes_made = true;
-                }
-                break;
-            case adaptive_safemode_action_type::toggle_attitude:
-                if( !current_rules.empty() &&
-                    current_rules[selected_row].category == Categories::HOSTILE_SPOTTED ) {
-                    Creature::Attitude &attitude = current_rules[selected_row].attitude;
-                    switch( attitude ) {
-                        case Creature::Attitude::HOSTILE:
-                            attitude = Creature::Attitude::NEUTRAL;
-                            break;
-                        case Creature::Attitude::NEUTRAL:
-                            attitude = Creature::Attitude::FRIENDLY;
-                            break;
-                        case Creature::Attitude::FRIENDLY:
-                            attitude = Creature::Attitude::ANY;
-                            break;
-                        case Creature::Attitude::ANY:
-                            attitude = Creature::Attitude::HOSTILE;
-                            break;
-                    }
-                    changes_made = true;
-                }
-                break;
-            case adaptive_safemode_action_type::edit_proximity:
-                if( !current_rules.empty() ) {
-                    rules_class &entry = current_rules[selected_row];
-                    if( entry.category == Categories::SOUND || !entry.whitelist ) {
-#if defined(__ANDROID__)
-                        const std::optional<std::string> value = android_native_ui::text_input(
-                                    _( "Proximity Distance (0=max view distance)" ),
-                                    std::to_string( entry.proximity ), 3 );
-#else
-                        string_input_popup popup;
-                        popup.title( _( "Proximity Distance (0=max view distance)" ) )
-                        .text( std::to_string( entry.proximity ) ).max_length( 3 ).only_digits( true );
-                        const std::string edited = popup.query_string();
-                        const std::optional<std::string> value = popup.canceled() ? std::nullopt :
-                                std::optional<std::string>( edited );
-#endif
-                        if( value ) {
-                            options_manager::cOpt option = get_options().get_option( "SAFEMODEPROXIMITY" );
-                            option.setValue( value->empty() ?
-                                             std::to_string( get_option<int>( "SAFEMODEPROXIMITY" ) ) : *value );
-                            const int proximity = option.value_as<int>();
-                            if( proximity != entry.proximity ) {
-                                entry.proximity = proximity;
-                                changes_made = true;
-                            }
-                        }
-                    }
-                }
-                break;
-            case adaptive_safemode_action_type::toggle_movement:
-                if( !current_rules.empty() ) {
-                    MovementModes &mode = current_rules[selected_row].movement_mode;
-                    mode = mode == MovementModes::WALKING ? MovementModes::DRIVING :
-                           mode == MovementModes::DRIVING ? MovementModes::BOTH : MovementModes::WALKING;
-                    changes_made = true;
-                }
-                break;
-            case adaptive_safemode_action_type::close:
-                done = true;
-                break;
-        }
+        safemode_ui_access::apply_adaptive_action( *this, st, *ui_action );
     }
 
-    if( !changes_made ) {
-        return;
-    }
-    if( query_yn( _( "Save changes?" ) ) ) {
-        if( is_safemode ) {
-            save_global();
-            if( character_available ) {
-                save_character( g != nullptr ? &g->runtime() : nullptr );
-            }
-        } else {
-            create_rules();
-        }
-    } else {
-        global_rules = global_rules_old;
-        character_rules = character_rules_old;
+    if( st.changes_made ) {
+        safemode_ui_access::commit_changes(
+            *this, is_safemode, st.character_available,
+            global_rules_old, character_rules_old );
     }
 }
 #endif

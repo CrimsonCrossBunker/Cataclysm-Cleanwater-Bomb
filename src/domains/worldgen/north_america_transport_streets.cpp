@@ -308,8 +308,8 @@ void set_road_link( std::vector<road_cell> &roads, int width, int height, point 
 }
 
 void stamp_district_tiles( point first, point_abs_omt origin, int width, int height,
-                          const urban_district &district, std::vector<urban_tile> &tiles,
-                          std::unordered_map<const place *, street_layout> &layouts )
+                           const urban_district &district, std::vector<urban_tile> &tiles,
+                           std::unordered_map<const place *, street_layout> &layouts )
 {
     const int radius = urban_district_size() / 2;
     const place *owner = &cities()[district.city_index];
@@ -415,7 +415,7 @@ std::vector<road_cell> road_network_impl( const ccb::sim::WorldRuntime *const wo
 {
     std::vector<road_cell> roads( width * height );
     const point first = origin.raw();
-    visit_roads( world, first - point::south_east, first + point( width, height ),
+    visit_roads( first - point::south_east, first + point( width, height ),
     [&]( const road_segment & s ) {
         visit_road_raster( s.begin, s.end, first - point::south_east,
         first + point( width, height ), [&]( point previous_absolute, point next_absolute ) {
@@ -457,7 +457,7 @@ std::vector<road_cell> road_network( const ccb::sim::WorldRuntime *const world,
             include_local_streets, 0 );
 }
 
-std::vector<unsigned> chart_roads( const ccb::sim::WorldRuntime *const world,
+std::vector<unsigned> chart_roads( const ccb::sim::WorldRuntime * /*world*/,
                                    point_abs_omt origin, int width, int height, int stride )
 {
     std::vector<unsigned> screen( width * height );
@@ -468,7 +468,7 @@ std::vector<unsigned> chart_roads( const ccb::sim::WorldRuntime *const world,
             value = std::max( value, lanes );
         }
     };
-    transport_detail::visit_roads( world, first,
+    transport_detail::visit_roads( first,
                                    first + point( width * stride - 1, height * stride - 1 ),
     [&]( const transport_detail::road_segment & s ) {
         if( stride >= 256 && s.lanes < 4 ) {
@@ -480,7 +480,7 @@ std::vector<unsigned> chart_roads( const ccb::sim::WorldRuntime *const world,
         for( const point &p : line_to( a, b ) ) {
             stamp( p, s.lanes );
         }
-    }, stride >= 256 ? 4 : 0, false );
+    }, stride >= 256 ? 4 : 0 );
     return screen;
 }
 

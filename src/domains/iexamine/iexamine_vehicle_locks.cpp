@@ -289,10 +289,10 @@ void iexamine::locked_object( Character &you, const tripoint_bub_ms &examp )
             action = act::pick;
         } else {
             const std::string prompt_text = string_format( _( "What to do with the %s?" ), target_name );
-            const std::vector<ccb::protocol::ChoiceOption> options = {
-                { "pick", _( "Pick the lock" ), true },
-                { "pry", _( "Pry open" ), true },
-            };
+            std::vector<ccb::protocol::ChoiceOption> options;
+            options.reserve( 2 );
+            options.push_back( { "pick", _( "Pick the lock" ), true } );
+            options.push_back( { "pry", _( "Pry open" ), true } );
             const std::string chosen = ccb::internal::iexamine_split::query_menu_id(
                                            you.world(), "iexamine::locked_object", prompt_text, options, true );
             if( chosen == "pick" ) {

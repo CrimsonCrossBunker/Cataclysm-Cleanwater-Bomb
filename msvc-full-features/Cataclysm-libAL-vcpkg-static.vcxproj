@@ -2449,6 +2449,7 @@
     <ClCompile Include="..\src\domains\worldgen\mapgen_validation.cpp" />
     <ClCompile Include="..\src\domains\worldgen\mod_tileset.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\north_america_agriculture.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_ecology.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_elevation_dem.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_elevation_grading.cpp" />
@@ -2489,6 +2490,7 @@
     <ClCompile Include="..\src\domains\worldgen\overmap_connections.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_debug.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_directions.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\overmap_field_access.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_generate.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_highway.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_highway_split_layout.cpp" />

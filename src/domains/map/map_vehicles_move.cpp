@@ -21,7 +21,8 @@ static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_grass( "t_grass" );
 
 
-void ccb::domains::maps::resolve_off_map_grid_generation( map &map_self,  const map_simulation_regions *regions,
+void ccb::domains::maps::resolve_off_map_grid_generation( map &map_self,
+        const map_simulation_regions *regions,
         std::unordered_set<vehicle *> &resolved )
 {
     const int minz = map_self.supports_zlevels() ? map_self.min_z() : map_self.abs_sub.z();
@@ -54,7 +55,8 @@ void ccb::domains::maps::resolve_off_map_grid_generation( map &map_self,  const 
         if( resolved.count( veh ) ) {
             continue;
         }
-        std::map<vehicle *, float> grid = ccb::domains::vehicles::power_grid::search_connected_vehicles( *(veh),  map_self );
+        std::map<vehicle *, float> grid = ccb::domains::vehicles::power_grid::search_connected_vehicles( *
+                                          ( veh ),  map_self );
         bool has_off_map_renewables = false;
         for( const auto &[grid_veh, loss] : grid ) {
             resolved.insert( grid_veh );
@@ -196,15 +198,15 @@ void ccb::domains::maps::move_vehicles( map &map_self,  std::unordered_set<int64
             assigned.insert( veh->uid().get_value() );
         }
         if( veh->is_following ) {
-            ccb::domains::vehicles::autopilot::autopilot_follow( *(veh),  map_self );
+            ccb::domains::vehicles::autopilot::autopilot_follow( *( veh ),  map_self );
         } else if( veh->is_patrolling ) {
-            ccb::domains::vehicles::autopilot::autopilot_patrol( *(veh),  (&map_self) );
+            ccb::domains::vehicles::autopilot::autopilot_patrol( *( veh ), ( &map_self ) );
         }
         if( candidate ) {
-            ccb::domains::vehicles::kinematics::gain_moves( *(veh),  map_self );
+            ccb::domains::vehicles::kinematics::gain_moves( *( veh ),  map_self );
         }
         if( candidate ) {
-            ccb::domains::vehicles::fuel::slow_leak( *(veh),  map_self );
+            ccb::domains::vehicles::fuel::slow_leak( *( veh ),  map_self );
         }
     }
     for( const safe_reference<vehicle> &candidate : candidates ) {
@@ -235,7 +237,8 @@ void ccb::domains::maps::move_vehicles( map &map_self,  std::unordered_set<int64
 }
 
 
-void ccb::domains::maps::clean_vehicle_parts( map &map_self,  const std::vector<safe_reference<vehicle>> &vehicles )
+void ccb::domains::maps::clean_vehicle_parts( map &map_self,
+        const std::vector<safe_reference<vehicle>> &vehicles )
 {
     // Cleanup may destroy a vehicle and mutate the dirty set.
     auto temp = map_self.dirty_vehicle_list;
@@ -246,7 +249,7 @@ void ccb::domains::maps::clean_vehicle_parts( map &map_self,  const std::vector<
         if( map_self.dirty_vehicle_list.count( elem ) &&
             std::find_if( vehicles.begin(), vehicles.end(), same_ptr ) != vehicles.end() ) {
             map_self.dirty_vehicle_list.erase( elem );
-            ccb::domains::vehicles::topology::part_removal_cleanup( *(elem),  map_self );
+            ccb::domains::vehicles::topology::part_removal_cleanup( *( elem ),  map_self );
         }
     }
     map_self.dirty_vehicle_list.clear();
@@ -254,7 +257,7 @@ void ccb::domains::maps::clean_vehicle_parts( map &map_self,  const std::vector<
 
 
 void ccb::domains::maps::idle_vehicles( map &map_self,  std::unordered_set<int64_t> *advanced,
-                         const map_simulation_regions *regions )
+                                        const map_simulation_regions *regions )
 {
     const int minz = map_self.supports_zlevels() ? map_self.min_z() : map_self.abs_sub.z();
     const int maxz = map_self.supports_zlevels() ? map_self.max_z() : map_self.abs_sub.z();
@@ -270,7 +273,7 @@ void ccb::domains::maps::idle_vehicles( map &map_self,  std::unordered_set<int64
                 continue;
             }
             vehs[veh] = true; // force on map vehicles to true
-            ccb::domains::vehicles::power_grid::get_connected_vehicles( *(veh),  map_self, connected_vehs );
+            ccb::domains::vehicles::power_grid::get_connected_vehicles( *( veh ),  map_self, connected_vehs );
         }
     }
     std::vector<vehicle *> ordered_connected( connected_vehs.begin(), connected_vehs.end() );
@@ -292,14 +295,16 @@ void ccb::domains::maps::idle_vehicles( map &map_self,  std::unordered_set<int64
         }
         veh_pair.first->process_effects();
         veh_pair.first->recalculate_enchantment_cache();
-        ccb::domains::vehicles::kinematics::idle( *(veh_pair.first),  map_self, /* on_map = */ veh_pair.second );
+        ccb::domains::vehicles::kinematics::idle( *( veh_pair.first ),
+                map_self, /* on_map = */ veh_pair.second );
     }
 }
 
 
-bool ccb::domains::maps::vehproceed( map &map_self,  std::vector<safe_reference<vehicle>> &vehicle_list,
-                      const std::unordered_set<int64_t> *assigned,
-                      ccb::sim::WorldMutationLog *mutation_log )
+bool ccb::domains::maps::vehproceed( map &map_self,
+                                     std::vector<safe_reference<vehicle>> &vehicle_list,
+                                     const std::unordered_set<int64_t> *assigned,
+                                     ccb::sim::WorldMutationLog *mutation_log )
 {
     safe_reference<vehicle> *cur_veh = nullptr;
     float max_of_turn = 0.0f;
@@ -315,7 +320,8 @@ bool ccb::domains::maps::vehproceed( map &map_self,  std::vector<safe_reference<
     if( cur_veh == nullptr ) {
         for( auto &candidate : vehicle_list ) {
             if( candidate && ( candidate->is_falling ||
-                               ( ccb::domains::vehicles::kinematics::is_aircraft( *(candidate),  map_self ) && ccb::domains::vehicles::kinematics::get_z_change( *(candidate) ) != 0 ) ) ) {
+                               ( ccb::domains::vehicles::kinematics::is_aircraft( *( candidate ),  map_self ) &&
+                                 ccb::domains::vehicles::kinematics::get_z_change( *( candidate ) ) != 0 ) ) ) {
                 cur_veh = &candidate;
                 break;
             }
@@ -357,14 +363,15 @@ bool ccb::domains::maps::vehproceed( map &map_self,  std::vector<safe_reference<
         pre_cruise = target_veh->cruise_velocity;
     }
 
-    vehicle *const moved = ccb::domains::vehicles::kinematics::act_on_map( *(( *cur_veh )),  map_self );
+    vehicle *const moved = ccb::domains::vehicles::kinematics::act_on_map( *( ( *cur_veh ) ),
+                           map_self );
     if( moved ) {
         *cur_veh = moved->get_safe_reference();
         if( mutation_log ) {
             moved->ensure_uid();
             const std::uint64_t post_uid = static_cast<std::uint64_t>( moved->uid().get_value() );
             const tripoint_abs_ms post_pos = moved->pos_abs();
-            const auto to_wc = []( const tripoint_abs_ms &p ) {
+            const auto to_wc = []( const tripoint_abs_ms & p ) {
                 return ccb::protocol::world_coord{ p.x(), p.y(), p.z() };
             };
             if( post_pos != pre_pos ) {
@@ -432,10 +439,10 @@ bool resolve_vehicle_move_collisions( map &map_self, vehicle &veh, const tripoin
             rt->mp_hooks()->is_hosting( *rt ) && !collisions.empty() ) {
             for( const veh_collision &c : collisions ) {
                 rt->mp_hooks()->mp_log( "[veh-coll] veh=" + veh.name +
-                                          " type=" + std::to_string( static_cast<int>( c.type ) ) +
-                                          " imp=" + std::to_string( c.imp ) +
-                                          " target=" + c.target_name +
-                                          " dp=" + std::to_string( dp1.x() ) + "," + std::to_string( dp1.y() ) );
+                                        " type=" + std::to_string( static_cast<int>( c.type ) ) +
+                                        " imp=" + std::to_string( c.imp ) +
+                                        " target=" + c.target_name +
+                                        " dp=" + std::to_string( dp1.x() ) + "," + std::to_string( dp1.y() ) );
             }
         }
 
@@ -697,9 +704,12 @@ vehicle *ccb::domains::maps::move_vehicle( map &map_self, vehicle &veh, const tr
         return &veh;
     }
 
-    ccb::domains::vehicles::topology::precalc_mounts( veh, 1,
-            veh.skidding ? veh.turn_dir : facing.dir(),
-            ccb::domains::vehicles::kinematics::pivot_point( veh, map_self ) );
+    const units::angle next_dir = veh.skidding ? veh.turn_dir : facing.dir();
+    const point_rel_ms next_pivot =
+        ( veh.is_subtile() && next_dir == veh.pivot_rotation[0] )
+        ? veh.pivot_anchor[0]
+        : ccb::domains::vehicles::kinematics::pivot_point( veh, map_self );
+    ccb::domains::vehicles::topology::precalc_mounts( veh, 1, next_dir, next_pivot );
 
     // cancel out any movement of the vehicle due only to a change in pivot
     const tripoint_rel_ms dp1 = dp - ccb::domains::vehicles::kinematics::pivot_displacement( veh );

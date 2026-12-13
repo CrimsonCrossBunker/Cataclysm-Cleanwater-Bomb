@@ -188,15 +188,8 @@ void append_procedural_junction_roads( const ccb::sim::WorldRuntime *const world
 
 // Component resolution lives in north_america_transport_water_components.cpp.
 
-wide_route mapped_route_from_segment( const road_segment &road )
-{
-    const point offset = point( SEEX, SEEY ) +
-                         ( road.lanes >= 4 ? highway_alignment( road ) : point::zero );
-    return wide_route{ road.begin *road_span + offset, road.end *road_span + offset,
-                       road.lanes, road.lanes >= 4, road.lanes < 4 ? 8 : 0 };
-}
-
-static oriented_mapped_segment make_oriented_mapped_segment( std::size_t seg_id, const road_segment &road )
+static oriented_mapped_segment make_oriented_mapped_segment( std::size_t seg_id,
+        const road_segment &road )
 {
     oriented_mapped_segment os;
     os.seg_id = seg_id;
@@ -261,9 +254,9 @@ bool bridge_portal_junction_blocked( const std::vector<bridge_cross_junction> &c
 }
 
 static bool bridge_portal_clear( const wide_bridge_span &span,
-                          const std::vector<bridge_cross_junction> &cross_juncs,
-                          double half_width, double along, bool low_end, bool include_local,
-                          const wet_fn_t &wet )
+                                 const std::vector<bridge_cross_junction> &cross_juncs,
+                                 double half_width, double along, bool low_end, bool include_local,
+                                 const wet_fn_t &wet )
 {
     const double portal_dir = low_end ? 1.0 : -1.0;
     for( const double probe_s : {
@@ -277,7 +270,7 @@ static bool bridge_portal_clear( const wide_bridge_span &span,
 }
 
 static double bridge_min_safe_run( const ccb::sim::WorldRuntime *const world,
-                            const wide_bridge_span &span, double portal )
+                                   const wide_bridge_span &span, double portal )
 {
     constexpr double max_delayed_approach_grade = 0.25;
     const double g = surface_elevation( world, point_abs_ms( span.at( portal ) ) );
@@ -285,9 +278,10 @@ static double bridge_min_safe_run( const ccb::sim::WorldRuntime *const world,
     return std::max<double>( road_span, 1.5 * rise / max_delayed_approach_grade );
 }
 
-static bool bridge_crowds_major( const ccb::sim::WorldRuntime *const world, const wide_bridge_span &span,
-                          const std::vector<bridge_cross_junction> &cross_juncs,
-                          double portal, bool low_end )
+static bool bridge_crowds_major( const ccb::sim::WorldRuntime *const world,
+                                 const wide_bridge_span &span,
+                                 const std::vector<bridge_cross_junction> &cross_juncs,
+                                 double portal, bool low_end )
 {
     const double mr = bridge_min_safe_run( world, span, portal );
     return std::any_of( cross_juncs.begin(), cross_juncs.end(),
@@ -394,7 +388,8 @@ void add_unique_bridge_span( std::vector<wide_bridge_span> &result, wide_bridge_
     }
 }
 
-[[maybe_unused]] static bool bridge_span_overlaps_window( const wide_bridge_span &span, point ms_min, point ms_max )
+[[maybe_unused]] static bool bridge_span_overlaps_window( const wide_bridge_span &span,
+        point ms_min, point ms_max )
 {
     const double ext_lo = span.low - ( span.has_low_ramp ? span.low_approach : 0.0 );
     const double ext_hi = span.high + ( span.has_high_ramp ? span.high_approach : 0.0 );

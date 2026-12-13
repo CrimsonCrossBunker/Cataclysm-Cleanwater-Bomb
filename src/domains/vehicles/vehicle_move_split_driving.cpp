@@ -59,7 +59,8 @@ static const ter_str_id ter_t_railroad_track_on_tie( "t_railroad_track_on_tie" )
 static const ter_str_id ter_t_railroad_track_v( "t_railroad_track_v" );
 static const ter_str_id ter_t_railroad_track_v_on_tie( "t_railroad_track_v_on_tie" );
 
-monster *ccb::domains::vehicles::fuel::get_harnessed_animal( const vehicle &veh_self,  const map &here )
+monster *ccb::domains::vehicles::fuel::get_harnessed_animal( const vehicle &veh_self,
+        const map &here )
 {
     for( size_t e = 0; e < veh_self.parts.size(); e++ ) {
         const vehicle_part &vp = veh_self.parts[ e ];
@@ -73,9 +74,11 @@ monster *ccb::domains::vehicles::fuel::get_harnessed_animal( const vehicle &veh_
     return nullptr;
 }
 
-void ccb::domains::vehicles::kinematics::selfdrive( vehicle &veh_self,  map &here, const int trn, const int acceleration )
+void ccb::domains::vehicles::kinematics::selfdrive( vehicle &veh_self,  map &here, const int trn,
+        const int acceleration )
 {
-    if( !veh_self.is_towed() && !veh_self.magic && !ccb::domains::vehicles::fuel::get_harnessed_animal( veh_self,  here ) &&
+    if( !veh_self.is_towed() && !veh_self.magic &&
+        !ccb::domains::vehicles::fuel::get_harnessed_animal( veh_self,  here ) &&
         empty( veh_self.get_avail_parts( "AUTOPILOT" ) ) ) {
         ccb::domains::vehicles::autopilot::stop_autodriving( veh_self );
         return;
@@ -95,8 +98,10 @@ void ccb::domains::vehicles::kinematics::selfdrive( vehicle &veh_self,  map &her
         }
     }
     // TODO: Actually check if we're on land on water (or disable water-skidding)
-    if( veh_self.skidding && ccb::domains::vehicles::kinematics::valid_wheel_config( veh_self,  here ) ) {
-        const float handling_diff = ccb::domains::vehicles::kinematics::handling_difficulty( veh_self,  here );
+    if( veh_self.skidding &&
+        ccb::domains::vehicles::kinematics::valid_wheel_config( veh_self,  here ) ) {
+        const float handling_diff = ccb::domains::vehicles::kinematics::handling_difficulty( veh_self,
+                                    here );
         if( handling_diff * ccb::sim::random::range( here.world(),  1, 10 ) < 15 ) {
             veh_self.velocity = static_cast<int>( veh_self.forward_velocity() );
             veh_self.skidding = false;
@@ -114,7 +119,8 @@ bool ccb::domains::vehicles::kinematics::check_is_heli_landed( vehicle &veh_self
     return false;
 }
 
-bool ccb::domains::vehicles::kinematics::check_heli_descend( const vehicle &veh_self,  map &here, Character &p )
+bool ccb::domains::vehicles::kinematics::check_heli_descend( const vehicle &veh_self,  map &here,
+        Character &p )
 {
     if( !ccb::domains::vehicles::kinematics::is_aircraft( veh_self,  here ) ) {
         debugmsg( "A vehicle is somehow flying without being an aircraft" );
@@ -150,7 +156,8 @@ bool ccb::domains::vehicles::kinematics::check_heli_descend( const vehicle &veh_
 
 }
 
-bool ccb::domains::vehicles::kinematics::check_heli_ascend( const vehicle &veh_self,  map &here, Character &p )
+bool ccb::domains::vehicles::kinematics::check_heli_ascend( const vehicle &veh_self,  map &here,
+        Character &p )
 {
     if( !ccb::domains::vehicles::kinematics::is_aircraft( veh_self,  here ) ) {
         debugmsg( "A vehicle is somehow flying without being an aircraft" );
@@ -282,8 +289,9 @@ bool apply_pldrive_steering( vehicle &veh_self, map &here, Character &driver,
 
 } // namespace
 
-void ccb::domains::vehicles::kinematics::pldrive( vehicle &veh_self,  map &here, Character &driver, const int trn, const int acceleration,
-                       const int z, std::optional<vehicle_turning_arc> assisted_arc )
+void ccb::domains::vehicles::kinematics::pldrive( vehicle &veh_self,  map &here, Character &driver,
+        const int trn, const int acceleration,
+        const int z, std::optional<vehicle_turning_arc> assisted_arc )
 {
     if( trn != 0 || acceleration > 0 || z != 0 || assisted_arc ) {
         veh_self.turning_arc.reset();
@@ -311,7 +319,7 @@ void ccb::domains::vehicles::kinematics::pldrive( vehicle &veh_self,  map &here,
                                      ( 1.0f - vehicle_proficiency ) * 10.0f -
                                      ( driver.get_dex() + driver.get_per() ) * 0.25f );
         non_prof_fumble = ccb::sim::random::chance( driver.world(),  vehicle_proficiency * 12.0f +
-                                  ( driver.get_dex() + driver.get_per() ) * 0.5f + 6.0f );
+                          ( driver.get_dex() + driver.get_per() ) * 0.5f + 6.0f );
         // Penalties mitigated by proficiency progress, and dex/per stats.
         // - Unskilled pilot at Per/Dex 4: 1-in-8 chance to fumble while turning
         // - Unskilled pilot at Per/Dex 8: 1-in-10
@@ -329,7 +337,8 @@ void ccb::domains::vehicles::kinematics::pldrive( vehicle &veh_self,  map &here,
     }
     units::angle turn_delta = assisted_arc ? units::from_radians( assisted_arc->remaining ) :
                               ::vehicles::steer_increment * trn;
-    const float handling_diff = ccb::domains::vehicles::kinematics::handling_difficulty( veh_self,  here ) + non_prof_penalty;
+    const float handling_diff = ccb::domains::vehicles::kinematics::handling_difficulty( veh_self,
+                                here ) + non_prof_penalty;
     if( turn_delta != 0_degrees ) {
         if( !apply_pldrive_steering( veh_self, here, driver, turn_delta, effective_driver_skill,
                                      handling_diff, non_prof_fumble, assisted_arc ) ) {
@@ -342,7 +351,8 @@ void ccb::domains::vehicles::kinematics::pldrive( vehicle &veh_self,  map &here,
     }
 
     // TODO: Actually check if we're on land on water (or disable water-skidding)
-    if( veh_self.skidding && trn != 0 && ccb::domains::vehicles::kinematics::valid_wheel_config( veh_self,  here ) ) {
+    if( veh_self.skidding && trn != 0 &&
+        ccb::domains::vehicles::kinematics::valid_wheel_config( veh_self,  here ) ) {
         ///\EFFECT_DEX increases chance of regaining control of a vehicle
 
         ///\EFFECT_DRIVING increases chance of regaining control of a vehicle
@@ -442,7 +452,8 @@ float get_collision_factor( const float delta_v )
     }
 }
 
-void ccb::domains::vehicles::kinematics::precalculate_vehicle_turning( const vehicle &veh_self,  map &here, units::angle new_turn_dir,
+void ccb::domains::vehicles::kinematics::precalculate_vehicle_turning( const vehicle &veh_self,
+        map &here, units::angle new_turn_dir,
         bool check_rail_direction,
         const ter_furn_flag ter_flag_to_check, int &wheels_on_rail,
         int &turning_wheels_that_are_one_axis )
@@ -476,8 +487,9 @@ void ccb::domains::vehicles::kinematics::precalculate_vehicle_turning( const veh
         const auto &wheel = veh_self.parts[ part_index ];
         bool rails_ahead = true;
         tripoint_rel_ms wheel_point;
-        ccb::domains::vehicles::topology::coord_translate( veh_self,  mdir.dir(), ccb::domains::vehicles::kinematics::pivot_point( veh_self,  here ), wheel.mount,
-                         wheel_point );
+        ccb::domains::vehicles::topology::coord_translate( veh_self,  mdir.dir(),
+                ccb::domains::vehicles::kinematics::pivot_point( veh_self,  here ), wheel.mount,
+                wheel_point );
 
         tripoint_bub_ms wheel_tripoint = veh_self.pos_bub( here ) + wheel_point;
 
@@ -548,7 +560,8 @@ static units::angle get_corrected_turn_dir( const units::angle &turn_dir,
     return normalize( corrected_turn_dir );
 }
 
-bool ccb::domains::vehicles::kinematics::allow_manual_turn_on_rails( const vehicle &veh_self,  map &here, units::angle &corrected_turn_dir )
+bool ccb::domains::vehicles::kinematics::allow_manual_turn_on_rails( const vehicle &veh_self,
+        map &here, units::angle &corrected_turn_dir )
 {
     bool allow_turn_on_rail = false;
     // driver tried to turn rails vehicle
@@ -557,10 +570,12 @@ bool ccb::domains::vehicles::kinematics::allow_manual_turn_on_rails( const vehic
 
         int wheels_on_rail;
         int turning_wheels_that_are_one_axis;
-        ccb::domains::vehicles::kinematics::precalculate_vehicle_turning( veh_self,  here,  corrected_turn_dir, true, ter_furn_flag::TFLAG_RAIL,
-                                      wheels_on_rail,
-                                      turning_wheels_that_are_one_axis );
-        if( ccb::domains::vehicles::kinematics::is_wheel_state_correct_to_turn_on_rails( veh_self,  wheels_on_rail, veh_self.rail_wheelcache.size(),
+        ccb::domains::vehicles::kinematics::precalculate_vehicle_turning( veh_self,  here,
+                corrected_turn_dir, true, ter_furn_flag::TFLAG_RAIL,
+                wheels_on_rail,
+                turning_wheels_that_are_one_axis );
+        if( ccb::domains::vehicles::kinematics::is_wheel_state_correct_to_turn_on_rails( veh_self,
+                wheels_on_rail, veh_self.rail_wheelcache.size(),
                 turning_wheels_that_are_one_axis ) ) {
             allow_turn_on_rail = true;
         }
@@ -568,7 +583,8 @@ bool ccb::domains::vehicles::kinematics::allow_manual_turn_on_rails( const vehic
     return allow_turn_on_rail;
 }
 
-bool ccb::domains::vehicles::kinematics::allow_auto_turn_on_rails( const vehicle &veh_self,  map &here, units::angle &corrected_turn_dir )
+bool ccb::domains::vehicles::kinematics::allow_auto_turn_on_rails( const vehicle &veh_self,
+        map &here, units::angle &corrected_turn_dir )
 {
     bool allow_turn_on_rail = false;
     // check if autoturn is possible
@@ -576,34 +592,39 @@ bool ccb::domains::vehicles::kinematics::allow_auto_turn_on_rails( const vehicle
         // precalculate wheels for every direction
         int straight_wheels_on_rail;
         int straight_turning_wheels_that_are_one_axis;
-        ccb::domains::vehicles::kinematics::precalculate_vehicle_turning( veh_self,  here, veh_self.face.dir(), true, ter_furn_flag::TFLAG_RAIL,
-                                      straight_wheels_on_rail,
-                                      straight_turning_wheels_that_are_one_axis );
+        ccb::domains::vehicles::kinematics::precalculate_vehicle_turning( veh_self,  here,
+                veh_self.face.dir(), true, ter_furn_flag::TFLAG_RAIL,
+                straight_wheels_on_rail,
+                straight_turning_wheels_that_are_one_axis );
 
         units::angle left_turn_dir =
             get_corrected_turn_dir( veh_self.face.dir() - 45_degrees, veh_self.face.dir() );
         int leftturn_wheels_on_rail;
         int leftturn_turning_wheels_that_are_one_axis;
-        ccb::domains::vehicles::kinematics::precalculate_vehicle_turning( veh_self,  here, left_turn_dir, true, ter_furn_flag::TFLAG_RAIL,
-                                      leftturn_wheels_on_rail,
-                                      leftturn_turning_wheels_that_are_one_axis );
+        ccb::domains::vehicles::kinematics::precalculate_vehicle_turning( veh_self,  here, left_turn_dir,
+                true, ter_furn_flag::TFLAG_RAIL,
+                leftturn_wheels_on_rail,
+                leftturn_turning_wheels_that_are_one_axis );
 
         units::angle right_turn_dir =
             get_corrected_turn_dir( veh_self.face.dir() + 45_degrees, veh_self.face.dir() );
         int rightturn_wheels_on_rail;
         int rightturn_turning_wheels_that_are_one_axis;
-        ccb::domains::vehicles::kinematics::precalculate_vehicle_turning( veh_self,  here, right_turn_dir, true, ter_furn_flag::TFLAG_RAIL,
-                                      rightturn_wheels_on_rail,
-                                      rightturn_turning_wheels_that_are_one_axis );
+        ccb::domains::vehicles::kinematics::precalculate_vehicle_turning( veh_self,  here, right_turn_dir,
+                true, ter_furn_flag::TFLAG_RAIL,
+                rightturn_wheels_on_rail,
+                rightturn_turning_wheels_that_are_one_axis );
 
         // if bad terrain ahead (landing wheels num is low)
         if( straight_wheels_on_rail <= leftturn_wheels_on_rail &&
-            ccb::domains::vehicles::kinematics::is_wheel_state_correct_to_turn_on_rails( veh_self,  leftturn_wheels_on_rail, veh_self.rail_wheelcache.size(),
+            ccb::domains::vehicles::kinematics::is_wheel_state_correct_to_turn_on_rails( veh_self,
+                    leftturn_wheels_on_rail, veh_self.rail_wheelcache.size(),
                     leftturn_turning_wheels_that_are_one_axis ) ) {
             allow_turn_on_rail = true;
             corrected_turn_dir = left_turn_dir;
         } else if( straight_wheels_on_rail <= rightturn_wheels_on_rail &&
-                   ccb::domains::vehicles::kinematics::is_wheel_state_correct_to_turn_on_rails( veh_self,  rightturn_wheels_on_rail, veh_self.rail_wheelcache.size(),
+                   ccb::domains::vehicles::kinematics::is_wheel_state_correct_to_turn_on_rails( veh_self,
+                           rightturn_wheels_on_rail, veh_self.rail_wheelcache.size(),
                            rightturn_turning_wheels_that_are_one_axis ) ) {
             allow_turn_on_rail = true;
             corrected_turn_dir = right_turn_dir;
@@ -612,8 +633,9 @@ bool ccb::domains::vehicles::kinematics::allow_auto_turn_on_rails( const vehicle
     return allow_turn_on_rail;
 }
 
-bool ccb::domains::vehicles::kinematics::is_wheel_state_correct_to_turn_on_rails( const vehicle &veh_self,  int wheels_on_rail, int wheel_count,
-        int turning_wheels_that_are_one_axis )
+bool ccb::domains::vehicles::kinematics::is_wheel_state_correct_to_turn_on_rails(
+    const vehicle &veh_self,  int wheels_on_rail, int wheel_count,
+    int turning_wheels_that_are_one_axis )
 {
     return ( wheels_on_rail >= 2 || // minimum wheels to be able to turn (excluding one axis vehicles)
              ( wheels_on_rail == 1 && ( wheel_count == 1 ||
@@ -621,7 +643,8 @@ bool ccb::domains::vehicles::kinematics::is_wheel_state_correct_to_turn_on_rails
            && ( wheels_on_rail !=
                 turning_wheels_that_are_one_axis // wheels that want to turn is not on same axis
                 || veh_self.all_wheels_on_one_axis ||
-                ( std::abs( veh_self.rail_wheel_bounding_box.p2.x() - veh_self.rail_wheel_bounding_box.p1.x() ) < 4 &&
+                ( std::abs( veh_self.rail_wheel_bounding_box.p2.x() - veh_self.rail_wheel_bounding_box.p1.x() ) <
+                  4 * std::max( 1, veh_self.grid_scale ) &&
                   veh_self.velocity < 0 ) );
     // allow turn for vehicles with wheel distance < 4 when moving backwards
 }

@@ -53,8 +53,6 @@ namespace
 {
 
 std::atomic<std::uint64_t> next_platform_camp_id { 1 };
-std::atomic<std::uint64_t> next_platform_task_id { 1 };
-std::atomic<std::uint64_t> next_platform_expansion_id { 1 };
 
 std::uint64_t allocate_platform_camp_id()
 {
@@ -146,19 +144,14 @@ time_duration base_camps::to_workdays( const time_duration &work_time )
     return excess_time + 24_hours * work_days;
 }
 
-static std::map<std::string, int> max_upgrade_cache;
-
 int base_camps::max_upgrade_by_type( const std::string &type )
 {
-    if( max_upgrade_cache.find( type ) == max_upgrade_cache.end() ) {
-        int max = -1;
-        const std::string faction_base = faction_encode_short( type );
-        while( recipe_id( faction_base + std::to_string( max + 1 ) ).is_valid() ) {
-            max += 1;
-        }
-        max_upgrade_cache[type] = max;
+    int max = -1;
+    const std::string faction_base = faction_encode_short( type );
+    while( recipe_id( faction_base + std::to_string( max + 1 ) ).is_valid() ) {
+        max += 1;
     }
-    return max_upgrade_cache[type];
+    return max;
 }
 
 basecamp::basecamp() : platform_id_( allocate_platform_camp_id() ) {}
@@ -475,8 +468,9 @@ bool basecamp_action_components::choose_components()
     }
     for( const auto &it : req->get_components() ) {
         comp_selection<item_comp> is =
-            ccb::domains::character::select_item_component( player_character,  it, batch_size_, base_._inv, true, filter,
-                !base_.by_radio );
+            ccb::domains::character::select_item_component( player_character,  it, batch_size_, base_._inv,
+                    true, filter,
+                    !base_.by_radio );
         if( is.use_from == usage_from::cancel ) {
             return false;
         }
@@ -485,8 +479,9 @@ bool basecamp_action_components::choose_components()
     // this may consume pseudo-resources from fake items
     for( const auto &it : req->get_tools() ) {
         comp_selection<tool_comp> ts =
-            ccb::domains::character::select_tool_component( player_character,  it, batch_size_, base_._inv, true,
-                !base_.by_radio );
+            ccb::domains::character::select_tool_component( player_character,  it, batch_size_, base_._inv,
+                    true,
+                    !base_.by_radio );
         if( ts.use_from == usage_from::cancel ) {
             return false;
         }
@@ -510,14 +505,15 @@ void basecamp_action_components::consume_components()
     }
     for( const comp_selection<item_comp> &sel : item_selections_ ) {
         std::list<item> consumed = player_character.consume_items( target_map, sel, batch_size_,
-            is_crafting_component, src );
+                                   is_crafting_component, src );
         for( item &comp : consumed ) {
             consumed_components_.add( comp );
         }
     }
     // this may consume pseudo-resources from fake items
     for( const comp_selection<tool_comp> &sel : tool_selections_ ) {
-        ccb::domains::character::consume_tools( player_character,  target_map, sel, batch_size_, src, &base_ );
+        ccb::domains::character::consume_tools( player_character,  target_map, sel, batch_size_, src,
+                                                &base_ );
     }
     // go back and consume the actual resources
     for( basecamp_resource &bcp_r : base_.resources ) {
@@ -543,7 +539,7 @@ std::string select_camp_option_choice(
     }
     std::vector<std::pair<std::string, std::string>> sorted = id_and_labels;
     std::sort( sorted.begin(), sorted.end(),
-    []( const std::pair<std::string, std::string> &lhs,
+               []( const std::pair<std::string, std::string> &lhs,
     const std::pair<std::string, std::string> &rhs ) {
         return localized_compare( lhs.second, rhs.second );
     } );
@@ -603,7 +599,7 @@ const recipe *select_camp_recipe_choice(
         candidates.push_back( { rec, can_craft } );
     }
     std::sort( candidates.begin(), candidates.end(),
-    []( const candidate_recipe &lhs, const candidate_recipe &rhs ) {
+    []( const candidate_recipe & lhs, const candidate_recipe & rhs ) {
         if( lhs.can_craft != rhs.can_craft ) {
             return lhs.can_craft > rhs.can_craft;
         }
@@ -623,7 +619,8 @@ const recipe *select_camp_recipe_choice(
     }
     batch_size_out = std::max( 1, ans->int_value.value_or( 1 ) );
     if( !ans->selected_id.empty() ) {
-        const recipe &by_id = recipe_id( ans->selected_id ).obj();
+        const recipe_id selected_id( ans->selected_id );
+        const recipe &by_id = selected_id.obj();
         if( !by_id.is_null() ) {
             return &by_id;
         }
@@ -704,7 +701,7 @@ void collect_item_tree_choice(
     if( filter( loc ) && seen.insert( loc.get_item() ).second ) {
         out.push_back( loc );
     }
-    loc->visit_items( [&]( item *content, item *parent ) {
+    loc->visit_items( [&]( item * content, item * parent ) {
         if( parent == nullptr ) {
             return VisitResponse::NEXT;
         }

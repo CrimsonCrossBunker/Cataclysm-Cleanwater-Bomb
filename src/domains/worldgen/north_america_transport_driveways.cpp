@@ -163,6 +163,12 @@ std::vector<wide_route> load_driveway_streets( const mapgendata &dat, bool mappe
     mapped, arterials, true, [&streets]( const wide_route & route ) {
         streets.push_back( route );
     } );
+    if( dat.region.place_roads ) {
+        visit_mapped_narrow_routes( dat.pos().xy() - halo, 2 * halo.x + 1, 2 * halo.y + 1,
+        [&streets]( const wide_route & route ) {
+            streets.push_back( route );
+        } );
+    }
     return streets;
 }
 

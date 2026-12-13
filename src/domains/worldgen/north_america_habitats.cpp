@@ -1,6 +1,5 @@
 #include "domains/worldgen/north_america_ecology.h"
 #include "domains/worldgen/north_america_ecology_internal.h"
-#include "domains/worldgen/north_america_ecology_internal.h"
 
 #include <algorithm>
 #include <array>
@@ -62,6 +61,9 @@ struct habitat {
     double transition_m = 100;
     double transition_km = 3;
     bool wet_only = false;
+    std::string deposits;
+    std::string wetlands;
+    int maximum_bedrock_depth_m = -1;
     int tree_percent = 0;
     int shrub_percent = 0;
     int rock_percent = 0;
@@ -76,29 +78,11 @@ struct treeline_zone {
     std::vector<std::pair<double, double>> heights;
 };
 
-bool contains_location( const std::array<double, 4> &bounds,
-                        regional_climate::coordinates location )
-{
-    return location.longitude >= bounds[0] && location.latitude >= bounds[1] &&
-           location.longitude <= bounds[2] && location.latitude <= bounds[3];
-}
-
-std::array<double, 4> habitat_bounds( const JsonObject &jo )
-{
-    const JsonArray bounds = jo.get_array( "bounds" );
-    if( bounds.size() != 4 || bounds.get_float( 0 ) >= bounds.get_float( 2 ) ||
-        bounds.get_float( 1 ) >= bounds.get_float( 3 ) ) {
-        jo.throw_error_at( "bounds", "Expected west, south, east, north bounds" );
-    }
-    return { bounds.get_float( 0 ), bounds.get_float( 1 ),
-             bounds.get_float( 2 ), bounds.get_float( 3 ) };
-}
-
 void read_treeline_zones( const JsonObject &root, std::vector<treeline_zone> &treelines )
 {
     for( const JsonObject jo : root.get_array( "treelines" ) ) {
         treeline_zone zone;
-        zone.bounds = habitat_bounds( jo );
+        zone.bounds = detail::habitat_bounds( jo );
         jo.read( "regions", zone.regions );
         for( const JsonArray knot : jo.get_array( "heights" ) ) {
             const double latitude = knot.get_float( 0 );
@@ -134,7 +118,7 @@ habitat read_habitat_entry( const JsonObject &jo )
     entry.base = oter_str_id( jo.get_string( "base" ) );
     jo.read( "regions", entry.regions );
     if( jo.has_member( "bounds" ) ) {
-        entry.bounds = habitat_bounds( jo );
+        entry.bounds = detail::habitat_bounds( jo );
     }
     read_height_range( jo, "elevation_m", entry.minimum_m, entry.maximum_m );
     read_height_range( jo, "relative_to_treeline_m", entry.treeline_minimum_m,
@@ -142,6 +126,9 @@ habitat read_habitat_entry( const JsonObject &jo )
     entry.transition_m = std::max( 1.0, jo.get_float( "transition_m", 100 ) );
     entry.transition_km = std::max( 0.01, jo.get_float( "transition_km", 3 ) );
     entry.wet_only = jo.get_bool( "wet_only", false );
+    entry.deposits = jo.get_string( "deposits", "" );
+    entry.wetlands = jo.get_string( "wetlands", "" );
+    entry.maximum_bedrock_depth_m = jo.get_int( "maximum_bedrock_depth_m", -1 );
     entry.tree_percent = jo.get_int( "tree_percent", 0 );
     entry.shrub_percent = jo.get_int( "shrub_percent", 0 );
     entry.rock_percent = jo.get_int( "rock_percent", 0 );
@@ -210,7 +197,8 @@ bool matches_region( const std::vector<std::string> &regions, std::string_view c
 double treeline_at( regional_climate::coordinates location, std::string_view region )
 {
     for( const treeline_zone &zone : get_habitats().treelines ) {
-        if( !contains_location( zone.bounds, location ) || !matches_region( zone.regions, region ) ) {
+        if( !detail::contains_location( zone.bounds, location ) ||
+            !matches_region( zone.regions, region ) ) {
             continue;
         }
         const auto &heights = zone.heights;
@@ -261,11 +249,11 @@ double habitat_horizontal_weight( const habitat &entry, regional_climate::coordi
     const double width = ( entry.bounds[2] - entry.bounds[0] ) * east_scale;
     const double height = ( entry.bounds[3] - entry.bounds[1] ) * 111.32;
     const double transition = std::max( 0.01, std::min( { entry.transition_km, width / 4,
-                                      height / 4 } ) );
+                                        height / 4 } ) );
     const double margin = std::min( { ( geo.longitude - entry.bounds[0] ) * east_scale,
-                                     ( entry.bounds[2] - geo.longitude ) * east_scale,
-                                     ( geo.latitude - entry.bounds[1] ) * 111.32,
-                                     ( entry.bounds[3] - geo.latitude ) * 111.32 } );
+                                      ( entry.bounds[2] - geo.longitude ) * east_scale,
+                                      ( geo.latitude - entry.bounds[1] ) * 111.32,
+                                      ( entry.bounds[3] - geo.latitude ) * 111.32 } );
     double weight = std::clamp( margin / transition, 0.0, 1.0 );
     if( !entry.groves.empty() ) {
         double grove_weight = 0;
@@ -285,17 +273,53 @@ double habitat_horizontal_weight( const habitat &entry, regional_climate::coordi
     return weight;
 }
 
+bool has_mapped_ground( const habitat &entry )
+{
+    return !entry.deposits.empty() || !entry.wetlands.empty() ||
+           entry.maximum_bedrock_depth_m >= 0;
+}
+
+double mapped_habitat_weight( const habitat &entry,
+                              const std::array<ground_sample, 4> &samples )
+{
+    double weight = 0;
+    for( const ground_sample &sample : samples ) {
+        const ground_profile &ground = sample.ground;
+        if( ( entry.deposits.empty() || entry.deposits.find( ground.deposit ) != std::string::npos ) &&
+            ( entry.wetlands.empty() || entry.wetlands.find( ground.wetland ) != std::string::npos ) &&
+            ( entry.maximum_bedrock_depth_m < 0 ||
+              ( ground.bedrock_depth_m >= 0 &&
+                ground.bedrock_depth_m <= entry.maximum_bedrock_depth_m ) ) ) {
+            weight += sample.weight;
+        }
+    }
+    return weight;
+}
+
 const habitat *habitat_at( point_abs_omt pos, std::string_view region, bool wet )
 {
     const point_abs_ms center = project_to<coords::ms>( pos ) + point( SEEX, SEEY );
     const regional_climate::coordinates geo = location( center );
     std::optional<double> height;
+    std::optional<std::array<ground_sample, 4>> substrate;
     double treeline_height = 0;
+    double roll = detail::habitat_roll( pos );
     for( const habitat &entry : get_habitats().habitats ) {
-        if( ( entry.wet_only && !wet ) || ( wet && entry.base.str() != "forest_water" ) ||
-            !contains_location( entry.bounds, geo ) ||
+        if( ( entry.wet_only && !wet ) ||
+            ( wet && entry.base.str() != "forest_water" && entry.deposits.empty() ) ||
+            !detail::contains_location( entry.bounds, geo ) ||
             !matches_region( entry.regions, region ) ) {
             continue;
+        }
+        double ground_weight = 1;
+        if( has_mapped_ground( entry ) ) {
+            if( !substrate ) {
+                substrate = mapped_ground_samples_at( center );
+            }
+            ground_weight = mapped_habitat_weight( entry, *substrate );
+            if( ground_weight <= 0 || cropland_coverage_at( center ) > 0 ) {
+                continue;
+            }
         }
         if( !height ) {
             height = land_elevation( geo ).value_or( 0 );
@@ -305,12 +329,12 @@ const habitat *habitat_at( point_abs_omt pos, std::string_view region, bool wet 
         const double margin = std::min( { *height - entry.minimum_m, entry.maximum_m - *height,
                                           above_treeline - entry.treeline_minimum_m,
                                           entry.treeline_maximum_m - above_treeline } );
-        const double weight = std::clamp( margin / entry.transition_m, 0.0, 1.0 ) *
+        const double weight = ground_weight * std::clamp( margin / entry.transition_m, 0.0, 1.0 ) *
                               habitat_horizontal_weight( entry, geo );
-        if( detail::habitat_roll( pos ) >= weight ) {
-            continue;
+        if( roll < weight ) {
+            return &entry;
         }
-        return &entry;
+        roll -= weight;
     }
     return nullptr;
 }
@@ -342,11 +366,14 @@ bool percent_chance( const ccb::sim::WorldRuntime *world, double percent )
 }
 
 void draw_habitat_tile( mapgendata &dat, const habitat &entry, habitat_surface surface,
-                        const weighted_int_list<ter_id> &trees,
+                        double blend, const weighted_int_list<ter_id> &trees,
                         const weighted_int_list<ter_id> &shrubs,
                         const weighted_int_list<ter_id> &ground,
                         const point_abs_ms &origin, const point_bub_ms &pos )
 {
+    if( blend < 1.0 && !ccb::sim::random::ratio( dat.m.world(), blend, 1.0 ) ) {
+        return;
+    }
     const ter_id original_id = dat.m.ter( pos );
     const ter_t &original = *original_id;
     if( ( surface != habitat_surface::wilderness && !habitat_soil_replaceable( original_id ) ) ||
@@ -405,9 +432,11 @@ void draw_habitat_cover( mapgendata &dat, const habitat &entry, habitat_surface 
         }
     }
     const point_abs_ms origin = project_to<coords::ms>( dat.pos().xy() );
+    const double blend = has_mapped_ground( entry ) ? mapped_habitat_weight( entry,
+                         mapped_ground_samples_at( origin + point( SEEX, SEEY ) ) ) : 1.0;
     for( int y = 0; y < 2 * SEEY; ++y ) {
         for( int x = 0; x < 2 * SEEX; ++x ) {
-            draw_habitat_tile( dat, entry, surface, trees, shrubs, ground, origin,
+            draw_habitat_tile( dat, entry, surface, blend, trees, shrubs, ground, origin,
                                point_bub_ms( x, y ) );
         }
     }
@@ -417,6 +446,29 @@ void draw_habitat_cover( mapgendata &dat, const habitat &entry, habitat_surface 
 
 namespace detail
 {
+bool contains_location( const std::array<double, 4> &bounds,
+                        regional_climate::coordinates location )
+{
+    return location.longitude >= bounds[0] && location.latitude >= bounds[1] &&
+           location.longitude <= bounds[2] && location.latitude <= bounds[3];
+}
+
+std::array<double, 4> habitat_bounds( const JsonObject &jo )
+{
+    const JsonArray bounds = jo.get_array( "bounds" );
+    if( bounds.size() != 4 || bounds.get_float( 0 ) >= bounds.get_float( 2 ) ||
+        bounds.get_float( 1 ) >= bounds.get_float( 3 ) ) {
+        jo.throw_error_at( "bounds", "Expected west, south, east, north bounds" );
+    }
+    return { bounds.get_float( 0 ), bounds.get_float( 1 ),
+             bounds.get_float( 2 ), bounds.get_float( 3 ) };
+}
+
+bool is_habitat_terrain( const oter_id &terrain )
+{
+    return habitat_by_terrain( terrain ) != nullptr;
+}
+
 double habitat_roll( point_abs_omt pos, std::uint32_t salt )
 {
     std::uint32_t hash = static_cast<std::uint32_t>( pos.x() ) * 3619419497U ^
@@ -430,6 +482,10 @@ double habitat_roll( point_abs_omt pos, std::uint32_t salt )
 bool draw_habitat_margin_for_tile( mapgendata &dat, habitat_surface surface )
 {
     if( const habitat *local = habitat_by_terrain( dat.terrain_type() ) ) {
+        if( surface == habitat_surface::wilderness && local->base.is_valid() ) {
+            mapgendata base( dat, local->base.id() );
+            place_native_vegetation( base );
+        }
         draw_habitat_cover( dat, *local, habitat_surface::wilderness );
         return true;
     }
@@ -466,6 +522,11 @@ oter_id wilderness_terrain( point_abs_omt pos, const oter_id &original )
     }
     if( in_urban_footprint( pos ) ) {
         return original;
+    }
+    if( type != "forest_water" ) {
+        if( const std::optional<oter_id> farm = detail::wilderness_farm_terrain( pos ) ) {
+            return *farm;
+        }
     }
     const detail::ecology_profile *profile = detail::ecology_profile_at( pos );
     const habitat *local = habitat_at( pos, profile ? std::string_view( profile->ecoregion ) :

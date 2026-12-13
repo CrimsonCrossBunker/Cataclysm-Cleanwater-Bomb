@@ -82,17 +82,21 @@ struct surface_grid {
 };
 
 bool near_natural_highway( const ccb::sim::WorldRuntime *const world, point_abs_omt pos,
-                           bool mapped, bool arterials )
+                           bool mapped, bool arterials, bool place_roads )
 {
-    if( !mapped && !arterials ) {
-        return false;
-    }
     for( int y = -1; y <= 1; ++y ) {
         for( int x = -1; x <= 1; ++x ) {
-            if( highway_footprint_at( world, pos + point( x, y ), mapped, arterials, false ) != 0 ) {
+            if( ( mapped || arterials ) &&
+                highway_footprint_at( world, pos + point( x, y ), mapped, arterials, false ) != 0 ) {
                 return true;
             }
         }
+    }
+    if( place_roads ) {
+        const std::vector<bool> footprint = mapped_road_footprint( pos - point::south_east, 3, 3, 0 );
+        return std::any_of( footprint.begin(), footprint.end(), []( bool road ) {
+            return road;
+        } );
     }
     return false;
 }
@@ -132,8 +136,8 @@ bool check_road_end_clean( overmapbuffer *const omb, mapgendata &dat, bool ordin
 }
 
 void sample_surface_route( const ccb::sim::WorldRuntime *const world, point_abs_omt omt_pos,
-                          bool grade_surface, const std::optional<wide_bridge_query> &bridge_grades,
-                          const wide_route &route, surface_grid &grid )
+                           bool grade_surface, const std::optional<wide_bridge_query> &bridge_grades,
+                           const wide_route &route, surface_grid &grid )
 {
     const highway_stroke stroke = make_highway_stroke( route );
     const point offset = omt_pos.raw() * road_span - route.begin;
@@ -259,10 +263,12 @@ void grade_embankment_only( mapgendata &dat, point origin, bool near_shore,
 
 bool handle_shore_and_verge_cleanup( mapgendata &dat, point origin, const point_bub_ms &pos,
                                      const lane_sample &sample, bool clean_vanilla_road,
+                                     bool mapped_narrow_road, bool had_mapped_narrow,
                                      bool near_shore, terrain shore_kind, double ramp,
                                      bool grade_surface, const embankment_sample &emb )
 {
-    if( near_shore && shore_kind != terrain::land && ramp < 0 ) {
+    if( near_shore && !mapped_narrow_road && !had_mapped_narrow &&
+        shore_kind != terrain::land && ramp < 0 ) {
         const ter_id ground = dat.m.ter( pos );
         if( ground == ter_t_pavement || ground == ter_t_pavement_y ||
             ground == ter_t_atlas_pavement_white || ground == ter_t_sidewalk ||
@@ -277,7 +283,8 @@ bool handle_shore_and_verge_cleanup( mapgendata &dat, point origin, const point_
     if( clean_vanilla_road && ( sample.lanes == 0 || sample.distance >= sample.half_width ) ) {
         const ter_id ground = dat.m.ter( pos );
         if( ground == ter_t_pavement || ground == ter_t_pavement_y ||
-            ground == ter_t_atlas_pavement_white || ground == ter_t_sidewalk ) {
+            ground == ter_t_atlas_pavement_white || ground == ter_t_sidewalk ||
+            ground == ter_t_zebra || ground == ter_t_guardrail ) {
             dat.m.ter_set( pos, ter_t_grass.id() );
         }
         if( sample.lanes == 0 && dat.m.has_furn( pos ) &&
@@ -298,8 +305,9 @@ bool handle_shore_and_verge_cleanup( mapgendata &dat, point origin, const point_
 }
 
 void paint_surface_cell( mapgendata &dat, point origin, const point_bub_ms &pos, std::size_t idx,
-                         bool mapped, bool arterials, bool urban, bool natural_corridor,
-                         bool clean_vanilla_road, bool near_shore,
+                         bool mapped, bool arterials, bool urban, bool ordinary_road,
+                         bool mapped_narrow_road, bool had_mapped_narrow,
+                         bool natural_corridor, bool clean_vanilla_road, bool near_shore,
                          const std::array<terrain, road_span *road_span> &shore_kinds,
                          const std::array<crosswalk_tile, road_span *road_span> &crosswalks,
                          bool grade_surface, const std::optional<wide_bridge_query> &bridge_grades,
@@ -311,7 +319,8 @@ void paint_surface_cell( mapgendata &dat, point origin, const point_bub_ms &pos,
     const double ramp = ( sample.lanes > 0 && bridge_grades ) ?
                         bridge_grades->ramp_distance( grid.corridors[sample.route_index].route,
                                 absolute ) : -1.0;
-    if( handle_shore_and_verge_cleanup( dat, origin, pos, sample, clean_vanilla_road, near_shore,
+    if( handle_shore_and_verge_cleanup( dat, origin, pos, sample, clean_vanilla_road,
+                                        mapped_narrow_road, had_mapped_narrow, near_shore,
                                         shore_kinds[idx], ramp, grade_surface,
                                         grid.embankments[idx] ) ) {
         return;
@@ -327,7 +336,8 @@ void paint_surface_cell( mapgendata &dat, point origin, const point_bub_ms &pos,
     }
     const int stripe = static_cast<int>( sample.distance );
     const tripoint_bub_ms tile( pos, 0 );
-    if( natural_corridor && !dat.m.has_flag_ter( ter_furn_flag::TFLAG_ROAD, pos ) ) {
+    if( ( natural_corridor || ( ordinary_road && had_mapped_narrow ) ) &&
+        !dat.m.has_flag_ter( ter_furn_flag::TFLAG_ROAD, pos ) ) {
         dat.m.i_clear( pos );
         dat.m.remove_trap( tile );
         dat.m.clear_fields( tile );
@@ -348,7 +358,12 @@ void paint_surface_cell( mapgendata &dat, point origin, const point_bub_ms &pos,
         return;
     }
     if( stripe >= sample.half_width ) {
-        const ter_id ground = dat.m.ter( pos );
+        ter_id ground = dat.m.ter( pos );
+        if( natural_corridor && is_sidewalk_verge( ground, natural_corridor ) ) {
+            dat.m.ter_set( pos, ter_t_grass.id() );
+            dat.m.furn_set( pos, furn_str_id::NULL_ID().id() );
+            ground = ter_t_grass.id();
+        }
         const bool verge = urban ? is_sidewalk_verge( ground, natural_corridor ) :
                            is_natural_verge( ground );
         if( urban && verge ) {
@@ -398,7 +413,8 @@ void paint_surface_cell( mapgendata &dat, point origin, const point_bub_ms &pos,
     }
 }
 void paint_surface_grid( mapgendata &dat, point origin, bool mapped, bool arterials,
-                         bool urban, bool natural_corridor, bool clean_vanilla_road,
+                         bool urban, bool ordinary_road, bool mapped_narrow_road,
+                         bool had_mapped_narrow, bool natural_corridor, bool clean_vanilla_road,
                          bool near_shore,
                          const std::array<terrain, road_span *road_span> &shore_kinds,
                          bool grade_surface, const std::optional<wide_bridge_query> &bridge_grades,
@@ -431,11 +447,44 @@ void paint_surface_grid( mapgendata &dat, point origin, bool mapped, bool arteri
         for( int column = 0; column < road_span; ++column ) {
             paint_surface_cell(
                 dat, origin, point_bub_ms( column, row ),
-                row * road_span + column, mapped, arterials, urban,
-                natural_corridor, clean_vanilla_road, near_shore, shore_kinds, crosswalks,
-                grade_surface, bridge_grades, grid, inside );
+                row * road_span + column, mapped, arterials, urban, ordinary_road,
+                mapped_narrow_road, had_mapped_narrow, natural_corridor, clean_vanilla_road,
+                near_shore, shore_kinds, crosswalks, grade_surface, bridge_grades, grid, inside );
         }
     }
+}
+
+void sample_mapped_narrow_surface_sources(
+    mapgendata &dat, point origin, bool ordinary_road, bool street_underpass,
+    bool grade_surface, const std::optional<wide_bridge_query> &bridge_grades,
+    surface_grid &grid, bool &had_mapped_narrow, std::optional<point> &mapped_junction )
+{
+    if( !dat.region.place_roads ) {
+        return;
+    }
+    const point halo( wide_highway_halo, wide_highway_halo );
+    double junction_distance = std::numeric_limits<double>::max();
+    visit_mapped_narrow_routes( dat.pos().xy() - halo, 2 * halo.x + 1, 2 * halo.y + 1,
+    [&]( const wide_route & route ) {
+        const std::size_t before = grid.corridors.size();
+        sample_surface_route( dat.m.world(), dat.pos().xy(), grade_surface, bridge_grades,
+                              route, grid );
+        had_mapped_narrow |= grid.corridors.size() != before;
+        if( ordinary_road && !street_underpass ) {
+            const highway_stroke stroke = make_highway_stroke( route );
+            const point center = origin + point( SEEX, SEEY );
+            const point offset = center - route.begin;
+            const double along = std::clamp( offset.x * stroke.east + offset.y * stroke.south,
+                                             0.0, stroke.length );
+            const point junction = route.begin + point( std::lround( along * stroke.east ),
+                                   std::lround( along * stroke.south ) );
+            const double distance = std::hypot( center.x - junction.x, center.y - junction.y );
+            if( distance < junction_distance ) {
+                mapped_junction = junction;
+                junction_distance = distance;
+            }
+        }
+    } );
 }
 
 void sample_wide_surface_sources( mapgendata &dat, point origin, bool ordinary_road, bool mapped,
@@ -473,6 +522,41 @@ void sample_wide_surface_sources( mapgendata &dat, point origin, bool ordinary_r
 } // namespace
 } // namespace transport_detail
 
+namespace
+{
+template<typename SampleFn>
+void sample_ordinary_local_routes(
+    const point &center, const bool had_mapped_narrow, const std::size_t local_links,
+    const std::size_t mapped_narrow_connections, const std::size_t arterial_connections,
+    const bool had_ramp_outlet, const point *mapped_junction,
+    const SampleFn &sample_route )
+{
+    const std::size_t local_arms = had_mapped_narrow ?
+                                   local_links & ~mapped_narrow_connections : local_links;
+    if( local_arms != 0 && had_mapped_narrow && mapped_junction != nullptr &&
+        *mapped_junction != center ) {
+        sample_route( transport_detail::wide_route{ std::min( center, *mapped_junction ),
+                      std::max( center, *mapped_junction ),
+                      2, false, 8 } );
+    }
+    int local_count = 0;
+    for( const om_direction::type dir : om_direction::all ) {
+        if( om_lines::has_segment( local_arms, dir ) ) {
+            ++local_count;
+        }
+    }
+    const bool dead_end = local_count == 1 && arterial_connections == 0 && !had_ramp_outlet;
+    for( const om_direction::type dir : om_direction::all ) {
+        if( om_lines::has_segment( local_arms, dir ) ) {
+            const point edge = center + om_direction::displace( dir ).raw() * SEEX;
+            sample_route( { std::min( center, edge ), std::max( center, edge ), 2, false, 8,
+                            false, false, false, dead_end &&center < edge,
+                            dead_end &&edge < center } );
+        }
+    }
+}
+} // namespace
+
 void place_wide_highway_surface( mapgendata &dat )
 {
     const oter_id terrain = dat.terrain_type();
@@ -497,12 +581,14 @@ void place_wide_highway_surface( mapgendata &dat )
     const bool mapped = dat.region.place_roads || dat.region.overmap_highway.has_value();
     const bool arterials = dat.region.city_spec && dat.region.get_settings_city().city_size > 0;
     if( natural_corridor &&
-        !transport_detail::near_natural_highway( dat.m.world(), dat.pos().xy(), mapped, arterials ) ) {
+        !transport_detail::near_natural_highway( dat.m.world(), dat.pos().xy(), mapped, arterials,
+                dat.region.place_roads ) ) {
         return;
     }
     const point halo( transport_detail::wide_highway_halo, transport_detail::wide_highway_halo );
     const road_cell road = ordinary_road ?
                            road_network( dat.m.world(), dat.pos().xy(), 1, 1 ).front() : road_cell{};
+    const bool mapped_narrow_road = mapped && road.mapped_narrow_connections != 0;
     const std::size_t wide_links = ( arterials ? road.arterial_connections : 0 ) |
                                    ( mapped ? road.mapped_wide_connections : 0 );
     const bool only_wide_links = wide_links != 0 && ( terrain->get_line() & ~wide_links ) == 0;
@@ -535,12 +621,18 @@ void place_wide_highway_surface( mapgendata &dat )
     const bool superseded_corner = ordinary_road && raw_local_links != 0 && local_links == 0 &&
                                    wide_links == 0;
     const bool had_bridge_connection = ( grid.found && !had_wide_route ) || had_ramp_outlet;
+    bool had_mapped_narrow = false;
+    std::optional<point> mapped_junction;
+    transport_detail::sample_mapped_narrow_surface_sources(
+        dat, origin, ordinary_road, street_underpass, grade_surface, bridge_grades,
+        grid, had_mapped_narrow, mapped_junction );
     if( !grid.found && !grid.has_embankment && !road_end_clean && !superseded_corner &&
         ( ordinary_road || natural_corridor ) &&
         !( bridge_grades && !bridge_grades->candidates.empty() ) ) {
         return;
     }
-    if( !had_wide_route && !had_bridge_connection && !road_end_clean && !superseded_corner &&
+    if( !had_wide_route && !had_bridge_connection && !had_mapped_narrow &&
+        !road_end_clean && !superseded_corner &&
         ( ordinary_road || natural_corridor ) ) {
         if( street_underpass && bridge_grades && !bridge_grades->candidates.empty() ) {
             return;
@@ -558,30 +650,21 @@ void place_wide_highway_surface( mapgendata &dat )
             2 * halo.y + 1, mapped, arterials, true, sample_route );
     if( !natural_corridor && ordinary_road ) {
         const point center = dat.pos().xy().raw() * transport_detail::road_span + point( SEEX, SEEY );
-        int local_count = 0;
-        for( const om_direction::type dir : om_direction::all ) {
-            if( om_lines::has_segment( local_links, dir ) ) {
-                ++local_count;
-            }
-        }
-        const bool dead_end = local_count == 1 && road.arterial_connections == 0 && !had_ramp_outlet;
-        for( const om_direction::type dir : om_direction::all ) {
-            if( om_lines::has_segment( local_links, dir ) ) {
-                const point edge = center + om_direction::displace( dir ).raw() * SEEX;
-                sample_route( { std::min( center, edge ), std::max( center, edge ), 2, false, 8,
-                                false, false, false, dead_end &&center < edge,
-                                dead_end &&edge < center } );
-            }
-        }
+        sample_ordinary_local_routes(
+            center, had_mapped_narrow, local_links, road.mapped_narrow_connections,
+            road.arterial_connections, had_ramp_outlet,
+            mapped_junction ? &*mapped_junction : nullptr, sample_route );
     }
     if( !grid.found && !grid.has_embankment && !superseded_corner ) {
         return;
     }
     const bool clean_vanilla_road = ordinary_road && ( only_wide_links || had_wide_route ||
-                                    had_bridge_connection || road_end_clean || superseded_corner );
+                                    had_bridge_connection || had_mapped_narrow ||
+                                    road_end_clean || superseded_corner );
     transport_detail::paint_surface_grid(
-        dat, origin, mapped, arterials, urban, natural_corridor, clean_vanilla_road,
-        near_shore, shore_kinds, grade_surface, bridge_grades, grid );
+        dat, origin, mapped, arterials, urban, ordinary_road, mapped_narrow_road,
+        had_mapped_narrow, natural_corridor, clean_vanilla_road, near_shore, shore_kinds,
+        grade_surface, bridge_grades, grid );
 }
 
 } // namespace north_america

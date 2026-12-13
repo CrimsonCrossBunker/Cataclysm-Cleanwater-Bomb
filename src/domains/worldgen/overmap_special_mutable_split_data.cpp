@@ -36,6 +36,72 @@
 // unresolved joins.  We need to be able to index that collection in
 // various ways, so it gets its own struct to maintain the relevant invariants.
 
+namespace
+{
+template<typename DescList>
+void report_unresolved_postponed_joins(
+    joins_tracker &unresolved, const overmap_special_id &parent_id, overmap &om,
+    const DescList &descriptions )
+{
+    if( !unresolved.any_postponed() ) {
+        return;
+    }
+    unresolved.restore_postponed();
+    if( parent_id->has_flag( "WILDERNESS" ) && !parent_id->has_flag( "MAN_MADE" ) ) {
+        // Atlas road reservations intentionally bound natural features.
+        while( unresolved.any_unresolved() &&
+               om.is_atlas_road_reserved( unresolved.pick_top_priority( om.world() ) ) ) {
+            unresolved.postpone( unresolved.pick_top_priority( om.world() ) );
+        }
+    }
+    if( unresolved.any_unresolved() ) {
+        // This is an error in the JSON; extract some useful info to help
+        // the user debug it
+        tripoint_om_omt p = unresolved.pick_top_priority( om.world() );
+
+        const oter_id &current_terrain = om.ter( p );
+        std::string joins = enumerate_as_string( unresolved.all_unresolved_at( p ),
+        []( const joins_tracker::join * dir_join ) {
+            // NOLINTNEXTLINE(cata-translate-string-literal)
+            return string_format( "%s: %s", io::enum_to_string( dir_join->where.dir ),
+                                  dir_join->join->id );
+        } );
+
+        debugmsg( "Spawn of mutable special %s had unresolved joins.  Existing terrain "
+                  "at %s was %s; joins were %s\nComplete record of placement follows:\n%s",
+                  parent_id.str(), p.to_string(), current_terrain.id().str(), joins,
+                  string_join( descriptions, "\n" ) );
+
+        om.add_note(
+            p, string_format(
+                // NOLINTNEXTLINE(cata-translate-string-literal)
+                "U:R;DEBUG: unresolved joins %s at %s placing %s",
+                joins, p.to_string(), parent_id.str() ) );
+    }
+}
+
+template<typename ConnectionList, typename CityRef>
+void connect_mutable_special_exits(
+    const ConnectionList &connections_placed, const CityRef &cit, overmap &om,
+    const bool must_be_unexplored )
+{
+    // TODO: JSONification of logic + don't treat non roads like roads + deduplicate with fixed data
+    for( const auto &elem : connections_placed ) {
+        const tripoint_om_omt &pos = elem.where.p;
+        cube_direction connection_dir = elem.where.dir;
+
+        point_om_omt target;
+        if( cit ) {
+            target = cit.pos;
+        } else {
+            target = om.get_fallback_road_connection_point();
+        }
+        om.build_special_connection( target, pos, *elem.connection, must_be_unexplored,
+                                     connection_dir );
+    }
+}
+} // namespace
+
 void joins_tracker::consistency_check() const
 {
 #if 0 // Enable this to check the class invariants, at the cost of more runtime
@@ -487,47 +553,9 @@ special_placement_result mutable_overmap_special_data::place(
         }
     }
 
-    if( unresolved.any_postponed() ) {
-        // This is an error in the JSON; extract some useful info to help
-        // the user debug it
-        unresolved.restore_postponed();
-        tripoint_om_omt p = unresolved.pick_top_priority( om.world() );
-
-        const oter_id &current_terrain = om.ter( p );
-        std::string joins = enumerate_as_string( unresolved.all_unresolved_at( p ),
-        []( const joins_tracker::join * dir_join ) {
-            // NOLINTNEXTLINE(cata-translate-string-literal)
-            return string_format( "%s: %s", io::enum_to_string( dir_join->where.dir ),
-                                  dir_join->join->id );
-        } );
-
-        debugmsg( "Spawn of mutable special %s had unresolved joins.  Existing terrain "
-                  "at %s was %s; joins were %s\nComplete record of placement follows:\n%s",
-                  parent_id.str(), p.to_string(), current_terrain.id().str(), joins,
-                  string_join( descriptions, "\n" ) );
-
-        om.add_note(
-            p, string_format(
-                // NOLINTNEXTLINE(cata-translate-string-literal)
-                "U:R;DEBUG: unresolved joins %s at %s placing %s",
-                joins, p.to_string(), parent_id.str() ) );
-    }
-
+    report_unresolved_postponed_joins( unresolved, parent_id, om, descriptions );
     // Deal with connections
-    // TODO: JSONification of logic + don't treat non roads like roads + deduplicate with fixed data
-    for( const placed_connection &elem : connections_placed ) {
-        const tripoint_om_omt &pos = elem.where.p;
-        cube_direction connection_dir = elem.where.dir;
-
-        point_om_omt target;
-        if( cit ) {
-            target = cit.pos;
-        } else {
-            target = om.get_fallback_road_connection_point();
-        }
-        om.build_special_connection( target, pos, *elem.connection, must_be_unexplored,
-                                     connection_dir );
-    }
+    connect_mutable_special_exits( connections_placed, cit, om, must_be_unexplored );
 
     return { result, unresolved.all_used() };
 }
