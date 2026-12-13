@@ -1687,6 +1687,9 @@ function M.attach(H, E)
     end
     end
     require("ccb_lua_idioms").attach(H, E)
+    if ccb._hooks_native ~= nil then
+        require("ccb_hooks_transition").attach_runtime(H, E)
+    end
     return H
 end
 
