@@ -1,12 +1,4 @@
 local ccb = require("ccb")
-local services = ccb.services
-local E = require("eoc_runtime")
-local H = E.H
-
-ccb.runtime.handler("prof_profession_pattern_tattoo_mountain", function(payload)
-    local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
-    E.H.run_eoc("EOC_PROFESSION_PATTERN_TATTOO_MOUNTAIN", ctx)
-end)
 
 do
     local g = ccb.content.ItemGroup { id = "prof_pattern_tattoo_mountain_prof_items_both", kind = "collection" }
@@ -36,10 +28,10 @@ ccb.content.add(ccb.content.Profession {
     points = 7,
     proficiencies = { "prof_unarmed_familiar", "prof_unarmed_pro", "prof_gross_anatomy" },
     skills = {
-        { id = "deduction", level = 2 },
-        { id = "unarmed", level = 5 },
-        { id = "dodge", level = 4 },
-        { id = "melee", level = 4 },
+        { level = 2, id = "deduction" },
+        { level = 5, id = "unarmed" },
+        { level = 4, id = "dodge" },
+        { level = 4, id = "melee" },
     },
     cbms = {
         "mountain_tattoo_one",
