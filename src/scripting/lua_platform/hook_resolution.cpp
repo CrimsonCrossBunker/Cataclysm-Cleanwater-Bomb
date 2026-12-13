@@ -357,7 +357,166 @@ ResolvedHook resolve_single_hook(
     return resolved;
 }
 
+std::optional<std::size_t> find_runtime_load_index(
+    const std::vector<std::shared_ptr<runtime>> &runtimes,
+    const std::string_view mod_id )
+{
+    if( mod_id.empty() ) {
+        return std::nullopt;
+    }
+    for( std::size_t idx = 0; idx < runtimes.size(); ++idx ) {
+        if( runtimes[idx] && runtimes[idx]->mod_id == mod_id ) {
+            return idx;
+        }
+    }
+    return std::nullopt;
+}
+
+void extend_max_index(
+    std::optional<std::size_t> &best, const std::optional<std::size_t> &candidate )
+{
+    if( candidate && ( !best || *candidate > *best ) ) {
+        best = *candidate;
+    }
+}
+
+std::size_t compute_alias_hook_index(
+    const HookTransitionAliasSpec &alias,
+    const ResolvedHook &hook,
+    const std::string_view kind,
+    const std::vector<std::shared_ptr<runtime>> &runtimes )
+{
+    std::optional<std::size_t> hook_idx;
+    extend_max_index( hook_idx, find_runtime_load_index( runtimes, alias.migrating_mod_id ) );
+    extend_max_index( hook_idx, find_runtime_load_index( runtimes, hook.owner_mod_id ) );
+    if( kind == "test" ) {
+        extend_max_index( hook_idx, find_runtime_load_index( runtimes, hook.when_owner_mod_id ) );
+        if( hook.kind == HookKind::query ) {
+            extend_max_index(
+                hook_idx, find_runtime_load_index( runtimes, hook.run_owner_mod_id ) );
+        }
+    } else {
+        extend_max_index( hook_idx, find_runtime_load_index( runtimes, hook.run_owner_mod_id ) );
+    }
+    return hook_idx.value_or( alias.load_index );
+}
+
 } // namespace
+
+void HookRegistry::add_transition_alias( HookTransitionAliasSpec spec )
+{
+    std::vector<HookTransitionAliasSpec> &entries = transition_aliases_[spec.old_eoc_id];
+    for( HookTransitionAliasSpec &existing : entries ) {
+        if( existing.migrating_mod_id == spec.migrating_mod_id &&
+            existing.hook_id == spec.hook_id ) {
+            existing = std::move( spec );
+            return;
+        }
+    }
+    entries.push_back( std::move( spec ) );
+}
+
+void HookRegistry::register_transition_alias(
+    const std::shared_ptr<runtime> &owner, HookTransitionAliasSpec spec )
+{
+    if( frozen_ ) {
+        throw std::runtime_error(
+            "cannot register transition alias '" + spec.old_eoc_id + "' after hooks_frozen" );
+    }
+    if( spec.old_eoc_id.empty() ) {
+        throw std::invalid_argument( "transition alias requires non-empty old_eoc_id" );
+    }
+    if( !is_valid_hook_id( spec.hook_id ) ) {
+        throw std::invalid_argument(
+            "transition alias for '" + spec.old_eoc_id +
+            "' has invalid hook_id '" + spec.hook_id + "'" );
+    }
+    if( !spec.query_hook_id.empty() && !is_valid_hook_id( spec.query_hook_id ) ) {
+        throw std::invalid_argument(
+            "transition alias for '" + spec.old_eoc_id +
+            "' has invalid query_hook_id '" + spec.query_hook_id + "'" );
+    }
+    if( spec.migrating_mod_id.empty() && owner ) {
+        spec.migrating_mod_id = owner->mod_id;
+    }
+    const auto &runtimes = detail::active_runtime_values();
+    if( const auto idx = find_runtime_load_index( runtimes, spec.migrating_mod_id ) ) {
+        spec.load_index = *idx;
+    } else if( owner ) {
+        spec.load_index = owner->mod_load_index;
+    }
+    add_transition_alias( std::move( spec ) );
+}
+
+std::optional<HookTransitionResolution> HookRegistry::resolve_transition_target(
+    const std::string_view old_eoc_id, const std::string_view kind ) const
+{
+    if( kind != "run" && kind != "test" && kind != "schedule" ) {
+        throw std::invalid_argument(
+            "resolve_transition_target kind must be 'run', 'test', or 'schedule'" );
+    }
+    if( old_eoc_id.empty() || !frozen_ ) {
+        return std::nullopt;
+    }
+    const auto alias_it = transition_aliases_.find( std::string( old_eoc_id ) );
+    if( alias_it == transition_aliases_.end() ) {
+        return std::nullopt;
+    }
+
+    const auto &runtimes = detail::active_runtime_values();
+    const ResolvedHook *best_hook = nullptr;
+    std::string best_target_hook_id;
+    std::size_t best_hook_idx = 0;
+
+    for( const HookTransitionAliasSpec &alias : alias_it->second ) {
+        const std::string &target_hook_id =
+            ( kind == "test" && !alias.query_hook_id.empty() ) ?
+            alias.query_hook_id : alias.hook_id;
+        const ResolvedHook *const hook = find_by_id( target_hook_id );
+        if( hook == nullptr ) {
+            continue;
+        }
+        const std::size_t hook_idx =
+            compute_alias_hook_index( alias, *hook, kind, runtimes );
+        if( best_hook == nullptr || hook_idx >= best_hook_idx ) {
+            best_hook = hook;
+            best_target_hook_id = target_hook_id;
+            best_hook_idx = hook_idx;
+        }
+    }
+    if( best_hook == nullptr ) {
+        return std::nullopt;
+    }
+
+    const std::string legacy_handler =
+        ( kind == "test" ? "eoc_test:" : "eoc:" ) + std::string( old_eoc_id );
+    std::optional<std::size_t> best_legacy_idx;
+    std::string best_legacy_mod;
+    for( std::size_t idx = 0; idx < runtimes.size(); ++idx ) {
+        if( runtimes[idx] && runtimes[idx]->handlers.count( legacy_handler ) != 0 ) {
+            best_legacy_idx = idx;
+            best_legacy_mod = runtimes[idx]->mod_id;
+        }
+    }
+
+    if( best_legacy_idx && *best_legacy_idx > best_hook_idx ) {
+        HookTransitionResolution out;
+        out.mode = HookTransitionResolution::Mode::legacy;
+        out.mod_id = std::move( best_legacy_mod );
+        out.handler_id = legacy_handler;
+        out.load_index = *best_legacy_idx;
+        return out;
+    }
+
+    HookTransitionResolution out;
+    out.mode = HookTransitionResolution::Mode::hook;
+    out.hook_id = std::move( best_target_hook_id );
+    out.hook_kind = best_hook->kind;
+    out.mod_id = !best_hook->run_owner_mod_id.empty() ?
+                 best_hook->run_owner_mod_id : best_hook->owner_mod_id;
+    out.load_index = best_hook_idx;
+    return out;
+}
 
 void HookRegistry::freeze( const std::vector<std::shared_ptr<runtime>> &active_runtimes )
 {
@@ -365,12 +524,14 @@ void HookRegistry::freeze( const std::vector<std::shared_ptr<runtime>> &active_r
         return;
     }
     const ModOrderGraph graph = build_mod_order_graph( active_runtimes );
-    for( auto &[old_eoc_id, alias] : transition_aliases_ ) {
+    for( auto &[old_eoc_id, aliases] : transition_aliases_ ) {
         static_cast<void>( old_eoc_id );
-        for( const std::shared_ptr<runtime> &rt : active_runtimes ) {
-            if( rt && rt->mod_id == alias.migrating_mod_id ) {
-                alias.load_index = rt->mod_load_index;
-                break;
+        for( HookTransitionAliasSpec &alias : aliases ) {
+            for( const std::shared_ptr<runtime> &rt : active_runtimes ) {
+                if( rt && rt->mod_id == alias.migrating_mod_id ) {
+                    alias.load_index = rt->mod_load_index;
+                    break;
+                }
             }
         }
     }

@@ -40,29 +40,6 @@ std::string lowercase_ascii( std::string_view input )
     return out;
 }
 
-std::optional<std::size_t> find_runtime_load_index(
-    const std::vector<std::shared_ptr<runtime>> &runtimes,
-    const std::string_view mod_id )
-{
-    if( mod_id.empty() ) {
-        return std::nullopt;
-    }
-    for( std::size_t idx = 0; idx < runtimes.size(); ++idx ) {
-        if( runtimes[idx] && runtimes[idx]->mod_id == mod_id ) {
-            return idx;
-        }
-    }
-    return std::nullopt;
-}
-
-void extend_max_index(
-    std::optional<std::size_t> &best, const std::optional<std::size_t> &candidate )
-{
-    if( candidate && ( !best || *candidate > *best ) ) {
-        best = *candidate;
-    }
-}
-
 } // namespace
 
 std::string HookRegistry::normalize_prefix( std::string_view mod_id )
@@ -298,108 +275,6 @@ const HookTaskMigrationRule *HookRegistry::find_task_migration(
     return nullptr;
 }
 
-void HookRegistry::register_transition_alias(
-    const std::shared_ptr<runtime> &owner, HookTransitionAliasSpec spec )
-{
-    if( frozen_ ) {
-        throw std::runtime_error(
-            "cannot register transition alias '" + spec.old_eoc_id + "' after hooks_frozen" );
-    }
-    if( spec.old_eoc_id.empty() ) {
-        throw std::invalid_argument( "transition alias requires non-empty old_eoc_id" );
-    }
-    if( !is_valid_hook_id( spec.hook_id ) ) {
-        throw std::invalid_argument(
-            "transition alias for '" + spec.old_eoc_id +
-            "' has invalid hook_id '" + spec.hook_id + "'" );
-    }
-    if( !spec.query_hook_id.empty() && !is_valid_hook_id( spec.query_hook_id ) ) {
-        throw std::invalid_argument(
-            "transition alias for '" + spec.old_eoc_id +
-            "' has invalid query_hook_id '" + spec.query_hook_id + "'" );
-    }
-    if( spec.migrating_mod_id.empty() && owner ) {
-        spec.migrating_mod_id = owner->mod_id;
-    }
-    const auto &runtimes = detail::active_runtime_values();
-    if( const auto idx = find_runtime_load_index( runtimes, spec.migrating_mod_id ) ) {
-        spec.load_index = *idx;
-    } else if( owner ) {
-        spec.load_index = owner->mod_load_index;
-    }
-    transition_aliases_.insert_or_assign( spec.old_eoc_id, std::move( spec ) );
-}
-
-std::optional<HookTransitionResolution> HookRegistry::resolve_transition_target(
-    const std::string_view old_eoc_id, const std::string_view kind ) const
-{
-    if( kind != "run" && kind != "test" && kind != "schedule" ) {
-        throw std::invalid_argument(
-            "resolve_transition_target kind must be 'run', 'test', or 'schedule'" );
-    }
-    if( old_eoc_id.empty() || !frozen_ ) {
-        return std::nullopt;
-    }
-    const auto alias_it = transition_aliases_.find( std::string( old_eoc_id ) );
-    if( alias_it == transition_aliases_.end() ) {
-        return std::nullopt;
-    }
-    const HookTransitionAliasSpec &alias = alias_it->second;
-    const std::string &target_hook_id =
-        ( kind == "test" && !alias.query_hook_id.empty() ) ?
-        alias.query_hook_id : alias.hook_id;
-    const ResolvedHook *const hook = find_by_id( target_hook_id );
-    if( hook == nullptr ) {
-        return std::nullopt;
-    }
-
-    const auto &runtimes = detail::active_runtime_values();
-    std::optional<std::size_t> hook_idx;
-    extend_max_index( hook_idx, find_runtime_load_index( runtimes, alias.migrating_mod_id ) );
-    extend_max_index( hook_idx, find_runtime_load_index( runtimes, hook->owner_mod_id ) );
-    if( kind == "test" ) {
-        extend_max_index( hook_idx, find_runtime_load_index( runtimes, hook->when_owner_mod_id ) );
-        if( hook->kind == HookKind::query ) {
-            extend_max_index(
-                hook_idx, find_runtime_load_index( runtimes, hook->run_owner_mod_id ) );
-        }
-    } else {
-        extend_max_index( hook_idx, find_runtime_load_index( runtimes, hook->run_owner_mod_id ) );
-    }
-    if( !hook_idx ) {
-        hook_idx = alias.load_index;
-    }
-
-    const std::string legacy_handler =
-        ( kind == "test" ? "eoc_test:" : "eoc:" ) + std::string( old_eoc_id );
-    std::optional<std::size_t> best_legacy_idx;
-    std::string best_legacy_mod;
-    for( std::size_t idx = 0; idx < runtimes.size(); ++idx ) {
-        if( runtimes[idx] && runtimes[idx]->handlers.count( legacy_handler ) != 0 ) {
-            best_legacy_idx = idx;
-            best_legacy_mod = runtimes[idx]->mod_id;
-        }
-    }
-
-    if( best_legacy_idx && *best_legacy_idx > *hook_idx ) {
-        HookTransitionResolution out;
-        out.mode = HookTransitionResolution::Mode::legacy;
-        out.mod_id = std::move( best_legacy_mod );
-        out.handler_id = legacy_handler;
-        out.load_index = *best_legacy_idx;
-        return out;
-    }
-
-    HookTransitionResolution out;
-    out.mode = HookTransitionResolution::Mode::hook;
-    out.hook_id = target_hook_id;
-    out.hook_kind = hook->kind;
-    out.mod_id = !hook->run_owner_mod_id.empty() ?
-                 hook->run_owner_mod_id : hook->owner_mod_id;
-    out.load_index = *hook_idx;
-    return out;
-}
-
 void HookRegistry::set_entry_depth_sink(
     const std::string &mod_id, sol::protected_function fn )
 {
@@ -443,8 +318,11 @@ void HookRegistry::merge_from( const HookRegistry &other )
     for( const HookTaskMigrationRule &rule : other.task_migrations_ ) {
         register_task_migration( rule );
     }
-    for( const auto &[old_id, alias] : other.transition_aliases_ ) {
-        transition_aliases_.insert_or_assign( old_id, alias );
+    for( const auto &[old_id, aliases] : other.transition_aliases_ ) {
+        static_cast<void>( old_id );
+        for( const HookTransitionAliasSpec &alias : aliases ) {
+            add_transition_alias( alias );
+        }
     }
     for( const auto &[mod_id, sink] : other.entry_depth_sinks_ ) {
         entry_depth_sinks_[mod_id] = sink;

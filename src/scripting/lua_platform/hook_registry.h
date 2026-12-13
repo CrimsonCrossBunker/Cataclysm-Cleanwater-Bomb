@@ -252,6 +252,7 @@ class HookRegistry
                 bool active_ = false;
         };
 
+        void add_transition_alias( HookTransitionAliasSpec spec );
         const ResolvedHook &require_resolved_slot( std::size_t slot_id ) const;
         std::vector<HookValue> invoke_chain(
             const ResolvedHook &hook, std::size_t frame_index, std::uint64_t frame_id,
@@ -280,7 +281,7 @@ class HookRegistry
         std::vector<HookOnSpec> listeners_;
         std::vector<HookTaskMigrationRule> task_migrations_;
         // TODO(L2-6): delete once all mods migrate off legacy EOC bridges.
-        std::map<std::string, HookTransitionAliasSpec> transition_aliases_;
+        std::map<std::string, std::vector<HookTransitionAliasSpec>> transition_aliases_;
 
         std::map<std::string, sol::protected_function> entry_depth_sinks_;
         std::map<std::string, std::vector<EntrySinkFrame>> entry_sink_frames_;
