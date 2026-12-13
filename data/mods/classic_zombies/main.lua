@@ -75,5 +75,6 @@ require("species")
 require("recipe_groups")
 
 require("monster_adjustments")
-require("eoc_items")
-require("eoc_monsters")
+require("logic.items")
+require("logic.monsters")
+require("migrations.task_handlers")
