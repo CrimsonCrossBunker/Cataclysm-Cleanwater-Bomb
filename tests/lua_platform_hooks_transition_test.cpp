@@ -345,4 +345,229 @@ TEST_CASE( "lua_platform_hooks_cross_state_transition_bridge_load_order_preceden
     }
 }
 
+namespace
+{
+
+platform::mod_source write_temp_mod(
+    const platform_lua_test_directory &dir,
+    const std::string &mod_id,
+    const std::string &main_lua )
+{
+    dir.write( std::filesystem::u8path( "mod.lua" ),
+               "local ccb = require(\"ccb\")\nreturn ccb.ModDefinition {\n"
+               "    id = '" + mod_id + "', name = '" + mod_id + "', version = '0.1.0',\n"
+               "    dependencies = {},\n}\n" );
+    dir.write( std::filesystem::u8path( "main.lua" ), main_lua );
+    return platform::mod_source {
+        mod_id,
+        dir.root,
+        dir.root / "main.lua",
+        platform::mod_source_type::mod
+    };
+}
+
+} // namespace
+
+TEST_CASE( "lua_platform_hooks_multi_provider_transition_aliases_resolve_active_world",
+           "[lua][platform][hooks][transition]" )
+{
+    hook_trans_session session( "trans_multi" );
+    const platform_lua_test_directory prov_a_dir;
+    const platform_lua_test_directory prov_b_dir;
+    const platform_lua_test_directory caller_dir;
+    const platform_lua_test_directory legacy_dir;
+
+    const platform::mod_source prov_a = write_temp_mod( prov_a_dir, "prov_a", R"lua(
+        local ccb = require("ccb")
+        local hooks = require("ccb_hooks")
+        hooks.define {
+            id = "prov_a:shared.act",
+            kind = "action",
+            params = { amount = "number?" },
+            run = function(p)
+                ccb.state.world.set("hit_a", (ccb.state.world.get("hit_a") or 0) + (tonumber(p.amount) or 1))
+                return true
+            end,
+        }
+    )lua" );
+    const platform::mod_source prov_b = write_temp_mod( prov_b_dir, "prov_b", R"lua(
+        local ccb = require("ccb")
+        local hooks = require("ccb_hooks")
+        hooks.define {
+            id = "prov_b:shared.act",
+            kind = "action",
+            params = { amount = "number?" },
+            run = function(p)
+                ccb.state.world.set("hit_b", (ccb.state.world.get("hit_b") or 0) + (tonumber(p.amount) or 1))
+                return true
+            end,
+        }
+    )lua" );
+    const platform::mod_source caller_m = write_temp_mod( caller_dir, "caller_m", R"lua(
+        local transition = require("ccb_hooks_transition")
+        transition.register_alias("EOC_SHARED_MULTI", {
+            hook_id = "prov_a:shared.act",
+            migrating_mod_id = "prov_a",
+        })
+        transition.register_alias("EOC_SHARED_MULTI", {
+            hook_id = "prov_b:shared.act",
+            migrating_mod_id = "prov_b",
+        })
+        -- Duplicate registration for same provider must remain idempotent.
+        transition.register_alias("EOC_SHARED_MULTI", {
+            hook_id = "prov_b:shared.act",
+            migrating_mod_id = "prov_b",
+        })
+        package.loaded["multi_api"] = {
+            call_shared = function(amt)
+                return transition.call_eoc("EOC_SHARED_MULTI", { amount = amt })
+            end,
+            test_missing_cond = function()
+                return transition.test_eoc("EOC_NO_SUCH_COND_IN_WORLD", {})
+            end,
+        }
+    )lua" );
+    const platform::mod_source legacy_m = write_temp_mod( legacy_dir, "legacy_m", R"lua(
+        local ccb = require("ccb")
+        ccb.runtime.handler("eoc:EOC_SHARED_MULTI", function(payload)
+            local vars = (type(payload) == "table" and type(payload.vars) == "table") and payload.vars or {}
+            ccb.state.world.set("hit_legacy", (ccb.state.world.get("hit_legacy") or 0) + (tonumber(vars.amount) or 1))
+            return true
+        end)
+    )lua" );
+
+    SECTION( "both providers loaded picks highest load_index provider" ) {
+        session.load_world( { prov_a, prov_b, caller_m } );
+        const std::shared_ptr<platform::runtime> a_rt = platform::detail::find_active_runtime( "prov_a" );
+        const std::shared_ptr<platform::runtime> b_rt = platform::detail::find_active_runtime( "prov_b" );
+        const std::shared_ptr<platform::runtime> c_rt = platform::detail::find_active_runtime( "caller_m" );
+        REQUIRE( a_rt );
+        REQUIRE( b_rt );
+        REQUIRE( c_rt );
+        CHECK( eval_lua_one<bool>( *c_rt, R"lua(return require("multi_api").call_shared(5) == true)lua" ) );
+        CHECK( eval_lua_one<int>( *a_rt,
+                                  R"lua(return require("ccb").state.world.get("hit_a") or 0)lua" ) == 0 );
+        CHECK( eval_lua_one<int>( *b_rt,
+                                  R"lua(return require("ccb").state.world.get("hit_b") or 0)lua" ) == 5 );
+        CHECK_FALSE( eval_lua_one<bool>( *c_rt,
+                                         R"lua(return require("multi_api").test_missing_cond())lua" ) );
+    }
+
+    SECTION( "reversed order picks prov_a when prov_a is loaded after prov_b" ) {
+        session.load_world( { prov_b, prov_a, caller_m } );
+        const std::shared_ptr<platform::runtime> a_rt = platform::detail::find_active_runtime( "prov_a" );
+        const std::shared_ptr<platform::runtime> b_rt = platform::detail::find_active_runtime( "prov_b" );
+        const std::shared_ptr<platform::runtime> c_rt = platform::detail::find_active_runtime( "caller_m" );
+        REQUIRE( a_rt );
+        REQUIRE( b_rt );
+        REQUIRE( c_rt );
+        CHECK( eval_lua_one<bool>( *c_rt, R"lua(return require("multi_api").call_shared(7) == true)lua" ) );
+        CHECK( eval_lua_one<int>( *a_rt,
+                                  R"lua(return require("ccb").state.world.get("hit_a") or 0)lua" ) == 7 );
+        CHECK( eval_lua_one<int>( *b_rt,
+                                  R"lua(return require("ccb").state.world.get("hit_b") or 0)lua" ) == 0 );
+    }
+
+    SECTION( "single active provider ignores unloaded registered aliases" ) {
+        session.load_world( { prov_a, caller_m } );
+        const std::shared_ptr<platform::runtime> a_rt = platform::detail::find_active_runtime( "prov_a" );
+        const std::shared_ptr<platform::runtime> c_rt = platform::detail::find_active_runtime( "caller_m" );
+        REQUIRE( a_rt );
+        REQUIRE( c_rt );
+        CHECK( eval_lua_one<bool>( *c_rt, R"lua(return require("multi_api").call_shared(9) == true)lua" ) );
+        CHECK( eval_lua_one<int>( *a_rt,
+                                  R"lua(return require("ccb").state.world.get("hit_a") or 0)lua" ) == 9 );
+    }
+
+    SECTION( "later legacy mod still overrides earlier hook provider" ) {
+        session.load_world( { prov_a, caller_m, legacy_m } );
+        const std::shared_ptr<platform::runtime> a_rt = platform::detail::find_active_runtime( "prov_a" );
+        const std::shared_ptr<platform::runtime> c_rt = platform::detail::find_active_runtime( "caller_m" );
+        const std::shared_ptr<platform::runtime> l_rt = platform::detail::find_active_runtime( "legacy_m" );
+        REQUIRE( a_rt );
+        REQUIRE( c_rt );
+        REQUIRE( l_rt );
+        CHECK( eval_lua_one<bool>( *c_rt,
+                                   R"lua(return require("multi_api").call_shared(11) == true)lua" ) );
+        CHECK( eval_lua_one<int>( *a_rt,
+                                  R"lua(return require("ccb").state.world.get("hit_a") or 0)lua" ) == 0 );
+        CHECK( eval_lua_one<int>( *l_rt,
+                                  R"lua(return require("ccb").state.world.get("hit_legacy") or 0)lua" ) == 11 );
+    }
+}
+
+TEST_CASE( "lua_platform_hooks_stage2_default_aliases_and_optional_call_eoc",
+           "[lua][platform][hooks][transition]" )
+{
+    hook_trans_session session( "trans_stage2" );
+    const platform_lua_test_directory dda_dir;
+    const platform_lua_test_directory backrooms_dir;
+    const platform_lua_test_directory iso_dir;
+    const platform_lua_test_directory def_dir;
+    const platform_lua_test_directory mom_dir;
+    auto make_hook_mod = [&]( const platform_lua_test_directory & dir, const std::string & mod_id,
+                              const std::string & hook_id, const std::string & key ) {
+        return write_temp_mod( dir, mod_id,
+                               "local ccb = require(\"ccb\")\n"
+                               "require(\"ccb_hooks\").define { id = \"" + hook_id + "\", kind = \"action\", params = {},\n"
+                               "  run = function() ccb.state.world.set(\"" + key + "\", true) return true end }\n" );
+    };
+
+    const platform::mod_source dda_m = write_temp_mod( dda_dir, "dda", R"lua(
+        local ccb = require("ccb")
+        local tr = require("ccb_hooks_transition")
+        ccb.runtime.handler("eoc:EOC_BALTHAZAR_CHECK_PROGRESS", function()
+            ccb.state.world.set("hit_dda", true)
+            return true
+        end)
+        package.loaded["dda_stage2_probe"] = {
+            call_balthazar = function() return tr.call_eoc("EOC_BALTHAZAR_CHECK_PROGRESS", {}) end,
+            call_opt = function() return tr.call_eoc("EOC_MOM_NO_EFFECT", {}, { optional = true }) end,
+            call_req = function() return pcall(function() return tr.call_eoc("EOC_MOM_NO_EFFECT", {}) end) end,
+        }
+    )lua" );
+    const platform::mod_source backrooms_m = make_hook_mod(
+            backrooms_dir, "backrooms", "backrooms:exodii_robofac.balthazar_check_progress", "hit_br" );
+    const platform::mod_source iso_m = make_hook_mod(
+                                           iso_dir, "Isolation_Protocol", "isolation_protocol:exodii_robofac.balthazar_check_progress",
+                                           "hit_iso" );
+    const platform::mod_source def_m = make_hook_mod(
+                                           def_dir, "defense_mode", "defense_mode:defense_waves.wave_special_decider", "hit_decider" );
+    const platform::mod_source mom_m = write_temp_mod( mom_dir, "mindovermatter", R"lua(
+        local tr = require("ccb_hooks_transition")
+        package.loaded["mom_stage2_probe"] = {
+            call_decider = function() return tr.call_eoc("DEFENSE_MODE_WAVE_SPECIAL_DECIDER", {}) end,
+        }
+    )lua" );
+
+    session.load_world( { dda_m, backrooms_m, iso_m, def_m, mom_m } );
+    auto rt = []( const char *id ) {
+        const std::shared_ptr<platform::runtime> p = platform::detail::find_active_runtime( id );
+        REQUIRE( p );
+        return p;
+    };
+    const auto dda_rt = rt( "dda" );
+    const auto br_rt = rt( "backrooms" );
+    const auto iso_rt = rt( "Isolation_Protocol" );
+    const auto def_rt = rt( "defense_mode" );
+    const auto mom_rt = rt( "mindovermatter" );
+
+    CHECK( eval_lua_one<bool>( *dda_rt,
+                               R"lua(return require("dda_stage2_probe").call_balthazar() == true)lua" ) );
+    CHECK_FALSE( eval_lua_one<bool>( *dda_rt,
+                                     R"lua(return require("ccb").state.world.get("hit_dda") == true)lua" ) );
+    CHECK_FALSE( eval_lua_one<bool>( *br_rt,
+                                     R"lua(return require("ccb").state.world.get("hit_br") == true)lua" ) );
+    CHECK( eval_lua_one<bool>( *iso_rt,
+                               R"lua(return require("ccb").state.world.get("hit_iso") == true)lua" ) );
+    CHECK( eval_lua_one<bool>( *mom_rt,
+                               R"lua(return require("mom_stage2_probe").call_decider() == true)lua" ) );
+    CHECK( eval_lua_one<bool>( *def_rt,
+                               R"lua(return require("ccb").state.world.get("hit_decider") == true)lua" ) );
+    CHECK_FALSE( eval_lua_one<bool>( *dda_rt,
+                                     R"lua(return require("dda_stage2_probe").call_opt())lua" ) );
+    CHECK_FALSE( eval_lua_one<bool>( *dda_rt,
+                                     R"lua(return require("dda_stage2_probe").call_req())lua" ) );
+}
+
 #endif // CATA_ENABLE_LUA_PLATFORM
