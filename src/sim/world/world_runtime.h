@@ -52,6 +52,7 @@ enum class WorldDomainSlot : std::size_t {
     map_null_computer,
     lua_handle_identity,
     lua_event_bridge,
+    lua_hook_registry,
     safemode,
     count
 };

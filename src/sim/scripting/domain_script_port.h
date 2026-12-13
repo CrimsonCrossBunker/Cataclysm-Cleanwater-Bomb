@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <iosfwd>
 #include <limits>
 #include <map>
 #include <optional>
@@ -240,15 +241,20 @@ class NullDomainScriptPort final : public IDomainScriptPort
         void apply_lua_dialogue_speaker_effects( ::dialogue &d, const talk_topic &topic ) override;
         bool gen_lua_dialogue_responses( ::dialogue &d, const talk_topic &topic ) override;
         void extend_lua_dialogue_responses( ::dialogue &d, const talk_topic &topic ) override;
-        void apply_lua_dialogue_response( ::dialogue &d, std::uint64_t response_id, const talk_topic &fallback,
+        void apply_lua_dialogue_response( ::dialogue &d, std::uint64_t response_id,
+                                          const talk_topic &fallback,
                                           bool trial_success, talk_topic &out_topic ) override;
-        bool begin_native_npc_interaction( const Character &avatar_actor, const Character &npc_actor ) override;
-        bool allow_native_monster_interaction( const Character &avatar_actor, const Creature &monster ) override;
+        bool begin_native_npc_interaction( const Character &avatar_actor,
+                                           const Character &npc_actor ) override;
+        bool allow_native_monster_interaction( const Character &avatar_actor,
+                                               const Creature &monster ) override;
         bool allow_native_elevator_use( const Character &character, const DomainCallbackPoint &position,
                                         const DomainCallbackPoint &destination ) override;
-        std::optional<bool> invoke_computer_access_handler( computer &terminal, Character &character ) override;
+        std::optional<bool> invoke_computer_access_handler( computer &terminal,
+                Character &character ) override;
         bool has_platform_item_use_handler( std::string_view item_id ) const override;
-        std::optional<int> invoke_platform_item_use_handler( Character *character, item &used_item, map *here,
+        std::optional<int> invoke_platform_item_use_handler( Character *character, item &used_item,
+                map *here,
                 DomainPoint3 bub_ms ) override;
         void invoke_item_consumption_handler( std::string_view item_id, std::string_view mod_id,
                                               std::string_view handler_id, Character &character, item &consumed_item ) override;
@@ -259,10 +265,13 @@ class NullDomainScriptPort final : public IDomainScriptPort
                                               std::string_view new_stage, int effective_growth_turns, int water,
                                               const std::map<std::string, std::string> &string_context,
                                               const std::map<std::string, double> &number_context ) override;
-        std::vector<std::string> collect_native_mapgen_factory_usages( const std::vector<std::string> &candidates ) override;
-        void invoke_overmap_terrain_handler( const oter_t &terrain, std::string_view phase, DomainPoint3 old_abs_omt,
+        std::vector<std::string> collect_native_mapgen_factory_usages( const std::vector<std::string>
+                &candidates ) override;
+        void invoke_overmap_terrain_handler( const oter_t &terrain, std::string_view phase,
+                                             DomainPoint3 old_abs_omt,
                                              DomainPoint3 new_abs_omt, const Character &character ) override;
-        std::optional<bool> invoke_overmap_special_condition_handler( std::string_view special_id, DomainPoint3 abs_omt,
+        std::optional<bool> invoke_overmap_special_condition_handler( std::string_view special_id,
+                DomainPoint3 abs_omt,
                 int rotation, std::string_view city_name, int city_size, int city_population ) override;
         void invoke_technique_application_handler( std::string_view technique_id, std::string_view mod_id,
                 std::string_view handler_id, Character &attacker, Creature &target, int repeat_index,
@@ -270,20 +279,24 @@ class NullDomainScriptPort final : public IDomainScriptPort
         std::optional<GrapplePlan> invoke_technique_grapple_handler( std::string_view technique_id,
                 std::string_view mod_id, std::string_view handler_id, const Character &attacker,
                 const Creature &target, int power, int base_stamina ) override;
-        std::optional<TechniquePositionPlan> invoke_technique_position_handler( std::string_view technique_id,
-                std::string_view mod_id, std::string_view handler_id, const Character &attacker,
-                DomainPoint3 bub_ms, std::string_view phase ) override;
+        std::optional<TechniquePositionPlan> invoke_technique_position_handler(
+            std::string_view technique_id,
+            std::string_view mod_id, std::string_view handler_id, const Character &attacker,
+            DomainPoint3 bub_ms, std::string_view phase ) override;
         std::optional<double> invoke_magic_type_number_handler( std::string_view magic_type_id,
                 std::string_view phase, std::string_view spell_id, const Creature *caster, double input ) override;
         void invoke_magic_type_failure_handler( std::string_view magic_type_id, std::string_view spell_id,
                                                 Character &caster ) override;
         void invoke_spell_impact_handler( std::string_view mod_id, std::string_view handler_id,
                                           const spell &cast_spell, Creature &caster, DomainPoint3 bub_ms ) override;
-        std::optional<bool> invoke_spell_condition_handler( std::string_view mod_id, std::string_view spell_id_value,
+        std::optional<bool> invoke_spell_condition_handler( std::string_view mod_id,
+                std::string_view spell_id_value,
                 std::string_view phase, std::string_view handler_id, const const_dialogue &dlg ) override;
-        std::optional<double> invoke_spell_stat_handler( std::string_view mod_id, std::string_view spell_id_value,
+        std::optional<double> invoke_spell_stat_handler( std::string_view mod_id,
+                std::string_view spell_id_value,
                 std::string_view stat, std::string_view handler_id, const const_dialogue &dlg ) override;
-        std::optional<bool> invoke_widget_condition_handler( std::string_view mod_id, std::string_view widget_id_value,
+        std::optional<bool> invoke_widget_condition_handler( std::string_view mod_id,
+                std::string_view widget_id_value,
                 std::string_view clause_id, std::string_view handler_id, std::string_view bodypart ) override;
         std::optional<WidgetCustomHandlerResult> invoke_widget_custom_handler( std::string_view mod_id,
                 std::string_view widget_id_value, std::string_view handler_id, const Character &subject ) override;
@@ -291,7 +304,7 @@ class NullDomainScriptPort final : public IDomainScriptPort
         int platform_version() const noexcept override;
         void load_core_content( const std::filesystem::path &root ) override;
         void load_mod_content_with_data( const ModSource &source,
-                const std::set<std::string> &selected_mod_ids ) override;
+                                         const std::set<std::string> &selected_mod_ids ) override;
         void flush_bytecode_cache() override;
         void flush_static_fb_cache() override;
         std::unique_ptr<IOrderedDataSession> create_ordered_data_session(
@@ -311,6 +324,9 @@ class NullDomainScriptPort final : public IDomainScriptPort
         void commit_prepared_mods( ccb::sim::WorldRuntime *world ) override;
         void discard_prepared_mods() override;
         bool validate_mods( const std::vector<ModSource> &sources, std::string &error ) override;
+        bool list_registered_hooks(
+            const std::vector<std::string> &filter_mods,
+            bool json_output, std::ostream &out, std::string &error ) override;
         std::vector<std::string> loaded_mod_ids() const override;
         bool has_primary_mapgen_for( std::string_view terrain_id ) const override;
         bool reload_active_mods( std::string &error ) override;

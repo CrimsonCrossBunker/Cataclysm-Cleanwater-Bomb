@@ -1,36 +1,44 @@
 #include "sim/world/headless_verify_ops.h"
 #include "sim/world/world_sim_ops.h"
 
+#include <algorithm>
 #include <exception>
 #include <filesystem>
+#include <iostream>
 #include <system_error>
 
 #include "domains/systems/cached_options.h"
 
 #include "domains/systems/calendar.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/character/character.h"
 #include "domains/character/character_martial_arts.h"
 #include "domains/systems/coordinates.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/character/character_components.h"
+#include "domains/systems/dependency_tree.h"
 #include "domains/game/game_internal.h"
 #include "domains/game/sim_world.h"
 #include "domains/game/sim_world_bootstrap.h"
 #include "domains/game/world_ops.h"
 #include "domains/systems/filesystem.h"
+#include "domains/systems/global_vars.h"
 #include "domains/game/init.h"
 #include "item.h"
 #include "domains/map/map.h"
+#include "domains/map/mapbuffer.h"
 #include "domains/character/martialarts.h"
 #include "domains/systems/mod_manager.h"
 #include "domains/systems/options.h"
+#include "domains/systems/overmapbuffer.h"
 #include "domains/systems/path_info.h"
 #include "domains/systems/profession.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/scenario.h"
 #include "domains/systems/color.h"
 #include "domains/systems/debug.h"
+#include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/worldfactory.h"
 
@@ -149,6 +157,75 @@ bool prepare_headless_world( WorldRuntime &rt, const HeadlessRunOptions &opts,
     return true;
 }
 
+std::vector<mod_id> resolve_list_hooks_mod_order(
+    const mod_manager &mman, const std::vector<std::string> &mods )
+{
+    if( mods.empty() ) {
+        return mman.get_default_mods();
+    }
+    dependency_tree &tree = const_cast<mod_manager &>( mman ).get_tree();
+    std::vector<mod_id> order;
+    auto append_unique = [&order]( const mod_id & id ) {
+        if( std::find( order.begin(), order.end(), id ) == order.end() ) {
+            order.push_back( id );
+        }
+    };
+    for( const std::string &mod_name : mods ) {
+        const mod_id requested( mod_name );
+        if( mman.find_mod( requested ) == nullptr ) {
+            throw std::runtime_error( "unknown mod '" + mod_name + "'" );
+        }
+        for( const mod_id &dep : tree.get_dependencies_of_X_as_strings( requested ) ) {
+            append_unique( dep );
+        }
+        append_unique( requested );
+    }
+    return order;
+}
+
+int run_list_hooks_cli(
+    ccb::sim::WorldRuntime &rt, worldfactory &wf,
+    const HeadlessCliVerifyOptions &opts )
+{
+    try {
+        const std::vector<mod_id> requested_order =
+            resolve_list_hooks_mod_order( wf.get_mod_manager(), opts.mods );
+        wf.set_active_world( nullptr );
+        wf.init();
+        WORLD *const world = wf.make_new_world( requested_order );
+        if( world == nullptr ) {
+            std::cerr << "ccb_headless --list-hooks error: Failed to create world\n";
+            return 1;
+        }
+        wf.set_active_world( world );
+        const std::string world_name = world->world_name;
+        auto &script_port = ccb::sim::scripting::domain_script_port( &rt );
+        on_out_of_scope cleanup( [&]() {
+            script_port.shutdown();
+            DynamicDataLoader::get_instance().unload_data();
+            if( global_variables *const gvars = rt.global_vars() ) {
+                gvars->migrations.clear();
+            }
+            wf.set_active_world( nullptr );
+            wf.delete_world( world_name, true );
+            rt.submaps()->clear();
+            rt.overmaps()->clear();
+        } );
+        domains::game::load_core_data( rt );
+        domains::game::load_world_modfiles( rt );
+        std::string list_error;
+        if( !script_port.list_registered_hooks(
+                opts.mods, opts.list_hooks_json, std::cout, list_error ) ) {
+            std::cerr << "ccb_headless --list-hooks error: " << list_error << '\n';
+            return 1;
+        }
+        return 0;
+    } catch( const std::exception &err ) {
+        std::cerr << "ccb_headless --list-hooks error: " << err.what() << '\n';
+        return 1;
+    }
+}
+
 } // namespace
 
 HeadlessRunResult execute_headless_simulation(
@@ -229,7 +306,7 @@ int execute_headless_cli_verify(
     const std::function<void( WorldRuntime & )> &on_runtime_ready,
     const std::function<void( WorldRuntime & )> &on_runtime_shutdown )
 {
-    if( opts.json_verify && !opts.check_mods ) {
+    if( opts.json_verify && !opts.check_mods && !opts.list_hooks ) {
         HeadlessRunOptions run_opts;
         run_opts.seed = opts.seed;
         run_opts.datadir = opts.datadir;
@@ -242,7 +319,7 @@ int execute_headless_cli_verify(
             test_mode = prev_test_mode;
         } );
         const HeadlessRunResult res = execute_headless_simulation(
-            run_opts, on_runtime_ready, on_runtime_shutdown );
+                                          run_opts, on_runtime_ready, on_runtime_shutdown );
         if( res.exit_code != 0 ) {
             std::cerr << "ccb_headless error: " << res.error << '\n';
         }
@@ -251,8 +328,8 @@ int execute_headless_cli_verify(
 
     ScopedTempUserDir temp_dir_guard;
     const std::string user_dir = resolve_user_dir(
-        HeadlessRunOptions{ opts.seed, 0, opts.datadir, opts.user_dir, true, nullptr },
-        temp_dir_guard );
+                                     HeadlessRunOptions{ opts.seed, 0, opts.datadir, opts.user_dir, true, nullptr },
+                                     temp_dir_guard );
     std::string init_error;
     if( !init_headless_paths(
             HeadlessRunOptions{ opts.seed, 0, opts.datadir, opts.user_dir, true, nullptr },
@@ -300,6 +377,9 @@ int execute_headless_cli_verify(
     DynamicDataLoader::get_instance().bind_options( opt_mgr );
     domains::game::load_static_data( *rt );
 
+    if( opts.list_hooks ) {
+        return run_list_hooks_cli( *rt, *wf, opts );
+    }
     std::vector<mod_id> mod_ids;
     mod_ids.reserve( opts.mods.size() );
     for( const std::string &mod : opts.mods ) {
