@@ -1,43 +1,53 @@
+--- Cybernetics definitions and bionic lifecycle hooks for Aftershock: Exoplanet.
 local ccb = require("ccb")
-local services = ccb.services
-local E = require("eoc_runtime")
-local H = E.H
+local hooks = require("ccb_hooks")
 
-local EOC = E.run
-local COND = E.cond
-EOC["bio_shield_weak_activate"] = function(ctx)
-    H.run_eoc("EOC_bio_start_shield", ctx, { ["shield_max_hp"] = 120, ["shield_regen"] = 1, ["shield_regen_rate"] = 2, ["success_message"] = "The shield activates.", ["failure_message"] = "Your implant vibrates uncomfortably as the shield fails to activate." }, nil, nil)
-    return true
+local SHIELD_PROFILES = {
+    bio_shield_weak = {
+        hook_id = "aftershock_exoplanet:cybernetics.bio_shield_weak_activate",
+        shield_max_hp = 120,
+        shield_regen = 1,
+        shield_regen_rate = 2,
+        success_message = "The shield activates.",
+        failure_message = "Your implant vibrates uncomfortably as the shield fails to activate.",
+    },
+    bio_shield_medium = {
+        hook_id = "aftershock_exoplanet:cybernetics.bio_shield_medium_activate",
+        shield_max_hp = 550,
+        shield_regen = 2,
+        shield_regen_rate = 1,
+        success_message = "The shield activates.",
+        failure_message = "Your implant vibrates uncomfortably as the shield fails to activate.",
+    },
+    bio_shield_heavy = {
+        hook_id = "aftershock_exoplanet:cybernetics.bio_shield_heavy_activate",
+        shield_max_hp = 10000,
+        shield_regen = 20,
+        shield_regen_rate = 1,
+        success_message = "All surrounding noise is muted as the barrier coalesces.",
+        failure_message = "Your implant vibrates uncomfortably as the shield fails to activate.",
+    },
+}
+
+for _, spec in pairs(SHIELD_PROFILES) do
+    hooks.define {
+        id = spec.hook_id,
+        kind = "action",
+        params = {
+            actor = "creature?",
+        },
+        run = function(p)
+            return hooks.call("aftershock_exoplanet:cybernetics_hacking.bio_start_shield", {
+                actor = p.actor,
+                shield_max_hp = spec.shield_max_hp,
+                shield_regen = spec.shield_regen,
+                shield_regen_rate = spec.shield_regen_rate,
+                success_message = spec.success_message,
+                failure_message = spec.failure_message,
+            })
+        end,
+    }
 end
-ccb.runtime.handler("eoc:bio_shield_weak_activate", function(payload)
-    local p = type(payload) == "table" and payload or nil
-    local u = p and (p.u or p.creature or p.character or p.avatar_id) or (not p and payload) or services.characters.avatar()
-    local npc = p and p.npc or nil
-    local vars = (p and p.vars) or {}
-    EOC["bio_shield_weak_activate"](H.ctx_new(u, npc, vars))
-end)
-EOC["bio_shield_medium_activate"] = function(ctx)
-    H.run_eoc("EOC_bio_start_shield", ctx, { ["shield_max_hp"] = 550, ["shield_regen"] = 2, ["shield_regen_rate"] = 1, ["success_message"] = "The shield activates.", ["failure_message"] = "Your implant vibrates uncomfortably as the shield fails to activate." }, nil, nil)
-    return true
-end
-ccb.runtime.handler("eoc:bio_shield_medium_activate", function(payload)
-    local p = type(payload) == "table" and payload or nil
-    local u = p and (p.u or p.creature or p.character or p.avatar_id) or (not p and payload) or services.characters.avatar()
-    local npc = p and p.npc or nil
-    local vars = (p and p.vars) or {}
-    EOC["bio_shield_medium_activate"](H.ctx_new(u, npc, vars))
-end)
-EOC["bio_shield_heavy_activate"] = function(ctx)
-    H.run_eoc("EOC_bio_start_shield", ctx, { ["shield_max_hp"] = 10000, ["shield_regen"] = 20, ["shield_regen_rate"] = 1, ["success_message"] = "All surrounding noise is muted as the barrier coalesces.", ["failure_message"] = "Your implant vibrates uncomfortably as the shield fails to activate." }, nil, nil)
-    return true
-end
-ccb.runtime.handler("eoc:bio_shield_heavy_activate", function(payload)
-    local p = type(payload) == "table" and payload or nil
-    local u = p and (p.u or p.creature or p.character or p.avatar_id) or (not p and payload) or services.characters.avatar()
-    local npc = p and p.npc or nil
-    local vars = (p and p.vars) or {}
-    EOC["bio_shield_heavy_activate"](H.ctx_new(u, npc, vars))
-end)
 
 ccb.content.add(ccb.content.Bionic {
     id = "afs_bio_chemical_enhancement_rig",
@@ -163,90 +173,60 @@ ccb.content.add(ccb.content.Bionic {
     flags = { "BIONIC_TOGGLED", "BIONIC_NPC_USABLE" },
     enchantments = { "BIONIC_ENCH_afs_bio_blade_electric_0" },
 })
-ccb.runtime.handler("w16b_aftershock_exoplanet_on_bionic_activated", function(payload)
+
+local BIONIC_ACTIVATE_HOOKS = {
+    afs_bio_chemical_enhancement_rig = "aftershock_exoplanet:exoplanet_environment.afs_eoc_chembaseline",
+    afs_speed_injection = "aftershock_exoplanet:exoplanet_environment.afs_eoc_chemspeed",
+    afs_healing_injection = "aftershock_exoplanet:exoplanet_environment.afs_eoc_chemhealing",
+    afs_strength_injection = "aftershock_exoplanet:exoplanet_environment.afs_eoc_chemstrength",
+    bio_shield_weak = "aftershock_exoplanet:cybernetics.bio_shield_weak_activate",
+    bio_shield_medium = "aftershock_exoplanet:cybernetics.bio_shield_medium_activate",
+    bio_shield_heavy = "aftershock_exoplanet:cybernetics.bio_shield_heavy_activate",
+    afs_bio_blade_fire = "aftershock_exoplanet:cybernetics_hacking.bio_superheater_on",
+    afs_bio_blade_electric = "aftershock_exoplanet:cybernetics_hacking.bio_blade_electric_on",
+}
+
+local BIONIC_DEACTIVATE_HOOKS = {
+    afs_bio_chemical_enhancement_rig = "aftershock_exoplanet:exoplanet_environment.afs_eoc_hangover_baseline",
+    afs_speed_injection = "aftershock_exoplanet:exoplanet_environment.afs_eoc_hangover_speed",
+    afs_healing_injection = "aftershock_exoplanet:exoplanet_environment.afs_eoc_hangover_healing",
+    afs_strength_injection = "aftershock_exoplanet:exoplanet_environment.afs_eoc_hangover_strength",
+    bio_shield_weak = "aftershock_exoplanet:cybernetics_hacking.bio_stop_shield",
+    bio_shield_medium = "aftershock_exoplanet:cybernetics_hacking.bio_stop_shield",
+    bio_shield_heavy = "aftershock_exoplanet:cybernetics_hacking.bio_stop_shield",
+    afs_bio_blade_fire = "aftershock_exoplanet:cybernetics_hacking.bio_superheater_off",
+    afs_bio_blade_electric = "aftershock_exoplanet:cybernetics_hacking.bio_blade_electric_off",
+}
+
+local BIONIC_PROCESS_HOOKS = {
+    afs_healing_injection = "aftershock_exoplanet:exoplanet_environment.afs_eoc_chemhealing_pkill",
+    bio_shield_weak = "aftershock_exoplanet:cybernetics_hacking.bio_update_ui",
+    bio_shield_medium = "aftershock_exoplanet:cybernetics_hacking.bio_update_ui",
+    bio_shield_heavy = "aftershock_exoplanet:cybernetics_hacking.bio_update_ui",
+}
+
+local function dispatch_bionic_hook(table_map, payload)
     local bid = payload and payload.bionic and payload.bionic.value
-    if not bid then return end
-    local ch = payload.character
-    if bid == "afs_bio_chemical_enhancement_rig" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("afs_eoc_chembaseline", ctx)
-    elseif bid == "afs_speed_injection" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("afs_eoc_chemspeed", ctx)
-    elseif bid == "afs_healing_injection" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("afs_eoc_chemhealing", ctx)
-    elseif bid == "afs_strength_injection" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("afs_eoc_chemstrength", ctx)
-    elseif bid == "bio_shield_weak" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("bio_shield_weak_activate", ctx)
-    elseif bid == "bio_shield_medium" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("bio_shield_medium_activate", ctx)
-    elseif bid == "bio_shield_heavy" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("bio_shield_heavy_activate", ctx)
-    elseif bid == "afs_bio_blade_fire" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("eoc_bio_superheater_on", ctx)
-    elseif bid == "afs_bio_blade_electric" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("eoc_bio_blade_electric_on", ctx)
+    if not bid then
+        return
     end
+    local hook_id = table_map[bid]
+    if hook_id then
+        hooks.call(hook_id, { actor = payload.character })
+    end
+end
+
+ccb.runtime.handler("w16b_aftershock_exoplanet_on_bionic_activated", function(payload)
+    dispatch_bionic_hook(BIONIC_ACTIVATE_HOOKS, payload)
 end)
 ccb.runtime.hook("on_bionic_activated", "w16b_aftershock_exoplanet_on_bionic_activated")
+
 ccb.runtime.handler("w16b_aftershock_exoplanet_on_bionic_deactivated", function(payload)
-    local bid = payload and payload.bionic and payload.bionic.value
-    if not bid then return end
-    local ch = payload.character
-    if bid == "afs_bio_chemical_enhancement_rig" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("afs_eoc_hangover_baseline", ctx)
-    elseif bid == "afs_speed_injection" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("afs_eoc_hangover_speed", ctx)
-    elseif bid == "afs_healing_injection" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("afs_eoc_hangover_healing", ctx)
-    elseif bid == "afs_strength_injection" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("afs_eoc_hangover_strength", ctx)
-    elseif bid == "bio_shield_weak" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("EOC_bio_stop_shield", ctx)
-    elseif bid == "bio_shield_medium" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("EOC_bio_stop_shield", ctx)
-    elseif bid == "bio_shield_heavy" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("EOC_bio_stop_shield", ctx)
-    elseif bid == "afs_bio_blade_fire" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("eoc_bio_superheater_off", ctx)
-    elseif bid == "afs_bio_blade_electric" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("eoc_bio_blade_electric_off", ctx)
-    end
+    dispatch_bionic_hook(BIONIC_DEACTIVATE_HOOKS, payload)
 end)
 ccb.runtime.hook("on_bionic_deactivated", "w16b_aftershock_exoplanet_on_bionic_deactivated")
+
 ccb.runtime.handler("w16b_aftershock_exoplanet_on_bionic_processed", function(payload)
-    local bid = payload and payload.bionic and payload.bionic.value
-    if not bid then return end
-    local ch = payload.character
-    if bid == "afs_healing_injection" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("afs_eoc_chemhealing_pkill", ctx)
-    elseif bid == "bio_shield_weak" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("EOC_bio_update_ui", ctx)
-    elseif bid == "bio_shield_medium" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("EOC_bio_update_ui", ctx)
-    elseif bid == "bio_shield_heavy" then
-        local ctx = E.H.ctx_new(ch, nil, {})
-        E.H.run_eoc("EOC_bio_update_ui", ctx)
-    end
+    dispatch_bionic_hook(BIONIC_PROCESS_HOOKS, payload)
 end)
 ccb.runtime.hook("on_bionic_processed", "w16b_aftershock_exoplanet_on_bionic_processed")
