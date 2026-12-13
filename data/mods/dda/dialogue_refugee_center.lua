@@ -1,5 +1,6 @@
 -- DDA dialogue_refugee_center
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local E = require("eoc_runtime")
 local H = E.H
@@ -1285,9 +1286,26 @@ ccb.runtime.handler("dlg_act_refugee_beggar_on_enter_beggar_test_if_food_canniba
 end)
 
 ccb.runtime.handler("dlg_act_refugee_pablo_tacoma2_on_enter_travel_time_timer_nunez_travel", function(ctx)
-    H.eoc_loc_var(H.npc(ctx), ctx, "context", "refcenter_nunez_departure", nil, nil, nil, nil, nil, false, true, {  }, {  })
-    H.set_var("context", nil, ctx, "travel_time", ((services.time.calendar().now.turns_since_cataclysm / 86400) + 2))
-    do local _t = math.max(1, math.floor((ctx:get_number("travel_time") or 0))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_Nunez_Travel_To_Tacoma", { ["refcenter_nunez_departure"] = H.var_str("context", nil, ctx, "refcenter_nunez_departure", ""), ["tacoma_nunez_trailer_arrive"] = H.var_str("actor", H.u(ctx), ctx, "tacoma_nunez_trailer_arrive", "") }) end end
+    local u = H.u(ctx)
+    local npc = H.npc(ctx)
+    local dep_snap = npc and services.creatures.snapshot(npc) or nil
+    local dep_pos = (dep_snap and dep_snap.ok and dep_snap.value and dep_snap.value.position) or nil
+    local arr_res = u and services.variables.get(u, "tacoma_nunez_trailer_arrive") or nil
+    local arr_pos = (arr_res and arr_res.ok and arr_res.value and arr_res.value.exists and arr_res.value.value) or nil
+    local travel_time = (services.time.calendar().now.turns_since_cataclysm / 86400) + 2
+    if ctx and ctx.set then
+        ctx:set("travel_time", travel_time)
+    end
+    local _t = math.max(1, math.floor(travel_time or 0))
+    if services.characters then
+        hooks.schedule(_t, "dda:refugee_factions.nunez_travel_to_tacoma", {
+            refcenter_nunez_departure = dep_pos,
+            tacoma_nunez_trailer_arrive = arr_pos,
+        }, {
+            scope = "character",
+            actor = u,
+        })
+    end
 end)
 
 ccb.runtime.handler("dlg_act_free_merchant_teamster_chat_npc_randomize_dialogue_direction", function(ctx)

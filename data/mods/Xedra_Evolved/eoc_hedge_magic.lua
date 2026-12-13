@@ -1,5 +1,6 @@
 -- Domain EOC handlers: Xedra_Evolved / eoc_hedge_magic
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 return function(E, H)
     local EOC = E.run
@@ -48,7 +49,7 @@ return function(E, H)
         services.messages.add((services.snippets.native_random("nightmares") or ''), "bad")
         do local _g = H.safe_id('morale', "morale_nightmare"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(services.random.native_int(-30, -15)), -30, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
         H.set_var("global", nil, ctx, "dream_counter", 1)
-        H.schedule_eoc(1, "eoc:EOC_RESET_DREAM_COUNTER")
+        hooks.schedule(1, "dda:character_needs.reset_dream_counter")
         return true
     end
     return false

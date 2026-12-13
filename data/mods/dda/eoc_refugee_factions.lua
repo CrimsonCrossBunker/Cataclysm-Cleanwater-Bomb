@@ -1,5 +1,6 @@
 -- Domain EOC handlers: dda / eoc_refugee_factions
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 return function(E, H)
     local EOC = E.run
@@ -356,11 +357,87 @@ return function(E, H)
     return true
     end
 
+    local function to_tripoint(v)
+        if type(v) == "userdata" and v.project_to ~= nil then
+            return v
+        end
+        if type(v) == "string" and services.coords and services.coords.tripoint_abs_ms then
+            local x, y, z = v:match("(-?%d+)%s*,%s*(-?%d+)%s*,%s*(-?%d+)")
+            if x ~= nil then
+                return services.coords.tripoint_abs_ms(tonumber(x), tonumber(y), tonumber(z))
+            end
+        end
+        return nil
+    end
+
+    local function run_nunez_travel_to_tacoma(p)
+        local actor = (type(p) == "table" and (p.actor or p.u)) or H.u(p) or (services.characters and services.characters.avatar())
+        if actor then
+            local cur = H.var_num(actor, "counter_refugee_center_refugee_happiness")
+            services.variables.set(actor, "counter_refugee_center_refugee_happiness", cur + 1)
+        end
+        local arr_p = to_tripoint(
+            (type(p) == "table" and p.tacoma_nunez_trailer_arrive)
+                or H.get_tripoint_var("context", nil, p, "tacoma_nunez_trailer_arrive")
+        )
+        if arr_p then
+            local _omt = arr_p:project_to("omt")
+            local _om = "ranch_camp_55"
+            if _om ~= "" then
+                _omt = services.overmap.find_target(_omt, _om, nil)
+            end
+            if _omt then
+                local _tr = services.overmap.tile_token(_omt)
+                if _tr.ok and _tr.value then
+                    local _ug = H.safe_id("update_mapgen", "tacoma_nunez_trailer_arrive")
+                    if _ug then
+                        local _ur = services.mapgen.update_token(_ug)
+                        if _ur.ok and _ur.value then
+                            services.mapgen.run_update(_tr.value, _ur.value)
+                        end
+                    end
+                end
+            end
+        end
+        local dep_p = to_tripoint(
+            (type(p) == "table" and p.refcenter_nunez_departure)
+                or H.get_tripoint_var("context", nil, p, "refcenter_nunez_departure")
+        )
+        if dep_p then
+            local _omt = dep_p:project_to("omt")
+            local _om = "evac_center_7"
+            if _om ~= "" then
+                _omt = services.overmap.find_target(_omt, _om, nil)
+            end
+            if _omt then
+                local _tr = services.overmap.tile_token(_omt)
+                if _tr.ok and _tr.value then
+                    local _ug = H.safe_id("update_mapgen", "refcenter_nunez_departure")
+                    if _ug then
+                        local _ur = services.mapgen.update_token(_ug)
+                        if _ur.ok and _ur.value then
+                            services.mapgen.run_update(_tr.value, _ur.value)
+                        end
+                    end
+                end
+            end
+        end
+        return true
+    end
+
+    hooks.define {
+        id = "dda:refugee_factions.nunez_travel_to_tacoma",
+        kind = "action",
+        params = {
+            actor = "character?",
+            refcenter_nunez_departure = "tripoint|string?",
+            tacoma_nunez_trailer_arrive = "tripoint|string?",
+        },
+        run = run_nunez_travel_to_tacoma,
+    }
+
     EOC["EOC_Nunez_Travel_To_Tacoma"] = function(ctx)
-    H.set_var("actor", H.u(ctx), ctx, "counter_refugee_center_refugee_happiness", (H.var_num(H.u(ctx), "counter_refugee_center_refugee_happiness")) + (1))
-    do local _p = H.get_tripoint_var("context", nil, ctx, "tacoma_nunez_trailer_arrive"); if _p then local _omt = _p:project_to('omt'); local _om = "ranch_camp_55"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "tacoma_nunez_trailer_arrive" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
-    do local _p = H.get_tripoint_var("context", nil, ctx, "refcenter_nunez_departure"); if _p then local _omt = _p:project_to('omt'); local _om = "evac_center_7"; local _sp = nil; if _om and _om ~= '' then local opts = _sp and { special = H.safe_id('overmap_special', _sp) } or nil; _omt = services.overmap.find_target(_omt, _om, opts) end; if _omt then local _tr = services.overmap.tile_token(_omt); local _dl = nil; if _tr.ok and _tr.value then for _, _uid in ipairs({ "refcenter_nunez_departure" }) do local _ug = H.safe_id('update_mapgen', _uid); if _ug then local _ur = services.mapgen.update_token(_ug); if _ur.ok and _ur.value then if _dl then services.mapgen.schedule_update(_tr.value, _ur.value, services.time.duration_from_turns(math.max(1, math.floor(_dl)))) else services.mapgen.run_update(_tr.value, _ur.value) end end end end end end end end
-    return true
+        return run_nunez_travel_to_tacoma(ctx)
     end
 
     COND["EOC_OLD_GUARD_ASSASSIN"] = function(ctx)

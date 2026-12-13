@@ -1,5 +1,6 @@
 -- Domain EOC handlers: dda / eoc_character_needs
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 return function(E, H)
     local EOC = E.run
@@ -95,9 +96,20 @@ return function(E, H)
     return false
     end
 
+    local function reset_dream_counter()
+        services.variables.set_global("dream_counter", 0)
+        return true
+    end
+
+    hooks.define {
+        id = "dda:character_needs.reset_dream_counter",
+        kind = "action",
+        params = {},
+        run = reset_dream_counter,
+    }
+
     EOC["EOC_RESET_DREAM_COUNTER"] = function(ctx)
-    H.set_var("global", nil, ctx, "dream_counter", 0)
-    return true
+        return reset_dream_counter()
     end
 
     EOC["EOC_SLEEP"] = function(ctx)
@@ -831,7 +843,7 @@ return function(E, H)
             end
         end
         H.set_var("global", nil, ctx, "dream_counter", 1)
-        H.schedule_eoc(1, "eoc:EOC_RESET_DREAM_COUNTER")
+        hooks.schedule(1, "dda:character_needs.reset_dream_counter")
         return true
     end
     return false
@@ -846,7 +858,7 @@ return function(E, H)
         services.messages.add((services.snippets.native_random("nightmares") or ''), "bad")
         do local _g = H.safe_id('morale', "morale_nightmare"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(services.random.native_int(-30, -15)), -30, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
         H.set_var("global", nil, ctx, "dream_counter", 1)
-        H.schedule_eoc(1, "eoc:EOC_RESET_DREAM_COUNTER")
+        hooks.schedule(1, "dda:character_needs.reset_dream_counter")
         return true
     end
     return false

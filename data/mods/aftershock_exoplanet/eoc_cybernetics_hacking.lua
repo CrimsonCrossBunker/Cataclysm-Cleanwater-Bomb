@@ -1,5 +1,6 @@
 -- Domain EOC handlers: aftershock_exoplanet / eoc_cybernetics_hacking
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 return function(E, H)
     local EOC = E.run
@@ -397,16 +398,87 @@ return function(E, H)
     end
     EOC["afs_motion_sensor_audio_warning_medium"] = eoc_afs_motion_sensor_audio_warning_medium
 
+    local function to_tripoint(v)
+        if type(v) == "userdata" and v.project_to ~= nil then
+            return v
+        end
+        if type(v) == "string" and services.coords and services.coords.tripoint_abs_ms then
+            local x, y, z = v:match("(-?%d+)%s*,%s*(-?%d+)%s*,%s*(-?%d+)")
+            if x ~= nil then
+                return services.coords.tripoint_abs_ms(tonumber(x), tonumber(y), tonumber(z))
+            end
+        end
+        return nil
+    end
+
+    local function extract_afs_hack_args(ctx)
+        if type(ctx) == "table" and ctx.get == nil then
+            return {
+                actor = ctx.actor or ctx.u,
+                furn_pos = to_tripoint(ctx.furn_pos),
+                difficulty = tonumber(ctx.difficulty),
+                t_radius = tonumber(ctx.t_radius),
+            }
+        end
+        local actor = H.u(ctx)
+        local raw_pos = (ctx and ctx.get and ctx:get("furn_pos")) or H.get_tripoint_var("context", nil, ctx, "furn_pos")
+        local diff = (ctx and ctx.get_number and ctx:get_number("difficulty")) or tonumber(ctx and ctx.get and ctx:get("difficulty"))
+        local rad = (ctx and ctx.get_number and ctx:get_number("t_radius")) or tonumber(ctx and ctx.get and ctx:get("t_radius"))
+        return {
+            actor = actor,
+            furn_pos = to_tripoint(raw_pos),
+            difficulty = diff,
+            t_radius = rad,
+        }
+    end
+
+    local function can_afs_hack_unlock(p)
+        local args = extract_afs_hack_args(p)
+        return args.furn_pos ~= nil
+            and args.difficulty ~= nil
+            and args.t_radius ~= nil
+            and args.actor ~= nil
+            and H.has_effect(args.actor, "afs_hack_done")
+    end
+
+    local function run_afs_hack_unlock(p)
+        local args = extract_afs_hack_args(p)
+        if args.furn_pos ~= nil
+            and args.difficulty ~= nil
+            and args.t_radius ~= nil
+            and args.actor ~= nil
+            and H.has_effect(args.actor, "afs_hack_done")
+        then
+            local sub = H.ctx_new(args.actor, nil, {
+                furn_pos = args.furn_pos,
+                difficulty = args.difficulty,
+                t_radius = args.t_radius,
+            })
+            eoc_afs_hack_success(H.sub_ctx(sub))
+            return true
+        end
+        return false
+    end
+
+    hooks.define {
+        id = "aftershock_exoplanet:cybernetics_hacking.afs_hack_unlock",
+        kind = "action",
+        params = {
+            actor = "character?",
+            furn_pos = "tripoint|string?",
+            difficulty = "number?",
+            t_radius = "number?",
+        },
+        when = can_afs_hack_unlock,
+        run = run_afs_hack_unlock,
+    }
+
     COND["EOC_afs_hack_unlock"] = function(ctx)
-        return ((H.var_exists('context', nil, ctx, "furn_pos") and H.var_exists('context', nil, ctx, "difficulty") and H.var_exists('context', nil, ctx, "t_radius")) and (H.has_effect(H.u(ctx), "afs_hack_done"))) == true
+        return can_afs_hack_unlock(ctx)
     end
 
     EOC["EOC_afs_hack_unlock"] = function(ctx)
-    if (H.var_exists('context', nil, ctx, "furn_pos") and H.var_exists('context', nil, ctx, "difficulty") and H.var_exists('context', nil, ctx, "t_radius")) and (H.has_effect(H.u(ctx), "afs_hack_done")) then
-        eoc_afs_hack_success(H.sub_ctx(ctx))
-        return true
-    end
-    return false
+        return run_afs_hack_unlock(ctx)
     end
 
     COND["afs_motion_sensor_audio_warning_high"] = function(ctx)
@@ -431,7 +503,20 @@ return function(E, H)
     H.set_var("actor", H.u(ctx), ctx, "hack_bonus", H._jm_afs_hack_bonus(ctx, ((function() local g = H.safe_id('quality', "HACK"); if not g or not H.npc(ctx) then return 0 end; local r = services.items.quality(H.npc(ctx), g); return (r.ok and r.value) or 0 end)()), H.char_val_extra(H.u(ctx), "focus")))
     eoc_hack_item_power_consume(H.sub_ctx(ctx))
     eoc_hack_bionic_power_consume(H.sub_ctx(ctx))
-    do local _t = math.max(1, math.floor((ctx:get_number("t_delay") or 0))); if services.characters then ccb.tasks.after(_t, "eoc:EOC_afs_hack_unlock", { ["furn_pos"] = H.var_str("context", nil, ctx, "furn_pos", ""), ["difficulty"] = H.var_str("context", nil, ctx, "difficulty", ""), ["t_radius"] = H.var_str("context", nil, ctx, "t_radius", "") }) end end
+    do
+        local _t = math.max(1, math.floor((ctx:get_number("t_delay") or 0)))
+        if services.characters then
+            local args = extract_afs_hack_args(ctx)
+            hooks.schedule(_t, "aftershock_exoplanet:cybernetics_hacking.afs_hack_unlock", {
+                furn_pos = args.furn_pos,
+                difficulty = args.difficulty,
+                t_radius = args.t_radius,
+            }, {
+                scope = "character",
+                actor = args.actor,
+            })
+        end
+    end
     return true
     end
 
