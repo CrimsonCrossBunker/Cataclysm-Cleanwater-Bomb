@@ -38,5 +38,5 @@ require("help_topics")
 
 require("vehicle_placements")
 require("vehicle_spawns")
-require("eoc_runtime")
-require("dialogue_handlers")
+require("dialogue.old_guard_commo")
+require("migrations.task_handlers")
