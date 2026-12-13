@@ -45,16 +45,17 @@ bool valid_persistent_task_participant_role( const std::string_view role );
 std::int64_t nonnegative_turn_difference( const std::int64_t later,
         const std::int64_t earlier );
 persistent_value persistent_from_lua( const sol::object &value,
-                                      const std::string &api_name );
+                                      const std::string &api_name,
+                                      bool allow_nested_maps = false );
 sol::object get_persistent_value( const persistent_state &store,
                                   sol::this_state lua,
                                   const std::string &key,
                                   const sol::optional<sol::object> &fallback );
 sol::table persistent_table( sol::state &lua, const persistent_state &values );
 persistent_state persistent_table_from_lua( const sol::table &table,
-        const std::string &api_name );
+        const std::string &api_name, bool allow_nested_maps = false );
 persistent_state persistent_table_from_lua( const sol::optional<sol::table> &table,
-        const std::string &api_name );
+        const std::string &api_name, bool allow_nested_maps = false );
 void write_typed_values( JsonOut &json, const persistent_state &values );
 persistent_state read_typed_values( const JsonObject &values );
 cata_path character_state_path( const ccb::sim::WorldRuntime *world );
@@ -71,6 +72,17 @@ void write_scope( const cata_path &path, const std::string &scope,
 Character &state_character( runtime &owner );
 bool task_belongs_to_callback( runtime &owner, const persistent_task &task );
 persistent_state &state_values( runtime &owner, persistent_state runtime::*member );
+std::int64_t schedule_persistent_task_for_runtime(
+    const std::weak_ptr<runtime> &weak,
+    std::int64_t delay_turns,
+    std::int64_t interval_turns,
+    const std::string &handler_id,
+    const sol::optional<sol::table> &payload,
+    const sol::optional<std::int64_t> &payload_version,
+    const sol::optional<std::string> &scope,
+    const sol::optional<game_handle> &actor,
+    const sol::optional<sol::table> &participants,
+    const std::string &api_name );
 } // namespace cata::lua_platform::rt_lifecycle_detail
 
 #endif // CATA_ENABLE_LUA_PLATFORM

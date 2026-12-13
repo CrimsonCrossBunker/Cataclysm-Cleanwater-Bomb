@@ -59,10 +59,27 @@ class script_array_value
         std::shared_ptr<const script_persistent_array> value_;
 };
 
+struct script_persistent_map;
+// Immutable, owned string-keyed map storage for nested task payloads.
+class script_map_value
+{
+    public:
+        explicit script_map_value( script_persistent_map value );
+        const script_persistent_map &get() const;
+        void serialize( JsonOut &json ) const;
+        bool operator==( const script_map_value &other ) const;
+        bool operator!=( const script_map_value &other ) const;
+    private:
+        std::shared_ptr<const script_persistent_map> value_;
+};
+
 using script_persistent_value = std::variant<bool, std::int64_t, double, std::string,
-      script_null_value, script_array_value, script_persistent_tripoint>;
+      script_null_value, script_array_value, script_map_value, script_persistent_tripoint>;
 struct script_persistent_array {
     std::vector<script_persistent_value> values;
+};
+struct script_persistent_map {
+    std::map<std::string, script_persistent_value> values;
 };
 
 using script_persistent_state = std::unordered_map<std::string, script_persistent_value>;

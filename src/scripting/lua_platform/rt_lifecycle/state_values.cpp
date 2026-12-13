@@ -141,9 +141,11 @@ std::int64_t nonnegative_turn_difference( const std::int64_t later,
 }
 
 persistent_value persistent_from_lua( const sol::object &value,
-                                      const std::string &api_name )
+                                      const std::string &api_name,
+                                      const bool allow_nested_maps )
 {
-    return script_persistent_value_from_lua( value, api_name );
+    return script_persistent_value_from_lua(
+               value, api_name, persistent_state_max_string_bytes, allow_nested_maps );
 }
 
 sol::object get_persistent_value( const persistent_state &store,
@@ -176,7 +178,7 @@ sol::table persistent_table( sol::state &lua, const persistent_state &values )
 }
 
 persistent_state persistent_table_from_lua( const sol::table &table,
-        const std::string &api_name )
+        const std::string &api_name, const bool allow_nested_maps )
 {
     persistent_state result;
     for( const auto &entry : table ) {
@@ -187,15 +189,15 @@ persistent_state persistent_table_from_lua( const sol::table &table,
         const std::string key_string = key.as<std::string>();
         cata::lua_platform::assign_persistent_value(
             result, key_string,
-            persistent_from_lua( entry.second, api_name ) );
+            persistent_from_lua( entry.second, api_name, allow_nested_maps ) );
     }
     return result;
 }
 
 persistent_state persistent_table_from_lua( const sol::optional<sol::table> &table,
-        const std::string &api_name )
+        const std::string &api_name, const bool allow_nested_maps )
 {
-    return table ? persistent_table_from_lua( *table, api_name ) : persistent_state{};
+    return table ? persistent_table_from_lua( *table, api_name, allow_nested_maps ) : persistent_state{};
 }
 
 void write_typed_values( JsonOut &json, const persistent_state &values )
