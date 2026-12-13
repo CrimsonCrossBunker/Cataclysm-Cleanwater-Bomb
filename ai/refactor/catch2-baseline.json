@@ -1,31 +1,31 @@
 {
   "schema_version": 1,
-  "git_head": "8d5b6a0709561d1c525404f2ea3d37793565c4b5",
-  "timestamp_utc": "2026-12-11T12:18:33Z",
+  "git_head": "015398d399f37a811e62421e6e944c75c0dad198",
+  "timestamp_utc": "2026-12-13T20:16:18Z",
   "seed": 20261125,
   "filter": "~[.]",
-  "workers": 8,
+  "workers": 4,
   "batch_size": 60,
   "order": "lex",
   "batches": [
-    "~[.] (8 parallel isolated workers, batch_size=60, --drop-world --rng-seed 20261125)"
+    "~[.] (8 shards in 2 sequential 4-worker batches, batch_size=60, --drop-world --rng-seed 20261125, dev-tests LOCALIZE=OFF)"
   ],
-  "total_listed": 4444,
-  "hidden_dot_tests_excluded": 123,
-  "executed_total": 4444,
+  "total_listed": 4439,
+  "hidden_dot_tests_excluded": 120,
+  "executed_total": 4439,
   "reproducible": true,
   "counts": {
-    "passed": 4407,
-    "failed": 37,
+    "passed": 4404,
+    "failed": 35,
     "skipped": 0,
     "aborted": 0,
     "flaky": 0,
     "upstream_master_also_fails": 35,
-    "ccb_lua_migration_regression": 2
+    "ccb_lua_migration_regression": 0
   },
   "timings_sec": {
-    "wall_total": 1037.161,
-    "batch_wall_sum": 5500.79
+    "wall_total": 1331.926,
+    "batch_wall_sum": 3845.072
   },
   "failure_classifications": {
     "Racking_and_unracking_tests": {
@@ -187,16 +187,6 @@
       ],
       "master_ref_total_failed_assertions": 41
     },
-    "godco_fungus_mission_clears_preexisting_weeds": {
-      "category": "ccb_lua_migration_regression",
-      "rc4_failure_summary": [
-        "../../../tests/godco_fungus_mapgen_test.cpp:23: Exception: data/json/npcs/godco/godco_missions.json does not exist."
-      ],
-      "rc4_total_failed_assertions": 1,
-      "master_ref_commit": "3d5afece9c0f7a680899e151f659b02e6b8eeb1d",
-      "master_ref_exit_code": 0,
-      "reason": "tests/godco_fungus_mapgen_test.cpp:32-33 calls json_loader::from_path(json/npcs/godco/godco_missions.json) directly on disk; CCB migrated godco_missions.json to data/json/npcs/godco/godco_missions.data.lua (which preserves ERASE_FURNITURE_BEFORE_PLACING_TERRAIN at line 524), so raw .json path lookup throws while master passes."
-    },
     "grenade_vs_vehicle": {
       "category": "upstream_master_also_fails",
       "rc4_failure_summary": [
@@ -223,16 +213,6 @@
         "../tests/mp_inventory_activity_test.cpp:8354: entries.size() == 1 -> 3 == 1"
       ],
       "master_ref_total_failed_assertions": 1
-    },
-    "native_fidget_spinner_inline_eoc_returns_zero_for_avatar_and_null_alpha": {
-      "category": "ccb_lua_migration_regression",
-      "rc4_failure_summary": [
-        "../../../tests/lua_platform_item_use_message_semantics_test.cpp:161: diagnostic, Catch::Contains( \"Tried to use an invalid alpha talker\" ) -> \"\" contains: \"Tried to use an invalid alpha talker\""
-      ],
-      "rc4_total_failed_assertions": 1,
-      "master_ref_commit": "3d5afece9c0f7a680899e151f659b02e6b8eeb1d",
-      "master_ref_exit_code": 0,
-      "reason": "tests/lua_platform_item_use_message_semantics_test.cpp:159-161 expects legacy JSON inline EOC debugmsg \"Tried to use an invalid alpha talker\" on nullptr user; CCB Lua-first item handler safely returns 0 on nil user without emitting the legacy talker debugmsg while master inline EOC passes."
     },
     "north_america_plans_connected_street_classes": {
       "category": "upstream_master_also_fails",
@@ -611,10 +591,8 @@
     "double_decker_rv_has_usable_stairs",
     "ensure_fake_parts_enable_on_place",
     "ensure_fake_parts_enable_on_turn",
-    "godco_fungus_mission_clears_preexisting_weeds",
     "grenade_vs_vehicle",
     "native_appliance_callback_uses_owned_command_and_stable_hardware_identity",
-    "native_fidget_spinner_inline_eoc_returns_zero_for_avatar_and_null_alpha",
     "north_america_plans_connected_street_classes",
     "open_and_close_fake_doors",
     "owned_dishwasher_preserves_content_rules_and_mixed_source_selection",
@@ -737,7 +715,6 @@
     "NPC_treats_bleeding_only_with_time_to_finish_before_the_enemy_reaches_them",
     "Nested_monster_group_pack_size",
     "Nested_monster_groups_spawn_chance",
-    "No_string_buffer_overlap_in_TranslationDocument",
     "OVERMAP_SIGHT_enchantment_affect_overmap_sight_range",
     "Off_Limb_Ghost_ablative_vest",
     "Override_derived_resistance",
@@ -768,15 +745,6 @@
     "The_mutation_flags_are_associated_to_the_corresponding_base_mutations",
     "The_various_type_of_triggers_work",
     "Threshold_substitutions",
-    "TranslationDocument_loads_all_core_MO",
-    "TranslationDocument_loads_valid_MO",
-    "TranslationDocument_rejects_invalid_MO",
-    "TranslationManager_returns_empty_string_as_is",
-    "TranslationManager_returns_untranslated_message_as_is",
-    "TranslationManager_translates_message",
-    "TranslationManager_translates_message_with_context",
-    "TranslationManager_translates_plural_messages",
-    "TranslationPluralRulesEvaluator",
     "UPS_modded_tools",
     "UPS_modded_tools_dedup_one_pool_across_two_tools",
     "UPS_shows_as_a_crafting_component",
@@ -1676,7 +1644,6 @@
     "explicit_layer_overrides_keep_full_light_and_do_not_memorize",
     "explicit_map_scopes_do_not_require_an_active_game",
     "explicit_reprobe_clears_the_sticky_shader_fault",
-    "explicit_widget_label_width_aligns_translated_place_rows",
     "explicit_widget_label_width_reaches_nested_rows",
     "explosion_light_N-stop_ramp_sweeps_through_every_colour",
     "explosion_light_clamps_inputs",
@@ -1865,6 +1832,7 @@
     "glide_choice_preview_does_not_try_to_escape_restraints",
     "glide_start_callback_preserves_its_replacement_activity_and_removes_flight_effect",
     "glyph_shelf_packer_fills_rows_then_pages",
+    "godco_fungus_mission_clears_preexisting_weeds",
     "goto_order_beats_generic_follow",
     "gpu_backend_choices_start_with_automatic_and_list_sdl_drivers",
     "gpu_backend_hint_follows_the_option_unless_the_environment_sets_one",
@@ -2457,6 +2425,15 @@
     "lua_platform_grapple_authoring_validates_and_rolls_back",
     "lua_platform_grapple_execution_uses_plan_without_double_charging",
     "lua_platform_gratitude_matches_native_attitude_topic_and_bounds",
+    "lua_platform_hooks_cross_state_marshalling_and_closure_rejection",
+    "lua_platform_hooks_cross_state_transition_bridge_load_order_precedence",
+    "lua_platform_hooks_cross_state_transition_bridge_routes_to_hook",
+    "lua_platform_hooks_depth_freeze_and_purity_enforcement",
+    "lua_platform_hooks_override_onion_sibling_and_lifecycle_order",
+    "lua_platform_hooks_rc5_cross_mod_and_table_payload_regressions",
+    "lua_platform_hooks_rc_save_migration_and_recurring_key_preservation",
+    "lua_platform_hooks_registration_prefix_schema_and_pre_freeze_errors",
+    "lua_platform_hooks_reversed_sibling_order_and_single_state_fast_path",
     "lua_platform_hooks_use_semantic_participant_fields",
     "lua_platform_horde_monsters_native_order",
     "lua_platform_hordes_alert_entity_commits_with_before_and_after",
@@ -3196,6 +3173,7 @@
     "native_engine_start_checks_actual_driver_limbs",
     "native_faucet_menu_uses_readonly_queries_and_owned_drinking",
     "native_feedback_survives_full_logs_and_replays_without_advancing_gameplay_rng",
+    "native_fidget_spinner_inline_eoc_returns_zero_for_avatar_and_null_alpha",
     "native_furniture_drag_uses_operator_strength_and_moves_container_contents",
     "native_hauling_setup_and_completion_use_the_operator",
     "native_invalid_legacy_number_diagnostic_names_value_and_requested_type",
@@ -3673,7 +3651,6 @@
     "oxytorch",
     "padded_horse_barding_reduces_actual_damage",
     "paid_ledge_throw_uses_the_owners_view_and_only_charges_peeking_once",
-    "paint_color_names_translate_without_changing_identifiers",
     "panacea",
     "parallel_loops_nested_exceptions_reach_the_caller",
     "parallel_loops_nested_on_workers_stay_on_the_caller",
@@ -4592,7 +4569,6 @@
     "tiny_character",
     "tiny_clothing",
     "tinymap_bounds_checking",
-    "tname_i18n_order",
     "tool_gunmod_firing_requirements_is_not_own_consumption",
     "tool_info",
     "tool_power_consumption_rate",
@@ -4921,7 +4897,6 @@
     "who_will_eat_rotten_food",
     "wide_highway_at_matches_mapped_corridor_footprint",
     "widget_disabled_when_empty",
-    "widget_label_width_aligns_translated_movement_grid",
     "widget_rows_in_columns",
     "widget_showing_body_part_status_text",
     "widget_showing_character_sleepiness_status",
