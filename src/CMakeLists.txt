@@ -142,6 +142,12 @@ set_source_files_properties(
 )
 
 set(LUA_PLATFORM_ENABLED_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/hook_cli.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/hook_dispatch_engine.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/hook_marshalling.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/hook_registry.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/hook_registry_api.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/hook_resolution.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_content_registry_forwarders_a.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_content_registry_forwarders_b.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_dialogue.cpp
@@ -152,7 +158,8 @@ set(LUA_PLATFORM_ENABLED_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_values.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_script_hook_adapter_ext.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/loader/static_vehicles_powertrain.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/rt_hooks/platform_event_dispatch.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/rt_hooks/platform_event_dispatch.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/rt_lifecycle/task_migration.cpp)
 if (CATA_ENABLE_LUA_PLATFORM)
     list(REMOVE_ITEM CCB_SCRIPTING_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_disabled.cpp)
