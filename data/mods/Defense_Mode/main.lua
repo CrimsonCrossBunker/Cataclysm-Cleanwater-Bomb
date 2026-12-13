@@ -23,6 +23,6 @@ require("monster_attack_predicates")
 if require("ccb").content.is_mod_active("bombastic_perks") then
     require("mod_interactions.bombastic_perks.runtime_interaction")
 end
-require("eoc_runtime")
-require("dialogue_handlers")
-require("eoc_monsters")
+require("logic.defense_waves")
+require("dialogue.handlers")
+require("migrations.task_handlers")
