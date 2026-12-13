@@ -1,11 +1,12 @@
+--- Item activation handlers and content overrides for BombasticPerks.
 local ccb = require("ccb")
-local services = ccb.services
-local E = require("eoc_runtime")
-local H = E.H
+local hooks = require("ccb_hooks")
+local helpers = require("logic.shared.helpers")
 
 ccb.runtime.handler("item_use_perk_absit_invidia_salt", function(payload)
-    local ctx = E.H.ctx_new(payload and payload.character or nil, payload and payload.item or nil, {})
-    E.H.run_eoc("EOC_PERK_ABSIT_INVIDIA_SALT", ctx)
+    hooks.call("bombastic_perks:perk_combat.absit_invidia_salt", {
+        actor = helpers.resolve_actor(payload and payload.character or nil),
+    })
     return 0
 end)
 
