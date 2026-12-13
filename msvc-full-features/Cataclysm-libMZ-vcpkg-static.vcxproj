@@ -395,6 +395,10 @@
     <ClInclude Include="..\src\scripting\lua_platform\effects\effects_internal.h" />
     <ClInclude Include="..\src\scripting\lua_platform\factions\factions_internal.h" />
     <ClInclude Include="..\src\scripting\lua_platform\handle\handle_internal.h" />
+    <ClInclude Include="..\src\scripting\lua_platform\hook_cli.h" />
+    <ClInclude Include="..\src\scripting\lua_platform\hook_marshalling.h" />
+    <ClInclude Include="..\src\scripting\lua_platform\hook_registry.h" />
+    <ClInclude Include="..\src\scripting\lua_platform\hook_registry_api.h" />
     <ClInclude Include="..\src\scripting\lua_platform\hordes\hordes_internal.h" />
     <ClInclude Include="..\src\scripting\lua_platform\interaction\interaction_internal.h" />
     <ClInclude Include="..\src\scripting\lua_platform\interaction\interaction_specs.h" />
@@ -485,6 +489,7 @@
     <ClInclude Include="..\src\scripting\lua_platform\rt_dialogue\rt_dialogue_internal.h" />
     <ClInclude Include="..\src\scripting\lua_platform\rt_hooks\impl.h" />
     <ClInclude Include="..\src\scripting\lua_platform\rt_lifecycle\rt_lifecycle_internal.h" />
+    <ClInclude Include="..\src\scripting\lua_platform\rt_lifecycle\task_migration.h" />
     <ClInclude Include="..\src\scripting\lua_platform\rt_services\impl.h" />
     <ClInclude Include="..\src\scripting\lua_platform\runtime\definition_data.h" />
     <ClInclude Include="..\src\scripting\lua_platform\runtime\definition_data_hdr_defs.h" />
@@ -951,6 +956,12 @@
     <ClCompile Include="..\src\scripting\lua_platform\factions\faction_mutations.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\factions\faction_queries.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\handle\handle_identity.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\hook_cli.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\hook_dispatch_engine.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\hook_marshalling.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\hook_registry.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\hook_registry_api.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\hook_resolution.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\hordes\horde_definitions.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\hordes\horde_entities.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\hordes\horde_legacy.cpp" />
@@ -1118,6 +1129,7 @@
     <ClCompile Include="..\src\scripting\lua_platform\rt_lifecycle\lifecycle_events.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\rt_lifecycle\state_scopes.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\rt_lifecycle\state_values.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\rt_lifecycle\task_migration.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\rt_lifecycle\task_runner.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\rt_services\environment_world.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\rt_services\helpers.cpp" />
