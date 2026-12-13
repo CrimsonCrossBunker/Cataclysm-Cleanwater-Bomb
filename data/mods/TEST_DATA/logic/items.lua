@@ -1,17 +1,13 @@
 local ccb = require("ccb")
 local content = ccb.content
+local transition = require("ccb_hooks_transition")
 
 ccb.runtime.handler("test_heavy_debug_backpack_use", function(context)
     if not context or not context.character then
         return 0
     end
-    ccb.runtime.call_eoc("eoc:EOC_CANCEL_PORTAL_STORM", { u = context.character })
+    transition.call_eoc("EOC_CANCEL_PORTAL_STORM", { actor = context.character })
     return 0
-end)
-
--- Override dda's game_avatar_new succession mission init in test_data worlds (mirrors TEST_DATA/missions.json on master).
-ccb.runtime.handler("eoc:EOC_FACTION_SUCCESSION_CHANGE_REINIT", function()
-    return true
 end)
 
 do
