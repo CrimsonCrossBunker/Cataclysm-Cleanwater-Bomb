@@ -1,7 +1,6 @@
 -- Magiclysm encounters, monster spells, classless spells, perks, and Sky Islands hooks.
 local ccb = require("ccb")
 local hooks = require("ccb_hooks")
-local transition = require("ccb_hooks_transition")
 local MH = require("logic.shared.magic_helpers")
 
 local services = ccb.services
@@ -576,47 +575,26 @@ hooks.define({
     end,
 })
 
-hooks.define({
-    id = "magiclysm:encounters_perks.stare1",
-    kind = "action",
-    params = { actor = "creature?", target = "creature?" },
-    run = function(p)
-        if MH.char_has_flag(p.actor, "MAGICAL_MIND_PROTECTION")
-            or MH.has_worn_flag(p.actor, "MAGICAL_MIND_PROTECTION") then
-            services.messages.add(
-                MH.expand_template("You sense <npc_name> trying to enter your mind, but your magic protects you!", {
-                    ["<npc_name>"] = MH.creature_name(p.target),
-                }),
-                "warning"
-            )
-            return true
-        end
-        local next_eoc = (ccb.content.is_mod_active("mindovermatter") or ccb.content.is_mod_active("xedra_evolved"))
-            and "EOC_STARE1_5"
-            or "EOC_STARE2"
-        transition.call_eoc(next_eoc, { actor = p.actor, target = p.target }, { optional = true })
-        return false
-    end,
-})
+local function check_magic_stare_shield(actor, target)
+    if MH.char_has_flag(actor, "MAGICAL_MIND_PROTECTION")
+        or MH.has_worn_flag(actor, "MAGICAL_MIND_PROTECTION") then
+        services.messages.add(
+            MH.expand_template("You sense <npc_name> trying to enter your mind, but your magic protects you!", {
+                ["<npc_name>"] = MH.creature_name(target),
+            }),
+            "warning"
+        )
+        return true
+    end
+    return false
+end
 
-hooks.define({
-    id = "magiclysm:encounters_perks.stare",
-    kind = "action",
-    params = { actor = "creature?", spell_level = "number?", target = "creature?" },
-    run = function(p)
-        if MH.has_worn_flag(p.actor, "DIMENSIONAL_ANCHOR")
-            or MH.char_has_flag(p.target, "DIMENSIONAL_ANCHOR") then
-            services.messages.add(services.translate("You feel a strange reverberation across your body."), "warning")
-            return true
-        end
-        if ccb.content.is_mod_active("mindovermatter") or ccb.content.is_mod_active("xedra_evolved") then
-            transition.call_eoc("EOC_STARE1", { actor = p.actor, target = p.target }, { optional = true })
-        else
-            hooks.call("magiclysm:encounters_perks.stare1", { actor = p.actor, target = p.target })
-        end
-        return false
-    end,
-})
+hooks.wrap("dda:refugee_factions.stare2", function(next_fn, p)
+    if check_magic_stare_shield(p and p.actor, p and p.target) then
+        return true
+    end
+    return next_fn(p)
+end)
 
 hooks.define({
     id = "magiclysm:encounters_perks.sun_mage_buff",

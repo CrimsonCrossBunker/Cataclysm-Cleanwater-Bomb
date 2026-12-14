@@ -1,4 +1,4 @@
-local transition = require("ccb_hooks_transition")
+local task_migrations = require("std.task_migrations")
 
 local function with_every_tick(args)
     local out = {}
@@ -30,10 +30,10 @@ local ACTOR_TASK_MIGRATIONS = {
 }
 
 for _, entry in ipairs(ACTOR_TASK_MIGRATIONS) do
-    transition.migrate_task("magiclysm", entry[1], entry[2])
+    task_migrations.migrate_task("magiclysm", entry[1], entry[2])
 end
 
-transition.migrate_task(
+task_migrations.migrate_task(
     "magiclysm",
     "eoc_glob:EOC_MANA_LEECH_PLAYER_NOT_WORN",
     "magiclysm:arcane_schools.mana_leech_player_not_worn",

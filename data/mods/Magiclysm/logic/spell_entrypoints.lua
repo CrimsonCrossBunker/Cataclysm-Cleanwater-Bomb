@@ -1,7 +1,6 @@
 -- Magiclysm spell impact and stat runtime entrypoints dispatching into ccb_hooks.
 local ccb = require("ccb")
 local hooks = require("ccb_hooks")
-local transition = require("ccb_hooks_transition")
 local MH = require("logic.shared.magic_helpers")
 
 local function bind_caster_impact(handler_id, hook_id)
@@ -31,13 +30,8 @@ local function speaker(payload)
     return (payload and payload.has_speaker and payload.speaker) or nil
 end
 
-ccb.runtime.handler("spell_impact_migo_fleshwarper_mutate_random_mi_go_fleshwarper_mutate", function(payload)
-    local p = payload or {}
-    transition.call_eoc("EOC_random_mi_go_fleshwarper_mutate", {
-        actor = p.caster,
-        target = p.target_creature,
-        spell_level = p.level or 0,
-    }, { optional = true })
+ccb.runtime.handler("spell_impact_migo_fleshwarper_mutate_random_mi_go_fleshwarper_mutate", function(_)
+    -- EOC_random_mi_go_fleshwarper_mutate does not exist on master; keep spell impact handler registered as a safe no-op.
 end)
 
 ccb.runtime.handler("spell_impact_rust_monster_increase_aggression", function(payload)

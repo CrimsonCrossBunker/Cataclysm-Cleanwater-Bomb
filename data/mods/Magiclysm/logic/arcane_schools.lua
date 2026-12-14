@@ -1,7 +1,6 @@
 -- Magiclysm arcane schools, attunements, school spells, and mana hooks.
 local ccb = require("ccb")
 local hooks = require("ccb_hooks")
-local transition = require("ccb_hooks_transition")
 local MH = require("logic.shared.magic_helpers")
 
 local services = ccb.services
@@ -593,7 +592,7 @@ hooks.define({
         end
         if not (PORTAL_STORMS[MH.weather_id() or ""] == true
             and MH.is_outside(p.actor)
-            and transition.test_eoc("EOC_PORTAL_STORM_CONDITION_FLAG_PORTAL_PROOF", { actor = p.actor })) then
+            and hooks.query("dda:portal_storm.condition_flag_portal_proof", { actor = p.actor }) == true) then
             return false
         end
         if not services.random.native_probability(1, 3) then
