@@ -3,172 +3,183 @@ require("item_migrations")
 local ccb = require("ccb")
 local content = ccb.content
 
-local definition = content.Blacklist {
-    kind = "monster",
-    whitelist = false,
+local function add_blacklists(entries)
+    for _, spec in ipairs(entries) do
+        local fields = {}
+        for key, value in pairs(spec) do
+            if key ~= "calls" then
+                fields[key] = value
+            end
+        end
+        local entry = content.Blacklist(fields)
+        if spec.calls then
+            for _, call in ipairs(spec.calls) do
+                entry[call[1]](entry, table.unpack(call, 2))
+            end
+        end
+        content.add(entry)
+    end
+end
+
+add_blacklists {
+    {
+        kind = "monster",
+        whitelist = false,
+        calls = {
+            { "entry", "mon_grouse" },
+            { "entry", "mon_grouse_chick" },
+            { "entry", "mon_goose_canadian" },
+            { "entry", "mon_goose_canadian_chick" },
+            { "entry", "mon_pheasant" },
+            { "entry", "mon_pheasant_chick" },
+            { "entry", "mon_turkey" },
+            { "entry", "mon_turkey_chick" },
+            { "entry", "mon_cardinal" },
+            { "entry", "mon_cardinal_chick" },
+            { "entry", "mon_robin" },
+            { "entry", "mon_robin_chick" },
+            { "entry", "mon_bluejay" },
+            { "entry", "mon_bluejay_chick" },
+            { "entry", "mon_chickadee" },
+            { "entry", "mon_chickadee_chick" },
+            { "entry", "mon_waxwing" },
+            { "entry", "mon_waxwing_chick" },
+            { "entry", "mon_woodpecker" },
+            { "entry", "mon_woodpecker_chick" },
+            { "entry", "mon_grebe" },
+            { "entry", "mon_grebe_chick" },
+            { "entry", "mon_hummingbird" },
+            { "entry", "mon_hummingbird_chick" },
+            { "entry", "mon_coot" },
+            { "entry", "mon_coot_chick" },
+            { "entry", "mon_cormorant" },
+            { "entry", "mon_cormorant_chick" },
+            { "entry", "mon_fish_brown_trout" },
+            { "entry", "mon_fry_brown_trout" },
+            { "entry", "mon_fish_brook_trout" },
+            { "entry", "mon_fry_brook_trout" },
+            { "entry", "mon_fish_lake_trout" },
+            { "entry", "mon_fry_lake_trout" },
+            { "entry", "mon_fish_salmon" },
+            { "entry", "mon_fry_salmon" },
+            { "entry", "mon_fish_kokanee_salmon" },
+            { "entry", "mon_fry_kokanee_salmon" },
+            { "entry", "mon_fish_whitefish" },
+            { "entry", "mon_fry_whitefish" },
+            { "entry", "mon_fish_whitefish_round" },
+            { "entry", "mon_fry_whitefish_round" },
+            { "entry", "mon_fish_sbass" },
+            { "entry", "mon_fry_sbass" },
+            { "entry", "mon_fish_pbass" },
+            { "entry", "mon_fry_pbass" },
+            { "entry", "mon_fish_perch" },
+            { "entry", "mon_fry_perch" },
+            { "entry", "mon_fish_walleye" },
+            { "entry", "mon_fry_walleye" },
+            { "entry", "mon_fish_sunfish" },
+            { "entry", "mon_fry_sunfish" },
+            { "entry", "mon_fish_pumpkinseed" },
+            { "entry", "mon_fry_pumpkinseed" },
+            { "entry", "mon_fish_bluegill" },
+            { "entry", "mon_fry_bluegill" },
+            { "entry", "mon_fish_redbreast" },
+            { "entry", "mon_fry_redbreast" },
+            { "entry", "mon_fish_green_sunfish" },
+            { "entry", "mon_fry_green_sunfish" },
+            { "entry", "mon_fish_rock_bass" },
+            { "entry", "mon_fry_rock_bass" },
+            { "entry", "mon_fish_calico_bass" },
+            { "entry", "mon_fry_calico_bass" },
+            { "entry", "mon_fish_warmouth" },
+            { "entry", "mon_fry_warmouth" },
+            { "entry", "mon_fish_bullhead" },
+            { "entry", "mon_fry_bullhead" },
+            { "entry", "mon_fish_bullhead_yellow" },
+            { "entry", "mon_fry_bullhead_yellow" },
+            { "entry", "mon_fish_channel_catfish" },
+            { "entry", "mon_fry_channel_catfish" },
+            { "entry", "mon_fish_white_catfish" },
+            { "entry", "mon_fry_white_catfish" },
+            { "entry", "mon_fish_pike" },
+            { "entry", "mon_fry_pike" },
+            { "entry", "mon_fish_pickerel" },
+            { "entry", "mon_fry_pickerel" },
+            { "entry", "mon_fish_pickerel_american" },
+            { "entry", "mon_fry_pickerel_american" },
+            { "entry", "mon_fish_muskellunge" },
+            { "entry", "mon_fry_muskellunge" },
+            { "entry", "mon_fish_white_sucker" },
+            { "entry", "mon_fry_white_sucker" },
+            { "entry", "mon_fish_grass_carp" },
+            { "entry", "mon_fry_grass_carp" },
+            { "entry", "mon_fish_bowfin" },
+            { "entry", "mon_fry_bowfin" },
+            { "entry", "mon_fish_gar_longnose" },
+            { "entry", "mon_fry_gar_longnose" },
+            { "entry", "mon_fish_burbot" },
+            { "entry", "mon_fry_burbot" },
+            { "entry", "mon_fish_sturgeon_lake" },
+            { "entry", "mon_fry_sturgeon_lake" },
+            { "entry", "mon_fish_sturgeon_shortnose" },
+            { "entry", "mon_fry_sturgeon_shortnose" },
+            { "entry", "mon_fish_fallfish" },
+            { "entry", "mon_fry_fallfish" },
+            { "entry", "mon_bear_cub" },
+            { "entry", "mon_bear" },
+            { "entry", "mon_beaver" },
+            { "entry", "mon_boar_wild_piglet" },
+            { "entry", "mon_boar_wild" },
+            { "entry", "mon_bobcat" },
+            { "entry", "mon_chipmunk" },
+            { "entry", "mon_coyote" },
+            { "entry", "mon_hare" },
+            { "entry", "mon_groundhog" },
+            { "entry", "mon_lemming" },
+            { "entry", "mon_moose" },
+            { "entry", "mon_muskrat" },
+            { "entry", "mon_fowler_toad" },
+            { "entry", "mon_fowler_tadpole" },
+            { "entry", "mon_freedom_toad" },
+            { "entry", "mon_freedom_tadpole" },
+            { "entry", "mon_peeper_frog" },
+            { "entry", "mon_peeper_tadpole" },
+            { "entry", "mon_gray_frog" },
+            { "entry", "mon_gray_tadpole" },
+            { "entry", "mon_rattlesnake" },
+            { "entry", "mon_rattlesnake_s" },
+            { "entry", "mon_gartersnake" },
+            { "entry", "mon_gartersnake_baby" },
+            { "entry", "mon_wormsnake" },
+            { "entry", "mon_wormsnake_baby" },
+            { "entry", "mon_turtle_painted" },
+            { "entry", "mon_turtle_painted_baby" },
+            { "entry", "mon_turtle_snapping_common" },
+            { "entry", "mon_turtle_snapping_common_baby" },
+            { "entry", "mon_skink_fivelined" },
+            { "entry", "mon_skink_fivelined_baby" },
+            { "entry", "mon_bear_mutant_3headed" },
+            { "entry", "mon_beaver_mutant_huge" },
+            { "entry", "mon_beaver_mutant_avian" },
+            { "entry", "mon_coyote_mutant_shark" },
+            { "entry", "mon_coyote_mutant_venom" },
+            { "entry", "mon_tusked_moose_calf" },
+            { "entry", "mon_tusked_moose" },
+            { "entry", "mon_zoose_brute" },
+            { "entry", "mon_zoose_thorny" },
+            { "entry", "mon_zombeaver" },
+            { "entry", "mon_zoose" },
+        },
+    },
 }
-definition:entry("mon_grouse")
-definition:entry("mon_grouse_chick")
-definition:entry("mon_goose_canadian")
-definition:entry("mon_goose_canadian_chick")
-definition:entry("mon_pheasant")
-definition:entry("mon_pheasant_chick")
-definition:entry("mon_turkey")
-definition:entry("mon_turkey_chick")
-definition:entry("mon_cardinal")
-definition:entry("mon_cardinal_chick")
-definition:entry("mon_robin")
-definition:entry("mon_robin_chick")
-definition:entry("mon_bluejay")
-definition:entry("mon_bluejay_chick")
-definition:entry("mon_chickadee")
-definition:entry("mon_chickadee_chick")
-definition:entry("mon_waxwing")
-definition:entry("mon_waxwing_chick")
-definition:entry("mon_woodpecker")
-definition:entry("mon_woodpecker_chick")
-definition:entry("mon_grebe")
-definition:entry("mon_grebe_chick")
-definition:entry("mon_hummingbird")
-definition:entry("mon_hummingbird_chick")
-definition:entry("mon_coot")
-definition:entry("mon_coot_chick")
-definition:entry("mon_cormorant")
-definition:entry("mon_cormorant_chick")
-definition:entry("mon_fish_brown_trout")
-definition:entry("mon_fry_brown_trout")
-definition:entry("mon_fish_brook_trout")
-definition:entry("mon_fry_brook_trout")
-definition:entry("mon_fish_lake_trout")
-definition:entry("mon_fry_lake_trout")
-definition:entry("mon_fish_salmon")
-definition:entry("mon_fry_salmon")
-definition:entry("mon_fish_kokanee_salmon")
-definition:entry("mon_fry_kokanee_salmon")
-definition:entry("mon_fish_whitefish")
-definition:entry("mon_fry_whitefish")
-definition:entry("mon_fish_whitefish_round")
-definition:entry("mon_fry_whitefish_round")
-definition:entry("mon_fish_sbass")
-definition:entry("mon_fry_sbass")
-definition:entry("mon_fish_pbass")
-definition:entry("mon_fry_pbass")
-definition:entry("mon_fish_perch")
-definition:entry("mon_fry_perch")
-definition:entry("mon_fish_walleye")
-definition:entry("mon_fry_walleye")
-definition:entry("mon_fish_sunfish")
-definition:entry("mon_fry_sunfish")
-definition:entry("mon_fish_pumpkinseed")
-definition:entry("mon_fry_pumpkinseed")
-definition:entry("mon_fish_bluegill")
-definition:entry("mon_fry_bluegill")
-definition:entry("mon_fish_redbreast")
-definition:entry("mon_fry_redbreast")
-definition:entry("mon_fish_green_sunfish")
-definition:entry("mon_fry_green_sunfish")
-definition:entry("mon_fish_rock_bass")
-definition:entry("mon_fry_rock_bass")
-definition:entry("mon_fish_calico_bass")
-definition:entry("mon_fry_calico_bass")
-definition:entry("mon_fish_warmouth")
-definition:entry("mon_fry_warmouth")
-definition:entry("mon_fish_bullhead")
-definition:entry("mon_fry_bullhead")
-definition:entry("mon_fish_bullhead_yellow")
-definition:entry("mon_fry_bullhead_yellow")
-definition:entry("mon_fish_channel_catfish")
-definition:entry("mon_fry_channel_catfish")
-definition:entry("mon_fish_white_catfish")
-definition:entry("mon_fry_white_catfish")
-definition:entry("mon_fish_pike")
-definition:entry("mon_fry_pike")
-definition:entry("mon_fish_pickerel")
-definition:entry("mon_fry_pickerel")
-definition:entry("mon_fish_pickerel_american")
-definition:entry("mon_fry_pickerel_american")
-definition:entry("mon_fish_muskellunge")
-definition:entry("mon_fry_muskellunge")
-definition:entry("mon_fish_white_sucker")
-definition:entry("mon_fry_white_sucker")
-definition:entry("mon_fish_grass_carp")
-definition:entry("mon_fry_grass_carp")
-definition:entry("mon_fish_bowfin")
-definition:entry("mon_fry_bowfin")
-definition:entry("mon_fish_gar_longnose")
-definition:entry("mon_fry_gar_longnose")
-definition:entry("mon_fish_burbot")
-definition:entry("mon_fry_burbot")
-definition:entry("mon_fish_sturgeon_lake")
-definition:entry("mon_fry_sturgeon_lake")
-definition:entry("mon_fish_sturgeon_shortnose")
-definition:entry("mon_fry_sturgeon_shortnose")
-definition:entry("mon_fish_fallfish")
-definition:entry("mon_fry_fallfish")
-definition:entry("mon_bear_cub")
-definition:entry("mon_bear")
-definition:entry("mon_beaver")
-definition:entry("mon_boar_wild_piglet")
-definition:entry("mon_boar_wild")
-definition:entry("mon_bobcat")
-definition:entry("mon_chipmunk")
-definition:entry("mon_coyote")
-definition:entry("mon_hare")
-definition:entry("mon_groundhog")
-definition:entry("mon_lemming")
-definition:entry("mon_moose")
-definition:entry("mon_muskrat")
-definition:entry("mon_fowler_toad")
-definition:entry("mon_fowler_tadpole")
-definition:entry("mon_freedom_toad")
-definition:entry("mon_freedom_tadpole")
-definition:entry("mon_peeper_frog")
-definition:entry("mon_peeper_tadpole")
-definition:entry("mon_gray_frog")
-definition:entry("mon_gray_tadpole")
-definition:entry("mon_rattlesnake")
-definition:entry("mon_rattlesnake_s")
-definition:entry("mon_gartersnake")
-definition:entry("mon_gartersnake_baby")
-definition:entry("mon_wormsnake")
-definition:entry("mon_wormsnake_baby")
-definition:entry("mon_turtle_painted")
-definition:entry("mon_turtle_painted_baby")
-definition:entry("mon_turtle_snapping_common")
-definition:entry("mon_turtle_snapping_common_baby")
-definition:entry("mon_skink_fivelined")
-definition:entry("mon_skink_fivelined_baby")
-definition:entry("mon_bear_mutant_3headed")
-definition:entry("mon_beaver_mutant_huge")
-definition:entry("mon_beaver_mutant_avian")
-definition:entry("mon_coyote_mutant_shark")
-definition:entry("mon_coyote_mutant_venom")
-definition:entry("mon_tusked_moose_calf")
-definition:entry("mon_tusked_moose")
-definition:entry("mon_zoose_brute")
-definition:entry("mon_zoose_thorny")
-definition:entry("mon_zombeaver")
-definition:entry("mon_zoose")
-content.add(definition)
 
 require("requirements")
-
 require("weather_generators")
-
 require("overmap_locations")
-
 require("food_recipes")
-
 require("item_groups")
-
 require("item_group_changes")
-
 require("effect_types")
-
 require("monster_groups")
-
 require("overmap_connections")
-
 require("migrations")
-
 require("monster_attack_predicates")
