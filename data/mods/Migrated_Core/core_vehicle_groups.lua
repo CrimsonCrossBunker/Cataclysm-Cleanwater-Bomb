@@ -3,11 +3,11 @@ local content = ccb.content
 
 -- Native weighted vehicle groups
 local function replace_vehicle_group(id, vehicles)
-    local definition = content.VehicleGroup { id = id }
+    local group = content.VehicleGroup { id = id }
     for _, entry in ipairs(vehicles) do
-        definition:vehicle(entry[1], entry[2])
+        group:vehicle(entry[1], entry[2])
     end
-    content.replace(definition)
+    content.replace(group)
 end
 
 replace_vehicle_group("city_vehicles", {

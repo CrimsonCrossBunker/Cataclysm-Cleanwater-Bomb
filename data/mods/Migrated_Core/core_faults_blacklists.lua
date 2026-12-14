@@ -6,17 +6,17 @@ local function replace_faults(entries)
     for _, spec in ipairs(entries) do
         local calls = spec.calls
         spec.calls = nil
-        local definition = content.Fault(spec)
+        local fault = content.Fault(spec)
         if calls then
             for _, call in ipairs(calls) do
                 if call[1] == "flag" then
-                    definition:flag(call[2])
+                    fault:flag(call[2])
                 elseif call[1] == "block_fault" then
-                    definition:block_fault(call[2])
+                    fault:block_fault(call[2])
                 end
             end
         end
-        content.replace(definition)
+        content.replace(fault)
     end
 end
 
@@ -244,11 +244,15 @@ replace_faults {
 }
 
 -- Native scenario blacklists
-do
-    local definition = content.Blacklist {
-        kind = "scenario",
-        whitelist = false,
+for _, spec in ipairs({
+    { kind = "scenario", whitelist = false, entries = { "defense_mode_fortified" } },
+}) do
+    local blacklist = content.Blacklist {
+        kind = spec.kind,
+        whitelist = spec.whitelist,
     }
-    definition:entry("defense_mode_fortified")
-    content.add(definition)
+    for _, entry_id in ipairs(spec.entries) do
+        blacklist:entry(entry_id)
+    end
+    content.add(blacklist)
 end

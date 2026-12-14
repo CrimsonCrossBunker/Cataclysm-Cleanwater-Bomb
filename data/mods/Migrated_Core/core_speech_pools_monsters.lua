@@ -3,11 +3,11 @@ local content = ccb.content
 
 -- Native speaker-labelled speech pools (dolls, civilians, ferals, bots, and mi-go)
 local function replace_speech_pool(id, lines)
-    local definition = content.SpeechPool { id = id }
+    local pool = content.SpeechPool { id = id }
     for _, entry in ipairs(lines) do
-        definition:line(entry[1], entry[2])
+        pool:line(entry[1], entry[2])
     end
-    content.replace(definition)
+    content.replace(pool)
 end
 
 replace_speech_pool("creepy_doll", {

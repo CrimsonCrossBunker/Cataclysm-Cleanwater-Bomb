@@ -24,7 +24,7 @@ local function replace_json_flags(entries)
             if taste_modifier == nil then
                 taste_modifier = 0
             end
-            local definition = content.JsonFlag {
+            local flag = content.JsonFlag {
                 id = spec.id,
                 info = spec.info,
                 name = spec.name,
@@ -37,10 +37,10 @@ local function replace_json_flags(entries)
             }
             if spec.conflicts_with then
                 for _, flag_id in ipairs(spec.conflicts_with) do
-                    definition:conflicts_with(flag_id)
+                    flag:conflicts_with(flag_id)
                 end
             end
-            content.replace(definition)
+            content.replace(flag)
         end
     end
 end
