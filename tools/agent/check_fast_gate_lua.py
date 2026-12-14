@@ -43,12 +43,16 @@ LEGACY_EOC_RE = re.compile(
     r"""(?:\b(?:H\.(?:run_eoc|test_eoc|schedule_eoc)|ctx\.vars)\b"""
     r"""|\b(?:E\.(?:run|cond)|COND|EOC)\s*\["""
     r"""|\bH\.set_var\s*\(\s*["']context["']"""
+    r"""|\b(?:call_eoc(?:_in_mod)?|schedule_eoc_in_mod|register_transition_alias|resolve_transition_target|ccb_hooks_transition)\b"""
+    r"""|\btransition\.(?:call_eoc|test_eoc|schedule_eoc)\b"""
     r"""|["'](?:eoc|eoc_glob):)"""
 )
 
 MIGRATION_FORBIDDEN_EOC_RE = re.compile(
     r"""(?:\b(?:H\.(?:run_eoc|test_eoc|schedule_eoc|set_var)|ctx\.vars)\b"""
-    r"""|\b(?:E\.(?:run|cond)|COND|EOC)\s*\[)"""
+    r"""|\b(?:E\.(?:run|cond)|COND|EOC)\s*\["""
+    r"""|\b(?:call_eoc(?:_in_mod)?|schedule_eoc_in_mod|register_transition_alias|resolve_transition_target|ccb_hooks_transition)\b"""
+    r"""|\btransition\.(?:call_eoc|test_eoc|schedule_eoc)\b)"""
 )
 
 HOOK_METHODS = frozenset(
@@ -71,8 +75,13 @@ MIGRATION_ALLOWED_TOP_CALLS = frozenset(
         "migrate_task_handler",
         "retire_task_handler",
         "migrate_task",
+        "migrate_world_every",
         "retire_task",
         "retire_tasks",
+        "install_default_migrations",
+        "install_rc5_task_migrations",
+        "install_retired_shadow_reclaimer_tasks",
+        "parse_tripoint_if_string",
         "ipairs",
         "pairs",
         "next",
@@ -87,17 +96,22 @@ MIGRATION_ALLOWED_CCB_CHAINS = frozenset(
     }
 )
 
-MIGRATION_ALLOWED_TRANSITION_METHODS = frozenset(
+MIGRATION_ALLOWED_TASK_METHODS = frozenset(
     {
         "migrate_task",
+        "migrate_world_every",
         "retire_task",
         "retire_tasks",
+        "install_default_migrations",
+        "install_rc5_task_migrations",
+        "install_retired_shadow_reclaimer_tasks",
+        "parse_tripoint_if_string",
     }
 )
 
 
-def is_transition_bridge(rel: str) -> bool:
-    return rel == "data/lua/ccb_hooks_transition.lua"
+def is_std_task_migrations(rel: str) -> bool:
+    return rel == "data/lua/std/task_migrations.lua"
 
 
 def is_migration_task_handlers(rel: str) -> bool:
@@ -304,7 +318,7 @@ def check_migration_task_handlers_file(
             )
     hook_aliases = collect_hook_aliases(tokens)
     ccb_aliases = {"ccb"}
-    transition_aliases: set[str] = set()
+    task_migration_aliases: set[str] = set()
     runtime_aliases: set[str] = set()
     fn_aliases = set(MIGRATION_ALLOWED_TOP_CALLS)
     n = len(tokens)
@@ -325,8 +339,13 @@ def check_migration_task_handlers_file(
         req_target = match_require_target(tokens, i)
         if req_target == "ccb":
             ccb_aliases.add(tokens[i + 1].value)
+        elif req_target == "std.task_migrations":
+            task_migration_aliases.add(tokens[i + 1].value)
         elif req_target == "ccb_hooks_transition":
-            transition_aliases.add(tokens[i + 1].value)
+            errors.append(
+                f"{rel}:{tok.line}: obsolete 'ccb_hooks_transition' forbidden; "
+                "use 'std.task_migrations'"
+            )
         elif (
             i + 5 < n
             and tok.kind == "IDENT"
@@ -356,8 +375,8 @@ def check_migration_task_handlers_file(
                 fn_aliases.add(target)
             elif (
                 has_dot
-                and rhs in transition_aliases
-                and attr in MIGRATION_ALLOWED_TRANSITION_METHODS
+                and rhs in task_migration_aliases
+                and attr in MIGRATION_ALLOWED_TASK_METHODS
             ):
                 fn_aliases.add(target)
 
@@ -399,11 +418,11 @@ def check_migration_task_handlers_file(
                     f"{rel}:{tok.line}: '{norm}' forbidden in "
                     "migrations/task_handlers.lua"
                 )
-        elif parts[0] in transition_aliases and len(parts) >= 2:
-            if parts[1] not in MIGRATION_ALLOWED_TRANSITION_METHODS:
+        elif parts[0] in task_migration_aliases and len(parts) >= 2:
+            if parts[1] not in MIGRATION_ALLOWED_TASK_METHODS:
                 errors.append(
-                    f"{rel}:{tok.line}: transition method '{chain}' forbidden "
-                    "in migrations/task_handlers.lua"
+                    f"{rel}:{tok.line}: task_migrations method '{chain}' "
+                    "forbidden in migrations/task_handlers.lua"
                 )
         elif func_depth == 0 and brace_depth == 0:
             leaf = parts[-1]
@@ -469,28 +488,16 @@ def measure_lua_eoc_ratchet(root: Path) -> dict[str, object]:
             helpers[helper_rel] = count_legacy_eoc_in_text(
                 hp.read_text(encoding="utf-8", errors="replace")
             )
-    tb_path = root / "data/lua/ccb_hooks_transition.lua"
-    tb_count = (
-        count_legacy_eoc_in_text(
-            tb_path.read_text(encoding="utf-8", errors="replace")
-        )
-        if tb_path.is_file()
-        else 0
-    )
     return {
         "mods": mods,
         "lua_helpers": helpers,
-        "transition_bridge": {
-            "path": "data/lua/ccb_hooks_transition.lua",
-            "max_count": tb_count,
-        },
     }
 
 
 def check_lua_eoc_ratchet(
     root: Path, targets: list[str], errors: list[str]
 ) -> None:
-    """Enforce monotonic non-increase for touched mods and bridge."""
+    """Enforce monotonic non-increase for touched mods and helpers."""
     ratchet_path = root / "ai/refactor/ratchet.json"
     if not ratchet_path.is_file():
         return
@@ -507,7 +514,6 @@ def check_lua_eoc_ratchet(
     helper_caps = lua_ratchet.get("lua_helpers") or {}
     touched_mods: set[str] = set()
     touched_helpers: set[str] = set()
-    check_transition = False
     for rel in targets:
         parts = Path(rel).parts
         if (
@@ -519,8 +525,6 @@ def check_lua_eoc_ratchet(
             touched_mods.add(parts[2])
         if rel in helper_caps:
             touched_helpers.add(rel)
-        if is_transition_bridge(rel):
-            check_transition = True
 
     for mod_name in sorted(touched_mods):
         cap = int(mod_caps.get(mod_name, 0))
@@ -547,20 +551,6 @@ def check_lua_eoc_ratchet(
                 f"exceeds ratchet max {cap}"
             )
 
-    if check_transition:
-        tb = lua_ratchet.get("transition_bridge") or {}
-        tb_cap = tb.get("max_count")
-        tb_path = root / "data/lua/ccb_hooks_transition.lua"
-        if isinstance(tb_cap, int) and tb_path.is_file():
-            cur = count_legacy_eoc_in_text(
-                tb_path.read_text(encoding="utf-8", errors="replace")
-            )
-            if cur > tb_cap:
-                errors.append(
-                    "data/lua/ccb_hooks_transition.lua: legacy EOC count "
-                    f"{cur} exceeds ratchet max {tb_cap}"
-                )
-
 
 def check_lua_file(
     rel: str,
@@ -571,32 +561,41 @@ def check_lua_file(
     errors: list[str],
 ) -> None:
     """Validate one data/*.lua file against Hook ID and EOC rules."""
+    if rel == "data/lua/ccb_hooks_transition.lua":
+        errors.append(f"{rel}: obsolete transition bridge file is forbidden")
     if is_migration_task_handlers(rel):
         tokens = tokenize_lua(text)
         check_migration_task_handlers_file(rel, text, tokens, errors)
         return
+    if is_std_task_migrations(rel):
+        for lineno, line in enumerate(blank_lua_comments(text), start=1):
+            if MIGRATION_FORBIDDEN_EOC_RE.search(line):
+                errors.append(
+                    f"{rel}:{lineno}: legacy EOC / transition call forbidden "
+                    "inside std/task_migrations.lua"
+                )
+        return
 
     blanked = blank_lua_comments(text)
-    if not is_transition_bridge(rel):
-        for lineno, raw_line in added_diff_lines:
-            clean_line = (
-                blanked[lineno - 1]
-                if 1 <= lineno <= len(blanked)
-                else raw_line
+    for lineno, raw_line in added_diff_lines:
+        clean_line = (
+            blanked[lineno - 1]
+            if 1 <= lineno <= len(blanked)
+            else raw_line
+        )
+        if not clean_line.strip():
+            continue
+        if LUA_MACHINE_HASH_RE.search(clean_line):
+            errors.append(
+                f"{rel}:{lineno}: new EOC handler / machine-hashed "
+                "identifier pattern forbidden in Lua"
             )
-            if not clean_line.strip():
-                continue
-            if LUA_MACHINE_HASH_RE.search(clean_line):
-                errors.append(
-                    f"{rel}:{lineno}: new EOC handler / machine-hashed "
-                    "identifier pattern forbidden in Lua"
-                )
-                continue
-            if LEGACY_EOC_RE.search(clean_line):
-                errors.append(
-                    f"{rel}:{lineno}: legacy EOC pattern forbidden on "
-                    "added/modified Lua line"
-                )
+            continue
+        if LEGACY_EOC_RE.search(clean_line):
+            errors.append(
+                f"{rel}:{lineno}: legacy EOC pattern forbidden on "
+                "added/modified Lua line"
+            )
 
     parts = Path(rel).parts
     owning_prefix: str | None = None

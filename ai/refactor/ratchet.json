@@ -348,7 +348,7 @@
       "cata_Delight": 0,
       "cbm_slots": 0,
       "classic_zombies": 0,
-      "dda": 2065,
+      "dda": 0,
       "dda_tutorial": 0,
       "deadly_bites": 0,
       "default": 0,
@@ -366,12 +366,8 @@
       "vehicle_degradation": 0
     },
     "lua_helpers": {
-      "data/lua/ccb_lua_idioms.lua": 1,
-      "data/lua/ccb_runtime_helpers.lua": 26
-    },
-    "transition_bridge": {
-      "path": "data/lua/ccb_hooks_transition.lua",
-      "max_count": 19
+      "data/lua/ccb_lua_idioms.lua": 0,
+      "data/lua/ccb_runtime_helpers.lua": 0
     }
   }
 }

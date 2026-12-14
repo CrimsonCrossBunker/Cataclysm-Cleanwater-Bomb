@@ -313,10 +313,9 @@ class FastGateTest(unittest.TestCase):
                 {
                     "schema_version": 2,
                     "lua_eoc_ratchet": {
-                        "mods": {"dda": 1},
-                        "transition_bridge": {
-                            "path": "data/lua/ccb_hooks_transition.lua",
-                            "max_count": 2,
+                        "mods": {"dda": 0},
+                        "lua_helpers": {
+                            "data/lua/ccb_runtime_helpers.lua": 0,
                         },
                     },
                 }
@@ -349,21 +348,27 @@ class FastGateTest(unittest.TestCase):
             root,
             "data/mods/dda/migrations/task_handlers.lua",
             "local ccb = require('ccb')\n"
-            "local transition = require('ccb_hooks_transition')\n"
+            "local task_migrations = require('std.task_migrations')\n"
             "ccb.runtime.migrate_task_handler('ccb', 'eoc:OLD', function(old)\n"
             "    return { handler_id = '__ccb_hook_task', payload_version = 1,\n"
             "             payload = { hook_id = 'dda:portal_storm.worsen', args = old } }\n"
             "end)\n"
-            "transition.retire_tasks({ { 'no_hope', 'eoc:SHADOW_OLD' } })\n",
+            "task_migrations.migrate_world_every('ccb', 'eoc_glob:TICK', 'dda:portal_storm.worsen')\n"
+            "task_migrations.retire_tasks({ { 'no_hope', 'eoc:SHADOW_OLD' } })\n",
         )
-        valid_bridge = self.write(
+        valid_std_mig = self.write(
             root,
-            "data/lua/ccb_hooks_transition.lua",
-            "local function call_old(ctx) return H.run_eoc('EOC_A', ctx) end\n",
+            "data/lua/std/task_migrations.lua",
+            "local ccb = require('ccb')\n"
+            "local M = {}\n"
+            "function M.install_default_migrations()\n"
+            "    ccb.runtime.migrate_task_handler('ccb', 'eoc:EOC_RESET_DREAM_COUNTER', function() return {} end)\n"
+            "end\n"
+            "return M\n",
         )
         ok_report = run_fast_gate(
             root,
-            files=[valid_dda, valid_mig, valid_bridge],
+            files=[valid_dda, valid_mig, valid_std_mig],
             added_files=set(),
         )
         self.assertTrue(ok_report.passed, ok_report.errors)
@@ -384,6 +389,7 @@ class FastGateTest(unittest.TestCase):
             root,
             "data/mods/Magiclysm/migrations/task_handlers.lua",
             "local hooks = require('ccb_hooks')\n"
+            "local transition = require('ccb_hooks_transition')\n"
             "hooks.define { id = 'magiclysm:bad.hook', params = {} }\n"
             "ccb.tasks.after(1, 'tick', {}, 1, 'world')\n"
             "H.run_eoc('EOC_BAD')\n"
@@ -392,19 +398,26 @@ class FastGateTest(unittest.TestCase):
         bad_ratchet_mod = self.write(
             root,
             "data/mods/dda/legacy_existing.lua",
-            "local function x() return H.run_eoc('E1') end\n"
-            "local function y() return H.run_eoc('E2') end\n",
+            "local function x() return H.run_eoc('E1') end\n",
+        )
+        bad_helper = self.write(
+            root,
+            "data/lua/ccb_runtime_helpers.lua",
+            "local function a() return ccb.runtime.call_eoc('EOC_A', {}) end\n",
         )
         bad_bridge = self.write(
             root,
             "data/lua/ccb_hooks_transition.lua",
-            "local a = H.run_eoc('A')\n"
-            "local b = H.test_eoc('B')\n"
-            "local c = H.schedule_eoc(1, 'eoc:C')\n",
+            "local function call_old(ctx) return H.run_eoc('EOC_A', ctx) end\n",
+        )
+        bad_std_mig = self.write(
+            root,
+            "data/lua/std/task_migrations.lua",
+            "local function f() return ccb.runtime.call_eoc('EOC_X', {}) end\n",
         )
         bad_report = run_fast_gate(
             root,
-            files=[bad_hooks, bad_mig, bad_ratchet_mod, bad_bridge],
+            files=[bad_hooks, bad_mig, bad_ratchet_mod, bad_helper, bad_bridge, bad_std_mig],
             added_files=set(),
         )
         self.assertFalse(bad_report.passed)
@@ -416,12 +429,15 @@ class FastGateTest(unittest.TestCase):
         self.assertIn("invalid hook ID 'dda:no_dot'", joined)
         self.assertIn("unknown/unnormalized hook prefix 'mindovermatter'", joined)
         self.assertIn("unknown/unnormalized hook prefix 'unknown_mod'", joined)
+        self.assertIn("obsolete 'ccb_hooks_transition' forbidden; use 'std.task_migrations'", joined)
         self.assertIn("hooks.define forbidden in migrations/task_handlers.lua", joined)
         self.assertIn("'ccb.tasks.after' forbidden in migrations/task_handlers.lua", joined)
         self.assertIn("legacy EOC logic forbidden inside migrations/task_handlers.lua", joined)
         self.assertIn("only allows migrate_task_handler/retirement rules, got 'some_gameplay_fn'", joined)
-        self.assertIn("data/mods/dda: legacy EOC count 2 exceeds ratchet max 1", joined)
-        self.assertIn("data/lua/ccb_hooks_transition.lua: legacy EOC count 4 exceeds ratchet max 2", joined)
+        self.assertIn("data/mods/dda: legacy EOC count 1 exceeds ratchet max 0", joined)
+        self.assertIn("data/lua/ccb_runtime_helpers.lua: legacy EOC count 1 exceeds ratchet max 0", joined)
+        self.assertIn("data/lua/ccb_hooks_transition.lua: obsolete transition bridge file is forbidden", joined)
+        self.assertIn("data/lua/std/task_migrations.lua:1: legacy EOC / transition call forbidden", joined)
 
 
 if __name__ == "__main__":
