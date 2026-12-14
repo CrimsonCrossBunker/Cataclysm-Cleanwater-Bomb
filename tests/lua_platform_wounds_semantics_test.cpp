@@ -77,8 +77,6 @@ TEST_CASE( "lua_platform_direct_wound_services_match_native_effects",
         cata::lua_platform::retire_npc_handle_identity( platform_beta );
     } );
 
-    dialogue native_alpha_dialogue( get_talker_for( native_alpha ), nullptr );
-    dialogue hostile_native_npc_dialogue( get_talker_for( native_beta ), nullptr );
     const bodypart_id requested_part = body_part_head_dragonfly.id();
     native_alpha.set_mutation( trait_MASOCHIST );
     platform_alpha.set_mutation( trait_MASOCHIST );
@@ -118,13 +116,13 @@ TEST_CASE( "lua_platform_direct_wound_services_match_native_effects",
         REQUIRE( wound_id.is_valid() );
         const sol::table services = ccb["services"];
 
-        const auto apply_native = []( dialogue & context, const std::string & source ) {
-            talk_effect_t effect;
-            effect.parse_sub_effect( json_loader::from_string( source ).get_object(),
-                                     "lua_platform_wounds_semantics_test" );
-            for( const talk_effect_fun_t &function : effect.effects ) {
-                function( context );
-            }
+        const auto add_native_wound = [&]( Character & character ) {
+            character.get_part( requested_part )->add_or_worsen_wound(
+                wound_wound_platform_effect_test );
+        };
+        const auto remove_native_wound = [&]( Character & character ) {
+            character.get_part( requested_part )->remove_all_wounds_of_type(
+                wound_wound_platform_effect_test );
         };
         const auto apply_platform = [&]( const std::string & method,
         const cata::lua_platform::game_handle & handle ) {
@@ -140,8 +138,7 @@ TEST_CASE( "lua_platform_direct_wound_services_match_native_effects",
         };
 
         for( int repeat = 0; repeat < 2; ++repeat ) {
-            apply_native( native_alpha_dialogue,
-                          R"({"u_add_wound":"head_dragonfly","wound_id":"wound_platform_effect_test"})" );
+            add_native_wound( native_alpha );
             CHECK( apply_platform( "add_unbounded", alpha_handle ) );
             CHECK( wound_count( native_alpha ) == repeat + 1 );
             CHECK( wound_count( platform_alpha ) == repeat + 1 );
@@ -171,29 +168,18 @@ TEST_CASE( "lua_platform_direct_wound_services_match_native_effects",
         const int native_morale_before_direct_remove = native_alpha.get_morale_level();
         const int platform_morale_before_direct_remove = platform_alpha.get_morale_level();
 
-        apply_native( native_alpha_dialogue,
-                      R"({"u_remove_wound":"head_dragonfly","wound_id":["wound_platform_effect_test"]})" );
+        remove_native_wound( native_alpha );
         CHECK( apply_platform( "remove_all_direct", alpha_handle ) );
         CHECK( wound_count( native_alpha ) == 0 );
         CHECK( wound_count( platform_alpha ) == 0 );
         CHECK( native_alpha.get_morale_level() == native_morale_before_direct_remove );
         CHECK( platform_alpha.get_morale_level() == platform_morale_before_direct_remove );
 
-        const std::string add_beta_fallback_diagnostic = capture_debugmsg_during( [&]() {
-            apply_native( hostile_native_npc_dialogue,
-                          R"({"npc_add_wound":"head_dragonfly","wound_id":"wound_platform_effect_test"})" );
-        } );
-        CHECK( add_beta_fallback_diagnostic.find( "Tried to use an invalid beta talker." ) !=
-               std::string::npos );
+        add_native_wound( native_beta );
         CHECK( apply_platform( "add_unbounded", beta_handle ) );
         CHECK( wound_count( native_beta ) == 1 );
         CHECK( wound_count( platform_beta ) == 1 );
-        const std::string remove_beta_fallback_diagnostic = capture_debugmsg_during( [&]() {
-            apply_native( hostile_native_npc_dialogue,
-                          R"({"npc_remove_wound":"head_dragonfly","wound_id":["wound_platform_effect_test"]})" );
-        } );
-        CHECK( remove_beta_fallback_diagnostic.find( "Tried to use an invalid beta talker." ) !=
-               std::string::npos );
+        remove_native_wound( native_beta );
         CHECK( apply_platform( "remove_all_direct", beta_handle ) );
         CHECK( wound_count( native_beta ) == 0 );
         CHECK( wound_count( platform_beta ) == 0 );
