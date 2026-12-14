@@ -16,6 +16,7 @@
 #include "domains/systems/text_snippets.h"
 #include "domains/systems/translation.h"
 #include "legacy_frontends/menus/uilist.h"
+#include "legacy_frontends/ui_prompt_hook.h"
 #include <memory>
 #include <limits>
 #include <optional>
@@ -44,7 +45,7 @@ TEST_CASE( "lua_platform_translation_fallback_and_lifetime",
 
     const auto run = [&lua]( std::string_view source ) {
         const sol::protected_function_result result = lua.safe_script(
-                source, sol::script_pass_on_error );
+                    source, sol::script_pass_on_error );
         if( !result.valid() ) {
             const sol::error error = result;
             INFO( error.what() );
@@ -75,9 +76,9 @@ TEST_CASE( "lua_platform_translation_fallback_and_lifetime",
     const sol::protected_function translate = ccb["services"]["translate"];
     for( const std::string &text : std::vector<std::string> {
     "", "ccb translation raw regression 1901", std::string( 1, '\0' ),
-    std::string( "ccb translation NUL regression 1901" ) + '\0' + "suffix" + '\0' + "tail",
-    std::string( 10000, 'x' ), std::string( 10000, 'x' ) + '\0' + "tail"
-} ) {
+        std::string( "ccb translation NUL regression 1901" ) + '\0' + "suffix" + '\0' + "tail",
+        std::string( 10000, 'x' ), std::string( 10000, 'x' ) + '\0' + "tail"
+    } ) {
         const sol::protected_function_result result = translate( text );
         REQUIRE( result.valid() );
         CHECK( result.get<std::string>() == to_translation( text ).translated() );
@@ -88,9 +89,9 @@ TEST_CASE( "lua_platform_translation_fallback_and_lifetime",
 #endif
         for( const std::string &context : std::vector<std::string> {
         "", std::string( 1, '\0' ), "ccb regression context 1901",
-        std::string( "ccb regression context 1901" ) + '\0' + "ignored suffix",
-        std::string( 10000, 'y' ), "CCB 翻译上下文 1901"
-    } ) {
+            std::string( "ccb regression context 1901" ) + '\0' + "ignored suffix",
+            std::string( 10000, 'y' ), "CCB 翻译上下文 1901"
+        } ) {
             CAPTURE( text.size(), context.size() );
             const sol::protected_function_result contextual_result = translate( text, context );
             REQUIRE( contextual_result.valid() );
@@ -305,7 +306,7 @@ TEST_CASE( "lua_platform_dialogue_text_preserves_raw_bytes_context_and_native_rn
     platform::set_active_runtimes( { runtime } );
     platform::runtime_world_ready( true );
     const platform::game_handle_runtime runtime_identity = platform::detail::runtime_handle_identity(
-            runtime );
+                runtime );
     const std::size_t world_generation = platform::runtime_world_generation();
     platform::dialogue::begin_session( conversation, runtime_identity, world_generation );
     const on_out_of_scope retire_session( [&]() {
@@ -313,14 +314,14 @@ TEST_CASE( "lua_platform_dialogue_text_preserves_raw_bytes_context_and_native_rn
     } );
     const std::string topic = "TALK_CCB_TEXT_RAW";
     const platform::dialogue::dialogue_session_ptr session = platform::dialogue::session_for(
-            conversation, topic, runtime_identity, world_generation );
+                conversation, topic, runtime_identity, world_generation );
     platform::dialogue::context context(
         lua.lua_state(), conversation, topic, false,
         "dialogue text context is stale", {}, session, runtime_identity, world_generation );
     REQUIRE( context.valid() );
     const sol::protected_function_result loaded = lua.safe_script(
-            "return function(ctx,text,item) return ctx:expand_text(text,item) end",
-            sol::script_pass_on_error );
+                "return function(ctx,text,item) return ctx:expand_text(text,item) end",
+                sol::script_pass_on_error );
     REQUIRE( loaded.valid() );
     const sol::protected_function expand = loaded.get<sol::protected_function>();
     const sol::protected_function expand_for = ccb["services"]["text"]["expand_for"];
@@ -388,7 +389,7 @@ TEST_CASE( "lua_platform_dialogue_text_preserves_raw_bytes_context_and_native_rn
     for( const std::string &text : texts ) {
         for( const std::string &item_id : std::vector<std::string> {
         "", "water", std::string( 300, 'i' ) + '\0' + "tail"
-    } ) {
+        } ) {
             for( const unsigned int seed : {
                      4854U, 4855U, 4856U
                  } ) {
@@ -415,7 +416,7 @@ TEST_CASE( "lua_platform_dialogue_text_preserves_raw_bytes_context_and_native_rn
                 std::string copied_actual;
                 const std::string copied_diagnostic = capture_debugmsg_during( [&]() {
                     const sol::protected_function_result copied = expand_for(
-                            text, alpha_handle, beta_handle, item_id, data );
+                                text, alpha_handle, beta_handle, item_id, data );
                     REQUIRE( copied.valid() );
                     const sol::table result = copied.get<sol::table>();
                     REQUIRE( result["ok"].get<bool>() );
@@ -445,7 +446,7 @@ TEST_CASE( "lua_platform_dialogue_text_preserves_raw_bytes_context_and_native_rn
     REQUIRE( omitted_item.valid() );
     CHECK( omitted_item.get<std::string>() == "context label" );
     const sol::protected_function_result nil_slots = expand_for(
-            "<context_val:ctx>", alpha_handle, sol::nil, sol::nil, data );
+                "<context_val:ctx>", alpha_handle, sol::nil, sol::nil, data );
     REQUIRE( nil_slots.valid() );
     const sol::table nil_result = nil_slots.get<sol::table>();
     REQUIRE( nil_result["ok"].get<bool>() );
@@ -458,7 +459,7 @@ TEST_CASE( "lua_platform_dialogue_text_preserves_raw_bytes_context_and_native_rn
     cyclic_context["cycle"] = cycle;
     const cata_default_random_engine before_cycle = rng_get_engine(); // NOLINT(cata-determinism)
     const sol::protected_function_result rejected_cycle = expand_for(
-            "<ccb_text_raw_4851>", alpha_handle, beta_handle, sol::nil, cyclic_context );
+                "<ccb_text_raw_4851>", alpha_handle, beta_handle, sol::nil, cyclic_context );
     CHECK_FALSE( rejected_cycle.valid() );
     CHECK( rng_get_engine() == before_cycle );
     cycle[1] = sol::nil;
@@ -535,7 +536,7 @@ TEST_CASE( "lua_platform_text_missing_participants_match_native_avatar_fallback"
     const std::string key = "ccb_text_fallback_4861";
     const diag_value *previous = player.maybe_get_value( key );
     const std::optional<diag_value> saved_label = previous ? std::make_optional(
-            *previous ) : std::nullopt;
+                *previous ) : std::nullopt;
     player.set_value( key, "avatar fallback" );
     const on_out_of_scope restore_label( [&]() {
         if( saved_label ) {
@@ -643,7 +644,7 @@ TEST_CASE( "lua_platform_text_missing_participants_match_native_avatar_fallback"
             rng_set_engine_seed( seed );
             platform::detail::callback_scope callback( *runtime );
             const sol::protected_function_result result = assign(
-                    handle_for( pair.alpha ), handle_for( pair.beta ), data );
+                        handle_for( pair.alpha ), handle_for( pair.beta ), data );
             REQUIRE( result.valid() );
             CHECK( result.get<std::string>() == expected );
             CHECK( data["output"].get<std::string>() == expected );
@@ -655,7 +656,7 @@ TEST_CASE( "lua_platform_text_missing_participants_match_native_avatar_fallback"
     const sol::object stale_beta = handle_for( &local_beta );
     platform::retire_npc_handle_identity( local_beta );
     const sol::protected_function_result rejected = expand_for(
-            text, handle_for( &local_alpha ), stale_beta, sol::nil, sol::nil, true );
+                text, handle_for( &local_alpha ), stale_beta, sol::nil, sol::nil, true );
     REQUIRE( rejected.valid() );
     const sol::table error = rejected.get<sol::table>();
     CHECK_FALSE( error["ok"].get<bool>() );
@@ -708,7 +709,7 @@ TEST_CASE( "lua_platform_text_input_preparation_preserves_native_limits_and_prov
          } ) {
         INFO( malformed );
         const sol::protected_function_result result = lua.safe_script( malformed,
-            sol::script_pass_on_error );
+                sol::script_pass_on_error );
         REQUIRE( result.valid() );
         CHECK_THROWS( cata::lua_platform::prepare_game_text_input_popup(
                           sol::make_object( lua, "" ), result.get<sol::table>() ) );
@@ -737,6 +738,8 @@ TEST_CASE( "lua_platform_text_input_preparation_preserves_native_limits_and_prov
 TEST_CASE( "lua_platform_interaction_menu_preserves_native_rows_and_text",
            "[lua][platform][interaction]" )
 {
+    ccb::core::scripted_ui_prompt_handler prompt_handler;
+    const ccb::core::scoped_ui_prompt_hook prompt_hook( &prompt_handler );
     sol::state lua;
     lua.open_libraries( sol::lib::base );
     const std::string long_text = std::string( 5000, 'x' ) + std::string( "\0tail", 5 );
@@ -823,6 +826,8 @@ TEST_CASE( "lua_platform_interaction_menu_preserves_native_rows_and_text",
 TEST_CASE( "lua_platform_interaction_menu_rejects_invalid_shapes_before_query",
            "[lua][platform][interaction]" )
 {
+    ccb::core::scripted_ui_prompt_handler prompt_handler;
+    const ccb::core::scoped_ui_prompt_hook prompt_hook( &prompt_handler );
     sol::state lua;
     lua.open_libraries( sol::lib::base, sol::lib::string );
     const std::vector<std::string_view> invalid_entries = {
@@ -836,7 +841,7 @@ TEST_CASE( "lua_platform_interaction_menu_rejects_invalid_shapes_before_query",
     for( const std::string_view invalid : invalid_entries ) {
         INFO( invalid );
         const sol::protected_function_result result = lua.safe_script(
-                invalid, sol::script_pass_on_error );
+                    invalid, sol::script_pass_on_error );
         REQUIRE( result.valid() );
         const sol::table entries = result.get<sol::table>();
         uilist menu;
@@ -854,7 +859,7 @@ TEST_CASE( "lua_platform_interaction_menu_rejects_invalid_shapes_before_query",
     for( const std::string_view invalid : invalid_options ) {
         INFO( invalid );
         const sol::protected_function_result result = lua.safe_script(
-                invalid, sol::script_pass_on_error );
+                    invalid, sol::script_pass_on_error );
         REQUIRE( result.valid() );
         const sol::table options = result.get<sol::table>();
         uilist menu;

@@ -494,6 +494,9 @@ ifeq ($(RELEASE), 1)
       LTOFLAGS += -flto
     else
       LTOFLAGS += -flto=jobserver -flto-odr-type-merging
+      ifeq ($(shell expr $(GCC_MAJOR) \<= 9 2>/dev/null), 1)
+        LTOFLAGS += -Wno-error=uninitialized -Wno-error=maybe-uninitialized
+      endif
     endif
   endif
   LTOFLAGS += -Wodr

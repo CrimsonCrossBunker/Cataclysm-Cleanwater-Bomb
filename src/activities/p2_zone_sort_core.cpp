@@ -49,8 +49,9 @@ static constexpr int zone_sort_batch_min_cost = 10;
 
 int zone_sort_activity_actor::batch_handling_cost( Character &you, const item &it )
 {
-    int cost = ccb::domains::character::item_handling_cost( you,  it, true, INVENTORY_HANDLING_PENALTY, -1,
-                                       /*bulk_cost=*/true );
+    int cost = ccb::domains::character::item_handling_cost( you,  it, true, INVENTORY_HANDLING_PENALTY,
+               -1,
+               /*bulk_cost=*/true );
     if( it.typeId() == last_batch_itype ) {
         cost = std::max( zone_sort_batch_min_cost, cost / zone_sort_batch_discount_divisor );
     } else {
@@ -417,7 +418,7 @@ bool zone_sort_activity_actor::stage_think( player_activity &act, Character &you
                 here, src_bub );
 
         // check if there is valid destination for any item of the tile
-        bool pickup_failure;
+        bool pickup_failure = false;
         bool spillable_skipped = false;
         bool has_items_to_work_on = zone_sorting::has_items_to_sort( you, src, zone_unload_options,
                                     other_activity_items, items, &pickup_failure, &spillable_skipped, &query );
@@ -574,7 +575,7 @@ bool zone_sort_activity_actor::find_dropoff_destination( Character &you,
     -> units::volume {
         const bool dest_vehicle_only = current_dropoff_zt_id != zone_type_id::NULL_ID() &&
         mgr.has_vehicle( current_dropoff_zt_id, here.get_abs( dest_bub ), fac_id, &query ) &&
-           !mgr.has_terrain( current_dropoff_zt_id, here.get_abs( dest_bub ), fac_id, &query );
+        !mgr.has_terrain( current_dropoff_zt_id, here.get_abs( dest_bub ), fac_id, &query );
         units::volume avail = 0_ml;
         for( const vpart_reference &vp_dest :
              ccb::internal::crafting_split::zone_cargo_parts_at( here, dest_bub ) )
