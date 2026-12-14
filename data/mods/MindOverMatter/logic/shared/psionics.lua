@@ -180,7 +180,7 @@ M.EXTRA_END_EFFECTS = {
 }
 
 function M.scaling_factor(int_val)
-    return (int_val + 10) / 20
+    return hooks.query("mom:math.scaling_factor", { value = int_val or 0 })
 end
 
 function M.weariness_power_scaling(actor)
@@ -275,7 +275,7 @@ end
 function M.int_to_level(actor, snap)
     local s = snap or helpers.char_snap(actor)
     local intel = (s and s.stats and s.stats.intelligence) or 0
-    return intel * 1.5
+    return hooks.query("mom:math.int_to_level", { actor = actor, intelligence = intel, mult = 1 })
 end
 
 function M.max_power_level(actor, crystal_flag)

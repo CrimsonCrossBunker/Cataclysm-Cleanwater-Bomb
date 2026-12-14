@@ -1,6 +1,6 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
-local mom_knacks_only_active = ccb.content.is_mod_active("mom_knacks_only")
 
 local function truthy(v)
     return v ~= false and v ~= nil and v ~= 0
@@ -131,17 +131,15 @@ local function creature_on_terrain_flag(actor, flag_id)
 end
 
 local function jmath_mom_int_to_level(payload)
-    return (char_stat(payload.speaker, "intelligence") * 1.5)
+    return hooks.query("mom:math.int_to_level", { actor = payload and payload.speaker or nil, mult = 1 })
 end
 
 local function jmath_mom_biokinesis_max_power_formula(payload)
     return (jmath_mom_int_to_level(payload) + ((truthy(char_has_wielded_flag(payload.speaker, "MATRIX_CRYSTAL_BIOKINESIS"))) and (6) or (0)))
 end
 
-local function jmath_scaling_factor(payload, _0)
-    local v = (_0 + 10) / 20
-    if mom_knacks_only_active then return math.min(v, 1.25) end
-    return v
+local function jmath_scaling_factor(_payload, _0)
+    return hooks.query("mom:math.scaling_factor", { value = _0 or 0 })
 end
 
 local function jmath_weariness_power_scaling(payload)

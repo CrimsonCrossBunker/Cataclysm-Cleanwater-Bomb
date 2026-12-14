@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local scaling = require("psychic_enchantment_scaling")
 local services = ccb.services
 local id = services.types.id
@@ -38,17 +39,21 @@ local function vitamin(actor, name)
     return character(actor) and checked(services.needs.get_vitamin(actor, id("vitamin", name))) or 0
 end
 
+local function attribute_scaling(actor)
+    return hooks.query("mom:math.scaling_factor", { value = intelligence(actor) })
+end
+
 local function power(actor)
     local attunement = number(actor, "nether_attunement_power_scaling")
     if attunement == 0 then return 0 end
     local fatigue = scaling.weariness_from(function(effect) return intensity(actor, effect) end)
-    return ccb.runtime.call_number("attribute_scaling", intelligence(actor)) * attunement * fatigue
+    return attribute_scaling(actor) * attunement * fatigue
 end
 
 local function maximum_level(actor, flag)
     if not character(actor) then return 0 end
     local crystal = checked(services.inventory.wielded_matches(actor, id("json_flag", flag)))
-    return intelligence(actor) * 1.5 + (crystal and 6 or 0)
+    return hooks.query("mom:math.int_to_level", { actor = actor, intelligence = intelligence(actor), mult = 1 }) + (crystal and 6 or 0)
 end
 
 local function stat(name, compute)
@@ -56,19 +61,19 @@ local function stat(name, compute)
 end
 
 stat("scale_electrokin_zap_attacked_min_damage", function(actor)
-    return (level(actor, "electrokinesis_zap_enemies") / 4 + 1) * ccb.runtime.call_number("attribute_scaling", intelligence(actor)) * number(actor, "nether_attunement_power_scaling")
+    return (level(actor, "electrokinesis_zap_enemies") / 4 + 1) * attribute_scaling(actor) * number(actor, "nether_attunement_power_scaling")
 end)
 
 stat("scale_electrokin_zap_attacked_max_damage", function(actor)
-    return (level(actor, "electrokinesis_zap_enemies") / 2 + 5) * ccb.runtime.call_number("attribute_scaling", intelligence(actor)) * number(actor, "nether_attunement_power_scaling")
+    return (level(actor, "electrokinesis_zap_enemies") / 2 + 5) * attribute_scaling(actor) * number(actor, "nether_attunement_power_scaling")
 end)
 
 stat("scale_electrokin_zap_attack_min_damage", function(actor)
-    return (level(actor, "electrokinetic_melee_attacks") / 3 + 3) * ccb.runtime.call_number("attribute_scaling", intelligence(actor)) * number(actor, "nether_attunement_power_scaling")
+    return (level(actor, "electrokinetic_melee_attacks") / 3 + 3) * attribute_scaling(actor) * number(actor, "nether_attunement_power_scaling")
 end)
 
 stat("scale_electrokin_zap_attack_max_damage", function(actor)
-    return (level(actor, "electrokinetic_melee_attacks") / 1.5 + 10) * ccb.runtime.call_number("attribute_scaling", intelligence(actor)) * number(actor, "nether_attunement_power_scaling")
+    return (level(actor, "electrokinetic_melee_attacks") / 1.5 + 10) * attribute_scaling(actor) * number(actor, "nether_attunement_power_scaling")
 end)
 
 stat("scale_photokin_blinding_glare_attack_max_level", function(actor)
@@ -76,7 +81,7 @@ stat("scale_photokin_blinding_glare_attack_max_level", function(actor)
 end)
 
 stat("scale_photokin_blinding_glare_attack_min_aoe", function(actor)
-    return math.min((level(actor, "photokinetic_blinding_glare") * 1.2 + 5) * ccb.runtime.call_number("attribute_scaling", intelligence(actor)) * number(actor, "nether_attunement_power_scaling"), 40)
+    return math.min((level(actor, "photokinetic_blinding_glare") * 1.2 + 5) * attribute_scaling(actor) * number(actor, "nether_attunement_power_scaling"), 40)
 end)
 
 stat("scale_pyro_aura_attack_min_damage", function(actor)
@@ -104,15 +109,15 @@ stat("scale_telepathic_blast_radius_mind_cry_max_level", function(actor)
 end)
 
 stat("scale_telepathic_blast_radius_mind_cry_min_damage", function(actor)
-    return 9 * ccb.runtime.call_number("attribute_scaling", intelligence(actor)) * number(actor, "nether_attunement_power_scaling")
+    return 9 * attribute_scaling(actor) * number(actor, "nether_attunement_power_scaling")
 end)
 
 stat("scale_telepathic_blast_radius_mind_cry_max_damage", function(actor)
-    return 15 * ccb.runtime.call_number("attribute_scaling", intelligence(actor)) * number(actor, "nether_attunement_power_scaling")
+    return 15 * attribute_scaling(actor) * number(actor, "nether_attunement_power_scaling")
 end)
 
 stat("scale_telepathic_blast_radius_mind_cry_min_aoe", function(actor)
-    return math.min(9.2 * ccb.runtime.call_number("attribute_scaling", intelligence(actor)) * number(actor, "nether_attunement_power_scaling"), 40)
+    return math.min(9.2 * attribute_scaling(actor) * number(actor, "nether_attunement_power_scaling"), 40)
 end)
 
 stat("scale_biokin_sealed_system_max_level", function(actor)
@@ -176,15 +181,15 @@ stat("scale_electrokinetic_lightning_aura_spark_max_level", function(actor)
 end)
 
 stat("scale_electrokinetic_lightning_aura_attack_placeholder_min_damage", function(actor)
-    return (level(actor, "electrokinetic_lightning_aura") * 1 + 5) * ccb.runtime.call_number("attribute_scaling", intelligence(actor))
+    return (level(actor, "electrokinetic_lightning_aura") * 1 + 5) * attribute_scaling(actor)
 end)
 
 stat("scale_electrokinetic_lightning_aura_attack_placeholder_max_damage", function(actor)
-    return (level(actor, "electrokinetic_lightning_bolt") * 1.5 + 20) * ccb.runtime.call_number("attribute_scaling", intelligence(actor))
+    return (level(actor, "electrokinetic_lightning_bolt") * 1.5 + 20) * attribute_scaling(actor)
 end)
 
 stat("scale_electrokinetic_lightning_aura_attack_placeholder_min_range", function(actor)
-    return math.min((level(actor, "electrokinetic_lightning_aura") * 0.33 + 2) * ccb.runtime.call_number("attribute_scaling", intelligence(actor)), 10)
+    return math.min((level(actor, "electrokinetic_lightning_aura") * 0.33 + 2) * attribute_scaling(actor), 10)
 end)
 
 stat("scale_electrokinetic_lightning_blast_min_damage", function(actor)
