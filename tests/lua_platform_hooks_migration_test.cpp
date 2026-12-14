@@ -7,6 +7,7 @@
 #include <sstream>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "avatar.h"
@@ -115,13 +116,9 @@ struct rc_migration_mods {
                        R"lua(
 local ccb = require("ccb")
 local hooks = require("ccb_hooks")
-local H = {}
-local E = { run = {}, cond = {}, dyn_cond = {}, H = H }
-require("ccb_runtime_helpers").attach(H, E)
-require("eoc_character_needs")(E, H)
-require("eoc_refugee_factions")(E, H)
-_G.__test_E = E
-_G.__test_H = H
+require("std.task_migrations").install_default_migrations()
+require("logic.character_needs_sleep_dreams")
+require("logic.refugee_factions_quests")
 
 hooks.define {
     id = "dda:migration.moonstruck_check",
@@ -160,27 +157,14 @@ hooks.every {
         xedra_dir.write( std::filesystem::u8path( "main.lua" ),
                          "package.path = package.path .. ';' .. " + lua_quote( xedra_path + "/?.lua" ) + "\n" +
                          R"lua(
-local transition = require("ccb_hooks_transition")
 require("logic.dreams_inventors")
 require("logic.hedge_magic")
-_G.__test_E = {
-    run = {
-        EOC_DREAMS_OR_NIGHTMARES_MANA = function(ctx)
-            return transition.call_eoc("EOC_DREAMS_OR_NIGHTMARES_MANA", {
-                actor = type(ctx) == "table" and (ctx.actor or ctx.u) or nil,
-            })
-        end,
-    },
-}
-_G.__test_H = { ctx_new = function(u) return { u = u, actor = u } end }
 )lua" );
 
         afs_dir.write( std::filesystem::u8path( "main.lua" ),
                        "package.path = package.path .. ';' .. " + lua_quote( afs_path + "/?.lua" ) + "\n" +
                        R"lua(
 require("logic.cybernetics_hacking")
-_G.__test_E = { run = {} }
-_G.__test_H = { ctx_new = function(u) return { u = u, actor = u } end }
 )lua" );
 
         mom_dir.write( std::filesystem::u8path( "main.lua" ), "require('ccb')\n" );
@@ -337,6 +321,21 @@ void exec_lua_ok( platform::runtime &rt, const std::string &code )
     }
 }
 
+int count_ccb_hook_task( const std::vector<platform::persistent_task> &tasks,
+                         const std::string &target_hook_id )
+{
+    int matches = 0;
+    for( const platform::persistent_task &t : tasks ) {
+        CHECK( t.handler_id == "__ccb_hook_task" );
+        const auto hook_it = t.payload.find( "hook_id" );
+        REQUIRE( hook_it != t.payload.end() );
+        if( std::get<std::string>( hook_it->second ) == target_hook_id ) {
+            ++matches;
+        }
+    }
+    return matches;
+}
+
 } // namespace
 
 TEST_CASE( "lua_platform_hooks_rc5_cross_mod_and_table_payload_regressions",
@@ -358,13 +357,15 @@ TEST_CASE( "lua_platform_hooks_rc5_cross_mod_and_table_payload_regressions",
     REQUIRE( xedra_rt );
     REQUIRE( afs_rt );
     REQUIRE( obs_rt );
-    REQUIRE( ccb_rt->tasks.size() == 1 );
-    CHECK( ccb_rt->tasks.front().handler_id == "__ccb_hook_task" );
+    REQUIRE_FALSE( ccb_rt->tasks.empty() );
+    CHECK( count_ccb_hook_task( ccb_rt->tasks, "dda:migration.world_guard_tick" ) == 1 );
 
     exec_lua_ok( *xedra_rt, R"lua(
         local ccb = require("ccb")
-        local ctx = __test_H.ctx_new(ccb.services.creatures.avatar(), nil, {})
-        __test_E.run["EOC_DREAMS_OR_NIGHTMARES_MANA"](ctx)
+        local hooks = require("ccb_hooks")
+        hooks.call("xedra:dreams_inventors.dreams_or_nightmares_mana", {
+            actor = ccb.services.creatures.avatar(),
+        })
     )lua" );
 
     CHECK( eval_lua_one<double>( *ccb_rt, R"lua(
@@ -513,10 +514,10 @@ TEST_CASE( "lua_platform_hooks_rc_save_migration_and_recurring_key_preservation"
     CHECK( no_hope_rt->tasks.empty() );
     REQUIRE( afs_rt->tasks.size() == 1 );
     CHECK( afs_rt->tasks.front().handler_id == "__ccb_hook_task" );
-    REQUIRE( ccb_rt->tasks.size() == 2 );
-    for( const platform::persistent_task &t : ccb_rt->tasks ) {
-        CHECK( t.handler_id == "__ccb_hook_task" );
-    }
+    REQUIRE( ccb_rt->tasks.size() >= 2 );
+    CHECK( count_ccb_hook_task( ccb_rt->tasks, "dda:character_needs.reset_dream_counter" ) == 1 );
+    CHECK( count_ccb_hook_task( ccb_rt->tasks, "dda:refugee_factions.nunez_travel_to_tacoma" ) == 1 );
+    CHECK( count_ccb_hook_task( ccb_rt->tasks, "dda:migration.world_guard_tick" ) == 0 );
 
     session.save_all();
     const std::string world_saved_before_fire = read_text_file( world_state_file );

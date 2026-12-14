@@ -458,7 +458,8 @@ void dispatch_due_task( runtime &owner, const persistent_task &task, const std::
     const std::optional<std::int64_t> next_due_turn =
         schedule_recurring_next_turn( owner, task, dispatch_task, actor_handle, now );
     if( task.handler_id == "__ccb_hook_task" ) {
-        rt_lifecycle_detail::dispatch_persistent_hook_task( owner, task, actor_handle );
+        rt_lifecycle_detail::dispatch_persistent_hook_task(
+            owner, task, actor_handle, participant_handles );
         return;
     }
     sol::table payload = build_task_dispatch_payload(

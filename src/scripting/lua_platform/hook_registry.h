@@ -109,29 +109,6 @@ struct HookTaskMigrationRule {
     sol::protected_function callback;
 };
 
-// TODO(L2-6): delete once all mods migrate off legacy EOC bridges.
-struct HookTransitionAliasSpec {
-    std::string old_eoc_id;
-    std::string hook_id;
-    std::string query_hook_id;
-    std::string migrating_mod_id;
-    std::size_t load_index = 0;
-};
-
-// TODO(L2-6): delete once all mods migrate off legacy EOC bridges.
-struct HookTransitionResolution {
-    enum class Mode {
-        hook,
-        legacy
-    };
-    Mode mode = Mode::hook;
-    std::string hook_id;
-    HookKind hook_kind = HookKind::action;
-    std::string mod_id;
-    std::string handler_id;
-    std::size_t load_index = 0;
-};
-
 class HookRegistry
 {
     public:
@@ -169,13 +146,6 @@ class HookRegistry
         const HookTaskMigrationRule *find_task_migration(
             std::string_view old_owner, std::string_view old_handler ) const;
 
-        // TODO(L2-6): delete once all mods migrate off legacy EOC bridges.
-        void register_transition_alias(
-            const std::shared_ptr<runtime> &owner, HookTransitionAliasSpec spec );
-        // TODO(L2-6): delete once all mods migrate off legacy EOC bridges.
-        std::optional<HookTransitionResolution> resolve_transition_target(
-            std::string_view old_eoc_id, std::string_view kind ) const;
-
         void set_entry_depth_sink( const std::string &mod_id, sol::protected_function fn );
 
         void merge_from( const HookRegistry &other );
@@ -208,11 +178,6 @@ class HookRegistry
 
         std::vector<HookValue> dispatch_value_by_id(
             std::string_view hook_id, runtime &caller, const HookValue &params_val );
-
-        std::vector<HookValue> call_eoc_in_mod(
-            runtime &caller, std::string_view target_mod_id,
-            std::string_view handler_id, const sol::object &payload_obj,
-            const std::vector<std::string> &caller_chain = {} );
 
         [[noreturn]] void throw_depth_error(
             const std::vector<std::string> &extra_chain,
@@ -252,7 +217,6 @@ class HookRegistry
                 bool active_ = false;
         };
 
-        void add_transition_alias( HookTransitionAliasSpec spec );
         const ResolvedHook &require_resolved_slot( std::size_t slot_id ) const;
         std::vector<HookValue> invoke_chain(
             const ResolvedHook &hook, std::size_t frame_index, std::uint64_t frame_id,
@@ -280,8 +244,6 @@ class HookRegistry
         std::vector<HookWrapSpec> wraps_;
         std::vector<HookOnSpec> listeners_;
         std::vector<HookTaskMigrationRule> task_migrations_;
-        // TODO(L2-6): delete once all mods migrate off legacy EOC bridges.
-        std::map<std::string, std::vector<HookTransitionAliasSpec>> transition_aliases_;
 
         std::map<std::string, sol::protected_function> entry_depth_sinks_;
         std::map<std::string, std::vector<EntrySinkFrame>> entry_sink_frames_;

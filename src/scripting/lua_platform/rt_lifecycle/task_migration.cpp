@@ -9,7 +9,9 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "domains/character/character.h"
@@ -306,9 +308,26 @@ void migrate_registered_task_handlers(
     }
 }
 
+static void bind_hook_handle_arg(
+    HookTable &args_table, std::string_view key,
+    const game_handle &handle, const runtime &owner )
+{
+    HookReboundHandle rebound{
+        handle, owner.handle_runtime(), detail::runtime_world_generation_storage()
+    };
+    for( auto &[k, v] : args_table.entries ) {
+        if( const auto *ks = std::get_if<std::string>( &k ); ks && *ks == key ) {
+            v = HookValue( rebound );
+            return;
+        }
+    }
+    args_table.entries.emplace_back( std::string( key ), HookValue( rebound ) );
+}
+
 bool dispatch_persistent_hook_task(
     runtime &owner, const persistent_task &task,
-    const std::optional<game_handle> &actor_handle )
+    const std::optional<game_handle> &actor_handle,
+    const sol::table &participant_handles )
 {
     if( !owner.hook_registry || !owner.hook_registry->is_frozen() ) {
         DebugLog( D_ERROR, D_MAIN )
@@ -333,21 +352,16 @@ bool dispatch_persistent_hook_task(
             }
         }
     }
-    if( actor_handle ) {
-        HookReboundHandle rebound{
-            *actor_handle, owner.handle_runtime(), detail::runtime_world_generation_storage()
-        };
-        bool replaced = false;
-        for( auto &[k, v] : args_table->entries ) {
-            if( const auto *ks = std::get_if<std::string>( &k ); ks && *ks == "actor" ) {
-                v = HookValue( rebound );
-                replaced = true;
-                break;
+    if( participant_handles.valid() ) {
+        for( const auto &[k, v] : participant_handles ) {
+            if( k.get_type() == sol::type::string && v.is<game_handle>() ) {
+                bind_hook_handle_arg( *args_table, k.as<std::string>(),
+                                      v.as<const game_handle &>(), owner );
             }
         }
-        if( !replaced ) {
-            args_table->entries.emplace_back( std::string( "actor" ), HookValue( rebound ) );
-        }
+    }
+    if( actor_handle ) {
+        bind_hook_handle_arg( *args_table, "actor", *actor_handle, owner );
     }
 
     try {

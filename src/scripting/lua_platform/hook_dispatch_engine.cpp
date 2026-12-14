@@ -560,48 +560,6 @@ std::vector<HookValue> HookRegistry::dispatch_value_by_id(
     return invoke_chain( *hook, frame_index, frame_id, 0, params_val );
 }
 
-std::vector<HookValue> HookRegistry::call_eoc_in_mod(
-    runtime &caller, const std::string_view target_mod_id,
-    const std::string_view handler_id, const sol::object &payload_obj,
-    const std::vector<std::string> &caller_chain )
-{
-    const std::shared_ptr<runtime> target = detail::find_active_runtime( target_mod_id );
-    if( !target || !target->lua || !target->world_is_ready ) {
-        throw std::runtime_error(
-            "call_eoc_in_mod target mod '" + std::string( target_mod_id ) + "' is not ready" );
-    }
-    const auto found = target->handlers.find( std::string( handler_id ) );
-    if( found == target->handlers.end() || !found->second.callback.valid() ) {
-        throw std::runtime_error(
-            "call_eoc_in_mod handler '" + std::string( handler_id ) +
-            "' is not registered in mod '" + std::string( target_mod_id ) + "'" );
-    }
-    const std::string frame_label =
-        std::string( target_mod_id ) + ":" + std::string( handler_id );
-    const HookValue payload_val = marshal_from_lua( payload_obj, &caller, frame_label );
-    const CallerLocalFramesGuard caller_guard( *this, caller, caller_chain );
-    push_frame_checked( frame_label );
-    struct PopGuard {
-        std::vector<HookCallFrame> &stack;
-        ~PopGuard() {
-            stack.pop_back();
-        }
-    } pop{ call_stack_ };
-
-    const sol::object p_lua = marshal_to_lua( *target->lua, payload_val, *target );
-    const EntrySinkGuard sink_guard = make_synced_entry_sink(
-                                          entry_depth_sinks_, entry_sink_frames_, *target,
-                                          call_stack_.size(),
-                                          runtime_local_depth_of( target->mod_id ),
-                                          active_frame_chain() );
-    detail::callback_scope scope( *target );
-    const sol::protected_function_result res = found->second.callback( p_lua );
-    if( !res.valid() ) {
-        throw std::runtime_error( extract_lua_error( res, frame_label ) );
-    }
-    return marshal_variadic_results( res, target.get(), frame_label );
-}
-
 } // namespace cata::lua_platform
 
 #endif // CATA_ENABLE_LUA_PLATFORM

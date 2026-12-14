@@ -318,12 +318,6 @@ void HookRegistry::merge_from( const HookRegistry &other )
     for( const HookTaskMigrationRule &rule : other.task_migrations_ ) {
         register_task_migration( rule );
     }
-    for( const auto &[old_id, aliases] : other.transition_aliases_ ) {
-        static_cast<void>( old_id );
-        for( const HookTransitionAliasSpec &alias : aliases ) {
-            add_transition_alias( alias );
-        }
-    }
     for( const auto &[mod_id, sink] : other.entry_depth_sinks_ ) {
         entry_depth_sinks_[mod_id] = sink;
     }
@@ -345,7 +339,6 @@ void HookRegistry::clear_lua_refs() noexcept
     wraps_.clear();
     listeners_.clear();
     task_migrations_.clear();
-    transition_aliases_.clear();
 }
 
 std::optional<std::size_t> HookRegistry::slot_of( std::string_view hook_id ) const

@@ -127,8 +127,14 @@ struct stage3_runtime_session {
 
 platform::mod_source make_stage3_mod(
     const platform_lua_test_directory &dir, const std::string &mod_id,
-    const std::string &main_lua )
+    const std::string &main_lua, const std::string &deps_lua = "" )
 {
+    if( !deps_lua.empty() ) {
+        dir.write( std::filesystem::u8path( "mod.lua" ),
+                   "local ccb = require(\"ccb\")\nreturn ccb.ModDefinition {\n"
+                   "    id = " + lua_quote( mod_id ) + ", name = " + lua_quote( mod_id ) +
+                   ", version = '0.1.0',\n    dependencies = { " + deps_lua + " },\n}\n" );
+    }
     dir.write( std::filesystem::u8path( "main.lua" ), main_lua );
     return platform::mod_source {
         mod_id,
@@ -163,18 +169,23 @@ TEST_CASE( "lua_platform_hooks_stage3_audited_helpers_and_npc_loops",
     g->load_npcs();
     REQUIRE( g->find_npc( npc_id ) != nullptr );
 
+    const platform_lua_test_directory ccb_dir;
     const platform_lua_test_directory mag_dir;
     const platform_lua_test_directory mom_dir;
     const platform_lua_test_directory afs_dir;
     const platform_lua_test_directory xed_dir;
     const platform_lua_test_directory probe_dir;
 
+    const std::string dda_path = stage3_mod_dir( "dda" ).generic_u8string();
     const std::string mag_path = stage3_mod_dir( "Magiclysm" ).generic_u8string();
     const std::string mom_path = stage3_mod_dir( "MindOverMatter" ).generic_u8string();
     const std::string afs_path = stage3_mod_dir( "aftershock_exoplanet" ).generic_u8string();
     const std::string xed_path = stage3_mod_dir( "Xedra_Evolved" ).generic_u8string();
 
     session.boot( {
+        make_stage3_mod( ccb_dir, "ccb",
+                         "package.path = package.path .. ';' .. " + lua_quote( dda_path + "/?.lua" ) +
+                         "\nrequire('logic.character_needs_sleep_dreams')\n" ),
         make_stage3_mod( mag_dir, "magiclysm",
                          "package.path = package.path .. ';' .. " + lua_quote( mag_path + "/?.lua" ) +
                          "\nMH = require('logic.shared.magic_helpers')\nrequire('dialogue.handlers')\n" ),
@@ -186,7 +197,9 @@ TEST_CASE( "lua_platform_hooks_stage3_audited_helpers_and_npc_loops",
                          "\nH = require('logic.shared.helpers')\nrequire('logic.spaceship_navigation')\n" ),
         make_stage3_mod( xed_dir, "xedra_evolved",
                          "package.path = package.path .. ';' .. " + lua_quote( xed_path + "/?.lua" ) +
-                         "\nC = require('logic.shared.core')\nrequire('logic.conditions')\nrequire('logic.lilin')\n" ),
+                         "\nC = require('logic.shared.core')\nrequire('logic.conditions')\n"
+                         "require('logic.changeling_courts_spring_summer')\nrequire('logic.lilin')\n",
+                         "'ccb'" ),
         make_stage3_mod( probe_dir, "stage3_probe", R"lua(
 local hooks = require("ccb_hooks")
 _G.__hits = { afs = 0, mom = 0, xed = 0 }
@@ -274,8 +287,11 @@ local hooks = require("ccb_hooks")
 local av = ccb.services.characters.avatar()
 local rock = ccb.services.inventory.carried_items(av).value[1]
 assert(C.creature_volume(rock) == ccb.services.items.snapshot(rock).value.volume:value("milliliter"))
-assert(hooks.query("xedra:conditions.sunrise_morale_overrides", { actor = av }) == true)
-assert(hooks.query("xedra:conditions.sunset_morale_overrides", { actor = av }) == true)
+assert(hooks.provider_info("dda:character_needs.sunrise_morale_overrides").run_owner_mod_id == "xedra_evolved")
+assert(hooks.provider_info("dda:character_needs.sunset_morale_overrides").run_owner_mod_id == "xedra_evolved")
+assert(hooks.query("dda:character_needs.sunrise_morale_overrides", { actor = av }) == true)
+assert(hooks.query("dda:character_needs.sunset_morale_overrides", { actor = av }) == true)
+assert(hooks.query("dda:character_needs.you_are_fair_folk", { actor = av }) == false)
 hooks.call("xedra:lilin_werewolf.lilin_plague_demon_proximity_plague", { actor = av })
 )lua" );
     CHECK( Messages::recent_messages_with_formatting( 10 ).empty() );

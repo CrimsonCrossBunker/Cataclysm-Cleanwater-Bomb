@@ -10,6 +10,8 @@
 #include <string>
 #include <vector>
 
+#include "scripting/lua_platform/lua_platform_sol.h"
+
 class Character;
 class character_action_guard;
 
@@ -28,7 +30,8 @@ void migrate_registered_task_handlers(
     const std::vector<std::shared_ptr<runtime>> &runtimes );
 bool dispatch_persistent_hook_task(
     runtime &owner, const persistent_task &task,
-    const std::optional<game_handle> &actor_handle );
+    const std::optional<game_handle> &actor_handle,
+    const sol::table &participant_handles );
 std::optional<std::int64_t> read_character_recurring_due(
     const Character &character, const std::string &due_variable );
 void process_hook_character_recurring(

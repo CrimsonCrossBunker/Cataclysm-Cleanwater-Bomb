@@ -347,117 +347,6 @@ void install_dispatch_primitives(
     } );
 }
 
-// TODO(L2-6): delete once all mods migrate off legacy EOC bridges.
-void install_transition_primitives(
-    sol::table &native, sol::table &runtime_api, const std::weak_ptr<runtime> &weak )
-{
-    native.set_function( "register_transition_alias", [weak]( const std::string & old_eoc_id,
-            const sol::table & spec ) {
-        const std::shared_ptr<runtime> owner =
-            require_hook_runtime( weak, "hooks.register_transition_alias" );
-        HookTransitionAliasSpec alias;
-        alias.old_eoc_id = old_eoc_id;
-        const sol::optional<std::string> hook_id_opt =
-            spec.raw_get<sol::optional<std::string>>( "hook_id" );
-        if( !hook_id_opt || hook_id_opt->empty() ) {
-            throw std::invalid_argument(
-                "register_transition_alias for '" + old_eoc_id + "' requires 'hook_id'" );
-        }
-        alias.hook_id = *hook_id_opt;
-        if( const auto qid = spec.raw_get<sol::optional<std::string>>( "query_hook_id" ) ) {
-            alias.query_hook_id = *qid;
-        }
-        if( const auto mod_id = spec.raw_get<sol::optional<std::string>>( "migrating_mod_id" ) ) {
-            alias.migrating_mod_id = *mod_id;
-        }
-        owner->hook_registry->register_transition_alias( owner, std::move( alias ) );
-    } );
-
-    native.set_function( "resolve_transition_target", [weak]( sol::this_state s,
-            const std::string & old_eoc_id,
-            const sol::optional<std::string> &kind_opt ) -> sol::object {
-        const std::shared_ptr<runtime> owner =
-            require_hook_runtime( weak, "hooks.resolve_transition_target" );
-        const std::string kind = kind_opt.value_or( "run" );
-        const std::optional<HookTransitionResolution> res =
-            owner->hook_registry->resolve_transition_target( old_eoc_id, kind );
-        if( !res )
-        {
-            return sol::make_object( s, sol::lua_nil );
-        }
-        sol::state_view lua_state( s );
-        sol::table out = lua_state.create_table();
-        out["load_index"] = static_cast<std::int64_t>( res->load_index );
-        if( res->mode == HookTransitionResolution::Mode::hook )
-        {
-            out["mode"] = "hook";
-            out["hook_id"] = res->hook_id;
-            out["hook_kind"] = std::string( HookRegistry::hook_kind_name( res->hook_kind ) );
-        } else
-        {
-            out["mode"] = "legacy";
-            out["mod_id"] = res->mod_id;
-            out["handler_id"] = res->handler_id;
-        }
-        return sol::make_object( s, std::move( out ) );
-    } );
-
-    runtime_api.set_function( "mod_load_index", []( sol::this_state s,
-            const std::string & mod_id ) -> sol::object {
-        const auto &runtimes = active_runtime_values();
-        for( std::size_t idx = 0; idx < runtimes.size(); ++idx )
-        {
-            if( runtimes[idx] && runtimes[idx]->mod_id == mod_id ) {
-                return sol::make_object( s, static_cast<std::int64_t>( idx ) );
-            }
-        }
-        return sol::make_object( s, sol::lua_nil );
-    } );
-
-    runtime_api.set_function( "call_eoc_in_mod", [weak]( sol::this_state s,
-            const std::string & mod_id, const std::string & handler_id,
-            const sol::object & payload,
-            const sol::optional<sol::object> &chain ) -> sol::variadic_results {
-        const std::shared_ptr<runtime> owner =
-            require_hook_runtime( weak, "runtime.call_eoc_in_mod" );
-        const std::vector<HookValue> res = owner->hook_registry->call_eoc_in_mod(
-                                               *owner, mod_id, handler_id, payload,
-                                               read_caller_chain( chain, "runtime.call_eoc_in_mod" ) );
-        return unmarshal_variadic_results( s, res, *owner );
-    } );
-
-    runtime_api.set_function( "schedule_eoc_in_mod", [weak](
-                                  const std::string & mod_id, const std::int64_t turns,
-                                  const std::string & handler_id,
-                                  const sol::optional<sol::object> &payload ) {
-        const std::shared_ptr<runtime> caller =
-            require_hook_runtime( weak, "runtime.schedule_eoc_in_mod" );
-        require_hook_purity( caller.get(), "runtime.schedule_eoc_in_mod" );
-        const std::shared_ptr<runtime> target = find_active_runtime( mod_id );
-        if( !target || !target->lua || !target->world_is_ready ) {
-            throw std::runtime_error(
-                "runtime.schedule_eoc_in_mod target mod '" + mod_id + "' is not ready" );
-        }
-        sol::optional<sol::table> target_payload;
-        if( payload && payload->valid() && payload->get_type() != sol::type::nil ) {
-            if( payload->get_type() != sol::type::table ) {
-                throw std::invalid_argument(
-                    "runtime.schedule_eoc_in_mod payload must be a table or nil" );
-            }
-            const HookValue hv = marshal_from_lua(
-                                     *payload, caller.get(), "runtime.schedule_eoc_in_mod" );
-            const sol::object obj = marshal_to_lua( *target->lua, hv, *target );
-            if( obj.get_type() == sol::type::table ) {
-                target_payload = obj.as<sol::table>();
-            }
-        }
-        return rt_lifecycle_detail::schedule_persistent_task_for_runtime(
-                   target, turns, 0, handler_id, target_payload,
-                   std::nullopt, std::nullopt, std::nullopt, std::nullopt,
-                   "runtime.schedule_eoc_in_mod" );
-    } );
-}
-
 void install_purity_and_task_primitives(
     sol::table &native, sol::table &runtime_api, const std::weak_ptr<runtime> &weak )
 {
@@ -544,7 +433,6 @@ void install_hook_registry_api(
     install_registration_primitives( native, weak );
     install_dispatch_primitives( native, weak );
     install_purity_and_task_primitives( native, runtime_api, weak );
-    install_transition_primitives( native, runtime_api, weak );
     ccb["_hooks_native"] = std::move( native );
 }
 

@@ -7,17 +7,20 @@
 #include <sstream>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "avatar.h"
 #include "cata_catch.h"
 #include "domains/character/character_id.h"
+#include "domains/character/script_persistent_state.h"
 #include "domains/game/worldfactory.h"
 #include "domains/items/itype.h"
 #include "domains/map/clzones.h"
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
 #include "domains/map/point.h"
+#include "domains/npc/npc.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_path.h"
 #include "domains/systems/cata_scope_helpers.h"
@@ -80,6 +83,20 @@ platform::mod_source load_fixture_source( const std::string &name )
     };
 }
 
+platform::mod_source write_inline_cap_mod(
+    const platform_lua_test_directory &dir, const std::string &mod_id,
+    const std::string &deps_lua, const std::string &main_lua )
+{
+    dir.write( std::filesystem::u8path( "mod.lua" ),
+               "local ccb = require(\"ccb\")\nreturn ccb.ModDefinition {\n"
+               "    id = '" + mod_id + "', name = '" + mod_id + "', version = '0.1.0',\n"
+               "    dependencies = { " + deps_lua + " },\n}\n" );
+    dir.write( std::filesystem::u8path( "main.lua" ), main_lua );
+    return platform::mod_source {
+        mod_id, dir.root, dir.root / "main.lua", platform::mod_source_type::mod
+    };
+}
+
 struct hook_cap_session {
     platform_lua_test_directory temp;
     std::string old_savedir;
@@ -102,6 +119,7 @@ struct hook_cap_session {
         REQUIRE( world_generator != nullptr );
         platform::shutdown();
         clear_avatar();
+        clear_npcs();
         clear_map_without_vision();
         ccb::domains::character::setID( get_avatar(), character_id( 4701 ), true );
         PATH_INFO::set_savedir( temp.root.u8string() + "/" );
@@ -128,6 +146,7 @@ struct hook_cap_session {
         get_globals().set_global_values( std::move( old_globals ) );
         Messages::clear_messages();
         clear_avatar();
+        clear_npcs();
     }
 
     std::string load_world( const std::vector<platform::mod_source> &sources,
@@ -222,28 +241,15 @@ TEST_CASE( "lua_platform_hooks_override_onion_sibling_and_lifecycle_order",
     CHECK( sibling_resolved->sibling_conflicts.front().mod_b == "hook_cap_sibling" );
     CHECK( sibling_resolved->sibling_conflicts.front().winner_mod_id == "hook_cap_sibling" );
 
-    CHECK( eval_lua_one<std::string>( *base_rt, R"lua(
-        return require("ccb").state.world.get("lifecycle_order")
-    )lua" ) == "hooks_frozen->character_ready->world_ready" );
-    CHECK( eval_lua_one<bool>( *base_rt, R"lua(
-        return require("ccb").state.world.get("char_ready_frozen_seen")
-    )lua" ) );
-    CHECK( eval_lua_one<int>( *base_rt, R"lua(
-        return require("ccb").state.world.get("char_ready_val")
-    )lua" ) == 70 );
-    CHECK( eval_lua_one<std::string>( *base_rt, R"lua(
-        return require("ccb").state.world.get("char_ready_src")
-    )lua" ) == "overlay" );
-    CHECK( eval_lua_one<std::string>( *base_rt, R"lua(
-        return require("ccb").state.world.get("frozen_compute_run_owner")
-    )lua" ) == "hook_cap_overlay" );
-    CHECK( eval_lua_one<std::string>( *base_rt, R"lua(
-        return require("ccb").state.world.get("frozen_compute_when_owner")
-    )lua" ) == "hook_cap_base" );
-
     exec_lua_ok( *base_rt, R"lua(
         local ccb = require("ccb")
         local hooks = require("ccb_hooks")
+        local w = ccb.state.world
+        assert(w.get("lifecycle_order") == "hooks_frozen->character_ready->world_ready")
+        assert(w.get("char_ready_frozen_seen") == true)
+        assert(w.get("char_ready_val") == 70 and w.get("char_ready_src") == "overlay")
+        assert(w.get("frozen_compute_run_owner") == "hook_cap_overlay")
+        assert(w.get("frozen_compute_when_owner") == "hook_cap_base")
 
         local v1, s1 = hooks.call("hook_cap_base:cap.dispatch_internal", { x = 5 })
         assert(v1 == 50 and s1 == "overlay")
@@ -389,47 +395,25 @@ TEST_CASE( "lua_platform_hooks_cross_state_marshalling_and_closure_rejection",
         local zone_tok = zone_res.value.token
 
         local zone_tbl = {
-            kind = "global",
-            name = "plain_zone",
-            faction = "your_followers",
-            start = tp,
-            ["end"] = tp,
+            kind = "global", name = "plain_zone", faction = "your_followers",
+            start = tp, ["end"] = tp,
         }
-
         local out, tag = hooks.call("hook_cap_base:cap.marshal_echo", {
-            prim_int = 42,
-            prim_num = 3.5,
-            prim_bool = true,
-            prim_str = "hello_hook",
-            pt = pt,
-            tp = tp,
-            actor = actor,
-            item = rock,
-            veh = test_veh_handle,
-            zone = zone_tbl,
-            zone_token = zone_tok,
-            nested = {
-                inner = {
-                    { label = "first" },
-                    { label = "deep_ok" },
-                },
-            },
+            prim_int = 42, prim_num = 3.5, prim_bool = true, prim_str = "hello_hook",
+            pt = pt, tp = tp, actor = actor, item = rock, veh = test_veh_handle,
+            zone = zone_tbl, zone_token = zone_tok,
+            nested = { inner = { { label = "first" }, { label = "deep_ok" } } },
         })
-
         assert(tag == "overlay_echo")
-        assert(out.summary.prim_int == 42)
-        assert(out.summary.prim_num == 3.5)
-        assert(out.summary.prim_bool == true)
-        assert(out.summary.prim_str == "hello_hook")
+        assert(out.summary.prim_int == 42 and out.summary.prim_num == 3.5)
+        assert(out.summary.prim_bool == true and out.summary.prim_str == "hello_hook")
         assert(out.summary.pt_x == 12 and out.summary.pt_y == 34 and out.summary.tp_z == 2)
-        assert(out.summary.actor_valid == true)
-        assert(out.summary.actor_name == actor_snap.value.name)
+        assert(out.summary.actor_valid == true and out.summary.actor_name == actor_snap.value.name)
         assert(out.summary.item_valid == true and out.summary.item_id == "rock")
         assert(out.summary.veh_valid == true and type(out.summary.veh_name) == "string")
         assert(out.summary.zone_kind == "global" and out.summary.zone_name == "plain_zone")
         assert(out.summary.zone_token_valid == true and out.summary.zone_token_name == "hook_marshal_zone")
         assert(out.summary.nested_val == "deep_ok")
-
         assert(out.pt.x == 12 and out.tp.z == 2)
         assert(out.actor:is_valid() and out.item:is_valid() and out.veh:is_valid())
         assert(out.zone_token:is_valid() and out.zone_token.name == "hook_marshal_zone")
@@ -446,6 +430,157 @@ TEST_CASE( "lua_platform_hooks_cross_state_marshalling_and_closure_rejection",
         local ok_fn_ret, err_fn_ret = pcall(hooks.call, "hook_cap_overlay:cap.return_closure", {})
         assert(not ok_fn_ret and tostring(err_fn_ret) ~= "")
     )lua" );
+}
+
+TEST_CASE( "lua_platform_hooks_cross_state_schedule_chain_and_optional_provider",
+           "[lua][platform][hooks]" )
+{
+    hook_cap_session session( "cap_chain" );
+    const platform_lua_test_directory a_dir;
+    const platform_lua_test_directory b_dir;
+    const platform_lua_test_directory c_dir;
+
+    const platform::mod_source mod_a = write_inline_cap_mod( a_dir, "chain_a", "", R"lua(
+        local ccb = require("ccb")
+        local hooks = require("ccb_hooks")
+        hooks.define {
+            id = "chain_a:ns.act", kind = "action",
+            params = { actor = "character?", target = "character?", amount = "number?", label = "string?" },
+            run = function(p)
+                local w = ccb.state.world
+                w.set("a_calls", (tonumber(w.get("a_calls")) or 0) + 1)
+                w.set("a_last_amount", tonumber(p.amount) or 0)
+                w.set("a_label", p.label or "")
+                w.set("a_has_actor", p.actor ~= nil and p.actor:is_valid())
+                w.set("a_has_target", p.target ~= nil and p.target:is_valid())
+                w.set("a_target_is_npc", p.target ~= nil and p.target.subtype == "npc")
+                if p.actor ~= nil then
+                    ccb.services.variables.set(p.actor, "chain_a_actor_amount", tonumber(p.amount) or 0)
+                end
+                return true
+            end,
+        }
+        hooks.define {
+            id = "chain_a:ns.cond", kind = "query", params = { threshold = "number?" },
+            run = function(p) return (tonumber(p.threshold) or 0) >= 10 end,
+        }
+        hooks.define {
+            id = "chain_a:ns.overridden", kind = "action", params = { tag = "string?" },
+            run = function(p) ccb.state.world.set("over_src", "a"); return "a:" .. (p.tag or "") end,
+        }
+    )lua" );
+    const platform::mod_source mod_b = write_inline_cap_mod( b_dir, "chain_b", "'chain_a'", R"lua(
+        local ccb = require("ccb")
+        local hooks = require("ccb_hooks")
+        hooks.override("chain_a:ns.overridden", {
+            run = function(p) ccb.state.world.set("over_src", "b"); return "b:" .. (p.tag or "") end,
+        })
+        package.loaded["chain_b_api"] = {
+            call_a = function(amt)
+                local av = ccb.services.characters.avatar()
+                return hooks.call("chain_a:ns.act", { actor = av, target = av, amount = amt })
+            end,
+            query_a = function(thr) return hooks.query("chain_a:ns.cond", { threshold = thr }) end,
+            sched_a = function(turns, amt)
+                local av = ccb.services.characters.avatar()
+                local nr = ccb.services.npcs.loaded()
+                assert(nr.ok and #nr.value >= 1)
+                local npc = type(nr.value[1]) == "table" and nr.value[1].handle or nr.value[1]
+                return hooks.schedule(turns, "chain_a:ns.act",
+                    { actor = av, target = npc, amount = amt, label = "ok" })
+            end,
+        }
+    )lua" );
+    const platform::mod_source mod_c = write_inline_cap_mod( c_dir, "chain_c", "'chain_b'", R"lua(
+        local ccb = require("ccb")
+        local hooks = require("ccb_hooks")
+        hooks.override("chain_a:ns.overridden", {
+            run = function(p) ccb.state.world.set("over_src", "c"); return "c:" .. (p.tag or "") end,
+        })
+        hooks.wrap("chain_a:ns.overridden", function(next_fn, p)
+            return "wrap(" .. next_fn(p) .. ")"
+        end)
+    )lua" );
+
+    const std::string logs = session.load_world( { mod_a, mod_b, mod_c }, true );
+    CHECK( logs.find( "sibling conflict" ) == std::string::npos );
+
+    avatar &player = get_avatar();
+    player.setpos( get_map(), tripoint_bub_ms( 25, 25, 0 ) );
+    player.i_add( item( itype_rock, calendar::turn, item::default_charges_tag{}, &g->runtime() ) );
+    const character_id npc_id =
+        get_map().place_npc( point_bub_ms( 26, 25 ), npc_template_id( "test_talker" ) );
+    g->load_npcs();
+    REQUIRE( g->find_npc( npc_id ) != nullptr );
+
+    const std::shared_ptr<platform::runtime> a_rt = platform::detail::find_active_runtime( "chain_a" );
+    const std::shared_ptr<platform::runtime> b_rt = platform::detail::find_active_runtime( "chain_b" );
+    const std::shared_ptr<platform::runtime> c_rt = platform::detail::find_active_runtime( "chain_c" );
+    REQUIRE( ( a_rt && b_rt && c_rt && a_rt->hook_registry ) );
+    const platform::ResolvedHook *over_hook =
+        a_rt->hook_registry->find_by_id( "chain_a:ns.overridden" );
+    REQUIRE( over_hook != nullptr );
+    CHECK( over_hook->sibling_conflicts.empty() );
+
+    exec_lua_ok( *b_rt, R"lua(
+        local ccb = require("ccb")
+        local hooks = require("ccb_hooks")
+        local api = require("chain_b_api")
+        local info = hooks.provider_info("chain_a:ns.overridden")
+        assert(info ~= nil and info.owner_mod_id == "chain_a"
+            and info.run_owner_mod_id == "chain_c"
+            and info.single_state == false and info.kind == "action")
+        assert(hooks.provider_info("unloaded_mod:foo.bar") == nil)
+        assert(hooks.call("unloaded_mod:foo.bar", {}, { optional = true }) == nil)
+        assert(hooks.query("unloaded_mod:foo.bar", {}, { optional = true }) == false)
+        assert(not pcall(hooks.call, "unloaded_mod:foo.bar", "bad", { optional = true }))
+        local ok_req_c, err_req_c = pcall(hooks.call, "unloaded_mod:foo.bar", {})
+        assert(not ok_req_c and tostring(err_req_c):find("unknown hook", 1, true) ~= nil)
+        local ok_req_q, err_req_q = pcall(hooks.query, "unloaded_mod:foo.bar", {})
+        assert(not ok_req_q and tostring(err_req_q):find("unknown hook", 1, true) ~= nil)
+        assert(hooks.call("chain_a:ns.overridden", { tag = "x" }) == "wrap(c:x)")
+        assert(api.call_a(42) == true)
+        assert(api.query_a(15) == true and api.query_a(5) == false)
+        local items = ccb.services.inventory.carried_items(ccb.services.characters.avatar()).value
+        assert(#items >= 1 and not pcall(hooks.schedule, 1, "chain_a:ns.act", { item = items[1] }))
+        assert(tonumber(api.sched_a(1, 7)) > 0)
+    )lua" );
+
+    exec_lua_ok( *c_rt, R"lua(assert(require("ccb").state.world.get("over_src") == "c"))lua" );
+    exec_lua_ok( *a_rt, R"lua(assert(require("ccb").state.world.get("over_src") == nil))lua" );
+    exec_lua_ok( *b_rt, R"lua(assert(require("ccb").state.world.get("over_src") == nil))lua" );
+
+    auto check_a_state = [&]( const std::string & expected ) {
+        CHECK( eval_lua_one<std::string>( *a_rt, R"lua(
+            local w = require("ccb").state.world
+            local av = require("ccb").services.characters.avatar()
+            local r = require("ccb").services.variables.get(av, "chain_a_actor_amount")
+            local v = (r.ok and r.value.exists and tonumber(r.value.value)) or 0
+            return string.format("%d|%d|%s|%s|%s|%s|%d",
+                tonumber(w.get("a_calls")) or 0, tonumber(w.get("a_last_amount")) or 0,
+                w.get("a_label") or "", tostring(w.get("a_has_actor") == true),
+                tostring(w.get("a_has_target") == true),
+                tostring(w.get("a_target_is_npc") == true), v)
+        )lua" ) == expected );
+    };
+
+    check_a_state( "1|42||true|true|false|42" );
+    REQUIRE( b_rt->tasks.size() == 1 );
+    CHECK( b_rt->tasks.front().owner == "character" );
+    CHECK( b_rt->tasks.front().actor_character_id == player.getID() );
+    REQUIRE( b_rt->tasks.front().participants.size() == 1 );
+    CHECK( b_rt->tasks.front().participants.front().role == "target" );
+    const auto &sched_args =
+        std::get<ccb::sim::scripting::script_map_value>(
+            b_rt->tasks.front().payload.at( "args" ) ).get().values;
+    CHECK( sched_args.size() == 2 );
+    CHECK( std::get<std::int64_t>( sched_args.at( "amount" ) ) == 7 );
+    CHECK( std::get<std::string>( sched_args.at( "label" ) ) == "ok" );
+    CHECK( sched_args.count( "actor" ) == 0 );
+    CHECK( sched_args.count( "target" ) == 0 );
+    calendar::turn += 1_turns;
+    platform::runtime_process_tasks();
+    check_a_state( "2|7|ok|true|true|true|7" );
 }
 
 #endif // CATA_ENABLE_LUA_PLATFORM

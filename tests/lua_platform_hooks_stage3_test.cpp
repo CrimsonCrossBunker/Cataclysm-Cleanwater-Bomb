@@ -136,8 +136,15 @@ void exec_lua( const platform::runtime &rt, const std::string &script )
 
 platform::mod_source make_mod( const platform_lua_test_directory &dir,
                                const std::string &mod_id,
-                               const std::string &body )
+                               const std::string &body,
+                               const std::string &deps_lua = "" )
 {
+    if( !deps_lua.empty() ) {
+        dir.write( std::filesystem::u8path( "mod.lua" ),
+                   "local ccb = require(\"ccb\")\nreturn ccb.ModDefinition {\n"
+                   "    id = " + lua_quote_str( mod_id ) + ", name = " + lua_quote_str( mod_id ) +
+                   ", version = '0.1.0',\n    dependencies = { " + deps_lua + " },\n}\n" );
+    }
     dir.write( std::filesystem::u8path( "main.lua" ), body );
     return platform::mod_source {
         mod_id,
@@ -149,10 +156,10 @@ platform::mod_source make_mod( const platform_lua_test_directory &dir,
 
 } // namespace
 
-TEST_CASE( "lua_platform_hooks_stage3_transition_queries_and_multi_provider",
+TEST_CASE( "lua_platform_hooks_stage3_native_queries_and_multi_provider",
            "[lua][platform][hooks][stage3]" )
 {
-    stage3_hook_session session( "aliases" );
+    stage3_hook_session session( "native_hooks" );
     const platform_lua_test_directory ccb_dir;
     const platform_lua_test_directory afs_dir;
     const platform_lua_test_directory mag_dir;
@@ -161,7 +168,7 @@ TEST_CASE( "lua_platform_hooks_stage3_transition_queries_and_multi_provider",
     const platform_lua_test_directory mom_dir;
 
     session.boot( {
-        make_mod( ccb_dir, "ccb", "require('ccb_hooks_transition').install_default_migrations()" ),
+        make_mod( ccb_dir, "ccb", "require('std.task_migrations').install_default_migrations()" ),
         make_mod( afs_dir, "aftershock_exoplanet", R"lua(
 local hooks = require("ccb_hooks")
 hooks.define({
@@ -230,19 +237,32 @@ hooks.define({
 })
 )lua" ),
         make_mod( xed_dir, "xedra_evolved", R"lua(
-local transition = require("ccb_hooks_transition")
-function _G.__verify_stage3_aliases()
-    local q1 = transition.test_eoc("EOC_CONDITION_CAN_DATA_SALVAGE", { allow = true })
-    local q2 = transition.test_eoc("EOC_CONDITION_CAN_DATA_SALVAGE", { allow = false })
-    local split_no = transition.test_eoc("EOC_CALL_FORAGING_BEETLES", { ready = false })
-    local split_yes = transition.test_eoc("EOC_CALL_FORAGING_BEETLES", { ready = true })
-    local split_act = transition.call_eoc("EOC_CALL_FORAGING_BEETLES", { ready = true })
-    local multi_absit = transition.call_eoc("EOC_PERK_ABSIT_INVIDIA_HOLY_SYMBOL", {})
-    local multi_stare = transition.call_eoc("EOC_STARE", {})
+local hooks = require("ccb_hooks")
+_G.__override_stare = false
+hooks.override("magiclysm:encounters_perks.stare", {
+    run = function()
+        _G.__override_stare = true
+        return true
+    end,
+})
+function _G.__verify_stage3_hooks()
+    local q1 = hooks.query("aftershock_exoplanet:missions_encounters.can_data_salvage", { allow = true })
+    local q2 = hooks.query("aftershock_exoplanet:missions_encounters.can_data_salvage", { allow = false })
+    local split_no = hooks.query("magiclysm:conjuration_items.call_foraging_beetles.can", { ready = false })
+    local split_yes = hooks.query("magiclysm:conjuration_items.call_foraging_beetles.can", { ready = true })
+    local when_no = hooks.query("magiclysm:conjuration_items.call_foraging_beetles", { ready = false })
+    local when_yes = hooks.query("magiclysm:conjuration_items.call_foraging_beetles", { ready = true })
+    local split_act_no = hooks.call("magiclysm:conjuration_items.call_foraging_beetles", { ready = false })
+    local split_act = hooks.call("magiclysm:conjuration_items.call_foraging_beetles", { ready = true })
+    local multi_absit = hooks.call("bombastic_perks:perk_combat.absit_invidia_holy_symbol", {})
+    local multi_stare = hooks.call("mom:refugee_factions.stare", {})
+    local ov_stare = hooks.call("magiclysm:encounters_perks.stare", {})
     return q1 == true and q2 == false and split_no == false and split_yes == true
+        and when_no == false and when_yes == true and split_act_no == false
         and split_act == true and multi_absit == true and multi_stare == true
+        and ov_stare == true
 end
-)lua" )
+)lua", "'magiclysm'" )
     } );
 
     const std::shared_ptr<platform::runtime> xed_rt =
@@ -258,7 +278,7 @@ end
     REQUIRE( bp_rt );
     REQUIRE( mom_rt );
 
-    exec_lua( *xed_rt, "assert(_G.__verify_stage3_aliases())" );
+    exec_lua( *xed_rt, "assert(_G.__verify_stage3_hooks() and _G.__override_stare == true)" );
     exec_lua( *mag_rt, "assert(#_G.__calls == 1 and _G.__calls[1] == 'beetles')" );
     exec_lua( *bp_rt, "assert(#_G.__calls == 1 and _G.__calls[1] == 'bp_absit')" );
     exec_lua( *mom_rt, "assert(#_G.__calls == 1 and _G.__calls[1] == 'mom_stare')" );
@@ -277,7 +297,7 @@ TEST_CASE( "lua_platform_hooks_stage3_prevent_death_and_cross_mod_interactions",
     const std::string xed_path = stage3_mod_dir( "Xedra_Evolved" ).generic_u8string();
 
     session.boot( {
-        make_mod( ccb_dir, "ccb", "require('ccb_hooks_transition').install_default_migrations()" ),
+        make_mod( ccb_dir, "ccb", "require('std.task_migrations').install_default_migrations()" ),
         make_mod( def_dir, "defense_mode", R"lua(
 local hooks = require("ccb_hooks")
 for _, name in ipairs({ "wave_control", "bandit_attack", "random_npc_robber" }) do
@@ -422,7 +442,7 @@ TEST_CASE( "lua_platform_hooks_stage3_real_task_handlers_migration",
     const std::string mom_path = stage3_mod_dir( "MindOverMatter" ).generic_u8string();
 
     session.boot( {
-        make_mod( ccb_dir, "ccb", "require('ccb_hooks_transition').install_default_migrations()" ),
+        make_mod( ccb_dir, "ccb", "require('std.task_migrations').install_default_migrations()" ),
         make_mod( def_dir, "defense_mode", R"lua(
 local hooks = require("ccb_hooks")
 hooks.define({ id = "defense_mode:defense_waves.wave_control", kind = "action", params = {}, run = function() return true end })
