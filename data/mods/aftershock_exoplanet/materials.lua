@@ -1,338 +1,344 @@
 local ccb = require("ccb")
 local content = ccb.content
 
--- Native material definitions
-do
-local definition = content.Material {
-    id = "afs_steel",
-    name = ccb.content.text("Tempered Carbon Steel"),
-    repaired_with = "mc_steel_chunk",
-    bash_damage_verb = ccb.content.text("dented", { context = "verb" }),
-    cut_damage_verb = ccb.content.text("scratched"),
-    chip_resistance = 20,
-    repair_difficulty = 7,
-    density = 8.0,
-    specific_heat_liquid = 0.82,
-    specific_heat_solid = 0.45,
-    latent_heat = 273,
-    conductive = true,
-}
-definition:resistance("bash", 17)
-definition:resistance("cut", 25)
-definition:resistance("acid", 7)
-definition:resistance("heat", 12)
-definition:resistance("bullet", 30)
-definition:resistance("afs_plasma", 7)
-definition:resistance("electric", 0)
-definition:damage_adjective(1, ccb.content.text("marked"))
-definition:damage_adjective(2, ccb.content.text("dented", { context = "adjective" }))
-definition:damage_adjective(3, ccb.content.text("smashed"))
-definition:damage_adjective(4, ccb.content.text("shattered"))
-definition:burn_product("scrap", 0.5)
-content.add(definition)
+local function add_materials(entries)
+    for _, spec in ipairs(entries) do
+        local fields = {}
+        for key, value in pairs(spec) do
+            if key ~= "calls" then
+                fields[key] = value
+            end
+        end
+        local entry = content.Material(fields)
+        if spec.calls then
+            for _, call in ipairs(spec.calls) do
+                entry[call[1]](entry, table.unpack(call, 2))
+            end
+        end
+        content.add(entry)
+    end
 end
-do
-local definition = content.Material {
-    id = "titanium",
-    name = ccb.content.text("Titanium"),
-    repaired_with = "afs_scrap_titanium",
-    bash_damage_verb = ccb.content.text("dented", { context = "verb" }),
-    cut_damage_verb = ccb.content.text("scratched"),
-    chip_resistance = 20,
-    breathability = 0,
-    repair_difficulty = 7,
-    density = 4.502,
+
+add_materials {
+    {
+        id = "afs_steel",
+        name = ccb.content.text("Tempered Carbon Steel"),
+        repaired_with = "mc_steel_chunk",
+        bash_damage_verb = ccb.content.text("dented", { context = "verb" }),
+        cut_damage_verb = ccb.content.text("scratched"),
+        chip_resistance = 20,
+        repair_difficulty = 7,
+        density = 8.0,
+        specific_heat_liquid = 0.82,
+        specific_heat_solid = 0.45,
+        latent_heat = 273,
+        conductive = true,
+        calls = {
+            { "resistance", "bash", 17 },
+            { "resistance", "cut", 25 },
+            { "resistance", "acid", 7 },
+            { "resistance", "heat", 12 },
+            { "resistance", "bullet", 30 },
+            { "resistance", "afs_plasma", 7 },
+            { "resistance", "electric", 0 },
+            { "damage_adjective", 1, ccb.content.text("marked") },
+            { "damage_adjective", 2, ccb.content.text("dented", { context = "adjective" }) },
+            { "damage_adjective", 3, ccb.content.text("smashed") },
+            { "damage_adjective", 4, ccb.content.text("shattered") },
+            { "burn_product", "scrap", 0.5 },
+        },
+    },
+    {
+        id = "titanium",
+        name = ccb.content.text("Titanium"),
+        repaired_with = "afs_scrap_titanium",
+        bash_damage_verb = ccb.content.text("dented", { context = "verb" }),
+        cut_damage_verb = ccb.content.text("scratched"),
+        chip_resistance = 20,
+        breathability = 0,
+        repair_difficulty = 7,
+        density = 4.502,
+        calls = {
+            { "resistance", "bash", 8 },
+            { "resistance", "cut", 10 },
+            { "resistance", "acid", 5 },
+            { "resistance", "heat", 0 },
+            { "resistance", "bullet", 15 },
+            { "resistance", "afs_plasma", 0 },
+            { "resistance", "electric", 0 },
+            { "damage_adjective", 1, ccb.content.text("marked") },
+            { "damage_adjective", 2, ccb.content.text("dented", { context = "adjective" }) },
+            { "damage_adjective", 3, ccb.content.text("smashed") },
+            { "damage_adjective", 4, ccb.content.text("shattered") },
+        },
+    },
+    {
+        id = "graphene_weave",
+        name = ccb.content.text("Graphene Weave"),
+        bash_damage_verb = ccb.content.text("ripped"),
+        cut_damage_verb = ccb.content.text("cut"),
+        chip_resistance = 10,
+        breathability = 3,
+        repair_difficulty = 10,
+        density = 10,
+        specific_heat_liquid = 0.82,
+        specific_heat_solid = 0.45,
+        latent_heat = 273,
+        soft = true,
+        calls = {
+            { "resistance", "bash", 8 },
+            { "resistance", "cut", 10 },
+            { "resistance", "acid", 5 },
+            { "resistance", "heat", 0 },
+            { "resistance", "bullet", 15 },
+            { "resistance", "afs_plasma", 0 },
+            { "resistance", "electric", 0 },
+            { "damage_adjective", 1, ccb.content.text("marked") },
+            { "damage_adjective", 2, ccb.content.text("dented", { context = "adjective" }) },
+            { "damage_adjective", 3, ccb.content.text("scarred") },
+            { "damage_adjective", 4, ccb.content.text("broken") },
+        },
+    },
+    {
+        id = "vacuum_carbide",
+        name = ccb.content.text("Vacuum-cast Carbide"),
+        bash_damage_verb = ccb.content.text("dented", { context = "verb" }),
+        cut_damage_verb = ccb.content.text("scratched"),
+        chip_resistance = 100,
+        breathability = 0,
+        repair_difficulty = 10,
+        density = 18,
+        calls = {
+            { "resistance", "bash", 15 },
+            { "resistance", "cut", 20 },
+            { "resistance", "acid", 17 },
+            { "resistance", "heat", 10 },
+            { "resistance", "bullet", 30 },
+            { "resistance", "afs_plasma", 0 },
+            { "resistance", "electric", 0 },
+            { "damage_adjective", 1, ccb.content.text("marked") },
+            { "damage_adjective", 2, ccb.content.text("dented", { context = "adjective" }) },
+            { "damage_adjective", 3, ccb.content.text("smashed") },
+            { "damage_adjective", 4, ccb.content.text("shattered") },
+        },
+    },
+    {
+        id = "vacuum_carbide_hard",
+        name = ccb.content.text("High-density Carbide"),
+        bash_damage_verb = ccb.content.text("dented", { context = "verb" }),
+        cut_damage_verb = ccb.content.text("scratched"),
+        chip_resistance = 25,
+        breathability = 0,
+        repair_difficulty = 10,
+        density = 18,
+        calls = {
+            { "resistance", "bash", 37 },
+            { "resistance", "cut", 50 },
+            { "resistance", "acid", 17 },
+            { "resistance", "heat", 30 },
+            { "resistance", "bullet", 60 },
+            { "resistance", "afs_plasma", 20 },
+            { "resistance", "electric", 10 },
+            { "damage_adjective", 1, ccb.content.text("marked") },
+            { "damage_adjective", 2, ccb.content.text("dented", { context = "adjective" }) },
+            { "damage_adjective", 3, ccb.content.text("smashed") },
+            { "damage_adjective", 4, ccb.content.text("shattered") },
+        },
+    },
+    {
+        id = "vacuum_carbide_vehicle",
+        name = ccb.content.text("Carbide-composite armor"),
+        bash_damage_verb = ccb.content.text("dented", { context = "verb" }),
+        cut_damage_verb = ccb.content.text("scratched"),
+        chip_resistance = 25,
+        breathability = 0,
+        repair_difficulty = 10,
+        density = 18,
+        calls = {
+            { "resistance", "bash", 50 },
+            { "resistance", "cut", 70 },
+            { "resistance", "acid", 17 },
+            { "resistance", "heat", 70 },
+            { "resistance", "bullet", 90 },
+            { "resistance", "afs_plasma", 50 },
+            { "resistance", "electric", 25 },
+            { "damage_adjective", 1, ccb.content.text("marked") },
+            { "damage_adjective", 2, ccb.content.text("dented", { context = "adjective" }) },
+            { "damage_adjective", 3, ccb.content.text("smashed") },
+            { "damage_adjective", 4, ccb.content.text("shattered") },
+        },
+    },
+    {
+        id = "afs_plastic_armor",
+        name = ccb.content.text("HDPE"),
+        bash_damage_verb = ccb.content.text("dented", { context = "verb" }),
+        cut_damage_verb = ccb.content.text("cut"),
+        chip_resistance = 4,
+        breathability = 0,
+        repair_difficulty = 4,
+        density = 5,
+        calls = {
+            { "resistance", "cut", 5 },
+            { "resistance", "bash", 4 },
+            { "resistance", "bullet", 0 },
+            { "resistance", "acid", 2 },
+            { "resistance", "heat", 0 },
+            { "resistance", "afs_plasma", 0 },
+            { "resistance", "electric", 0 },
+            { "damage_adjective", 1, ccb.content.text("marked") },
+            { "damage_adjective", 2, ccb.content.text("scarred") },
+            { "damage_adjective", 3, ccb.content.text("cut") },
+            { "damage_adjective", 4, ccb.content.text("ripped") },
+        },
+    },
+    {
+        id = "afs_kevlar",
+        name = ccb.content.text("Aramid Fiber"),
+        bash_damage_verb = ccb.content.text("ripped"),
+        cut_damage_verb = ccb.content.text("cut"),
+        chip_resistance = 25,
+        breathability = 3,
+        repair_difficulty = 4,
+        density = 1.4,
+        specific_heat_liquid = 0.82,
+        specific_heat_solid = 0.45,
+        latent_heat = 273,
+        soft = true,
+        calls = {
+            { "resistance", "cut", 5 },
+            { "resistance", "bash", 4 },
+            { "resistance", "bullet", 7 },
+            { "resistance", "acid", 2 },
+            { "resistance", "heat", 0 },
+            { "resistance", "afs_plasma", 0 },
+            { "resistance", "electric", 0 },
+            { "damage_adjective", 1, ccb.content.text("marked") },
+            { "damage_adjective", 2, ccb.content.text("scarred") },
+            { "damage_adjective", 3, ccb.content.text("cut") },
+            { "damage_adjective", 4, ccb.content.text("ripped") },
+        },
+    },
+    {
+        id = "carbide_thermal_weave",
+        name = ccb.content.text("Carbide ThermoWeave(c)"),
+        bash_damage_verb = ccb.content.text("dented", { context = "verb" }),
+        cut_damage_verb = ccb.content.text("scratched"),
+        chip_resistance = 25,
+        breathability = 2,
+        repair_difficulty = 10,
+        density = 18,
+        soft = true,
+        calls = {
+            { "resistance", "bash", 8 },
+            { "resistance", "cut", 14 },
+            { "resistance", "acid", 4 },
+            { "resistance", "heat", 30 },
+            { "resistance", "bullet", 15 },
+            { "resistance", "afs_plasma", 20 },
+            { "resistance", "electric", 10 },
+            { "damage_adjective", 1, ccb.content.text("marked") },
+            { "damage_adjective", 2, ccb.content.text("dented", { context = "adjective" }) },
+            { "damage_adjective", 3, ccb.content.text("scarred") },
+            { "damage_adjective", 4, ccb.content.text("ripped") },
+        },
+    },
+    {
+        id = "nanoprinted_alloy",
+        name = ccb.content.text("Nanoprinted Alloy Mesh"),
+        bash_damage_verb = ccb.content.text("ripped"),
+        cut_damage_verb = ccb.content.text("cut"),
+        chip_resistance = 4,
+        breathability = 3,
+        repair_difficulty = 9,
+        density = 6,
+        soft = true,
+        calls = {
+            { "resistance", "bash", 15 },
+            { "resistance", "cut", 20 },
+            { "resistance", "acid", 6 },
+            { "resistance", "heat", 10 },
+            { "resistance", "afs_plasma", 0 },
+            { "resistance", "bullet", 30 },
+            { "resistance", "electric", 0 },
+            { "damage_adjective", 1, ccb.content.text("marked") },
+            { "damage_adjective", 2, ccb.content.text("dented", { context = "adjective" }) },
+            { "damage_adjective", 3, ccb.content.text("scarred") },
+            { "damage_adjective", 4, ccb.content.text("broken") },
+        },
+    },
+    {
+        id = "riemann_space",
+        name = ccb.content.text("Riemann space"),
+        bash_damage_verb = ccb.content.text("agitated"),
+        cut_damage_verb = ccb.content.text("agitated"),
+        chip_resistance = 100,
+        breathability = 5,
+        density = 1,
+        specific_heat_liquid = 0.52,
+        specific_heat_solid = 0.52,
+        latent_heat = 5200,
+        soft = true,
+        calls = {
+            { "resistance", "bash", 1000 },
+            { "resistance", "cut", 1000 },
+            { "resistance", "acid", 1000 },
+            { "resistance", "heat", 1000 },
+            { "resistance", "bullet", 1000 },
+            { "resistance", "afs_plasma", 1000 },
+            { "resistance", "electric", 1000 },
+            { "damage_adjective", 1, ccb.content.text("resonating") },
+            { "damage_adjective", 2, ccb.content.text("cascading") },
+            { "damage_adjective", 3, ccb.content.text("unraveling") },
+            { "damage_adjective", 4, ccb.content.text("fractal") },
+        },
+    },
+    {
+        id = "clearcrete",
+        name = ccb.content.text("Clearcrete"),
+        bash_damage_verb = ccb.content.text("cracked"),
+        cut_damage_verb = ccb.content.text("scratched"),
+        chip_resistance = 30,
+        breathability = 0,
+        repair_difficulty = 10,
+        density = 40,
+        specific_heat_liquid = 0.82,
+        specific_heat_solid = 0.45,
+        latent_heat = 273,
+        calls = {
+            { "resistance", "bash", 10 },
+            { "resistance", "cut", 6 },
+            { "resistance", "acid", 6 },
+            { "resistance", "heat", 100 },
+            { "resistance", "bullet", 100 },
+            { "resistance", "afs_plasma", 0 },
+            { "resistance", "electric", 10 },
+            { "damage_adjective", 1, ccb.content.text("scratched") },
+            { "damage_adjective", 2, ccb.content.text("cut") },
+            { "damage_adjective", 3, ccb.content.text("cracked") },
+            { "damage_adjective", 4, ccb.content.text("shattered") },
+        },
+    },
+    {
+        id = "enamel",
+        name = ccb.content.text("Enamel"),
+        bash_damage_verb = ccb.content.text("chipped"),
+        cut_damage_verb = ccb.content.text("scratched"),
+        chip_resistance = 2,
+        breathability = 0,
+        repair_difficulty = 7,
+        density = 6,
+        calls = {
+            { "resistance", "bash", 4 },
+            { "resistance", "cut", 7 },
+            { "resistance", "acid", 2 },
+            { "resistance", "heat", 4 },
+            { "resistance", "bullet", 6 },
+            { "resistance", "afs_plasma", 0 },
+            { "resistance", "electric", 8 },
+            { "damage_adjective", 1, ccb.content.text("scratched") },
+            { "damage_adjective", 2, ccb.content.text("chipped") },
+            { "damage_adjective", 3, ccb.content.text("cracked") },
+            { "damage_adjective", 4, ccb.content.text("shattered") },
+        },
+    },
 }
-definition:resistance("bash", 8)
-definition:resistance("cut", 10)
-definition:resistance("acid", 5)
-definition:resistance("heat", 0)
-definition:resistance("bullet", 15)
-definition:resistance("afs_plasma", 0)
-definition:resistance("electric", 0)
-definition:damage_adjective(1, ccb.content.text("marked"))
-definition:damage_adjective(2, ccb.content.text("dented", { context = "adjective" }))
-definition:damage_adjective(3, ccb.content.text("smashed"))
-definition:damage_adjective(4, ccb.content.text("shattered"))
-content.add(definition)
-end
-do
-local definition = content.Material {
-    id = "graphene_weave",
-    name = ccb.content.text("Graphene Weave"),
-    bash_damage_verb = ccb.content.text("ripped"),
-    cut_damage_verb = ccb.content.text("cut"),
-    chip_resistance = 10,
-    breathability = 3,
-    repair_difficulty = 10,
-    density = 10,
-    specific_heat_liquid = 0.82,
-    specific_heat_solid = 0.45,
-    latent_heat = 273,
-    soft = true,
-}
-definition:resistance("bash", 8)
-definition:resistance("cut", 10)
-definition:resistance("acid", 5)
-definition:resistance("heat", 0)
-definition:resistance("bullet", 15)
-definition:resistance("afs_plasma", 0)
-definition:resistance("electric", 0)
-definition:damage_adjective(1, ccb.content.text("marked"))
-definition:damage_adjective(2, ccb.content.text("dented", { context = "adjective" }))
-definition:damage_adjective(3, ccb.content.text("scarred"))
-definition:damage_adjective(4, ccb.content.text("broken"))
-content.add(definition)
-end
-do
-local definition = content.Material {
-    id = "vacuum_carbide",
-    name = ccb.content.text("Vacuum-cast Carbide"),
-    bash_damage_verb = ccb.content.text("dented", { context = "verb" }),
-    cut_damage_verb = ccb.content.text("scratched"),
-    chip_resistance = 100,
-    breathability = 0,
-    repair_difficulty = 10,
-    density = 18,
-}
-definition:resistance("bash", 15)
-definition:resistance("cut", 20)
-definition:resistance("acid", 17)
-definition:resistance("heat", 10)
-definition:resistance("bullet", 30)
-definition:resistance("afs_plasma", 0)
-definition:resistance("electric", 0)
-definition:damage_adjective(1, ccb.content.text("marked"))
-definition:damage_adjective(2, ccb.content.text("dented", { context = "adjective" }))
-definition:damage_adjective(3, ccb.content.text("smashed"))
-definition:damage_adjective(4, ccb.content.text("shattered"))
-content.add(definition)
-end
-do
-local definition = content.Material {
-    id = "vacuum_carbide_hard",
-    name = ccb.content.text("High-density Carbide"),
-    bash_damage_verb = ccb.content.text("dented", { context = "verb" }),
-    cut_damage_verb = ccb.content.text("scratched"),
-    chip_resistance = 25,
-    breathability = 0,
-    repair_difficulty = 10,
-    density = 18,
-}
-definition:resistance("bash", 37)
-definition:resistance("cut", 50)
-definition:resistance("acid", 17)
-definition:resistance("heat", 30)
-definition:resistance("bullet", 60)
-definition:resistance("afs_plasma", 20)
-definition:resistance("electric", 10)
-definition:damage_adjective(1, ccb.content.text("marked"))
-definition:damage_adjective(2, ccb.content.text("dented", { context = "adjective" }))
-definition:damage_adjective(3, ccb.content.text("smashed"))
-definition:damage_adjective(4, ccb.content.text("shattered"))
-content.add(definition)
-end
-do
-local definition = content.Material {
-    id = "vacuum_carbide_vehicle",
-    name = ccb.content.text("Carbide-composite armor"),
-    bash_damage_verb = ccb.content.text("dented", { context = "verb" }),
-    cut_damage_verb = ccb.content.text("scratched"),
-    chip_resistance = 25,
-    breathability = 0,
-    repair_difficulty = 10,
-    density = 18,
-}
-definition:resistance("bash", 50)
-definition:resistance("cut", 70)
-definition:resistance("acid", 17)
-definition:resistance("heat", 70)
-definition:resistance("bullet", 90)
-definition:resistance("afs_plasma", 50)
-definition:resistance("electric", 25)
-definition:damage_adjective(1, ccb.content.text("marked"))
-definition:damage_adjective(2, ccb.content.text("dented", { context = "adjective" }))
-definition:damage_adjective(3, ccb.content.text("smashed"))
-definition:damage_adjective(4, ccb.content.text("shattered"))
-content.add(definition)
-end
-do
-local definition = content.Material {
-    id = "afs_plastic_armor",
-    name = ccb.content.text("HDPE"),
-    bash_damage_verb = ccb.content.text("dented", { context = "verb" }),
-    cut_damage_verb = ccb.content.text("cut"),
-    chip_resistance = 4,
-    breathability = 0,
-    repair_difficulty = 4,
-    density = 5,
-}
-definition:resistance("cut", 5)
-definition:resistance("bash", 4)
-definition:resistance("bullet", 0)
-definition:resistance("acid", 2)
-definition:resistance("heat", 0)
-definition:resistance("afs_plasma", 0)
-definition:resistance("electric", 0)
-definition:damage_adjective(1, ccb.content.text("marked"))
-definition:damage_adjective(2, ccb.content.text("scarred"))
-definition:damage_adjective(3, ccb.content.text("cut"))
-definition:damage_adjective(4, ccb.content.text("ripped"))
-content.add(definition)
-end
-do
-local definition = content.Material {
-    id = "afs_kevlar",
-    name = ccb.content.text("Aramid Fiber"),
-    bash_damage_verb = ccb.content.text("ripped"),
-    cut_damage_verb = ccb.content.text("cut"),
-    chip_resistance = 25,
-    breathability = 3,
-    repair_difficulty = 4,
-    density = 1.4,
-    specific_heat_liquid = 0.82,
-    specific_heat_solid = 0.45,
-    latent_heat = 273,
-    soft = true,
-}
-definition:resistance("cut", 5)
-definition:resistance("bash", 4)
-definition:resistance("bullet", 7)
-definition:resistance("acid", 2)
-definition:resistance("heat", 0)
-definition:resistance("afs_plasma", 0)
-definition:resistance("electric", 0)
-definition:damage_adjective(1, ccb.content.text("marked"))
-definition:damage_adjective(2, ccb.content.text("scarred"))
-definition:damage_adjective(3, ccb.content.text("cut"))
-definition:damage_adjective(4, ccb.content.text("ripped"))
-content.add(definition)
-end
-do
-local definition = content.Material {
-    id = "carbide_thermal_weave",
-    name = ccb.content.text("Carbide ThermoWeave(c)"),
-    bash_damage_verb = ccb.content.text("dented", { context = "verb" }),
-    cut_damage_verb = ccb.content.text("scratched"),
-    chip_resistance = 25,
-    breathability = 2,
-    repair_difficulty = 10,
-    density = 18,
-    soft = true,
-}
-definition:resistance("bash", 8)
-definition:resistance("cut", 14)
-definition:resistance("acid", 4)
-definition:resistance("heat", 30)
-definition:resistance("bullet", 15)
-definition:resistance("afs_plasma", 20)
-definition:resistance("electric", 10)
-definition:damage_adjective(1, ccb.content.text("marked"))
-definition:damage_adjective(2, ccb.content.text("dented", { context = "adjective" }))
-definition:damage_adjective(3, ccb.content.text("scarred"))
-definition:damage_adjective(4, ccb.content.text("ripped"))
-content.add(definition)
-end
-do
-local definition = content.Material {
-    id = "nanoprinted_alloy",
-    name = ccb.content.text("Nanoprinted Alloy Mesh"),
-    bash_damage_verb = ccb.content.text("ripped"),
-    cut_damage_verb = ccb.content.text("cut"),
-    chip_resistance = 4,
-    breathability = 3,
-    repair_difficulty = 9,
-    density = 6,
-    soft = true,
-}
-definition:resistance("bash", 15)
-definition:resistance("cut", 20)
-definition:resistance("acid", 6)
-definition:resistance("heat", 10)
-definition:resistance("afs_plasma", 0)
-definition:resistance("bullet", 30)
-definition:resistance("electric", 0)
-definition:damage_adjective(1, ccb.content.text("marked"))
-definition:damage_adjective(2, ccb.content.text("dented", { context = "adjective" }))
-definition:damage_adjective(3, ccb.content.text("scarred"))
-definition:damage_adjective(4, ccb.content.text("broken"))
-content.add(definition)
-end
-do
-local definition = content.Material {
-    id = "riemann_space",
-    name = ccb.content.text("Riemann space"),
-    bash_damage_verb = ccb.content.text("agitated"),
-    cut_damage_verb = ccb.content.text("agitated"),
-    chip_resistance = 100,
-    breathability = 5,
-    density = 1,
-    specific_heat_liquid = 0.52,
-    specific_heat_solid = 0.52,
-    latent_heat = 5200,
-    soft = true,
-}
-definition:resistance("bash", 1000)
-definition:resistance("cut", 1000)
-definition:resistance("acid", 1000)
-definition:resistance("heat", 1000)
-definition:resistance("bullet", 1000)
-definition:resistance("afs_plasma", 1000)
-definition:resistance("electric", 1000)
-definition:damage_adjective(1, ccb.content.text("resonating"))
-definition:damage_adjective(2, ccb.content.text("cascading"))
-definition:damage_adjective(3, ccb.content.text("unraveling"))
-definition:damage_adjective(4, ccb.content.text("fractal"))
-content.add(definition)
-end
-do
-local definition = content.Material {
-    id = "clearcrete",
-    name = ccb.content.text("Clearcrete"),
-    bash_damage_verb = ccb.content.text("cracked"),
-    cut_damage_verb = ccb.content.text("scratched"),
-    chip_resistance = 30,
-    breathability = 0,
-    repair_difficulty = 10,
-    density = 40,
-    specific_heat_liquid = 0.82,
-    specific_heat_solid = 0.45,
-    latent_heat = 273,
-}
-definition:resistance("bash", 10)
-definition:resistance("cut", 6)
-definition:resistance("acid", 6)
-definition:resistance("heat", 100)
-definition:resistance("bullet", 100)
-definition:resistance("afs_plasma", 0)
-definition:resistance("electric", 10)
-definition:damage_adjective(1, ccb.content.text("scratched"))
-definition:damage_adjective(2, ccb.content.text("cut"))
-definition:damage_adjective(3, ccb.content.text("cracked"))
-definition:damage_adjective(4, ccb.content.text("shattered"))
-content.add(definition)
-end
-do
-local definition = content.Material {
-    id = "enamel",
-    name = ccb.content.text("Enamel"),
-    bash_damage_verb = ccb.content.text("chipped"),
-    cut_damage_verb = ccb.content.text("scratched"),
-    chip_resistance = 2,
-    breathability = 0,
-    repair_difficulty = 7,
-    density = 6,
-}
-definition:resistance("bash", 4)
-definition:resistance("cut", 7)
-definition:resistance("acid", 2)
-definition:resistance("heat", 4)
-definition:resistance("bullet", 6)
-definition:resistance("afs_plasma", 0)
-definition:resistance("electric", 8)
-definition:damage_adjective(1, ccb.content.text("scratched"))
-definition:damage_adjective(2, ccb.content.text("chipped"))
-definition:damage_adjective(3, ccb.content.text("cracked"))
-definition:damage_adjective(4, ccb.content.text("shattered"))
-content.add(definition)
-end

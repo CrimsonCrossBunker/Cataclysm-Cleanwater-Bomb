@@ -121,198 +121,225 @@ if not content.is_mod_active("mindovermatter") then
     end, 1)
 end
 
--- Native damage-type definitions
-do
-local definition = content.DamageType {
-    id = "afs_plasma",
-    name = ccb.content.text("plasma", { context = "damage_type" }),
-    magic_color = "pink",
-    bash_conversion_factor = 0.4,
-    physical = true,
+local function add_damage_types(entries)
+    for _, spec in ipairs(entries) do
+        if not spec.unless_mod or not content.is_mod_active(spec.unless_mod) then
+            local fields = {}
+            for key, value in pairs(spec) do
+                if key ~= "calls" and key ~= "unless_mod" then
+                    fields[key] = value
+                end
+            end
+            local entry = content.DamageType(fields)
+            if spec.calls then
+                for _, call in ipairs(spec.calls) do
+                    entry[call[1]](entry, table.unpack(call, 2))
+                end
+            end
+            content.add(entry)
+        end
+    end
+end
+
+add_damage_types {
+    {
+        id = "afs_plasma",
+        name = ccb.content.text("plasma", { context = "damage_type" }),
+        magic_color = "pink",
+        bash_conversion_factor = 0.4,
+        physical = true,
+        calls = { { "derived", "heat", 0.4 } },
+    },
+    {
+        id = "afs_laser",
+        name = ccb.content.text("laser", { context = "damage_type" }),
+        magic_color = "red",
+        bash_conversion_factor = 0.4,
+        physical = true,
+        calls = { { "derived", "heat", 1 } },
+    },
+    {
+        id = "afs_heat_melee",
+        name = ccb.content.text("heat", { context = "damage_type" }),
+        skill = "cutting",
+        magic_color = "red",
+        bash_conversion_factor = 0.7,
+        melee_crit_dmg_mult = 0.25,
+        melee_crit_dmg_mult_per_skill = 0.02,
+        melee_crit_armor_mult = 0.75,
+        melee_crit_armor_penetration = 5,
+        melee_only = true,
+        physical = true,
+        monster_difficulty = true,
+        edged = true,
+        calls = {
+            { "derived", "heat", 1 },
+            { "immune_character_flag", "CUT_IMMUNE" },
+        },
+    },
+    {
+        id = "afs_toxin_pierce",
+        name = ccb.content.text("toxic pierce"),
+        skill = "stabbing",
+        magic_color = "light_green",
+        melee_crit_dmg_mult_per_skill = 0.1,
+        melee_crit_armor_mult = 0.66,
+        melee_only = true,
+        physical = true,
+        edged = true,
+        calls = {
+            { "derived", "stab", 1 },
+            { "immune_character_flag", "STAB_IMMUNE" },
+            { "on_damage", "afs_toxin_on_damage" },
+        },
+    },
+    {
+        id = "afs_toxin_bullet",
+        name = ccb.content.text("toxic ballistic"),
+        magic_color = "light_green",
+        physical = true,
+        calls = {
+            { "derived", "bullet", 1 },
+            { "immune_character_flag", "BULLET_IMMUNE" },
+            { "on_damage", "afs_toxin_on_damage" },
+        },
+    },
+    {
+        unless_mod = "mindovermatter",
+        id = "psi_telekinetic_damage",
+        name = ccb.content.text("telekinetic", { context = "damage_type" }),
+        skill = "metaphysics",
+        magic_color = "yellow",
+        bash_conversion_factor = 0.9,
+        physical = false,
+        calls = {
+            { "derived", "bash", 0.9 },
+            { "immune_character_flag", "TELEKIN_SHIELD" },
+            { "immune_monster_flag", "TELEKIN_IMMUNE" },
+            { "on_damage", "afs_psi_telekinetic_on_damage" },
+        },
+    },
+    {
+        unless_mod = "mindovermatter",
+        id = "psi_telepathic_damage",
+        name = ccb.content.text("telepathic", { context = "damage_type" }),
+        skill = "metaphysics",
+        magic_color = "white",
+        physical = false,
+        calls = {
+            { "immune_character_flag", "TEEPSHIELD" },
+            { "immune_character_flag", "PSYSHIELD_PROTECT" },
+            { "immune_monster_flag", "TEEP_IMMUNE" },
+            { "on_damage", "afs_psi_telepathic_on_damage" },
+        },
+    },
 }
-definition:derived("heat", 0.4)
-content.add(definition)
+
+local function add_damage_info_orders(entries)
+    for _, spec in ipairs(entries) do
+        if not spec.unless_mod or not content.is_mod_active(spec.unless_mod) then
+            local fields = {}
+            for key, value in pairs(spec) do
+                if key ~= "calls" and key ~= "unless_mod" then
+                    fields[key] = value
+                end
+            end
+            local entry = content.DamageInfoOrder(fields)
+            if spec.calls then
+                for _, call in ipairs(spec.calls) do
+                    entry[call[1]](entry, table.unpack(call, 2))
+                end
+            end
+            content.add(entry)
+        end
+    end
 end
-do
-local definition = content.DamageType {
-    id = "afs_laser",
-    name = ccb.content.text("laser", { context = "damage_type" }),
-    magic_color = "red",
-    bash_conversion_factor = 0.4,
-    physical = true,
+
+add_damage_info_orders {
+    {
+        id = "afs_plasma",
+        display = "basic",
+        verb = ccb.content.text("melting", { context = "damage_type" }),
+        calls = {
+            { "section", "bionic", 407, true },
+            { "section", "protection", 307, true },
+            { "section", "pet_protection", 307, true },
+            { "section", "melee", 407, true },
+            { "section", "ablative", 307, true },
+        },
+    },
+    {
+        id = "afs_laser",
+        display = "basic",
+        verb = ccb.content.text("melting", { context = "damage_type" }),
+        calls = {
+            { "section", "bionic", 393, true },
+            { "section", "protection", 293, true },
+            { "section", "pet_protection", 293, true },
+            { "section", "melee", 393, true },
+            { "section", "ablative", 293, true },
+        },
+    },
+    {
+        id = "afs_heat_melee",
+        display = "detailed",
+        verb = ccb.content.text("melting", { context = "damage_type" }),
+        calls = {
+            { "section", "bionic", 200, true },
+            { "section", "protection", 200, false },
+            { "section", "pet_protection", 200, false },
+            { "section", "melee", 200, true },
+            { "section", "ablative", 200, false },
+        },
+    },
+    {
+        id = "afs_toxin_pierce",
+        display = "detailed",
+        verb = ccb.content.text("shooting"),
+        calls = {
+            { "section", "bionic", 407, false },
+            { "section", "protection", 307, false },
+            { "section", "pet_protection", 307, false },
+            { "section", "melee", 407, true },
+            { "section", "ablative", 307, false },
+        },
+    },
+    {
+        id = "afs_toxin_bullet",
+        display = "detailed",
+        verb = ccb.content.text("shooting"),
+        calls = {
+            { "section", "bionic", 401, false },
+            { "section", "protection", 301, false },
+            { "section", "pet_protection", 301, false },
+            { "section", "melee", 401, false },
+            { "section", "ablative", 301, false },
+        },
+    },
+    {
+        unless_mod = "mindovermatter",
+        id = "psi_telekinetic_damage",
+        display = "detailed",
+        verb = ccb.content.text("buffeting"),
+        calls = {
+            { "section", "bionic", 999899, false },
+            { "section", "protection", 999899, false },
+            { "section", "pet_protection", 999899, false },
+            { "section", "melee", 999899, false },
+            { "section", "ablative", 999899, false },
+        },
+    },
+    {
+        unless_mod = "mindovermatter",
+        id = "psi_telepathic_damage",
+        display = "detailed",
+        verb = ccb.content.text("mindblasting"),
+        calls = {
+            { "section", "bionic", 999900, false },
+            { "section", "protection", 999900, false },
+            { "section", "pet_protection", 999900, false },
+            { "section", "melee", 999900, false },
+            { "section", "ablative", 999900, false },
+        },
+    },
 }
-definition:derived("heat", 1)
-content.add(definition)
-end
-do
-local definition = content.DamageType {
-    id = "afs_heat_melee",
-    name = ccb.content.text("heat", { context = "damage_type" }),
-    skill = "cutting",
-    magic_color = "red",
-    bash_conversion_factor = 0.7,
-    melee_crit_dmg_mult = 0.25,
-    melee_crit_dmg_mult_per_skill = 0.02,
-    melee_crit_armor_mult = 0.75,
-    melee_crit_armor_penetration = 5,
-    melee_only = true,
-    physical = true,
-    monster_difficulty = true,
-    edged = true,
-}
-definition:derived("heat", 1)
-definition:immune_character_flag("CUT_IMMUNE")
-content.add(definition)
-end
-do
-local definition = content.DamageType {
-    id = "afs_toxin_pierce",
-    name = ccb.content.text("toxic pierce"),
-    skill = "stabbing",
-    magic_color = "light_green",
-    melee_crit_dmg_mult_per_skill = 0.1,
-    melee_crit_armor_mult = 0.66,
-    melee_only = true,
-    physical = true,
-    edged = true,
-}
-definition:derived("stab", 1)
-definition:immune_character_flag("STAB_IMMUNE")
-definition:on_damage("afs_toxin_on_damage")
-content.add(definition)
-end
-do
-local definition = content.DamageType {
-    id = "afs_toxin_bullet",
-    name = ccb.content.text("toxic ballistic"),
-    magic_color = "light_green",
-    physical = true,
-}
-definition:derived("bullet", 1)
-definition:immune_character_flag("BULLET_IMMUNE")
-definition:on_damage("afs_toxin_on_damage")
-content.add(definition)
-end
-if not content.is_mod_active("mindovermatter") then
-do
-local definition = content.DamageType {
-    id = "psi_telekinetic_damage",
-    name = ccb.content.text("telekinetic", { context = "damage_type" }),
-    skill = "metaphysics",
-    magic_color = "yellow",
-    bash_conversion_factor = 0.9,
-    physical = false,
-}
-definition:derived("bash", 0.9)
-definition:immune_character_flag("TELEKIN_SHIELD")
-definition:immune_monster_flag("TELEKIN_IMMUNE")
-definition:on_damage("afs_psi_telekinetic_on_damage")
-content.add(definition)
-end
-do
-local definition = content.DamageType {
-    id = "psi_telepathic_damage",
-    name = ccb.content.text("telepathic", { context = "damage_type" }),
-    skill = "metaphysics",
-    magic_color = "white",
-    physical = false,
-}
-definition:immune_character_flag("TEEPSHIELD")
-definition:immune_character_flag("PSYSHIELD_PROTECT")
-definition:immune_monster_flag("TEEP_IMMUNE")
-definition:on_damage("afs_psi_telepathic_on_damage")
-content.add(definition)
-end
-end
--- Native damage-info order definitions
-do
-local definition = content.DamageInfoOrder {
-    id = "afs_plasma",
-    display = "basic",
-    verb = ccb.content.text("melting", { context = "damage_type" }),
-}
-definition:section("bionic", 407, true)
-definition:section("protection", 307, true)
-definition:section("pet_protection", 307, true)
-definition:section("melee", 407, true)
-definition:section("ablative", 307, true)
-content.add(definition)
-end
-do
-local definition = content.DamageInfoOrder {
-    id = "afs_laser",
-    display = "basic",
-    verb = ccb.content.text("melting", { context = "damage_type" }),
-}
-definition:section("bionic", 393, true)
-definition:section("protection", 293, true)
-definition:section("pet_protection", 293, true)
-definition:section("melee", 393, true)
-definition:section("ablative", 293, true)
-content.add(definition)
-end
-do
-local definition = content.DamageInfoOrder {
-    id = "afs_heat_melee",
-    display = "detailed",
-    verb = ccb.content.text("melting", { context = "damage_type" }),
-}
-definition:section("bionic", 200, true)
-definition:section("protection", 200, false)
-definition:section("pet_protection", 200, false)
-definition:section("melee", 200, true)
-definition:section("ablative", 200, false)
-content.add(definition)
-end
-do
-local definition = content.DamageInfoOrder {
-    id = "afs_toxin_pierce",
-    display = "detailed",
-    verb = ccb.content.text("shooting"),
-}
-definition:section("bionic", 407, false)
-definition:section("protection", 307, false)
-definition:section("pet_protection", 307, false)
-definition:section("melee", 407, true)
-definition:section("ablative", 307, false)
-content.add(definition)
-end
-do
-local definition = content.DamageInfoOrder {
-    id = "afs_toxin_bullet",
-    display = "detailed",
-    verb = ccb.content.text("shooting"),
-}
-definition:section("bionic", 401, false)
-definition:section("protection", 301, false)
-definition:section("pet_protection", 301, false)
-definition:section("melee", 401, false)
-definition:section("ablative", 301, false)
-content.add(definition)
-end
-if not content.is_mod_active("mindovermatter") then
-local definition = content.DamageInfoOrder {
-    id = "psi_telekinetic_damage",
-    display = "detailed",
-    verb = ccb.content.text("buffeting"),
-}
-definition:section("bionic", 999899, false)
-definition:section("protection", 999899, false)
-definition:section("pet_protection", 999899, false)
-definition:section("melee", 999899, false)
-definition:section("ablative", 999899, false)
-content.add(definition)
-end
-if not content.is_mod_active("mindovermatter") then
-local definition = content.DamageInfoOrder {
-    id = "psi_telepathic_damage",
-    display = "detailed",
-    verb = ccb.content.text("mindblasting"),
-}
-definition:section("bionic", 999900, false)
-definition:section("protection", 999900, false)
-definition:section("pet_protection", 999900, false)
-definition:section("melee", 999900, false)
-definition:section("ablative", 999900, false)
-content.add(definition)
-end
