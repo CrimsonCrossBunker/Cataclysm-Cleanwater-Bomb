@@ -1,6 +1,5 @@
 local ccb = require("ccb")
 local hooks = require("ccb_hooks")
-local transition = require("ccb_hooks_transition")
 
 local services = ccb.services
 
@@ -316,8 +315,6 @@ hooks.define {
             local target_hook = action_by_id[res.id]
             if target_hook then
                 hooks.call(target_hook, { actor = actor })
-            elseif res.id == "5" and ccb.content.is_mod_active("mindovermatter") then
-                transition.call_eoc("EOC_MOM_NO_EFFECT", { actor = actor }, { optional = true })
             end
         end
         return true
