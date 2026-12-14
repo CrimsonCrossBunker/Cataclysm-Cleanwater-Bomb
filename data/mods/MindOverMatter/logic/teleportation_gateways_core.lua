@@ -540,7 +540,7 @@ hooks.define({
         helpers.msg("As you come out of the darkness and the cold of the teleport, you feel the prickling sensation of watching eyes and see wisps of swirling fog in the corners of your vision.  They're still on your trail.", "bad", actor)
         helpers.add_effect(actor, "tindrift", 86400)
         local npcs = services.npcs.loaded()
-        for _, entry in ipairs((npcs and npcs.items) or {}) do
+        for _, entry in ipairs((npcs and npcs.ok and npcs.value) or {}) do
             local n = entry.handle or entry
             if n then
                 hooks.call("mom:teleportation_gateways.teleporter_the_hounds_follow_gateway_3", { actor = n })

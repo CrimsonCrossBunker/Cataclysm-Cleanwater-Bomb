@@ -151,7 +151,7 @@ function M.npc_snap(actor)
     if not actor or actor.kind == "item" then
         return nil
     end
-    local r = services.npcs.snapshot(actor)
+    local r = services.npcs.get(actor)
     return r.ok and r.value or nil
 end
 
@@ -184,6 +184,23 @@ function M.creature_z(actor)
     return (cs and cs.position and cs.position.z) or 0
 end
 
+local function read_unit_value(uv, unit_name)
+    local ut = type(uv)
+    if ut == "number" then
+        return uv
+    end
+    if ut ~= "table" and ut ~= "userdata" then
+        return nil
+    end
+    if type(uv.value) == "function" then
+        return uv:value(unit_name)
+    end
+    if type(uv.value) == "number" then
+        return uv.value
+    end
+    return nil
+end
+
 function M.creature_volume(target)
     if not target then
         return 0
@@ -196,18 +213,36 @@ function M.creature_volume(target)
     if not snap then
         return 0
     end
-    if type(snap.volume) == "table" and snap.volume.value ~= nil then
-        return snap.volume.value
+    local vol = read_unit_value(snap.volume, "milliliter")
+    if vol ~= nil then
+        return vol
     end
     return snap.volume_ml or 0
 end
 
 function M.creature_weight(target)
-    if not target or target.kind == "item" then
+    if not target then
         return 0
     end
-    local r = services.creatures.weight_grams(target)
-    return (r.ok and r.value ~= nil) and r.value or 0
+    if target.kind == "item" then
+        local snap = M.item_snap(target)
+        if not snap then
+            return 0
+        end
+        local w = read_unit_value(snap.weight, "milligram")
+        if w ~= nil then
+            return w
+        end
+        if snap.weight_grams then
+            return snap.weight_grams * 1000
+        end
+        return 0
+    end
+    local s = M.char_snap(target)
+    if s and s.carrying and s.carrying.weight_grams then
+        return s.carrying.weight_grams * 1000
+    end
+    return 0
 end
 
 function M.has_trait(actor, trait_id)
@@ -240,7 +275,7 @@ end
 function M.lose_trait(actor, trait_id)
     local gid = M.safe_id("mutation", trait_id)
     if actor and gid then
-        services.mutations.lose(actor, gid)
+        services.mutations.remove(actor, gid)
     end
 end
 
