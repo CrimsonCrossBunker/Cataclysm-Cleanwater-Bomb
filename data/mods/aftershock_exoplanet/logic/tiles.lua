@@ -46,7 +46,7 @@ local LOCK_TILES = {
         t_delay = 1200,
         difficulty = 8,
         t_radius = 0,
-        hack_success_eoc = "EOC_hack_cryo_storage_unit_success",
+        hack_success_hook = "aftershock_exoplanet:cybernetics_hacking.hack_cryo_storage_unit_success",
     },
     {
         hook_id = "aftershock_exoplanet:tiles.unlock_afs_metal_door",
@@ -67,8 +67,8 @@ for _, spec in ipairs(LOCK_TILES) do
         },
         run = function(p)
             local actor = p.actor or services.characters.avatar()
-            if spec.hack_success_eoc then
-                H.set_var(actor, "hack_success_eoc", spec.hack_success_eoc)
+            if spec.hack_success_hook then
+                H.set_var(actor, "hack_success_hook", spec.hack_success_hook)
             end
             return hooks.call("aftershock_exoplanet:cybernetics_hacking.start_lock_hack", {
                 actor = actor,
@@ -76,6 +76,7 @@ for _, spec in ipairs(LOCK_TILES) do
                 t_delay = spec.t_delay,
                 difficulty = spec.difficulty,
                 t_radius = spec.t_radius,
+                hack_success_hook = spec.hack_success_hook,
             })
         end,
     }

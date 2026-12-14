@@ -1,93 +1,152 @@
+--- Native Lua formula helpers and magic-type handlers for Aftershock: Exoplanet.
 local ccb = require("ccb")
-local content = ccb.content
+local services = ccb.services
+local H = require("logic.shared.helpers")
+local M_esper = require("logic.shared.esper_maintenance")
 
-local function register_math_functions(entries)
-    for _, spec in ipairs(entries) do
-        local fields = {}
-        for key, value in pairs(spec) do
-            if key ~= "op" then
-                fields[key] = value
-            end
-        end
-        local entry = content.MathFunction(fields)
-        content[spec.op or "add"](entry)
-    end
+local M = {}
+
+local WEARY_PENALTIES = {
+    { "weary_1", -3 },
+    { "weary_2", -7 },
+    { "weary_3", -11 },
+    { "weary_4", -16 },
+    { "weary_5", -22 },
+    { "weary_6", -30 },
+}
+
+function M.int_to_level(actor, mult)
+    return (H.char_stat(actor, "intelligence") * 1.5) * (mult or 1)
 end
 
-register_math_functions {
-    { id = "int_to_level", arguments = 1, expression = "(u_val('intelligence') * 1.5) * (_0)" },
-    { op = "replace", id = "scaling_factor", arguments = 1, expression = "( ( _0 + 10) / 20 )" },
-    {
-        id = "psionic_power_experience_formula_channeling",
-        arguments = 0,
-        expression = "(u_val('focus_effective') / 100 ) * 80 * ( ( u_val('intelligence') + 10) / 20 ) * min( ( 0.5 + ( u_skill('metaphysics') / 20) ), 1) * esper_potential_trait_handling()",
-    },
-    {
-        id = "psionic_power_experience_formula_maintenance",
-        arguments = 0,
-        expression = "(u_val('focus_effective') / 100) * 80 * ( ( u_val('intelligence') + 10) / 20 ) * min( ( 0.5 + ( u_skill('metaphysics') / 20) ), 1) * esper_potential_trait_handling()",
-    },
-    {
-        id = "esper_potential_trait_handling",
-        arguments = 0,
-        expression = "u_has_trait('ESPER_ADVANCEMENT_OKAY') ? 1 : u_has_trait('ESPER_STARTER_ADVANCEMENT_OKAY') ? 1 : 0",
-    },
-    { id = "psionics_weariness_calculations", arguments = 1, expression = "(12 * _0) * rng( 0.3, 1.6)" },
-    { id = "psionic_power_success_formula", arguments = 0, expression = "psionic_power_success_formula_convert_to_decimal()" },
-    {
-        id = "psionic_power_success_formula_convert_to_decimal",
-        arguments = 0,
-        expression = "( (psionic_power_success_formula_prevent_out_of_bounds() - 40 ) / 40) ^ 2",
-    },
-    {
-        id = "psionic_power_success_formula_prevent_out_of_bounds",
-        arguments = 0,
-        expression = "clamp( psionic_power_success_formula_proficiency_handling(), 0, 40 )",
-    },
-    {
-        id = "psionic_power_success_formula_proficiency_handling",
-        arguments = 0,
-        expression = " u_has_proficiency('prof_concentration_basic') ? ( u_has_proficiency('prof_concentration_intermediate') ? ( u_has_proficiency('prof_concentration_master') ? min( ( psionic_power_success_formula_base_calc() ), 40 ) : min( ( psionic_power_success_formula_base_calc() ), (37 + (u_has_trait('PSI_EXTENDED_CHANNELING_active') * 3) ) ) ) : min( ( psionic_power_success_formula_base_calc() ), 31 + (u_has_trait('PSI_EXTENDED_CHANNELING_active') * 3) ) ) : min( ( psionic_power_success_formula_base_calc() ), 24 + (u_has_trait('PSI_EXTENDED_CHANNELING_active') * 7) )",
-    },
-    {
-        id = "psionic_power_success_formula_base_calc",
-        arguments = 0,
-        expression = "(2 * ( ( u_skill('metaphysics') * 2 ) - u_spell_difficulty(_spell_id) ) + ( u_val('intelligence') * 1.5 ) + (u_spell_level(_spell_id) * 0.6666666666) ) + psionic_power_success_formula_channeling_concentration_modifiers() + psionic_power_success_formula_weariness_modifiers() + psionic_power_success_formula_repeated_channeling_modifiers()",
-    },
-    {
-        id = "psionic_power_success_formula_channeling_concentration_modifiers",
-        arguments = 0,
-        expression = "u_vitamin('vitamin_afs_maintained_powers') > 0 ? ( ( (u_vitamin('vitamin_afs_maintained_powers') > concentration_calculations() ) ? ( ( u_vitamin('vitamin_afs_maintained_powers') - concentration_calculations() ) * 3 ): 0 ) * -1) : 0",
-    },
-    {
-        id = "psionic_power_success_formula_weariness_modifiers",
-        arguments = 0,
-        expression = "3 + (u_effect_intensity('weary_1') > -1 ? -3 : 0) + (u_effect_intensity('weary_2') > -1 ? -7 : 0) + (u_effect_intensity('weary_3') > -1 ? -11 : 0) + (u_effect_intensity('weary_4') > -1 ? -16 : 0) + (u_effect_intensity('weary_5') > -1 ? -22 : 0) + (u_effect_intensity('weary_6') > -1 ? -30 : 0)",
-    },
-    {
-        id = "psionic_power_success_formula_repeated_channeling_modifiers",
-        arguments = 0,
-        expression = "(u_afs_psi_repeated_channeling_value / -2)",
-    },
-    {
-        id = "concentration_trait_bonuses",
-        arguments = 0,
-        expression = "(u_has_trait('INT_ALPHA')) + (u_has_trait('NOMAD2') ? -1 : 0) + (u_has_trait('NOMAD3') ? -1 : 0) + (u_has_trait('PER_SLIME') ? -15 : 0) + (u_has_proficiency('prof_concentration_basic')) + (u_has_proficiency('prof_concentration_intermediate')) + (u_has_proficiency('prof_concentration_master') * 2) + (u_effect_intensity('hallu') > 0 ? -1 : 0) + (u_effect_intensity('winded') > 0 ? -2 : 0) + (u_effect_intensity('nausea') > 0 ? -1 : 0) + (u_effect_intensity('nausea') > 3 ? -1 : 0) +  (u_effect_intensity('cold') > 1 ? -1 : 0) + (u_effect_intensity('hot') > 1 ? -1 : 0) + (u_effect_intensity('asthma') > 0 ? -3 : 0) + (u_effect_intensity('datura') > 0 ? -3 : 0) + (u_effect_intensity('dazed') > 0 ? -2 : 0) + (u_effect_intensity('psi_dazed') > 0 ? -2 : 0) + (u_effect_intensity('psi_dazed_zap') > 0 ? -1 : 0) + (u_effect_intensity('downed') > 0 ? -2 : 0) + (u_effect_intensity('boomered') > 0 ? -1 : 0) + (u_effect_intensity('conjunctivitis') > 0 ? -1 : 0) + (u_effect_intensity('teargas') > 0 ? -3 : 0) + (u_effect_intensity('smoke_eyes') > 0 ? -1 : 0) + (u_effect_intensity('smoke_lungs') > 0 ? -2 : 0)",
-    },
-    {
-        id = "concentration_calculations",
-        arguments = 0,
-        expression = "(u_val('intelligence') / 4) + u_bonus_concentration_powers + concentration_trait_bonuses()",
-    },
-    {
-        id = "afs_hack_skill",
-        arguments = 1,
-        expression = "(u_skill('computer') + u_val('intelligence')/3 + u_hack_bonus) * (_0)",
-    },
-    {
-        id = "afs_hack_time_adjust",
-        arguments = 3,
-        expression = "_0 - _1 * afs_hack_skill(1) < _2 ? _2 : _0 - _1* afs_hack_skill(1)",
-    },
-    { id = "afs_hack_bonus", arguments = 2, expression = "_0 + trunc( 4 * ( ( _1 - 100 ) / 100 ) )" },
-}
+function M.scaling_factor(val)
+    return M_esper.scaling_factor(val or 0)
+end
+
+function M.esper_potential_trait_handling(actor)
+    return M_esper.esper_potential_factor(actor)
+end
+
+function M.psionic_power_experience_formula_channeling(actor)
+    if not actor then
+        return 0.0
+    end
+    return math.max(0.0, M_esper.maintenance_exp_gain(actor))
+end
+
+function M.psionic_power_experience_formula_maintenance(actor)
+    return M.psionic_power_experience_formula_channeling(actor)
+end
+
+function M.psionics_weariness_calculations(difficulty)
+    return M_esper.weariness_cost(difficulty)
+end
+
+function M.concentration_trait_bonuses(actor)
+    return M_esper.concentration_trait_bonuses(actor)
+end
+
+function M.concentration_calculations(actor)
+    return M_esper.concentration_limit(actor)
+end
+
+function M.psionic_power_success_formula_channeling_concentration_modifiers(actor)
+    local maintained = H.char_vitamin(actor, "vitamin_afs_maintained_powers")
+    if maintained <= 0 then
+        return 0
+    end
+    local limit = M_esper.concentration_limit(actor)
+    if maintained > limit then
+        return (maintained - limit) * -3
+    end
+    return 0
+end
+
+function M.psionic_power_success_formula_weariness_modifiers(actor)
+    local mod = 3
+    for _, entry in ipairs(WEARY_PENALTIES) do
+        if H.effect_intensity(actor, entry[1]) > -1 then
+            mod = mod + entry[2]
+        end
+    end
+    return mod
+end
+
+function M.psionic_power_success_formula_repeated_channeling_modifiers(actor)
+    return H.var_num(actor, "afs_psi_repeated_channeling_value", 0) / -2
+end
+
+function M.psionic_power_success_formula_base_calc(actor, spell_id)
+    local meta = H.skill_level(actor, "metaphysics")
+    local has_spell = type(spell_id) == "string" and spell_id ~= ""
+    local diff = has_spell and H.spell_difficulty(actor, spell_id, false) or 0
+    local intel = H.char_stat(actor, "intelligence")
+    local lvl = has_spell and H.spell_level(actor, spell_id) or 0
+    return (2 * ((meta * 2) - diff) + (intel * 1.5) + (lvl * 0.6666666666))
+        + M.psionic_power_success_formula_channeling_concentration_modifiers(actor)
+        + M.psionic_power_success_formula_weariness_modifiers(actor)
+        + M.psionic_power_success_formula_repeated_channeling_modifiers(actor)
+end
+
+function M.psionic_power_success_formula_proficiency_handling(actor, spell_id)
+    local base = M.psionic_power_success_formula_base_calc(actor, spell_id)
+    local extended = H.has_trait(actor, "PSI_EXTENDED_CHANNELING_active") and 1 or 0
+    local cap
+    if H.has_proficiency(actor, "prof_concentration_basic") then
+        if H.has_proficiency(actor, "prof_concentration_intermediate") then
+            if H.has_proficiency(actor, "prof_concentration_master") then
+                cap = 40
+            else
+                cap = 37 + (extended * 3)
+            end
+        else
+            cap = 31 + (extended * 3)
+        end
+    else
+        cap = 24 + (extended * 7)
+    end
+    return math.min(base, cap)
+end
+
+function M.psionic_power_success_formula_prevent_out_of_bounds(actor, spell_id)
+    return H.clamp_num(M.psionic_power_success_formula_proficiency_handling(actor, spell_id), 0, 40)
+end
+
+function M.psionic_power_success_formula_convert_to_decimal(actor, spell_id)
+    local bounded = M.psionic_power_success_formula_prevent_out_of_bounds(actor, spell_id)
+    return ((bounded - 40) / 40) ^ 2
+end
+
+function M.psionic_power_success_formula(actor, spell_id)
+    if not actor then
+        return 1.0
+    end
+    return H.clamp_num(M.psionic_power_success_formula_convert_to_decimal(actor, spell_id), 0.0, 1.0)
+end
+
+function M.afs_hack_skill(actor, mult)
+    local comp = H.skill_level(actor, "computer")
+    local intel = H.char_stat(actor, "intelligence")
+    local bonus = H.var_num(actor, "hack_bonus", 0)
+    return (comp + (intel / 3) + bonus) * (mult or 1)
+end
+
+function M.afs_hack_time_adjust(actor, base_delay, rate, min_delay)
+    local adjusted = base_delay - (rate * M.afs_hack_skill(actor, 1))
+    return adjusted < min_delay and min_delay or adjusted
+end
+
+function M.afs_hack_bonus(qual, focus)
+    local v = 4 * ((focus - 100) / 100)
+    return qual + (v >= 0 and math.floor(v) or math.ceil(v))
+end
+
+ccb.runtime.handler("psionic_power_experience_formula_channeling", function(ctx)
+    return M.psionic_power_experience_formula_channeling(ctx and ctx.caster or nil)
+end)
+
+ccb.runtime.handler("psionic_power_success_formula", function(ctx)
+    return M.psionic_power_success_formula(ctx and ctx.caster or nil, ctx and ctx.spell_id or nil)
+end)
+
+return M

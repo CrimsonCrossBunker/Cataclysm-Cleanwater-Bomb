@@ -1,22 +1,70 @@
 local ccb = require("ccb")
-local content = ccb.content
+local services = ccb.services
 
-local math_functions = {
-    { id = "immortal_path_qi_max", arguments = 0, expression = "u_enchant_val('qi_max', 100)" },
-    { id = "immortal_path_qi_power", arguments = 0, expression = "u_enchant_val('qi_power', 100)" },
-    { id = "immortal_path_polarization_fire", arguments = 0, expression = "u_enchant_val('polarization_fire', 1)" },
-    { id = "immortal_path_polarization_metal", arguments = 0, expression = "u_enchant_val('polarization_metal', 1)" },
-    { id = "immortal_path_polarization_wood", arguments = 0, expression = "u_enchant_val('polarization_wood', 1)" },
-    { id = "immortal_path_polarization_water", arguments = 0, expression = "u_enchant_val('polarization_water', 1)" },
-    { id = "immortal_path_polarization_earth", arguments = 0, expression = "u_enchant_val('polarization_earth', 1)" },
-    { id = "immortal_path_polarization_ice", arguments = 0, expression = "u_enchant_val('polarization_ice', 1)" },
-    { id = "immortal_path_polarization_wind", arguments = 0, expression = "u_enchant_val('polarization_wind', 1)" },
-    { id = "immortal_path_polarization_lightning", arguments = 0, expression = "u_enchant_val('polarization_lightning', 1)" },
-    { id = "immortal_path_realm_exp_for_level", arguments = 1, expression = "86 * _0 * ( _0 + 1 )" },
-    { id = "immortal_path_realm_get_level", arguments = 1, expression = "floor( ( -86 + sqrt( 7396 + 344 * _0 ) ) / 172 )" },
-    { id = "immortal_path_fatigue_mult", arguments = 1, expression = "max( 0, 1 - _0 / 80 )" },
+local M = {}
+
+local MAX_INT32 = 2147483647
+
+local function char_enchant_val(actor, key, base)
+    if not actor then
+        return base
+    end
+    local r = services.characters.enchantment_value(actor, key, base)
+    if not r.ok then
+        return base
+    end
+    return r.value or base
+end
+
+function M.immortal_path_qi_max(actor)
+    return char_enchant_val(actor, "qi_max", 100)
+end
+
+function M.immortal_path_qi_power(actor)
+    return char_enchant_val(actor, "qi_power", 100)
+end
+
+local POLARIZATION_PHASES = {
+    "fire",
+    "metal",
+    "wood",
+    "water",
+    "earth",
+    "ice",
+    "wind",
+    "lightning",
 }
 
-for _, spec in ipairs(math_functions) do
-    content.add(content.MathFunction(spec))
+for _, phase in ipairs(POLARIZATION_PHASES) do
+    local key = "polarization_" .. phase
+    M["immortal_path_" .. key] = function(actor)
+        return char_enchant_val(actor, key, 1)
+    end
 end
+
+function M.immortal_path_realm_exp_for_level(level)
+    local l = math.max(0, tonumber(level) or 0)
+    return 86 * l * (l + 1)
+end
+
+function M.immortal_path_realm_get_level(experience)
+    local exp = math.max(0, tonumber(experience) or 0)
+    return math.max(0, math.floor((-86 + math.sqrt(7396 + 344 * exp)) / 172))
+end
+
+function M.immortal_path_fatigue_mult(fatigue)
+    local f = tonumber(fatigue) or 0
+    return math.max(0, 1 - f / 80)
+end
+
+ccb.runtime.handler("immortal_path_realm_exp_for_level", function(ctx)
+    local level = (type(ctx) == "table" and (ctx.level or ctx.input)) or 0
+    return math.min(MAX_INT32, math.max(0, M.immortal_path_realm_exp_for_level(level)))
+end)
+
+ccb.runtime.handler("immortal_path_realm_get_level", function(ctx)
+    local exp = (type(ctx) == "table" and (ctx.experience or ctx.input)) or 0
+    return math.min(MAX_INT32, math.max(0, M.immortal_path_realm_get_level(exp)))
+end)
+
+return M

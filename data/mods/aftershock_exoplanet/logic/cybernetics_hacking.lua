@@ -34,27 +34,19 @@ local function to_tripoint(v)
     return nil
 end
 
-local LOCAL_HACK_CALLBACKS = {
-    EOC_afs_generic_hack_critical_fail = "aftershock_exoplanet:cybernetics_hacking.afs_generic_hack_critical_fail",
-    EOC_afs_generic_hack_minor_failures = "aftershock_exoplanet:cybernetics_hacking.afs_generic_hack_minor_failures",
-    EOC_afs_generic_hack_minor_failure_alarm = "aftershock_exoplanet:cybernetics_hacking.afs_generic_hack_minor_failure_alarm",
-    EOC_afs_generic_hack_minor_failure_hurt = "aftershock_exoplanet:cybernetics_hacking.afs_generic_hack_minor_failure_hurt",
-    EOC_afs_hack_generic_success = "aftershock_exoplanet:cybernetics_hacking.afs_hack_generic_success",
-    EOC_hack_cryo_storage_unit_success = "aftershock_exoplanet:cybernetics_hacking.hack_cryo_storage_unit_success",
-}
+local function dispatch_hack_callback(hook_id, params)
+    if type(hook_id) ~= "string" or hook_id == "" then
+        return
+    end
+    if hook_id:find(":", 1, true) then
+        hooks.call(hook_id, params, { optional = true })
+    end
+end
 
-local function dispatch_hack_callback(eoc_name, params)
-    if type(eoc_name) ~= "string" or eoc_name == "" then
-        return
-    end
-    local hook_id = LOCAL_HACK_CALLBACKS[eoc_name]
-    if hook_id then
-        hooks.call(hook_id, params)
-        return
-    end
-    if eoc_name:find(":", 1, true) then
-        hooks.call(eoc_name, params, { optional = true })
-    end
+local function clear_hack_callback_vars(actor)
+    H.set_var(actor, "hack_minor_failure_hook", "")
+    H.set_var(actor, "hack_critical_fail_hook", "")
+    H.set_var(actor, "hack_success_hook", "")
 end
 
 hooks.define {
@@ -114,13 +106,13 @@ hooks.define {
     run = function(p)
         H.msg(H.tr("You fail to override the device."), "bad")
         local failure_roll = services.random.native_int(0, 9)
-        local minor = H.var_str(p.actor, "hack_minor_failure_eoc", "")
+        local minor = H.var_str(p.actor, "hack_minor_failure_hook", "")
         if minor == "" then
-            minor = "EOC_afs_generic_hack_minor_failures"
+            minor = "aftershock_exoplanet:cybernetics_hacking.afs_generic_hack_minor_failures"
         end
-        local critical = H.var_str(p.actor, "hack_critical_fail_eoc", "")
+        local critical = H.var_str(p.actor, "hack_critical_fail_hook", "")
         if critical == "" then
-            critical = "EOC_afs_generic_hack_critical_fail"
+            critical = "aftershock_exoplanet:cybernetics_hacking.afs_generic_hack_critical_fail"
         end
         local diff = (p.difficulty or 0) - hack_skill_value(p.actor, 1)
         if failure_roll <= H.clamp_num(diff, 1, 10) then
@@ -130,9 +122,7 @@ hooks.define {
         if failure_roll <= H.clamp_num(diff + 3, 1, 10) then
             dispatch_hack_callback(minor, { actor = p.actor, furn_pos = p.furn_pos })
         end
-        H.set_var(p.actor, "hack_minor_failure_eoc", "")
-        H.set_var(p.actor, "hack_critical_fail_eoc", "")
-        H.set_var(p.actor, "hack_success_eoc", "")
+        clear_hack_callback_vars(p.actor)
         return true
     end,
 }
@@ -167,22 +157,27 @@ hooks.define {
 hooks.define {
     id = "aftershock_exoplanet:cybernetics_hacking.afs_hack_success",
     kind = "action",
-    params = { actor = "creature?", difficulty = "number?", furn_pos = "tripoint?", t_radius = "number?" },
+    params = {
+        actor = "creature?",
+        difficulty = "number?",
+        furn_pos = "tripoint?",
+        t_radius = "number?",
+        hack_success_hook = "string?",
+    },
     run = function(p)
         local pos = to_tripoint(p.furn_pos)
         if (services.random.native_int(1, 4) + hack_skill_value(p.actor, 1)) > (p.difficulty or 0) then
-            local success = H.var_str(p.actor, "hack_success_eoc", "")
+            local success = (type(p.hack_success_hook) == "string" and p.hack_success_hook ~= "" and p.hack_success_hook)
+                or H.var_str(p.actor, "hack_success_hook", "")
             if success == "" then
-                success = "EOC_afs_hack_generic_success"
+                success = "aftershock_exoplanet:cybernetics_hacking.afs_hack_generic_success"
             end
             dispatch_hack_callback(success, {
                 actor = p.actor,
                 furn_pos = pos,
                 t_radius = p.t_radius,
             })
-            H.set_var(p.actor, "hack_minor_failure_eoc", "")
-            H.set_var(p.actor, "hack_critical_fail_eoc", "")
-            H.set_var(p.actor, "hack_success_eoc", "")
+            clear_hack_callback_vars(p.actor)
             return true
         else
             hooks.call("aftershock_exoplanet:cybernetics_hacking.afs_hack_failure", {
@@ -190,9 +185,7 @@ hooks.define {
                 difficulty = p.difficulty,
                 furn_pos = pos,
             })
-            H.set_var(p.actor, "hack_minor_failure_eoc", "")
-            H.set_var(p.actor, "hack_critical_fail_eoc", "")
-            H.set_var(p.actor, "hack_success_eoc", "")
+            clear_hack_callback_vars(p.actor)
             return false
         end
     end,
@@ -214,6 +207,7 @@ hooks.define {
         furn_pos = "tripoint|string?",
         difficulty = "number?",
         t_radius = "number?",
+        hack_success_hook = "string?",
     },
     when = can_hack_unlock,
     run = function(p)
@@ -225,6 +219,7 @@ hooks.define {
             furn_pos = to_tripoint(p.furn_pos),
             difficulty = tonumber(p.difficulty),
             t_radius = tonumber(p.t_radius),
+            hack_success_hook = p.hack_success_hook,
         })
     end,
 }
@@ -297,6 +292,7 @@ hooks.define {
         t_delay = "number?",
         t_radius = "number?",
         target_item = "item?",
+        hack_success_hook = "string?",
     },
     run = function(p)
         H.set_item_flag(p.target_item, "ACTIVE_HACK_TOOL", true)
@@ -326,6 +322,7 @@ hooks.define {
                 furn_pos = to_tripoint(p.furn_pos),
                 difficulty = p.difficulty,
                 t_radius = p.t_radius,
+                hack_success_hook = p.hack_success_hook,
             }, {
                 scope = "character",
                 actor = p.actor,
@@ -351,6 +348,7 @@ hooks.define {
         power_cost_mult = "number?",
         t_delay = "number?",
         t_radius = "number?",
+        hack_success_hook = "string?",
     },
     when = can_start_lock_hack,
     run = function(p)
@@ -386,6 +384,7 @@ hooks.define {
                 t_radius = p.t_radius,
                 hack_cost = hack_cost,
                 hack_cost_bionic = hack_cost_bionic,
+                hack_success_hook = p.hack_success_hook,
             })
         end
         return true
