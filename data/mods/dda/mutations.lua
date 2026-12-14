@@ -429,15 +429,18 @@ content.add(content.Mutation {
 
 -- WAVE16B_START
 local services = ccb.services
-local E = require("eoc_runtime")
-local H = E.H
 
 ccb.runtime.handler("w16b_reflex_amog_1_1", function(context)
-    if not context or not context.has_speaker or not context.speaker then
+    local actor = context and context.has_speaker and context.speaker or nil
+    if not actor then
         return false
     end
-    local ctx = H.ctx_new(context.speaker, nil, {})
-    return (H.char_val_extra(H.u(ctx), "morale") < (-75)) or (H.char_val_extra(H.u(ctx), "morale") > 75) or (H.char_val_extra(H.u(ctx), "stim") < (-50)) or (H.char_val_extra(H.u(ctx), "stim") > 50)
+    local snap_res = services.characters.snapshot(actor)
+    local snap = snap_res and snap_res.ok and snap_res.value or nil
+    local morale = (snap and snap.needs and snap.needs.morale) or 0
+    local needs_res = services.needs.get(actor)
+    local stim = (needs_res and needs_res.ok and needs_res.value and needs_res.value.stimulant) or 0
+    return morale < -75 or morale > 75 or stim < -50 or stim > 50
 end)
 
 content.add(content.Mutation {
@@ -466,11 +469,15 @@ content.add(content.Mutation {
     }))
 
 ccb.runtime.handler("w16b_reflex_dark_triad_1_1", function(context)
-    if not context or not context.has_speaker or not context.speaker then
+    local actor = context and context.has_speaker and context.speaker or nil
+    if not actor then
         return false
     end
-    local ctx = H.ctx_new(context.speaker, nil, {})
-    return H.time_since(H.var_num_opt(H.u(ctx), "transform_time"), 1) > 129600
+    local r = services.variables.get_number(actor, "transform_time")
+    if not (r and r.ok and r.value and r.value.exists and r.value.value ~= nil) then
+        return false
+    end
+    return (services.turn() - r.value.value) > 129600
 end)
 
 content.add(content.Mutation {
@@ -499,8 +506,8 @@ ccb.runtime.handler("w16b_reflex_hyde_1_1", function(context)
     if not context or not context.has_speaker or not context.speaker then
         return false
     end
-    local ctx = H.ctx_new(context.speaker, nil, {})
-    return (((services.turn() % 86400) / 3600) > 6) and (((services.turn() % 86400) / 3600) < 21)
+    local hour = (services.turn() % 86400) / 3600
+    return hour > 6 and hour < 21
 end)
 
 content.add(content.Mutation {
