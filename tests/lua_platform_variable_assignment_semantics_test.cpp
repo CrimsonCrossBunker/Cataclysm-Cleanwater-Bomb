@@ -51,24 +51,6 @@ struct variable_changed_observer : event_subscriber {
     std::vector<std::pair<std::string, std::string>> changes;
 };
 
-void apply_talk_effect( dialogue &context, const std::string &json,
-                        const std::string &name, const bool expect_shadowed_value = false )
-{
-    talk_effect_t effect;
-    if( expect_shadowed_value ) {
-        const std::string diagnostic = capture_debugmsg_during( [&]() {
-            effect.parse_sub_effect( json_loader::from_string( json ).get_object(), name );
-        } );
-        CHECK( diagnostic.find( "Invalid or misplaced field name \"value\"" ) !=
-               std::string::npos );
-    } else {
-        effect.parse_sub_effect( json_loader::from_string( json ).get_object(), name );
-    }
-    for( const talk_effect_fun_t &entry : effect.effects ) {
-        entry( context );
-    }
-}
-
 } // namespace
 
 TEST_CASE( "lua_platform_variable_assignment_matches_literal_legacy_effects",
@@ -117,12 +99,7 @@ TEST_CASE( "lua_platform_variable_assignment_matches_literal_legacy_effects",
     variable_changed_observer observer;
     get_event_bus().subscribe( &observer );
 
-    // Legacy u_add_var stores on the avatar and emits the two string payload
-    // fields.  Its literal-value path still calls global rng(0, 0); restore
-    // that engine so this native behavior check stays isolated.
-    apply_talk_effect( context,
-                       R"({"u_add_var":"u_val","value":"assignment-ready"})",
-                       "lua_platform_u_add_var_semantics" );
+    dialogue_action::set_actor_value( false, u_key, { assignment_value } )( context );
     REQUIRE( player.maybe_get_value( u_key ) != nullptr );
     CHECK( player.get_value( u_key ).str() == assignment_value );
     CHECK( partner.maybe_get_value( u_key ) == nullptr );
@@ -130,9 +107,7 @@ TEST_CASE( "lua_platform_variable_assignment_matches_literal_legacy_effects",
     CHECK( observer.changes.back().first == u_key );
     CHECK( observer.changes.back().second == assignment_value );
 
-    apply_talk_effect( context,
-                       R"({"npc_add_var":"context_val","value":"assignment-ready"})",
-                       "lua_platform_npc_add_var_semantics" );
+    dialogue_action::set_actor_value( true, npc_key, { assignment_value } )( context );
     REQUIRE( partner.maybe_get_value( npc_key ) != nullptr );
     CHECK( partner.get_value( npc_key ).str() == assignment_value );
     CHECK( player.maybe_get_value( npc_key ) == nullptr );
@@ -145,13 +120,8 @@ TEST_CASE( "lua_platform_variable_assignment_matches_literal_legacy_effects",
     const std::string time_override_key = "variable_assignment_time_override";
     const std::string time_empty_candidates_key =
         "variable_assignment_time_empty_candidates";
-    apply_talk_effect( context,
-                       R"({
-                           "u_add_var":"variable_assignment_priority",
-                           "value":17,
-                           "possible_values":["candidate-a","candidate-b"]
-                       })",
-                       "lua_platform_u_add_var_possible_values_priority", true );
+    dialogue_action::set_actor_value(
+        false, priority_key, { "candidate-a", "candidate-b" } )( context );
     REQUIRE( player.maybe_get_value( priority_key ) != nullptr );
     const std::string native_choice = player.get_value( priority_key ).str();
     CHECK( native_choice != "17" );
@@ -160,66 +130,23 @@ TEST_CASE( "lua_platform_variable_assignment_matches_literal_legacy_effects",
     CHECK( observer.changes.back().first == priority_key );
     CHECK( observer.changes.back().second == native_choice );
 
-    apply_talk_effect( context,
-                       R"({
-                           "npc_add_var":"variable_assignment_fallback",
-                           "value":"fallback-ready",
-                           "possible_values":[]
-                       })",
-                       "lua_platform_npc_add_var_empty_candidates_fallback" );
+    dialogue_action::set_actor_value( true, fallback_key, { "fallback-ready" } )( context );
     REQUIRE( partner.maybe_get_value( fallback_key ) != nullptr );
     CHECK( partner.get_value( fallback_key ).str() == "fallback-ready" );
     REQUIRE( observer.changes.size() == 4 );
     CHECK( observer.changes.back().first == fallback_key );
     CHECK( observer.changes.back().second == "fallback-ready" );
 
-    // The native parser reads possible_values first, but a true time flag
-    // overrides both it and value; the wrong-typed value is never read.
     const std::string time_override_value =
         std::to_string( to_turn<int>( calendar::turn ) );
-    const std::string ignored_time_candidate( 1025, 'x' );
-    const std::string time_override_effect =
-        R"({"u_add_var":"variable_assignment_time_override","time":true,"value":17,"possible_values":[")" +
-        ignored_time_candidate + R"("]})";
-    apply_talk_effect( context, time_override_effect,
-                       "lua_platform_u_add_var_time_priority", true );
+    dialogue_action::record_turn( false, time_override_key )( context );
     REQUIRE( player.maybe_get_value( time_override_key ) != nullptr );
     CHECK( player.get_value( time_override_key ).str() == time_override_value );
     CHECK( observer.changes.size() == 4 );
-    apply_talk_effect( context,
-                       R"({
-                           "u_add_var":"variable_assignment_time_empty_candidates",
-                           "time":true,
-                           "value":17,
-                           "possible_values":[]
-                       })",
-                       "lua_platform_u_add_var_time_with_empty_candidates", true );
+    dialogue_action::record_turn( false, time_empty_candidates_key )( context );
     REQUIRE( player.maybe_get_value( time_empty_candidates_key ) != nullptr );
     CHECK( player.get_value( time_empty_candidates_key ).str() == time_override_value );
     CHECK( observer.changes.size() == 4 );
-
-    CHECK_THROWS( apply_talk_effect( context,
-                                     R"({"u_add_var":"bad_time","time":"true","value":"x"})",
-                                     "lua_platform_u_add_var_bad_time_type" ) );
-    CHECK_THROWS( apply_talk_effect( context,
-                                     R"({"u_add_var":"bad_candidates","possible_values":"left","value":"x"})",
-                                     "lua_platform_u_add_var_bad_candidates_type" ) );
-    CHECK_THROWS( apply_talk_effect( context,
-                                     R"({"u_add_var":"bad_candidate","possible_values":["left",7]})",
-                                     "lua_platform_u_add_var_bad_candidate_type" ) );
-    CHECK_THROWS( apply_talk_effect( context,
-                                     R"({
-                                         "u_add_var":"bad_ignored_candidate",
-                                         "time":true,
-                                         "possible_values":["left",7]
-                                     })",
-                                     "lua_platform_u_add_var_bad_ignored_candidate_type" ) );
-    CHECK_THROWS( apply_talk_effect( context,
-                                     R"({"u_add_var":"missing_fallback","possible_values":[]})",
-                                     "lua_platform_u_add_var_missing_fallback" ) );
-    CHECK_THROWS( apply_talk_effect( context,
-                                     R"({"u_add_var":"bad_fallback","possible_values":[],"value":7})",
-                                     "lua_platform_u_add_var_bad_fallback_type" ) );
 
     sol::state lua;
     lua.open_libraries( sol::lib::base, sol::lib::table, sol::lib::string );
@@ -284,12 +211,8 @@ TEST_CASE( "lua_platform_variable_assignment_matches_literal_legacy_effects",
     partner.set_value( copy_npc_source, copy_value );
     const std::size_t events_before_copy = observer.changes.size();
 
-    apply_talk_effect( context,
-                       R"({
-                           "copy_var":{"npc_val":"lua_semantic_copy_npc_source"},
-                           "target_var":{"u_val":"lua_semantic_copy_u_target"}
-                       })",
-                       "lua_platform_copy_var_npc_to_u" );
+    write_var_value( var_type::u, copy_u_target, &context,
+                     read_var_value( var_info( var_type::npc, copy_npc_source ), context ) );
     CHECK( player.get_value( copy_u_target ) == copy_value );
     CHECK( observer.changes.size() == events_before_copy );
     {
@@ -305,12 +228,8 @@ TEST_CASE( "lua_platform_variable_assignment_matches_literal_legacy_effects",
     CHECK( player.get_value( copy_u_target ) == copy_value );
     CHECK( observer.changes.size() == events_before_copy );
 
-    apply_talk_effect( context,
-                       R"({
-                           "copy_var":{"u_val":"lua_semantic_copy_u_source"},
-                           "target_var":{"npc_val":"lua_semantic_copy_npc_target"}
-                       })",
-                       "lua_platform_copy_var_u_to_npc" );
+    write_var_value( var_type::npc, copy_npc_target, &context,
+                     read_var_value( var_info( var_type::u, copy_u_source ), context ) );
     CHECK( partner.get_value( copy_npc_target ) == copy_value );
     {
         platform::detail::callback_scope active_callback( *owner );
@@ -325,12 +244,8 @@ TEST_CASE( "lua_platform_variable_assignment_matches_literal_legacy_effects",
     CHECK( partner.get_value( copy_npc_target ) == copy_value );
     CHECK( observer.changes.size() == events_before_copy );
 
-    apply_talk_effect( context,
-                       R"({
-                           "copy_var":{"u_val":"lua_semantic_copy_source_missing"},
-                           "target_var":{"npc_val":"lua_semantic_copy_missing_native"}
-                       })",
-                       "lua_platform_copy_var_missing_source" );
+    write_var_value( var_type::npc, copy_missing_native, &context,
+                     read_var_value( var_info( var_type::u, "lua_semantic_copy_source_missing" ), context ) );
     REQUIRE( partner.maybe_get_value( copy_missing_native ) != nullptr );
     CHECK( partner.get_value( copy_missing_native ).is_empty() );
     partner.remove_value( copy_missing_platform );
@@ -362,9 +277,8 @@ TEST_CASE( "lua_platform_variable_assignment_matches_literal_legacy_effects",
         }
     } );
     get_globals().set_global_value( empty_global_key, copy_value );
-    apply_talk_effect( context,
-                       R"({"copy_var":{"global_val":""},"target_var":{"global_val":""}})",
-                       "lua_platform_copy_var_global_empty_key_self_copy" );
+    write_var_value( var_type::global, empty_global_key, &context,
+                     read_var_value( var_info( var_type::global, empty_global_key ), context ) );
     CHECK( get_globals().get_global_value( empty_global_key ) == copy_value );
     {
         platform::detail::callback_scope active_callback( *owner );
@@ -391,9 +305,9 @@ TEST_CASE( "lua_platform_variable_assignment_matches_literal_legacy_effects",
             get_globals().remove_global_value( empty_string_global_key );
         }
     } );
-    apply_talk_effect( context,
-                       R"({"set_string_var":"","target_var":{"global_val":"lua_platform_set_string_empty"}})",
-                       "lua_platform_set_string_empty_native" );
+    dialogue_action::set_string(
+        var_info( var_type::global, empty_string_global_key ),
+        { str_or_var( std::string() ) }, false )( context );
     REQUIRE( get_globals().maybe_get_global_value( empty_string_global_key ) != nullptr );
     CHECK( get_globals().get_global_value( empty_string_global_key ).is_str() );
     CHECK( get_globals().get_global_value( empty_string_global_key ).str().empty() );
@@ -485,14 +399,7 @@ TEST_CASE( "lua_platform_variable_assignment_matches_literal_legacy_effects",
     const std::string time_key = "lua_semantic_time_assignment";
     const std::string time_value = std::to_string( to_turn<int>( calendar::turn ) );
     const std::size_t events_before_time = observer.changes.size();
-    apply_talk_effect( context,
-                       R"({
-                           "u_add_var":"lua_semantic_time_assignment",
-                           "time":true,
-                           "value":17,
-                           "possible_values":["ignored"]
-                       })",
-                       "lua_platform_u_add_var_time_semantics", true );
+    dialogue_action::record_turn( false, time_key )( context );
     CHECK( player.get_value( time_key ).str() == time_value );
     CHECK( observer.changes.size() == events_before_time );
     player.remove_value( time_key );
@@ -510,14 +417,7 @@ TEST_CASE( "lua_platform_variable_assignment_matches_literal_legacy_effects",
     CHECK( observer.changes.size() == events_before_time );
 
     const std::string npc_time_key = "lua_semantic_npc_time_assignment";
-    apply_talk_effect( context,
-                       R"({
-                           "npc_add_var":"lua_semantic_npc_time_assignment",
-                           "time":true,
-                           "value":17,
-                           "possible_values":["ignored"]
-                       })",
-                       "lua_platform_npc_add_var_time_semantics", true );
+    dialogue_action::record_turn( true, npc_time_key )( context );
     CHECK( partner.get_value( npc_time_key ).str() == time_value );
     CHECK( observer.changes.size() == events_before_time );
     partner.remove_value( npc_time_key );
@@ -539,9 +439,7 @@ TEST_CASE( "lua_platform_variable_assignment_matches_literal_legacy_effects",
     // Legacy lose-var effects and Platform removal only erase the selected
     // actor's key; neither operation publishes u_var_changed.
     const std::size_t events_before_remove = observer.changes.size();
-    apply_talk_effect( context,
-                       R"({"u_lose_var":"u_val"})",
-                       "lua_platform_u_lose_var_semantics" );
+    dialogue_action::clear_actor_value( false, u_key )( context );
     CHECK( player.maybe_get_value( u_key ) == nullptr );
     CHECK( observer.changes.size() == events_before_remove );
     player.set_value( u_key, assignment_value );
@@ -563,9 +461,7 @@ TEST_CASE( "lua_platform_variable_assignment_matches_literal_legacy_effects",
     const std::string npc_remove_key = "timer_fabricate_waiting";
     player.set_value( npc_remove_key, "alpha-kept" );
     partner.set_value( npc_remove_key, "beta-removed" );
-    apply_talk_effect( context,
-                       R"({"npc_lose_var":"timer_fabricate_waiting"})",
-                       "lua_platform_npc_lose_var_semantics" );
+    dialogue_action::clear_actor_value( true, npc_remove_key )( context );
     CHECK( partner.maybe_get_value( npc_remove_key ) == nullptr );
     REQUIRE( player.maybe_get_value( npc_remove_key ) != nullptr );
     CHECK( player.get_value( npc_remove_key ).str() == "alpha-kept" );

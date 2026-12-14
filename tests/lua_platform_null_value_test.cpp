@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "domains/dialogue/condition.h"
+#include "domains/systems/cata_variant.h"
 #include "domains/dialogue/dialogue.h"
 #include "domains/dialogue/dialogue_helpers.h"
 #include "domains/systems/flexbuffer_json.h"
@@ -26,6 +26,17 @@
 #include "scripting/lua_platform/lua_platform_state.h"
 #include "scripting/lua_platform/lua_platform_values.h"
 #include "scripting/lua_platform/lua_platform_variables.h"
+
+TEST_CASE( "diag_value_cata_variant_boolean_is_numeric", "[diag_value][nogame]" )
+{
+    const diag_value true_value( cata_variant( true ) );
+    const diag_value false_value( cata_variant( false ) );
+
+    CHECK( true_value.is_dbl() );
+    CHECK( true_value.dbl() == 1.0 );
+    CHECK( false_value.is_dbl() );
+    CHECK( false_value.dbl() == 0.0 );
+}
 
 TEST_CASE( "lua_platform_explicit_null_survives_context_payload_and_save",
            "[lua][platform][semantic][state][variables]" )
@@ -78,7 +89,8 @@ TEST_CASE( "lua_platform_explicit_null_survives_context_payload_and_save",
     native_context.set_value( "wanted", diag_value{} );
     const JsonObject input = json_loader::from_string(
                                  R"({"value":{"context_val":"wanted","default":"fallback"}})" ).get_object();
-    const str_or_var native_value = get_str_or_var( input.get_member( "value" ), "value" );
+    str_or_var native_value;
+    native_value.deserialize( input.get_member( "value" ) );
     CHECK( data.get<std::string>( "native_comparison" ) == native_value.evaluate( native_context ) );
     native_context.remove_value( "wanted" );
     CHECK( native_value.evaluate( native_context ) == "fallback" );
@@ -115,21 +127,28 @@ TEST_CASE( "lua_platform_explicit_null_survives_context_payload_and_save",
 TEST_CASE( "lua_platform_native_variable_default_presence_contract",
            "[lua][platform][semantic][variables]" )
 {
-    using native_assignment = value_or_var<diag_value, eoc_math, string_mutator<translation>>;
     dialogue context;
     const JsonObject input = json_loader::from_string(
                                  R"({"value":{"context_val":"wanted","default":"fallback"},
+                                     "number":{"context_val":"wanted","default":1.0},
                                      "boolean":{"context_val":"missing","default":true}})" ).get_object();
-    native_assignment assignment;
+    str_or_var assignment;
     assignment.deserialize( input.get_member( "value" ) );
-    CHECK( assignment.evaluate( context ).str() == "fallback" );
+    CHECK( assignment.evaluate( context ) == "fallback" );
     context.set_value( "wanted", diag_value{} );
-    CHECK( assignment.evaluate( context ).str().empty() );
+    CHECK( assignment.evaluate( context ).empty() );
+    dbl_or_var number_assignment;
+    number_assignment.deserialize( input.get_member( "number" ) );
     context.set_value( "wanted", diag_value( 0.0 ) );
-    CHECK( assignment.evaluate( context ).dbl() == 0.0 );
-    native_assignment boolean_default;
-    boolean_default.deserialize( input.get_member( "boolean" ) );
-    CHECK( boolean_default.evaluate( context ).str().empty() );
+    CHECK( number_assignment.evaluate( context ) == 0.0 );
+    const JsonObject boolean_obj = input.get_object( "boolean" );
+    boolean_obj.allow_omitted_members();
+    var_info boolean_info;
+    boolean_info._deserialize( boolean_obj );
+    CHECK( read_var_value( boolean_info, context ).is_empty() );
+    diag_value boolean_default;
+    boolean_default._deserialize( boolean_obj.get_member( "default" ), true );
+    CHECK( boolean_default.str().empty() );
 }
 
 TEST_CASE( "lua_platform_context_copy_empty_value_matches_native",
@@ -147,14 +166,14 @@ TEST_CASE( "lua_platform_context_copy_empty_value_matches_native",
     native_context.set_value( "source_ref", "_input" );
     native_context.set_value( "target_ref", "_output" );
     native_context.set_value( "output", "old" );
-    talk_effect_t legacy;
-    const std::string effect_json = indirect ?
-                                    R"({"copy_var":{"var_val":"source_ref"},"target_var":{"var_val":"target_ref"}})" :
-                                    R"({"copy_var":{"context_val":"input"},"target_var":{"context_val":"output"}})";
-    legacy.parse_sub_effect( json_loader::from_string( effect_json ).get_object(), "copy_acceptance" );
-    for( const talk_effect_fun_t &effect : legacy.effects ) {
-        effect( native_context );
-    }
+    var_info source_info;
+    var_info target_info;
+    source_info.deserialize( json_loader::from_string(
+                                 indirect ? R"({"var_val":"source_ref"})" : R"({"context_val":"input"})" ) );
+    target_info.deserialize( json_loader::from_string(
+                                 indirect ? R"({"var_val":"target_ref"})" : R"({"context_val":"output"})" ) );
+    write_var_value( target_info.type, target_info.name, &native_context,
+                     read_var_value( source_info, native_context ) );
     REQUIRE( native_context.maybe_get_value( "output" ) != nullptr );
 
     sol::state lua;
