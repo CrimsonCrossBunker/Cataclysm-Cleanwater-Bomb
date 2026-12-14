@@ -1,9 +1,10 @@
-local transition = require("ccb_hooks_transition")
+local task_migrations = require("std.task_migrations")
 
-transition.migrate_task(
+task_migrations.migrate_task(
     "innawood",
     "eoc:EOC_BALTHAZAR_CHECK_PROGRESS",
-    "innawood:exodii_robofac.balthazar_check_progress"
+    "dda:exodii_robofac.balthazar_check_progress",
+    { owner = "ccb" }
 )
-transition.retire_task("innawood", "eoc:EOC_LIEUTENANT_ACTIVATE_SHADOW")
-transition.retire_task("innawood", "eoc:EOC_LIEUTENANT_SHADOW_WARN")
+task_migrations.retire_task("innawood", "eoc:EOC_LIEUTENANT_ACTIVATE_SHADOW")
+task_migrations.retire_task("innawood", "eoc:EOC_LIEUTENANT_SHADOW_WARN")
