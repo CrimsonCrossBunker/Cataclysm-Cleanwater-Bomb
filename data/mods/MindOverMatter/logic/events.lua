@@ -357,26 +357,6 @@ local WORLD_RECURRING = {
         old_id = "EOC_VITAKIN_HEALTH_POWER_VS_DISEASE_CHECK",
         interval = function() return helpers.rand_int(14400, 28800) end,
     },
-    {
-        id = "mom:refugee_factions.bandit_assassin",
-        old_id = "EOC_BANDIT_ASSASSIN",
-        interval = function() return helpers.rand_int(5184000, 8640000) end,
-    },
-    {
-        id = "mom:refugee_factions.bandit_assassin_2",
-        old_id = "EOC_BANDIT_ASSASSIN_2",
-        interval = function() return helpers.rand_int(5184000, 8640000) end,
-    },
-    {
-        id = "mom:refugee_factions.bandit_assassin_3",
-        old_id = "EOC_BANDIT_ASSASSIN_3",
-        interval = function() return helpers.rand_int(5184000, 8640000) end,
-    },
-    {
-        id = "mom:refugee_factions.old_guard_assassin",
-        old_id = "EOC_OLD_GUARD_ASSASSIN",
-        interval = function() return helpers.rand_int(5184000, 8640000) end,
-    },
 }
 
 for i = 1, #WORLD_RECURRING do

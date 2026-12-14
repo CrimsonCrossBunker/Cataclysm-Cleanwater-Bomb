@@ -161,30 +161,31 @@ hooks.define({
     end,
 })
 
-hooks.define({
-    id = "mom:portal_storm.condition_flag_portal_proof",
-    kind = "query",
-    params = { actor = "creature?" },
-    run = function(p)
-        local actor = helpers.resolve_actor(p)
-        if helpers.has_worn_flag(actor, "PORTAL_PROOF") or helpers.has_flag(actor, "MAGICAL_MIND_PROTECTION") then
-            return false
+local function is_mom_mind_vulnerable(actor)
+    if helpers.has_flag(actor, "MAGICAL_MIND_PROTECTION") then
+        return false
+    end
+    local max_school = -1
+    for i = 1, #MAIN_NINE_SCHOOLS do
+        local lvl = helpers.school_level(actor, MAIN_NINE_SCHOOLS[i])
+        if lvl > max_school then
+            max_school = lvl
         end
-        local max_school = -1
-        for i = 1, #MAIN_NINE_SCHOOLS do
-            local lvl = helpers.school_level(actor, MAIN_NINE_SCHOOLS[i])
-            if lvl > max_school then
-                max_school = lvl
-            end
-        end
-        local threshold = (helpers.vitamin(actor, "vitamin_psionic_drain") / 10)
-            + (max_school / 3)
-            + (helpers.var_num(actor, "awakening_countup") / 3)
-        local blocked = helpers.has_effect(actor, "effect_telepathic_psi_armor")
-            and helpers.spell_level(actor, "telepathic_shield") >= threshold
-        return not blocked
-    end,
-})
+    end
+    local threshold = (helpers.vitamin(actor, "vitamin_psionic_drain") / 10)
+        + (max_school / 3)
+        + (helpers.var_num(actor, "awakening_countup") / 3)
+    local blocked = helpers.has_effect(actor, "effect_telepathic_psi_armor")
+        and helpers.spell_level(actor, "telepathic_shield") >= threshold
+    return not blocked
+end
+
+hooks.wrap("dda:portal_storm.condition_flag_portal_proof", function(next_fn, p)
+    if next_fn(p) ~= true then
+        return false
+    end
+    return is_mom_mind_vulnerable(helpers.resolve_actor(p))
+end)
 
 hooks.define({
     id = "mom:nether_attunement.biokin_guided_evolution_nether_attunement_backfire",

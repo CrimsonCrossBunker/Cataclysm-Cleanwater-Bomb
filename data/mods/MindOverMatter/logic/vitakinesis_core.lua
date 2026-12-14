@@ -2,7 +2,6 @@
 
 local ccb = require("ccb")
 local hooks = require("ccb_hooks")
-local transition = require("ccb_hooks_transition")
 local helpers = require("logic.shared.helpers")
 local psionics = require("logic.shared.psionics")
 local services = ccb.services
@@ -751,7 +750,7 @@ hooks.define({
     params = { actor = "creature?" },
     run = function(p)
         local actor = helpers.resolve_actor(p)
-        transition.call_eoc("EOC_perk_blood_drinking_heal_hp_check", { actor = actor }, { optional = true })
+        hooks.call("bombastic_perks:perk_progression.perk_blood_drinking_heal_hp_check", { actor = actor }, { optional = true })
         return true
     end,
 })

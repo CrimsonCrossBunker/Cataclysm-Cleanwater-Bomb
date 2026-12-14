@@ -690,7 +690,7 @@ hooks.define({
         local diff = helpers.var_num(actor, "latest_channeled_power_difficulty")
         local conduit = helpers.var_num(actor, "nether_conduit_repeated_channeling_value")
         local cap = ((1 + psionics.nether_attune_difficulty_scaler(diff)) * 4) + (conduit * 12)
-        if hooks.query("mom:portal_storm.condition_flag_portal_proof", { actor = actor })
+        if hooks.query("dda:portal_storm.condition_flag_portal_proof", { actor = actor })
            and helpers.prob(helpers.rand_int(0, helpers.round_half_away(cap)), 1000) then
             helpers.msg("The hairs stand up on the back of your neck.  You have a strong feeling that you're being watched.", "bad", actor)
             helpers.add_effect(actor, "psi_nether_attention", 604800)

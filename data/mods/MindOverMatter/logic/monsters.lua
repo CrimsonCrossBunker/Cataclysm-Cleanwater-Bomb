@@ -1,7 +1,6 @@
 -- Monster special-attack predicates, on-hit handlers, and death handlers for MindOverMatter.
 
 local hooks = require("ccb_hooks")
-local transition = require("ccb_hooks_transition")
 local helpers = require("logic.shared.helpers")
 
 local function actor_has_no_psionics(attacker)
@@ -49,7 +48,7 @@ register_when("mon_when_shared_attacks_vitakinetic_ligma_infection", function(at
 end)
 
 register_when("mon_when_transcendant_alpha_psion_attacks_transcendant_alpha_weapon", function(attacker)
-    return transition.test_eoc("is_disarmed", { actor = attacker }) == true
+    return hooks.query("dda:random_encounters.is_disarmed", { actor = attacker }) == true
         and helpers.has_effect(attacker, "effect_psi_biokin3_hurricane_blows")
 end)
 
@@ -113,7 +112,7 @@ register_when("mon_when_feral_human_telekin3_attacks_psi_telekin3_aegis_effect_e
 end)
 
 register_when("mon_when_feral_human_porter2_attacks_psi_teleport3_pipe_warped_is", function(attacker, target)
-    return transition.test_eoc("is_disarmed", { actor = attacker }) == true
+    return hooks.query("dda:random_encounters.is_disarmed", { actor = attacker }) == true
         and not actor_has_no_psionics(attacker)
         and helpers.has_effect(attacker, "effect_monster_warped_strikes")
         and chebyshev_dist(attacker, target) > 1

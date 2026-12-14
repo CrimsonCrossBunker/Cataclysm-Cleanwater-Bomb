@@ -1,5 +1,5 @@
 --- Persistent scheduled task migrations for MindOverMatter legacy EOC timers.
-local transition = require("ccb_hooks_transition")
+local task_migrations = require("std.task_migrations")
 
 local function with_every_tick(args)
     local out = {}
@@ -144,11 +144,11 @@ local SCHEDULED_TASKS = {
 }
 
 local WORLD_RECURRING_TASKS = {
-    { "eoc_glob:EOC_BANDIT_ASSASSIN", "mom:refugee_factions.bandit_assassin" },
-    { "eoc_glob:EOC_BANDIT_ASSASSIN_2", "mom:refugee_factions.bandit_assassin_2" },
-    { "eoc_glob:EOC_BANDIT_ASSASSIN_3", "mom:refugee_factions.bandit_assassin_3" },
+    { "eoc_glob:EOC_BANDIT_ASSASSIN", "dda:refugee_factions.bandit_assassin", "ccb" },
+    { "eoc_glob:EOC_BANDIT_ASSASSIN_2", "dda:refugee_factions.bandit_assassin_2", "ccb" },
+    { "eoc_glob:EOC_BANDIT_ASSASSIN_3", "dda:refugee_factions.bandit_assassin_3", "ccb" },
     { "eoc_glob:EOC_NETHER_CONDUIT_VALUE_DECREASER", "mom:nether_attunement.nether_conduit_value_decreaser" },
-    { "eoc_glob:EOC_OLD_GUARD_ASSASSIN", "mom:refugee_factions.old_guard_assassin" },
+    { "eoc_glob:EOC_OLD_GUARD_ASSASSIN", "dda:refugee_factions.old_guard_assassin", "ccb" },
     { "eoc_glob:EOC_VITAKIN_HEALTH_POWER_VS_DISEASE_CHECK", "mom:vitakinesis.vitakin_health_power_vs_disease_check" },
 }
 
@@ -158,18 +158,19 @@ local RETIRED_TASKS = {
 }
 
 for _, spec in ipairs(SCHEDULED_TASKS) do
-    transition.migrate_task("mindovermatter", spec[1], spec[2])
+    task_migrations.migrate_task("mindovermatter", spec[1], spec[2])
 end
 
 for _, spec in ipairs(WORLD_RECURRING_TASKS) do
-    transition.migrate_task("mindovermatter", spec[1], spec[2], {
+    task_migrations.migrate_task("mindovermatter", spec[1], spec[2], {
+        owner = spec[3],
         map_args = with_every_tick,
     })
 end
 
-transition.migrate_task("mindovermatter", "eoc_glob:DEFENSE_MODE_WAVE_CONTROL", "defense_mode:defense_waves.wave_control", {
+task_migrations.migrate_task("mindovermatter", "eoc_glob:DEFENSE_MODE_WAVE_CONTROL", "defense_mode:defense_waves.wave_control", {
     owner = "defense_mode",
     map_args = with_every_tick,
 })
 
-transition.retire_tasks(RETIRED_TASKS)
+task_migrations.retire_tasks(RETIRED_TASKS)

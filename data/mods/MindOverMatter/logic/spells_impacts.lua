@@ -2,7 +2,6 @@
 
 local ccb = require("ccb")
 local hooks = require("ccb_hooks")
-local transition = require("ccb_hooks_transition")
 
 -- Standard caster-first spells (self casts, targeted ground spells, or monster self/other anchor spells).
 local CASTER_FIRST_IMPACTS = {
@@ -196,14 +195,9 @@ for _, row in ipairs(TARGET_STRICT_IMPACTS) do
 end
 
 ccb.runtime.handler("spell_impact_vita_limb_restore_vitakin_restore_limb_selector", function(payload)
-    local args = {
+    hooks.call("limb_wip:prosthetic_limbs.vitakin_restore_limb_selector", {
         actor = payload and payload.caster or nil,
         target = payload and payload.target_creature or nil,
         spell_level = payload and payload.level or 0,
-    }
-    if hooks.provider_info("limb_wip:prosthetic_limbs.vitakin_restore_limb_selector") ~= nil then
-        hooks.call("limb_wip:prosthetic_limbs.vitakin_restore_limb_selector", args)
-    else
-        transition.call_eoc("EOC_VITAKIN_RESTORE_LIMB_SELECTOR", args, { optional = true })
-    end
+    }, { optional = true })
 end)

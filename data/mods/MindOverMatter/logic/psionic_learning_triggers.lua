@@ -2,7 +2,6 @@
 
 local ccb = require("ccb")
 local hooks = require("ccb_hooks")
-local transition = require("ccb_hooks_transition")
 local helpers = require("logic.shared.helpers")
 local psionics = require("logic.shared.psionics")
 local services = ccb.services
@@ -384,53 +383,30 @@ hooks.define({
     end,
 })
 
-hooks.define({
-    id = "mom:dreams_inventors.stare1_5",
-    kind = "action",
-    params = { actor = "creature?", target = "creature?" },
-    run = function(p)
-        local actor = helpers.resolve_actor(p)
-        local target = helpers.resolve_target(p)
-        if helpers.has_effect(actor, "effect_telepathic_psi_armor") or helpers.has_flag(actor, "TEEPSHIELD") then
-            helpers.msg("You sense <npc_name> trying to enter your mind, but you repel it!", "warning", actor, target)
-            return true
-        end
-        transition.call_eoc("EOC_STARE2", { actor = actor, target = target }, { optional = true })
-        return false
-    end,
-})
+local function check_mom_psi_stare_shield(actor, target)
+    if helpers.has_effect(actor, "effect_telepathic_psi_armor") or helpers.has_flag(actor, "TEEPSHIELD") then
+        helpers.msg("You sense <npc_name> trying to enter your mind, but you repel it!", "warning", actor, target)
+        return true
+    end
+    return false
+end
 
-hooks.define({
-    id = "mom:dreams_inventors.stare1",
-    kind = "action",
-    params = { actor = "creature?", target = "creature?" },
-    run = function(p)
-        local actor = helpers.resolve_actor(p)
-        local target = helpers.resolve_target(p)
-        if helpers.has_worn_flag(actor, "MAGICAL_MIND_PROTECTION") then
-            helpers.msg("You sense <npc_name> trying to enter your mind, but your magic protects you!", "warning", actor, target)
-            return true
-        end
-        hooks.call("mom:dreams_inventors.stare1_5", { actor = actor, target = target })
-        return false
-    end,
-})
+local function check_mom_magic_stare_shield(actor, target)
+    if helpers.has_worn_flag(actor, "MAGICAL_MIND_PROTECTION") or helpers.has_flag(actor, "MAGICAL_MIND_PROTECTION") then
+        helpers.msg("You sense <npc_name> trying to enter your mind, but your magic protects you!", "warning", actor, target)
+        return true
+    end
+    return false
+end
 
-hooks.define({
-    id = "mom:refugee_factions.stare",
-    kind = "action",
-    params = { actor = "creature?", target = "creature?" },
-    run = function(p)
-        local actor = helpers.resolve_actor(p)
-        local target = helpers.resolve_target(p)
-        if helpers.has_worn_flag(actor, "DIMENSIONAL_ANCHOR") or helpers.has_flag(target, "DIMENSIONAL_ANCHOR") then
-            helpers.msg("You feel a strange reverberation across your body.", "warning", actor, target)
-            return true
-        end
-        hooks.call("mom:dreams_inventors.stare1", { actor = actor, target = target })
-        return false
-    end,
-})
+hooks.wrap("dda:refugee_factions.stare2", function(next_fn, p)
+    local actor = helpers.resolve_actor(p)
+    local target = helpers.resolve_target(p)
+    if check_mom_magic_stare_shield(actor, target) or check_mom_psi_stare_shield(actor, target) then
+        return true
+    end
+    return next_fn(p)
+end)
 
 local function apply_nether_school_caster_boost(actor, amount)
     for i = 1, #psionics.ALL_SCHOOL_TRAITS do
@@ -468,19 +444,18 @@ hooks.define({
     end,
 })
 
-hooks.define({
-    id = "mom:refugee_factions.quietfarm_nearby_popup_welcome_message",
-    kind = "action",
-    params = { actor = "creature?" },
-    run = function(p)
-        local actor = helpers.resolve_actor(p)
-        if not helpers.has_effect(actor, "effect_clair_premonition") then
-            helpers.notice("You arrive at the farmhouse, after what feels like an eternity.  It's not quite what you were expecting, but it's very peaceful.", actor)
-            return true
-        end
-        helpers.notice("You arrive at the farmhouse, after what feels like an eternity.  Despite the peaceful surroundings, your sense of danger only grows.  Something is very wrong here.", actor)
-        return false
-    end,
+local function run_quietfarm_welcome(p)
+    local actor = helpers.resolve_actor(p)
+    if not helpers.has_effect(actor, "effect_clair_premonition") then
+        helpers.notice("You arrive at the farmhouse, after what feels like an eternity.  It's not quite what you were expecting, but it's very peaceful.", actor)
+        return true
+    end
+    helpers.notice("You arrive at the farmhouse, after what feels like an eternity.  Despite the peaceful surroundings, your sense of danger only grows.  Something is very wrong here.", actor)
+    return false
+end
+
+hooks.override("dda:refugee_factions.quietfarm_nearby_popup_welcome_message", {
+    run = run_quietfarm_welcome,
 })
 
 hooks.define({

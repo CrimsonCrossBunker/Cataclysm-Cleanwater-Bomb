@@ -2,7 +2,6 @@
 
 local ccb = require("ccb")
 local hooks = require("ccb_hooks")
-local transition = require("ccb_hooks_transition")
 local helpers = require("logic.shared.helpers")
 local psionics = require("logic.shared.psionics")
 local services = ccb.services
@@ -127,11 +126,7 @@ hooks.define({
         end
         helpers.set_global("wave_number", helpers.global_num("wave_number") + 1)
         helpers.msg("Welcome to wave <global_val:wave_number>!", "bad", actor)
-        if hooks.provider_info("defense_mode:defense_waves.wave_special_decider") then
-            hooks.call("defense_mode:defense_waves.wave_special_decider", { actor = actor })
-        else
-            transition.call_eoc("DEFENSE_MODE_WAVE_SPECIAL_DECIDER", { actor = actor }, { optional = true })
-        end
+        hooks.call("defense_mode:defense_waves.wave_special_decider", { actor = actor }, { optional = true })
         return true
     end,
 })
@@ -245,7 +240,7 @@ hooks.define({
 
 local ASSASSIN_SPECS = {
     {
-        hook = "mom:refugee_factions.bandit_assassin",
+        dda_hook = "dda:refugee_factions.bandit_assassin",
         premonition = "mom:psionic_learning.bandit_assassin_1_premonition",
         faction = "hells_raiders",
         likes_lt = -40,
@@ -256,7 +251,7 @@ local ASSASSIN_SPECS = {
         safe_locs = SAFE_LOCATION_IDS_8,
     },
     {
-        hook = "mom:refugee_factions.bandit_assassin_2",
+        dda_hook = "dda:refugee_factions.bandit_assassin_2",
         premonition = "mom:psionic_learning.bandit_assassin_2_premonition",
         faction = "hells_raiders",
         likes_lt = -60,
@@ -267,7 +262,7 @@ local ASSASSIN_SPECS = {
         safe_locs = SAFE_LOCATION_IDS_8,
     },
     {
-        hook = "mom:refugee_factions.bandit_assassin_3",
+        dda_hook = "dda:refugee_factions.bandit_assassin_3",
         premonition = "mom:psionic_learning.bandit_assassin_3_premonition",
         faction = "hells_raiders",
         likes_lt = -90,
@@ -278,7 +273,7 @@ local ASSASSIN_SPECS = {
         safe_locs = SAFE_LOCATION_IDS_4,
     },
     {
-        hook = "mom:refugee_factions.old_guard_assassin",
+        dda_hook = "dda:refugee_factions.old_guard_assassin",
         premonition = "mom:psionic_learning.old_guard_assassin_premonition",
         faction = "old_guard",
         likes_lt = -45,
@@ -324,18 +319,20 @@ hooks.define({
 
 for i = 1, #ASSASSIN_SPECS do
     local spec = ASSASSIN_SPECS[i]
-    hooks.define({
-        id = spec.hook,
-        kind = "action",
-        params = { actor = "creature?" },
-        run = function(p)
-            local actor = helpers.resolve_actor(p)
-            if can_send_assassins(actor, spec) then
-                hooks.call(spec.premonition, { actor = actor })
-                return true
-            end
-            return false
-        end,
+    local function can_assassin(p)
+        return can_send_assassins(helpers.resolve_actor(p), spec)
+    end
+    local function run_assassin(p)
+        local actor = helpers.resolve_actor(p)
+        if can_send_assassins(actor, spec) then
+            hooks.call(spec.premonition, { actor = actor })
+            return true
+        end
+        return false
+    end
+    hooks.override(spec.dda_hook, {
+        when = can_assassin,
+        run = run_assassin,
     })
 end
 
@@ -455,7 +452,7 @@ hooks.define({
         local actor = helpers.resolve_actor(p)
         local target = helpers.resolve_target(p)
         if not helpers.has_effect(actor, "effect_telepathic_psi_armor") then
-            transition.call_eoc("EOC_FEAR_PARALYZE2", { actor = actor, target = target }, { optional = true })
+            hooks.call("dda:refugee_factions.fear_paralyze2", { actor = actor, target = target })
             return true
         end
         helpers.msg("Some <npc_name> tries to intrude into your thoughts, but your telepathic shield reflects it!", "warning", actor, target)
@@ -463,18 +460,22 @@ hooks.define({
     end,
 })
 
-hooks.define({
-    id = "mom:refugee_factions.fear_paralyze",
-    kind = "action",
-    params = { actor = "creature?", target = "creature?" },
-    run = function(p)
-        local actor = helpers.resolve_actor(p)
-        if not helpers.has_effect(actor, "fearparalyze") then
-            hooks.call("mom:psionic_learning.fear_paralyze1", { actor = actor, target = helpers.resolve_target(p) })
-            return true
-        end
-        return false
-    end,
+local function can_fear_paralyze(p)
+    return not helpers.has_effect(helpers.resolve_actor(p), "fearparalyze")
+end
+
+local function run_fear_paralyze(p)
+    local actor = helpers.resolve_actor(p)
+    if not helpers.has_effect(actor, "fearparalyze") then
+        hooks.call("mom:psionic_learning.fear_paralyze1", { actor = actor, target = helpers.resolve_target(p) })
+        return true
+    end
+    return false
+end
+
+hooks.override("dda:refugee_factions.fear_paralyze", {
+    when = can_fear_paralyze,
+    run = run_fear_paralyze,
 })
 
 hooks.define({
