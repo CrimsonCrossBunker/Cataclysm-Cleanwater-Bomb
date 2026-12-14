@@ -2,7 +2,6 @@
 local ccb = require("ccb")
 local services = ccb.services
 local hooks = require("ccb_hooks")
-local transition = require("ccb_hooks_transition")
 local H = require("logic.shared.helpers")
 
 local function hack_skill_value(actor, mult)
@@ -53,7 +52,9 @@ local function dispatch_hack_callback(eoc_name, params)
         hooks.call(hook_id, params)
         return
     end
-    transition.call_eoc(eoc_name, params, { optional = true })
+    if eoc_name:find(":", 1, true) then
+        hooks.call(eoc_name, params, { optional = true })
+    end
 end
 
 hooks.define {

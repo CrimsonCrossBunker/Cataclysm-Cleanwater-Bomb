@@ -2,7 +2,6 @@
 local ccb = require("ccb")
 local services = ccb.services
 local hooks = require("ccb_hooks")
-local transition = require("ccb_hooks_transition")
 local H = require("logic.shared.helpers")
 
 local function needs_esper_start_upgrade(p)
@@ -156,9 +155,22 @@ hooks.define {
         target = "creature?",
     },
     run = function(p)
-        transition.call_eoc("follow", { actor = p.actor, target = p.target })
+        local target = p and p.target or nil
+        local snap = target and H.char_snap(target) or nil
+        local is_npc = snap and snap.npc == true
+        if is_npc then
+            local leader = (p and p.actor) or (services.characters and services.characters.avatar())
+            if leader then
+                services.npcs.follow(target, leader)
+            end
+        end
         H.set_global("afs_leadership_act", 0)
-        transition.call_eoc("take_control", { actor = p.actor, target = p.target })
+        if is_npc then
+            local avatar = (services.characters and services.characters.avatar()) or (p and p.actor)
+            if avatar then
+                services.npcs.take_control(target, avatar)
+            end
+        end
         return true
     end,
 }
