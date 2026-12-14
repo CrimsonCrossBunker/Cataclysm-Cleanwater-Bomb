@@ -360,7 +360,8 @@ void shopkeeper_entry( const std::shared_ptr<owner_token> &token,
                        shopkeeper_blacklist_definition_data &def,
                        const std::string &item, const std::string &category,
                        const std::string &item_group, const sol::object &message,
-                       const sol::optional<std::int64_t> &rate );
+                       const sol::optional<std::int64_t> &rate,
+                       const sol::optional<std::string> &condition_handler );
 
 // Systems/UI/event/procgen handle mutators (handles_systems.cpp)
 void speed_description_value( const std::shared_ptr<owner_token> &token,

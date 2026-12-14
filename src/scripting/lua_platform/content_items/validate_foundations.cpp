@@ -152,9 +152,8 @@ void validate_skills_and_vitamins(
 }
 
 template<typename ValidationState>
-void validate_flags_math_and_damage_types(
+void validate_flags_and_damage_types(
     const std::vector<json_flag_registration> &json_flags,
-    const std::vector<math_function_registration> &math_functions,
     const std::vector<damage_type_registration> &damage_types,
     const runtime &owner_runtime,
     const bool check_engine_state,
@@ -187,22 +186,6 @@ void validate_flags_math_and_damage_types(
                                           "' conflicts with unknown flag '" + conflict + "'" );
             }
         }
-    }
-
-    for( const math_function_registration &entry : math_functions ) {
-        const math_function_definition_data &definition = *entry.definition;
-        require_valid_id( definition.id, "math function" );
-        if( !state.math_function_ids.insert( definition.id ).second || definition.num_args < 0 ||
-            definition.num_args > 1024 || definition.expression.empty() ||
-            definition.expression.size() > 65536 ||
-            definition.expression.find( '\0' ) != std::string::npos ||
-            get_all_diag_funcs().find( definition.id ) != get_all_diag_funcs().end() ) {
-            throw std::runtime_error( "math function '" + definition.id +
-                                      "' has invalid or duplicate definition data" );
-        }
-        validate_operation( check_engine_state, entry.operation,
-                            jmath_func_id( definition.id ).is_valid(),
-                            definition.id, "math function" );
     }
 
     for( const damage_type_registration &entry : damage_types ) {
@@ -540,8 +523,8 @@ void items_content_transaction::impl::validate_foundations(
 {
     validate_skills_and_vitamins( tool_qualities, skill_displays, skills, vitamins,
                                   check_engine_state, context, state );
-    validate_flags_math_and_damage_types( json_flags, math_functions, damage_types,
-                                          owner_runtime, check_engine_state, state );
+    validate_flags_and_damage_types( json_flags, damage_types,
+                                     owner_runtime, check_engine_state, state );
     validate_declarations_and_materials( items, item_migrations, recipes, materials,
                                          check_engine_state, state );
     validate_proficiencies_and_weapons( proficiency_categories, proficiencies, weapon_categories,

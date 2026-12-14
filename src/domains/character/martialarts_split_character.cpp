@@ -101,114 +101,110 @@ ma_technique character_martial_arts::get_miss_recovery( const Character &owner )
     return get_valid_technique( owner, &ma_technique::miss_recovery );
 }
 
+namespace
+{
+bool has_required_vector_limbs( const Character &user, const attack_vector_id &vec )
+{
+    for( const std::pair<bp_type, int> &req : vec->limb_req ) {
+        int count = 0;
+        for( const bodypart_id &bp : user.get_all_body_parts_of_type( req.first ) ) {
+            if( user.get_part_hp_cur( bp ) > bp->health_limit ) {
+                count++;
+            }
+        }
+        if( count < req.second ) {
+            add_msg_debug( debugmode::DF_MELEE,
+                           "Limb type requirements: %d matching limbs found from %d req, vector discarded", count,
+                           req.second );
+            return false;
+        }
+    }
+    return true;
+}
+
+bool limb_matches_vector_flags( const bodypart_str_id &bp, const attack_vector_id &vec )
+{
+    for( const json_character_flag &req : vec->required_limb_flags ) {
+        if( !bp->has_flag( req ) ) {
+            add_msg_debug( debugmode::DF_MELEE, "Required limb flag %s not found on limb %s, limb discarded",
+                           req.c_str(), bp->name );
+            return false;
+        }
+    }
+    for( const json_character_flag &forb : vec->forbidden_limb_flags ) {
+        if( bp->has_flag( forb ) ) {
+            add_msg_debug( debugmode::DF_MELEE, "Forbidden limb flag %s found on limb %s, limb discarded",
+                           forb.c_str(), bp->name );
+            return false;
+        }
+    }
+    return true;
+}
+
+sub_bodypart_str_id find_contact_sublimb( const bodypart_str_id &bp, const attack_vector_id &vec )
+{
+    for( const sub_bodypart_str_id &sbp : bp->sub_parts ) {
+        if( std::find( vec->contact_area.begin(), vec->contact_area.end(),
+                       sbp ) != vec->contact_area.end() ) {
+            return sbp;
+        }
+    }
+    return sub_bodypart_str_id();
+}
+} // namespace
+
 std::optional<std::pair<attack_vector_id, sub_bodypart_str_id>>
 character_martial_arts::choose_attack_vector( const Character &user,
         const matec_id &tech ) const
 {
     // Use the simple weighted list to handle picking semi-randomly
-    attack_vector_id ret;
     weighted_float_list<attack_vector_id> list;
-    std::pair<attack_vector_id, sub_bodypart_str_id> return_set;
     std::vector<std::pair<attack_vector_id, sub_bodypart_str_id>> storage;
     const std::vector<bodypart_id> anat = user.get_all_body_parts();
     const bool armed = user.is_armed();
-    martialart ma = style_selected.obj();
-    bool valid_weapon = ma.weapon_valid( user.get_wielded_item() );
+    const bool valid_weapon = style_selected.obj().weapon_valid( user.get_wielded_item() );
     for( const attack_vector_id &vec : tech.obj().attack_vectors ) {
         add_msg_debug( debugmode::DF_MELEE, "Evaluating vector %s for tech %s", vec.c_str(), tech.c_str() );
-        float weight = 0.0f;
         // Early break for armed vectors
         if( vec->weapon && armed && valid_weapon ) {
             item *weapon = user.get_wielded_item().get_item();
-            // Calculate weapon damage for weighting
-            // Store a dummy sublimb to show we're attacking with a weapon
-            weight = ccb::domains::items::base_damage_melee( *(weapon) ).total_damage();
+            const float weight = ccb::domains::items::base_damage_melee( *weapon ).total_damage();
             list.add_or_replace( vec, weight );
             storage.emplace_back( vec, sub_bodypart_str_id::NULL_ID() );
             add_msg_debug( debugmode::DF_MELEE, "Weapon %s eligable for attack vector %s with weight %.1f",
-                           weapon->display_name(),
-                           vec.c_str(), weight );
+                           weapon->display_name(), vec.c_str(), weight );
             continue;
         }
-        // Check if we have the required limbs
-        bool reqs = true;
-        for( const std::pair<bp_type, int> &req : vec->limb_req ) {
-            int count = 0;
-            for( const bodypart_id &bp : user.get_all_body_parts_of_type( req.first ) ) {
-                if( user.get_part_hp_cur( bp ) > bp->health_limit ) {
-                    count++;
-                }
-            }
-            if( count < req.second ) {
-                add_msg_debug( debugmode::DF_MELEE,
-                               "Limb type requirements: %d matching limbs found from %d req, vector discarded", count,
-                               req.second );
-                reqs = false;
-                break;
-            }
-        }
-        if( !reqs ) {
+        if( !has_required_vector_limbs( user, vec ) ) {
             continue;
         }
-
-        // Smilar bodyparts get appended to the vector limb list in the finalization step
+        // Similar bodyparts get appended to the vector limb list in the finalization step
         // So we just need to check if we have a limb, a contact area sublimb and tally up the damages
         std::vector<std::pair<sub_bodypart_str_id, float>> calc_vector;
         for( const bodypart_str_id &bp : vec->limbs ) {
-            //const bodypart_str_id &bp = bp_id.id();
-            if( std::find( anat.begin(), anat.end(), bp.id() ) != anat.end() ) {
-                add_msg_debug( debugmode::DF_MELEE, "Evaluating limb %s for vector %s", bp->name, vec.c_str() );
-                // Filter on limb flags early
-                bool allowed = true;
-                for( const json_character_flag &req : vec->required_limb_flags ) {
-                    if( !bp->has_flag( req ) ) {
-                        add_msg_debug( debugmode::DF_MELEE, "Required limb flag %s not found on limb %s, limb discarded",
-                                       req.c_str(),
-                                       bp->name );
-                        allowed = false;
-                        break;
-                    }
+            if( std::find( anat.begin(), anat.end(), bp.id() ) == anat.end() ) {
+                continue;
+            }
+            add_msg_debug( debugmode::DF_MELEE, "Evaluating limb %s for vector %s", bp->name, vec.c_str() );
+            if( !limb_matches_vector_flags( bp, vec ) ) {
+                continue;
+            }
+            const int bp_hp_cur = bp->main_part == bp ? user.get_part_hp_cur( bp )
+                                  : user.get_part_hp_cur( bp->main_part );
+            const int bp_hp_max = bp->main_part == bp ? user.get_part_hp_max( bp )
+                                  : user.get_part_hp_max( bp->main_part );
+            if( ( 100 * bp_hp_cur / bp_hp_max ) > vec->bp_hp_limit &&
+                user.get_part_encumbrance( bp ) < vec->encumbrance_limit ) {
+                const sub_bodypart_str_id current_contact = find_contact_sublimb( bp, vec );
+                float unarmed_damage = calculate_vector_damage( user, vec, current_contact ).total_damage();
+                if( unarmed_damage <= 0.0f ) {
+                    // Give extra/damage-less vectors a base chance to be chosen
+                    unarmed_damage = 1.0f;
                 }
-                for( const json_character_flag &forb : vec->forbidden_limb_flags ) {
-                    if( bp->has_flag( forb ) ) {
-                        add_msg_debug( debugmode::DF_MELEE, "Forbidden limb flag %s found on limb %s, limb discarded",
-                                       forb.c_str(),
-                                       bp->name );
-                        allowed = false;
-                        break;
-                    }
-                }
-                if( !allowed ) {
-                    continue;
-                }
-
-                // TODO: move this from being a special case to the default
-                int bp_hp_cur = bp->main_part == bp ? user.get_part_hp_cur( bp ) : user.get_part_hp_cur(
-                                    bp->main_part );
-                int bp_hp_max = bp->main_part == bp ? user.get_part_hp_max( bp ) : user.get_part_hp_max(
-                                    bp->main_part );
-                if( ( 100 * bp_hp_cur / bp_hp_max ) > vec->bp_hp_limit &&
-                    user.get_part_encumbrance( bp ) < vec->encumbrance_limit ) {
-                    sub_bodypart_str_id current_contact;
-                    for( const sub_bodypart_str_id &sbp : bp->sub_parts ) {
-                        if( std::find( vec->contact_area.begin(), vec->contact_area.end(),
-                                       sbp ) != vec->contact_area.end() ) {
-                            current_contact = sbp;
-                            break;
-                        }
-                    }
-
-                    float unarmed_damage = calculate_vector_damage( user, vec, current_contact ).total_damage();
-                    if( unarmed_damage <= 0.0f ) {
-                        // Give extra/damage-less vectors a base chance to be chosen
-                        unarmed_damage = 1.0f;
-                    }
-                    calc_vector.emplace_back( current_contact, unarmed_damage );
-                    add_msg_debug( debugmode::DF_MELEE,
-                                   "Bodypart %s eligable for attack vector %s weight %.1f (contact area %s)",
-                                   bp.c_str(),
-                                   vec.c_str(), unarmed_damage, current_contact->name );
-                }
+                calc_vector.emplace_back( current_contact, unarmed_damage );
+                add_msg_debug( debugmode::DF_MELEE,
+                               "Bodypart %s eligable for attack vector %s weight %.1f (contact area %s)",
+                               bp.c_str(), vec.c_str(), unarmed_damage, current_contact->name );
             }
         }
         if( calc_vector.empty() ) {
@@ -216,7 +212,6 @@ character_martial_arts::choose_attack_vector( const Character &user,
                            vec.c_str() );
             continue;
         }
-        // Sort our calc_vector of sublimb/damage pairs
         std::sort( calc_vector.begin(),
                    calc_vector.end(), []( const std::pair<sub_bodypart_str_id, float> &a,
         const std::pair<sub_bodypart_str_id, float> &b ) {
@@ -228,18 +223,15 @@ character_martial_arts::choose_attack_vector( const Character &user,
                        "Chose contact sublimb %s for vector %s with weight %.1f; %d stored vectors",
                        calc_vector.rbegin()->first->name, vec.c_str(), calc_vector.rbegin()->second, storage.size() );
     }
-    if( !list.empty() ) {
-        ret = *list.pick( ccb::sim::random::bits( user.world() ) );
-        add_msg_debug( debugmode::DF_MELEE, "Picked vector %s for technique %s", ret.c_str(),
-                       tech.c_str() );
-        // Now find the contact data matching the winning vector
-        for( auto &iterate : storage ) {
-            if( iterate.first == ret ) {
-                return_set = iterate;
-                break;
-            }
+    if( list.empty() ) {
+        return std::nullopt;
+    }
+    const attack_vector_id ret = *list.pick( ccb::sim::random::bits( user.world() ) );
+    add_msg_debug( debugmode::DF_MELEE, "Picked vector %s for technique %s", ret.c_str(), tech.c_str() );
+    for( const auto &iterate : storage ) {
+        if( iterate.first == ret ) {
+            return iterate;
         }
-        return return_set;
     }
     return std::nullopt;
 }
@@ -398,63 +390,6 @@ void character_martial_arts::clear_all_effects( Character &owner )
     style_selected->remove_all_buffs( owner );
 }
 
-// event handlers
-void character_martial_arts::ma_static_effects( Character &owner )
-{
-    auto_select_style( owner );
-    style_selected->apply_static_buffs( owner );
-    style_selected->apply_static_eocs( owner );
-}
-void character_martial_arts::ma_onmove_effects( Character &owner )
-{
-    style_selected->apply_onmove_buffs( owner );
-    style_selected->apply_onmove_eocs( owner );
-}
-void character_martial_arts::ma_onpause_effects( Character &owner )
-{
-    style_selected->apply_onpause_buffs( owner );
-    style_selected->apply_onpause_eocs( owner );
-}
-void character_martial_arts::ma_onhit_effects( Character &owner )
-{
-    style_selected->apply_onhit_buffs( owner );
-    style_selected->apply_onhit_eocs( owner );
-}
-void character_martial_arts::ma_onattack_effects( Character &owner )
-{
-    style_selected->apply_onattack_buffs( owner );
-    style_selected->apply_onattack_eocs( owner );
-}
-void character_martial_arts::ma_ondodge_effects( Character &owner )
-{
-    style_selected->apply_ondodge_buffs( owner );
-    style_selected->apply_ondodge_eocs( owner );
-}
-void character_martial_arts::ma_onblock_effects( Character &owner )
-{
-    style_selected->apply_onblock_buffs( owner );
-    style_selected->apply_onblock_eocs( owner );
-}
-void character_martial_arts::ma_ongethit_effects( Character &owner )
-{
-    style_selected->apply_ongethit_buffs( owner );
-    style_selected->apply_ongethit_eocs( owner );
-}
-void character_martial_arts::ma_onmiss_effects( Character &owner )
-{
-    style_selected->apply_onmiss_buffs( owner );
-    style_selected->apply_onmiss_eocs( owner );
-}
-void character_martial_arts::ma_oncrit_effects( Character &owner )
-{
-    style_selected->apply_oncrit_buffs( owner );
-    style_selected->apply_oncrit_eocs( owner );
-}
-void character_martial_arts::ma_onkill_effects( Character &owner )
-{
-    style_selected->apply_onkill_buffs( owner );
-    style_selected->apply_onkill_eocs( owner );
-}
 
 template<typename C, typename F>
 static void accumulate_ma_buff_effects( const C &container, F f )
@@ -640,48 +575,3 @@ bool Character::has_grab_break_tec() const
     return progression_.martial_arts_data->get_grab_break( *this ).id != tec_none;
 }
 
-bool character_martial_arts::has_martialart( const matype_id &ma ) const
-{
-    return std::find( ma_styles.begin(), ma_styles.end(), ma ) != ma_styles.end();
-}
-
-void character_martial_arts::add_martialart( const matype_id &ma_id )
-{
-    if( has_martialart( ma_id ) ) {
-        return;
-    }
-    ma_styles.emplace_back( ma_id );
-}
-
-bool ccb::domains::character::can_autolearn( const Character &char_self,  const matype_id &ma_id )
-{
-    if( ma_id.obj().autolearn_skills.empty() ) {
-        return false;
-    }
-
-    for( const std::pair<std::string, int> &elem : ma_id.obj().autolearn_skills ) {
-        const skill_id skill_req( elem.first );
-        const int required_level = elem.second;
-
-        if( required_level > static_cast<int>( char_self.get_skill_level( skill_req ) ) ) {
-            return false;
-        }
-    }
-
-    return true;
-}
-
-void character_martial_arts::martialart_use_message( const Character &owner ) const
-{
-    martialart ma = style_selected.obj();
-    if( ma.force_unarmed || ma.weapon_valid( owner.get_wielded_item() ) ) {
-        owner.add_msg_if_player( m_info, "%s", ma.get_initiate_avatar_message() );
-    } else if( ma.strictly_melee && !owner.is_armed() ) {
-        owner.add_msg_if_player( m_bad, _( "%s cannot be used unarmed." ), ma.name );
-    } else if( ma.strictly_unarmed && owner.is_armed() ) {
-        owner.add_msg_if_player( m_bad, _( "%s cannot be used with weapons." ), ma.name );
-    } else {
-        owner.add_msg_if_player( m_bad, _( "The %1$s is not a valid %2$s weapon." ),
-                                 owner.get_wielded_item()->tname( 1, false ), ma.name );
-    }
-}

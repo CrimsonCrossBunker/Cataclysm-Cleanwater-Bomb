@@ -105,7 +105,8 @@ void install_character_usertypes_abilities( sol::table &ccb )
         "lua_effect", &spell_definition_handle::lua_effect,
         "lua_impact", &spell_definition_handle::lua_impact,
         "caster_when", &spell_definition_handle::caster_when,
-        "target_when", &spell_definition_handle::target_when );
+        "target_when", &spell_definition_handle::target_when,
+        "progression", &spell_definition_handle::progression );
     ccb.new_usertype < mission_definition_handle > (
         "MissionDefinition", sol::no_constructor,
         "id", sol::property( &mission_definition_handle::id ),

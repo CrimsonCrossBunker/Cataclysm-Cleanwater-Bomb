@@ -69,14 +69,9 @@ struct recipe_inherited_reqs {
 
 void load_recipe_identity( const JsonObject &jo, const std::string &type, bool was_loaded,
                            bool &abstract, recipe_id &id, itype_id &result_, translation &name_,
-                           std::vector<effect_on_condition_id> &result_eocs, bool &never_learn,
-                           std::string &variant_, bool &obsolete )
+                           bool &never_learn, std::string &variant_, bool &obsolete )
 {
     abstract = jo.has_string( "abstract" );
-    if( jo.has_member( "result_eocs" ) ) {
-        result_eocs.clear();
-        static_cast<void>( jo.get_member( "result_eocs" ) );
-    }
     if( abstract ) {
         id = recipe_id( jo.get_string( "abstract" ) );
     } else if( type == "practice" ) {
@@ -101,12 +96,7 @@ void load_recipe_identity( const JsonObject &jo, const std::string &type, bool w
         never_learn = true;
     } else {
         if( !jo.read( "result", result_, true ) && !result_ ) {
-            if( result_eocs.empty() ) {
-                jo.throw_error( "Recipe missing result" );
-            } else {
-                mandatory( jo, false, "name", name_ );
-                id = recipe_id( jo.get_string( "id" ) );
-            }
+            jo.throw_error( "Recipe missing result" );
         } else {
             optional( jo, false, "name", name_ );
             id = recipe_id( result_.str() );
@@ -483,7 +473,7 @@ void load_recipe_inline_reqs_and_steps(
 void recipe::load( const JsonObject &jo, const std::string_view )
 {
     const std::string type = jo.get_string( "type" );
-    load_recipe_identity( jo, type, was_loaded, abstract, id, result_, name_, result_eocs,
+    load_recipe_identity( jo, type, was_loaded, abstract, id, result_, name_,
                           never_learn, variant_, obsolete );
 
     // If it's an obsolete recipe, we don't need any more data, skip loading

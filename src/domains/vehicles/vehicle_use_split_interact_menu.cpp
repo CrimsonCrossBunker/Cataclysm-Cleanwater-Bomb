@@ -178,9 +178,13 @@ void add_vehicle_security_and_activation_menu( vehicle &veh_self, veh_menu &menu
             .hotkey( "TOGGLE_ALARM" )
             .on_submit( [control_action] { control_action( "smash_alarm" ); } );
     }
-    for( const vpart_reference &eoc_vp : veh_self.get_avail_parts( "EOC_ACTIVATION" ) ) {
-        vehicle_part &part = eoc_vp.part();
-        menu.add( string_format( _( "Activate  %s" ), eoc_vp.part().name() ) )
+    for( const vpart_reference &act_vp : veh_self.get_all_parts() ) {
+        vehicle_part &part = act_vp.part();
+        if( !act_vp.info().has_activation_handler || part.is_broken() ||
+            !part.is_available() ) {
+            continue;
+        }
+        menu.add( string_format( _( "Activate  %s" ), part.name() ) )
         .on_submit( [&veh_self, &part, &player_character] {
             ccb::sim::scripting::active_domain_script_port(
                 player_character.world() != nullptr ? player_character.world() : veh_self.world() )

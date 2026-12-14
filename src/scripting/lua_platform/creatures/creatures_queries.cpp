@@ -294,6 +294,10 @@ sol::table creature_has_flag_text(
     if( !resolved ) {
         return make_game_error_result( state, *resolved.error );
     }
+    if( const Character *const character = resolved.value->as_character() ) {
+        return make_game_value_result( state, sol::make_object( state,
+                character->has_flag( json_character_flag( flag ) ) ) );
+    }
     return make_game_value_result( state, sol::make_object( state,
             resolved.value->has_flag( flag_id( flag ) ) ) );
 }

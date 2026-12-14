@@ -102,7 +102,6 @@ class scenario
         std::set<std::string> flags; // flags for some special properties of the scenario
         map_extra_id _map_extra;
         std::vector<mission_type_id> _missions;
-        std::vector<effect_on_condition_id> _eoc;
         std::string lua_platform_mod;
         std::string lua_platform_start_handler;
 
@@ -211,7 +210,6 @@ class scenario
         ret_val<void> can_afford( const scenario &current_scenario, int points ) const;
 
         const std::vector<mission_type_id> &missions() const;
-        const std::vector<effect_on_condition_id> &eoc() const;
         bool has_platform_start_handler() const noexcept;
         const std::string &platform_start_mod() const noexcept;
         const std::string &platform_start_handler() const noexcept;

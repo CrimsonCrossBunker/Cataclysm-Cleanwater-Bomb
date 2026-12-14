@@ -376,6 +376,34 @@ static void maybe_learn_craft_recipe( Character &char_self, const recipe &making
     }
 }
 
+namespace
+{
+bool dispatch_craft_result_hooks(
+    const Character &char_self, const recipe &making, int batch_size,
+    const std::vector<item> &newits,
+    const safe_reference<Creature> &actor_lifetime,
+    const safe_reference<item> &craft_lifetime )
+{
+    auto &script_port = ccb::sim::scripting::domain_script_port( char_self.world() );
+    if( !script_port.has_native_hook( "on_craft_result" ) ) {
+        return true;
+    }
+    for( const item &craft_result : newits ) {
+        script_port.dispatch_native_hook(
+        "on_craft_result", {
+            { "character", static_cast<const Character *>( &char_self ) },
+            { "recipe", ccb::sim::scripting::DomainCallbackId { "recipe", making.ident().str() } },
+            { "result", static_cast<const item *>( &craft_result ) },
+            { "batch", static_cast<std::int64_t>( batch_size ) }
+        } );
+        if( !actor_lifetime || !craft_lifetime ) {
+            return false;
+        }
+    }
+    return true;
+}
+} // namespace
+
 bool ccb::domains::character::advance_craft_completion( Character &char_self,  item &craft,
         const std::function < bool( std::vector < item> &, bool ) > &deliver )
 {
@@ -416,34 +444,9 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
                     ccb::domains::items::set_random_fault_of_type( craft_result,  "crafting_defect" );
                 }
             }
-            if( ccb::sim::scripting::domain_script_port( char_self.world() ).has_native_hook(
-                    "on_craft_result" ) ) {
-                for( item &craft_result : newits ) {
-                    ccb::sim::scripting::domain_script_port( char_self.world() ).dispatch_native_hook(
-                    "on_craft_result", {
-                        {
-                            "character",
-                            static_cast < const Character * >( (&char_self) )
-                        },
-                        {
-                            "recipe",
-                            ccb::sim::scripting::DomainCallbackId {
-                                "recipe", making.ident().str()
-                            }
-                        },
-                        {
-                            "result",
-                            static_cast < const item * >( &craft_result )
-                        },
-                        {
-                            "batch",
-                            static_cast < std::int64_t >( batch_size )
-                        }
-                    } );
-                    if( !actor_lifetime || !craft_lifetime ) {
-                        return false;
-                    }
-                }
+            if( !dispatch_craft_result_hooks( char_self, making, batch_size, newits,
+                                              actor_lifetime, craft_lifetime ) ) {
+                return false;
             }
             // only wield crafted items if there's only one
             completion.allow_wield = newits.size() == 1;
@@ -461,7 +464,7 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
             }
         }
         // messages, learning of recipe
-        if( !making.is_practice() && ( completion.primary_had_results || !making.result_eocs.empty() ||
+        if( !making.is_practice() && ( completion.primary_had_results ||
                                        making.lua_platform_scripted_output ) ) {
             maybe_learn_craft_recipe( char_self, making );
         }

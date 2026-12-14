@@ -17,7 +17,6 @@
 #include "domains/systems/cata_assert.h"
 #include "domains/character/character_attire.h"
 #include "domains/character/character_id.h"
-#include "domains/dialogue/condition.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"

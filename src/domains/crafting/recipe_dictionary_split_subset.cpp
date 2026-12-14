@@ -9,6 +9,7 @@
 #include <climits>
 #include <iterator>
 #include <memory>
+#include <stdexcept>
 #include <unordered_set>
 #include <utility>
 
@@ -29,7 +30,6 @@
 #include "domains/items/itype.h"
 #include "domains/systems/messages.h"
 #include "sim/session/viewport_presentation_port.h"
-#include "domains/systems/math_parser_type.h"
 #include "domains/systems/output_text.h"
 #include "domains/crafting/requirements.h"
 #include "domains/systems/ret_val.h"
@@ -200,13 +200,13 @@ static Unit can_contain_filter( std::string_view hint, std::string_view txt, Uni
 {
     // TODO: LAMBDA_NORETURN_CLANG21x1 can be replaced with [[noreturn]] once we switch to C++23 on all compilers
     auto const error = [hint, txt]( char const *, size_t /* offset */ ) LAMBDA_NORETURN_CLANG21x1 {
-        throw math::runtime_error( _( string_format( hint, txt ) ) );
+        throw std::runtime_error( _( string_format( hint, txt ) ) );
     };
     // Start at max. On convert failure: results are empty and user knows it is unusable.
     Unit uni = max;
     try {
         uni = detail::read_from_json_string_common<Unit>( txt, units, error );
-    } catch( math::runtime_error &err ) {
+    } catch( std::runtime_error &err ) {
         ccb::sim::messages::push( wr, m_info, "%s", err.what() );
     }
     // copy the debug item template (itype)

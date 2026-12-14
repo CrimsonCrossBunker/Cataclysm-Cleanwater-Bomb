@@ -9,7 +9,6 @@
 #include <string>
 #include <utility>
 
-#include "domains/dialogue/condition.h"
 #include "domains/creatures/creature.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
@@ -240,7 +239,7 @@ void shopkeeper_item_group::deserialize( const JsonObject &jo )
     optional( jo, false, "rigid", rigid, false );
     optional( jo, false, "refusal", refusal );
     if( jo.has_member( "condition" ) ) {
-        read_condition( jo, "condition", condition, false );
+        jo.throw_error_at( "condition", "NPC shop group JSON conditions are retired; use Lua shop condition handlers" );
     }
     platform_condition = ccb::domains::registries::read_ordered_shop_condition(
                              jo, "npc_class_shop_group", "group", id.str() );

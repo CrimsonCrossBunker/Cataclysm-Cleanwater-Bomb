@@ -462,6 +462,45 @@ void content_transaction::impl::apply_weather_generator_entries()
     }
 }
 
+namespace
+{
+void apply_shopkeeper_entry_fields(
+    icg_entry &native_entry, const runtime_detail::shopkeeper_entry_definition_data &entry_data,
+    const std::string &mod_id, const std::string &owner_id,
+    const std::string &policy_kind )
+{
+    if( !entry_data.item.empty() ) {
+        native_entry.itype = itype_id( entry_data.item );
+    }
+    if( !entry_data.category.empty() ) {
+        native_entry.category = item_category_id( entry_data.category );
+    }
+    if( !entry_data.item_group.empty() ) {
+        native_entry.item_group = item_group_id( entry_data.item_group );
+    }
+    if( !entry_data.message.empty() ) {
+        native_entry.message = entry_data.message.native();
+    }
+    if( !entry_data.condition_handler.empty() ) {
+        const std::string selector_kind = !entry_data.item.empty() ? "item" :
+                                          !entry_data.item_group.empty() ? "group" :
+                                          !entry_data.category.empty() ? "category" : "all";
+        const std::string selector_id = !entry_data.item.empty() ? entry_data.item :
+                                        !entry_data.item_group.empty() ? entry_data.item_group :
+                                        entry_data.category;
+        const std::string handler = entry_data.condition_handler;
+        native_entry.platform_condition = [mod_id, owner_id, policy_kind, selector_kind,
+                                           selector_id, handler](
+                                              const item * candidate,
+        const npc & shopkeeper, const Character & customer ) {
+            return invoke_shop_condition_handler(
+                       mod_id, owner_id, policy_kind, selector_kind,
+                       selector_id, handler, candidate, shopkeeper, customer ).value_or( false );
+        };
+    }
+}
+} // namespace
+
 void content_transaction::impl::apply_shopkeeper_entries()
 {
     for( const shopkeeper_registration &entry : shopkeeper_rules ) {
@@ -473,18 +512,8 @@ void content_transaction::impl::apply_shopkeeper_entries()
             for( const shopkeeper_entry_definition_data &entry_data :
                  source.entries ) {
                 icg_entry native_entry;
-                if( !entry_data.item.empty() ) {
-                    native_entry.itype = itype_id( entry_data.item );
-                }
-                if( !entry_data.category.empty() ) {
-                    native_entry.category = item_category_id( entry_data.category );
-                }
-                if( !entry_data.item_group.empty() ) {
-                    native_entry.item_group = item_group_id( entry_data.item_group );
-                }
-                if( !entry_data.message.empty() ) {
-                    native_entry.message = entry_data.message.native();
-                }
+                apply_shopkeeper_entry_fields(
+                    native_entry, entry_data, owner, source.id, "shopkeeper_blacklist" );
                 native.entries.push_back( native_entry );
             }
             native.was_loaded = true;
@@ -500,18 +529,8 @@ void content_transaction::impl::apply_shopkeeper_entries()
             for( const shopkeeper_entry_definition_data &entry_data :
                  source.entries ) {
                 icg_entry native_entry;
-                if( !entry_data.item.empty() ) {
-                    native_entry.itype = itype_id( entry_data.item );
-                }
-                if( !entry_data.category.empty() ) {
-                    native_entry.category = item_category_id( entry_data.category );
-                }
-                if( !entry_data.item_group.empty() ) {
-                    native_entry.item_group = item_group_id( entry_data.item_group );
-                }
-                if( !entry_data.message.empty() ) {
-                    native_entry.message = entry_data.message.native();
-                }
+                apply_shopkeeper_entry_fields(
+                    native_entry, entry_data, owner, source.id, "shopkeeper_whitelist" );
                 native.entries.push_back( native_entry );
             }
             native.was_loaded = true;
@@ -525,18 +544,8 @@ void content_transaction::impl::apply_shopkeeper_entries()
             for( const shopkeeper_entry_definition_data &entry_data :
                  source.entries ) {
                 shopkeeper_cons_rate_entry native_entry;
-                if( !entry_data.item.empty() ) {
-                    native_entry.itype = itype_id( entry_data.item );
-                }
-                if( !entry_data.category.empty() ) {
-                    native_entry.category = item_category_id( entry_data.category );
-                }
-                if( !entry_data.item_group.empty() ) {
-                    native_entry.item_group = item_group_id( entry_data.item_group );
-                }
-                if( !entry_data.message.empty() ) {
-                    native_entry.message = entry_data.message.native();
-                }
+                apply_shopkeeper_entry_fields(
+                    native_entry, entry_data, owner, source.id, "shopkeeper_consumption_rate" );
                 native_entry.rate = static_cast<int>( entry_data.rate );
                 native.rates.push_back( native_entry );
             }

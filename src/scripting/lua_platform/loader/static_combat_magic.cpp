@@ -319,10 +319,29 @@ void write_static_magic_type( native_flex_writer &json, const sol::table &option
 {
     write_item_fields<std::string>( json, options, {
         { "id", "id" }, { "abstract", "abstract" }, { "copy_from", "copy-from" },
-        { "get_level_formula", "get_level_formula_id" }, { "exp_for_level_formula", "exp_for_level_formula_id" },
-        { "casting_xp_formula", "casting_xp_formula_id" }, { "failure_chance_formula", "failure_chance_formula_id" },
         { "on_failure", "//ccb_lua_magic_type_failure" }
     } );
+    const auto level = options.get<sol::optional<std::string>>( "get_level_formula" );
+    const auto exp = options.get<sol::optional<std::string>>( "exp_for_level_formula" );
+    const auto casting_xp = options.get<sol::optional<std::string>>( "casting_xp_formula" );
+    const auto failure_chance = options.get<sol::optional<std::string>>( "failure_chance_formula" );
+    if( level || exp || casting_xp || failure_chance ) {
+        json.member( "//ccb_lua_magic_type_formulas" );
+        json.start_object();
+        if( level ) {
+            json.member( "level_for_experience", *level );
+        }
+        if( exp ) {
+            json.member( "experience_for_level", *exp );
+        }
+        if( casting_xp ) {
+            json.member( "casting_experience", *casting_xp );
+        }
+        if( failure_chance ) {
+            json.member( "failure_chance", *failure_chance );
+        }
+        json.end_object();
+    }
     write_static_spell_energy( json, options );
     write_static_string_or_ids( json, options, "cannot_cast_flags", "cannot_cast_flags" );
     write_static_native_text( json, options, "cannot_cast_message", "cannot_cast_message" );
@@ -332,37 +351,12 @@ void write_static_magic_type( native_flex_writer &json, const sol::table &option
     } );
 }
 
-void write_static_spell( native_flex_writer &json, const sol::table &options )
+namespace
 {
-    write_item_fields<std::string>( json, options, {
-        { "id", "id" }, { "abstract", "abstract" }, { "copy_from", "copy-from" },
-        { "skill", "skill" }, { "components", "components" }, { "sound_type", "sound_type" },
-        { "sound_id", "sound_id" }, { "sound_variant", "sound_variant" }, { "shape", "shape" },
-        { "effect_data", "effect_str" }, { "explosion_light", "explosion_light" },
-        { "field", "field_id" }, { "spell_class", "spell_class" }, { "damage_type", "damage_type" },
-        { "magic_type", "magic_type" }, { "get_level_formula", "get_level_formula_id" },
-        { "exp_for_level_formula", "exp_for_level_formula_id" }
-    } );
-    const auto impact = options.get<sol::optional<std::string>>( "impact_handler" );
-    if( const auto effect = options.get<sol::optional<std::string>>( "effect" ) ) {
-        if( impact ) {
-            throw std::invalid_argument( "an ordered spell may specify either effect or impact_handler" );
-        }
-        if( *effect == "effect_on_condition" ) {
-            throw std::invalid_argument( "ordered spell definitions require a native spell effect" );
-        }
-        json.member( "effect", *effect );
-    }
-    for( const char *field : {
-             "name", "description", "message", "sound_description",
-             "caster_condition_fail_message", "target_condition_fail_message"
-         } ) {
-        write_item_text( json, field, options.raw_get<sol::object>( field ), false );
-    }
-    write_item_fields<bool>( json, options, {
-        { "teachable", "teachable" }, { "sound_ambient", "sound_ambient" }
-    } );
-    write_placement_member<int>( json, options, "max_book_level", "max_book_level" );
+
+std::map<std::string, std::string> write_static_spell_stats( native_flex_writer &json,
+        const sol::table &options )
+{
     std::map<std::string, std::string> stat_handlers;
     for( const char *stat : {
              "field_chance", "min_field_intensity", "field_intensity_increment", "max_field_intensity",
@@ -393,25 +387,83 @@ void write_static_spell( native_flex_writer &json, const sol::table &options )
         }
         json.member( stat, fallback );
     }
+    return stat_handlers;
+}
+
+void write_static_spell_lua_metadata( native_flex_writer &json, const sol::table &options,
+                                      const std::string &source,
+                                      const std::map<std::string, std::string> &stat_handlers )
+{
+    const auto impact = options.get<sol::optional<std::string>>( "impact_handler" );
     const auto caster = options.get<sol::optional<std::string>>( "caster_when" );
     const auto target = options.get<sol::optional<std::string>>( "target_when" );
-    if( impact || caster || target || !stat_handlers.empty() ) {
-        json.member( "//ccb_lua_spell" );
-        json.start_object();
-        if( impact ) {
-            json.member( "impact", *impact );
-        }
-        if( caster ) {
-            json.member( "caster", *caster );
-        }
-        if( target ) {
-            json.member( "target", *target );
-        }
-        if( !stat_handlers.empty() ) {
-            json.member( "stats", stat_handlers );
-        }
-        json.end_object();
+    const auto get_level = options.get<sol::optional<std::string>>( "get_level_formula" );
+    const auto exp_for_level = options.get<sol::optional<std::string>>( "exp_for_level_formula" );
+    if( !impact && !caster && !target && !get_level && !exp_for_level && stat_handlers.empty() ) {
+        return;
     }
+    json.member( "//ccb_lua_spell" );
+    json.start_object();
+    if( impact ) {
+        json.member( "impact", *impact );
+    }
+    if( caster ) {
+        json.member( "caster", *caster );
+    }
+    if( target ) {
+        json.member( "target", *target );
+    }
+    if( get_level || exp_for_level ) {
+        json.member( "formula_mod", source );
+    }
+    if( get_level ) {
+        json.member( "level_for_experience", *get_level );
+    }
+    if( exp_for_level ) {
+        json.member( "experience_for_level", *exp_for_level );
+    }
+    if( !stat_handlers.empty() ) {
+        json.member( "stats", stat_handlers );
+    }
+    json.end_object();
+}
+
+} // namespace
+
+void write_static_spell( native_flex_writer &json, const sol::table &options,
+                         const std::string &source )
+{
+    write_item_fields<std::string>( json, options, {
+        { "id", "id" }, { "abstract", "abstract" }, { "copy_from", "copy-from" },
+        { "skill", "skill" }, { "components", "components" }, { "sound_type", "sound_type" },
+        { "sound_id", "sound_id" }, { "sound_variant", "sound_variant" }, { "shape", "shape" },
+        { "effect_data", "effect_str" }, { "explosion_light", "explosion_light" },
+        { "field", "field_id" }, { "spell_class", "spell_class" }, { "damage_type", "damage_type" },
+        { "magic_type", "magic_type" }
+    } );
+    const auto impact = options.get<sol::optional<std::string>>( "impact_handler" );
+    if( const auto effect = options.get<sol::optional<std::string>>( "effect" ) ) {
+        if( impact ) {
+            throw std::invalid_argument( "an ordered spell may specify either effect or impact_handler" );
+        }
+        if( *effect == "effect_on_condition" ) {
+            throw std::invalid_argument( "ordered spell definitions require a native spell effect" );
+        }
+        json.member( "effect", *effect );
+    }
+    for( const char *field : {
+             "name", "description", "message", "sound_description",
+             "caster_condition_fail_message", "target_condition_fail_message"
+         } ) {
+        write_item_text( json, field, options.raw_get<sol::object>( field ), false );
+    }
+    write_item_fields<bool>( json, options, {
+        { "teachable", "teachable" }, { "sound_ambient", "sound_ambient" }
+    } );
+    write_placement_member<int>( json, options, "max_book_level", "max_book_level" );
+    const std::map<std::string, std::string> stat_handlers =
+        write_static_spell_stats( json, options );
+    write_static_spell_lua_metadata( json, options, source, stat_handlers );
     write_item_ids( json, options, {
         { "valid_targets", "valid_targets" }, { "targeted_monsters", "targeted_monster_ids" },
         { "targeted_species", "targeted_monster_species" }, { "ignored_species", "ignored_monster_species" },

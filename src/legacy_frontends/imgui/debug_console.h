@@ -143,7 +143,6 @@ class tab_eoc_view : public console_tab_view
         void save_state( JsonOut &jo ) const override;
 
     private:
-        std::string func_filter;
         std::string eoc_filter;
         int eoc_type_filter = -1;
         std::string eoc_selected_id;

@@ -23,7 +23,6 @@
 #include "scripting/lua_platform/lua_platform_handle.h"
 #include "scripting/lua_platform/lua_platform_values.h"
 #include "domains/systems/math_parser_diag_value.h"
-#include "domains/systems/math_parser_type.h"
 #include "domains/vehicles/vehicle.h"
 
 #include "scripting/lua_platform/variables/variables_internal.h"
@@ -230,7 +229,7 @@ sol::table native_variable_number_read(
         value["value"] = stored != nullptr ?
                          sol::make_object( state, strict ? stored->dbl( const_dialogue{} ) : stored->dbl() ) :
                          sol::make_object( state, sol::nil );
-    } catch( const math::exception &error ) {
+    } catch( const std::runtime_error &error ) {
         // Keep conversion failure distinct from a valid zero or missing key.
         // The caller decides whether to abort a larger calculation; no legacy
         // expression or dialogue is executed by this typed variable read.
@@ -392,7 +391,7 @@ sol::table get_context_variable_number(
     try {
         value["value"] = exists ? sol::make_object( state, context_variable_number( stored, strict ) ) :
                          sol::make_object( state, sol::nil );
-    } catch( const math::exception &error ) {
+    } catch( const std::runtime_error &error ) {
         return make_game_error_result( state, { "variable_type_mismatch", error.what() } );
     }
     return make_game_value_result(

@@ -13,6 +13,8 @@
 #include "domains/systems/color.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/talker.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/messages.h"
@@ -126,4 +128,21 @@ std::optional<tripoint_bub_ms> spell::select_target( Creature *source )
         target = *target_;
     }
     return target;
+}
+
+int spell_type::get_difficulty( const Creature &caster ) const
+{
+    const_dialogue d( get_const_talker_for( caster ), nullptr );
+    return difficulty.evaluate( d );
+}
+
+int spell::get_difficulty( const Creature &caster ) const
+{
+    const_dialogue d( get_const_talker_for( caster ), nullptr );
+    return type->difficulty.evaluate( d ) + temp_difficulty_adjustment;
+}
+
+mod_id spell::get_src() const
+{
+    return type->src_mod;
 }

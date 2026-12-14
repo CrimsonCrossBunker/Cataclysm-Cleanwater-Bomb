@@ -175,8 +175,6 @@ struct oter_type_t {
             oter_travel_cost_type::other;  // Affects the pathfinding and travel times
         std::string extras = "none";
         int mondensity = 0;
-        effect_on_condition_id entry_EOC;
-        effect_on_condition_id exit_EOC;
         std::optional<oter_lua_handler> lua_entry_handler;
         // Spawns are added to the submaps *once* upon mapgen of the submaps
         overmap_static_spawns static_spawns;
@@ -308,14 +306,6 @@ struct oter_t {
 
         int get_mondensity() const {
             return type->mondensity;
-        }
-
-        effect_on_condition_id get_entry_EOC() const {
-            return type->entry_EOC;
-        }
-
-        effect_on_condition_id get_exit_EOC() const {
-            return type->exit_EOC;
         }
 
         const std::optional<oter_lua_handler> &get_lua_entry_handler() const {

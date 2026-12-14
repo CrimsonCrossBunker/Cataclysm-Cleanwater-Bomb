@@ -73,7 +73,7 @@ struct diag_value {
     diag_array const &array() const;
     tripoint_abs_ms const &tripoint() const;
 
-    // These functions throw a math::runtime_error on type mismatches
+    // These functions throw a std::runtime_error on type mismatches
     // and are meant to be used only inside EOC and math code
     double dbl( const_dialogue const &d ) const;
     std::string const &str( const_dialogue const &d ) const;

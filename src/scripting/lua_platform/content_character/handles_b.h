@@ -133,6 +133,17 @@ struct spell_definition_handle {
         return *this;
     }
 
+    spell_definition_handle &progression( const std::string &level_handler,
+                                          const std::string &experience_handler ) {
+        require_building_handle( token, *definition, "spell" );
+        if( level_handler.empty() || experience_handler.empty() ) {
+            throw std::runtime_error( "spell progression needs two named handlers" );
+        }
+        definition->get_level_formula = level_handler;
+        definition->exp_for_level_formula = experience_handler;
+        return *this;
+    }
+
     std::string id() const {
         require_readable_handle( token, *definition, "spell" );
         return definition->id;

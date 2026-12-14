@@ -17,7 +17,6 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/character/character_attire.h"
-#include "domains/dialogue/condition.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
@@ -120,9 +119,8 @@ void melee_actor::load_internal( const JsonObject &obj, const std::string &src )
     optional( obj, was_loaded, "spread_damage", spread_damage, false );
     optional( obj, was_loaded, "throw_strength", throw_strength, 0 );
 
-    optional( obj, was_loaded, "eoc", eoc );
     if( const auto field = obj.get_member_opt( "//ccb_lua_attack_hit" ) ) {
-        if( field->has_source_file() || obj.has_member( "eoc" ) ) {
+        if( field->has_source_file() ) {
             field->throw_error( "Monster attack hit metadata is reserved for ordered Lua definitions" );
         }
         lua_hit_handler = field->get_string();
@@ -130,12 +128,6 @@ void melee_actor::load_internal( const JsonObject &obj, const std::string &src )
             field->throw_error( "A monster attack on_hit callback requires a handler name" );
         }
         lua_hit_owner = src;
-        lua_hit_replaces_eoc = true;
-        eoc.clear();
-    } else if( lua_hit_replaces_eoc && obj.has_member( "eoc" ) ) {
-        lua_hit_handler.clear();
-        lua_hit_owner.clear();
-        lua_hit_replaces_eoc = false;
     }
     optional( obj, was_loaded, "hitsize_min", hitsize_min, -1 );
     optional( obj, was_loaded, "hitsize_max", hitsize_max, -1 );
@@ -151,8 +143,7 @@ void melee_actor::load_internal( const JsonObject &obj, const std::string &src )
     optional( obj, was_loaded, "throw_msg_npc", throw_msg_npc, throw_msg_npc );
 
     if( obj.has_member( "condition" ) ) {
-        read_condition( obj, "condition", condition, false );
-        has_condition = true;
+        obj.throw_error_at( "condition", "Monster attack JSON conditions are retired; use Lua monster attack predicates" );
     }
     if( is_grab ) {
         grab_data.load_grab( obj.get_object( "grab_data" ) );

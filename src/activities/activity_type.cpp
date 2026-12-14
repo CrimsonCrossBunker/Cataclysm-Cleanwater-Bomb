@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "activities/activity_actor.h"
+#include "domains/game/init.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/flexbuffer_json.h"
@@ -17,32 +18,45 @@
 #include "domains/systems/type_id.h"
 
 // activity_type functions
-static std::map< activity_id, activity_type > activity_type_all;
+struct ccb::domains::registries::activity_type_catalog_state {
+    std::map< activity_id, activity_type > all;
+};
+
+namespace
+{
+std::map< activity_id, activity_type > &activity_type_all()
+{
+    return DynamicDataLoader::get_instance()
+           .domain_state<ccb::domains::registries::activity_type_catalog_state>().all;
+}
+} // namespace
 
 std::optional<activity_type> ccb::domains::registries::activity_type_registry_get(
     const activity_id &id )
 {
-    const auto found = activity_type_all.find( id );
-    return found == activity_type_all.end() ? std::nullopt :
+    const auto &all = activity_type_all();
+    const auto found = all.find( id );
+    return found == all.end() ? std::nullopt :
            std::optional<activity_type>( found->second );
 }
 
 void ccb::domains::registries::activity_type_registry_set( const activity_type &value )
 {
-    activity_type_all[value.id()] = value;
+    activity_type_all()[value.id()] = value;
 }
 
 void ccb::domains::registries::activity_type_registry_erase( const activity_id &id )
 {
-    activity_type_all.erase( id );
+    activity_type_all().erase( id );
 }
 
 /** @relates string_id */
 template<>
 const activity_type &string_id<activity_type>::obj() const
 {
-    const auto found = activity_type_all.find( *this );
-    if( found == activity_type_all.end() ) {
+    const auto &all = activity_type_all();
+    const auto found = all.find( *this );
+    if( found == all.end() ) {
         debugmsg( "Tried to get invalid activity_type: %s", c_str() );
         static const activity_type null_activity_type {};
         return null_activity_type;
@@ -53,7 +67,8 @@ const activity_type &string_id<activity_type>::obj() const
 template<>
 bool string_id<activity_type>::is_valid() const
 {
-    return activity_type_all.find( *this ) != activity_type_all.end();
+    const auto &all = activity_type_all();
+    return all.find( *this ) != all.end();
 }
 
 namespace io
@@ -116,8 +131,6 @@ void activity_type::load( const JsonObject &jo )
     optional( jo, was_loaded, "refuel_fires", refuel_fires, false );
     optional( jo, was_loaded, "auto_needs", auto_needs, false );
     optional( jo, was_loaded, "mute_npc_completion", mute_npc_completion, false );
-    optional( jo, was_loaded, "completion_eoc", completion_EOC );
-    optional( jo, was_loaded, "do_turn_eoc", do_turn_EOC );
     optional( jo, was_loaded, "ignored_distractions", default_ignored_distractions_ );
     optional( jo, was_loaded, "based_on", based_on_ );
     mandatory( jo, was_loaded, "activity_level", activity_level, activity_level_reader{} );
@@ -130,16 +143,17 @@ void activity_type::load_all( const JsonObject &jo )
     // FIXME: use generic factory
     result.was_loaded = true;
 
-    if( activity_type_all.count( result.id_ ) ) {
+    auto &all = activity_type_all();
+    if( all.count( result.id_ ) ) {
         debugmsg( "Redefinition of %s", result.id_.c_str() );
     } else {
-        activity_type_all.emplace( result.id_, result );
+        all.emplace( result.id_, result );
     }
 }
 
 void activity_type::check_consistency()
 {
-    for( const auto &pair : activity_type_all ) {
+    for( const auto &pair : activity_type_all() ) {
         if( pair.second.verb_.empty() ) {
             debugmsg( "%s doesn't have a verb", pair.first.c_str() );
         }
@@ -156,7 +170,10 @@ void activity_type::check_consistency()
 
 void activity_type::reset()
 {
-    activity_type_all.clear();
+    if( auto *state = DynamicDataLoader::get_instance()
+                      .find_domain_state<ccb::domains::registries::activity_type_catalog_state>() ) {
+        state->all.clear();
+    }
 }
 
 std::string activity_type::stop_phrase() const

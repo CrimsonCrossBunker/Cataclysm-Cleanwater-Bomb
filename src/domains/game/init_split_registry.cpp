@@ -34,7 +34,6 @@
 #include "domains/movement/climbing.h"
 #include "domains/crafting/clothing_mod.h"
 #include "domains/map/clzones.h"
-#include "domains/dialogue/condition.h"
 #include "domains/crafting/construction.h"
 #include "domains/crafting/construction_category.h"
 #include "domains/crafting/construction_group.h"
@@ -76,7 +75,6 @@
 #include "domains/worldgen/mapgen_post_process.h"
 #include "domains/character/martialarts.h"
 #include "domains/items/material.h"
-#include "domains/systems/math_parser_jmath.h"
 #include "domains/missions/mission.h"
 #include "domains/systems/mod_id_compat.h"
 #include "domains/systems/mod_manager.h"
@@ -344,7 +342,6 @@ void DynamicDataLoader::unload_gameplay_and_creature_data()
     item_action_generator::generator().reset();
     item_category::reset();
     items::reset();
-    jmath_func::reset();
     json_flag::reset();
     connect_group::reset();
     limb_score::reset();
@@ -381,6 +378,9 @@ void DynamicDataLoader::unload_data()
     unload_world_and_map_data();
     unload_items_vehicles_and_misc_data( runtime() );
     staged_mission_actions_.reset();
+    std::apply( []( auto &... ptrs ) {
+        ( ptrs.reset(), ... );
+    }, domain_catalog_states_ );
 }
 
 void DynamicDataLoader::load_data_from_path( const cata_path &path, const std::string &src,
@@ -553,4 +553,26 @@ void DynamicDataLoader::load_mod_interaction_files_from_path( const cata_path &p
     const mod_manager *const resolved_mman = resolve_mod_manager();
     load_mod_interaction_files_from_path( loaded_mods, opts, resolved_mman, path, src,
                                           options, load_lua, load_ordered_lua );
+}
+
+std::tuple<int, std::size_t, std::string_view> DynamicDataLoader::source_load_order(
+    const std::string_view source ) const
+{
+    if( source == "core" ) {
+        return { 0, 0, {} };
+    }
+    const std::size_t separator = source.find( '#' );
+    const std::string_view owner = source.substr( 0, separator );
+    const auto found = std::find_if( mod_load_order.begin(), mod_load_order.end(),
+    [owner]( const mod_id & id ) {
+        return id.str() == owner;
+    } );
+    if( found == mod_load_order.end() ) {
+        return { 3, 0, {} };
+    }
+    const auto index = static_cast<std::size_t>( found - mod_load_order.begin() );
+    if( separator == std::string_view::npos ) {
+        return { 1, index, {} };
+    }
+    return { 2, index, source.substr( separator + 1 ) };
 }

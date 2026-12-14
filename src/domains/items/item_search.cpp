@@ -4,6 +4,7 @@
 #include <cctype>
 #include <map>
 #include <memory>
+#include <stdexcept>
 #include <string_view>
 #include <unordered_set>
 #include <utility>
@@ -22,7 +23,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/items/material.h"
 #include "domains/creatures/monster.h"
-#include "domains/systems/math_parser_type.h"
 #include "domains/crafting/requirements.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/string_formatter.h"
@@ -49,13 +49,13 @@ static std::function< bool( const item & )> can_contain_filter( std::string_view
 {
     // TODO: LAMBDA_NORETURN_CLANG21x1 can be replaced with [[noreturn]] once we switch to C++23 on all compilers
     auto const error = [hint, filter]( char const *, size_t /* offset */ ) LAMBDA_NORETURN_CLANG21x1 {
-        throw math::runtime_error( _( string_format( hint, filter ) ) );
+        throw std::runtime_error( _( string_format( hint, filter ) ) );
     };
     // Start at max. On convert failure: results are empty and user knows it is unusable.
     Unit uni = max;
     try {
         uni = detail::read_from_json_string_common<Unit>( filter, units, error );
-    } catch( math::runtime_error &err ) {
+    } catch( std::runtime_error &err ) {
         // TODO notify the user about err.what().
     }
     // copy the debug item template (itype), put it on heap so the itype pointer doesn't move

@@ -299,17 +299,11 @@ struct mutation_branch {
         std::optional<bool> hide_on_deactivated = std::nullopt;
         /** Monster cameras added by this mutation */
         std::map<mtype_id, int> moncams;
-        /** effect_on_conditions triggered when this mutation activates */
-        std::vector<effect_on_condition_id> activated_eocs;
         using lifecycle_callback = std::function<void( Character &, const trait_id & )>;
         lifecycle_callback platform_on_activate;
         // Keep the mutation powered after its activation actions.
         bool activated_is_setup = false;
-        /** effect_on_conditions triggered while this mutation is active */
-        std::vector<effect_on_condition_id> processed_eocs;
         lifecycle_callback platform_on_process;
-        /** effect_on_conditions triggered when this mutation deactivates */
-        std::vector<effect_on_condition_id> deactivated_eocs;
         lifecycle_callback platform_on_deactivate;
         /** mutation enchantments */
         std::vector<enchantment_id> enchantments;
@@ -386,41 +380,22 @@ struct mutation_branch {
         // Stored description of mutation. Character::mutation_desc() should be prioritized over this, if possible, for parse_tags support
         std::string desc( const std::string &variant = "" ) const;
 
-        /**
-         * Returns the color to display the mutation name with.
-         */
+        /** Returns the color to display the mutation name with. */
         nc_color get_display_color() const;
-        /**
-         * Picks a variant out of the possibilities based on their wieghts.
-         * If all have zero weights, returns nullptr
-         */
+        /** Picks a variant by weight; returns nullptr if all weights are zero. */
         const mutation_variant *pick_variant( const ccb::sim::WorldRuntime *world = nullptr ) const;
-        /**
-         * Returns a pointer to the mutation variant with corresponding id, or nullptr if none exists
-         */
+        /** Returns the mutation variant with corresponding id, or nullptr. */
         const mutation_variant *variant( const std::string &id ) const;
-        /**
-         * Have the player pick a variant out of the options available.
-         * Return a pointer to the variant
-         * Returns nullptr and does not open a menu if there are no variants.
-         */
+        /** Prompts the player to pick a variant, or nullptr if none exist. */
         const mutation_variant *pick_variant_menu(
             ccb::sim::WorldRuntime *world = nullptr ) const;
-        /**
-         * Returns true if a character with this mutation shouldn't be able to wear given item.
-         */
+        /** Returns true if a character with this mutation shouldn't wear the given item. */
         bool conflicts_with_item( const item &it ) const;
-        /**
-         * Returns true if a character with this mutation has to take off rigid items at the location.
-         */
+        /** Returns true if this mutation forces taking off rigid items there. */
         bool conflicts_with_item_rigid( const item &it ) const;
-        /**
-         * Returns damage resistance on a given body part granted by this mutation.
-         */
+        /** Returns damage resistance on a given body part granted by this mutation. */
         const resistances &damage_resistance( const bodypart_id &bp ) const;
-        /**
-         * Returns bionic slot bonus on a given body part granted by this mutation
-         */
+        /** Returns bionic slot bonus on a given body part granted by this mutation. */
         int bionic_slot_bonus( const bodypart_str_id &part ) const;
         void set_platform_text( const std::string &name, const std::string &description );
         void set_platform_text( translation name, translation description );
@@ -475,49 +450,12 @@ struct mutation_branch {
          * create traits from a group.
          */
         /*@{*/
-        /**
-         * Callback for the init system (@ref DynamicDataLoader), loads a trait
-         * group definitions.
-         * @param jsobj The json object to load from.
-         * @throw JsonError if the json object contains invalid data.
-         */
+        /** Callback for DynamicDataLoader, loads a trait group definition. */
         static void load_trait_group( const JsonObject &jsobj );
-
-        /**
-         * Load a trait group from json. It differs from the other load_trait_group function as it
-         * uses the group ID and subtype given as parameters, and does not look them up in
-         * the json data (i.e. the given json object does not need to have them).
-         *
-         * This is intended for inline definitions of trait groups, e.g. in NPC class definitions:
-         * the trait group there is embedded into the class type definition.
-         *
-         * @param jsobj The json object to load from.
-         * @param gid The ID of the group that is to be loaded.
-         * @param subtype The type of the trait group, either "collection", "distribution" or "old"
-         * (i.e. the old list-based format, `[ ["TRAIT", 100] ]`).
-         * @throw JsonError if the json object contains invalid data.
-         */
+        /** Load an inline trait group using an explicit id and subtype. */
         static void load_trait_group( const JsonObject &jsobj, const trait_group::Trait_group_tag &gid,
                                       const std::string &subtype );
-
-        /**
-         * Like the above function, except this function assumes that the given
-         * array is the "entries" member of the trait group.
-         *
-         * For each element in the array, @ref mutation_branch::add_entry is called.
-         *
-         * Assuming the input array looks like `[ x, y, z ]`, this function loads it like the
-         * above would load this object:
-         * \code
-         * {
-         *      "subtype": "depends on is_collection parameter",
-         *      "id": "identifier",
-         *      "entries": [ x, y, z ]
-         * }
-         * \endcode
-         * Note that each entry in the array has to be a JSON object. The other function above
-         * can also load data from arrays of strings, where the strings are item or group ids.
-         */
+        /** Load an inline trait group from an entries array. */
         static void load_trait_group( const JsonArray &entries, const trait_group::Trait_group_tag &gid,
                                       bool is_collection );
 

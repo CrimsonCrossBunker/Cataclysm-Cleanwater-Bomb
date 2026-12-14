@@ -19,7 +19,6 @@
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/magic_enchantment_split_internal.h"
-#include "domains/dialogue/condition.h"
 #include "domains/creatures/creature.h"
 #include "domains/dialogue/dialogue.h"
 #include "domains/dialogue/dialogue_helpers.h"
@@ -118,6 +117,90 @@ void enchant_cache::restore_template_behavior( const enchant_cache &prototype )
     }
 }
 
+namespace
+{
+template<typename ValuesMap>
+void load_enchant_cache_values( const JsonObject &jo, ValuesMap &values_add,
+                                ValuesMap &values_multiply )
+{
+    if( !jo.has_array( "values" ) ) {
+        return;
+    }
+    // enchantments to be silently skipped for recent obsoletion purposes
+    static const std::set<std::string> legacy_values = { };
+    for( const JsonObject value_obj : jo.get_array( "values" ) ) {
+        try {
+            const enchant_vals::mod value = io::string_to_enum<enchant_vals::mod>
+                                            ( value_obj.get_string( "value" ) );
+            const double add = value_obj.get_float( "add", 0 );
+            if( add != 0 ) {
+                values_add.emplace( value, add );
+            }
+            const double multiply = value_obj.get_float( "multiply", 0.0 );
+            if( !float_equals( multiply, 0.0 ) ) {
+                values_multiply.emplace( value, multiply );
+            }
+        } catch( ... ) {
+            value_obj.allow_omitted_members();
+            if( legacy_values.find( value_obj.get_string( "value", "" ) ) == legacy_values.end() ) {
+                debugmsg( "A relic attempted to load invalid enchantment %s.",
+                          value_obj.get_string( "value", "" ) );
+            }
+        }
+    }
+}
+
+void load_special_vision_entry( const JsonObject &vision_obj, bool was_loaded,
+                                std::vector<enchant_cache::special_vision> &out )
+{
+    enchant_cache::special_vision _vision;
+    enchant_cache::special_vision_descriptions _desc;
+    if( vision_obj.has_array( "descriptions" ) ) {
+        for( const JsonObject descriptions_obj : vision_obj.get_array( "descriptions" ) ) {
+            mandatory( descriptions_obj, was_loaded, "id", _desc.id );
+            if( descriptions_obj.has_string( "color" ) ) {
+                _desc.color = color_from_string( descriptions_obj.get_string( "color" ) );
+            }
+            optional( descriptions_obj, was_loaded, "symbol", _desc.symbol );
+            mandatory( descriptions_obj, was_loaded, "text", _desc.description );
+            if( descriptions_obj.has_member( "text_condition" ) ) {
+                descriptions_obj.throw_error_at( "text_condition",
+                                                 "JSON enchantment vision conditions are retired; use Lua handlers" );
+            }
+            _desc.condition = []( const const_dialogue & ) {
+                return true;
+            };
+            _vision.special_vision_descriptions_vector.emplace_back( _desc );
+        }
+    }
+
+    _vision.range = vision_obj.get_float( "distance", 0.0 );
+    if( vision_obj.has_member( "condition" ) ) {
+        vision_obj.throw_error_at( "condition",
+                                   "JSON enchantment vision conditions are retired; use Lua handlers" );
+    }
+    _vision.condition = []( const const_dialogue & ) {
+        return true;
+    };
+    optional( vision_obj, was_loaded, "precise", _vision.precise );
+    optional( vision_obj, was_loaded, "ignores_aiming_cone", _vision.ignores_aiming_cone );
+    _vision.definition_source = enchantment_id( vision_obj.get_string( "definition_source", "" ) );
+    if( !_vision.definition_source.is_empty() ) {
+        const int index = vision_obj.get_int( "definition_index" );
+        if( !_vision.definition_source.is_valid() || index < 0 ||
+            static_cast<std::size_t>( index ) >= _vision.definition_source->special_vision_vector.size() ) {
+            vision_obj.throw_error_at( "definition_source", "Unknown item vision definition" );
+        }
+        _vision.definition_index = static_cast<std::size_t>( index );
+        const enchantment::special_vision &source =
+            _vision.definition_source->special_vision_vector[_vision.definition_index];
+        _vision.condition = source.condition;
+        _vision.special_vision_descriptions_vector = source.special_vision_descriptions_vector;
+    }
+    out.emplace_back( _vision );
+}
+} // namespace
+
 void enchant_cache::load( const JsonObject &jo, std::string_view,
                           const std::optional<std::string> &inline_id )
 {
@@ -132,32 +215,7 @@ void enchant_cache::load( const JsonObject &jo, std::string_view,
         name = behavior_source->name;
         description = behavior_source->description;
     }
-    if( jo.has_array( "values" ) ) {
-
-        // enchantments to be silently skipped for recent obsoletion purposes
-        static const std::set<std::string> legacy_values = { };
-
-        for( const JsonObject value_obj : jo.get_array( "values" ) ) {
-            try {
-                const enchant_vals::mod value = io::string_to_enum<enchant_vals::mod>
-                                                ( value_obj.get_string( "value" ) );
-                const double add = value_obj.get_float( "add", 0 );
-                if( add != 0 ) {
-                    values_add.emplace( value, add );
-                }
-                const double multiply = value_obj.get_float( "multiply", 0.0 );
-                if( !float_equals( multiply, 0.0 ) ) {
-                    values_multiply.emplace( value, multiply );
-                }
-            } catch( ... ) {
-                value_obj.allow_omitted_members();
-                if( legacy_values.find( value_obj.get_string( "value", "" ) ) == legacy_values.end() ) {
-                    debugmsg( "A relic attempted to load invalid enchantment %s.", value_obj.get_string( "value",
-                              "" ) );
-                }
-            }
-        }
-    }
+    load_enchant_cache_values( jo, values_add, values_multiply );
 
     load_add_and_multiply<skill_id>( jo, "skills", "value",
                                      skill_values_add, skill_values_multiply );
@@ -206,39 +264,7 @@ void enchant_cache::load( const JsonObject &jo, std::string_view,
 
     if( jo.has_array( "special_vision" ) ) {
         for( const JsonObject vision_obj : jo.get_array( "special_vision" ) ) {
-            special_vision _vision;
-            special_vision_descriptions _desc;
-            if( vision_obj.has_array( "descriptions" ) ) {
-                for( const JsonObject descriptions_obj : vision_obj.get_array( "descriptions" ) ) {
-                    mandatory( descriptions_obj, was_loaded, "id", _desc.id );
-                    if( descriptions_obj.has_string( "color" ) ) {
-                        _desc.color = color_from_string( descriptions_obj.get_string( "color" ) );
-                    }
-                    optional( descriptions_obj, was_loaded, "symbol", _desc.symbol );
-                    mandatory( descriptions_obj, was_loaded, "text", _desc.description );
-                    read_condition( descriptions_obj, "text_condition", _desc.condition, true );
-                    _vision.special_vision_descriptions_vector.emplace_back( _desc );
-                }
-            }
-
-            _vision.range = vision_obj.get_float( "distance", 0.0 );
-            read_condition( vision_obj, "condition", _vision.condition, true );
-            optional( vision_obj, was_loaded, "precise", _vision.precise );
-            optional( vision_obj, was_loaded, "ignores_aiming_cone", _vision.ignores_aiming_cone );
-            _vision.definition_source = enchantment_id( vision_obj.get_string( "definition_source", "" ) );
-            if( !_vision.definition_source.is_empty() ) {
-                const int index = vision_obj.get_int( "definition_index" );
-                if( !_vision.definition_source.is_valid() || index < 0 ||
-                    static_cast<std::size_t>( index ) >= _vision.definition_source->special_vision_vector.size() ) {
-                    vision_obj.throw_error_at( "definition_source", "Unknown item vision definition" );
-                }
-                _vision.definition_index = static_cast<std::size_t>( index );
-                const enchantment::special_vision &source =
-                    _vision.definition_source->special_vision_vector[_vision.definition_index];
-                _vision.condition = source.condition;
-                _vision.special_vision_descriptions_vector = source.special_vision_descriptions_vector;
-            }
-            special_vision_vector.emplace_back( _vision );
+            load_special_vision_entry( vision_obj, was_loaded, special_vision_vector );
         }
     }
 }

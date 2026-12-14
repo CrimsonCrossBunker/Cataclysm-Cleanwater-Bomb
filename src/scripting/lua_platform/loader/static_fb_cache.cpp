@@ -15,6 +15,7 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
+#include "domains/game/init.h"
 #include "domains/systems/get_version.h"
 #include "domains/systems/json.h"
 #include "domains/systems/json_loader.h"
@@ -77,8 +78,13 @@ namespace
 {
 static_fb_cache_store &lua_static_fb_cache()
 {
-    static static_fb_cache_store store;
-    return store;
+    DynamicDataLoader &loader = DynamicDataLoader::get_instance();
+    if( auto ptr = loader.static_fb_cache_store_ptr() ) {
+        return *ptr;
+    }
+    auto ptr = std::make_shared<static_fb_cache_store>();
+    loader.set_static_fb_cache_store_ptr( ptr );
+    return *ptr;
 }
 } // namespace
 

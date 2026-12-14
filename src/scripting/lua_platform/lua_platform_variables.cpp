@@ -23,7 +23,6 @@
 #include "scripting/lua_platform/lua_platform_handle.h"
 #include "scripting/lua_platform/lua_platform_values.h"
 #include "domains/systems/math_parser_diag_value.h"
-#include "domains/systems/math_parser_type.h"
 
 #include "scripting/lua_platform/variables/variables_internal.h"
 

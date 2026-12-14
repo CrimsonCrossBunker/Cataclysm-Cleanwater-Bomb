@@ -23,7 +23,13 @@ talk_response::talk_response( const JsonObject &jo, std::string_view src )
 {
     if( jo.has_member( "truefalsetext" ) ) {
         JsonObject truefalse_jo = jo.get_object( "truefalsetext" );
-        read_condition( truefalse_jo, "condition", truefalse_condition, true );
+        if( truefalse_jo.has_member( "condition" ) ) {
+            truefalse_jo.throw_error_at(
+                "condition", "JSON dialogue truefalsetext conditions are retired; use Lua dialogue predicates" );
+        }
+        truefalse_condition = []( const_dialogue const & ) {
+            return true;
+        };
         truefalse_jo.read( "true", truetext );
         truefalse_jo.read( "false", falsetext );
     } else {
@@ -41,8 +47,8 @@ talk_response::talk_response( const JsonObject &jo, std::string_view src )
         success = talk_effect_t( success_obj, "effect", src );
     } else if( jo.has_string( "topic" ) ) {
         // This is for simple topic switching without a possible failure
+        success = talk_effect_t( jo, "effect", src );
         success.next_topic = talk_topic( jo.get_string( "topic" ) );
-        success.load_effect( jo, "effect", src );
     } else if( jo.has_object( "topic" ) ) {
         success.next_topic = load_inline_topic( jo.get_object( "topic" ), src );
     }
@@ -63,7 +69,8 @@ talk_response::talk_response( const JsonObject &jo, std::string_view src )
         if( show_always ) {
             jo.throw_error( "show_always and show_condition cannot both be defined" );
         }
-        read_condition( jo, "show_condition", show_condition, false );
+        jo.throw_error_at( "show_condition",
+                           "JSON dialogue show_condition is retired; use Lua dialogue predicates" );
     }
     // TODO: mission_selected
     // TODO: skill
@@ -147,7 +154,10 @@ void json_talk_response::load_condition( const JsonObject &jo, std::string_view 
     has_condition_ = jo.has_member( "condition" );
     is_switch = jo.get_bool( "switch", false );
     is_default = jo.get_bool( "default", false );
-    read_condition( jo, "condition", condition, true );
+    if( has_condition_ ) {
+        jo.throw_error_at( "condition",
+                           "JSON dialogue response conditions are retired; use Lua dialogue predicates" );
+    }
 
     optional( jo, true, "failure_explanation", failure_explanation );
     optional( jo, true, "failure_topic", failure_topic );
@@ -202,7 +212,7 @@ bool json_talk_response::gen_repeat_response( dialogue &d, const itype_id &item_
             talk_response result = actual_response;
             result.success.next_topic.item_type = item_id;
             result.failure.next_topic.item_type = item_id;
-            d.add_gen_response( result, !!condition, true, true );
+            d.add_gen_response( result, true, true, true );
             return is_switch && !is_default;
         }
     }
@@ -372,38 +382,6 @@ dynamic_line_t::dynamic_line_t( const JsonObject &jo )
         }
         *this = gendered( std::move( line ), std::move( relevant_genders ) );
     } else {
-        conditional_t dcondition;
-        const dynamic_line_t yes = from_member( jo, "yes" );
-        const dynamic_line_t no = from_member( jo, "no" );
-        for( const std::string &sub_member : dialogue_data::simple_string_conds() ) {
-            if( jo.has_bool( sub_member ) ) {
-                // This also marks the member as visited.
-                if( !jo.get_bool( sub_member ) ) {
-                    jo.throw_error_at( sub_member, "value must be true" );
-                }
-                dcondition = conditional_t( sub_member );
-                function = [dcondition, yes, no]( dialogue & d ) {
-                    return ( dcondition( d ) ? yes : no )( d );
-                };
-                return;
-            } else if( jo.has_member( sub_member ) ) {
-                dcondition = conditional_t( sub_member );
-                const dynamic_line_t yes_member = from_member( jo, sub_member );
-                function = [dcondition, yes_member, no]( dialogue & d ) {
-                    return ( dcondition( d ) ? yes_member : no )( d );
-                };
-                return;
-            }
-        }
-        for( const std::string &sub_member : dialogue_data::complex_conds() ) {
-            if( jo.has_member( sub_member ) ) {
-                dcondition = conditional_t( jo );
-                function = [dcondition, yes, no]( dialogue & d ) {
-                    return ( dcondition( d ) ? yes : no )( d );
-                };
-                return;
-            }
-        }
         jo.throw_error( "dynamic line not supported" );
     }
 }
@@ -438,13 +416,15 @@ dynamic_line_t::dynamic_line_t( const JsonArray &ja )
 json_dynamic_line_effect::json_dynamic_line_effect( const JsonObject &jo,
         const std::string &id, std::string_view src )
 {
-    talk_predicate test;
-    read_condition( jo, "condition", test, true );
+    if( jo.has_member( "condition" ) ) {
+        jo.throw_error_at( "condition",
+                           "JSON speaker_effect conditions are retired; use Lua dialogue predicates" );
+    }
     effect = talk_effect_t( jo, "effect", src );
     get_raw_debug_fields( jo, debug_info );
     const std::optional<std::string> sentinel = jo.has_string( "sentinel" ) ?
         std::optional<std::string>( jo.get_string( "sentinel" ) ) : std::nullopt;
-    configure( std::move( test ), id, sentinel );
+    configure( {}, id, sentinel );
 }
 
 json_dynamic_line_effect::json_dynamic_line_effect( const talk_entry_rules &rules,

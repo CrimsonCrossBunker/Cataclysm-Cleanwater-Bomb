@@ -22,7 +22,6 @@
 #include "domains/systems/cata_utility.h"
 #include "domains/character/character_id.h"
 #include "domains/systems/color.h"
-#include "domains/dialogue/condition.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/combat/damage.h"
@@ -40,7 +39,6 @@
 #include "domains/systems/localized_comparator.h"
 #include "sim/scripting/domain_script_port.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/systems/math_parser_jmath.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/output_text.h"
 #include "domains/creatures/mongroup.h"
@@ -158,13 +156,21 @@ float spell::spell_fail( const Character &guy ) const
                                          static_cast<float>( 45 ) );
         }
     }
-    const std::optional<double> platform_fail_chance = type->magic_type ?
-        ccb::sim::scripting::domain_script_port( guy.world() ).invoke_magic_type_number_handler(
-            type->magic_type->str(), "failure_chance", id().str(), &guy ) :
-        std::nullopt;
-    bool has_type_fail_chance = platform_fail_chance.has_value() ||
-                                ( type->magic_type.has_value() &&
-                                  type->magic_type.value()->failure_chance_formula_id.has_value() );
+    std::optional<double> platform_fail_chance;
+    if( type->magic_type ) {
+        auto &port = ccb::sim::scripting::domain_script_port( guy.world() );
+        platform_fail_chance = port.invoke_magic_type_number_handler(
+                                   type->magic_type->str(), "failure_chance", id().str(), &guy );
+        if( !platform_fail_chance &&
+            !type->magic_type.value()->lua_failure_chance_handler.empty() ) {
+            const magic_type &mt = type->magic_type.value().obj();
+            platform_fail_chance = port.invoke_magic_formula_handler(
+                                       mt.lua_formula_mod, mt.lua_failure_chance_handler,
+                                       type->magic_type->str(), "failure_chance",
+                                       id().str(), &guy );
+        }
+    }
+    const bool has_type_fail_chance = platform_fail_chance.has_value();
     // add an if statement in here because sufficiently large numbers will definitely overflow because of exponents
     if( !has_type_fail_chance ) {
         if( ( effective_skill > 30.0f && !is_psi ) || ( psi_effective_skill > 40.0f && is_psi ) ) {
@@ -177,10 +183,6 @@ float spell::spell_fail( const Character &guy ) const
     float fail_chance = 0;
     if( platform_fail_chance ) {
         fail_chance = static_cast<float>( *platform_fail_chance );
-    } else if( has_type_fail_chance ) {
-        const_dialogue d( get_const_talker_for( guy ), nullptr );
-        d.set_value( "spell_id", id().str() );
-        fail_chance = type->magic_type.value()->failure_chance_formula_id.value()->eval( d );
     } else if( is_psi ) {
         fail_chance = std::pow( ( psi_effective_skill - 40.0f ) / 40.0f, 2 );
     } else {
@@ -508,13 +510,27 @@ std::string spell::failed_target_condition_message() const
     return type->target_condition_fail_message_.translated();
 }
 
+namespace
+{
+template<typename SpeciesRange>
+bool creature_in_any_species( const Creature &cr, const SpeciesRange &species_ids )
+{
+    for( const species_id &spid : species_ids ) {
+        if( cr.in_species( spid ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+} // namespace
+
 bool spell::is_valid_target( const Creature &caster, const tripoint_bub_ms &p ) const
 {
     bool valid = false;
     Creature *const cr = ( caster.world() != nullptr && caster.world()->creatures() != nullptr ) ?
                          caster.world()->creatures()->creature_at<Creature>( p ) : nullptr;
     if( cr != nullptr ) {
-        Creature::Attitude cr_att = cr->attitude_to( caster );
+        const Creature::Attitude cr_att = cr->attitude_to( caster );
         valid = valid || ( cr_att != Creature::Attitude::FRIENDLY &&
                            is_valid_target( spell_target::hostile ) );
         valid = valid || ( cr_att == Creature::Attitude::FRIENDLY &&
@@ -527,24 +543,12 @@ bool spell::is_valid_target( const Creature &caster, const tripoint_bub_ms &p ) 
                     type->targeted_monster_ids.find( *mon_type ) != type->targeted_monster_ids.end();
         }
         if( !type->targeted_species_ids.empty() ) {
-            bool species_match = false;
-            if( mon_type.has_value() ) {
-                for( const species_id &spid : type->targeted_species_ids ) {
-                    if( cr->in_species( spid ) ) {
-                        species_match = true;
-                        break;
-                    }
-                }
-            }
-            valid = valid && species_match;
+            valid = valid && mon_type.has_value() &&
+                    creature_in_any_species( *cr, type->targeted_species_ids );
         }
-        if( !type->ignored_species_ids.empty() && mon_type.has_value() ) {
-            for( const species_id &spid : type->ignored_species_ids ) {
-                if( cr->in_species( spid ) ) {
-                    valid = false;
-                    break;
-                }
-            }
+        if( !type->ignored_species_ids.empty() && mon_type.has_value() &&
+            creature_in_any_species( *cr, type->ignored_species_ids ) ) {
+            valid = false;
         }
         valid = valid && valid_target_condition( caster, *cr );
     } else if( caster.world() != nullptr && caster.world()->active_map_context() != nullptr ) {

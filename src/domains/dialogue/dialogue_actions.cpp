@@ -484,3 +484,140 @@ void talk_effect_t::append_actions( const talk_effect_t &actions )
     effects.insert( effects.end(), actions.effects.begin(), actions.effects.end() );
     guaranteed_consequence = std::max( guaranteed_consequence, actions.guaranteed_consequence );
 }
+
+talk_effect_fun_t dialogue_action::give_equipment( const int allowance,
+        std::vector<trial_mod> modifiers )
+{
+    return talk_effect_fun_t( [modifiers = std::move( modifiers ), allowance]( dialogue const & d ) {
+        int debt = allowance;
+        for( const trial_mod &this_mod : modifiers ) {
+            if( this_mod.first == "TOTAL" ) {
+                debt *= this_mod.second;
+            } else {
+                debt += parse_mod( d, this_mod.first, this_mod.second );
+            }
+        }
+        if( npc *const p = d.actor( true )->get_npc() ) {
+            if( Character *const u = mission_dialogue::resolve_dialogue_character( d, false ) ) {
+                talk_function::give_equipment_allowance( *p, *u, debt );
+            }
+        }
+    } );
+}
+
+talk_topic talk_effect_t::apply( dialogue &d ) const
+{
+    if( !mission_dialogue::participants_live( d ) ) {
+        return talk_topic( "TALK_DONE" );
+    }
+    if( d.has_beta ) {
+        // Need to get the selected mission value before effects are applied, because effects can remove the mission
+        const mission *miss = d.actor( true )->selected_mission();
+        const bool had_selected_mission = miss != nullptr;
+        const int selected_mission_value = had_selected_mission ? miss->get_value() : 0;
+        for( const talk_effect_fun_t &effect : effects ) {
+            effect( d );
+            if( !mission_dialogue::participants_live( d ) ) {
+                return talk_topic( "TALK_DONE" );
+            }
+        }
+        d.actor( true )->add_opinion( opinion );
+        if( had_selected_mission &&
+            ( mission_opinion.trust || mission_opinion.fear ||
+              mission_opinion.value || mission_opinion.anger ) ) {
+            const int m_value = d.actor( true )->cash_to_favor( selected_mission_value );
+            npc_opinion op;
+            op.trust = mission_opinion.trust ? m_value / mission_opinion.trust : 0;
+            op.fear = mission_opinion.fear ? m_value / mission_opinion.fear : 0;
+            op.value = mission_opinion.value ? m_value / mission_opinion.value : 0;
+            op.anger = mission_opinion.anger ? m_value / mission_opinion.anger : 0;
+            d.actor( true )->add_opinion( op );
+        }
+        if( d.actor( true )->turned_hostile() ) {
+            d.actor( true )->make_angry();
+            return talk_topic( "TALK_DONE" );
+        }
+    } else {
+        for( const talk_effect_fun_t &effect : effects ) {
+            effect( d );
+            if( !mission_dialogue::participants_live( d ) ) {
+                return talk_topic( "TALK_DONE" );
+            }
+        }
+    }
+
+    return next_topic;
+}
+
+void talk_effect_t::update_missions( dialogue &d )
+{
+    auto &ma = d.missions_assigned;
+    ma.clear();
+    if( !mission_dialogue::participants_live( d ) ) {
+        return;
+    }
+    if( d.has_beta ) {
+        const character_id owner_id =
+            ( d.has_alpha && d.const_actor( false )->get_const_character() != nullptr )
+            ? d.const_actor( false )->getID()
+            : character_id();
+        // Update the missions we can talk about (must only be current, non-complete ones)
+        if( owner_id.is_valid() ) {
+            for( mission *&mission : d.actor( true )->assigned_missions() ) {
+                if( mission != nullptr && mission->get_assigned_player_id() == owner_id ) {
+                    ma.push_back( mission );
+                }
+            }
+        }
+        d.actor( true )->update_missions( ma );
+    }
+}
+
+namespace
+{
+
+void apply_builtin_effect_member( talk_effect_t &target, const JsonObject &jo,
+                                  const std::string &member_name, std::string_view src )
+{
+    if( jo.has_string( member_name ) ) {
+        const std::string type = jo.get_string( member_name );
+        if( !dialogue_action::apply_builtin_action( target, type, src ) ) {
+            jo.throw_error_at( member_name, "unsupported dialogue effect string" );
+        }
+        return;
+    }
+    if( !jo.has_array( member_name ) ) {
+        jo.throw_error_at( member_name, "JSON object effects are retired; use Lua dialogue actions" );
+    }
+    for( const JsonValue entry : jo.get_array( member_name ) ) {
+        if( !entry.test_string() ) {
+            jo.throw_error_at( member_name, "JSON object effects are retired; use Lua dialogue actions" );
+        }
+        if( !dialogue_action::apply_builtin_action( target, entry.get_string(), src ) ) {
+            jo.throw_error_at( member_name, "unsupported dialogue effect string" );
+        }
+    }
+}
+
+} // namespace
+
+talk_effect_t::talk_effect_t( const JsonObject &jo, const std::string &member_name,
+                              std::string_view src )
+{
+    if( jo.has_member( "opinion" ) ) {
+        JsonValue jv = jo.get_member( "opinion" );
+        opinion.deserialize( jv );
+    }
+    if( jo.has_member( "mission_opinion" ) ) {
+        JsonValue jv = jo.get_member( "mission_opinion" );
+        mission_opinion.deserialize( jv );
+    }
+    if( jo.has_member( member_name ) ) {
+        apply_builtin_effect_member( *this, jo, member_name, src );
+    }
+    if( jo.has_object( "topic" ) ) {
+        next_topic = load_inline_topic( jo.get_object( "topic" ), src );
+    } else if( jo.has_string( "topic" ) ) {
+        next_topic = talk_topic( jo.get_string( "topic" ) );
+    }
+}

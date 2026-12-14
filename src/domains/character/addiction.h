@@ -25,7 +25,6 @@ struct add_type {
         translation _name;
         translation _desc;
         morale_type _craving_morale;
-        effect_on_condition_id _effect;
         std::string _builtin;
         time_duration _sated = 2_hours;
         std::vector<efftype_id> _satisfying_effects;
@@ -61,9 +60,6 @@ struct add_type {
         }
         const std::vector<efftype_id> &get_satisfying_effects() const {
             return _satisfying_effects;
-        }
-        const effect_on_condition_id &get_effect() const {
-            return _effect;
         }
         const std::string &get_builtin() const {
             return _builtin;

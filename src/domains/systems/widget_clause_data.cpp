@@ -13,7 +13,6 @@
 #include "domains/character/bodypart.h"
 #include "domains/character/character.h"
 #include "domains/systems/color.h"
-#include "domains/dialogue/condition.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
 #include "domains/dialogue/dialogue_helpers.h"
@@ -318,8 +317,7 @@ void widget_clause::load( const JsonObject &jo, const std::string_view source,
     color = color_from_string( clr );
 
     if( jo.has_member( "condition" ) ) {
-        read_condition( jo, "condition", condition, false );
-        has_condition = true;
+        jo.throw_error_at( "condition", "widget JSON conditions are retired; use Lua widget predicates" );
     }
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     if( const auto when = jo.get_member_opt( "//ccb_lua_widget_when" ) ) {
@@ -360,7 +358,7 @@ bool widget_clause::meets_condition( ccb::sim::WorldRuntime *const rt,
     dialogue d( talker::create( rt->u() ), nullptr );
     d.bind_world( rt );
     d.reason = opt_var;
-    write_var_value( var_type::context, "widget", &d, opt_var );
+    d.set_value( "widget", opt_var );
     return condition( d );
 }
 

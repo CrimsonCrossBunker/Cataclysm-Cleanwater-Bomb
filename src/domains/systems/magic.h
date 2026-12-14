@@ -66,6 +66,9 @@ class spell_type
         // NOLINTNEXTLINE(cata-serialize)
         std::vector<std::pair<spell_id, mod_id>> src;
         mod_id src_mod;
+        std::string formula_mod; // NOLINT(cata-serialize)
+        std::string level_for_experience_handler; // NOLINT(cata-serialize)
+        std::string experience_for_level_handler; // NOLINT(cata-serialize)
         // spell name
         translation name;
         // spell description
@@ -96,12 +99,8 @@ class spell_type
         spell_shape spell_area = spell_shape::line;
         // extra information about spell effect. allows for combinations for effects
         std::string effect_str;
-        // Modern explosion-light recipe for this spell's blast visual. Empty (the
-        // default) keeps the legacy expanding-sprite animation, so existing spells
-        // are unchanged. Set to an explosion_light id to render the modern light /
-        // shockwave overlay for the spell's area instead.
+        // Modern explosion-light recipe for this spell's blast visual.
         explosion_light_str_id explosion_light;
-        // list of additional "spell effects"
         std::vector<fake_spell> additional_spells;
 
         int channelling_turns = 0;
@@ -110,80 +109,42 @@ class spell_type
         std::string channel_interrupt_spell;
         bool channel_uses_energy = true;
 
-        // if the spell has a field name defined, this is where it is
         std::optional<field_type_id> field = std::nullopt;
-        // the chance one_in( field_chance ) that the field spawns at a tripoint in the area of the spell
         dbl_or_var field_chance;
-        // field intensity at spell level 0
         dbl_or_var min_field_intensity;
-        // increment of field intensity per level
         dbl_or_var field_intensity_increment;
-        // maximum field intensity allowed
         dbl_or_var max_field_intensity;
-        // field intensity added to the map is +- ( 1 + field_intensity_variance ) * field_intensity
         dbl_or_var field_intensity_variance;
 
-        // accuracy is a bonus against dodge, block, and spellcraft
-        // which allows the target to mitigate up to 33% damage for each type of resistance
-        // this could theoretically add up to 100%
-
+        // accuracy mitigates dodge, block, and spellcraft up to 33% each
         dbl_or_var min_accuracy;
         dbl_or_var accuracy_increment;
         dbl_or_var max_accuracy;
 
-        // minimum damage this spell can cause
         dbl_or_var min_damage;
-        // amount of damage increase per spell level
         dbl_or_var damage_increment;
-        // maximum damage this spell can cause
         dbl_or_var max_damage;
-        std::pair<int, int> damage_at_max_level()
-        const; // evaluate what the damage could be at this spell's maximum level
-        std::pair<float, float> calculate_damage_increment()
-        const; // the variable damage_increment evaluated as a min/max
+        std::pair<int, int> damage_at_max_level() const;
+        std::pair<float, float> calculate_damage_increment() const;
 
-        // minimum range of a spell
         dbl_or_var min_range;
-        // amount of range increase per spell level
         dbl_or_var range_increment;
-        // max range this spell can achieve
         dbl_or_var max_range;
 
-        // minimum area of effect of a spell (radius)
-        // 0 means the spell only affects the target
         dbl_or_var min_aoe;
-        // amount of area of effect increase per spell level (radius)
         dbl_or_var aoe_increment;
-        // max area of effect of a spell (radius)
         dbl_or_var max_aoe;
 
-        // damage over time deals damage per turn
-
-        // minimum damage over time
         dbl_or_var min_dot;
-        // increment per spell level
         dbl_or_var dot_increment;
-        // max damage over time
         dbl_or_var max_dot;
 
-        // amount of time effect lasts
-
-        // minimum time for effect in moves
         dbl_or_var min_duration;
-        // increment per spell level in moves
-        // DoT is per turn, but increments can be smaller
         dbl_or_var duration_increment;
-        // max time for effect in moves
         dbl_or_var max_duration;
 
-        // amount of damage that is piercing damage
-        // not added to damage stat
-
-        // minimum pierce damage
         dbl_or_var min_pierce;
-        // increment of pierce damage per spell level
         dbl_or_var pierce_increment;
-        // max pierce damage
         dbl_or_var max_pierce;
 
         dbl_or_var min_bash_scaling;
@@ -274,10 +235,6 @@ class spell_type
         static void reset_all();
         bool is_valid() const;
 
-        // these two formulas should be the inverse of eachother.  The spell xp will break if this is not the case.
-        std::optional<jmath_func_id> overall_get_level_formula_id() const;
-        std::optional<jmath_func_id> overall_exp_for_level_formula_id() const;
-
         // returns the exp required for the given level of the spell.
         int exp_for_level( int level, const ccb::sim::WorldRuntime *world ) const;
         // returns the level of this spell type if the spell has the given experience.
@@ -291,8 +248,9 @@ class spell_type
             std::optional<vitamin_id> vitamin = std::nullopt,
             std::optional<nc_color> color = std::nullopt );
         void set_platform_progression(
-            std::optional<jmath_func_id> get_level,
-            std::optional<jmath_func_id> exp_for_level,
+            std::string owner_mod,
+            std::string level_for_experience,
+            std::string experience_for_level,
             std::optional<int> maximum_book_level );
     private:
         // default values
@@ -349,8 +307,6 @@ class spell_type
         std::optional<magic_energy_type> energy_source;
         std::optional<vitamin_id> vitamin_energy_source_; // NOLINT(cata-serialize)
         std::optional<nc_color> energy_color_; // NOLINT(cata-serialize)
-        std::optional<jmath_func_id> get_level_formula_id;
-        std::optional<jmath_func_id> exp_for_level_formula_id;
         std::optional<int> max_book_level;
 };
 
@@ -568,7 +524,6 @@ class spell
         double get_failure_cost_percent( Creature &caster ) const;
         double get_failure_exp_percent( Creature &caster ) const;
         void consume_spell_cost( Character &caster, bool cast_success = true ) const;
-        std::vector<effect_on_condition_id> get_failure_eoc_ids() const;
         void invoke_magic_type_failure( Character &caster ) const;
 
         // tries to create a field at the location specified

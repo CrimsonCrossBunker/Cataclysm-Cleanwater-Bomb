@@ -64,9 +64,6 @@ class activity_type
         float activity_level = NO_EXERCISE;
         std::set<distraction_type> default_ignored_distractions_;
     public:
-        effect_on_condition_id completion_EOC;
-        effect_on_condition_id do_turn_EOC;
-
         const activity_id &id() const {
             return id_;
         }

@@ -220,11 +220,6 @@ void profession::learn_spells( Character &you ) const
     }
 }
 
-std::vector<effect_on_condition_id> profession::get_eocs() const
-{
-    return effect_on_conditions;
-}
-
 bool profession::has_platform_start_handler() const noexcept
 {
     return !lua_platform_mod.empty() && !lua_platform_start_handler.empty();

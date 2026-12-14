@@ -19,6 +19,7 @@
 #include "domains/systems/color.h"
 #include "core/world_services_fwd.h"
 #include "domains/dialogue/dialogue_helpers.h"
+#include "domains/dialogue/dialogue_predicates.h"
 #include "domains/dialogue/dialogue_tags.h"
 #include "domains/systems/global_vars.h"
 #include "domains/npc/npc_opinion.h"
@@ -155,23 +156,11 @@ struct talk_effect_t {
         static void update_missions( dialogue &d );
         dialogue_consequence get_consequence( dialogue const &d ) const;
 
-        /**
-          * Sets an effect and consequence based on function pointer.
-          */
         void set_effect( talkfunction_ptr );
         void set_effect( const talk_effect_fun_t & );
         void append_actions( const talk_effect_t &actions );
-        /**
-          * Sets an effect to a function object and consequence to explicitly given one.
-          */
         void set_effect_consequence( const talk_effect_fun_t &fun, dialogue_consequence con );
         void set_effect_consequence( const std::function<void( npc &p )> &ptr, dialogue_consequence con );
-
-        void load_effect( const JsonObject &jo, const std::string &member_name,
-                          std::string_view src );
-        void parse_sub_effect( const JsonObject &jo, std::string_view src );
-        void parse_string_effect( const std::string &effect_id, const JsonObject &jo,
-                                  std::string_view src );
 
         talk_effect_t() = default;
         explicit talk_effect_t( const JsonObject &, const std::string &, std::string_view src );
@@ -217,6 +206,8 @@ talk_effect_fun_t::func set_first_topic( str_or_var topic );
 talk_effect_fun_t::func adjust_faction_trust( dbl_or_var amount );
 talk_effect_fun_t::func add_effect( bool is_npc, str_or_var effect, duration_or_var duration,
                                     str_or_var part, bool permanent, bool force, dbl_or_var intensity );
+talk_effect_fun_t give_equipment( int allowance, std::vector<trial_mod> modifiers );
+bool apply_builtin_action( talk_effect_t &target, std::string_view action_id, std::string_view src );
 } // namespace dialogue_action
 
 /**
@@ -489,69 +480,37 @@ struct dialogue:
          */
         std::unique_ptr<talker> beta;
 
-        /**
-         * Add a simple response that switches the topic to the new one. If first == true, force
-         * this topic to the front of the responses.
-         */
+        /** Add a simple response that switches to topic r. */
         talk_response &add_response( const std::string &text, const std::string &r,
                                      bool first = false );
-        /**
-         * Add a response with the result TALK_DONE.
-         */
+        /** Add a response with the result TALK_DONE. */
         talk_response &add_response_done( const std::string &text );
-        /**
-         * Add a response with the result TALK_NONE.
-         */
+        /** Add a response with the result TALK_NONE. */
         talk_response &add_response_none( const std::string &text );
-        /**
-         * Add a simple response that switches the topic to the new one and executes the given
-         * action. The response always succeeds. Consequence is based on function used.
-         */
+        /** Add a response switching to topic r and running effect_success. */
         talk_response &add_response( const std::string &text, const std::string &r,
                                      const dialogue_fun_ptr &effect_success, bool first = false );
-
-        /**
-         * Add a simple response that switches the topic to the new one and executes the given
-         * action. The response always succeeds. Consequence must be explicitly specified.
-         */
+        /** Add a response switching to topic r with explicit consequence. */
         talk_response &add_response( const std::string &text, const std::string &r,
                                      const std::function<void( npc & )> &effect_success,
                                      dialogue_consequence consequence, bool first = false );
-        /**
-         * Add a simple response that switches the topic to the new one and sets the currently
-         * talked about mission to the given one. The mission pointer must be valid.
-         */
+        /** Add a response switching to topic r and selecting miss. */
         talk_response &add_response( const std::string &text, const std::string &r, mission *miss,
                                      bool first = false );
-        /**
-         * Add a simple response that switches the topic to the new one and sets the currently
-         * talked about skill to the given one.
-         */
+        /** Add a response switching to topic r and selecting skill. */
         talk_response &add_response( const std::string &text, const std::string &r, const skill_id &skill,
                                      bool first = false );
-        /**
-         * Add a simple response that switches the topic to the new one and sets the currently
-         * talked about proficiency to the given one.
-         */
+        /** Add a response switching to topic r and selecting proficiency. */
         talk_response &add_response( const std::string &text, const std::string &r,
                                      const proficiency_id &proficiency,
                                      bool first = false );
-        /**
-        * Add a simple response that switches the topic to the new one and sets the currently
-        * talked about magic spell to the given one.
-        */
+        /** Add a response switching to topic r and selecting spell sp. */
         talk_response &add_response( const std::string &text, const std::string &r,
                                      const spell_id &sp, bool first = false );
-        /**
-         * Add a simple response that switches the topic to the new one and sets the currently
-         * talked about martial art style to the given one.
-         */
+        /** Add a response switching to topic r and selecting martial art style. */
         talk_response &add_response( const std::string &text, const std::string &r,
                                      const martialart &style, bool first = false );
-        /**
-         * Add a simple response that switches the topic to the new one and sets the currently
-         * talked about item type to the given one.
-         */
+        /** Add a response switching to topic r and selecting item_type. */
         talk_response &add_response( const std::string &text, const std::string &r,
                                      const itype_id &item_type, bool first = false );
 
@@ -567,184 +526,6 @@ struct dialogue:
                 const talk_topic &topic, int do_response = -1 );
 };
 
-/**
- * A dynamically generated line, spoken by the NPC.
- * This struct only adds the constructors which will load the data from json
- * into a lambda, stored in the std::function object.
- * Invoking the function operator with a dialog reference (so the function can access the NPC)
- * returns the actual line.
- */
-using talk_predicate = std::function<bool( const const_dialogue & )>;
-
-struct dynamic_line_t {
-    private:
-        std::function < std::string( dialogue & ) > function;
-        explicit dynamic_line_t( std::function<std::string( dialogue & )> function )
-            : function( std::move( function ) ) {}
-
-    public:
-        dynamic_line_t() = default;
-        explicit dynamic_line_t( const translation &line );
-        explicit dynamic_line_t( const JsonObject &jo );
-        explicit dynamic_line_t( const JsonArray &ja );
-        static dynamic_line_t from_member( const JsonObject &jo, std::string_view member_name );
-        static dynamic_line_t choose( std::vector<dynamic_line_t> lines );
-        static dynamic_line_t join( std::vector<dynamic_line_t> lines );
-        static dynamic_line_t gendered( std::string line, std::vector<std::string> subjects );
-        static dynamic_line_t branch( talk_predicate test, dynamic_line_t yes, dynamic_line_t no );
-        static dynamic_line_t hint();
-        static dynamic_line_t use_reason();
-        static dynamic_line_t list_faction_camp_sites();
-        static dynamic_line_t callback( std::function<std::string( dialogue & )> fn ) {
-            return dynamic_line_t( std::move( fn ) );
-        }
-
-        std::string operator()( dialogue &d ) const {
-            if( !function ) {
-                return std::string{};
-            }
-            return function( d );
-        }
-};
-
-struct talk_response_rules {
-    talk_predicate condition;
-    talk_predicate show_condition;
-    talk_predicate trial_condition;
-    talk_predicate text_condition;
-    std::optional<translation> false_text;
-    std::optional<talk_effect_t> success_actions;
-    std::optional<talk_effect_t> failure_actions;
-};
-
-struct talk_entry_rules {
-    talk_predicate condition;
-    talk_effect_t actions;
-    std::optional<std::string> once;
-};
-
-struct talk_topic_rules {
-    std::optional<dynamic_line_t> line;
-    std::vector<talk_response_rules> responses;
-    std::vector<talk_response_rules> repeats;
-    std::vector<talk_entry_rules> on_enter;
-};
-
-/**
- * An extended response. It contains the response itself and a condition, so we can include the
- * response if, and only if the condition is met.
- */
-class json_talk_response
-{
-    private:
-        talk_response actual_response;
-        std::function < bool( const_dialogue const & ) > condition;
-        bool has_condition_ = false;
-        bool is_switch = false;
-        bool is_default = false;
-
-        // this text appears if the conditions fail explaining why
-        translation failure_explanation;
-        // the topic to move to on failure
-        std::string failure_topic;
-
-        void load_condition( const JsonObject &jo, std::string_view src );
-
-    public:
-        json_talk_response() = default;
-        explicit json_talk_response( const JsonObject &jo, std::string_view src );
-
-        void set_rules( const talk_response_rules &rules );
-        const talk_response &get_actual_response() const;
-        bool has_condition() const {
-            return has_condition_;
-        }
-        bool test_condition( dialogue &d ) const;
-        bool show_anyways( dialogue &d ) const;
-        /**
-         * Callback from @ref json_talk_topic::gen_responses, see there.
-         */
-        bool gen_responses( dialogue &d, bool switch_done );
-        bool gen_repeat_response( dialogue &d, const itype_id &item_id, bool switch_done ) const;
-};
-
-/**
- * A structure for generating repeated responses
- */
-class json_talk_repeat_response
-{
-    public:
-        json_talk_repeat_response() = default;
-        explicit json_talk_repeat_response( const JsonObject &jo, std::string_view src );
-        bool is_npc = false;
-        bool include_containers = false;
-        std::vector < itype_id > for_item;
-        std::vector < item_category_id > for_category;
-        json_talk_response response;
-};
-
-class json_dynamic_line_effect
-{
-    private:
-        std::function < bool( dialogue & ) > condition;
-        talk_effect_t effect;
-        void configure( talk_predicate test, const std::string &id,
-                        const std::optional<std::string> &sentinel );
-    public:
-        json_dynamic_line_effect( const JsonObject &jo, const std::string &id, std::string_view src );
-        json_dynamic_line_effect( const talk_entry_rules &rules, const std::string &id );
-        bool test_condition( dialogue &d ) const;
-        void apply( dialogue &d ) const;
-        // debug: conditional / effect
-        std::map < std::string, std::string > debug_info;
-
-};
-
-/**
- * Loads talk_topic JSON objects and their contents; see json_talk_topic::load
- */
-class json_talk_topic
-{
-    private:
-        bool replace_built_in_responses = false;
-        std::vector < json_talk_response > responses;
-        dynamic_line_t dynamic_line;
-        std::vector < json_dynamic_line_effect > speaker_effects;
-        std::vector < json_talk_repeat_response > repeat_responses;
-
-    public:
-        json_talk_topic() = default;
-        /**
-         * Load data from json.
-         * This will append responses (not change existing ones).
-         * It will override dynamic_line and replace_built_in_responses if those entries
-         * exist in the input, otherwise they will not be changed at all.
-         */
-        void load( const JsonObject &jo, std::string_view src, const talk_topic_rules *rules = nullptr );
-
-        std::string get_dynamic_line( dialogue &d ) const;
-        std::vector < json_dynamic_line_effect > get_speaker_effects() const;
-
-        void check_consistency() const;
-        /**
-         * Callback from @ref dialogue::gen_responses, it should add the response from here
-         * into the list of possible responses (that will be presented to the player).
-         * It may add an arbitrary number of responses (including none at all).
-         * @return true if built in response should excluded (not added). If false, built in
-         * responses will be added (behind those added here).
-         */
-        bool gen_responses( dialogue &d );
-
-        cata::flat_set < std::string > get_directly_reachable_topics( bool only_unconditional ) const;
-
-        std::vector < json_talk_response > get_responses();
-};
-
-void unload_talk_topics();
-void load_talk_topic( const JsonObject &jo, std::string_view src );
-void load_ordered_talk_topic( const JsonObject &jo, std::string_view src,
-                              const talk_topic_rules *rules );
-void get_raw_debug_fields( const JsonObject &jo, std::map < std::string,
-                           std::string > &debug_info );
+#include "domains/dialogue/talk_topic.h"
 
 #endif // CATA_SRC_DIALOGUE_H

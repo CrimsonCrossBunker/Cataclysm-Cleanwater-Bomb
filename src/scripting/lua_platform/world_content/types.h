@@ -230,7 +230,6 @@ struct npc_data : definition_base {
     std::optional<int> intelligence;
     std::optional<int> perception;
     std::optional<std::array<int, 4>> personality;
-    std::vector<std::string> death_eocs;
     std::string death_handler;
 };
 
@@ -245,8 +244,6 @@ struct overmap_terrain_data : definition_base {
     std::string land_use_code;
     std::string extras = "none";
     std::string connect_group;
-    std::string entry_eoc;
-    std::string exit_eoc;
     std::string entry_handler;
     std::string exit_handler;
     std::optional<std::string> uniform_terrain;
@@ -340,7 +337,6 @@ struct mutable_special_rule_data {
 
 struct overmap_special_data : definition_base {
     std::string subtype = "fixed";
-    std::string eoc;
     std::string condition_handler;
     std::string placement_handler;
     std::optional<special_spawn_data> spawns;
@@ -443,7 +439,6 @@ struct vehicle_part_data : definition_base {
     std::optional<double> floor_bedding_warmth_celsius;
     std::optional<double> bonus_fire_warmth_feet_celsius;
     std::optional<std::string> default_tint_color;
-    std::optional<std::string> activatable_eoc;
     std::string activation_handler;
     std::optional<std::set<std::string>> categories;
     std::optional<std::set<std::string>> flags;

@@ -6,7 +6,6 @@
 #include <algorithm>
 
 #include "domains/systems/cata_assert.h"
-#include "domains/dialogue/condition.h"
 #include "domains/creatures/creature.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
@@ -214,7 +213,7 @@ icg_entry icg_entry_reader::_part_get_next( JsonObject const &jo )
     optional( jo, false, "group", ret.item_group );
     optional( jo, false, "message", ret.message );
     if( jo.has_member( "condition" ) ) {
-        read_condition( jo, "condition", ret.condition, false );
+        jo.throw_error_at( "condition", "Shop JSON conditions are retired; use Lua shop condition handlers" );
     }
     const char *kind = !ret.itype.is_empty() ? "item" :
                        !ret.item_group.is_empty() ? "group" :

@@ -67,9 +67,6 @@ using clothing_mod_id = string_id<clothing_mod>;
 struct crafting_category;
 using crafting_category_id = string_id<crafting_category>;
 
-struct effect_on_condition;
-using effect_on_condition_id = string_id<effect_on_condition>;
-
 class effect_type;
 using efftype_id = string_id<effect_type>;
 
@@ -419,9 +416,6 @@ class json_flag;
 using flag_id = string_id<json_flag>;
 
 using json_character_flag = string_id<json_flag>;
-
-struct jmath_func;
-using jmath_func_id = string_id<jmath_func>;
 
 class widget;
 using widget_id = string_id<widget>;

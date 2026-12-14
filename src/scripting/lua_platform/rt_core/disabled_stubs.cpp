@@ -344,6 +344,13 @@ bool invoke_snippet_examine_handler( std::string_view, std::string_view,
     return false;
 }
 
+std::optional<double> invoke_magic_formula_handler(
+    std::string_view, std::string_view, std::string_view,
+    std::string_view, std::string_view, const Creature *, double )
+{
+    return std::nullopt;
+}
+
 std::optional<double> invoke_magic_type_number_handler(
     std::string_view, std::string_view, std::string_view, const Creature *, double )
 {

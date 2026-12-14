@@ -21,7 +21,6 @@
 #include "domains/character/character_attire.h"
 #include "domains/character/character_martial_arts.h"
 #include "domains/systems/color.h"
-#include "domains/dialogue/condition.h"
 #include "domains/systems/coordinates.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
@@ -34,6 +33,7 @@
 #include "domains/items/flag.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
+#include "domains/game/init.h"
 #include "domains/items/handle_liquid.h"
 #include "domains/items/item_location.h"
 #include "sim/scripting/domain_content_registries.h"
@@ -64,10 +64,32 @@ static const json_character_flag json_flag_BIONIC_REMOVABLE( "BIONIC_REMOVABLE" 
 static const json_character_flag json_flag_BIONIC_TOGGLED( "BIONIC_TOGGLED" );
 static const json_character_flag json_flag_BIONIC_WEAPON( "BIONIC_WEAPON" );
 
+struct ccb::domains::registries::bionic_migrations_state {
+    std::map<bionic_id, bionic_id> migrations;
+};
+
 namespace
 {
 generic_factory<bionic_data> bionic_factory( "bionic" );
 std::vector<bionic_id> faulty_bionics;
+
+std::map<bionic_id, bionic_id> &bionic_migrations()
+{
+    return DynamicDataLoader::get_instance()
+           .domain_state<ccb::domains::registries::bionic_migrations_state>().migrations;
+}
+
+template<typename BodypartMap>
+void load_bionic_bodypart_ints( const JsonObject &jsobj, const char *member, BodypartMap &target )
+{
+    if( !jsobj.has_array( member ) ) {
+        return;
+    }
+    target.clear();
+    for( JsonArray ja : jsobj.get_array( member ) ) {
+        target.emplace( bodypart_str_id( ja.get_string( 0 ) ), ja.get_int( 1 ) );
+    }
+}
 } //namespace
 
 generic_factory<bionic_data> &ccb::domains::registries::bionic_registry()
@@ -209,54 +231,8 @@ void bionic_data::load( const JsonObject &jsobj, std::string_view src )
     if( activate_remove_cbm ) {
         activated_close_ui = true;
     }
-    for( const char *key : {
-             "activated_eocs", "processed_eocs", "deactivated_eocs"
-         } ) {
-        if( jsobj.has_member( key ) ) {
-            static_cast<void>( jsobj.get_member( key ) );
-        }
-    }
 
-    int enchant_num = 0;
-    for( JsonValue jv : jsobj.get_array( "enchantments" ) ) {
-        std::string enchant_name = "INLINE_ENCH_" + name + "_" + std::to_string( enchant_num++ );
-        enchantments.push_back( enchantment::load_inline_enchantment( jv, src, enchant_name ) );
-    }
-
-    if( jsobj.has_array( "encumbrance" ) ) {
-        // clear data first so that copy-from can override it
-        encumbrance.clear();
-        for( JsonArray ja : jsobj.get_array( "encumbrance" ) ) {
-            encumbrance.emplace( bodypart_str_id( ja.get_string( 0 ) ),
-                                 ja.get_int( 1 ) );
-        }
-    }
-    if( jsobj.has_array( "occupied_bodyparts" ) ) {
-        // clear data first so that copy-from can override it
-        occupied_bodyparts.clear();
-        for( JsonArray ja : jsobj.get_array( "occupied_bodyparts" ) ) {
-            occupied_bodyparts.emplace( bodypart_str_id( ja.get_string( 0 ) ),
-                                        ja.get_int( 1 ) );
-        }
-    }
-    if( jsobj.has_array( "env_protec" ) ) {
-        // clear data first so that copy-from can override it
-        env_protec.clear();
-        for( JsonArray ja : jsobj.get_array( "env_protec" ) ) {
-            env_protec.emplace( bodypart_str_id( ja.get_string( 0 ) ), ja.get_int( 1 ) );
-        }
-    }
-    if( jsobj.has_array( "protec" ) ) {
-        protec.clear();
-        for( JsonArray ja : jsobj.get_array( "protec" ) ) {
-            protec.emplace( bodypart_str_id( ja.get_string( 0 ) ),
-                            load_resistances_instance( ja.get_object( 1 ) ) );
-        }
-    }
-    if( jsobj.has_object( "social_modifiers" ) ) {
-        JsonObject sm = jsobj.get_object( "social_modifiers" );
-        social_mods = load_bionic_social_mods( sm );
-    }
+    load_extras( jsobj, src );
 
     activated = has_flag( json_flag_BIONIC_TOGGLED ) ||
                 has_flag( json_flag_BIONIC_REMOVABLE ) ||
@@ -274,6 +250,30 @@ void bionic_data::load( const JsonObject &jsobj, std::string_view src )
     }
 }
 
+void bionic_data::load_extras( const JsonObject &jsobj, std::string_view src )
+{
+    int enchant_num = 0;
+    for( JsonValue jv : jsobj.get_array( "enchantments" ) ) {
+        std::string enchant_name = "INLINE_ENCH_" + name + "_" + std::to_string( enchant_num++ );
+        enchantments.push_back( enchantment::load_inline_enchantment( jv, src, enchant_name ) );
+    }
+
+    load_bionic_bodypart_ints( jsobj, "encumbrance", encumbrance );
+    load_bionic_bodypart_ints( jsobj, "occupied_bodyparts", occupied_bodyparts );
+    load_bionic_bodypart_ints( jsobj, "env_protec", env_protec );
+    if( jsobj.has_array( "protec" ) ) {
+        protec.clear();
+        for( JsonArray ja : jsobj.get_array( "protec" ) ) {
+            protec.emplace( bodypart_str_id( ja.get_string( 0 ) ),
+                            load_resistances_instance( ja.get_object( 1 ) ) );
+        }
+    }
+    if( jsobj.has_object( "social_modifiers" ) ) {
+        JsonObject sm = jsobj.get_object( "social_modifiers" );
+        social_mods = load_bionic_social_mods( sm );
+    }
+}
+
 void bionic_data::finalize()
 {
     for( auto &p : protec ) {
@@ -286,14 +286,13 @@ void bionic_data::load_bionic( const JsonObject &jo, const std::string &src )
     bionic_factory.load( jo, src );
 }
 
-std::map<bionic_id, bionic_id> bionic_data::migrations;
-
 void bionic_data::load_bionic_migration( const JsonObject &jo, std::string_view )
 {
     const bionic_id from( jo.get_string( "from" ) );
     const bionic_id to = jo.has_string( "to" )
                          ? bionic_id( jo.get_string( "to" ) )
                          : bionic_id::NULL_ID();
+    auto &migrations = bionic_migrations();
     migrations[ from ] = to;
     // if delete bionics id before migration, cant migration
     // if key showed once, and its null, delete previous null one
@@ -306,14 +305,14 @@ void bionic_data::load_bionic_migration( const JsonObject &jo, std::string_view 
 void ccb::domains::registries::insert_platform_bionic_migration(
     const ccb::domains::registries::PlatformMigrationData &value )
 {
-    bionic_data::migrations[bionic_id( value.from_id )] =
+    bionic_migrations()[bionic_id( value.from_id )] =
         bionic_id( value.to_id );
 }
 
 void ccb::domains::registries::erase_platform_bionic_migration(
     const ccb::domains::registries::PlatformMigrationData &value )
 {
-    bionic_data::migrations.erase( bionic_id( value.from_id ) );
+    bionic_migrations().erase( bionic_id( value.from_id ) );
 }
 
 void bionic_data::finalize_bionic()
@@ -433,7 +432,10 @@ bionic_data::bionic_data() : name( no_translation( "bad bionic" ) ),
 
 void reset_bionics()
 {
-    bionic_data::migrations.clear();
+    if( auto *state = DynamicDataLoader::get_instance()
+                      .find_domain_state<ccb::domains::registries::bionic_migrations_state>() ) {
+        state->migrations.clear();
+    }
     faulty_bionics.clear();
     bionic_factory.reset();
 }
@@ -471,10 +473,11 @@ static bionic_id migrate_bionic_id( const bionic_id &original )
 {
     bionic_id bid = original;
 
+    const auto &migrations = bionic_migrations();
     // limit up to 10 migrations per bionic (guard in case of accidental loops)
     for( int i = 0; i < 10; i++ ) {
-        const auto &migration_it = bionic_data::migrations.find( bid );
-        if( migration_it == bionic_data::migrations.cend() ) {
+        const auto &migration_it = migrations.find( bid );
+        if( migration_it == migrations.cend() ) {
             break;
         }
         bid = migration_it->second;

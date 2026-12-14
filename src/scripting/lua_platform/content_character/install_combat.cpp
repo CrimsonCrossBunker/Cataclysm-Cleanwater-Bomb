@@ -178,6 +178,16 @@ void character_content_transaction::impl::install_magic_type( sol::table &conten
                                                 "failure_cost_fraction", 0.0 );
         definition->failure_experience_fraction = options.get_or(
                 "failure_experience_fraction", 0.2 );
+        definition->level_for_experience_handler = options.get_or(
+                    "get_level_formula", std::string() );
+        definition->experience_for_level_handler = options.get_or(
+                    "exp_for_level_formula", std::string() );
+        definition->casting_experience_handler = options.get_or(
+                    "casting_xp_formula", std::string() );
+        definition->failure_chance_handler = options.get_or(
+                    "failure_chance_formula", std::string() );
+        definition->failure_handler = options.get_or(
+                                          "on_failure", std::string() );
         return magic_type_definition_handle{
             std::move( definition ), this->token
         };

@@ -12,7 +12,6 @@
 
 #include "domains/systems/debug.h"
 #include "scripting/lua_platform/lua_platform_content_text.h"
-#include "domains/systems/math_parser_type.h"
 #include "scripting/lua_platform/loader/static_dialogue_types.h"
 #include "domains/systems/widget.h"
 
@@ -424,7 +423,7 @@ void install_static_widget_conditions( sol::state &lua, sol::table &content )
         {
             try {
                 return test( read( d ), threshold );
-            } catch( const math::exception &error ) {
+            } catch( const std::runtime_error &error ) {
                 debugmsg( "Cannot read sidebar widget value: %s", error.what() );
                 return false;
             }

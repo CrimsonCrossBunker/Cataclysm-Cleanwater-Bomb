@@ -137,14 +137,6 @@ struct plant_data {
     // Values > 1.0 make the plant thirstier; values < 1.0 make it more drought-tolerant.
     // Defaults to 1.0 (normal).
     float water_consumption_multiplier = 1.0f;
-    // EOCs triggered during the plant lifecycle.
-    std::vector<effect_on_condition_id> eoc_on_plant;
-    std::vector<effect_on_condition_id> eoc_on_grow;
-    std::vector<effect_on_condition_id> eoc_on_mature;
-    std::vector<effect_on_condition_id> eoc_on_overgrow;
-    std::vector<effect_on_condition_id> eoc_on_harvest;
-    std::vector<effect_on_condition_id> eoc_on_fertilize;
-    std::vector<effect_on_condition_id> eoc_on_water;
     plant_data();
     bool load( const JsonObject &jsobj, std::string_view member, std::string_view src );
 };

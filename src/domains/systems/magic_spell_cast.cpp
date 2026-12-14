@@ -35,7 +35,6 @@
 #include "domains/systems/localized_comparator.h"
 #include "sim/scripting/domain_script_port.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/systems/math_parser_jmath.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/output_text.h"
 #include "domains/creatures/mongroup.h"
@@ -63,19 +62,8 @@
 
 static const ammo_effect_str_id ammo_effect_MAGIC( "MAGIC" );
 
-static constexpr double a = 6200.0;
-static constexpr double b = 0.146661;
-static constexpr double c = -62.5;
-
 namespace
 {
-std::string format_exp_progress( const int xp, const int this_level_xp, const int next_level_xp )
-{
-    const float progress = static_cast<float>( xp - this_level_xp ) /
-                           std::max( 1.0f, static_cast<float>( next_level_xp - this_level_xp ) );
-    return string_format( "%i%%", clamp( static_cast<int>( std::round( progress * 100 ) ), 0, 99 ) );
-}
-
 bool init_fake_spell_avatar( ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &target,
                              Character &fake_avatar )
 {
@@ -153,54 +141,6 @@ std::string spell_type::energy_string() const
     }
 }
 
-std::optional<jmath_func_id> spell_type::overall_get_level_formula_id() const
-{
-    if( get_level_formula_id.has_value() ) {
-        return get_level_formula_id;
-    }
-    return magic_type.has_value() ? magic_type.value()->get_level_formula_id : std::nullopt;
-}
-
-std::optional<jmath_func_id> spell_type::overall_exp_for_level_formula_id() const
-{
-    if( exp_for_level_formula_id.has_value() ) {
-        return exp_for_level_formula_id;
-    }
-    return magic_type.has_value() ? magic_type.value()->exp_for_level_formula_id : std::nullopt;
-}
-
-double spell::get_failure_cost_percent( Creature &caster ) const
-{
-    if( type->magic_type.has_value() ) {
-        if( const std::optional<double> value =
-                ccb::sim::scripting::domain_script_port( caster.world() ).invoke_magic_type_number_handler(
-                    type->magic_type->str(), "failure_cost", id().str(), &caster ) ) {
-            return *value;
-        }
-        const_dialogue d( get_const_talker_for( caster ), nullptr );
-        d.bind_world( caster.world() );
-        return type->magic_type.value()->failure_cost_percent.evaluate( d );
-    } else {
-        return 0.0f;
-    }
-}
-
-double spell::get_failure_exp_percent( Creature &caster ) const
-{
-    if( type->magic_type.has_value() ) {
-        if( const std::optional<double> value =
-                ccb::sim::scripting::domain_script_port( caster.world() ).invoke_magic_type_number_handler(
-                    type->magic_type->str(), "failure_experience", id().str(), &caster ) ) {
-            return *value;
-        }
-        const_dialogue d( get_const_talker_for( caster ), nullptr );
-        d.bind_world( caster.world() );
-        return type->magic_type.value()->failure_exp_percent.evaluate( d );
-    } else {
-        return 0.2f;
-    }
-}
-
 void spell::consume_spell_cost( Character &caster, bool cast_success ) const
 {
     int cost = energy_cost( caster );
@@ -229,15 +169,6 @@ void spell::consume_spell_cost( Character &caster, bool cast_success ) const
     }
 }
 
-std::vector<effect_on_condition_id> spell::get_failure_eoc_ids() const
-{
-    if( type->magic_type.has_value() ) {
-        return type->magic_type.value()->failure_eocs;
-    } else {
-        return std::vector<effect_on_condition_id> {};
-    }
-}
-
 void spell::invoke_magic_type_failure( Character &caster ) const
 {
     if( type->magic_type ) {
@@ -249,27 +180,6 @@ void spell::invoke_magic_type_failure( Character &caster ) const
 int spell::get_level( const ccb::sim::WorldRuntime *const world ) const
 {
     return type->get_level( experience, world );
-}
-
-int spell_type::get_level( int experience, const ccb::sim::WorldRuntime *const world ) const
-{
-    if( magic_type ) {
-        if( const std::optional<double> value =
-                ccb::sim::scripting::domain_script_port( world ).invoke_magic_type_number_handler(
-                    magic_type->str(), "level_for_experience", id.str(), nullptr,
-                    static_cast<double>( experience ) ) ) {
-            return std::max( static_cast<int>( std::floor( *value ) ), 0 );
-        }
-    }
-    std::optional<jmath_func_id> level_formula = overall_get_level_formula_id();
-
-    // you aren't at the next level unless you have the requisite xp, so floor
-    if( level_formula.has_value() ) {
-        std::vector<double> params = { static_cast<double>( experience ) };
-        return std::max( static_cast<int>( std::floor( level_formula.value()->eval( dialogue(
-                    std::make_unique<talker>(), nullptr ), params ) ) ), 0 );
-    }
-    return std::max( static_cast<int>( std::floor( std::log( experience + a ) / b + c ) ), 0 );
 }
 
 int spell::get_effective_level( const ccb::sim::WorldRuntime *const world ) const
@@ -342,77 +252,6 @@ void spell::clear_temp_adjustments()
 int spell::exp_for_level( int level, const ccb::sim::WorldRuntime *const world ) const
 {
     return type->exp_for_level( level, world );
-}
-
-int spell_type::exp_for_level( int level, const ccb::sim::WorldRuntime *const world ) const
-{
-    // level 0 never needs xp
-    if( level == 0 ) {
-        return 0;
-    }
-    if( magic_type ) {
-        if( const std::optional<double> value =
-                ccb::sim::scripting::domain_script_port( world ).invoke_magic_type_number_handler(
-                    magic_type->str(), "experience_for_level", id.str(), nullptr,
-                    static_cast<double>( level ) ) ) {
-            // The handler validates that its result is finite and in the native int range.
-            return static_cast<int>( std::ceil( *value ) );
-        }
-    }
-    double xp;
-    if( const std::optional<jmath_func_id> func_id = overall_exp_for_level_formula_id() ) {
-        const std::vector<double> params = { static_cast<double>( level ) };
-        xp = std::ceil( ( *func_id )->eval( dialogue( std::make_unique<talker>(), nullptr ), params ) );
-        if( std::isnan( xp ) ) {
-            debugmsg( "Spell %s experience formula returned NaN for level %d", id.str(), level );
-            return 0;
-        }
-    } else {
-        xp = std::ceil( std::exp( ( level - c ) * b ) ) - a;
-    }
-    return static_cast<int>( std::clamp( xp, static_cast<double>( std::numeric_limits<int>::min() ),
-                                         static_cast<double>( std::numeric_limits<int>::max() ) ) );
-}
-
-int spell::exp_to_next_level( const ccb::sim::WorldRuntime *const world ) const
-{
-    return exp_for_level( get_level( world ) + 1, world ) - xp();
-}
-
-std::string spell::exp_progress( const ccb::sim::WorldRuntime *const world ) const
-{
-    const int level = get_level( world );
-    return format_exp_progress( xp(), exp_for_level( level, world ), exp_for_level( level + 1, world ) );
-}
-
-float spell::exp_modifier( const Character &guy ) const
-{
-    const float int_modifier = ( guy.get_int() - 8.0f ) / 8.0f;
-    const float difficulty_modifier = get_difficulty( guy ) / 20.0f;
-    const float spellcraft_modifier = guy.get_skill_level( skill() ) / 10.0f;
-
-    return ( int_modifier + difficulty_modifier + spellcraft_modifier ) / 5.0f + 1.0f;
-}
-
-int spell::casting_exp( const Character &guy ) const
-{
-    if( type->magic_type ) {
-        if( const std::optional<double> value =
-                ccb::sim::scripting::domain_script_port( guy.world() ).invoke_magic_type_number_handler(
-                    type->magic_type->str(), "casting_experience", id().str(), &guy ) ) {
-            return static_cast<int>( std::round( *value ) );
-        }
-    }
-    if( type->magic_type.has_value() && type->magic_type.value()->casting_xp_formula_id.has_value() ) {
-        const_dialogue d( get_const_talker_for( guy ), nullptr );
-        d.bind_world( guy.world() );
-        d.set_value( "spell_id", id().str() );
-        return std::round( type->magic_type.value()->casting_xp_formula_id.value()->eval( d ) );
-    } else {
-        // the amount of xp you would get with no modifiers
-        const int base_casting_xp = 75;
-        return std::round( ccb::domains::character::adjust_for_focus( guy,  base_casting_xp * exp_modifier( guy ) ) );
-    }
 }
 
 std::string spell::enumerate_targets() const

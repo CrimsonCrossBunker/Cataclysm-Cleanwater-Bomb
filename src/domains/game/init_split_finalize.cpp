@@ -39,7 +39,6 @@
 #include "domains/movement/climbing.h"
 #include "domains/crafting/clothing_mod.h"
 #include "domains/map/clzones.h"
-#include "domains/dialogue/condition.h"
 #include "domains/crafting/construction.h"
 #include "domains/crafting/construction_category.h"
 #include "domains/crafting/construction_group.h"
@@ -79,7 +78,6 @@
 #include "domains/worldgen/mapgen_post_process.h"
 #include "domains/character/martialarts.h"
 #include "domains/items/material.h"
-#include "domains/systems/math_parser_jmath.h"
 #include "domains/missions/mission.h"
 #include "domains/systems/mod_manager.h"
 #include "domains/worldgen/mod_tileset.h"
@@ -259,7 +257,6 @@ void run_finalization_batch_2( ccb::sim::WorldRuntime *const rt )
             { _( "Overmap specials" ), &overmap_specials::finalize },
             { _( "Overmap locations" ), &overmap_locations::finalize },
             { _( "Cities" ), &city::finalize_all },
-            { _( "Math functions" ), &jmath_func::finalize_all },
             { _( "Start locations" ), &start_locations::finalize_all },
             { _( "Vehicle part locations" ), &vpart_location::finalize_all },
             { _( "Vehicle part migrations" ), &vpart_migration::finalize },
@@ -335,7 +332,6 @@ void run_finalization_batch_3()
 #if defined(TILES)
             { _( "Tileset" ), &ccb::sim::session::load_tileset },
 #endif
-            { _( "Math expressions" ), &finalize_conditions },
         }
     };
     run_named_entries( _( "Finalizing" ), entries );
@@ -581,28 +577,6 @@ void DynamicDataLoader::set_mod_load_order( const std::vector<mod_id> &mods )
     for( const mod_id &mod : mods ) {
         record_loaded_content_token( "mod_order", mod.str() );
     }
-}
-
-std::tuple<int, std::size_t, std::string_view> DynamicDataLoader::source_load_order(
-    const std::string_view source ) const
-{
-    if( source == "core" ) {
-        return { 0, 0, {} };
-    }
-    const std::size_t separator = source.find( '#' );
-    const std::string_view owner = source.substr( 0, separator );
-    const auto found = std::find_if( mod_load_order.begin(), mod_load_order.end(),
-    [owner]( const mod_id & id ) {
-        return id.str() == owner;
-    } );
-    if( found == mod_load_order.end() ) {
-        return { 3, 0, {} };
-    }
-    const auto index = static_cast<std::size_t>( found - mod_load_order.begin() );
-    if( separator == std::string_view::npos ) {
-        return { 1, index, {} };
-    }
-    return { 2, index, source.substr( separator + 1 ) };
 }
 
 void DynamicDataLoader::finalize_loaded_data()

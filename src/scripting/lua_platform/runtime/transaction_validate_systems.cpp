@@ -592,40 +592,6 @@ void validate_weather_and_misc_systems(
     }
 }
 
-void validate_shopkeeper_rules( const std::vector<shopkeeper_registration> &shopkeeper_rules,
-                                const runtime &owner_runtime )
-{
-    std::set<std::string> shopkeeper_ids;
-    for( const shopkeeper_registration &entry : shopkeeper_rules ) {
-        const shopkeeper_blacklist_definition_data &definition = *entry.definition;
-        require_valid_definition_id( definition.id, "shopkeeper rule" );
-        if( !definition.predicate.empty() &&
-            ( definition.kind != "whitelist" ||
-              owner_runtime.handlers.count( definition.predicate ) == 0 ) ) {
-            throw std::runtime_error( "shopkeeper whitelist '" + definition.id +
-                                      "' requires a registered predicate handler" );
-        }
-        if( !shopkeeper_ids.insert( definition.id ).second ) {
-            throw std::runtime_error( "shopkeeper rule '" + definition.id +
-                                      "' has a duplicate registration" );
-        }
-        if( definition.default_rate < std::numeric_limits<int>::min() ||
-            definition.default_rate > std::numeric_limits<int>::max() ||
-            definition.junk_threshold_cents < 0 ||
-            definition.junk_threshold_cents > std::numeric_limits<int>::max() ) {
-            throw std::runtime_error( "shopkeeper rule '" + definition.id +
-                                      "' has an out-of-range consumption rate or junk threshold" );
-        }
-        for( const shopkeeper_entry_definition_data &rule : definition.entries ) {
-            if( rule.rate < std::numeric_limits<int>::min() ||
-                rule.rate > std::numeric_limits<int>::max() ) {
-                throw std::runtime_error( "shopkeeper rule '" + definition.id +
-                                          "' entry has an out-of-range rate" );
-            }
-        }
-    }
-}
-
 } // namespace
 
 bool content_transaction::impl::validate_systems( const runtime &owner_runtime,
@@ -658,7 +624,7 @@ bool content_transaction::impl::validate_systems( const runtime &owner_runtime,
             source.flag, source.flag_val, source.special );
     }
 
-    validate_shopkeeper_rules( shopkeeper_rules, owner_runtime );
+    validate_shopkeeper_rules( owner_runtime );
     return true;
 }
 

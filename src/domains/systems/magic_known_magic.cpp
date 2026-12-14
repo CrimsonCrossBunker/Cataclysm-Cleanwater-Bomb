@@ -25,7 +25,6 @@
 #include "domains/systems/catacharset.h"
 #include "domains/character/character_id.h"
 #include "domains/systems/color.h"
-#include "domains/dialogue/condition.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/combat/damage.h"
@@ -43,7 +42,6 @@
 #include "domains/systems/localized_comparator.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/map_query_ops.h"
-#include "domains/systems/math_parser_jmath.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/mongroup.h"
 #include "domains/creatures/monster.h"
@@ -194,6 +192,31 @@ void known_magic::learn_spell( const spell_id &sp, Character &guy, bool force )
     learn_spell( &sp.obj(), guy, force );
 }
 
+namespace
+{
+std::string format_spell_class_cancellations( const Character &guy,
+        const std::vector<trait_id> &cancels )
+{
+    std::string trait_cancel;
+    for( const trait_id &cancel : cancels ) {
+        if( cancel == cancels.back() && cancels.back() != cancels.front() ) {
+            trait_cancel = string_format( _( "%s and %s" ), trait_cancel, cancel->name() );
+        } else if( cancel == cancels.front() ) {
+            trait_cancel = cancel->name();
+            if( cancels.size() == 1 ) {
+                trait_cancel = string_format( "%s: %s", trait_cancel, guy.mutation_desc( cancel ) );
+            }
+        } else {
+            trait_cancel = string_format( _( "%s, %s" ), trait_cancel, guy.mutation_desc( cancel ) );
+        }
+        if( cancel == cancels.back() ) {
+            trait_cancel += ".";
+        }
+    }
+    return trait_cancel;
+}
+} // namespace
+
 void known_magic::learn_spell( const spell_type *sp, Character &guy, bool force )
 {
     if( !sp->is_valid() ) {
@@ -209,36 +232,20 @@ void known_magic::learn_spell( const spell_type *sp, Character &guy, bool force 
         debugmsg( "Tried to learn invalid spell" );
         return;
     }
-    if( !force && sp->spell_class != trait_NONE ) {
-        if( can_learn_spell( guy, sp->id ) && !guy.has_trait( sp->spell_class ) ) {
-            std::string trait_cancel;
-            for( const trait_id &cancel : sp->spell_class->cancels ) {
-                if( cancel == sp->spell_class->cancels.back() &&
-                    sp->spell_class->cancels.back() != sp->spell_class->cancels.front() ) {
-                    trait_cancel = string_format( _( "%s and %s" ), trait_cancel, cancel->name() );
-                } else if( cancel == sp->spell_class->cancels.front() ) {
-                    trait_cancel = cancel->name();
-                    if( sp->spell_class->cancels.size() == 1 ) {
-                        trait_cancel = string_format( "%s: %s", trait_cancel, guy.mutation_desc( cancel ) );
-                    }
-                } else {
-                    trait_cancel = string_format( _( "%s, %s" ), trait_cancel, guy.mutation_desc( cancel ) );
-                }
-                if( cancel == sp->spell_class->cancels.back() ) {
-                    trait_cancel += ".";
-                }
-            }
-            const std::string learn_msg = string_format(
-                                              _( "Learning this spell will make you a\n\n%s: %s\n\nand lock you out of\n\n%s\n\nContinue?" ),
-                                              sp->spell_class->name(), guy.mutation_desc( sp->spell_class ), trait_cancel );
-            if( ( guy.world() == nullptr || &guy != guy.world()->primary_character() ) ||
-                ccb::sim::prompts::confirm_gameplay_yn( "magic::learn_spell", learn_msg ) ) {
-                guy.set_mutation( sp->spell_class );
-                ccb::domains::character::on_mutation_gain( guy,  sp->spell_class );
-                guy.add_msg_if_player( guy.mutation_desc( sp->spell_class ) );
-            } else {
-                return;
-            }
+    if( !force && sp->spell_class != trait_NONE && can_learn_spell( guy, sp->id ) &&
+        !guy.has_trait( sp->spell_class ) ) {
+        const std::string trait_cancel =
+            format_spell_class_cancellations( guy, sp->spell_class->cancels );
+        const std::string learn_msg = string_format(
+                                          _( "Learning this spell will make you a\n\n%s: %s\n\nand lock you out of\n\n%s\n\nContinue?" ),
+                                          sp->spell_class->name(), guy.mutation_desc( sp->spell_class ), trait_cancel );
+        if( ( guy.world() == nullptr || &guy != guy.world()->primary_character() ) ||
+            ccb::sim::prompts::confirm_gameplay_yn( "magic::learn_spell", learn_msg ) ) {
+            guy.set_mutation( sp->spell_class );
+            ccb::domains::character::on_mutation_gain( guy, sp->spell_class );
+            guy.add_msg_if_player( guy.mutation_desc( sp->spell_class ) );
+        } else {
+            return;
         }
     }
     if( force || can_learn_spell( guy, sp->id ) ) {

@@ -326,7 +326,6 @@ class recipe
         /// @param decorated whether the result includes decoration (favorite mark, etc).
         std::string result_name( bool decorated = false,
                                  const ccb::sim::WorldRuntime *wr = nullptr ) const;
-        std::vector<effect_on_condition_id> result_eocs;
         std::string lua_platform_mod;
         std::string lua_platform_result_handler;
         bool lua_platform_scripted_output = false;

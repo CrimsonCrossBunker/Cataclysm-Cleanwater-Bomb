@@ -372,8 +372,10 @@ struct islot_magazine {
     std::optional<itype_id> linkage;
 
     std::map<ammotype, std::set<itype_id>> cached_ammos; // NOLINT(cata-serialize)
-    /** Map of [magazine type id] -> [set of gun itype_ids that accept the mag type ] */
-    static std::map<itype_id, std::set<itype_id>> compatible_guns;
+    /** Register a gun itype_id as compatible with mag_id during finalization. */
+    static void register_compatible_gun( const itype_id &mag_id, const itype_id &gun_id );
+    /** Look up gun itype_ids compatible with mag_id, or nullptr if none registered. */
+    static const std::set<itype_id> *find_compatible_guns( const itype_id &mag_id );
 };
 
 struct islot_battery {
@@ -532,16 +534,6 @@ struct islot_seed {
          */
         int water_consumption = irrigation::DEFAULT_SEED_WATER_CONSUMPTION;
         std::optional<crop_climate_profile> climate;
-        /**
-         * EOCs triggered during the plant lifecycle.
-         */
-        std::vector<effect_on_condition_id> eoc_on_plant;
-        std::vector<effect_on_condition_id> eoc_on_grow;
-        std::vector<effect_on_condition_id> eoc_on_mature;
-        std::vector<effect_on_condition_id> eoc_on_overgrow;
-        std::vector<effect_on_condition_id> eoc_on_harvest;
-        std::vector<effect_on_condition_id> eoc_on_fertilize;
-        std::vector<effect_on_condition_id> eoc_on_water;
         islot_seed() = default;
 
         const std::vector<std::pair<flag_id, time_duration>> &get_growth_stages() const;

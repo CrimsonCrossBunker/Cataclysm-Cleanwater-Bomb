@@ -78,10 +78,6 @@ void scenario::check() const
         debugmsg( "there is no map extra with id %s", _map_extra.str() );
     }
 
-    for( const auto &e : eoc() ) {
-        debugmsg( "effect on condition %s for scenario %s is retired", e.c_str(), id.c_str() );
-    }
-
     for( const auto &m : _missions ) {
         if( !m.is_valid() ) {
             debugmsg( "starting mission %s for scenario %s does not exist", m.c_str(), id.c_str() );
@@ -434,10 +430,6 @@ const point_rel_om &scenario::get_origin_offset() const
 const std::vector<mission_type_id> &scenario::missions() const
 {
     return _missions;
-}
-const std::vector<effect_on_condition_id> &scenario::eoc() const
-{
-    return _eoc;
 }
 
 bool scenario::has_platform_start_handler() const noexcept

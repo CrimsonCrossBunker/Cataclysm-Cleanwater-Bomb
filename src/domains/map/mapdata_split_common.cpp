@@ -350,7 +350,6 @@ static cata::clone_ptr<iexamine_actor> iexamine_actor_from_jsobj( const JsonObje
         };
         add( std::make_unique<appliance_convert_examine_actor>() );
         add( std::make_unique<cardreader_examine_actor>() );
-        add( std::make_unique<eoc_examine_actor>() );
         add( std::make_unique<mortar_examine_actor>() );
         return actors;
     }();

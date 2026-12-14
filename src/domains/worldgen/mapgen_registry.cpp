@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "domains/systems/cata_assert.h"
-#include "domains/dialogue/condition.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
 #include "domains/systems/generic_factory.h"
@@ -360,7 +359,8 @@ load_mapgen_function( const JsonObject &jio, const std::string &id_base,
                       const point_rel_omt &offset,
                       const point_rel_omt &total )
 {
-    dbl_or_var weight = get_dbl_or_var( jio, "weight", false, 1000 );
+    dbl_or_var weight;
+    optional( jio, false, "weight", weight, dbl_or_var( 1000 ) );
     if( weight.min.is_constant() && ( weight.min.constant() < 0 ||
                                       weight.min.constant() >= INT_MAX ) ) {
         jio.throw_error_at( "weight", "min value out of bounds (0 - max int)" );
@@ -392,39 +392,49 @@ void load_and_add_mapgen_function( const JsonObject &jio, const std::string &id_
     }
 }
 
+namespace
+{
+void load_om_terrain_array( const JsonObject &jo, const JsonArray &ja,
+                            const point_rel_omt &point_one )
+{
+    if( ja.test_array() ) {
+        point_rel_omt offset;
+        point_rel_omt total( ja.get_array( 0 ).size(), ja.size() );
+        for( JsonArray row_items : ja ) {
+            for( const std::string mapgenid : row_items ) {
+                load_and_add_mapgen_function( jo, mapgenid, offset, total );
+                offset.x()++;
+            }
+            offset.y()++;
+            offset.x() = 0;
+        }
+        return;
+    }
+    std::vector<std::string> mapgenid_list;
+    for( const std::string line : ja ) {
+        mapgenid_list.push_back( line );
+    }
+    if( mapgenid_list.empty() ) {
+        return;
+    }
+    const std::string mapgenid = mapgenid_list[0];
+    const auto mgfunc = load_mapgen_function( jo, mapgenid, point_rel_omt::zero, point_one );
+    if( !mgfunc ) {
+        return;
+    }
+    for( const auto &i : mapgenid_list ) {
+        oter_mapgen.add( i, mgfunc );
+    }
+}
+} // namespace
+
 void load_mapgen( const JsonObject &jo )
 {
     // NOLINTNEXTLINE(cata-use-named-point-constants)
     static constexpr point_rel_omt point_one( 1, 1 );
 
     if( jo.has_array( "om_terrain" ) ) {
-        JsonArray ja = jo.get_array( "om_terrain" );
-        if( ja.test_array() ) {
-            point_rel_omt offset;
-            point_rel_omt total( ja.get_array( 0 ).size(), ja.size() );
-            for( JsonArray row_items : ja ) {
-                for( const std::string mapgenid : row_items ) {
-                    load_and_add_mapgen_function( jo, mapgenid, offset, total );
-                    offset.x()++;
-                }
-                offset.y()++;
-                offset.x() = 0;
-            }
-        } else {
-            std::vector<std::string> mapgenid_list;
-            for( const std::string line : ja ) {
-                mapgenid_list.push_back( line );
-            }
-            if( !mapgenid_list.empty() ) {
-                const std::string mapgenid = mapgenid_list[0];
-                const auto mgfunc = load_mapgen_function( jo, mapgenid, point_rel_omt::zero, point_one );
-                if( mgfunc ) {
-                    for( auto &i : mapgenid_list ) {
-                        oter_mapgen.add( i, mgfunc );
-                    }
-                }
-            }
-        }
+        load_om_terrain_array( jo, jo.get_array( "om_terrain" ), point_one );
     } else if( jo.has_string( "om_terrain" ) ) {
         load_and_add_mapgen_function( jo, jo.get_string( "om_terrain" ), point_rel_omt::zero, point_one );
     } else if( jo.has_string( "nested_mapgen_id" ) ) {

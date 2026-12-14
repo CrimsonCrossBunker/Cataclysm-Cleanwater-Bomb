@@ -17,6 +17,7 @@
 #include "domains/systems/achievement.h"
 #include "domains/character/addiction.h"
 #include "domains/worldgen/ascii_art.h"
+#include "domains/character/bodypart.h"
 #include "domains/character/character_modifier.h"
 #include "domains/movement/climbing.h"
 #include "domains/crafting/clothing_mod.h"
@@ -38,14 +39,17 @@
 #include "scripting/lua_platform/lua_platform_runtime_internal.h"
 #include "scripting/lua_platform/lua_platform_world_content.h"
 #include "domains/systems/magic_ter_furn_transform.h"
+#include "domains/map/map_accessories.h"
 #include "domains/map/map_extras.h"
 #include "domains/map/mapdata.h"
 #include "domains/worldgen/mapgen_post_process.h"
+#include "domains/character/martialarts.h"
 #include "domains/creatures/mongroup.h"
 #include "domains/character/mood_face.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap_connection.h"
 #include "domains/worldgen/overmap_location.h"
+#include "domains/worldgen/regional_settings.h"
 #include "domains/items/relic.h"
 #include "domains/crafting/requirements.h"
 #include "domains/systems/scenario.h"
@@ -330,6 +334,7 @@ struct content_transaction::impl {
     bool validate_core( const runtime &owner_runtime,
                         runtime_detail::transaction_validation_context &ctx,
                         std::string &error ) const;
+    void validate_profiles( const runtime_detail::transaction_validation_context &ctx ) const;
     bool validate_effects( const runtime &owner_runtime,
                            runtime_detail::transaction_validation_context &ctx,
                            std::string &error ) const;
@@ -392,7 +397,10 @@ struct content_transaction::impl {
     void rollback_catalogs_and_foundations();
 
     void fingerprint_core( std::uint64_t &state ) const;
+    void fingerprint_shopkeeper_rules( std::uint64_t &state ) const;
+    void fingerprint_world_catalogs( std::uint64_t &state ) const;
     void fingerprint_world( std::uint64_t &state ) const;
+    void validate_shopkeeper_rules( const runtime &owner_runtime ) const;
 };
 
 } // namespace cata::lua_platform

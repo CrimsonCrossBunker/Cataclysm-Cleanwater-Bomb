@@ -15,6 +15,7 @@
 #include "domains/dialogue/dialogue.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
+#include "domains/game/init.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
@@ -23,10 +24,18 @@
 #include "domains/character/subbodypart.h"
 #include "domains/dialogue/talker.h"
 
-static std::map<damage_info_order::info_type, std::vector<damage_info_order>> sorted_order_lists;
+struct ccb::domains::registries::damage_order_catalog_state {
+    std::map<damage_info_order::info_type, std::vector<damage_info_order>> sorted_order_lists;
+};
 
 namespace
 {
+
+auto &sorted_order_lists()
+{
+    return DynamicDataLoader::get_instance()
+           .domain_state<ccb::domains::registries::damage_order_catalog_state>().sorted_order_lists;
+}
 
 generic_factory<damage_type> damage_type_factory( "damage type" );
 generic_factory<damage_info_order> damage_info_order_factory( "damage info order" );
@@ -99,7 +108,10 @@ void damage_info_order::load_damage_info_orders( const JsonObject &jo, const std
 void damage_info_order::reset()
 {
     damage_info_order_factory.reset();
-    sorted_order_lists.clear();
+    if( auto *state = DynamicDataLoader::get_instance()
+                      .find_domain_state<ccb::domains::registries::damage_order_catalog_state>() ) {
+        state->sorted_order_lists.clear();
+    }
 }
 
 const std::vector<damage_info_order> &damage_info_order::get_all()
@@ -109,7 +121,7 @@ const std::vector<damage_info_order> &damage_info_order::get_all()
 
 const std::vector<damage_info_order> &damage_info_order::get_all( info_type sort_by )
 {
-    return sorted_order_lists.at( sort_by );
+    return sorted_order_lists().at( sort_by );
 }
 
 static damage_info_order::info_disp read_info_disp( const std::string &s )
@@ -164,14 +176,6 @@ void damage_type::load( const JsonObject &jo, std::string_view )
     if( jo.has_array( "derived_from" ) ) {
         JsonArray ja = jo.get_array( "derived_from" );
         derived_from = { damage_type_id( ja.get_string( 0 ) ), static_cast<float>( ja.get_float( 1 ) ) };
-    }
-
-    if( jo.has_member( "onhit_eocs" ) ) {
-        static_cast<void>( jo.get_member( "onhit_eocs" ) );
-    }
-
-    if( jo.has_member( "ondamage_eocs" ) ) {
-        static_cast<void>( jo.get_member( "ondamage_eocs" ) );
     }
 }
 
@@ -292,19 +296,15 @@ static void prepare_sorted_lists( std::vector<damage_info_order> &list,
 void damage_info_order::finalize_all()
 {
     damage_info_order_factory.finalize();
-    sorted_order_lists.clear();
-    sorted_order_lists.emplace( info_type::NONE, damage_info_order_factory.get_all() );
-    sorted_order_lists.emplace( info_type::BIO, damage_info_order_factory.get_all() );
-    sorted_order_lists.emplace( info_type::PROT, damage_info_order_factory.get_all() );
-    sorted_order_lists.emplace( info_type::PET, damage_info_order_factory.get_all() );
-    sorted_order_lists.emplace( info_type::MELEE, damage_info_order_factory.get_all() );
-    sorted_order_lists.emplace( info_type::ABLATE, damage_info_order_factory.get_all() );
-    prepare_sorted_lists( sorted_order_lists[info_type::NONE], info_type::NONE );
-    prepare_sorted_lists( sorted_order_lists[info_type::BIO], info_type::BIO );
-    prepare_sorted_lists( sorted_order_lists[info_type::PROT], info_type::PROT );
-    prepare_sorted_lists( sorted_order_lists[info_type::PET], info_type::PET );
-    prepare_sorted_lists( sorted_order_lists[info_type::MELEE], info_type::MELEE );
-    prepare_sorted_lists( sorted_order_lists[info_type::ABLATE], info_type::ABLATE );
+    auto &lists = sorted_order_lists();
+    lists.clear();
+    for( const info_type type : {
+             info_type::NONE, info_type::BIO, info_type::PROT,
+             info_type::PET, info_type::MELEE, info_type::ABLATE
+         } ) {
+        lists.emplace( type, damage_info_order_factory.get_all() );
+        prepare_sorted_lists( lists[type], type );
+    }
 }
 
 void ccb::domains::registries::refresh_damage_info_order_registry()

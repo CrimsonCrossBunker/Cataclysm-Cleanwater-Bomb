@@ -447,11 +447,6 @@ void martialart::apply_onkill_buffs( Character &u ) const
     simultaneous_add( u, onkill_buffs );
 }
 
-void martialart::activate_eocs( Character &,
-                                const std::vector<effect_on_condition_id> & ) const
-{
-}
-
 void martialart::activate_lua_phase( const std::string_view phase, Character &u ) const
 {
     const auto handler = lua_phase_handlers.find( phase );
@@ -459,72 +454,6 @@ void martialart::activate_lua_phase( const std::string_view phase, Character &u 
         ccb::sim::scripting::active_domain_script_port( u.world() ).invoke_martial_art_handler(
             id.str(), phase, handler->second.owner, handler->second.name, u );
     }
-}
-
-void martialart::apply_static_eocs( Character &u ) const
-{
-    activate_eocs( u, static_eocs );
-    activate_lua_phase( "static", u );
-}
-
-void martialart::apply_onmove_eocs( Character &u ) const
-{
-    activate_eocs( u, onmove_eocs );
-    activate_lua_phase( "move", u );
-}
-
-void martialart::apply_onpause_eocs( Character &u ) const
-{
-    activate_eocs( u, onpause_eocs );
-    activate_lua_phase( "pause", u );
-}
-
-void martialart::apply_onhit_eocs( Character &u ) const
-{
-    activate_eocs( u, onhit_eocs );
-    activate_lua_phase( "hit", u );
-}
-
-void martialart::apply_onattack_eocs( Character &u ) const
-{
-    activate_eocs( u, onattack_eocs );
-    activate_lua_phase( "attack", u );
-}
-
-void martialart::apply_ondodge_eocs( Character &u ) const
-{
-    activate_eocs( u, ondodge_eocs );
-    activate_lua_phase( "dodge", u );
-}
-
-void martialart::apply_onblock_eocs( Character &u ) const
-{
-    activate_eocs( u, onblock_eocs );
-    activate_lua_phase( "block", u );
-}
-
-void martialart::apply_ongethit_eocs( Character &u ) const
-{
-    activate_eocs( u, ongethit_eocs );
-    activate_lua_phase( "gethit", u );
-}
-
-void martialart::apply_onmiss_eocs( Character &u ) const
-{
-    activate_eocs( u, onmiss_eocs );
-    activate_lua_phase( "miss", u );
-}
-
-void martialart::apply_oncrit_eocs( Character &u ) const
-{
-    activate_eocs( u, oncrit_eocs );
-    activate_lua_phase( "crit", u );
-}
-
-void martialart::apply_onkill_eocs( Character &u ) const
-{
-    activate_eocs( u, onkill_eocs );
-    activate_lua_phase( "kill", u );
 }
 
 bool martialart::has_technique( const Character &u, const matec_id &tec_id ) const

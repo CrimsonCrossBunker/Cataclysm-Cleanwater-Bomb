@@ -19,7 +19,6 @@
 
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/color.h"
-#include "domains/dialogue/condition.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enum_conversions.h"
 #include "domains/systems/enums.h"
@@ -152,7 +151,12 @@ bool mut_personality_score::load( const JsonObject &jsobj, std::string_view memb
 
 void reflex_activation_data::load( const JsonObject &jsobj )
 {
-    read_condition( jsobj, "condition", trigger, false );
+    if( jsobj.has_member( "condition" ) ) {
+        jsobj.throw_error_at( "condition", "Mutation reflex JSON conditions are retired; use Lua reflex handlers" );
+    }
+    trigger = []( const const_dialogue & ) {
+        return false;
+    };
     if( jsobj.has_object( "msg_on" ) ) {
         JsonObject jo = jsobj.get_object( "msg_on" );
         optional( jo, was_loaded, "text", msg_on.first );
@@ -195,30 +199,6 @@ void trait_and_var::serialize( JsonOut &jsout ) const
     jsout.end_object();
 }
 
-std::string trait_and_var::name() const
-{
-    return trait->name( variant );
-}
-
-std::string trait_and_var::desc() const
-{
-    return trait->desc( variant );
-}
-
-void mutation_variant::load( const JsonObject &jo )
-{
-    mandatory( jo, false, "id", id );
-    mandatory( jo, false, "name", alt_name );
-    mandatory( jo, false, "description", alt_description );
-
-    optional( jo, false, "append_desc", append_desc );
-    optional( jo, false, "weight", weight );
-}
-
-void mutation_variant::deserialize( const JsonObject &jo )
-{
-    load( jo );
-}
 
 namespace
 {
@@ -285,13 +265,6 @@ void load_mutation_relations_and_effects( mutation_branch &mut, const JsonObject
         mut.moncams.insert( std::pair<mtype_id, int>( mtype_id( pair.get_string( 0 ) ), pair.get_int( 1 ) ) );
     }
 
-    for( const char *key : {
-             "activated_eocs", "processed_eocs", "deactivated_eocs"
-         } ) {
-        if( jo.has_member( key ) ) {
-            static_cast<void>( jo.get_member( key ) );
-        }
-    }
 
     optional( jo, mut.was_loaded, "activated_is_setup", mut.activated_is_setup, false );
     if( jo.has_member( "//ccb_lua_mutation_lifecycle" ) ) {
@@ -506,154 +479,6 @@ void mutation_branch::load( const JsonObject &jo, std::string_view src )
     load_mutation_body_and_combat_modifiers( *this, jo, bionic_slot_bonuses );
 }
 
-int mutation_branch::bionic_slot_bonus( const bodypart_str_id &part ) const
-{
-    const auto iter = bionic_slot_bonuses.find( part );
-    if( iter == bionic_slot_bonuses.end() ) {
-        return 0;
-    } else {
-        return iter->second;
-    }
-}
-
-void mutation_branch::set_platform_text( const std::string &name,
-        const std::string &description )
-{
-    set_platform_text( no_translation( name ), no_translation( description ) );
-}
-
-void mutation_branch::set_platform_text( translation name, translation description )
-{
-    raw_name = std::move( name );
-    raw_desc = std::move( description );
-}
-
-void mutation_branch::set_platform_spawn_item( const std::string &item,
-        const std::string &message )
-{
-    set_platform_spawn_item( item, no_translation( message ) );
-}
-
-void mutation_branch::set_platform_spawn_item( const std::string &item, translation message )
-{
-    spawn_item = itype_id( item );
-    raw_spawn_item_message = std::move( message );
-}
-
-void mutation_branch::set_platform_ranged_mutation( const std::string &item,
-        const std::string &message )
-{
-    set_platform_ranged_mutation( item, no_translation( message ) );
-}
-
-void mutation_branch::set_platform_ranged_mutation( const std::string &item,
-        translation message )
-{
-    ranged_mutation = itype_id( item );
-    raw_ranged_mutation_message = std::move( message );
-}
-
-void mutation_branch::set_platform_bionic_slot_bonus( const bodypart_str_id &part,
-        const int amount )
-{
-    bionic_slot_bonuses[part] = amount;
-}
-
-std::string mutation_branch::spawn_item_message() const
-{
-    return raw_spawn_item_message.translated();
-}
-
-std::string mutation_branch::ranged_mutation_message() const
-{
-    return raw_ranged_mutation_message.translated();
-}
-
-std::string mutation_branch::name( const std::string &variant ) const
-{
-    auto variter = variants.find( variant );
-    if( variant.empty() || variter == variants.end() ) {
-        return raw_name.translated();
-    }
-
-    return variter->second.alt_name.translated();
-}
-
-std::string mutation_branch::desc( const std::string &variant ) const
-{
-    auto variter = variants.find( variant );
-    if( variant.empty() || variter == variants.end() ) {
-        return raw_desc.translated();
-    }
-
-    if( variter->second.append_desc ) {
-        return string_format( "%s  %s", raw_desc.translated(),
-                              variter->second.alt_description.translated() );
-    }
-    return variter->second.alt_description.translated();
-}
-
-const mutation_variant *mutation_branch::pick_variant(
-    const ccb::sim::WorldRuntime *world ) const
-{
-    weighted_int_list<const mutation_variant *> options;
-    for( const std::pair<const std::string, mutation_variant> &cur : variants ) {
-        options.add( &cur.second, cur.second.weight );
-    }
-
-    const mutation_variant **picked = options.pick( ccb::sim::random::bits( world ) );
-
-    if( picked == nullptr ) {
-        return nullptr;
-    }
-    return *picked;
-}
-
-const mutation_variant *mutation_branch::variant( const std::string &id ) const
-{
-    auto iter = variants.find( id );
-    if( id.empty() || iter == variants.end() ) {
-        return nullptr;
-    }
-
-    return &iter->second;
-}
-
-const mutation_variant *mutation_branch::pick_variant_menu(
-    ccb::sim::WorldRuntime *const world ) const
-{
-    if( variants.empty() ) {
-        return nullptr;
-    }
-    std::vector<const mutation_variant *> options;
-    options.reserve( variants.size() );
-    for( const std::pair<const std::string, mutation_variant> &var : variants ) {
-        options.emplace_back( &var.second );
-    }
-    std::vector<ccb::protocol::ChoiceOption> menu_opts;
-    menu_opts.reserve( options.size() );
-    for( const mutation_variant *var : options ) {
-        menu_opts.push_back( { var->id, name( var->id ), true } );
-    }
-    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                world,
-                ccb::protocol::ChoiceSpec::select_one(
-                    "mutation_branch::pick_variant_menu",
-                    string_format( _( "Pick variant for: %s" ), name() ),
-                    std::move( menu_opts ), false ) );
-    if( ans == nullptr ) {
-        if( world != nullptr && ccb::sim::active_choice_session( world ) != nullptr ) {
-            return nullptr;
-        }
-        return options.front();
-    }
-    if( ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
-        static_cast<size_t>( *ans->selected_index ) >= options.size() ) {
-        return options.front();
-    }
-
-    return options[*ans->selected_index];
-}
 
 const std::vector<mutation_branch> &mutation_branch::get_all()
 {
@@ -666,6 +491,29 @@ void mutation_branch::reset_all()
     deferred_part_type_armor.clear();
     ccb::internal::mutation_data_split::reset_trait_groups_and_blacklist();
 }
+
+namespace
+{
+void apply_deferred_part_type_armor(
+    std::unordered_map<trait_id, std::vector<std::pair<std::string, resistances>>> &deferred,
+    const trait_id &id, std::map<bodypart_str_id, resistances> &armor )
+{
+    const auto it = deferred.find( id );
+    if( it == deferred.end() ) {
+        return;
+    }
+    for( const auto &[type_string, res] : it->second ) {
+        for( const body_part_type &bp : body_part_type::get_all() ) {
+            if( type_string == "ALL" ) {
+                armor[bp.id] += res;
+            } else if( bp.limbtypes.count( io::string_to_enum<bp_type>( type_string ) ) > 0 ) {
+                armor[bp.id] += res * bp.limbtypes.at( io::string_to_enum<bp_type>( type_string ) );
+            }
+        }
+    }
+    deferred.erase( it );
+}
+} // namespace
 
 void mutation_branch::finalize()
 {
@@ -684,19 +532,7 @@ void mutation_branch::finalize()
     reconcile_subparts( restricts_gear, restricts_gear_subparts );
     reconcile_subparts( remove_rigid, remove_rigid_subparts );
     if( finalizing_all_mutations ) {
-        const auto it = deferred_part_type_armor.find( id );
-        if( it != deferred_part_type_armor.end() ) {
-            for( const auto &[type_string, res] : it->second ) {
-                for( const body_part_type &bp : body_part_type::get_all() ) {
-                    if( type_string == "ALL" ) {
-                        armor[bp.id] += res;
-                    } else if( bp.limbtypes.count( io::string_to_enum<bp_type>( type_string ) ) > 0 ) {
-                        armor[bp.id] += res * bp.limbtypes.at( io::string_to_enum<bp_type>( type_string ) );
-                    }
-                }
-            }
-            deferred_part_type_armor.erase( it );
-        }
+        apply_deferred_part_type_armor( deferred_part_type_armor, id, armor );
     }
     for( auto &armr : armor ) {
         finalize_damage_map( armr.second.resist_vals );

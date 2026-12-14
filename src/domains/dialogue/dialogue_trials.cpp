@@ -507,7 +507,7 @@ talk_trial::talk_trial( const JsonObject &jo )
     }
     //condition remains empty instead of adding a default
     if( jo.has_member( "condition" ) ) {
-        read_condition( jo, "condition", condition, false );
+        jo.throw_error_at( "condition", "JSON trial conditions are retired; use Lua dialogue predicates" );
     }
     if( jo.has_member( "mod" ) ) {
         for( JsonArray jmod : jo.get_array( "mod" ) ) {

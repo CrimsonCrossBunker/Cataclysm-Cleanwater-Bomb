@@ -472,7 +472,9 @@ void install_ordered_character_and_entity_api( sol::table &content, const std::s
                               write_static_vehicle ) );
     content.set_function( "define_spell", static_catalog_definition(
                               source_id, "SPELL", static_fb_loader::spell,
-                              write_static_spell ) );
+                              [&source_id]( native_flex_writer & json, const sol::table & options ) {
+        write_static_spell( json, options, source_id );
+    } ) );
     content.set_function( "define_technique", static_catalog_definition(
                               source_id, "technique", static_fb_loader::technique,
                               write_static_technique ) );

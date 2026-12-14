@@ -15,7 +15,6 @@
 #include "domains/character/character_attire.h"
 #include "domains/character/character_martial_arts.h"
 #include "domains/systems/color.h"
-#include "domains/dialogue/condition.h"
 #include "domains/creatures/creature.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
@@ -118,11 +117,11 @@ bool load_combat_predicate( const JsonObject &definition, std::string_view sourc
 {
     const auto field = definition.get_member_opt( "//ccb_lua_combat_predicate" );
     if( !field ) {
-        if( !definition.has_member( "condition" ) ) {
-            return false;
+        if( definition.has_member( "condition" ) ) {
+            definition.throw_error_at(
+                "condition", "Martial arts JSON technique conditions are retired; use Lua predicates" );
         }
-        read_condition( definition, "condition", condition, false );
-        return true;
+        return false;
     }
     if( field->has_source_file() || definition.has_member( "condition" ) ) {
         field->throw_error( "combat predicate metadata is reserved for ordered Lua definitions" );
@@ -482,6 +481,52 @@ float ma_technique::armor_penetration( const Character &u, const damage_type_id 
     return bonuses.get_flat( u, affected_stat::ARMOR_PENETRATION, type );
 }
 
+namespace
+{
+void append_technique_aoe_and_control_desc( std::string &dump, const std::string &aoe,
+        int knockback_dist, bool knockback_follow,
+        int down_dur, int stun_dur,
+        bool disarms, bool take_weapon )
+{
+    if( aoe == "wide" ) {
+        dump += _( "* Will attack in a <info>wide arc</info> in front of you" ) + std::string( "\n" );
+    } else if( aoe == "spin" ) {
+        dump += _( "* Will attack <info>adjacent</info> enemies around you" ) + std::string( "\n" );
+    } else if( aoe == "impale" ) {
+        dump += _( "* Will <info>attack</info> your target and another <info>one behind</info> it" ) +
+                std::string( "\n" );
+    }
+    if( knockback_dist ) {
+        dump += string_format( n_gettext( "* Will <info>knock back</info> enemies <stat>%d tile</stat>",
+                                          "* Will <info>knock back</info> enemies <stat>%d tiles</stat>",
+                                          knockback_dist ),
+                               knockback_dist ) + "\n";
+    }
+    if( knockback_follow ) {
+        dump += _( "* Will <info>follow</info> enemies after knockback." ) + std::string( "\n" );
+    }
+    if( down_dur ) {
+        dump += string_format( n_gettext( "* Will <info>down</info> enemies for <stat>%d turn</stat>",
+                                          "* Will <info>down</info> enemies for <stat>%d turns</stat>",
+                                          down_dur ),
+                               down_dur ) + "\n";
+    }
+    if( stun_dur ) {
+        dump += string_format( n_gettext( "* Will <info>stun</info> target for <stat>%d turn</stat>",
+                                          "* Will <info>stun</info> target for <stat>%d turns</stat>",
+                                          stun_dur ),
+                               stun_dur ) + "\n";
+    }
+    if( disarms ) {
+        dump += _( "* Will <info>disarm</info> the target" ) + std::string( "\n" );
+    }
+    if( take_weapon ) {
+        dump += _( "* Will <info>disarm</info> the target and <info>take their weapon</info>" ) +
+                std::string( "\n" );
+    }
+}
+} // namespace
+
 std::string ma_technique::get_description( const Character *const u ) const
 {
     std::string dump;
@@ -578,50 +623,8 @@ std::string ma_technique::get_description( const Character *const u ) const
         dump += _( "* Will <info>break</info> a <info>grab</info>" ) + std::string( "\n" );
     }
 
-    if( aoe == "wide" ) {
-        dump += _( "* Will attack in a <info>wide arc</info> in front of you" ) + std::string( "\n" );
-
-    } else if( aoe == "spin" ) {
-        dump += _( "* Will attack <info>adjacent</info> enemies around you" ) + std::string( "\n" );
-
-    } else if( aoe == "impale" ) {
-        dump += _( "* Will <info>attack</info> your target and another <info>one behind</info> it" ) +
-                std::string( "\n" );
-    }
-
-    if( knockback_dist ) {
-        dump += string_format( n_gettext( "* Will <info>knock back</info> enemies <stat>%d tile</stat>",
-                                          "* Will <info>knock back</info> enemies <stat>%d tiles</stat>",
-                                          knockback_dist ),
-                               knockback_dist ) + "\n";
-    }
-
-    if( knockback_follow ) {
-        dump += _( "* Will <info>follow</info> enemies after knockback." ) + std::string( "\n" );
-    }
-
-    if( down_dur ) {
-        dump += string_format( n_gettext( "* Will <info>down</info> enemies for <stat>%d turn</stat>",
-                                          "* Will <info>down</info> enemies for <stat>%d turns</stat>",
-                                          down_dur ),
-                               down_dur ) + "\n";
-    }
-
-    if( stun_dur ) {
-        dump += string_format( n_gettext( "* Will <info>stun</info> target for <stat>%d turn</stat>",
-                                          "* Will <info>stun</info> target for <stat>%d turns</stat>",
-                                          stun_dur ),
-                               stun_dur ) + "\n";
-    }
-
-    if( disarms ) {
-        dump += _( "* Will <info>disarm</info> the target" ) + std::string( "\n" );
-    }
-
-    if( take_weapon ) {
-        dump += _( "* Will <info>disarm</info> the target and <info>take their weapon</info>" ) +
-                std::string( "\n" );
-    }
+    append_technique_aoe_and_control_desc(
+        dump, aoe, knockback_dist, knockback_follow, down_dur, stun_dur, disarms, take_weapon );
 
     return dump;
 }

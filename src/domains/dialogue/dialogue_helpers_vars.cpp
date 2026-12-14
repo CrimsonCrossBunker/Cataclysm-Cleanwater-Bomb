@@ -54,6 +54,108 @@ diag_value const *maybe_read_var_value( const var_info &info, const_dialogue con
     return nullptr;
 }
 
+void var_info::deserialize( JsonValue const &jsin )
+{
+    _deserialize( jsin.get_object() );
+}
+
+void var_info::_deserialize( JsonObject const &jo )
+{
+    if( jo.has_member( "u_val" ) ) {
+        type = var_type::u;
+        name = jo.get_string( "u_val" );
+    } else if( jo.has_member( "npc_val" ) ) {
+        type = var_type::npc;
+        name = jo.get_string( "npc_val" );
+    } else if( jo.has_member( "global_val" ) ) {
+        type = var_type::global;
+        name = jo.get_string( "global_val" );
+    } else if( jo.has_member( "var_val" ) ) {
+        type = var_type::var;
+        name = jo.get_string( "var_val" );
+    } else if( jo.has_member( "context_val" ) ) {
+        type = var_type::context;
+        name = jo.get_string( "context_val" );
+    } else {
+        jo.allow_omitted_members();
+        jo.throw_error( "invalid variable type: expected u/npc/global/var/context_val" );
+    }
+
+    if( jo.has_member( "default" ) ) {
+        static_cast<void>( jo.get_member( "default" ) );
+    }
+}
+
+namespace
+{
+
+template<typename T>
+void _write_var_value( var_type type, const std::string &name, dialogue *d,
+                       T const &value )
+{
+    global_variables *const globvars = ( d != nullptr && d->world() != nullptr ) ?
+                                       d->world()->global_vars() : nullptr;
+    switch( type ) {
+        case var_type::global:
+            if( globvars != nullptr ) {
+                globvars->set_global_value( name, value );
+            }
+            break;
+        case var_type::var: {
+            const std::string ret = d->get_value( name ).str();
+            const var_info vinfo = process_variable( ret );
+            _write_var_value( vinfo.type, vinfo.name, d, value );
+            break;
+        }
+        case var_type::u:
+            if( d->has_alpha ) {
+                d->actor( false )->set_value( name, value );
+            } else {
+                debugmsg( "Tried to use an invalid alpha talker.  %s", d->get_callstack() );
+            }
+            break;
+        case var_type::npc:
+            if( d->has_beta ) {
+                d->actor( true )->set_value( name, value );
+            } else {
+                debugmsg( "Tried to use an invalid beta talker.  %s", d->get_callstack() );
+            }
+            break;
+        case var_type::context:
+            d->set_value( name, value );
+            break;
+        default:
+            debugmsg( "Invalid type." );
+            break;
+    }
+}
+
+} // namespace
+
+void write_var_value( var_type type, const std::string &name, dialogue *d,
+                      std::string const &value )
+{
+    _write_var_value( type, name, d, value );
+}
+
+void write_var_value( var_type type, const std::string &name, dialogue *d,
+                      double value )
+{
+    _write_var_value( type, name, d, value );
+}
+
+void write_var_value( var_type type, const std::string &name, dialogue *d,
+                      tripoint_abs_ms const &value )
+{
+    _write_var_value( type, name, d, value );
+}
+
+void write_var_value( var_type type, const std::string &name, dialogue *d,
+                      diag_value const &value )
+{
+    _write_var_value( type, name, d, value );
+}
+
 var_info process_variable( const std::string &type )
 {
     var_type vt = var_type::global;
@@ -80,30 +182,6 @@ template<typename valueT, typename funcT>
 valueT _evaluate_func( const_dialogue const &d, funcT const &arg )
 {
     return arg( d );
-}
-
-template<>
-diag_value _evaluate_func( const_dialogue const &d, string_mutator<translation> const &arg )
-{
-    return diag_value{ arg( d ).translated() };
-}
-
-template<>
-diag_value _evaluate_func( const_dialogue const &d, eoc_math const &arg )
-{
-    return diag_value{ arg.act( d ) };
-}
-
-template<>
-double _evaluate_func( const_dialogue const &d, eoc_math const &arg )
-{
-    return arg.act( d );
-}
-
-template<>
-time_duration _evaluate_func( const_dialogue const &d, eoc_math const &arg )
-{
-    return time_duration::from_turns( arg.act( d ) );
 }
 
 template<typename valueT>
@@ -246,10 +324,9 @@ valueT value_or_var_pair<valueT, funcT...>::evaluate( const_dialogue const &d ) 
     return min.evaluate( d );
 }
 
-template struct value_or_var<double, eoc_math, runtime_dbl_provider>;
-template struct value_or_var_pair<double, eoc_math, runtime_dbl_provider>;
-template struct value_or_var<time_duration, eoc_math, runtime_duration_provider>;
-template struct value_or_var_pair<time_duration, eoc_math, runtime_duration_provider>;
-template struct value_or_var<std::string, string_mutator<std::string>>;
-template struct value_or_var<translation, string_mutator<translation>>;
-template struct value_or_var<diag_value, eoc_math, string_mutator<translation>>;
+template struct value_or_var<double, runtime_dbl_provider>;
+template struct value_or_var_pair<double, runtime_dbl_provider>;
+template struct value_or_var<time_duration, runtime_duration_provider>;
+template struct value_or_var_pair<time_duration, runtime_duration_provider>;
+template struct value_or_var<std::string>;
+template struct value_or_var<translation>;

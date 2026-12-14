@@ -35,7 +35,6 @@
 #include "domains/systems/localized_comparator.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/map_query_ops.h"
-#include "domains/systems/math_parser_jmath.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/mongroup.h"
 #include "domains/creatures/monster.h"
@@ -608,61 +607,5 @@ bool spell::check_if_component_in_hand( Character &guy ) const
 
     // if it isn't in hand, return false
     return false;
-}
-
-int spell_type::get_difficulty( const Creature &caster ) const
-{
-    const_dialogue d( get_const_talker_for( caster ), nullptr );
-    return difficulty.evaluate( d );
-}
-
-int spell::get_difficulty( const Creature &caster ) const
-{
-    const_dialogue d( get_const_talker_for( caster ), nullptr );
-    return type->difficulty.evaluate( d ) + temp_difficulty_adjustment;
-}
-
-mod_id spell::get_src() const
-{
-    return type->src_mod;
-}
-
-int spell::casting_time( const Character &guy, bool ignore_encumb ) const
-{
-    // casting time in moves
-    int casting_time = 0;
-    const_dialogue d( get_const_talker_for( guy ), nullptr );
-    if( type->base_casting_time.evaluate( d ) < type->final_casting_time.evaluate( d ) ) {
-        casting_time = std::min( static_cast<int>( type->final_casting_time.evaluate( d ) ),
-                                 static_cast<int>( std::round( type->base_casting_time.evaluate( d ) +
-                                     type->casting_time_increment.evaluate( d ) *
-                                     get_effective_level( guy.world() ) ) ) );
-    } else if( type->base_casting_time.evaluate( d ) > type->final_casting_time.evaluate( d ) ) {
-        casting_time = std::max( static_cast<int>( type->final_casting_time.evaluate( d ) ),
-                                 static_cast<int>( std::round( type->base_casting_time.evaluate( d ) +
-                                     type->casting_time_increment.evaluate( d ) *
-                                     get_effective_level( guy.world() ) ) ) );
-    } else {
-        casting_time = type->base_casting_time.evaluate( d );
-    }
-
-    casting_time = guy.enchantment_cache->modify_value( enchant_vals::mod::CASTING_TIME_MULTIPLIER,
-        casting_time );
-
-    if( !ignore_encumb && temp_somatic_difficulty_multiplyer > 0 ) {
-        if( !has_flag( spell_flag::NO_LEGS ) ) {
-            // the first 20 points of encumbrance combined is ignored
-            const int legs_encumb = std::max( 0,
-                                              ccb::domains::character::avg_encumb_of_limb_type( guy,  bp_type::leg ) - 10 );
-            casting_time += legs_encumb * 3 * temp_somatic_difficulty_multiplyer;
-        }
-        if( has_flag( spell_flag::SOMATIC ) && !guy.has_flag( json_flag_SUBTLE_SPELL ) ) {
-            // the first 20 points of encumbrance combined is ignored
-            const int arms_encumb = std::max( 0,
-                                              ccb::domains::character::avg_encumb_of_limb_type( guy,  bp_type::arm ) - 10 );
-            casting_time += arms_encumb * 2 * temp_somatic_difficulty_multiplyer;
-        }
-    }
-    return std::max( casting_time * temp_cast_time_multiplyer, 0.0f );
 }
 

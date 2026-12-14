@@ -69,7 +69,6 @@ struct forest_biome_component;
 struct forest_biome_mapgen;
 struct furn_t;
 struct gate_data;
-struct jmath_func;
 struct limb_score;
 struct mission_type;
 struct mon_flag;
@@ -353,7 +352,6 @@ void item_action_registry_erase( const item_action_id &id );
 generic_factory<item_category> &item_category_registry();
 std::vector<ItemCategorySnapshotEntry> item_category_snapshot();
 
-generic_factory<jmath_func> &jmath_func_registry();
 generic_factory<json_flag> &json_flag_registry();
 std::vector<JsonFlagSnapshotEntry> json_flag_snapshot();
 generic_factory<limb_score> &limb_score_registry();

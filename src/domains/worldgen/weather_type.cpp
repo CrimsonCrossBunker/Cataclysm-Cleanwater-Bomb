@@ -7,7 +7,6 @@
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
 
-#include "domains/dialogue/condition.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
@@ -157,8 +156,12 @@ void weather_type::load( const JsonObject &jo, std::string_view )
 
     optional( jo, was_loaded, "weather_animation", weather_animation );
     optional( jo, was_loaded, "required_weathers", required_weathers );
-    // FIXME: generic factory reader for condition
-    read_condition( jo, "condition", condition, true );
+    if( jo.has_member( "condition" ) ) {
+        jo.throw_error_at( "condition", "Weather type JSON conditions are retired; use Lua weather handlers" );
+    }
+    condition = []( const const_dialogue & ) {
+        return true;
+    };
 }
 
 void weather_animation_t::deserialize( const JsonObject &jo )

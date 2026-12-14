@@ -270,15 +270,6 @@ bool plant_data::load( const JsonObject &jsobj, std::string_view member,
     }
     optional( j, false, "water_consumption_multiplier", water_consumption_multiplier, 1.0f );
 
-    for( const char *key : {
-             "eoc_on_plant", "eoc_on_grow", "eoc_on_mature", "eoc_on_overgrow",
-             "eoc_on_harvest", "eoc_on_fertilize", "eoc_on_water"
-         } ) {
-        if( j.has_member( key ) ) {
-            static_cast<void>( j.get_member( key ) );
-        }
-    }
-
     return true;
 }
 

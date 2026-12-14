@@ -2,7 +2,7 @@
 #ifndef CATA_SRC_WEIGHTED_DBL_OR_VAR_LIST_H
 #define CATA_SRC_WEIGHTED_DBL_OR_VAR_LIST_H
 
-#include "domains/dialogue/condition.h"
+#include "domains/dialogue/dialogue_helpers.h"
 #include "domains/dialogue/dialogue.h"
 #include "sim/world/world_runtime.h"
 #include "domains/dialogue/talker.h"

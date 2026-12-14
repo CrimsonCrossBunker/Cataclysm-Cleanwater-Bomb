@@ -257,9 +257,6 @@ void write_static_tile_mortar( native_flex_writer &json, const sol::table &optio
         }
         json.end_object();
     }
-    json.member( "effect_on_conditions" );
-    json.start_array();
-    json.end_array();
     json.end_object();
 }
 

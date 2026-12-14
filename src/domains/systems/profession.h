@@ -98,7 +98,6 @@ class profession
         vproto_id _starting_vehicle = vproto_id::NULL_ID();
         // the int is what level the spell starts at
         std::map<spell_id, int> _starting_spells;
-        std::vector<effect_on_condition_id> effect_on_conditions;
         std::string lua_platform_mod;
         std::string lua_platform_start_handler;
         std::set<std::string> flags; // flags for some special properties of the profession
@@ -162,7 +161,6 @@ class profession
 
         std::map<spell_id, int> spells() const;
         void learn_spells( Character &you ) const;
-        std::vector<effect_on_condition_id> get_eocs() const;
         bool has_platform_start_handler() const noexcept;
         const std::string &platform_start_mod() const noexcept;
         const std::string &platform_start_handler() const noexcept;

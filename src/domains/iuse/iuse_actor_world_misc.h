@@ -444,32 +444,4 @@ class sew_advanced_actor : public iuse_actor
         std::unique_ptr<iuse_actor> clone() const override;
 };
 
-/**
- * Activate an array of effect_on_conditions
- */
-class effect_on_conditions_actor : public iuse_actor
-{
-    public:
-        std::vector<effect_on_condition_id> eocs;
-        translation description;
-        translation menu_text;
-        /**does the item requires to be worn to be activable*/
-        bool need_worn = false;
-        /**does the item requires to be wielded to be activable*/
-        bool need_wielding = false;
-        explicit effect_on_conditions_actor( const std::string &type = "effect_on_conditions" ) :
-            iuse_actor(
-                type ) {}
-        bool consume;
-
-        ~effect_on_conditions_actor() override = default;
-        void load( const JsonObject &obj, const std::string &src ) override;
-        using iuse_actor::use;
-        std::optional<int> use( Character *p, item &it, map *here,
-                                const tripoint_bub_ms &pos ) const override;
-        std::unique_ptr<iuse_actor> clone() const override;
-        std::string get_name() const override;
-        void info( const item &, std::vector<iteminfo> & ) const override;
-};
-
 #endif // CATA_SRC_DOMAINS_IUSE_IUSE_ACTOR_WORLD_MISC_H

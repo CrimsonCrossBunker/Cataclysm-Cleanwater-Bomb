@@ -139,7 +139,6 @@ void hash_definition( std::uint64_t &state, const npc_class_data &value );
 void hash_definition( std::uint64_t &state, const npc_data &value );
 void hash_definition( std::uint64_t &state, const overmap_terrain_data &value );
 void hash_definition( std::uint64_t &state, const overmap_special_data &value );
-void hash_vpart_requirement( std::uint64_t &state, const vpart_requirement_data &value );
 
 
 inline void hash_optional_strings( std::uint64_t &state,

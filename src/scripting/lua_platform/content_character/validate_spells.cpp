@@ -150,17 +150,10 @@ void validate_spell_energy_and_progression(
         throw std::runtime_error( "spell '" + definition.id +
                                   "' must define both progression formulas or neither" );
     }
-    for( const std::string *formula : {
-             &definition.get_level_formula, &definition.exp_for_level_formula
-         } ) {
-        if( !formula->empty() && check_engine_state &&
-            !index_defines( index.defines_math_function, *formula ) &&
-            !jmath_func_id( *formula ).is_valid() ) {
-            throw std::runtime_error( "spell '" + definition.id +
-                                      "' references unknown progression formula '" +
-                                      *formula + "'" );
-        }
-    }
+    validate_spell_handler( owner_runtime, definition.id,
+                            definition.get_level_formula, "level-for-experience" );
+    validate_spell_handler( owner_runtime, definition.id,
+                            definition.exp_for_level_formula, "experience-for-level" );
     if( definition.max_book_level &&
         ( !fits_native_int( *definition.max_book_level ) ||
           *definition.max_book_level < 0 ) ) {

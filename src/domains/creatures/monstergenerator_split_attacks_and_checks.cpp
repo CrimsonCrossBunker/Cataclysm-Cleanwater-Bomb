@@ -13,7 +13,6 @@
 #include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/dialogue/condition.h"
 #include "domains/creatures/creature.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
@@ -125,8 +124,7 @@ mtype_special_attack MonsterGenerator::create_actor( const JsonObject &obj,
         new_attack = std::make_unique<mon_spellcasting_actor>();
     } else if( attack_type == "polymorph_special" ) {
         new_attack = std::make_unique<polymorph_special>();
-    } else if( attack_type == "eoc" ||
-               ( attack_type == "scripted" && obj.has_member( "//ccb_lua_attack_action" ) ) ) {
+    } else if( attack_type == "scripted" && obj.has_member( "//ccb_lua_attack_action" ) ) {
         new_attack = std::make_unique<mon_action_actor>();
     } else if( attack_type == "invalid" ) {
         new_attack = std::make_unique<invalid_mattack_actor>();
@@ -403,8 +401,7 @@ void monster_death_effect::load( const JsonObject &jo )
     optional( jo, was_loaded, "message", death_message, to_translation( "The %s dies!" ) );
     optional( jo, was_loaded, "effect", sp );
     optional( jo, was_loaded, "corpse_type", corpse_type, mdeath_type::NORMAL );
-    optional( jo, was_loaded, "eoc", eoc );
-    if( !was_loaded || jo.has_member( "eoc" ) ) {
+    if( !was_loaded ) {
         lua_platform_mod.clear();
         lua_platform_handler.clear();
     }

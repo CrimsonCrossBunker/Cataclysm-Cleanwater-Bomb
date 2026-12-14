@@ -22,7 +22,6 @@
 #include "activities/repair_activity.h"
 #include "domains/crafting/clothing_mod.h"
 #include "domains/map/clzones.h"
-#include "domains/dialogue/condition.h"
 #include "domains/systems/coordinates.h"
 #include "domains/crafting/crafting.h"
 #include "domains/creatures/creature.h"
@@ -363,37 +362,5 @@ std::optional<int> change_scent_iuse::use( Character *p, item &it, map *,
 std::unique_ptr<iuse_actor> change_scent_iuse::clone() const
 {
     return std::make_unique<change_scent_iuse>( *this );
-}
-
-std::unique_ptr<iuse_actor> effect_on_conditions_actor::clone() const
-{
-    return std::make_unique<effect_on_conditions_actor>( *this );
-}
-
-void effect_on_conditions_actor::load( const JsonObject &obj, const std::string &src )
-{
-    if( !src.empty() || obj.size() != std::string::npos ) {
-        obj.throw_error(
-            "iuse \"effect_on_conditions\" is retired; migrate to Lua Platform use_action" );
-    }
-}
-
-std::string effect_on_conditions_actor::get_name() const
-{
-    if( !menu_text.empty() ) {
-        return menu_text.translated();
-    }
-    return iuse_actor::get_name();
-}
-
-void effect_on_conditions_actor::info( const item &, std::vector<iteminfo> &dump ) const
-{
-    dump.emplace_back( "DESCRIPTION", description.translated() );
-}
-
-std::optional<int> effect_on_conditions_actor::use( Character *, item &,
-        map *, const tripoint_bub_ms & ) const
-{
-    return std::nullopt;
 }
 

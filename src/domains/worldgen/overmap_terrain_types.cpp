@@ -118,19 +118,14 @@ void oter_type_t::load( const JsonObject &jo, const std::string_view src )
     mandatory( jo, was_loaded, "see_cost", see_cost );
     optional( jo, was_loaded, "extras", extras, "none" );
     optional( jo, was_loaded, "mondensity", mondensity, 0 );
-    optional( jo, was_loaded, "entry_eoc", entry_EOC );
-    optional( jo, was_loaded, "exit_eoc", exit_EOC );
     // The ordered Lua loader carries this through deferred native inheritance.
     if( jo.has_member( "__ccb_on_entry" ) ) {
         const std::string handler = jo.get_string( "__ccb_on_entry" );
-        entry_EOC = effect_on_condition_id::NULL_ID();
         if( handler.empty() ) {
             lua_entry_handler.reset();
         } else {
             lua_entry_handler = oter_lua_handler{ std::string( src ), handler };
         }
-    } else if( jo.has_member( "entry_eoc" ) ) {
-        lua_entry_handler.reset();
     }
     optional( jo, was_loaded, "spawns", static_spawns );
     optional( jo, was_loaded, "color", color, nc_color_reader{} );

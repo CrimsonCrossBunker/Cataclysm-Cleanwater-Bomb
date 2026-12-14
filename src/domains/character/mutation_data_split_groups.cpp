@@ -19,10 +19,10 @@
 #include <vector>
 
 #include "domains/systems/color.h"
-#include "domains/dialogue/condition.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
+#include "domains/game/init.h"
 #include "domains/systems/localized_comparator.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/systems/memory_fast.h"
@@ -44,11 +44,28 @@ using TraitGroupMap =
     std::map<trait_group::Trait_group_tag, shared_ptr_fast<Trait_group>>;
 using TraitSet = std::set<trait_id>;
 
-static TraitSet trait_blacklist;
-static TraitGroupMap trait_groups;
+struct ccb::domains::registries::mutation_group_catalog_state {
+    TraitSet trait_blacklist;
+    TraitGroupMap trait_groups;
+    std::map<trait_id, trait_replacement> trait_migrations;
+    std::map<mutation_category_id, mutation_category_trait> mutation_category_traits;
 
-static std::map<trait_id, trait_replacement> trait_migrations;
-static trait_replacement trait_migration_remove{ std::nullopt, std::nullopt, true };
+    mutation_group_catalog_state() {
+        trait_groups.emplace( trait_group::Trait_group_tag( "EMPTY_GROUP" ),
+                              make_shared_fast<Trait_group_collection>( 100 ) );
+    }
+};
+
+namespace
+{
+ccb::domains::registries::mutation_group_catalog_state &mutation_group_catalog()
+{
+    return DynamicDataLoader::get_instance()
+           .domain_state<ccb::domains::registries::mutation_group_catalog_state>();
+}
+} // namespace
+
+static const trait_replacement trait_migration_remove{ std::nullopt, std::nullopt, true };
 
 std::vector<dream> dreams;
 
@@ -69,30 +86,30 @@ void ccb::domains::registries::truncate_dreams( const std::size_t count )
     }
 }
 std::map<mutation_category_id, std::vector<trait_id> > mutations_category;
-static std::map<mutation_category_id, mutation_category_trait> mutation_category_traits;
 
 const mutation_category_trait *
 ccb::domains::registries::mutation_category_registry_find( const std::string &id )
 {
-    const auto found = mutation_category_traits.find( mutation_category_id( id ) );
-    return found == mutation_category_traits.end() ? nullptr : &found->second;
+    const auto &traits = mutation_group_catalog().mutation_category_traits;
+    const auto found = traits.find( mutation_category_id( id ) );
+    return found == traits.end() ? nullptr : &found->second;
 }
 
 void ccb::domains::registries::mutation_category_registry_set(
     const mutation_category_trait &value )
 {
-    mutation_category_traits[value.id] = value;
+    mutation_group_catalog().mutation_category_traits[value.id] = value;
 }
 
 void ccb::domains::registries::mutation_category_registry_erase( const std::string &id )
 {
-    mutation_category_traits.erase( mutation_category_id( id ) );
+    mutation_group_catalog().mutation_category_traits.erase( mutation_category_id( id ) );
 }
 
 template<>
 bool string_id<Trait_group>::is_valid() const
 {
-    return trait_groups.count( *this );
+    return mutation_group_catalog().trait_groups.count( *this );
 }
 
 void mutation_category_trait::load( const JsonObject &jsobj )
@@ -114,7 +131,7 @@ void mutation_category_trait::load( const JsonObject &jsobj )
     optional( jsobj, false, "base_removal_chance", new_category.base_removal_chance, 100 );
     optional( jsobj, false, "base_removal_cost_mul", new_category.base_removal_cost_mul, 3.0f );
 
-    mutation_category_traits[new_category.id] = new_category;
+    mutation_group_catalog().mutation_category_traits[new_category.id] = new_category;
 }
 
 std::string mutation_category_trait::name() const
@@ -139,23 +156,26 @@ std::string mutation_category_trait::memorial_message_female() const
 
 const std::map<mutation_category_id, mutation_category_trait> &mutation_category_trait::get_all()
 {
-    return mutation_category_traits;
+    return mutation_group_catalog().mutation_category_traits;
 }
 
 const mutation_category_trait &mutation_category_trait::get_category(
     const mutation_category_id &category_id )
 {
-    return mutation_category_traits.find( category_id )->second;
+    return mutation_group_catalog().mutation_category_traits.find( category_id )->second;
 }
 
 void mutation_category_trait::reset()
 {
-    mutation_category_traits.clear();
+    if( auto *state = DynamicDataLoader::get_instance()
+                      .find_domain_state<ccb::domains::registries::mutation_group_catalog_state>() ) {
+        state->mutation_category_traits.clear();
+    }
 }
 
 void mutation_category_trait::check_consistency()
 {
-    for( const auto &pr : mutation_category_traits ) {
+    for( const auto &pr : mutation_group_catalog().mutation_category_traits ) {
         const mutation_category_trait &cat = pr.second;
         if( !cat.threshold_mut.is_empty() && !cat.threshold_mut.is_valid() ) {
             debugmsg( "Mutation category %s has threshold mutation %s, which does not exist",
@@ -213,141 +233,138 @@ static void check_consistency( const std::vector<trait_id> &mvec, const trait_id
     }
 }
 
+namespace
+{
+void check_prereq_category_slot( const mutation_branch &mdata,
+                                 const std::vector<trait_id> &prereqs,
+                                 const mutation_category_id &cat_id, int slot_num,
+                                 const mod_id &trait_source, bool basegame_trait )
+{
+    if( prereqs.empty() ) {
+        return;
+    }
+    bool found = false;
+    bool suppressed = false;
+    for( const trait_id &prereq_id : prereqs ) {
+        const mutation_branch &prereq = prereq_id.obj();
+        suppressed = suppressed || ( prereq.src.back().second != trait_source && !basegame_trait );
+        found = found ||
+                std::find( prereq.category.begin(), prereq.category.end(), cat_id ) != prereq.category.end();
+    }
+    if( !found && !suppressed ) {
+        debugmsg( "mutation %s is in category %s but none of its slot %d prereqs have this category",
+                  mdata.id.c_str(), cat_id.c_str(), slot_num );
+    }
+}
+
+void check_mutation_attack_damage_units( const trait_id &mid,
+        const std::vector<damage_unit> &units,
+        const char *damage_label )
+{
+    for( const damage_unit &dt : units ) {
+        if( !dt.type.is_valid() ) {
+            debugmsg( "Invalid %s type \"%s\" for a mutation attack in mutation %s",
+                      damage_label, dt.type.c_str(), mid.c_str() );
+        }
+    }
+}
+
+void check_single_mutation_branch( const mutation_branch &mdata )
+{
+    const trait_id &mid = mdata.id;
+    const mod_id &trait_source = mdata.src.back().second;
+    const bool basegame_trait = is_core_data_source( trait_source.str() );
+    const std::optional<scenttype_id> &s_id = mdata.scent_typeid;
+    for( const auto &style : mdata.initial_ma_styles ) {
+        if( !style.is_valid() ) {
+            debugmsg( "mutation %s refers to undefined martial art style %s", mid.c_str(), style.c_str() );
+        }
+    }
+    for( const std::string &type : mdata.types ) {
+        if( !mutation_type_exists( type ) ) {
+            debugmsg( "mutation %s refers to undefined mutation type %s", mid.c_str(), type );
+        }
+    }
+    if( mid->transform && !mid->transform->target.is_valid() ) {
+        debugmsg( "mutation %s transform uses undefined target %s", mid.c_str(),
+                  mid->transform->target.c_str() );
+    }
+    for( const std::pair<const skill_id, int> &elem : mdata.craft_skill_bonus ) {
+        if( !elem.first.is_valid() ) {
+            debugmsg( "mutation %s craft_skill_bonus uses undefined skill %s", mid.c_str(),
+                      elem.first.c_str() );
+        }
+    }
+    for( const std::pair<const species_id, int> &elem : mdata.anger_relations ) {
+        if( !elem.first.is_valid() ) {
+            debugmsg( "mutation %s refers to undefined species id %s", mid.c_str(), elem.first.c_str() );
+        }
+    }
+    if( s_id && !s_id.value().is_valid() ) {
+        debugmsg( "mutation %s refers to undefined scent type %s", mid.c_str(), s_id.value().c_str() );
+    }
+    for( const trait_id &replacement : mdata.replacements ) {
+        const mutation_branch &rdata = replacement.obj();
+        if( rdata.src.back().second != trait_source && !basegame_trait ) {
+            continue;
+        }
+        for( const mutation_category_id &cat : rdata.category ) {
+            if( std::find( mdata.category.begin(), mdata.category.end(), cat ) == mdata.category.end() ) {
+                debugmsg( "mutation %s lacks category %s present in replacement mutation %s", mid.c_str(),
+                          cat.c_str(), replacement.c_str() );
+            }
+        }
+    }
+    for( const trait_id &addition : mdata.additions ) {
+        if( mdata.category.empty() ) {
+            break;
+        }
+        const mutation_branch &adata = addition.obj();
+        if( adata.src.back().second != trait_source && !basegame_trait ) {
+            continue;
+        }
+        bool found = false;
+        for( const mutation_category_id &cat : adata.category ) {
+            found = found ||
+                    std::find( mdata.category.begin(), mdata.category.end(), cat ) != mdata.category.end();
+        }
+        if( !found ) {
+            debugmsg( "categories in mutation %s don't match any category present in additive mutation %s",
+                      mid.c_str(), addition.c_str() );
+        }
+    }
+    for( const mutation_category_id &cat_id : mdata.category ) {
+        check_prereq_category_slot( mdata, mdata.prereqs, cat_id, 1, trait_source, basegame_trait );
+        check_prereq_category_slot( mdata, mdata.prereqs2, cat_id, 2, trait_source, basegame_trait );
+    }
+    for( const std::pair<const bodypart_str_id, resistances> &ma : mdata.armor ) {
+        for( const std::pair<const damage_type_id, float> &dt : ma.second.resist_vals ) {
+            if( !dt.first.is_valid() ) {
+                debugmsg( "Invalid armor type \"%s\" for mutation %s", dt.first.c_str(), mdata.id.c_str() );
+            }
+        }
+    }
+    for( const mut_attack &atk : mdata.attacks_granted ) {
+        check_mutation_attack_damage_units( mdata.id, atk.base_damage.damage_units, "base_damage" );
+        check_mutation_attack_damage_units( mdata.id, atk.strength_damage.damage_units, "strength_damage" );
+    }
+    if( mdata.activated && !mdata.player_display ) {
+        debugmsg( "mutation %s is not displayed but set as active" );
+    }
+    check_has_cyclic_dependency( mid );
+    ::check_consistency( mdata.prereqs, mid, "prereqs" );
+    ::check_consistency( mdata.prereqs2, mid, "prereqs2" );
+    ::check_consistency( mdata.threshreq, mid, "threshreq" );
+    ::check_consistency( mdata.cancels, mid, "cancels" );
+    ::check_consistency( mdata.replacements, mid, "replacements" );
+    ::check_consistency( mdata.additions, mid, "additions" );
+}
+} // namespace
+
 void mutation_branch::check_consistency()
 {
     for( const mutation_branch &mdata : get_all() ) {
-        const trait_id &mid = mdata.id;
-        const mod_id &trait_source = mdata.src.back().second;
-        const bool basegame_trait = is_core_data_source( trait_source.str() );
-        const std::optional<scenttype_id> &s_id = mdata.scent_typeid;
-        const std::map<species_id, int> &an_id = mdata.anger_relations;
-        for( const auto &style : mdata.initial_ma_styles ) {
-            if( !style.is_valid() ) {
-                debugmsg( "mutation %s refers to undefined martial art style %s", mid.c_str(), style.c_str() );
-            }
-        }
-        for( const std::string &type : mdata.types ) {
-            if( !mutation_type_exists( type ) ) {
-                debugmsg( "mutation %s refers to undefined mutation type %s", mid.c_str(), type );
-            }
-        }
-        if( mid->transform ) {
-            const trait_id tid = mid->transform->target;
-            if( !tid.is_valid() ) {
-                debugmsg( "mutation %s transform uses undefined target %s", mid.c_str(), tid.c_str() );
-            }
-        }
-        for( const std::pair<const skill_id, int> &elem : mdata.craft_skill_bonus ) {
-            if( !elem.first.is_valid() ) {
-                debugmsg( "mutation %s craft_skill_bonus uses undefined skill %s", mid.c_str(),
-                          elem.first.c_str() );
-            }
-        }
-        for( const std::pair<const species_id, int> &elem : an_id ) {
-            if( !elem.first.is_valid() ) {
-                debugmsg( "mutation %s refers to undefined species id %s", mid.c_str(), elem.first.c_str() );
-            }
-        }
-        if( s_id && !s_id.value().is_valid() ) {
-            debugmsg( "mutation %s refers to undefined scent type %s", mid.c_str(), s_id.value().c_str() );
-        }
-        // Suppress these onload warnings for overlapping mods
-        for( const trait_id &replacement : mdata.replacements ) {
-            const mutation_branch &rdata = replacement.obj();
-            bool suppressed = rdata.src.back().second != trait_source && !basegame_trait;
-            for( const mutation_category_id &cat : rdata.category ) {
-                if( std::find( mdata.category.begin(), mdata.category.end(), cat ) == mdata.category.end() &&
-                    !suppressed ) {
-                    debugmsg( "mutation %s lacks category %s present in replacement mutation %s", mid.c_str(),
-                              cat.c_str(), replacement.c_str() );
-                }
-            }
-        }
-        for( const trait_id &addition : mdata.additions ) {
-            if( mdata.category.empty() ) {
-                break;
-            }
-            const mutation_branch &adata = addition.obj();
-            bool found = false;
-            bool suppressed = adata.src.back().second != trait_source && !basegame_trait;
-            for( const mutation_category_id &cat : adata.category ) {
-                found = found ||
-                        std::find( mdata.category.begin(), mdata.category.end(), cat ) != mdata.category.end();
-            }
-            if( !found && !suppressed ) {
-                debugmsg( "categories in mutation %s don't match any category present in additive mutation %s",
-                          mid.c_str(), addition.c_str() );
-            }
-        }
-
-        for( const mutation_category_id &cat_id : mdata.category ) {
-            if( !mdata.prereqs.empty() ) {
-                bool found = false;
-                bool suppressed = false;
-                for( const trait_id &prereq_id : mdata.prereqs ) {
-                    const mutation_branch &prereq = prereq_id.obj();
-                    suppressed = suppressed || ( prereq.src.back().second != trait_source && !basegame_trait );
-                    found = found ||
-                            std::find( prereq.category.begin(), prereq.category.end(), cat_id ) != prereq.category.end();
-                }
-                if( !found && !suppressed ) {
-                    debugmsg( "mutation %s is in category %s but none of its slot 1 prereqs have this category",
-                              mid.c_str(), cat_id.c_str() );
-                }
-            }
-
-            if( !mdata.prereqs2.empty() ) {
-                bool found = false;
-                bool suppressed = false;
-                for( const trait_id &prereq_id : mdata.prereqs2 ) {
-                    const mutation_branch &prereq = prereq_id.obj();
-                    suppressed = suppressed || ( prereq.src.back().second != trait_source && !basegame_trait );
-                    found = found ||
-                            std::find( prereq.category.begin(), prereq.category.end(), cat_id ) != prereq.category.end();
-                }
-                if( !found && !suppressed ) {
-                    debugmsg( "mutation %s is in category %s but none of its slot 2 prereqs have this category",
-                              mid.c_str(), cat_id.c_str() );
-                }
-            }
-        }
-
-        for( const std::pair<const bodypart_str_id, resistances> &ma : mdata.armor ) {
-            for( const std::pair<const damage_type_id, float> &dt : ma.second.resist_vals ) {
-                if( !dt.first.is_valid() ) {
-                    debugmsg( "Invalid armor type \"%s\" for mutation %s", dt.first.c_str(), mdata.id.c_str() );
-                }
-            }
-        }
-
-        for( const mut_attack &atk : mdata.attacks_granted ) {
-            for( const damage_unit &dt : atk.base_damage.damage_units ) {
-                if( !dt.type.is_valid() ) {
-                    debugmsg( "Invalid base_damage type \"%s\" for a mutation attack in mutation %s", dt.type.c_str(),
-                              mdata.id.c_str() );
-                }
-            }
-            for( const damage_unit &dt : atk.strength_damage.damage_units ) {
-                if( !dt.type.is_valid() ) {
-                    debugmsg( "Invalid strength_damage type \"%s\" for a mutation attack in mutation %s",
-                              dt.type.c_str(), mdata.id.c_str() );
-                }
-            }
-        }
-
-        // We need to display active mutations in the UI.
-        if( mdata.activated && !mdata.player_display ) {
-            debugmsg( "mutation %s is not displayed but set as active" );
-        }
-
-        check_has_cyclic_dependency( mid );
-
-        ::check_consistency( mdata.prereqs, mid, "prereqs" );
-        ::check_consistency( mdata.prereqs2, mid, "prereqs2" );
-        ::check_consistency( mdata.threshreq, mid, "threshreq" );
-        ::check_consistency( mdata.cancels, mid, "cancels" );
-        ::check_consistency( mdata.replacements, mid, "replacements" );
-        ::check_consistency( mdata.additions, mid, "additions" );
+        check_single_mutation_branch( mdata );
     }
 }
 
@@ -423,30 +440,33 @@ bool trait_display_nocolor_sort( const trait_id &a, const trait_id &b ) noexcept
 
 void mutation_branch::load_trait_blacklist( const JsonObject &jsobj )
 {
+    auto &blacklist = mutation_group_catalog().trait_blacklist;
     for( const std::string line : jsobj.get_array( "traits" ) ) {
-        trait_blacklist.insert( trait_id( line ) );
+        blacklist.insert( trait_id( line ) );
     }
 }
 
 void ccb::domains::registries::insert_platform_trait_blacklist(
     const std::vector<std::string> &entries )
 {
+    auto &blacklist = mutation_group_catalog().trait_blacklist;
     for( const std::string &entry : entries ) {
-        trait_blacklist.insert( trait_id( entry ) );
+        blacklist.insert( trait_id( entry ) );
     }
 }
 
 void ccb::domains::registries::erase_platform_trait_blacklist(
     const std::vector<std::string> &entries )
 {
+    auto &blacklist = mutation_group_catalog().trait_blacklist;
     for( const std::string &entry : entries ) {
-        trait_blacklist.erase( trait_id( entry ) );
+        blacklist.erase( trait_id( entry ) );
     }
 }
 
 bool mutation_branch::trait_is_blacklisted( const trait_id &tid )
 {
-    return trait_blacklist.count( tid );
+    return mutation_group_catalog().trait_blacklist.count( tid );
 }
 
 void mutation_branch::load_trait_migration( const JsonObject &jo )
@@ -470,14 +490,17 @@ void mutation_branch::load_trait_migration( const JsonObject &jo )
                         ", but did not specify how to migrate!" );
     }
 
-    trait_migrations[ target ] = replacement;
+    mutation_group_catalog().trait_migrations[ target ] = replacement;
 }
 
 const trait_replacement &mutation_branch::trait_migration( const trait_id &tid )
 {
-    auto it = trait_migrations.find( tid );
-    if( it != trait_migrations.end() ) {
-        return it->second;
+    if( const auto *state = DynamicDataLoader::get_instance()
+                          .find_domain_state<ccb::domains::registries::mutation_group_catalog_state>() ) {
+        auto it = state->trait_migrations.find( tid );
+        if( it != state->trait_migrations.end() ) {
+            return it->second;
+        }
     }
 
     return trait_migration_remove;
@@ -500,7 +523,7 @@ void ccb::domains::registries::refresh_mutation_registry_cache()
 
 void mutation_branch::finalize_trait_blacklist()
 {
-    for( const auto &trait : trait_blacklist ) {
+    for( const auto &trait : mutation_group_catalog().trait_blacklist ) {
         if( !trait.is_valid() ) {
             debugmsg( "trait on blacklist %s does not exist", trait.c_str() );
         }
@@ -528,22 +551,23 @@ void ccb::domains::registries::insert_platform_trait_group(
                                     static_cast<int>( entry.weight ) );
         }
     }
-    trait_groups[trait_group::Trait_group_tag( id )] = std::move( group );
+    mutation_group_catalog().trait_groups[trait_group::Trait_group_tag( id )] = std::move( group );
 }
 
 void ccb::domains::registries::erase_platform_trait_group(
     const std::string &id )
 {
-    trait_groups.erase( trait_group::Trait_group_tag( id ) );
+    mutation_group_catalog().trait_groups.erase( trait_group::Trait_group_tag( id ) );
 }
 
 static Trait_group &make_group_or_throw( const trait_group::Trait_group_tag &gid,
         bool is_collection )
 {
+    auto &groups = mutation_group_catalog().trait_groups;
     // NOTE: If the gid is already in the map, emplace will just return an iterator to it
     auto found = ( is_collection
-                   ? trait_groups.emplace( gid, make_shared_fast<Trait_group_collection>( 100 ) )
-                   : trait_groups.emplace( gid, make_shared_fast<Trait_group_distribution>( 100 ) ) ).first;
+                   ? groups.emplace( gid, make_shared_fast<Trait_group_collection>( 100 ) )
+                   : groups.emplace( gid, make_shared_fast<Trait_group_distribution>( 100 ) ) ).first;
     // Evidently, making the collection/distribution separation better has made the code for this check worse.
     if( is_collection ) {
         if( found->second->is_distribution_group() ) {
@@ -679,15 +703,17 @@ void mutation_branch::add_entry( Trait_group &tg, const JsonObject &obj )
 shared_ptr_fast<Trait_group> mutation_branch::get_group( const
         trait_group::Trait_group_tag &gid )
 {
-    auto found = trait_groups.find( gid );
-    return found != trait_groups.end() ? found->second : nullptr;
+    const auto &groups = mutation_group_catalog().trait_groups;
+    auto found = groups.find( gid );
+    return found != groups.end() ? found->second : nullptr;
 }
 
 std::vector<trait_group::Trait_group_tag> mutation_branch::get_all_group_names()
 {
+    const auto &groups = mutation_group_catalog().trait_groups;
     std::vector<trait_group::Trait_group_tag> rval;
-    rval.reserve( trait_groups.size() );
-    for( auto &group : trait_groups ) {
+    rval.reserve( groups.size() );
+    for( const auto &group : groups ) {
         rval.push_back( group.first );
     }
     return rval;
@@ -695,13 +721,13 @@ std::vector<trait_group::Trait_group_tag> mutation_branch::get_all_group_names()
 
 bool mutation_category_is_valid( const mutation_category_id &cat )
 {
-    return mutation_category_traits.count( cat );
+    return mutation_group_catalog().mutation_category_traits.count( cat );
 }
 
 template<>
 bool string_id<mutation_category_trait>::is_valid() const
 {
-    return mutation_category_traits.count( *this );
+    return mutation_group_catalog().mutation_category_traits.count( *this );
 }
 
 bool mutation_is_in_category( const trait_id &mut, const mutation_category_id &cat )
@@ -713,8 +739,9 @@ bool mutation_is_in_category( const trait_id &mut, const mutation_category_id &c
 void ccb::internal::mutation_data_split::reset_trait_groups_and_blacklist()
 {
     mutations_category.clear();
-    trait_blacklist.clear();
-    trait_groups.clear();
-    trait_groups.emplace( Trait_group_EMPTY_GROUP,
-                          make_shared_fast<Trait_group_collection>( 100 ) );
+    auto &catalog = mutation_group_catalog();
+    catalog.trait_blacklist.clear();
+    catalog.trait_groups.clear();
+    catalog.trait_groups.emplace( Trait_group_EMPTY_GROUP,
+                                  make_shared_fast<Trait_group_collection>( 100 ) );
 }

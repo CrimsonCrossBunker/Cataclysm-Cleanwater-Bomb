@@ -238,6 +238,7 @@ struct shopkeeper_entry_definition_data {
     std::string item_group;
     detail::authored_text message;
     std::int64_t rate = 0;
+    std::string condition_handler;
 };
 
 struct shopkeeper_blacklist_definition_data {

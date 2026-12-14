@@ -698,8 +698,7 @@ bool mission_type::parse_funcs( const JsonObject &jo, std::string_view src,
     };
     append_handlers( "//ccb_lua_mission_before_rewards" );
 #endif
-    talk_effect_t talk_effects;
-    talk_effects.load_effect( jo, "effect", src );
+    const talk_effect_t talk_effects( jo, "effect", src );
     for( const talk_effect_fun_t &effect : talk_effects.effects ) {
         append_effect( effect );
     }

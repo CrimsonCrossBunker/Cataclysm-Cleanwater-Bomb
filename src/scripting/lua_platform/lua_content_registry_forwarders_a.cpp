@@ -494,7 +494,6 @@ std::vector<item_category_snapshot_entry> item_category_snapshot()
     return out;
 }
 
-generic_factory<jmath_func> &jmath_func_registry() { return ccb::domains::registries::jmath_func_registry(); }
 generic_factory<json_flag> &json_flag_registry()
 {
     return ccb::domains::registries::json_flag_registry();

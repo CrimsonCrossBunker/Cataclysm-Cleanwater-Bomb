@@ -17,7 +17,6 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/character/character_attire.h"
-#include "domains/dialogue/condition.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
@@ -103,8 +102,7 @@ void gun_actor::load_internal( const JsonObject &obj, const std::string & )
     }
 
     if( obj.has_member( "condition" ) ) {
-        read_condition( obj, "condition", condition, false );
-        has_condition = true;
+        obj.throw_error_at( "condition", "Monster attack JSON conditions are retired; use Lua monster attack predicates" );
     }
 
     obj.read( "max_ammo", max_ammo );
@@ -396,8 +394,7 @@ void polymorph_special::load_internal( const JsonObject &jo, const std::string &
     optional( jo, was_loaded, "poly_keep_anger", keep_anger, true );
 
     if( jo.has_member( "condition" ) ) {
-        read_condition( jo, "condition", condition, false );
-        has_condition = true;
+        jo.throw_error_at( "condition", "Monster attack JSON conditions are retired; use Lua monster attack predicates" );
     }
 }
 

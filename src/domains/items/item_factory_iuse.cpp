@@ -457,8 +457,7 @@ void Item_factory::init()
         salvage_actor, place_trap_actor, emit_actor, saw_barrel_actor, saw_stock_actor,
         molle_attach_actor, molle_detach_actor, install_bionic_actor,
         detach_gunmods_actor, modify_gunmods_actor, link_up_actor, deploy_tent_actor,
-        learn_spell_actor, cast_spell_actor, weigh_self_actor, sew_advanced_actor,
-        effect_on_conditions_actor
+        learn_spell_actor, cast_spell_actor, weigh_self_actor, sew_advanced_actor
     >();
 
     // An empty dummy group, it will not spawn anything. However, it makes that item group

@@ -432,84 +432,81 @@ void suffer::from_nyctophobia( Character &you )
 
 void suffer::from_artifact_resonance( Character &you, int amt )
 {
-    int rng_outcome;
-    if( ccb::sim::random::range( you.world(),  0, 3600 + std::floor( amt / 2000 ) ) > 3600 ) {
-        if( amt > 12500 && ccb::sim::random::chance( you.world(),  2 ) ) {
-            //deadly effects from way too high resonance
-            rng_outcome = ccb::sim::random::range( you.world(),  1, 3 );
-            if( rng_outcome == 1 ) {
-                you.add_msg_player_or_npc( m_bad, _( "You attract the attention of something horrible." ),
-                                           _( "<npcname> attracts the attention of something horrible." ) );
-                map &here = you.active_map();
-                for( const tripoint_bub_ms &dest : here.points_in_radius( you.pos_bub(), 12 ) ) {
-                    if( ccb::domains::maps::is_cornerfloor( here,  dest ) ) {
-                        here.add_field( dest, fd_tindalos_rift, 3 );
-                        ccb::sim::messages::push( you.world(),  m_info, _( "You hear a low-pitched echoing howl." ) );
-                    }
+    if( ccb::sim::random::range( you.world(),  0, 3600 + std::floor( amt / 2000 ) ) <= 3600 ) {
+        return;
+    }
+    const int rng_outcome = ccb::sim::random::range( you.world(),  1, 3 );
+    if( amt > 12500 && ccb::sim::random::chance( you.world(),  2 ) ) {
+        //deadly effects from way too high resonance
+        if( rng_outcome == 1 ) {
+            you.add_msg_player_or_npc( m_bad, _( "You attract the attention of something horrible." ),
+                                       _( "<npcname> attracts the attention of something horrible." ) );
+            map &here = you.active_map();
+            for( const tripoint_bub_ms &dest : here.points_in_radius( you.pos_bub(), 12 ) ) {
+                if( ccb::domains::maps::is_cornerfloor( here,  dest ) ) {
+                    here.add_field( dest, fd_tindalos_rift, 3 );
+                    ccb::sim::messages::push( you.world(),  m_info, _( "You hear a low-pitched echoing howl." ) );
                 }
-            } else if( rng_outcome == 2 ) {
-                you.add_msg_player_or_npc( m_bad, _( "Reality gives way under your feet like rotten scaffolding." ),
-                                           _( "Reality gives way under <npcname>'s feet like rotten scaffolding." ) );
-                map &here = you.active_map();
-                here.add_field( you.pos_bub(), fd_fatigue, 1 );
-            } else if( rng_outcome == 3 ) {
-                you.add_msg_player_or_npc( m_bad, _( "You suddenly lose all substance and corporeality." ),
-                                           _( "<npcname> suddenly loses all substance and corporeality." ) );
-                you.add_effect( effect_incorporeal, 1_minutes );
             }
-        } else if( amt > 7500 && ccb::sim::random::chance( you.world(),  2 ) ) {
-            //severe effects from very high resonance
-            rng_outcome = ccb::sim::random::range( you.world(),  1, 3 );
-            if( rng_outcome == 1 ) {
-                you.add_msg_player_or_npc( m_bad, _( "You are suddenly beset with agonizing, unbearable pain." ),
-                                           _( "<npcname> suddenly cries out in agony." ) );
-                you.mod_pain( 100 );
-                ccb::domains::character::shout( you );
-            } else if( rng_outcome == 2 ) {
-                you.add_msg_player_or_npc( m_bad, _( "The air folds and distorts around you." ),
-                                           _( "The air folds and distorts around <npcname>." ) );
-                teleport::teleport_creature( you );
-            } else if( rng_outcome == 3 ) {
-                you.add_msg_player_or_npc( m_bad, _( "You're bombarded with radioactive energy!" ),
-                                           _( "<npcname> is bombarded with radioactive energy!" ) );
-                ccb::domains::character::irradiate( you,  5, true );
-                ccb::domains::character::irradiate( you,  45, false );
-            }
-        } else if( amt > 4500 && ccb::sim::random::chance( you.world(),  2 ) ) {
-            //bad effects from moderately high resonance
-            rng_outcome = ccb::sim::random::range( you.world(),  1, 3 );
-            if( rng_outcome == 1  && !you.body_state().in_vehicle ) {
-                you.add_msg_player_or_npc( m_bad, _( "You suddenly shift slightly." ),
-                                           _( "<npcname> suddenly shifts slightly." ) );
-                teleport::teleport_creature( you, 1, 1, true, false );
-            } else if( rng_outcome == 2 ) {
-                you.add_msg_player_or_npc( m_bad,
-                                           _( "You hear a painfully loud grinding noise from your location." ),
-                                           _( "A painfully loud grinding noise suddenly blares from the location of <npcname>." ) );
-                sounds::sound( you.world(), you.pos_bub(), 5000, sounds::sound_t::movement,
-                               _( "A horribly loud grinding sound!" ),
-                               true, "misc", "scraping" );
-            } else if( rng_outcome == 3 ) {
-                you.add_msg_player_or_npc( m_bad,
-                                           _( "The air suddenly crackles around you." ),
-                                           _( "The air suddenly crackles around <npcname>." ) );
-                ccb::domains::character::irradiate( you,  10, false );
-            }
-        } else {
-            //mild effects from somewhat high resonance
-            rng_outcome = ccb::sim::random::range( you.world(),  1, 3 );
-            if( rng_outcome == 1 ) {
-                you.add_msg_if_player( m_bad,
-                                       _( "You suddenly feel a sharp, stabbing pain with no apparent source." ) );
-                you.mod_pain( 5 );
-            } else if( rng_outcome == 2 ) {
-                you.add_msg_if_player( m_bad,
-                                       _( "Your vision becomes blurry and you suddenly feel like you're falling." ) );
-                you.add_effect( effect_visuals, 5_minutes );
-            } else if( rng_outcome == 3 ) {
-                you.add_msg_if_player( m_bad, _( "You suddenly feel very queasy." ) );
-                you.add_effect( effect_nausea, 5_minutes );
-            }
+        } else if( rng_outcome == 2 ) {
+            you.add_msg_player_or_npc( m_bad, _( "Reality gives way under your feet like rotten scaffolding." ),
+                                       _( "Reality gives way under <npcname>'s feet like rotten scaffolding." ) );
+            map &here = you.active_map();
+            here.add_field( you.pos_bub(), fd_fatigue, 1 );
+        } else if( rng_outcome == 3 ) {
+            you.add_msg_player_or_npc( m_bad, _( "You suddenly lose all substance and corporeality." ),
+                                       _( "<npcname> suddenly loses all substance and corporeality." ) );
+            you.add_effect( effect_incorporeal, 1_minutes );
+        }
+    } else if( amt > 7500 && ccb::sim::random::chance( you.world(),  2 ) ) {
+        //severe effects from very high resonance
+        if( rng_outcome == 1 ) {
+            you.add_msg_player_or_npc( m_bad, _( "You are suddenly beset with agonizing, unbearable pain." ),
+                                       _( "<npcname> suddenly cries out in agony." ) );
+            you.mod_pain( 100 );
+            ccb::domains::character::shout( you );
+        } else if( rng_outcome == 2 ) {
+            you.add_msg_player_or_npc( m_bad, _( "The air folds and distorts around you." ),
+                                       _( "The air folds and distorts around <npcname>." ) );
+            teleport::teleport_creature( you );
+        } else if( rng_outcome == 3 ) {
+            you.add_msg_player_or_npc( m_bad, _( "You're bombarded with radioactive energy!" ),
+                                       _( "<npcname> is bombarded with radioactive energy!" ) );
+            ccb::domains::character::irradiate( you,  5, true );
+            ccb::domains::character::irradiate( you,  45, false );
+        }
+    } else if( amt > 4500 && ccb::sim::random::chance( you.world(),  2 ) ) {
+        //bad effects from moderately high resonance
+        if( rng_outcome == 1 && !you.body_state().in_vehicle ) {
+            you.add_msg_player_or_npc( m_bad, _( "You suddenly shift slightly." ),
+                                       _( "<npcname> suddenly shifts slightly." ) );
+            teleport::teleport_creature( you, 1, 1, true, false );
+        } else if( rng_outcome == 2 ) {
+            you.add_msg_player_or_npc( m_bad,
+                                       _( "You hear a painfully loud grinding noise from your location." ),
+                                       _( "A painfully loud grinding noise suddenly blares from the location of <npcname>." ) );
+            sounds::sound( you.world(), you.pos_bub(), 5000, sounds::sound_t::movement,
+                           _( "A horribly loud grinding sound!" ),
+                           true, "misc", "scraping" );
+        } else if( rng_outcome == 3 ) {
+            you.add_msg_player_or_npc( m_bad,
+                                       _( "The air suddenly crackles around you." ),
+                                       _( "The air suddenly crackles around <npcname>." ) );
+            ccb::domains::character::irradiate( you,  10, false );
+        }
+    } else {
+        //mild effects from somewhat high resonance
+        if( rng_outcome == 1 ) {
+            you.add_msg_if_player( m_bad,
+                                   _( "You suddenly feel a sharp, stabbing pain with no apparent source." ) );
+            you.mod_pain( 5 );
+        } else if( rng_outcome == 2 ) {
+            you.add_msg_if_player( m_bad,
+                                   _( "Your vision becomes blurry and you suddenly feel like you're falling." ) );
+            you.add_effect( effect_visuals, 5_minutes );
+        } else if( rng_outcome == 3 ) {
+            you.add_msg_if_player( m_bad, _( "You suddenly feel very queasy." ) );
+            you.add_effect( effect_nausea, 5_minutes );
         }
     }
 }
@@ -540,8 +537,8 @@ void ccb::domains::character::suffer( Character &char_self )
                                              0 ) != 0 ) {
             suffer::water_damage( char_self );
         }
-        if( char_self.has_active_mutation( mut_id ) || ( !mut_id->activated &&
-                                               ( !mut_id->processed_eocs.empty() || mut_id->platform_on_process ) ) ) {
+        if( char_self.has_active_mutation( mut_id ) ||
+            ( !mut_id->activated && mut_id->platform_on_process ) ) {
             suffer::mutation_power( char_self, mut_id );
         }
     }

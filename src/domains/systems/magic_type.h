@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "domains/systems/color.h"
-#include "domains/dialogue/dialogue_helpers.h"
 #include "domains/systems/type_id.h"
 
 class JsonObject;
@@ -49,21 +48,21 @@ class magic_type
         void load( const JsonObject &jo, std::string_view src );
         void serialize( JsonOut &json ) const;
 
-        // these two formulas should be the inverse of eachother.  The spell xp will break if this is not the case.
-        std::optional<jmath_func_id> get_level_formula_id;
-        std::optional<jmath_func_id> exp_for_level_formula_id;
-
-        std::optional<jmath_func_id> casting_xp_formula_id;
-        std::optional<jmath_func_id> failure_chance_formula_id;
         std::optional<magic_energy_type> energy_source;
         std::optional<vitamin_id> vitamin_energy_source_; // NOLINT(cata-serialize)
         std::optional<nc_color> energy_color_; // NOLINT(cata-serialize)
         std::set<std::string> cannot_cast_flags; // string flags
         std::optional<std::string> cannot_cast_message;
         std::optional<int> max_book_level;
-        dbl_or_var failure_cost_percent;
-        dbl_or_var failure_exp_percent;
-        std::vector<effect_on_condition_id> failure_eocs;
+        double failure_cost_percent = 0.0;
+        double failure_exp_percent = 0.2;
+        std::string lua_formula_mod; // NOLINT(cata-serialize)
+        std::string lua_level_for_experience_handler; // NOLINT(cata-serialize)
+        std::string lua_experience_for_level_handler; // NOLINT(cata-serialize)
+        std::string lua_casting_experience_handler; // NOLINT(cata-serialize)
+        std::string lua_failure_chance_handler; // NOLINT(cata-serialize)
+        std::string lua_failure_cost_handler; // NOLINT(cata-serialize)
+        std::string lua_failure_experience_handler; // NOLINT(cata-serialize)
         std::string lua_failure_mod; // NOLINT(cata-serialize)
         std::string lua_failure_handler; // NOLINT(cata-serialize)
 

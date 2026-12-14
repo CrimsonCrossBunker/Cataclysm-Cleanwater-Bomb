@@ -16,7 +16,6 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/character/character_attire.h"
-#include "domains/dialogue/condition.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
@@ -110,8 +109,7 @@ void leap_actor::load_internal( const JsonObject &obj, const std::string & )
               to_translation( "The %s leaps!" ) );
 
     if( obj.has_member( "condition" ) ) {
-        read_condition( obj, "condition", condition, false );
-        has_condition = true;
+        obj.throw_error_at( "condition", "Monster attack JSON conditions are retired; use Lua monster attack predicates" );
     }
 
     if( obj.has_array( "self_effects" ) ) {
@@ -128,6 +126,69 @@ std::unique_ptr<mattack_actor> leap_actor::clone() const
     return std::make_unique<leap_actor>( *this );
 }
 
+namespace
+{
+bool has_clear_leap_path( const map &here, const monster &z, const tripoint_bub_ms &dest )
+{
+    std::vector<tripoint_bub_ms> line = ccb::domains::maps::find_clear_path( here, z.pos_bub(), dest );
+    for( const tripoint_bub_ms &i : line ) {
+        if( here.impassable( i ) ) {
+            add_msg_debug( debugmode::DF_MATTACK, "Path blocked, candidate discarded" );
+            return false;
+        }
+        if( here.has_flag_ter( ter_furn_flag::TFLAG_SMALL_PASSAGE, i ) &&
+            z.get_size() > creature_size::medium ) {
+            add_msg_debug( debugmode::DF_MATTACK, "Small passage can't pass, candidate discarded" );
+            return false;
+        }
+    }
+    return true;
+}
+
+std::vector<tripoint_bub_ms> filter_leap_options(
+    const map &here, const monster &z,
+    const std::multimap<int, tripoint_bub_ms> &candidates,
+    bool random_leap )
+{
+    std::vector<tripoint_bub_ms> options;
+    int best = std::numeric_limits<int>::max();
+    for( const auto &candidate : candidates ) {
+        const int cur_dist = candidate.first;
+        const tripoint_bub_ms &dest = candidate.second;
+        if( cur_dist > best && !random_leap ) {
+            add_msg_debug( debugmode::DF_MATTACK,
+                           "Distance %d larger than previous best %d, candidate discarded", cur_dist, best );
+            break;
+        }
+        if( !z.sees( here, dest ) ) {
+            add_msg_debug( debugmode::DF_MATTACK, "Can't see destination, candidate discarded" );
+            continue;
+        }
+        if( !ccb::domains::game::is_empty( *z.world(), dest ) ) {
+            continue;
+        }
+        if( !has_clear_leap_path( here, z, dest ) ) {
+            continue;
+        }
+        options.push_back( dest );
+        best = cur_dist;
+    }
+    return options;
+}
+
+void apply_leap_self_effects( monster &z, map &here, const std::vector<mon_effect_data> &self_effects )
+{
+    for( const mon_effect_data &eff : self_effects ) {
+        if( ccb::sim::random::ratio( here.world(), eff.chance, 100 ) ) {
+            z.add_effect( eff.id, time_duration::from_turns( ccb::sim::random::range( here.world(),
+                          eff.duration.first, eff.duration.second ) ),
+                          eff.permanent,
+                          ccb::sim::random::range( here.world(), eff.intensity.first, eff.intensity.second ) );
+        }
+    }
+}
+} // namespace
+
 bool leap_actor::call( monster &z ) const
 {
     if( !z.has_dest() || !z.can_act() || !z.move_effects( false ) ) {
@@ -143,7 +204,6 @@ bool leap_actor::call( monster &z ) const
         }
     }
 
-    std::vector<tripoint_bub_ms> options;
     const tripoint_abs_ms target_abs = z.get_dest();
     // Calculate distance to target
     const float best_float = rl_dist( z.pos_abs(), target_abs );
@@ -153,9 +213,6 @@ bool leap_actor::call( monster &z ) const
         return false;
     }
 
-    // We wanted the float for range check
-    // int here will make the jumps more random
-    int best = std::numeric_limits<int>::max();
     if( !allow_no_target && z.attack_target() == nullptr ) {
         add_msg_debug( debugmode::DF_MATTACK, "Leaping without a target disabled" );
         return false;
@@ -172,8 +229,8 @@ bool leap_actor::call( monster &z ) const
                            candidate.to_string_writable() );
             continue;
         }
-        float leap_dist = trigdist ? trig_dist( z.pos_bub(), candidate ) :
-                          square_dist( z.pos_bub(), candidate );
+        const float leap_dist = trigdist ? trig_dist( z.pos_bub(), candidate ) :
+                                square_dist( z.pos_bub(), candidate );
         add_msg_debug( debugmode::DF_MATTACK,
                        "Candidate coordinates %s, distance %.1f, min range %.1f, max range %.1f",
                        candidate.to_string_writable(), leap_dist, min_range, max_range );
@@ -182,7 +239,7 @@ bool leap_actor::call( monster &z ) const
                            "Candidate outside of allowed range, discarded" );
             continue;
         }
-        int candidate_dist = rl_dist( candidate, target );
+        const int candidate_dist = rl_dist( candidate, target );
         if( candidate_dist >= best_float && !( prefer_leap || random_leap ) ) {
             add_msg_debug( debugmode::DF_MATTACK,
                            "Candidate farther from target than optimal path, discarded" );
@@ -200,44 +257,8 @@ bool leap_actor::call( monster &z ) const
         }
         candidates.emplace( candidate_dist, candidate );
     }
-    for( const auto &candidate : candidates ) {
-        const int &cur_dist = candidate.first;
-        const tripoint_bub_ms &dest = candidate.second;
-        if( cur_dist > best && !random_leap ) {
-            add_msg_debug( debugmode::DF_MATTACK,
-                           "Distance %d larger than previous best %d, candidate discarded", cur_dist, best );
-            break;
-        }
-        if( !z.sees( here, dest ) ) {
-            add_msg_debug( debugmode::DF_MATTACK, "Can't see destination, candidate discarded" );
-            continue;
-        }
-        if( !ccb::domains::game::is_empty( *z.world(), dest ) ) {
-            continue;
-        }
-        bool blocked_path = false;
-        // check if monster has a clear path to the proposed point
-        std::vector<tripoint_bub_ms> line = ccb::domains::maps::find_clear_path( here,  z.pos_bub(), dest );
-        for( tripoint_bub_ms &i : line ) {
-            if( here.impassable( i ) ) {
-                add_msg_debug( debugmode::DF_MATTACK, "Path blocked, candidate discarded" );
-                blocked_path = true;
-                break;
-            } else if( here.has_flag_ter( ter_furn_flag::TFLAG_SMALL_PASSAGE, i ) &&
-                       z.get_size() > creature_size::medium ) {
-                add_msg_debug( debugmode::DF_MATTACK, "Small passage can't pass, candidate discarded" );
-                blocked_path = true;
-                break;
-            }
-        }
-        if( blocked_path ) {
-            continue;
-        }
 
-        options.push_back( dest );
-        best = cur_dist;
-    }
-
+    const std::vector<tripoint_bub_ms> options = filter_leap_options( here, z, candidates, random_leap );
     if( options.empty() ) {
         add_msg_debug( debugmode::DF_MATTACK, "No acceptable leap candidates" );
         return false;    // Nowhere to leap!
@@ -247,24 +268,16 @@ bool leap_actor::call( monster &z ) const
     const ccb::sim::WorldRuntime *const rt = z.world();
     cata_assert( rt != nullptr && rt->player_view() != nullptr );
     viewer &player_view = *rt->player_view();
-    const tripoint_bub_ms chosen = random_entry( here.world(),  options );
+    const tripoint_bub_ms chosen = random_entry( here.world(), options );
     bool seen = player_view.sees( here, z ); // We can see them jump...
     z.setpos( here, chosen );
     seen |= player_view.sees( here, z ); // ... or we can see them land
     if( seen &&
         options_manager::get_option<bool>( rt->options(), "LOG_MONSTER_MOVEMENT" ) ) {
-        ccb::sim::messages::push( here.world(),  message, z.name() );
+        ccb::sim::messages::push( here.world(), message, z.name() );
     }
 
-    for( const mon_effect_data &eff : self_effects ) {
-        if( ccb::sim::random::ratio( here.world(),  eff.chance, 100 ) ) {
-            z.add_effect( eff.id, time_duration::from_turns( ccb::sim::random::range( here.world(),
-                          eff.duration.first, eff.duration.second ) ),
-                          eff.permanent,
-                          ccb::sim::random::range( here.world(),  eff.intensity.first, eff.intensity.second ) );
-        }
-    }
-
+    apply_leap_self_effects( z, here, self_effects );
     return true;
 }
 
@@ -278,7 +291,7 @@ void mon_action_actor::load_internal( const JsonObject &obj, const std::string &
 
     optional( obj, was_loaded, "range", range, 1 );
     if( const auto field = obj.get_member_opt( "//ccb_lua_attack_action" ) ) {
-        if( field->has_source_file() || obj.has_member( "eoc" ) ) {
+        if( field->has_source_file() ) {
             field->throw_error( "Monster attack action metadata is reserved for ordered Lua definitions" );
         }
         lua_action_handler = field->get_string();
@@ -286,17 +299,11 @@ void mon_action_actor::load_internal( const JsonObject &obj, const std::string &
             field->throw_error( "A scripted monster attack requires a handler name" );
         }
         lua_action_owner = src;
-        eoc.clear();
-    } else if( obj.has_member( "eoc" ) ) {
-        optional( obj, was_loaded, "eoc", eoc );
-        lua_action_handler.clear();
-        lua_action_owner.clear();
     }
     allow_no_target = obj.get_bool( "allow_no_target", false );
 
     if( obj.has_member( "condition" ) ) {
-        read_condition( obj, "condition", condition, false );
-        has_condition = true;
+        obj.throw_error_at( "condition", "Monster attack JSON conditions are retired; use Lua monster attack predicates" );
     }
 
 }
@@ -355,8 +362,7 @@ void mon_spellcasting_actor::load_internal( const JsonObject &obj, const std::st
     optional( obj, was_loaded, "allow_no_target", allow_no_target, false );
 
     if( obj.has_member( "condition" ) ) {
-        read_condition( obj, "condition", condition, false );
-        has_condition = true;
+        obj.throw_error_at( "condition", "Monster attack JSON conditions are retired; use Lua monster attack predicates" );
     }
 
 }

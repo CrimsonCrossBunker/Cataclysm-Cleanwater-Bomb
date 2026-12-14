@@ -12,7 +12,6 @@
 #include "domains/systems/cata_assert.h"
 #include "domains/combat/weakpoint_split_internal.h"
 #include "domains/character/character_action_guard.h"
-#include "domains/dialogue/condition.h"
 #include "domains/creatures/creature.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
@@ -322,7 +321,6 @@ void weakpoint_effect::apply_to( Creature &target, int total_damage,
 void weakpoint_effect::load( const JsonObject &jo )
 {
     optional( jo, false, "effect", effect );
-    optional( jo, false, "effect_on_conditions", effect_on_conditions );
     optional( jo, false, "chance", chance, numeric_bound_reader{0.f, 100.f}, 100.f );
     optional( jo, false, "permanent", permanent );
     optional( jo, false, "message", message );
@@ -444,10 +442,8 @@ void weakpoint::load( const JsonObject &jo )
     optional( jo, false, "crit_mult", crit_mult, generic_map_reader<damage_type_id, float> {},
               damage_mult );
 
-    // FIXME: read conditions with optional
     if( jo.has_member( "condition" ) ) {
-        read_condition( jo, "condition", condition, false );
-        has_condition = true;
+        jo.throw_error_at( "condition", "Weakpoint JSON conditions are retired; use Lua weakpoint predicates" );
     }
     if( const auto field = jo.get_member_opt( "//ccb_lua_weakpoint_target_effect" ) ) {
         if( field->has_source_file() || has_condition ) {

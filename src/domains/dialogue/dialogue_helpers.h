@@ -13,12 +13,11 @@
 #include <vector>
 
 #include "domains/systems/calendar.h"
+#include "domains/map/coords_fwd.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/translation.h"
 
-class math_exp;
 class npc;
-enum class math_type_t : int;
 struct const_dialogue;
 struct diag_value;
 struct dialogue;
@@ -55,19 +54,15 @@ struct var_info {
 
 diag_value const &read_var_value( const var_info &info, const_dialogue const &d );
 diag_value const *maybe_read_var_value( const var_info &info, const_dialogue const &d );
+void write_var_value( var_type type, const std::string &name, dialogue *d,
+                      const std::string &value );
+void write_var_value( var_type type, const std::string &name, dialogue *d, double value );
+void write_var_value( var_type type, const std::string &name, dialogue *d,
+                      const tripoint_abs_ms &value );
+void write_var_value( var_type type, const std::string &name, dialogue *d,
+                      const diag_value &value );
 
 var_info process_variable( const std::string &type );
-
-struct eoc_math {
-    std::shared_ptr<math_exp> exp;
-
-    void from_json( const JsonObject &jo, std::string_view member, math_type_t type_ );
-    // needed for value_or_var. assumes math_type_t = ret. use from_json() instead of this
-    void deserialize( JsonValue const &jsin );
-
-    template<typename D>
-    double act( D &d ) const;
-};
 
 struct runtime_dbl_provider {
     std::function<double( const const_dialogue & )> callback;
@@ -137,29 +132,18 @@ struct value_or_var_pair {
     }
 };
 
-template<typename T>
-struct string_mutator {
-    std::function<T( const_dialogue const &/* d */ )> ret_func;
+extern template struct value_or_var<double, runtime_dbl_provider>;
+extern template struct value_or_var_pair<double, runtime_dbl_provider>;
+using dbl_or_var = value_or_var_pair<double, runtime_dbl_provider>;
 
-    T operator()( const_dialogue const &d ) const {
-        return ret_func( d );
-    }
+extern template struct value_or_var<time_duration, runtime_duration_provider>;
+extern template struct value_or_var_pair<time_duration, runtime_duration_provider>;
+using duration_or_var = value_or_var_pair<time_duration, runtime_duration_provider>;
 
-    void deserialize( JsonValue const &jsin );
-};
-
-extern template struct value_or_var<double, eoc_math, runtime_dbl_provider>;
-extern template struct value_or_var_pair<double, eoc_math, runtime_dbl_provider>;
-using dbl_or_var = value_or_var_pair<double, eoc_math, runtime_dbl_provider>;
-
-extern template struct value_or_var<time_duration, eoc_math, runtime_duration_provider>;
-extern template struct value_or_var_pair<time_duration, eoc_math, runtime_duration_provider>;
-using duration_or_var = value_or_var_pair<time_duration, eoc_math, runtime_duration_provider>;
-
-extern template struct value_or_var<std::string, string_mutator<std::string>>;
-extern template struct value_or_var<translation, string_mutator<translation>>;
-using str_or_var = value_or_var<std::string, string_mutator<std::string>>;
-using translation_or_var = value_or_var<translation, string_mutator<translation>>;
+extern template struct value_or_var<std::string>;
+extern template struct value_or_var<translation>;
+using str_or_var = value_or_var<std::string>;
+using translation_or_var = value_or_var<translation>;
 
 struct talk_effect_fun_t {
     public:
@@ -175,8 +159,6 @@ struct talk_effect_fun_t {
         explicit talk_effect_fun_t( const talkfunction_ptr & );
         explicit talk_effect_fun_t( const std::function<void( npc & )> & );
         explicit talk_effect_fun_t( func && );
-        static talk_effect_fun_t from_arithmetic( const JsonObject &jo, std::string_view member,
-                bool no_result );
 
         likely_rewards_t &get_likely_rewards();
         void operator()( dialogue &d ) const {

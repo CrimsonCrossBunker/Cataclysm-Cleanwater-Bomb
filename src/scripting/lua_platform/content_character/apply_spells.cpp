@@ -68,10 +68,9 @@ void apply_spell_identity_and_effect( const std::string &owner_id, const spell_i
                                      source.energy_color, report_color_error::no ) ) :
         std::optional<nc_color>() );
     native.set_platform_progression(
-        source.get_level_formula.empty() ? std::optional<jmath_func_id>() :
-        std::optional<jmath_func_id>( jmath_func_id( source.get_level_formula ) ),
-        source.exp_for_level_formula.empty() ? std::optional<jmath_func_id>() :
-        std::optional<jmath_func_id>( jmath_func_id( source.exp_for_level_formula ) ),
+        owner_id,
+        source.get_level_formula,
+        source.exp_for_level_formula,
         source.max_book_level ?
         std::optional<int>( static_cast<int>( *source.max_book_level ) ) :
         std::optional<int>() );
@@ -241,132 +240,143 @@ void character_content_transaction::impl::apply_spell()
     }
 }
 
+namespace
+{
+void bind_mission_handlers( const std::string &owner,
+                            const mission_definition_data &source,
+                            mission_type &native )
+{
+    native.deadline = duration_or_var(
+                          time_duration::from_turns( source.deadline_min_turns ) );
+    if( source.deadline_max_turns ) {
+        native.deadline.max.emplace(
+            time_duration::from_turns( *source.deadline_max_turns ) );
+    }
+    if( !source.deadline_handler.empty() ) {
+        const std::string mission_id = source.id;
+        const std::string handler = source.deadline_handler;
+        runtime_duration_provider provider;
+        provider.callback = [owner, mission_id, handler](
+        const const_dialogue & dialogue ) {
+            return time_duration::from_turns(
+                       invoke_mission_deadline_handler(
+                           owner, mission_id, handler, dialogue ).value_or( 0 ) );
+        };
+        native.deadline.min.val = std::move( provider );
+        native.deadline.max.reset();
+    }
+
+    if( !source.place_handler.empty() ) {
+        const std::string mission_id = source.id;
+        const std::string handler = source.place_handler;
+        native.place = [owner, mission_id, handler](
+        const tripoint_abs_omt & position, const ccb::sim::WorldRuntime * ) {
+            return invoke_mission_place_handler(
+                       owner, mission_id, handler, position ).value_or( false );
+        };
+    } else if( source.place == "never" ) {
+        native.place = mission_place::never;
+    } else if( source.place == "near_town" ) {
+        native.place = mission_place::near_town;
+    } else {
+        native.place = mission_place::always;
+    }
+    const auto make_phase = [&owner, &source](
+                                const std::string & phase,
+    const std::string & handler ) {
+        const std::string mission_id = source.id;
+        return [owner, mission_id, phase, handler]( mission * active_mission, Character & character ) {
+            invoke_mission_phase_handler(
+                owner, mission_id, phase, handler, active_mission, character );
+        };
+    };
+    if( !source.start_handler.empty() ) {
+        native.start = make_phase( "start", source.start_handler );
+    }
+    if( !source.end_handler.empty() ) {
+        native.end = make_phase( "success", source.end_handler );
+    }
+    if( !source.fail_handler.empty() ) {
+        native.fail = make_phase( "failure", source.fail_handler );
+    }
+    if( !source.goal_condition_handler.empty() ) {
+        const std::string mission_id = source.id;
+        const std::string handler = source.goal_condition_handler;
+        native.goal_condition = [owner, mission_id, handler](
+        const const_dialogue & dialogue ) {
+            return invoke_mission_condition_handler(
+                       owner, mission_id, "goal", handler, dialogue ).value_or( false );
+        };
+    }
+}
+
+mission_type build_native_mission_definition( const std::string &owner,
+        const mission_definition_data &source,
+        const mission_type_id &id )
+{
+    mission_type native;
+    native.id = id;
+    native.src.emplace_back( id, mod_id( owner ) );
+    native.was_loaded = true;
+    native.set_platform_name( source.name.native() );
+    native.description = source.description.native();
+    native.goal = *io::string_to_enum_optional<mission_goal>( source.goal );
+    native.difficulty = static_cast<int>( source.difficulty );
+    native.value = static_cast<int>( source.value );
+    native.urgent = source.urgent;
+    native.has_generic_rewards = source.has_generic_rewards;
+    for( const std::string &origin : source.origins ) {
+        native.origins.push_back(
+            *io::string_to_enum_optional<mission_origin>( origin ) );
+    }
+    native.item_id = source.item.empty() ? itype_id::NULL_ID() : itype_id( source.item );
+    native.group_id = source.item_group.empty() ? item_group_id::NULL_ID() :
+                      item_group_id( source.item_group );
+    native.container_id = source.required_container.empty() ? itype_id::NULL_ID() :
+                          itype_id( source.required_container );
+    native.empty_container = source.empty_container.empty() ? itype_id::NULL_ID() :
+                             itype_id( source.empty_container );
+    native.item_count = static_cast<int>( source.item_count );
+    native.remove_container = source.remove_container;
+    native.invisible_on_complete = source.invisible_on_complete;
+    native.recruit_class = source.recruit_class.empty() ? npc_class_id::NULL_ID() :
+                           npc_class_id( source.recruit_class );
+    native.monster_type = source.monster_type.empty() ? mtype_id::NULL_ID() :
+                          mtype_id( source.monster_type );
+    if( !source.monster_species.empty() ) {
+        native.monster_species = species_id( source.monster_species );
+    }
+    native.monster_kill_goal = static_cast<int>( source.monster_kill_goal );
+    if( !source.destination.empty() ) {
+        native.target_id = oter_type_str_id( source.destination );
+    }
+    native.follow_up = source.followup.empty() ? mission_type_id::NULL_ID() :
+                       mission_type_id( source.followup );
+    for( const auto &[phase, text] : source.dialogue ) {
+        native.dialogue.emplace( phase, no_translation( text ) );
+    }
+    for( const auto &reward : source.likely_rewards ) {
+        dbl_or_var quantity( reward.value );
+        if( !reward.quantity_variable.empty() ) {
+            quantity.min.val = var_info( var_type::global, reward.quantity_variable );
+            quantity.min.default_val = reward.value;
+        }
+        native.likely_rewards.emplace_back( std::move( quantity ),
+                                            str_or_var( reward.description ) );
+    }
+    bind_mission_handlers( owner, source, native );
+    return native;
+}
+} // namespace
+
 void character_content_transaction::impl::apply_mission_definition()
 {
     for( const mission_definition_registration &entry : this->mission_definitions ) {
         const mission_type_id id( entry.definition->id );
         this->mission_definition_undo.emplace_back(
-            id, id.is_valid() ? std::optional < mission_type > ( id.obj() ) : std::nullopt );
-        const mission_definition_data &source = *entry.definition;
-        mission_type native;
-        native.id = id;
-        native.src.emplace_back( id, mod_id( this->owner ) );
-        native.was_loaded = true;
-        native.set_platform_name( source.name.native() );
-        native.description = source.description.native();
-        native.goal = *io::string_to_enum_optional < mission_goal > ( source.goal );
-        native.difficulty = static_cast < int >( source.difficulty );
-        native.value = static_cast < int >( source.value );
-        native.urgent = source.urgent;
-        native.has_generic_rewards = source.has_generic_rewards;
-        for( const std::string &origin : source.origins ) {
-            native.origins.push_back(
-                *io::string_to_enum_optional < mission_origin > ( origin ) );
-        }
-        native.item_id = source.item.empty() ? itype_id::NULL_ID() : itype_id( source.item );
-        native.group_id = source.item_group.empty() ? item_group_id::NULL_ID() :
-                          item_group_id( source.item_group );
-        native.container_id = source.required_container.empty() ? itype_id::NULL_ID() :
-                              itype_id( source.required_container );
-        native.empty_container = source.empty_container.empty() ? itype_id::NULL_ID() :
-                                 itype_id( source.empty_container );
-        native.item_count = static_cast < int >( source.item_count );
-        native.remove_container = source.remove_container;
-        native.invisible_on_complete = source.invisible_on_complete;
-        native.recruit_class = source.recruit_class.empty() ? npc_class_id::NULL_ID() :
-                               npc_class_id( source.recruit_class );
-        native.monster_type = source.monster_type.empty() ? mtype_id::NULL_ID() :
-                              mtype_id( source.monster_type );
-        if( !source.monster_species.empty() ) {
-            native.monster_species = species_id( source.monster_species );
-        }
-        native.monster_kill_goal = static_cast < int >( source.monster_kill_goal );
-        if( !source.destination.empty() ) {
-            native.target_id = oter_type_str_id( source.destination );
-        }
-        native.follow_up = source.followup.empty() ? mission_type_id::NULL_ID() :
-
-                           mission_type_id( source.followup );
-        for( const auto &[phase, text] : source.dialogue ) {
-            native.dialogue.emplace( phase, no_translation( text ) );
-        }
-        for( const auto &reward : source.likely_rewards ) {
-            dbl_or_var quantity( reward.value );
-            if( !reward.quantity_variable.empty() ) {
-                quantity.min.val = var_info( var_type::global, reward.quantity_variable );
-                quantity.min.default_val = reward.value;
-            }
-            native.likely_rewards.emplace_back( std::move( quantity ),
-                                                str_or_var( reward.description ) );
-        }
-
-        native.deadline = duration_or_var(
-                              time_duration::from_turns( source.deadline_min_turns ) );
-        if( source.deadline_max_turns ) {
-            native.deadline.max.emplace(
-                time_duration::from_turns( *source.deadline_max_turns ) );
-        }
-        if( !source.deadline_handler.empty() ) {
-            const std::string owner = this->owner;
-            const std::string mission_id = source.id;
-            const std::string handler = source.deadline_handler;
-            runtime_duration_provider provider;
-            provider.callback = [owner, mission_id, handler](
-            const const_dialogue & dialogue ) {
-                return time_duration::from_turns(
-                           invoke_mission_deadline_handler(
-                               owner, mission_id, handler, dialogue ).value_or( 0 ) );
-            };
-            native.deadline.min.val = std::move( provider );
-            native.deadline.max.reset();
-        }
-
-        if( !source.place_handler.empty() ) {
-            const std::string owner = this->owner;
-            const std::string mission_id = source.id;
-            const std::string handler = source.place_handler;
-            native.place = [owner, mission_id, handler](
-            const tripoint_abs_omt & position, const ccb::sim::WorldRuntime * ) {
-                return invoke_mission_place_handler(
-                           owner, mission_id, handler, position ).value_or( false );
-            };
-        } else if( source.place == "never" ) {
-            native.place = mission_place::never;
-        } else if( source.place == "near_town" ) {
-            native.place = mission_place::near_town;
-        } else {
-            native.place = mission_place::always;
-        }
-        const auto make_phase = [this, &source](
-                                    const std::string & phase,
-        const std::string & handler ) {
-            const std::string owner = this->owner;
-            const std::string mission_id = source.id;
-            return [owner, mission_id, phase, handler]( mission * active_mission, Character & character ) {
-                invoke_mission_phase_handler(
-                    owner, mission_id, phase, handler, active_mission, character );
-            };
-        };
-        if( !source.start_handler.empty() ) {
-            native.start = make_phase( "start", source.start_handler );
-        }
-        if( !source.end_handler.empty() ) {
-            native.end = make_phase( "success", source.end_handler );
-        }
-        if( !source.fail_handler.empty() ) {
-            native.fail = make_phase( "failure", source.fail_handler );
-        }
-        if( !source.goal_condition_handler.empty() ) {
-            const std::string owner = this->owner;
-            const std::string mission_id = source.id;
-            const std::string handler = source.goal_condition_handler;
-            native.goal_condition = [owner, mission_id, handler](
-            const const_dialogue & dialogue ) {
-                return invoke_mission_condition_handler(
-                           owner, mission_id, "goal", handler, dialogue ).value_or( false );
-            };
-        }
-        detail::mission_type_registry().restore( native );
+            id, id.is_valid() ? std::optional<mission_type>( id.obj() ) : std::nullopt );
+        detail::mission_type_registry().restore(
+            build_native_mission_definition( this->owner, *entry.definition, id ) );
     }
     if( !this->mission_definitions.empty() ) {
         detail::mission_type_registry().finalize();

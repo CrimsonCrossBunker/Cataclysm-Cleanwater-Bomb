@@ -68,12 +68,6 @@ struct bionic_data {
     std::vector<std::pair<bionic_id, mod_id>> src;
     /**Fuel types that can be used by this bionic*/
     std::vector<material_id> fuel_opts;
-    /** effect_on_conditions triggered when this bionic is activated */
-    std::vector<effect_on_condition_id> activated_eocs;
-    /** effect_on_conditions triggered while this bionic is active */
-    std::vector<effect_on_condition_id> processed_eocs;
-    /** effect_on_conditions triggered when this bionic is deactivated */
-    std::vector<effect_on_condition_id> deactivated_eocs;
     /** bionic enchantments */
     std::vector<enchantment_id> enchantments;
     /** kown martial arts styles */
@@ -199,8 +193,10 @@ struct bionic_data {
     static const std::vector<bionic_data> &get_all();
     static void check_bionic_consistency();
 
-    static std::map<bionic_id, bionic_id> migrations;
     static void load_bionic_migration( const JsonObject &jo, std::string_view );
+
+    private:
+    void load_extras( const JsonObject &jsobj, std::string_view src );
 };
 
 struct bionic {

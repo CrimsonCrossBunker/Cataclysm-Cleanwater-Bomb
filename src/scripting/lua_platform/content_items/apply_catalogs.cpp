@@ -44,23 +44,6 @@ void items_content_transaction::impl::apply_foundations_migrations_and_flags()
         detail::json_flag_registry().restore( native );
     }
 
-    for( const math_function_registration &entry : math_functions ) {
-        const jmath_func_id id( entry.definition->id );
-        math_function_undo.emplace_back(
-            id, id.is_valid() ? std::optional<jmath_func>( id.obj() ) : std::nullopt );
-        const math_function_definition_data &source = *entry.definition;
-        jmath_func native;
-        native.id = id;
-        native.src.emplace_back( id, mod_id( owner ) );
-        native.was_loaded = true;
-        native.num_params = static_cast<int>( source.num_args );
-        native._str = source.expression;
-        detail::jmath_func_registry().restore( native );
-    }
-    if( !math_functions.empty() ) {
-        detail::jmath_func_registry().finalize();
-    }
-
     for( const tool_quality_registration &entry : tool_qualities ) {
         const quality_id id( entry.definition->id );
         tool_quality_undo.emplace_back(

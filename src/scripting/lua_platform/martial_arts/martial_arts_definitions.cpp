@@ -239,8 +239,8 @@ sol::table snapshot_technique_definition(
                           lua, maximum_nested_ids, definition.flags );
     result["attack_vectors"] = detail::make_typed_id_page(
                                    lua, maximum_nested_ids, definition.attack_vectors, "attack_vector" );
-    result["eocs"] = detail::make_typed_id_page(
-                         lua, maximum_nested_ids, std::vector<effect_on_condition_id> {}, "effect_on_condition" );
+    result["eocs"] = detail::make_string_page(
+                         lua, maximum_nested_ids, std::vector<std::string> {} );
     return result;
 }
 

@@ -8,7 +8,6 @@
 #include "domains/worldgen/ascii_art.h"
 #include "avatar.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
-#include "domains/dialogue/condition.h"
 #include "domains/dialogue/dialogue.h"
 #include "domains/systems/end_screen.h"
 #include "domains/systems/event.h"

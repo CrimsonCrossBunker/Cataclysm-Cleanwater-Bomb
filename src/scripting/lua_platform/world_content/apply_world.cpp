@@ -294,9 +294,6 @@ void world_content_transaction::impl::apply_npc()
             native.personality->collector = ( *source.personality )[2];
             native.personality->altruism = ( *source.personality )[3];
         }
-        for( const std::string &eoc : source.death_eocs ) {
-            native.guy.identity().death_eocs.emplace_back( eoc );
-        }
         native.guy.identity().lua_platform_death_mod = owner;
         native.guy.identity().lua_platform_death_handler = source.death_handler;
         registry.emplace( id, std::move( native ) );
@@ -332,8 +329,6 @@ void world_content_transaction::impl::apply_overmap_terrain()
         native.land_use_code = overmap_land_use_code_id( source.land_use_code );
         native.extras = source.extras;
         native.connect_group = source.connect_group;
-        native.entry_EOC = effect_on_condition_id( source.entry_eoc );
-        native.exit_EOC = effect_on_condition_id( source.exit_eoc );
         if( source.uniform_terrain ) {
             native.uniform_terrain = ter_str_id( *source.uniform_terrain );
         }
@@ -493,10 +488,6 @@ void world_content_transaction::impl::apply_overmap_special()
         native.rotatable_ = source.rotate;
         native.priority_ = source.priority;
         native.flags_.insert( source.flags.begin(), source.flags.end() );
-        if( !source.eoc.empty() ) {
-            native.eoc = effect_on_condition_id( source.eoc );
-            native.has_eoc_ = true;
-        }
         if( source.spawns ) {
             native.monster_spawns_.group = mongroup_id( source.spawns->group );
             native.monster_spawns_.population = {

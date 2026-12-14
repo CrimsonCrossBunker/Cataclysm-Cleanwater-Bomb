@@ -446,7 +446,7 @@ void pre_stage_gun_slot( void *raw )
         }
         for( const itype_id &mag_type_id : pocket.item_id_restriction ) {
             if( !item_is_blacklisted( mag_type_id ) && !item_is_blacklisted( obj.id ) ) {
-                islot_magazine::compatible_guns[mag_type_id].insert( obj.id );
+                islot_magazine::register_compatible_gun( mag_type_id, obj.id );
             }
         }
     }
@@ -496,34 +496,45 @@ void pre_stage_gun_slot( void *raw )
     }
 }
 
+void finalize_comestible_vitamins( finalize_pre_ctx &ctx )
+{
+    const itype &obj = ctx.obj;
+    if( !obj.comestible || ctx.comestible_nutrition == nullptr ) {
+        return;
+    }
+    std::map<vitamin_id, int> vitamins = ctx.comestible_nutrition->vitamins();
+    if( options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
+                                           "NO_VITAMINS" ) ) {
+        for( auto &vit : vitamins ) {
+            if( vit.first->type() == vitamin_type::VITAMIN ) {
+                ctx.comestible_nutrition->set_vitamin( vit.first, 0 );
+            }
+        }
+        return;
+    }
+    if( !vitamins.empty() || obj.comestible->healthy < 0 ) {
+        return;
+    }
+    const int healthy = std::max( obj.comestible->healthy, 1 ) * 10;
+    const auto &mat = obj.materials;
+    for( const vitamin &v : vitamin::all() ) {
+        if( vitamins.count( v.id ) ) {
+            continue;
+        }
+        for( const auto &m : mat ) {
+            const double amount = m.first->vitamin( v.id ) * healthy / mat.size();
+            ctx.comestible_nutrition->add_vitamin( v.id, std::ceil( amount ) );
+        }
+    }
+}
+
 void pre_stage_flags_vitamins_and_trailing( void *raw )
 {
     finalize_pre_ctx &ctx = *static_cast<finalize_pre_ctx *>( raw );
     itype &obj = ctx.obj;
 
     ctx.apply_flags( obj );
-    if( obj.comestible && ctx.comestible_nutrition != nullptr ) {
-        std::map<vitamin_id, int> vitamins = ctx.comestible_nutrition->vitamins();
-        if( options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
-                                               "NO_VITAMINS" ) ) {
-            for( auto &vit : vitamins ) {
-                if( vit.first->type() == vitamin_type::VITAMIN ) {
-                    ctx.comestible_nutrition->set_vitamin( vit.first, 0 );
-                }
-            }
-        } else if( vitamins.empty() && obj.comestible->healthy >= 0 ) {
-            int healthy = std::max( obj.comestible->healthy, 1 ) * 10;
-            auto mat = obj.materials;
-            for( const vitamin &v : vitamin::all() ) {
-                if( !vitamins.count( v.id ) ) {
-                    for( const auto &m : mat ) {
-                        double amount = m.first->vitamin( v.id ) * healthy / mat.size();
-                        ctx.comestible_nutrition->add_vitamin( v.id, std::ceil( amount ) );
-                    }
-                }
-            }
-        }
-    }
+    finalize_comestible_vitamins( ctx );
     for( itype_id it = obj.id; it->tool && it->tool->subtype.is_valid(); it = it->tool->subtype ) {
         ctx.tool_subtypes[ it->tool->subtype ].insert( obj.id );
     }
