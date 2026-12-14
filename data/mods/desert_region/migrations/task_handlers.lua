@@ -1,11 +1,11 @@
-local transition = require("ccb_hooks_transition")
+local task_migrations = require("std.task_migrations")
 
-transition.migrate_task(
+task_migrations.migrate_task(
     "desertpack",
     "eoc:EOC_CANCEL_DUST_STORM",
     "desert_region:desert_weather.cancel_dust_storm"
 )
-transition.migrate_task(
+task_migrations.migrate_task(
     "desertpack",
     "eoc:EOC_CAUSE_DUST_STORM",
     "desert_region:desert_weather.cause_dust_storm"
@@ -20,7 +20,7 @@ local WORLD_TIMERS = {
 }
 
 for _, spec in ipairs(WORLD_TIMERS) do
-    transition.migrate_task("desertpack", spec[1], spec[2], {
+    task_migrations.migrate_task("desertpack", spec[1], spec[2], {
         map_args = function()
             return { __ccb_every_tick = true }
         end,
