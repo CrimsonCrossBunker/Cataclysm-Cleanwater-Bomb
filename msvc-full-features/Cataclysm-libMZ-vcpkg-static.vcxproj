@@ -200,6 +200,7 @@
     <ClInclude Include="..\src\legacy_frontends\imgui\cata_imgui.h" />
     <ClInclude Include="..\src\legacy_frontends\imgui\character_creator_ui.h" />
     <ClInclude Include="..\src\legacy_frontends\imgui\debug_console.h" />
+    <ClInclude Include="..\src\legacy_frontends\imgui\debug_console_widgets.h" />
     <ClInclude Include="..\src\legacy_frontends\imgui\debug_monitor_targets.h" />
     <ClInclude Include="..\src\legacy_frontends\imgui\imgui_demo.h" />
     <ClInclude Include="..\src\legacy_frontends\input\action_dispatch.h" />
@@ -381,6 +382,7 @@
     <ClInclude Include="..\src\scripting\lua_platform\content_creatures\types.h" />
     <ClInclude Include="..\src\scripting\lua_platform\content_creatures\types_a.h" />
     <ClInclude Include="..\src\scripting\lua_platform\content_creatures\types_a_hdr_wounds.h" />
+    <ClInclude Include="..\src\scripting\lua_platform\content_items\catalog_handle_structs.h" />
     <ClInclude Include="..\src\scripting\lua_platform\content_items\impl.h" />
     <ClInclude Include="..\src\scripting\lua_platform\content_items\types_catalogs.h" />
     <ClInclude Include="..\src\scripting\lua_platform\content_items\types_items.h" />
@@ -410,6 +412,7 @@
     <ClInclude Include="..\src\scripting\lua_platform\lua_platform_achievements.h" />
     <ClInclude Include="..\src\scripting\lua_platform\lua_platform_activities.h" />
     <ClInclude Include="..\src\scripting\lua_platform\lua_platform_activities_helpers.h" />
+    <ClInclude Include="..\src\scripting\lua_platform\lua_platform_addiction_queries.h" />
     <ClInclude Include="..\src\scripting\lua_platform\lua_platform_addictions.h" />
     <ClInclude Include="..\src\scripting\lua_platform\lua_platform_bindings_coords.h" />
     <ClInclude Include="..\src\scripting\lua_platform\lua_platform_bindings_enums.h" />
@@ -578,7 +581,16 @@
     <ClCompile Include="..\src\legacy_frontends\imgui\android_hud.cpp" />
     <ClCompile Include="..\src\legacy_frontends\imgui\cata_imgui.cpp" />
     <ClCompile Include="..\src\legacy_frontends\imgui\color_ui.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_controls.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_creatures_tab.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_data_tab.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_items_tab.cpp" />
     <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_snap.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_trace_tab.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_utility_tabs.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_vars_panel.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_widgets.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_world_tabs.cpp" />
     <ClCompile Include="..\src\legacy_frontends\imgui\debug_monitor_targets.cpp" />
     <ClCompile Include="..\src\legacy_frontends\imgui\imgui_demo.cpp" />
     <ClCompile Include="..\src\legacy_frontends\imgui\lua_platform_dialogue_ui.cpp" />
@@ -877,6 +889,7 @@
     <ClCompile Include="..\src\scripting\lua_platform\achievements\achievement_definitions.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\activities\activities_extended.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\activities\activities_helpers.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\activities\activities_inventory.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\bindings_values\time_types.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\bindings_values\units.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\bionics\bionic_queries.cpp" />
@@ -921,6 +934,7 @@
     <ClCompile Include="..\src\scripting\lua_platform\content_items\fingerprint_catalogs.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\content_items\fingerprint_items.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\content_items\fingerprint_recipes.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\content_items\fingerprint_tables.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\content_items\lifecycle.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\content_items\register_queries.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\content_items\validate_foundations.cpp" />
@@ -932,6 +946,7 @@
     <ClCompile Include="..\src\scripting\lua_platform\content_items_ext\item_builders.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\content_items_ext\item_handle_actions.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\content_items_ext\item_handle_core.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\content_items_ext\material_handles.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\content_items_ext\recipe_handle.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\content_presentation\apply.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\content_presentation\validate.cpp" />
@@ -1015,6 +1030,7 @@
     <ClCompile Include="..\src\scripting\lua_platform\lua_platform_achievements.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\lua_platform_activities.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\lua_platform_activities_helpers.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_addiction_queries.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\lua_platform_addictions.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\lua_platform_bindings_coords.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\lua_platform_bindings_enums.cpp" />
@@ -1074,6 +1090,7 @@
     <ClCompile Include="..\src\scripting\lua_platform\lua_platform_world_services.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\lua_platform_zones.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\lua_script_hook_adapter.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\lua_script_hook_adapter_combat_magic.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\lua_script_hook_adapter_ext.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\magic\magic_casting.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\magic\magic_definitions.cpp" />
@@ -1150,13 +1167,16 @@
     <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_apply_systems.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_apply_world.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_finalize.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_fingerprint_catalogs.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_fingerprint_core.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_fingerprint_world.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_lifecycle.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_rollback.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_shopkeeper_rules.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_validate_catalogs.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_validate_core.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_validate_effects.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_validate_profiles.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_validate_systems.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_validate_world.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\snapshots\snapshots_character.cpp" />
@@ -1179,13 +1199,16 @@
     <ClCompile Include="..\src\scripting\lua_platform\world\world_nearby_queries.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\world\world_snapshots.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\world\world_spawning.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\world_content\apply_vehicle_part_flags.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\world_content\apply_vehicles.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\world_content\apply_world.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\world_content\helpers_hash.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\world_content\helpers_hash_vehicles.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\world_content\helpers_readers.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\world_content\lifecycle.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\world_content\register_npcs_factions.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\world_content\register_overmap_special.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\world_content\register_vehicle_parts.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\world_content\register_vehicles.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\world_content\validate.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\world_services\ws_common.cpp" />
