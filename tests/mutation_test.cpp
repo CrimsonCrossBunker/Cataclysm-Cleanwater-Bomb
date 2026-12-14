@@ -134,6 +134,7 @@ std::string get_mutations_as_string( const Character &you )
 TEST_CASE( "mutation_category_strength_based_on_current_mutations", "[mutations][category]" )
 {
     npc dummy;
+    dummy.set_body();
 
     // With no mutations, no category is the highest
     CHECK( get_highest_category( dummy ).str().empty() );
