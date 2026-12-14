@@ -154,6 +154,7 @@ local TARGETED_IMPACT_HOOKS = {
     spell_impact_changeling_summer_absorb_strength_spell_changeling_summer = "xedra:changeling_courts.changeling_summer_absorb_strength_initiate",
     spell_impact_changeling_summer_ring_of_flames_spell_changeling_summer = "xedra:changeling_courts.changeling_summer_ring_of_flames_initiate",
     spell_impact_changeling_summer_powerful_sunlight_spell_aura_effects = "xedra:changeling_courts.changeling_summer_powerful_sunlight_aura_effects",
+    spell_impact_changeling_summer_protect_from_hot_weather = "xedra:changeling_courts.changeling_summer_protect_from_hot_weather",
     spell_impact_changeling_winter_freeze_target_in_place_spell = "xedra:changeling_courts.changeling_winter_freeze_target_in_place",
     spell_impact_changeling_winter_stop_bleeding_spell = "xedra:changeling_courts.changeling_winter_stop_bleeding",
     spell_impact_changeling_noble_movement_buffs_spell = "xedra:changeling_courts.changeling_noble_movement_buffs",

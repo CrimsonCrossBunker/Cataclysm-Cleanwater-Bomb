@@ -315,8 +315,6 @@ ccb.content.define_spell {
     id = "changeling_summer_protect_from_hot_weather_spell",
     skill = "gramarye",
     shape = "blast",
-    effect = "attack",
-    effect_data = "EOC_CHANGELING_SUMMER_PROTECT_FROM_HOT_WEATHER",
     spell_class = "CHANGELING_SEASONAL_MAGIC_SUMMER",
     magic_type = "xe_fey_seasonal_magick_summer",
     name = "Gift of Warm Blood",
@@ -332,6 +330,7 @@ ccb.content.define_spell {
     difficulty = 3,
     max_level = 1,
     base_casting_time = 50,
+    impact_handler = "spell_impact_changeling_summer_protect_from_hot_weather",
 }
 
 ccb.content.define_spell {
