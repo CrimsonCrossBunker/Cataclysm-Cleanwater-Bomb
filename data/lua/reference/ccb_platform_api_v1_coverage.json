@@ -1109,8 +1109,8 @@
   ],
   "platform_sync": {
     "contract_export_roots_missing_from_inventory": [],
-    "luals_class_count": 1419,
-    "luals_function_count": 1841,
+    "luals_class_count": 1416,
+    "luals_function_count": 1835,
     "native_export_root_count": 184,
     "native_export_roots_declared": 184,
     "native_export_roots_in_public_contract": 184,

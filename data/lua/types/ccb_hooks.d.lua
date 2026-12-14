@@ -1,7 +1,6 @@
 ---@meta
 
--- LuaLS declarations for the pure-Lua Native Hook SDK (`require("ccb_hooks")`)
--- and temporary Hook <-> legacy EOC transition bridge (`require("ccb_hooks_transition")`).
+-- LuaLS declarations for the pure-Lua Native Hook SDK (`require("ccb_hooks")`).
 
 ---@class CcbHookDefineOptions
 ---@field id string Canonical hook ID (`<prefix>:<domain>.<action>` matching defining Mod prefix).
@@ -38,6 +37,9 @@
 ---@field single_state boolean
 ---@field kind 'action'|'query'|'event'
 
+---@class CcbHookCallOptions
+---@field optional? boolean When true, return nil/false if no provider is registered after hooks_frozen.
+
 ---@class CcbHooksSdk
 local ccb_hooks = {}
 
@@ -63,14 +65,16 @@ function ccb_hooks.on(id, fn) end
 ---Dispatch an `action` Hook (never short-circuits on `when`; delegates `query` hooks to `hooks.query`).
 ---@param id string
 ---@param p? table<string, any>
+---@param opts? CcbHookCallOptions
 ---@return ...
-function ccb_hooks.call(id, p) end
+function ccb_hooks.call(id, p, opts) end
 
 ---Evaluate a `query` Hook or an `action` Hook's `when` predicate inside native purity checks.
 ---@param id string
 ---@param p? table<string, any>
+---@param opts? CcbHookCallOptions
 ---@return ...
-function ccb_hooks.query(id, p) end
+function ccb_hooks.query(id, p, opts) end
 
 ---Emit an `event` Hook synchronously to all ordered listeners.
 ---@param id string

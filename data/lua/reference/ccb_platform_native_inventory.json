@@ -726,7 +726,7 @@
         "namespace": "ccb",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_runtime_hooks.cpp",
-          "line": 688
+          "line": 391
         },
         "direct_roots": []
       },

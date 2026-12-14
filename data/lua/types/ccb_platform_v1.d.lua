@@ -12273,17 +12273,6 @@ function CcbPlatformRuntime.call_character(id, character) end
 ---@return nil Handler results are ignored.
 function CcbPlatformRuntime.call_creature(id, creature) end
 
----@class PlatformCallEocOptions
----@field u? GameHandle Primary actor passed as payload.u.
----@field npc? GameHandle Secondary actor passed as payload.npc.
----@field vars? table<string, boolean|number|string|TripointCoord|table> Flat variables shared across the call.
-
----Call the last active Mod's named behavior with { u, npc, vars } and return its boolean outcome (nil counts as true).
----@param id string Handler registered with runtime.handler.
----@param options? PlatformCallEocOptions
----@return boolean
-function CcbPlatformRuntime.call_eoc(id, options) end
-
 ---Register one per-Character recurring policy. The effect handler runs only
 ---when the Character-local due turn is reached; the interval handler runs on
 ---initial enrollment and after every due effect and must return 1..31536000
@@ -12639,26 +12628,6 @@ function CcbPlatformDialogueApi.limits() end
 ---@param old_handler string
 ---@param fn? fun(task: PlatformTaskHandlerRewriteInput): (PlatformTaskHandlerRewriteOutput|boolean|nil)
 function CcbPlatformRuntime.migrate_task_handler(old_owner, old_handler, fn) end
-
----Temporary transition primitive returning the numeric 0-based world load order index of a loaded Mod (TODO(L2-6): delete).
----@param mod_id string
----@return integer|nil
-function CcbPlatformRuntime.mod_load_index(mod_id) end
-
----Temporary transition primitive invoking a legacy EOC handler in a specific Mod runtime (TODO(L2-6): delete).
----@param mod_id string
----@param handler_id string
----@param payload? PlatformCallEocOptions
----@return any
-function CcbPlatformRuntime.call_eoc_in_mod(mod_id, handler_id, payload) end
-
----Temporary transition primitive scheduling a persistent legacy EOC task in a specific Mod runtime (TODO(L2-6): delete).
----@param mod_id string
----@param turns integer
----@param handler_id string
----@param payload? table<string, any>
----@return integer
-function CcbPlatformRuntime.schedule_eoc_in_mod(mod_id, turns, handler_id, payload) end
 
 ---@class PlatformTaskMigration
 ---@field task_id integer
@@ -20367,36 +20336,12 @@ function CcbHooksNative.emit_by_id(id, p, caller_chain) end
 ---@param opts CcbNativeHookCharacterRecurringSpec
 function CcbHooksNative.register_character_recurring(opts) end
 
----@class CcbNativeTransitionAliasSpec
----@field hook_id string
----@field query_hook_id? string
----@field migrating_mod_id? string
-
----@class CcbNativeTransitionResolution
----@field mode 'hook'|'legacy'
----@field load_index integer
----@field hook_id? string
----@field hook_kind? 'action'|'query'|'event'
----@field mod_id? string
----@field handler_id? string
-
 ---@param turns integer
 ---@param hook_id string
 ---@param args? table<string, any>
 ---@param opts? CcbNativeHookScheduleOpts
 ---@return integer
 function CcbHooksNative.schedule_hook_task(turns, hook_id, args, opts) end
-
----Temporary transition alias registration (TODO(L2-6): delete).
----@param old_eoc_id string
----@param spec CcbNativeTransitionAliasSpec
-function CcbHooksNative.register_transition_alias(old_eoc_id, spec) end
-
----Temporary load-order-aware cross-state transition lookup (TODO(L2-6): delete).
----@param old_eoc_id string
----@param kind? 'run'|'test'|'schedule'
----@return CcbNativeTransitionResolution|nil
-function CcbHooksNative.resolve_transition_target(old_eoc_id, kind) end
 
 ---@class CcbPlatformV1
 ---@field platform_version 1
