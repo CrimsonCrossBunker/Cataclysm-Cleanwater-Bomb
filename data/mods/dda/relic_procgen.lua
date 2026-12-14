@@ -1,349 +1,381 @@
 local ccb = require("ccb")
 local content = ccb.content
 
--- Native procedural relic definitions
-do
-local definition = content.RelicProcgen { id = "cult" }
-definition:passive_add({ type = "STRENGTH", weight = 100, power_per_increment = 250, increment = 1, min_value = -3, max_value = 4 })
-definition:passive_add({ type = "DEXTERITY", weight = 100, power_per_increment = 250, increment = 1, min_value = -3, max_value = 4 })
-definition:passive_add({ type = "PERCEPTION", weight = 100, power_per_increment = 250, increment = 1, min_value = -3, max_value = 4 })
-definition:passive_add({ type = "INTELLIGENCE", weight = 100, power_per_increment = 250, increment = 1, min_value = -3, max_value = 4 })
-definition:passive_add({ type = "SPEED", weight = 100, power_per_increment = 250, increment = 5, min_value = -20, max_value = 20 })
-definition:passive_add({ type = "ATTACK_SPEED", weight = 50, power_per_increment = -150, increment = 5, min_value = -20, max_value = 50 })
-definition:passive_add({ type = "MAX_STAMINA", weight = 50, power_per_increment = 50, increment = 250, min_value = -2500, max_value = 10000 })
-definition:passive_add({ type = "CARRY_WEIGHT", weight = 50, power_per_increment = 25, increment = 1000, min_value = -20000, max_value = 20000 })
-definition:passive_add({ type = "EFFECTIVE_HEALTH_MOD", weight = 10, power_per_increment = 100, increment = 2, min_value = -10, max_value = 10 })
-definition:passive_multiplier({ type = "METABOLISM", weight = 100, power_per_increment = -50, increment = 0.1, min_value = -0.5, max_value = 1 })
-definition:passive_multiplier({ type = "THIRST", weight = 100, power_per_increment = -50, increment = 0.1, min_value = -0.5, max_value = 1 })
-definition:passive_multiplier({ type = "CARRY_WEIGHT", weight = 100, power_per_increment = 75, increment = 0.1, min_value = -0.5, max_value = 1 })
-definition:passive_multiplier({ type = "MAX_HP", weight = 100, power_per_increment = 100, increment = 0.1, min_value = -0.5, max_value = 2 })
-definition:passive_multiplier({ type = "REGEN_HP", weight = 100, power_per_increment = 50, increment = 0.1, min_value = -0.5, max_value = 2 })
-definition:passive_multiplier({ type = "SHOUT_NOISE", weight = 100, power_per_increment = 10, increment = 0.2, min_value = -0.5, max_value = 2 })
-definition:passive_multiplier({ type = "MOVE_COST", weight = 50, power_per_increment = -250, increment = 0.1, min_value = -0.4, max_value = 0.2 })
-definition:passive_multiplier({ type = "ATTACK_SPEED", weight = 100, power_per_increment = -200, increment = 0.1, min_value = -0.5, max_value = 0.5 })
-definition:passive_multiplier({ type = "FOOTSTEP_NOISE", weight = 75, power_per_increment = -50, increment = 0.25, min_value = -0.75, max_value = 2.5 })
-definition:passive_multiplier({ type = "REGEN_STAMINA", weight = 50, power_per_increment = 100, increment = 0.1, min_value = -0.5, max_value = 1.0 })
-definition:passive_multiplier({ type = "RECOIL_MODIFIER", weight = 25, power_per_increment = -50, increment = 0.1, min_value = -0.5, max_value = 1.0 })
-definition:passive_multiplier({ type = "WEAPON_DISPERSION", weight = 35, power_per_increment = -50, increment = 0.05, min_value = -0.75, max_value = 0.5 })
-definition:activated_spell({ spell = "AEA_ADRENALINE", weight = 100, base_power = 250 })
-definition:activated_spell({ spell = "AEA_BLOOD", weight = 100, base_power = 0 })
-definition:activated_spell({ spell = "AEA_HEAL", weight = 100, base_power = 500 })
-definition:activated_spell({ spell = "AEA_CONFUSED", weight = 100, base_power = 250 })
-definition:activated_spell({ spell = "AEA_PAIN", weight = 100, base_power = -150 })
-definition:activated_spell({ spell = "AEA_TELEPORT", weight = 100, base_power = -50 })
-definition:activated_spell({ spell = "AEA_ATTENTION", weight = 100, base_power = -100 })
-definition:activated_spell({ spell = "AEA_TELEGLOW", weight = 100, base_power = -150 })
-definition:activated_spell({ spell = "AEA_VOMIT", weight = 100, base_power = -50 })
-definition:activated_spell({ spell = "AEA_SHADOWS", weight = 100, base_power = 25 })
-definition:activated_spell({ spell = "AEA_STAMINA_EMPTY", weight = 100, base_power = -250 })
-definition:activated_spell({ spell = "AEA_RADIATION", weight = 100, base_power = -250 })
-definition:activated_spell({ spell = "AEA_HURTALL", weight = 100, base_power = -50 })
-definition:activated_spell({ spell = "AEA_ACIDBALL", weight = 100, base_power = -50 })
-definition:activated_spell({ spell = "AEA_BUGS", weight = 100, base_power = 200 })
-definition:activated_spell({ spell = "AEA_NOISE", weight = 100, base_power = -25 })
-definition:activated_spell({ spell = "AEA_LIGHT", weight = 100, base_power = -25 })
-definition:activated_spell({ spell = "AEA_DIM", weight = 100, base_power = 0 })
-definition:activated_spell({ spell = "AEA_SLEEPINESS", weight = 100, base_power = -300 })
-definition:activated_spell({ spell = "AEA_FLASH", weight = 100, base_power = 150 })
-definition:activated_spell({ spell = "AO_TRUESIGHT_EFFECT", weight = 100, base_power = 100 })
-definition:activated_spell({ spell = "AEA_PARALYZE", weight = 100, base_power = -250 })
-definition:activated_spell({ spell = "AEA_MAP", weight = 100, base_power = 500 })
-definition:activated_spell({ spell = "AEA_FIRESTORM", weight = 100, base_power = -500 })
-definition:activated_spell({ spell = "AEA_FUN", weight = 100, base_power = 100 })
-definition:activated_spell({ spell = "AEA_MUTATE", weight = 100, base_power = -150 })
-definition:activated_spell({ spell = "AEA_STORM", weight = 100, base_power = -100 })
-definition:activated_spell({ spell = "AEA_ENTRANCE", weight = 100, base_power = 500 })
-definition:activated_spell({ spell = "AEA_SCREAM", weight = 100, base_power = -75 })
-definition:activated_spell({ spell = "AEA_PULSE", weight = 100, base_power = 75 })
-definition:type("passive_enchantment_add", 100)
-definition:type("active_enchantment", 100)
-definition:type("passive_enchantment_mult", 100)
-definition:item("art_robe", 100)
-definition:item("art_cloak", 100)
-definition:item("art_coat", 100)
-definition:item("art_mask", 100)
-definition:item("art_helm", 100)
-definition:item("art_gloves", 100)
-definition:item("art_boots", 100)
-definition:item("art_ring", 100)
-definition:item("art_staff", 100)
-definition:item("art_sword", 100)
-definition:item("art_harp", 100)
-definition:item("art_dagger", 100)
-definition:item("art_spear", 100)
-definition:item("art_club", 100)
-definition:charge({ weight = 100, charges = { 0, 3 }, charges_per_use = { 1, 1 }, max_charges = { 1, 3 }, time_turns = { 10800, 21600 }, power = 75, recharge_type = "periodic" })
-content.add(definition)
+local function register_entries(entries)
+    for _, spec in ipairs(entries) do
+        if type(spec) == "string" then
+            content.add(content.RelicProcgen { id = spec })
+        else
+            local opts = {}
+            for k, v in pairs(spec) do
+                if k ~= "calls" then
+                    opts[k] = v
+                end
+            end
+            local entry = content.RelicProcgen(opts)
+            if spec.calls then
+                for _, call in ipairs(spec.calls) do
+                    entry[call[1]](entry, table.unpack(call, 2))
+                end
+            end
+            content.add(entry)
+        end
+    end
 end
-do
-local definition = content.RelicProcgen { id = "netherum_tunnels" }
-definition:passive_add({ type = "STRENGTH", weight = 100, power_per_increment = 250, increment = 1, min_value = -3, max_value = 4 })
-definition:passive_add({ type = "DEXTERITY", weight = 100, power_per_increment = 250, increment = 1, min_value = -3, max_value = 4 })
-definition:passive_add({ type = "PERCEPTION", weight = 100, power_per_increment = 250, increment = 1, min_value = -3, max_value = 4 })
-definition:passive_add({ type = "INTELLIGENCE", weight = 100, power_per_increment = 250, increment = 1, min_value = -3, max_value = 4 })
-definition:passive_add({ type = "SPEED", weight = 100, power_per_increment = 250, increment = 5, min_value = -20, max_value = 20 })
-definition:passive_add({ type = "ATTACK_SPEED", weight = 50, power_per_increment = -150, increment = 5, min_value = -20, max_value = 50 })
-definition:passive_add({ type = "MAX_STAMINA", weight = 50, power_per_increment = 50, increment = 250, min_value = -2500, max_value = 10000 })
-definition:passive_add({ type = "CARRY_WEIGHT", weight = 50, power_per_increment = 25, increment = 1000, min_value = -20000, max_value = 20000 })
-definition:passive_add({ type = "EFFECTIVE_HEALTH_MOD", weight = 10, power_per_increment = 100, increment = 2, min_value = -10, max_value = 10 })
-definition:passive_multiplier({ type = "METABOLISM", weight = 100, power_per_increment = -50, increment = 0.1, min_value = -0.5, max_value = 1 })
-definition:passive_multiplier({ type = "THIRST", weight = 100, power_per_increment = -50, increment = 0.1, min_value = -0.5, max_value = 1 })
-definition:passive_multiplier({ type = "CARRY_WEIGHT", weight = 100, power_per_increment = 75, increment = 0.1, min_value = -0.5, max_value = 1 })
-definition:passive_multiplier({ type = "MAX_HP", weight = 100, power_per_increment = 100, increment = 0.1, min_value = -0.5, max_value = 2 })
-definition:passive_multiplier({ type = "REGEN_HP", weight = 100, power_per_increment = 50, increment = 0.1, min_value = -0.5, max_value = 2 })
-definition:passive_multiplier({ type = "SHOUT_NOISE", weight = 100, power_per_increment = 10, increment = 0.2, min_value = -0.5, max_value = 2 })
-definition:passive_multiplier({ type = "MOVE_COST", weight = 50, power_per_increment = -250, increment = 0.1, min_value = -0.4, max_value = 0.2 })
-definition:passive_multiplier({ type = "ATTACK_SPEED", weight = 100, power_per_increment = -200, increment = 0.1, min_value = -0.5, max_value = 0.5 })
-definition:passive_multiplier({ type = "FOOTSTEP_NOISE", weight = 75, power_per_increment = -50, increment = 0.25, min_value = -0.75, max_value = 2.5 })
-definition:passive_multiplier({ type = "REGEN_STAMINA", weight = 50, power_per_increment = 100, increment = 0.1, min_value = -0.5, max_value = 1.0 })
-definition:passive_multiplier({ type = "RECOIL_MODIFIER", weight = 25, power_per_increment = -50, increment = 0.1, min_value = -0.5, max_value = 1.0 })
-definition:passive_multiplier({ type = "WEAPON_DISPERSION", weight = 35, power_per_increment = -50, increment = 0.05, min_value = -0.75, max_value = 0.5 })
-definition:activated_spell({ spell = "AEA_BLOOD", weight = 100, base_power = -25 })
-definition:activated_spell({ spell = "AEA_HEAL", weight = 100, base_power = 500 })
-definition:activated_spell({ spell = "AEA_CONFUSED", weight = 100, base_power = 250 })
-definition:activated_spell({ spell = "AEA_PAIN", weight = 100, base_power = -150 })
-definition:activated_spell({ spell = "AEA_TELEPORT", weight = 100, base_power = -50 })
-definition:activated_spell({ spell = "AEA_ATTENTION", weight = 100, base_power = -100 })
-definition:activated_spell({ spell = "AEA_TELEGLOW", weight = 100, base_power = -150 })
-definition:activated_spell({ spell = "AEA_VOMIT", weight = 100, base_power = -50 })
-definition:activated_spell({ spell = "AEA_SHADOWS", weight = 100, base_power = 25 })
-definition:activated_spell({ spell = "AEA_STAMINA_EMPTY", weight = 100, base_power = -250 })
-definition:activated_spell({ spell = "AEA_RADIATION", weight = 100, base_power = -250 })
-definition:activated_spell({ spell = "AEA_HURTALL", weight = 100, base_power = -50 })
-definition:activated_spell({ spell = "AEA_ACIDBALL", weight = 100, base_power = -50 })
-definition:activated_spell({ spell = "AEA_BUGS", weight = 100, base_power = 200 })
-definition:activated_spell({ spell = "AEA_NOISE", weight = 100, base_power = -25 })
-definition:activated_spell({ spell = "AEA_LIGHT", weight = 100, base_power = -25 })
-definition:activated_spell({ spell = "AEA_DIM", weight = 100, base_power = -50 })
-definition:activated_spell({ spell = "AEA_SLEEPINESS", weight = 100, base_power = -300 })
-definition:activated_spell({ spell = "AEA_FLASH", weight = 100, base_power = 150 })
-definition:activated_spell({ spell = "AEA_PARALYZE", weight = 100, base_power = -250 })
-definition:activated_spell({ spell = "AEA_MAP", weight = 100, base_power = 500 })
-definition:activated_spell({ spell = "AEA_FIRESTORM", weight = 100, base_power = -500 })
-definition:activated_spell({ spell = "AEA_FUN", weight = 100, base_power = 100 })
-definition:activated_spell({ spell = "AEA_MUTATE", weight = 100, base_power = -150 })
-definition:activated_spell({ spell = "AEA_STORM", weight = 100, base_power = -100 })
-definition:activated_spell({ spell = "AEA_ENTRANCE", weight = 100, base_power = 500 })
-definition:activated_spell({ spell = "AEA_SCREAM", weight = 100, base_power = -75 })
-definition:activated_spell({ spell = "AEA_PULSE", weight = 100, base_power = 75 })
-definition:type("passive_enchantment_add", 100)
-definition:type("active_enchantment", 100)
-definition:type("passive_enchantment_mult", 20)
-definition:item("art_sphere", 100)
-definition:item("art_rod", 100)
-definition:item("art_teardrop", 100)
-definition:item("art_lamp", 100)
-definition:item("art_snake", 100)
-definition:item("art_disc", 100)
-definition:item("art_beads", 100)
-definition:item("art_napkin", 100)
-definition:item("art_urchin", 100)
-definition:item("art_jelly", 100)
-definition:item("art_spiral", 100)
-definition:item("art_pin", 100)
-definition:item("art_tube", 100)
-definition:item("art_pyramid", 100)
-definition:item("art_crystal", 100)
-definition:item("art_knot", 100)
-definition:item("art_crescent", 100)
-definition:charge({ weight = 100, charges = { 0, 3 }, charges_per_use = { 1, 1 }, max_charges = { 1, 3 }, time_turns = { 10800, 21600 }, power = 75, recharge_type = "periodic" })
-content.add(definition)
-end
-do
-local definition = content.RelicProcgen { id = "alien_reality" }
-definition:passive_add({ type = "STRENGTH", weight = 100, power_per_increment = 250, increment = 1, min_value = -3, max_value = 4 })
-definition:passive_add({ type = "DEXTERITY", weight = 100, power_per_increment = 250, increment = 1, min_value = -3, max_value = 4 })
-definition:passive_add({ type = "PERCEPTION", weight = 100, power_per_increment = 250, increment = 1, min_value = -3, max_value = 4 })
-definition:passive_add({ type = "INTELLIGENCE", weight = 100, power_per_increment = 250, increment = 1, min_value = -3, max_value = 4 })
-definition:passive_add({ type = "SPEED", weight = 100, power_per_increment = 250, increment = 5, min_value = -20, max_value = 20 })
-definition:passive_add({ type = "ATTACK_SPEED", weight = 50, power_per_increment = -150, increment = 5, min_value = -20, max_value = 50 })
-definition:passive_add({ type = "MAX_STAMINA", weight = 50, power_per_increment = 50, increment = 250, min_value = -2500, max_value = 10000 })
-definition:passive_add({ type = "CARRY_WEIGHT", weight = 50, power_per_increment = 25, increment = 1000, min_value = -20000, max_value = 20000 })
-definition:passive_add({ type = "EFFECTIVE_HEALTH_MOD", weight = 10, power_per_increment = 100, increment = 2, min_value = -10, max_value = 10 })
-definition:passive_multiplier({ type = "METABOLISM", weight = 100, power_per_increment = -50, increment = 0.1, min_value = -0.5, max_value = 1 })
-definition:passive_multiplier({ type = "THIRST", weight = 100, power_per_increment = -50, increment = 0.1, min_value = -0.5, max_value = 1 })
-definition:passive_multiplier({ type = "CARRY_WEIGHT", weight = 100, power_per_increment = 75, increment = 0.1, min_value = -0.5, max_value = 1 })
-definition:passive_multiplier({ type = "MAX_HP", weight = 100, power_per_increment = 100, increment = 0.1, min_value = -0.5, max_value = 2 })
-definition:passive_multiplier({ type = "REGEN_HP", weight = 100, power_per_increment = 50, increment = 0.1, min_value = -0.5, max_value = 2 })
-definition:passive_multiplier({ type = "SHOUT_NOISE", weight = 100, power_per_increment = 10, increment = 0.2, min_value = -0.5, max_value = 2 })
-definition:passive_multiplier({ type = "MOVE_COST", weight = 50, power_per_increment = -250, increment = 0.1, min_value = -0.4, max_value = 0.2 })
-definition:passive_multiplier({ type = "ATTACK_SPEED", weight = 100, power_per_increment = -200, increment = 0.1, min_value = -0.5, max_value = 0.5 })
-definition:passive_multiplier({ type = "FOOTSTEP_NOISE", weight = 75, power_per_increment = -50, increment = 0.25, min_value = -0.75, max_value = 2.5 })
-definition:passive_multiplier({ type = "REGEN_STAMINA", weight = 50, power_per_increment = 100, increment = 0.1, min_value = -0.5, max_value = 1.0 })
-definition:passive_multiplier({ type = "RECOIL_MODIFIER", weight = 25, power_per_increment = -50, increment = 0.1, min_value = -0.5, max_value = 1.0 })
-definition:passive_multiplier({ type = "WEAPON_DISPERSION", weight = 35, power_per_increment = -50, increment = 0.05, min_value = -0.75, max_value = 0.5 })
-definition:activated_spell({ spell = "AEA_ADRENALINE", weight = 100, base_power = 250 })
-definition:activated_spell({ spell = "AEA_BLOOD", weight = 100, base_power = -25 })
-definition:activated_spell({ spell = "AEA_HEAL", weight = 100, base_power = 400 })
-definition:activated_spell({ spell = "AEA_CONFUSED", weight = 100, base_power = 200 })
-definition:activated_spell({ spell = "AEA_PAIN", weight = 100, base_power = -150 })
-definition:activated_spell({ spell = "AEA_TELEPORT", weight = 100, base_power = -50 })
-definition:activated_spell({ spell = "AEA_ATTENTION", weight = 100, base_power = -100 })
-definition:activated_spell({ spell = "AEA_TELEGLOW", weight = 100, base_power = -150 })
-definition:activated_spell({ spell = "AEA_VOMIT", weight = 100, base_power = -50 })
-definition:activated_spell({ spell = "AEA_SHADOWS", weight = 100, base_power = 25 })
-definition:activated_spell({ spell = "AEA_STAMINA_EMPTY", weight = 100, base_power = -250 })
-definition:activated_spell({ spell = "AEA_RADIATION", weight = 100, base_power = -250 })
-definition:activated_spell({ spell = "AEA_HURTALL", weight = 100, base_power = -50 })
-definition:activated_spell({ spell = "AEA_ACIDBALL", weight = 100, base_power = -50 })
-definition:activated_spell({ spell = "AEA_BUGS", weight = 100, base_power = 200 })
-definition:activated_spell({ spell = "AEA_NOISE", weight = 100, base_power = -25 })
-definition:activated_spell({ spell = "AEA_LIGHT", weight = 100, base_power = -25 })
-definition:activated_spell({ spell = "AEA_DIM", weight = 100, base_power = -50 })
-definition:activated_spell({ spell = "AEA_SLEEPINESS", weight = 100, base_power = -300 })
-definition:activated_spell({ spell = "AEA_FLASH", weight = 100, base_power = 150 })
-definition:activated_spell({ spell = "AEA_PARALYZE", weight = 100, base_power = -250 })
-definition:activated_spell({ spell = "AEA_MAP", weight = 100, base_power = 500 })
-definition:activated_spell({ spell = "AEA_FIRESTORM", weight = 100, base_power = -750 })
-definition:activated_spell({ spell = "AEA_FUN", weight = 100, base_power = 100 })
-definition:activated_spell({ spell = "AEA_MUTATE", weight = 100, base_power = -150 })
-definition:activated_spell({ spell = "AEA_STORM", weight = 100, base_power = -100 })
-definition:activated_spell({ spell = "AEA_ENTRANCE", weight = 100, base_power = 500 })
-definition:activated_spell({ spell = "AEA_SCREAM", weight = 100, base_power = -75 })
-definition:activated_spell({ spell = "AEA_PULSE", weight = 100, base_power = 75 })
-definition:activated_spell({ spell = "AO_TRUESIGHT_EFFECT", weight = 100, base_power = 100 })
-definition:type("passive_enchantment_add", 100)
-definition:type("active_enchantment", 100)
-definition:type("passive_enchantment_mult", 20)
-definition:item("art_sphere", 100)
-definition:item("art_rod", 100)
-definition:item("art_teardrop", 100)
-definition:item("art_lamp", 100)
-definition:item("art_snake", 100)
-definition:item("art_disc", 100)
-definition:item("art_beads", 100)
-definition:item("art_napkin", 100)
-definition:item("art_urchin", 100)
-definition:item("art_jelly", 100)
-definition:item("art_spiral", 100)
-definition:item("art_pin", 100)
-definition:item("art_tube", 100)
-definition:item("art_pyramid", 100)
-definition:item("art_crystal", 100)
-definition:item("art_knot", 100)
-definition:item("art_crescent", 100)
-definition:charge({ weight = 100, charges = { 0, 3 }, charges_per_use = { 1, 1 }, max_charges = { 1, 3 }, time_turns = { 10800, 21600 }, power = 75, recharge_type = "periodic" })
-content.add(definition)
-end
-do
-local definition = content.RelicProcgen { id = "held_passive_bad" }
-definition:passive_add({ type = "STRENGTH", weight = 100, power_per_increment = 250, increment = 1, min_value = 1, max_value = 2 })
-definition:passive_add({ type = "DEXTERITY", weight = 100, power_per_increment = 250, increment = 1, min_value = 1, max_value = 2 })
-definition:passive_add({ type = "PERCEPTION", weight = 100, power_per_increment = 250, increment = 1, min_value = 1, max_value = 2 })
-definition:passive_add({ type = "INTELLIGENCE", weight = 100, power_per_increment = 250, increment = 1, min_value = 1, max_value = 2 })
-definition:passive_multiplier({ type = "THIRST", weight = 100, power_per_increment = -50, increment = 0.1, min_value = 0.4, max_value = 1 })
-definition:passive_multiplier({ type = "HUNGER", weight = 100, power_per_increment = -100, increment = 0.1, min_value = 0.5, max_value = 1 })
-definition:passive_multiplier({ type = "REGEN_HP", weight = 100, power_per_increment = 100, increment = 0.1, min_value = -0.8, max_value = -0.3 })
-definition:passive_multiplier({ type = "SLEEPINESS", weight = 100, power_per_increment = -100, increment = 0.1, min_value = 0.3, max_value = 0.8 })
-definition:type("passive_enchantment_mult", 100)
-definition:type("passive_enchantment_add", 50)
-definition:item("monolith_disc", 100)
-definition:item("monolith_brick", 100)
-content.add(definition)
-end
-do
-local definition = content.RelicProcgen { id = "artifact_book" }
-definition:activated_spell({ spell = "AO_SURFACE", weight = 100, base_power = 500 })
-definition:activated_spell({ spell = "AO_SPATIAL_ANCHOR", weight = 100, base_power = 250 })
-definition:activated_spell({ spell = "AO_SPATIAL_ANCHOR_SLOW", weight = 100, base_power = 250 })
-definition:activated_spell({ spell = "AO_RESONANCE_BARRIER", weight = 100, base_power = 500 })
-definition:activated_spell({ spell = "AO_TRUESIGHT_EFFECT", weight = 100, base_power = 250 })
-definition:activated_spell({ spell = "AO_READ_GOOD", weight = 100, base_power = 250 })
-definition:activated_spell({ spell = "AO_READ_BAD", weight = 100, base_power = -500 })
-definition:activated_spell({ spell = "AO_READ_VERY_BAD", weight = 10, base_power = -1000 })
-definition:activated_spell({ spell = "AO_BOOK_SNAP", weight = 100, base_power = 750 })
-definition:activated_spell({ spell = "AEA_MAP", weight = 100, base_power = 250 })
-definition:activated_spell({ spell = "AEA_MUTATE", weight = 100, base_power = 250 })
-definition:activated_spell({ spell = "AO_BOOK_COMBUSTION", weight = 100, base_power = 500 })
-definition:activated_spell({ spell = "AO_BOOK_BLAST", weight = 100, base_power = 500 })
-definition:activated_spell({ spell = "AO_BOOK_FAR_TP", weight = 100, base_power = 500 })
-definition:activated_spell({ spell = "AO_MAGIC_CASCADE_START", weight = 100, base_power = 750 })
-definition:type("active_enchantment", 100)
-definition:item("art_book", 20)
-definition:charge({ weight = 100, charges = { 2, 10 }, charges_per_use = { 1, 2 }, max_charges = { 2, 10 }, time_turns = { 600, 3600 }, power = 75, recharge_type = "periodic" })
-content.add(definition)
-end
-do
-local definition = content.RelicProcgen { id = "altered_object" }
-definition:passive_add({ type = "SPEED", weight = 100, power_per_increment = 250, increment = 5, min_value = -20, max_value = 20 })
-definition:passive_add({ type = "ATTACK_SPEED", weight = 50, power_per_increment = -150, increment = 5, min_value = -20, max_value = 50 })
-definition:activated_spell({ spell = "AO_FRIENDLY_VORTEX", weight = 100, base_power = 100 })
-definition:activated_spell({ spell = "AO_SPATIAL_ANCHOR", weight = 100, base_power = 100 })
-definition:activated_spell({ spell = "AO_RESONANCE_BARRIER", weight = 100, base_power = 400 })
-definition:activated_spell({ spell = "AO_SURFACE", weight = 100, base_power = 400 })
-definition:activated_spell({ spell = "AO_SPATIAL_ANCHOR_SLOW", weight = 100, base_power = 100 })
-definition:activated_spell({ spell = "AO_CALL_OF_TINDALOS", weight = 100, base_power = -500 })
-definition:activated_spell({ spell = "AO_FORCE_PULL", weight = 100, base_power = 200 })
-definition:activated_spell({ spell = "AO_TELEPORTITIS", weight = 100, base_power = -500 })
-definition:activated_spell({ spell = "AO_SLOW", weight = 100, base_power = -150 })
-definition:activated_spell({ spell = "AO_TIME_STOP", weight = 100, base_power = 1000 })
-definition:activated_spell({ spell = "AO_DARKNESS_EFFECT", weight = 100, base_power = -50 })
-definition:activated_spell({ spell = "AO_LIFE_DRAIN", weight = 100, base_power = -150 })
-definition:activated_spell({ spell = "AEA_ATTENTION", weight = 100, base_power = -100 })
-definition:activated_spell({ spell = "AEA_FLASH", weight = 100, base_power = 150 })
-definition:activated_spell({ spell = "AEA_HEAL", weight = 100, base_power = 400 })
-definition:activated_spell({ spell = "AEA_SLEEPINESS", weight = 100, base_power = -500 })
-definition:activated_spell({ spell = "AEA_PAIN", weight = 100, base_power = -150 })
-definition:activated_spell({ spell = "AEA_SHADOWS", weight = 100, base_power = -50 })
-definition:activated_spell({ spell = "AEA_LIGHT", weight = 100, base_power = 100 })
-definition:activated_spell({ spell = "AEA_DIM", weight = 100, base_power = 100 })
-definition:activated_spell({ spell = "AEA_SCREAM", weight = 100, base_power = -50 })
-definition:activated_spell({ spell = "AEA_PULSE", weight = 100, base_power = 150 })
-definition:type("passive_enchantment_add", 20)
-definition:type("active_enchantment", 100)
-definition:item("violin_golden", 20)
-definition:item("altered_phone", 100)
-definition:item("altered_stopwatch", 100)
-definition:item("altered_teapot", 100)
-definition:item("altered_comb", 100)
-definition:item("altered_keyring", 100)
-definition:item("altered_rubicks_cube", 100)
-definition:item("altered_shirt", 100)
-definition:item("altered_badge", 100)
-definition:item("altered_sunglasses", 100)
-definition:item("altered_scissors", 100)
-definition:item("altered_jacket", 100)
-definition:item("altered_necklace", 100)
-definition:item("altered_apron", 100)
-definition:charge({ weight = 100, charges = { 0, 5 }, charges_per_use = { 1, 1 }, max_charges = { 1, 5 }, time_turns = { 1200, 7200 }, power = 75, recharge_type = "periodic" })
-content.add(definition)
-end
-do
-local definition = content.RelicProcgen { id = "twisted_geometry" }
-definition:passive_add({ type = "STRENGTH", weight = 100, power_per_increment = 150, increment = 1, min_value = -5, max_value = 6 })
-definition:passive_add({ type = "DEXTERITY", weight = 100, power_per_increment = 150, increment = 1, min_value = -5, max_value = 6 })
-definition:passive_add({ type = "SPEED", weight = 100, power_per_increment = 150, increment = 5, min_value = -35, max_value = 35 })
-definition:passive_multiplier({ type = "CARRY_WEIGHT", weight = 100, power_per_increment = 50, increment = 0.3, min_value = -1, max_value = 2 })
-definition:passive_multiplier({ type = "MOVE_COST", weight = 100, power_per_increment = -150, increment = 0.2, min_value = -0.6, max_value = 0.4 })
-definition:passive_multiplier({ type = "ATTACK_SPEED", weight = 100, power_per_increment = -100, increment = 0.2, min_value = -0.8, max_value = 0.8 })
-definition:activated_spell({ spell = "AO_FORCE_PULL", weight = 100, base_power = 200 })
-definition:activated_spell({ spell = "AO_TELEPORTITIS", weight = 100, base_power = -500 })
-definition:activated_spell({ spell = "AEA_TELEPORT", weight = 100, base_power = 500 })
-definition:activated_spell({ spell = "AO_SLOW", weight = 100, base_power = -150 })
-definition:activated_spell({ spell = "AO_TIME_STOP", weight = 100, base_power = 1000 })
-definition:activated_spell({ spell = "AO_DARKNESS_EFFECT", weight = 100, base_power = -50 })
-definition:activated_spell({ spell = "AO_TRUESIGHT_EFFECT", weight = 100, base_power = 100 })
-definition:activated_spell({ spell = "AEA_SHADOWS", weight = 100, base_power = -50 })
-definition:activated_spell({ spell = "AEA_LIGHT", weight = 100, base_power = 100 })
-definition:activated_spell({ spell = "AEA_DIM", weight = 100, base_power = 100 })
-definition:activated_spell({ spell = "AEA_PULSE", weight = 100, base_power = 150 })
-definition:type("passive_enchantment_add", 50)
-definition:type("active_enchantment", 25)
-definition:type("passive_enchantment_mult", 50)
-definition:item("art_bomorrean", 75)
-definition:item("art_penrose", 100)
-definition:item("art_trident", 100)
-definition:item("art_klein", 100)
-definition:item("art_tesseract", 100)
-definition:item("art_irrational", 100)
-definition:charge({ weight = 100, charges = { 0, 4 }, charges_per_use = { 1, 2 }, max_charges = { 1, 4 }, time_turns = { 43200, 172800 }, power = 30, recharge_type = "periodic" })
-content.add(definition)
-end
-do
-local definition = content.RelicProcgen { id = "portalmancy" }
-definition:activated_spell({ spell = "AO_CLOSE_TEAR", weight = 100, base_power = 1000 })
-definition:type("active_enchantment", 100)
-definition:item("altered_exposed_wiring_prototype", 100)
-definition:charge({ weight = 100, charges = { 1, 1 }, charges_per_use = { 1, 1 }, max_charges = { 1, 1 }, power = 75, recharge_type = "none" })
-content.add(definition)
-end
+
+register_entries {
+    -- Native procedural relic definitions
+    {
+        id = "cult",
+        calls = {
+            { "passive_add", { type = "STRENGTH", weight = 100, power_per_increment = 250, increment = 1, min_value = -3, max_value = 4 } },
+            { "passive_add", { type = "DEXTERITY", weight = 100, power_per_increment = 250, increment = 1, min_value = -3, max_value = 4 } },
+            { "passive_add", { type = "PERCEPTION", weight = 100, power_per_increment = 250, increment = 1, min_value = -3, max_value = 4 } },
+            { "passive_add", { type = "INTELLIGENCE", weight = 100, power_per_increment = 250, increment = 1, min_value = -3, max_value = 4 } },
+            { "passive_add", { type = "SPEED", weight = 100, power_per_increment = 250, increment = 5, min_value = -20, max_value = 20 } },
+            { "passive_add", { type = "ATTACK_SPEED", weight = 50, power_per_increment = -150, increment = 5, min_value = -20, max_value = 50 } },
+            { "passive_add", { type = "MAX_STAMINA", weight = 50, power_per_increment = 50, increment = 250, min_value = -2500, max_value = 10000 } },
+            { "passive_add", { type = "CARRY_WEIGHT", weight = 50, power_per_increment = 25, increment = 1000, min_value = -20000, max_value = 20000 } },
+            { "passive_add", { type = "EFFECTIVE_HEALTH_MOD", weight = 10, power_per_increment = 100, increment = 2, min_value = -10, max_value = 10 } },
+            { "passive_multiplier", { type = "METABOLISM", weight = 100, power_per_increment = -50, increment = 0.1, min_value = -0.5, max_value = 1 } },
+            { "passive_multiplier", { type = "THIRST", weight = 100, power_per_increment = -50, increment = 0.1, min_value = -0.5, max_value = 1 } },
+            { "passive_multiplier", { type = "CARRY_WEIGHT", weight = 100, power_per_increment = 75, increment = 0.1, min_value = -0.5, max_value = 1 } },
+            { "passive_multiplier", { type = "MAX_HP", weight = 100, power_per_increment = 100, increment = 0.1, min_value = -0.5, max_value = 2 } },
+            { "passive_multiplier", { type = "REGEN_HP", weight = 100, power_per_increment = 50, increment = 0.1, min_value = -0.5, max_value = 2 } },
+            { "passive_multiplier", { type = "SHOUT_NOISE", weight = 100, power_per_increment = 10, increment = 0.2, min_value = -0.5, max_value = 2 } },
+            { "passive_multiplier", { type = "MOVE_COST", weight = 50, power_per_increment = -250, increment = 0.1, min_value = -0.4, max_value = 0.2 } },
+            { "passive_multiplier", { type = "ATTACK_SPEED", weight = 100, power_per_increment = -200, increment = 0.1, min_value = -0.5, max_value = 0.5 } },
+            { "passive_multiplier", { type = "FOOTSTEP_NOISE", weight = 75, power_per_increment = -50, increment = 0.25, min_value = -0.75, max_value = 2.5 } },
+            { "passive_multiplier", { type = "REGEN_STAMINA", weight = 50, power_per_increment = 100, increment = 0.1, min_value = -0.5, max_value = 1.0 } },
+            { "passive_multiplier", { type = "RECOIL_MODIFIER", weight = 25, power_per_increment = -50, increment = 0.1, min_value = -0.5, max_value = 1.0 } },
+            { "passive_multiplier", { type = "WEAPON_DISPERSION", weight = 35, power_per_increment = -50, increment = 0.05, min_value = -0.75, max_value = 0.5 } },
+            { "activated_spell", { spell = "AEA_ADRENALINE", weight = 100, base_power = 250 } },
+            { "activated_spell", { spell = "AEA_BLOOD", weight = 100, base_power = 0 } },
+            { "activated_spell", { spell = "AEA_HEAL", weight = 100, base_power = 500 } },
+            { "activated_spell", { spell = "AEA_CONFUSED", weight = 100, base_power = 250 } },
+            { "activated_spell", { spell = "AEA_PAIN", weight = 100, base_power = -150 } },
+            { "activated_spell", { spell = "AEA_TELEPORT", weight = 100, base_power = -50 } },
+            { "activated_spell", { spell = "AEA_ATTENTION", weight = 100, base_power = -100 } },
+            { "activated_spell", { spell = "AEA_TELEGLOW", weight = 100, base_power = -150 } },
+            { "activated_spell", { spell = "AEA_VOMIT", weight = 100, base_power = -50 } },
+            { "activated_spell", { spell = "AEA_SHADOWS", weight = 100, base_power = 25 } },
+            { "activated_spell", { spell = "AEA_STAMINA_EMPTY", weight = 100, base_power = -250 } },
+            { "activated_spell", { spell = "AEA_RADIATION", weight = 100, base_power = -250 } },
+            { "activated_spell", { spell = "AEA_HURTALL", weight = 100, base_power = -50 } },
+            { "activated_spell", { spell = "AEA_ACIDBALL", weight = 100, base_power = -50 } },
+            { "activated_spell", { spell = "AEA_BUGS", weight = 100, base_power = 200 } },
+            { "activated_spell", { spell = "AEA_NOISE", weight = 100, base_power = -25 } },
+            { "activated_spell", { spell = "AEA_LIGHT", weight = 100, base_power = -25 } },
+            { "activated_spell", { spell = "AEA_DIM", weight = 100, base_power = 0 } },
+            { "activated_spell", { spell = "AEA_SLEEPINESS", weight = 100, base_power = -300 } },
+            { "activated_spell", { spell = "AEA_FLASH", weight = 100, base_power = 150 } },
+            { "activated_spell", { spell = "AO_TRUESIGHT_EFFECT", weight = 100, base_power = 100 } },
+            { "activated_spell", { spell = "AEA_PARALYZE", weight = 100, base_power = -250 } },
+            { "activated_spell", { spell = "AEA_MAP", weight = 100, base_power = 500 } },
+            { "activated_spell", { spell = "AEA_FIRESTORM", weight = 100, base_power = -500 } },
+            { "activated_spell", { spell = "AEA_FUN", weight = 100, base_power = 100 } },
+            { "activated_spell", { spell = "AEA_MUTATE", weight = 100, base_power = -150 } },
+            { "activated_spell", { spell = "AEA_STORM", weight = 100, base_power = -100 } },
+            { "activated_spell", { spell = "AEA_ENTRANCE", weight = 100, base_power = 500 } },
+            { "activated_spell", { spell = "AEA_SCREAM", weight = 100, base_power = -75 } },
+            { "activated_spell", { spell = "AEA_PULSE", weight = 100, base_power = 75 } },
+            { "type", "passive_enchantment_add", 100 },
+            { "type", "active_enchantment", 100 },
+            { "type", "passive_enchantment_mult", 100 },
+            { "item", "art_robe", 100 },
+            { "item", "art_cloak", 100 },
+            { "item", "art_coat", 100 },
+            { "item", "art_mask", 100 },
+            { "item", "art_helm", 100 },
+            { "item", "art_gloves", 100 },
+            { "item", "art_boots", 100 },
+            { "item", "art_ring", 100 },
+            { "item", "art_staff", 100 },
+            { "item", "art_sword", 100 },
+            { "item", "art_harp", 100 },
+            { "item", "art_dagger", 100 },
+            { "item", "art_spear", 100 },
+            { "item", "art_club", 100 },
+            { "charge", { weight = 100, charges = { 0, 3 }, charges_per_use = { 1, 1 }, max_charges = { 1, 3 }, time_turns = { 10800, 21600 }, power = 75, recharge_type = "periodic" } },
+        },
+    },
+    {
+        id = "netherum_tunnels",
+        calls = {
+            { "passive_add", { type = "STRENGTH", weight = 100, power_per_increment = 250, increment = 1, min_value = -3, max_value = 4 } },
+            { "passive_add", { type = "DEXTERITY", weight = 100, power_per_increment = 250, increment = 1, min_value = -3, max_value = 4 } },
+            { "passive_add", { type = "PERCEPTION", weight = 100, power_per_increment = 250, increment = 1, min_value = -3, max_value = 4 } },
+            { "passive_add", { type = "INTELLIGENCE", weight = 100, power_per_increment = 250, increment = 1, min_value = -3, max_value = 4 } },
+            { "passive_add", { type = "SPEED", weight = 100, power_per_increment = 250, increment = 5, min_value = -20, max_value = 20 } },
+            { "passive_add", { type = "ATTACK_SPEED", weight = 50, power_per_increment = -150, increment = 5, min_value = -20, max_value = 50 } },
+            { "passive_add", { type = "MAX_STAMINA", weight = 50, power_per_increment = 50, increment = 250, min_value = -2500, max_value = 10000 } },
+            { "passive_add", { type = "CARRY_WEIGHT", weight = 50, power_per_increment = 25, increment = 1000, min_value = -20000, max_value = 20000 } },
+            { "passive_add", { type = "EFFECTIVE_HEALTH_MOD", weight = 10, power_per_increment = 100, increment = 2, min_value = -10, max_value = 10 } },
+            { "passive_multiplier", { type = "METABOLISM", weight = 100, power_per_increment = -50, increment = 0.1, min_value = -0.5, max_value = 1 } },
+            { "passive_multiplier", { type = "THIRST", weight = 100, power_per_increment = -50, increment = 0.1, min_value = -0.5, max_value = 1 } },
+            { "passive_multiplier", { type = "CARRY_WEIGHT", weight = 100, power_per_increment = 75, increment = 0.1, min_value = -0.5, max_value = 1 } },
+            { "passive_multiplier", { type = "MAX_HP", weight = 100, power_per_increment = 100, increment = 0.1, min_value = -0.5, max_value = 2 } },
+            { "passive_multiplier", { type = "REGEN_HP", weight = 100, power_per_increment = 50, increment = 0.1, min_value = -0.5, max_value = 2 } },
+            { "passive_multiplier", { type = "SHOUT_NOISE", weight = 100, power_per_increment = 10, increment = 0.2, min_value = -0.5, max_value = 2 } },
+            { "passive_multiplier", { type = "MOVE_COST", weight = 50, power_per_increment = -250, increment = 0.1, min_value = -0.4, max_value = 0.2 } },
+            { "passive_multiplier", { type = "ATTACK_SPEED", weight = 100, power_per_increment = -200, increment = 0.1, min_value = -0.5, max_value = 0.5 } },
+            { "passive_multiplier", { type = "FOOTSTEP_NOISE", weight = 75, power_per_increment = -50, increment = 0.25, min_value = -0.75, max_value = 2.5 } },
+            { "passive_multiplier", { type = "REGEN_STAMINA", weight = 50, power_per_increment = 100, increment = 0.1, min_value = -0.5, max_value = 1.0 } },
+            { "passive_multiplier", { type = "RECOIL_MODIFIER", weight = 25, power_per_increment = -50, increment = 0.1, min_value = -0.5, max_value = 1.0 } },
+            { "passive_multiplier", { type = "WEAPON_DISPERSION", weight = 35, power_per_increment = -50, increment = 0.05, min_value = -0.75, max_value = 0.5 } },
+            { "activated_spell", { spell = "AEA_BLOOD", weight = 100, base_power = -25 } },
+            { "activated_spell", { spell = "AEA_HEAL", weight = 100, base_power = 500 } },
+            { "activated_spell", { spell = "AEA_CONFUSED", weight = 100, base_power = 250 } },
+            { "activated_spell", { spell = "AEA_PAIN", weight = 100, base_power = -150 } },
+            { "activated_spell", { spell = "AEA_TELEPORT", weight = 100, base_power = -50 } },
+            { "activated_spell", { spell = "AEA_ATTENTION", weight = 100, base_power = -100 } },
+            { "activated_spell", { spell = "AEA_TELEGLOW", weight = 100, base_power = -150 } },
+            { "activated_spell", { spell = "AEA_VOMIT", weight = 100, base_power = -50 } },
+            { "activated_spell", { spell = "AEA_SHADOWS", weight = 100, base_power = 25 } },
+            { "activated_spell", { spell = "AEA_STAMINA_EMPTY", weight = 100, base_power = -250 } },
+            { "activated_spell", { spell = "AEA_RADIATION", weight = 100, base_power = -250 } },
+            { "activated_spell", { spell = "AEA_HURTALL", weight = 100, base_power = -50 } },
+            { "activated_spell", { spell = "AEA_ACIDBALL", weight = 100, base_power = -50 } },
+            { "activated_spell", { spell = "AEA_BUGS", weight = 100, base_power = 200 } },
+            { "activated_spell", { spell = "AEA_NOISE", weight = 100, base_power = -25 } },
+            { "activated_spell", { spell = "AEA_LIGHT", weight = 100, base_power = -25 } },
+            { "activated_spell", { spell = "AEA_DIM", weight = 100, base_power = -50 } },
+            { "activated_spell", { spell = "AEA_SLEEPINESS", weight = 100, base_power = -300 } },
+            { "activated_spell", { spell = "AEA_FLASH", weight = 100, base_power = 150 } },
+            { "activated_spell", { spell = "AEA_PARALYZE", weight = 100, base_power = -250 } },
+            { "activated_spell", { spell = "AEA_MAP", weight = 100, base_power = 500 } },
+            { "activated_spell", { spell = "AEA_FIRESTORM", weight = 100, base_power = -500 } },
+            { "activated_spell", { spell = "AEA_FUN", weight = 100, base_power = 100 } },
+            { "activated_spell", { spell = "AEA_MUTATE", weight = 100, base_power = -150 } },
+            { "activated_spell", { spell = "AEA_STORM", weight = 100, base_power = -100 } },
+            { "activated_spell", { spell = "AEA_ENTRANCE", weight = 100, base_power = 500 } },
+            { "activated_spell", { spell = "AEA_SCREAM", weight = 100, base_power = -75 } },
+            { "activated_spell", { spell = "AEA_PULSE", weight = 100, base_power = 75 } },
+            { "type", "passive_enchantment_add", 100 },
+            { "type", "active_enchantment", 100 },
+            { "type", "passive_enchantment_mult", 20 },
+            { "item", "art_sphere", 100 },
+            { "item", "art_rod", 100 },
+            { "item", "art_teardrop", 100 },
+            { "item", "art_lamp", 100 },
+            { "item", "art_snake", 100 },
+            { "item", "art_disc", 100 },
+            { "item", "art_beads", 100 },
+            { "item", "art_napkin", 100 },
+            { "item", "art_urchin", 100 },
+            { "item", "art_jelly", 100 },
+            { "item", "art_spiral", 100 },
+            { "item", "art_pin", 100 },
+            { "item", "art_tube", 100 },
+            { "item", "art_pyramid", 100 },
+            { "item", "art_crystal", 100 },
+            { "item", "art_knot", 100 },
+            { "item", "art_crescent", 100 },
+            { "charge", { weight = 100, charges = { 0, 3 }, charges_per_use = { 1, 1 }, max_charges = { 1, 3 }, time_turns = { 10800, 21600 }, power = 75, recharge_type = "periodic" } },
+        },
+    },
+    {
+        id = "alien_reality",
+        calls = {
+            { "passive_add", { type = "STRENGTH", weight = 100, power_per_increment = 250, increment = 1, min_value = -3, max_value = 4 } },
+            { "passive_add", { type = "DEXTERITY", weight = 100, power_per_increment = 250, increment = 1, min_value = -3, max_value = 4 } },
+            { "passive_add", { type = "PERCEPTION", weight = 100, power_per_increment = 250, increment = 1, min_value = -3, max_value = 4 } },
+            { "passive_add", { type = "INTELLIGENCE", weight = 100, power_per_increment = 250, increment = 1, min_value = -3, max_value = 4 } },
+            { "passive_add", { type = "SPEED", weight = 100, power_per_increment = 250, increment = 5, min_value = -20, max_value = 20 } },
+            { "passive_add", { type = "ATTACK_SPEED", weight = 50, power_per_increment = -150, increment = 5, min_value = -20, max_value = 50 } },
+            { "passive_add", { type = "MAX_STAMINA", weight = 50, power_per_increment = 50, increment = 250, min_value = -2500, max_value = 10000 } },
+            { "passive_add", { type = "CARRY_WEIGHT", weight = 50, power_per_increment = 25, increment = 1000, min_value = -20000, max_value = 20000 } },
+            { "passive_add", { type = "EFFECTIVE_HEALTH_MOD", weight = 10, power_per_increment = 100, increment = 2, min_value = -10, max_value = 10 } },
+            { "passive_multiplier", { type = "METABOLISM", weight = 100, power_per_increment = -50, increment = 0.1, min_value = -0.5, max_value = 1 } },
+            { "passive_multiplier", { type = "THIRST", weight = 100, power_per_increment = -50, increment = 0.1, min_value = -0.5, max_value = 1 } },
+            { "passive_multiplier", { type = "CARRY_WEIGHT", weight = 100, power_per_increment = 75, increment = 0.1, min_value = -0.5, max_value = 1 } },
+            { "passive_multiplier", { type = "MAX_HP", weight = 100, power_per_increment = 100, increment = 0.1, min_value = -0.5, max_value = 2 } },
+            { "passive_multiplier", { type = "REGEN_HP", weight = 100, power_per_increment = 50, increment = 0.1, min_value = -0.5, max_value = 2 } },
+            { "passive_multiplier", { type = "SHOUT_NOISE", weight = 100, power_per_increment = 10, increment = 0.2, min_value = -0.5, max_value = 2 } },
+            { "passive_multiplier", { type = "MOVE_COST", weight = 50, power_per_increment = -250, increment = 0.1, min_value = -0.4, max_value = 0.2 } },
+            { "passive_multiplier", { type = "ATTACK_SPEED", weight = 100, power_per_increment = -200, increment = 0.1, min_value = -0.5, max_value = 0.5 } },
+            { "passive_multiplier", { type = "FOOTSTEP_NOISE", weight = 75, power_per_increment = -50, increment = 0.25, min_value = -0.75, max_value = 2.5 } },
+            { "passive_multiplier", { type = "REGEN_STAMINA", weight = 50, power_per_increment = 100, increment = 0.1, min_value = -0.5, max_value = 1.0 } },
+            { "passive_multiplier", { type = "RECOIL_MODIFIER", weight = 25, power_per_increment = -50, increment = 0.1, min_value = -0.5, max_value = 1.0 } },
+            { "passive_multiplier", { type = "WEAPON_DISPERSION", weight = 35, power_per_increment = -50, increment = 0.05, min_value = -0.75, max_value = 0.5 } },
+            { "activated_spell", { spell = "AEA_ADRENALINE", weight = 100, base_power = 250 } },
+            { "activated_spell", { spell = "AEA_BLOOD", weight = 100, base_power = -25 } },
+            { "activated_spell", { spell = "AEA_HEAL", weight = 100, base_power = 400 } },
+            { "activated_spell", { spell = "AEA_CONFUSED", weight = 100, base_power = 200 } },
+            { "activated_spell", { spell = "AEA_PAIN", weight = 100, base_power = -150 } },
+            { "activated_spell", { spell = "AEA_TELEPORT", weight = 100, base_power = -50 } },
+            { "activated_spell", { spell = "AEA_ATTENTION", weight = 100, base_power = -100 } },
+            { "activated_spell", { spell = "AEA_TELEGLOW", weight = 100, base_power = -150 } },
+            { "activated_spell", { spell = "AEA_VOMIT", weight = 100, base_power = -50 } },
+            { "activated_spell", { spell = "AEA_SHADOWS", weight = 100, base_power = 25 } },
+            { "activated_spell", { spell = "AEA_STAMINA_EMPTY", weight = 100, base_power = -250 } },
+            { "activated_spell", { spell = "AEA_RADIATION", weight = 100, base_power = -250 } },
+            { "activated_spell", { spell = "AEA_HURTALL", weight = 100, base_power = -50 } },
+            { "activated_spell", { spell = "AEA_ACIDBALL", weight = 100, base_power = -50 } },
+            { "activated_spell", { spell = "AEA_BUGS", weight = 100, base_power = 200 } },
+            { "activated_spell", { spell = "AEA_NOISE", weight = 100, base_power = -25 } },
+            { "activated_spell", { spell = "AEA_LIGHT", weight = 100, base_power = -25 } },
+            { "activated_spell", { spell = "AEA_DIM", weight = 100, base_power = -50 } },
+            { "activated_spell", { spell = "AEA_SLEEPINESS", weight = 100, base_power = -300 } },
+            { "activated_spell", { spell = "AEA_FLASH", weight = 100, base_power = 150 } },
+            { "activated_spell", { spell = "AEA_PARALYZE", weight = 100, base_power = -250 } },
+            { "activated_spell", { spell = "AEA_MAP", weight = 100, base_power = 500 } },
+            { "activated_spell", { spell = "AEA_FIRESTORM", weight = 100, base_power = -750 } },
+            { "activated_spell", { spell = "AEA_FUN", weight = 100, base_power = 100 } },
+            { "activated_spell", { spell = "AEA_MUTATE", weight = 100, base_power = -150 } },
+            { "activated_spell", { spell = "AEA_STORM", weight = 100, base_power = -100 } },
+            { "activated_spell", { spell = "AEA_ENTRANCE", weight = 100, base_power = 500 } },
+            { "activated_spell", { spell = "AEA_SCREAM", weight = 100, base_power = -75 } },
+            { "activated_spell", { spell = "AEA_PULSE", weight = 100, base_power = 75 } },
+            { "activated_spell", { spell = "AO_TRUESIGHT_EFFECT", weight = 100, base_power = 100 } },
+            { "type", "passive_enchantment_add", 100 },
+            { "type", "active_enchantment", 100 },
+            { "type", "passive_enchantment_mult", 20 },
+            { "item", "art_sphere", 100 },
+            { "item", "art_rod", 100 },
+            { "item", "art_teardrop", 100 },
+            { "item", "art_lamp", 100 },
+            { "item", "art_snake", 100 },
+            { "item", "art_disc", 100 },
+            { "item", "art_beads", 100 },
+            { "item", "art_napkin", 100 },
+            { "item", "art_urchin", 100 },
+            { "item", "art_jelly", 100 },
+            { "item", "art_spiral", 100 },
+            { "item", "art_pin", 100 },
+            { "item", "art_tube", 100 },
+            { "item", "art_pyramid", 100 },
+            { "item", "art_crystal", 100 },
+            { "item", "art_knot", 100 },
+            { "item", "art_crescent", 100 },
+            { "charge", { weight = 100, charges = { 0, 3 }, charges_per_use = { 1, 1 }, max_charges = { 1, 3 }, time_turns = { 10800, 21600 }, power = 75, recharge_type = "periodic" } },
+        },
+    },
+    {
+        id = "held_passive_bad",
+        calls = {
+            { "passive_add", { type = "STRENGTH", weight = 100, power_per_increment = 250, increment = 1, min_value = 1, max_value = 2 } },
+            { "passive_add", { type = "DEXTERITY", weight = 100, power_per_increment = 250, increment = 1, min_value = 1, max_value = 2 } },
+            { "passive_add", { type = "PERCEPTION", weight = 100, power_per_increment = 250, increment = 1, min_value = 1, max_value = 2 } },
+            { "passive_add", { type = "INTELLIGENCE", weight = 100, power_per_increment = 250, increment = 1, min_value = 1, max_value = 2 } },
+            { "passive_multiplier", { type = "THIRST", weight = 100, power_per_increment = -50, increment = 0.1, min_value = 0.4, max_value = 1 } },
+            { "passive_multiplier", { type = "HUNGER", weight = 100, power_per_increment = -100, increment = 0.1, min_value = 0.5, max_value = 1 } },
+            { "passive_multiplier", { type = "REGEN_HP", weight = 100, power_per_increment = 100, increment = 0.1, min_value = -0.8, max_value = -0.3 } },
+            { "passive_multiplier", { type = "SLEEPINESS", weight = 100, power_per_increment = -100, increment = 0.1, min_value = 0.3, max_value = 0.8 } },
+            { "type", "passive_enchantment_mult", 100 },
+            { "type", "passive_enchantment_add", 50 },
+            { "item", "monolith_disc", 100 },
+            { "item", "monolith_brick", 100 },
+        },
+    },
+    {
+        id = "artifact_book",
+        calls = {
+            { "activated_spell", { spell = "AO_SURFACE", weight = 100, base_power = 500 } },
+            { "activated_spell", { spell = "AO_SPATIAL_ANCHOR", weight = 100, base_power = 250 } },
+            { "activated_spell", { spell = "AO_SPATIAL_ANCHOR_SLOW", weight = 100, base_power = 250 } },
+            { "activated_spell", { spell = "AO_RESONANCE_BARRIER", weight = 100, base_power = 500 } },
+            { "activated_spell", { spell = "AO_TRUESIGHT_EFFECT", weight = 100, base_power = 250 } },
+            { "activated_spell", { spell = "AO_READ_GOOD", weight = 100, base_power = 250 } },
+            { "activated_spell", { spell = "AO_READ_BAD", weight = 100, base_power = -500 } },
+            { "activated_spell", { spell = "AO_READ_VERY_BAD", weight = 10, base_power = -1000 } },
+            { "activated_spell", { spell = "AO_BOOK_SNAP", weight = 100, base_power = 750 } },
+            { "activated_spell", { spell = "AEA_MAP", weight = 100, base_power = 250 } },
+            { "activated_spell", { spell = "AEA_MUTATE", weight = 100, base_power = 250 } },
+            { "activated_spell", { spell = "AO_BOOK_COMBUSTION", weight = 100, base_power = 500 } },
+            { "activated_spell", { spell = "AO_BOOK_BLAST", weight = 100, base_power = 500 } },
+            { "activated_spell", { spell = "AO_BOOK_FAR_TP", weight = 100, base_power = 500 } },
+            { "activated_spell", { spell = "AO_MAGIC_CASCADE_START", weight = 100, base_power = 750 } },
+            { "type", "active_enchantment", 100 },
+            { "item", "art_book", 20 },
+            { "charge", { weight = 100, charges = { 2, 10 }, charges_per_use = { 1, 2 }, max_charges = { 2, 10 }, time_turns = { 600, 3600 }, power = 75, recharge_type = "periodic" } },
+        },
+    },
+    {
+        id = "altered_object",
+        calls = {
+            { "passive_add", { type = "SPEED", weight = 100, power_per_increment = 250, increment = 5, min_value = -20, max_value = 20 } },
+            { "passive_add", { type = "ATTACK_SPEED", weight = 50, power_per_increment = -150, increment = 5, min_value = -20, max_value = 50 } },
+            { "activated_spell", { spell = "AO_FRIENDLY_VORTEX", weight = 100, base_power = 100 } },
+            { "activated_spell", { spell = "AO_SPATIAL_ANCHOR", weight = 100, base_power = 100 } },
+            { "activated_spell", { spell = "AO_RESONANCE_BARRIER", weight = 100, base_power = 400 } },
+            { "activated_spell", { spell = "AO_SURFACE", weight = 100, base_power = 400 } },
+            { "activated_spell", { spell = "AO_SPATIAL_ANCHOR_SLOW", weight = 100, base_power = 100 } },
+            { "activated_spell", { spell = "AO_CALL_OF_TINDALOS", weight = 100, base_power = -500 } },
+            { "activated_spell", { spell = "AO_FORCE_PULL", weight = 100, base_power = 200 } },
+            { "activated_spell", { spell = "AO_TELEPORTITIS", weight = 100, base_power = -500 } },
+            { "activated_spell", { spell = "AO_SLOW", weight = 100, base_power = -150 } },
+            { "activated_spell", { spell = "AO_TIME_STOP", weight = 100, base_power = 1000 } },
+            { "activated_spell", { spell = "AO_DARKNESS_EFFECT", weight = 100, base_power = -50 } },
+            { "activated_spell", { spell = "AO_LIFE_DRAIN", weight = 100, base_power = -150 } },
+            { "activated_spell", { spell = "AEA_ATTENTION", weight = 100, base_power = -100 } },
+            { "activated_spell", { spell = "AEA_FLASH", weight = 100, base_power = 150 } },
+            { "activated_spell", { spell = "AEA_HEAL", weight = 100, base_power = 400 } },
+            { "activated_spell", { spell = "AEA_SLEEPINESS", weight = 100, base_power = -500 } },
+            { "activated_spell", { spell = "AEA_PAIN", weight = 100, base_power = -150 } },
+            { "activated_spell", { spell = "AEA_SHADOWS", weight = 100, base_power = -50 } },
+            { "activated_spell", { spell = "AEA_LIGHT", weight = 100, base_power = 100 } },
+            { "activated_spell", { spell = "AEA_DIM", weight = 100, base_power = 100 } },
+            { "activated_spell", { spell = "AEA_SCREAM", weight = 100, base_power = -50 } },
+            { "activated_spell", { spell = "AEA_PULSE", weight = 100, base_power = 150 } },
+            { "type", "passive_enchantment_add", 20 },
+            { "type", "active_enchantment", 100 },
+            { "item", "violin_golden", 20 },
+            { "item", "altered_phone", 100 },
+            { "item", "altered_stopwatch", 100 },
+            { "item", "altered_teapot", 100 },
+            { "item", "altered_comb", 100 },
+            { "item", "altered_keyring", 100 },
+            { "item", "altered_rubicks_cube", 100 },
+            { "item", "altered_shirt", 100 },
+            { "item", "altered_badge", 100 },
+            { "item", "altered_sunglasses", 100 },
+            { "item", "altered_scissors", 100 },
+            { "item", "altered_jacket", 100 },
+            { "item", "altered_necklace", 100 },
+            { "item", "altered_apron", 100 },
+            { "charge", { weight = 100, charges = { 0, 5 }, charges_per_use = { 1, 1 }, max_charges = { 1, 5 }, time_turns = { 1200, 7200 }, power = 75, recharge_type = "periodic" } },
+        },
+    },
+    {
+        id = "twisted_geometry",
+        calls = {
+            { "passive_add", { type = "STRENGTH", weight = 100, power_per_increment = 150, increment = 1, min_value = -5, max_value = 6 } },
+            { "passive_add", { type = "DEXTERITY", weight = 100, power_per_increment = 150, increment = 1, min_value = -5, max_value = 6 } },
+            { "passive_add", { type = "SPEED", weight = 100, power_per_increment = 150, increment = 5, min_value = -35, max_value = 35 } },
+            { "passive_multiplier", { type = "CARRY_WEIGHT", weight = 100, power_per_increment = 50, increment = 0.3, min_value = -1, max_value = 2 } },
+            { "passive_multiplier", { type = "MOVE_COST", weight = 100, power_per_increment = -150, increment = 0.2, min_value = -0.6, max_value = 0.4 } },
+            { "passive_multiplier", { type = "ATTACK_SPEED", weight = 100, power_per_increment = -100, increment = 0.2, min_value = -0.8, max_value = 0.8 } },
+            { "activated_spell", { spell = "AO_FORCE_PULL", weight = 100, base_power = 200 } },
+            { "activated_spell", { spell = "AO_TELEPORTITIS", weight = 100, base_power = -500 } },
+            { "activated_spell", { spell = "AEA_TELEPORT", weight = 100, base_power = 500 } },
+            { "activated_spell", { spell = "AO_SLOW", weight = 100, base_power = -150 } },
+            { "activated_spell", { spell = "AO_TIME_STOP", weight = 100, base_power = 1000 } },
+            { "activated_spell", { spell = "AO_DARKNESS_EFFECT", weight = 100, base_power = -50 } },
+            { "activated_spell", { spell = "AO_TRUESIGHT_EFFECT", weight = 100, base_power = 100 } },
+            { "activated_spell", { spell = "AEA_SHADOWS", weight = 100, base_power = -50 } },
+            { "activated_spell", { spell = "AEA_LIGHT", weight = 100, base_power = 100 } },
+            { "activated_spell", { spell = "AEA_DIM", weight = 100, base_power = 100 } },
+            { "activated_spell", { spell = "AEA_PULSE", weight = 100, base_power = 150 } },
+            { "type", "passive_enchantment_add", 50 },
+            { "type", "active_enchantment", 25 },
+            { "type", "passive_enchantment_mult", 50 },
+            { "item", "art_bomorrean", 75 },
+            { "item", "art_penrose", 100 },
+            { "item", "art_trident", 100 },
+            { "item", "art_klein", 100 },
+            { "item", "art_tesseract", 100 },
+            { "item", "art_irrational", 100 },
+            { "charge", { weight = 100, charges = { 0, 4 }, charges_per_use = { 1, 2 }, max_charges = { 1, 4 }, time_turns = { 43200, 172800 }, power = 30, recharge_type = "periodic" } },
+        },
+    },
+    {
+        id = "portalmancy",
+        calls = {
+            { "activated_spell", { spell = "AO_CLOSE_TEAR", weight = 100, base_power = 1000 } },
+            { "type", "active_enchantment", 100 },
+            { "item", "altered_exposed_wiring_prototype", 100 },
+            { "charge", { weight = 100, charges = { 1, 1 }, charges_per_use = { 1, 1 }, max_charges = { 1, 1 }, power = 75, recharge_type = "none" } },
+        },
+    },
+}
