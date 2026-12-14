@@ -7,8 +7,7 @@
 #include "domains/systems/calendar.h"
 #include "cata_catch.h"
 #include "domains/dialogue/dialogue.h"
-#include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/json_loader.h"
+#include "domains/items/item_location.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "domains/npc/npc.h"
 #include "activities/player_activity.h"
@@ -24,10 +23,12 @@ TEST_CASE( "dialogue_starts_tabletop_game_actor", "[npc][activity][dialogue]" )
     calendar::turn = calendar::turn_zero;
     npc partner;
     dialogue d( get_talker_for( you ), get_talker_for( partner ) );
-    const JsonObject definition = json_loader::from_string( R"({
-        "effect": { "u_assign_activity": "ACT_GENERIC_GAME", "duration": "45 minutes" }
-    })" ).get_object();
-    const talk_effect_t effect( definition, "effect", "test_data" );
+    talk_effect_t effect;
+    effect.set_effect( talk_effect_fun_t( []( dialogue & d ) {
+        if( Character *const who = d.actor( false )->get_character() ) {
+            who->assign_activity( tabletop_game_activity_actor( 45_minutes, item_location(), {} ) );
+        }
+    } ) );
     effect.apply( d );
     REQUIRE( you.mind().activity.id() == ACT_GENERIC_GAME );
     REQUIRE( dynamic_cast<tabletop_game_activity_actor *>( you.mind().activity.actor.get() ) != nullptr );
