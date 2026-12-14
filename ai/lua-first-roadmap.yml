@@ -230,7 +230,7 @@ milestones:
     evidence:
       - path: src/domains/systems/json_loader.cpp
         kind: source
-      - path: src/domains/dialogue/dialogue_effect_parse.cpp
+      - path: src/domains/dialogue/dialogue_predicates.cpp
         kind: source
       - path: data/reference/json/ccb_json_object_types.json
         kind: real_inventory

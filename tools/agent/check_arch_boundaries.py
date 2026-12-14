@@ -156,14 +156,13 @@ AUDITED_THREAD_LOCAL_FILES: dict[str, int] = {
     "src/scripting/lua_platform/rt_services/mapgen_register.cpp": 1,
     "src/session/thread_pool.cpp": 1,
 }
-# src/domains/missions/mission_util.cpp was cleared to 0 in RC3-2 and retired from the allowlist.
+# src/domains/missions/mission_util.cpp, vehicle_palette.cpp, and static_fb_cache.cpp were cleared to 0 and retired.
 AUDITED_PROCESS_STATIC_ALLOWLIST: dict[str, int] = {
+    "src/domains/game/init.cpp": 1,
     "src/domains/systems/debug_capture.cpp": 1,
     "src/domains/systems/debug_split_messages.cpp": 8,
     "src/domains/systems/hsv_color.cpp": 1,
-    "src/domains/vehicles/vehicle_palette.cpp": 1,
     "src/scripting/lua_platform/handle/handle_identity.cpp": 1,
-    "src/scripting/lua_platform/loader/static_fb_cache.cpp": 1,
     "src/scripting/lua_platform/rt_hooks/hook_dispatch.cpp": 1,
     "src/session/thread_pool_game.cpp": 2,
     "src/sim/prompts/prompt_port_registry.cpp": 1,
@@ -171,7 +170,9 @@ AUDITED_PROCESS_STATIC_ALLOWLIST: dict[str, int] = {
 RETIRED_ZERO_STATIC_FILES: frozenset[str] = frozenset(
     {
         "src/domains/missions/mission_util.cpp",
+        "src/domains/vehicles/vehicle_palette.cpp",
         "src/scripting/lua_platform/loader/mod_lifecycle.cpp",
+        "src/scripting/lua_platform/loader/static_fb_cache.cpp",
     }
 )
 

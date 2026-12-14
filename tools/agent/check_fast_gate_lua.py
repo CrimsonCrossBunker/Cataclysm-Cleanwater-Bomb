@@ -55,6 +55,18 @@ MIGRATION_FORBIDDEN_EOC_RE = re.compile(
     r"""|\btransition\.(?:call_eoc|test_eoc|schedule_eoc)\b)"""
 )
 
+RETIRED_MATH_FUNCTION_RE = re.compile(
+    r"""\b(?:MathFunction|edit_math_function|define_math_function)\b"""
+)
+
+RETIRED_CONTENT_EOC_RE = re.compile(
+    r"""(?:\b(?:EffectOnCondition|define_effect_on_condition|edit_effect_on_condition)\b"""
+    r"""|[.:]\s*effect_on_condition\b"""
+    r"""|\b(?:type|effect)\s*=\s*["']effect_on_condition["']"""
+    r"""|\[\s*["']type["']\s*\]\s*=\s*["']effect_on_condition["']"""
+    r"""|\beffect_on_conditions\s*=)"""
+)
+
 HOOK_METHODS = frozenset(
     {
         "define",
@@ -552,6 +564,22 @@ def check_lua_eoc_ratchet(
             )
 
 
+def _check_retired_stage5_lua(
+    rel: str, blanked_lines: list[str], errors: list[str]
+) -> None:
+    for lineno, clean_line in enumerate(blanked_lines, start=1):
+        if not clean_line.strip():
+            continue
+        if RETIRED_MATH_FUNCTION_RE.search(clean_line):
+            errors.append(
+                f"{rel}:{lineno}: retired MathFunction API is forbidden in Lua"
+            )
+        if RETIRED_CONTENT_EOC_RE.search(clean_line):
+            errors.append(
+                f"{rel}:{lineno}: content effect_on_condition definition is forbidden in Lua"
+            )
+
+
 def check_lua_file(
     rel: str,
     text: str,
@@ -561,6 +589,8 @@ def check_lua_file(
     errors: list[str],
 ) -> None:
     """Validate one data/*.lua file against Hook ID and EOC rules."""
+    blanked = blank_lua_comments(text)
+    _check_retired_stage5_lua(rel, blanked, errors)
     if rel == "data/lua/ccb_hooks_transition.lua":
         errors.append(f"{rel}: obsolete transition bridge file is forbidden")
     if is_migration_task_handlers(rel):
@@ -568,7 +598,7 @@ def check_lua_file(
         check_migration_task_handlers_file(rel, text, tokens, errors)
         return
     if is_std_task_migrations(rel):
-        for lineno, line in enumerate(blank_lua_comments(text), start=1):
+        for lineno, line in enumerate(blanked, start=1):
             if MIGRATION_FORBIDDEN_EOC_RE.search(line):
                 errors.append(
                     f"{rel}:{lineno}: legacy EOC / transition call forbidden "
@@ -576,7 +606,6 @@ def check_lua_file(
                 )
         return
 
-    blanked = blank_lua_comments(text)
     for lineno, raw_line in added_diff_lines:
         clean_line = (
             blanked[lineno - 1]

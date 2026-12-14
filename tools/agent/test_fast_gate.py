@@ -202,6 +202,9 @@ class FastGateTest(unittest.TestCase):
         self.assertIsInstance(AUDITED_PROCESS_STATIC_ALLOWLIST, dict)
         self.assertIsInstance(AUDITED_THREAD_LOCAL_FILES, dict)
         self.assertNotIn("src/domains/missions/mission_util.cpp", AUDITED_PROCESS_STATIC_ALLOWLIST)
+        self.assertNotIn("src/domains/vehicles/vehicle_palette.cpp", AUDITED_PROCESS_STATIC_ALLOWLIST)
+        self.assertNotIn("src/scripting/lua_platform/loader/static_fb_cache.cpp", AUDITED_PROCESS_STATIC_ALLOWLIST)
+        self.assertEqual(AUDITED_PROCESS_STATIC_ALLOWLIST.get("src/domains/game/init.cpp"), 1)
 
         root = self.make_repo()
         hsv_ok = self.write(
@@ -209,18 +212,28 @@ class FastGateTest(unittest.TestCase):
             "src/domains/systems/hsv_color.cpp",
             "static int table_a = 1;\n",
         )
+        init_ok = self.write(
+            root,
+            "src/domains/game/init.cpp",
+            "static int loader_host = 1;\n",
+        )
         pool_ok = self.write(
             root,
             "src/session/thread_pool.cpp",
             "thread_local int tl_a = 1;\n",
         )
-        ok_report = run_fast_gate(root, files=[hsv_ok, pool_ok])
+        ok_report = run_fast_gate(root, files=[hsv_ok, init_ok, pool_ok])
         self.assertTrue(ok_report.passed, ok_report.errors)
 
         self.write(
             root,
             "src/domains/systems/hsv_color.cpp",
             "static int table_a = 1;\nstatic int table_b = 2;\n",
+        )
+        self.write(
+            root,
+            "src/domains/game/init.cpp",
+            "static int loader_host = 1;\nstatic int leaked_reg = 2;\n",
         )
         self.write(
             root,
@@ -237,10 +250,24 @@ class FastGateTest(unittest.TestCase):
             "src/scripting/lua_platform/loader/mod_lifecycle.cpp",
             "static int leaked = 1;\n",
         )
-        bad_report = run_fast_gate(root, files=[hsv_ok, pool_ok, mission_bad, lifecycle_bad])
+        palette_bad = self.write(
+            root,
+            "src/domains/vehicles/vehicle_palette.cpp",
+            "static int leaked_palette = 1;\n",
+        )
+        fb_cache_bad = self.write(
+            root,
+            "src/scripting/lua_platform/loader/static_fb_cache.cpp",
+            "static int leaked_cache = 1;\n",
+        )
+        bad_report = run_fast_gate(
+            root,
+            files=[hsv_ok, init_ok, pool_ok, mission_bad, lifecycle_bad, palette_bad, fb_cache_bad],
+        )
         self.assertFalse(bad_report.passed)
         joined = "\n".join(bad_report.errors)
         self.assertIn("mutable static count 2 exceeds audited cap 1", joined)
+        self.assertIn("exceeds audited cap 1 in 'src/domains/game/init.cpp'", joined)
         self.assertIn("thread_local count 2 exceeds audited cap 1", joined)
         self.assertIn(
             "src/domains/missions/mission_util.cpp:1: mutable static declaration forbidden",
@@ -248,6 +275,14 @@ class FastGateTest(unittest.TestCase):
         )
         self.assertIn(
             "src/scripting/lua_platform/loader/mod_lifecycle.cpp:1: mutable static declaration forbidden",
+            joined,
+        )
+        self.assertIn(
+            "src/domains/vehicles/vehicle_palette.cpp:1: mutable static declaration forbidden",
+            joined,
+        )
+        self.assertIn(
+            "src/scripting/lua_platform/loader/static_fb_cache.cpp:1: mutable static declaration forbidden",
             joined,
         )
 
@@ -438,6 +473,49 @@ class FastGateTest(unittest.TestCase):
         self.assertIn("data/lua/ccb_runtime_helpers.lua: legacy EOC count 1 exceeds ratchet max 0", joined)
         self.assertIn("data/lua/ccb_hooks_transition.lua: obsolete transition bridge file is forbidden", joined)
         self.assertIn("data/lua/std/task_migrations.lua:1: legacy EOC / transition call forbidden", joined)
+
+    def test_rejects_retired_math_function_and_content_eoc_definitions(self) -> None:
+        root = self.make_repo()
+        bad_math = self.write(
+            root,
+            "data/mods/dda/bad_math.lua",
+            "-- content.MathFunction in comment is ignored\n"
+            "local ccb = require('ccb')\n"
+            "ccb.content.MathFunction({ id = 'm', arguments = 1, expression = '1' })\n"
+            "local direct = MathFunction\n"
+            "ccb.content.edit_math_function('m')\n",
+        )
+        bad_eoc = self.write(
+            root,
+            "data/mods/dda/bad_eoc.lua",
+            "-- type = 'effect_on_condition' in comment is ignored\n"
+            "local content = require('ccb').content\n"
+            "content.define {\n"
+            "    { type = 'effect_on_condition', id = 'EOC_BAD' },\n"
+            "}\n"
+            "content.define_effect_on_condition({ id = 'EOC_DEF' })\n"
+            "content.effect_on_condition({ id = 'EOC_CALL' })\n",
+        )
+        ok_lua = self.write(
+            root,
+            "data/mods/dda/ok_stage5.lua",
+            "local content = require('ccb').content\n"
+            "local function handler_ok(ctx) return ctx.experience or 0 end\n"
+            "content.MagicType({ id = 'arcane' }):progression('h1', 'h2')\n",
+        )
+        bad_report = run_fast_gate(root, files=[bad_math, bad_eoc], added_files=set())
+        self.assertFalse(bad_report.passed)
+        joined = "\n".join(bad_report.errors)
+        self.assertEqual(
+            joined.count("retired MathFunction API is forbidden in Lua"), 3, joined
+        )
+        self.assertEqual(
+            joined.count("content effect_on_condition definition is forbidden in Lua"),
+            3,
+            joined,
+        )
+        ok_report = run_fast_gate(root, files=[ok_lua], added_files=set())
+        self.assertTrue(ok_report.passed, ok_report.errors)
 
 
 if __name__ == "__main__":

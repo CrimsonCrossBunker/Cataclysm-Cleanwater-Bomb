@@ -357,8 +357,18 @@ class ArchBoundariesTests(unittest.TestCase):
             )
             write_fixture(
                 base,
+                "src/domains/vehicles/vehicle_palette.cpp",
+                "static int leftover_palette = 1;\n",
+            )
+            write_fixture(
+                base,
                 "src/scripting/lua_platform/loader/mod_lifecycle.cpp",
                 "static int leaked = 1;\n",
+            )
+            write_fixture(
+                base,
+                "src/scripting/lua_platform/loader/static_fb_cache.cpp",
+                "static int leaked_cache = 1;\n",
             )
             report = check_repository(base, strict_target=True)
             joined = "\n".join(report.errors)
@@ -369,7 +379,15 @@ class ArchBoundariesTests(unittest.TestCase):
                 joined,
             )
             self.assertIn(
+                "src/domains/vehicles/vehicle_palette.cpp:1: mutable static declaration forbidden",
+                joined,
+            )
+            self.assertIn(
                 "src/scripting/lua_platform/loader/mod_lifecycle.cpp:1: mutable static declaration forbidden",
+                joined,
+            )
+            self.assertIn(
+                "src/scripting/lua_platform/loader/static_fb_cache.cpp:1: mutable static declaration forbidden",
                 joined,
             )
 

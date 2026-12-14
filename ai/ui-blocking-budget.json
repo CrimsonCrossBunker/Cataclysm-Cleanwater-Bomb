@@ -70,6 +70,10 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/activities/p1_craft_progress.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/activities/p1_drop_stash_farm.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -122,6 +126,14 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/activities/p1_vehicle_doors.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p1_vehicle_hack.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/activities/p1_workout.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -163,6 +175,14 @@
       "min_headless_guards": 0
     },
     "src/activities/p2_mounts.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p2_pet_transfer.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p2_shatter_frozen.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -327,6 +347,10 @@
       "min_headless_guards": 0
     },
     "src/domains/character/avatar_action_split_items.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/character/avatar_action_subtile.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -658,6 +682,14 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/character/martialarts_buffs.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/character/martialarts_character_effects.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/character/martialarts_split_character.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -715,6 +747,10 @@
       "min_headless_guards": 0
     },
     "src/domains/character/mutation_type.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/character/mutation_variants.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -1190,6 +1226,10 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/crafting/farming_commands.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/crafting/fermentation_vessel.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -1203,6 +1243,10 @@
       "min_headless_guards": 0
     },
     "src/domains/crafting/mill.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/crafting/quality_providers.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -1506,7 +1550,15 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/creatures/monster_weather_dormancy.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/creatures/monstergenerator.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/creatures/monstergenerator_reproduction.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -1542,11 +1594,11 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/dialogue/condition.cpp": {
+    "src/domains/dialogue/dialogue_actions.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/dialogue/dialogue_actions.cpp": {
+    "src/domains/dialogue/dialogue_builtin_actions.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -1555,42 +1607,6 @@
       "min_headless_guards": 0
     },
     "src/domains/dialogue/dialogue_chatbin.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/dialogue/dialogue_effect_parse.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/dialogue/dialogue_effects_character.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/dialogue/dialogue_effects_eocs.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/dialogue/dialogue_effects_items_trade.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/dialogue/dialogue_effects_location.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/dialogue/dialogue_effects_npc_rules.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/dialogue/dialogue_effects_spawns_combat.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/dialogue/dialogue_effects_vars.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/dialogue/dialogue_effects_world.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -1603,6 +1619,10 @@
       "min_headless_guards": 0
     },
     "src/domains/dialogue/dialogue_loop.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/dialogue/dialogue_predicates.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -1934,6 +1954,10 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/iexamine/iexamine_plant_lifecycle.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/iexamine/iexamine_plants_farming.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -1966,7 +1990,15 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/iexamine/iexamine_vehicle_locks.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/iexamine/iexamine_workbench.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/iexamine/mortar_examine_actor.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -2290,6 +2322,10 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/items/item_info_format.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/items/item_info_ranged.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -2566,6 +2602,10 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/iuse/iuse_vehicle_locks.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/iuse/iuse_washing.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -2631,6 +2671,10 @@
       "min_headless_guards": 0
     },
     "src/domains/map/gates.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/gates_vehicle_subtile.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -2826,6 +2870,10 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/map/map_vehicle_keys.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/map/map_vehicles_cache.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -2847,6 +2895,10 @@
       "min_headless_guards": 0
     },
     "src/domains/map/mapbuffer.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/mapbuffer_split_io.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -2911,6 +2963,10 @@
       "min_headless_guards": 0
     },
     "src/domains/map/trap.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/trap_lookup.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3019,6 +3075,10 @@
       "min_headless_guards": 0
     },
     "src/domains/npc/faction_mission.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/npc/faction_name.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3206,6 +3266,10 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/savegame/savegame_character_bionics.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/savegame/savegame_character_load.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -3286,7 +3350,15 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/savegame/savegame_submap_elevation.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/savegame/savegame_vehicle.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/savegame/savegame_weather_room_heat.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3378,27 +3450,15 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/systems/color_grading_mask.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/systems/color_split_io.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
     "src/domains/systems/compatibility.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/systems/condition_fun_character.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/systems/condition_fun_dialogue.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/systems/condition_fun_world.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/systems/condition_vars_math.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3602,7 +3662,15 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/systems/magic_spell_effect_utility.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/systems/magic_spell_effects.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/systems/magic_spell_progression.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3622,6 +3690,10 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/systems/magic_validation.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/systems/mapgendata.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -3630,39 +3702,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/math_parser.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/systems/math_parser_diag.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/systems/math_parser_diag_split_skills.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/systems/math_parser_diag_split_stats.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/systems/math_parser_diag_split_world.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
     "src/domains/systems/math_parser_diag_value.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/systems/math_parser_jmath.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/systems/math_parser_lex.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/systems/math_parser_split_eval.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3743,6 +3783,10 @@
       "min_headless_guards": 0
     },
     "src/domains/systems/overmapbuffer.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/systems/overmapbuffer_atlas.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3855,6 +3899,10 @@
       "min_headless_guards": 0
     },
     "src/domains/systems/sounds_split_sfx.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/systems/sounds_split_vehicle_engine.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4010,6 +4058,10 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/vehicles/veh_type_powertrain.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/vehicles/veh_type_split_part_checks_and_info.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -4019,6 +4071,10 @@
       "min_headless_guards": 0
     },
     "src/domains/vehicles/veh_type_split_prototypes.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/veh_type_subtile_fit.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4035,6 +4091,10 @@
       "min_headless_guards": 0
     },
     "src/domains/vehicles/vehicle_appliance.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_appliance_prompts.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4070,6 +4130,10 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/vehicles/vehicle_control_split_shift.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/vehicles/vehicle_damage_repair.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -4078,11 +4142,19 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/vehicles/vehicle_drivetrain.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/vehicles/vehicle_electronics.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
     "src/domains/vehicles/vehicle_engines_fuel.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_flight_altitude.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4099,6 +4171,14 @@
       "min_headless_guards": 0
     },
     "src/domains/vehicles/vehicle_helpers.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_hvac_climate.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_hydronic_boiler.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4190,11 +4270,31 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/vehicles/vehicle_security_locks.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/vehicles/vehicle_selector.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/vehicles/vehicle_shell_armor.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/vehicles/vehicle_split_refresh.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_subtile_collision.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_subtile_geom.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_subtile_interior.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4215,6 +4315,10 @@
       "min_headless_guards": 0
     },
     "src/domains/vehicles/vehicle_towing.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_transmission.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4254,6 +4358,10 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/vehicles/vehicle_use_split_locks_hoods.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/vehicles/vehicle_use_split_tools.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -4275,6 +4383,10 @@
       "min_headless_guards": 0
     },
     "src/domains/worldgen/mapgen.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/mapgen_atlas_sites.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4378,6 +4490,34 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/worldgen/north_america_elevation_dem.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/north_america_elevation_grading.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/north_america_elevation_hydrology.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/north_america_elevation_surface.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/north_america_elevation_terrace.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/north_america_habitats.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/north_america_shore_hydrology.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/worldgen/north_america_soil.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -4386,7 +4526,87 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/worldgen/north_america_transport_atlas.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/north_america_transport_bridge_queries.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/north_america_transport_bridges.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/north_america_transport_crosswalks.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/north_america_transport_driveways.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/north_america_transport_footprints.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/north_america_transport_markings.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/north_america_transport_overpass_paths.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/north_america_transport_overpass_ramps.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/north_america_transport_overpasses.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/north_america_transport_routes.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/north_america_transport_streets.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/north_america_transport_surfaces.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/north_america_transport_viaducts.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/north_america_transport_water_components.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/north_america_transport_water_crossings.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/north_america_transport_water_spans.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/north_america_water_raster.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/worldgen/overmap.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/overmap_atlas_connections.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/overmap_atlas_roads.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4395,6 +4615,14 @@
       "min_headless_guards": 0
     },
     "src/domains/worldgen/overmap_city.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/overmap_city_infill.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/overmap_city_parks_retail.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4506,6 +4734,10 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/worldgen/plant_climate_phenology.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/worldgen/regional_climate.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -4526,11 +4758,19 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/worldgen/start_location_atlas.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/worldgen/weather.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
     "src/domains/worldgen/weather_gen.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/weather_room_heat.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
