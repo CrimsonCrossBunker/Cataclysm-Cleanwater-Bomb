@@ -1,6 +1,6 @@
-local transition = require("ccb_hooks_transition")
+local task_migrations = require("std.task_migrations")
 
-transition.migrate_task(
+task_migrations.migrate_task(
     "classic_zombies",
     "eoc:EOC_DDOTD_CALCULATOR_WATCH",
     "classic_zombies:items.ddotd_calculator_watch"
