@@ -1,8 +1,26 @@
 local ccb = require("ccb")
 local content = ccb.content
 
-do
-    local definition = content.Vitamin {
+local function add_vitamins(entries)
+    for _, spec in ipairs(entries) do
+        local fields = {}
+        for key, value in pairs(spec) do
+            if key ~= "calls" then
+                fields[key] = value
+            end
+        end
+        local entry = content.Vitamin(fields)
+        if spec.calls then
+            for _, call in ipairs(spec.calls) do
+                entry[call[1]](entry, table.unpack(call, 2))
+            end
+        end
+        content.add(entry)
+    end
+end
+
+add_vitamins {
+    {
         id = "mutagen_stego",
         name = ccb.content.text("Stego Mutagen"),
         kind = "counter",
@@ -10,14 +28,13 @@ do
         maximum = 2500,
         rate_turns = 3600,
         excess = "mutagen_stego",
-    }
-    definition:excess_range(100, 500)
-    definition:excess_range(501, 2199)
-    definition:excess_range(2200, 2500)
-    content.add(definition)
-end
-do
-    local definition = content.Vitamin {
+        calls = {
+            { "excess_range", 100, 500 },
+            { "excess_range", 501, 2199 },
+            { "excess_range", 2200, 2500 },
+        },
+    },
+    {
         id = "mutagen_horns",
         name = ccb.content.text("Horns Mutagen"),
         kind = "counter",
@@ -25,14 +42,13 @@ do
         maximum = 2500,
         rate_turns = 3600,
         excess = "mutagen_horns",
-    }
-    definition:excess_range(100, 500)
-    definition:excess_range(501, 2199)
-    definition:excess_range(2200, 2500)
-    content.add(definition)
-end
-do
-    local definition = content.Vitamin {
+        calls = {
+            { "excess_range", 100, 500 },
+            { "excess_range", 501, 2199 },
+            { "excess_range", 2200, 2500 },
+        },
+    },
+    {
         id = "mutagen_tyrant",
         name = ccb.content.text("Tyrant Mutagen"),
         kind = "counter",
@@ -40,9 +56,10 @@ do
         maximum = 2500,
         rate_turns = 3600,
         excess = "mutagen_tyrant",
-    }
-    definition:excess_range(100, 500)
-    definition:excess_range(501, 2199)
-    definition:excess_range(2200, 2500)
-    content.add(definition)
-end
+        calls = {
+            { "excess_range", 100, 500 },
+            { "excess_range", 501, 2199 },
+            { "excess_range", 2200, 2500 },
+        },
+    },
+}
