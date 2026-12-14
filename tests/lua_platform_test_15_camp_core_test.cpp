@@ -30,7 +30,6 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "domains/dialogue/condition.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "scripting/lua_platform/lua_platform_sol.h"
@@ -220,31 +219,29 @@ TEST_CASE( "lua_platform_player_owned_camp_query_matches_native_condition",
     },
     []() {}, []() {} );
 
-    const conditional_t native_condition( "u_has_camp" );
     dialogue conversation( get_talker_for( player ), get_talker_for( player ) );
     if( g != nullptr ) {
         conversation.bind_world( &g->runtime() );
     }
     const sol::protected_function query = services["camps"]["has_player_owned_camp"];
-    const auto compare_with_native = [&]() {
-        const bool native_result = native_condition( conversation );
+    const auto check_camp_owned = [&]( const bool expected ) {
         const sol::protected_function_result platform_call = query();
         REQUIRE( platform_call.valid() );
         const sol::table result = platform_call;
         REQUIRE( result["ok"].get<bool>() );
-        CHECK( result["value"].get<bool>() == native_result );
-        return native_result;
+        CHECK( result["value"].get<bool>() == expected );
+        return expected;
     };
 
     player.identity().camps.insert( tripoint_abs_omt{ 900, 900, 0 } );
-    CHECK_FALSE( compare_with_native() );
+    CHECK_FALSE( check_camp_owned( false ) );
     player.identity().camps.clear();
     player.identity().camps.insert( camp_position );
-    CHECK_FALSE( compare_with_native() );
+    CHECK_FALSE( check_camp_owned( false ) );
     camp_scope.camp->set_owner( player.get_faction()->id );
-    CHECK( compare_with_native() );
+    CHECK( check_camp_owned( true ) );
     player.identity().camps.clear();
-    CHECK_FALSE( compare_with_native() );
+    CHECK_FALSE( check_camp_owned( false ) );
 }
 
 TEST_CASE( "lua_platform_camp_write_gate_precedes_camp_resolution",
