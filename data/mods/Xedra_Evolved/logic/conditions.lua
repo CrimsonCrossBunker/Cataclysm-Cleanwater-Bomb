@@ -315,11 +315,7 @@ hooks.define({
     params = { actor = "creature?" },
     run = function(p)
         local actor = core.resolve_actor(p)
-        if not core.has_any_trait(actor, { "VAMPIRE", "LILIN_TRAITS", "DHAMPIR_WEAKNESS_SUN_SENSITIVITY", "CHANGELING_COURT_WINTER" }) then
-            core.msg("You are ineligible for sunrises.", "debug", actor)
-            return true
-        end
-        return false
+        return not core.has_any_trait(actor, { "VAMPIRE", "LILIN_TRAITS", "DHAMPIR_WEAKNESS_SUN_SENSITIVITY", "CHANGELING_COURT_WINTER" })
     end,
 })
 
@@ -329,11 +325,7 @@ hooks.define({
     params = { actor = "creature?" },
     run = function(p)
         local actor = core.resolve_actor(p)
-        if not core.has_any_trait(actor, { "VAMPIRE", "LILIN_TRAITS" }) then
-            core.msg("You are ineligible for sunrises.", "debug", actor)
-            return true
-        end
-        return false
+        return not core.has_any_trait(actor, { "VAMPIRE", "LILIN_TRAITS" })
     end,
 })
 

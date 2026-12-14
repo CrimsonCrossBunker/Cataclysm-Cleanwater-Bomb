@@ -467,8 +467,17 @@ function core.creature_volume(actor)
         return r.value
     end
     local ir = services.items.snapshot(actor)
-    if ir.ok and ir.value and ir.value.volume_ml then
-        return ir.value.volume_ml
+    if ir.ok and ir.value then
+        local v = ir.value.volume
+        if type(v) == "number" then
+            return v
+        elseif v ~= nil and type(v.value) == "function" then
+            return v:value("milliliter")
+        elseif v ~= nil and type(v.value) == "number" then
+            return v.value
+        elseif ir.value.volume_ml then
+            return ir.value.volume_ml
+        end
     end
     return 0
 end

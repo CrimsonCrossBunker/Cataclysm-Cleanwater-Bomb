@@ -196,7 +196,7 @@ local function run_brownie_home_teleport(actor)
         end
     end
     local npcs = services.npcs.loaded()
-    for _, n in ipairs((npcs and npcs.items) or {}) do
+    for _, n in ipairs((npcs and npcs.ok and npcs.value) or {}) do
         hooks.call("xedra:changeling_folk.brownie_home_teleport_sight_check_npc", { actor = n.handle or n, target = actor })
     end
     if core.global_num("brownie_home_teleport") == 0 then

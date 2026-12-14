@@ -147,7 +147,7 @@ local function run_plague_proximity(actor)
     if core.chars_nearby(actor, 30, "any") <= 0 then return false end
     local r = services.npcs.loaded()
     for _ = 1, 2 do
-        for _, n in ipairs((r and r.items) or {}) do
+        for _, n in ipairs((r and r.ok and r.value) or {}) do
             hooks.call("xedra:lilin_werewolf.lilin_plague_demon_proximity_plague_npc", { actor = n.handle or n, target = actor })
         end
     end
