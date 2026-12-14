@@ -1,126 +1,144 @@
 local ccb = require("ccb")
 local content = ccb.content
 
--- Native profession blacklists
-do
-local definition = content.Blacklist {
-    kind = "profession",
-    whitelist = false,
-}
-definition:entry("svictim")
-definition:entry("crossbow_hunter")
-definition:entry("hobby_eater")
-definition:entry("hobby_dreamer")
-definition:entry("hobby_inventor")
-definition:entry("hobby_dreamsmith")
-definition:entry("amateur_electronics")
-definition:entry("dodgeball")
-definition:entry("vid_games")
-definition:entry("baseball_expert")
-definition:entry("baseball")
-definition:entry("baseball_pitcher")
-definition:entry("baseball_beginner")
-definition:entry("chem_cooking")
-definition:entry("hobby_heli_pilot")
-definition:entry("bushcraft")
-definition:entry("camping")
-definition:entry("boating_license")
-definition:entry("lockpicking_expert")
-definition:entry("lockpicking")
-definition:entry("cosplay")
-definition:entry("caffeine_junkie")
-definition:entry("caffiend")
-definition:entry("sleepingpillhead")
-definition:entry("pillhead")
-definition:entry("homebrewer")
-definition:entry("meatarian")
-definition:entry("trapping")
-definition:entry("cheesemaking")
-definition:entry("parkour")
-definition:entry("gardening")
-definition:entry("gourmand")
-definition:entry("bushcraft")
-definition:entry("diy_crafts")
-definition:entry("tweaker")
-definition:entry("benzos_addict")
-definition:entry("crackhead")
-definition:entry("heroin_addict")
-definition:entry("back_yard_grilling")
-definition:entry("boating_license")
-definition:entry("diy_crafts")
-definition:entry("diy_crafts_expert")
-definition:entry("marathon_runner")
-definition:entry("canning_food")
-definition:entry("paintball")
-definition:entry("plinking")
-definition:entry("skeet_shooting")
-definition:entry("boating_license")
-definition:entry("fencing")
-definition:entry("fencing_expert")
-definition:entry("car_fan")
-definition:entry("racing")
-definition:entry("gourmand_alt")
-definition:entry("skating")
-definition:entry("car_rebuilding")
-definition:entry("modelling")
-definition:entry("handloading")
-definition:entry("game_mastering")
-definition:entry("ham_radio_operator")
-definition:entry("golfing")
-definition:entry("cyclist_beginner")
-definition:entry("cyclist_intermediate")
-definition:entry("cyclist_expert")
-definition:entry("basketball_beginner")
-definition:entry("basketball")
-definition:entry("basketball_expert")
-definition:entry("football_beginner")
-definition:entry("football")
-definition:entry("football_expert")
-definition:entry("soccer_beginner")
-definition:entry("soccer")
-definition:entry("soccer_expert")
-definition:entry("backpacking")
-definition:entry("shooter_beginner")
-definition:entry("shooter")
-definition:entry("trap_shooting")
-definition:entry("luthier")
-definition:entry("home_improvement")
-definition:entry("machinist_beginner")
-definition:entry("gunsmithing")
-definition:entry("roller_derby")
-definition:entry("hockey")
-definition:entry("frying")
-definition:entry("coaching")
-definition:entry("trivia")
-definition:entry("scrapart")
-definition:entry("moshing")
-definition:entry("melee_training")
-definition:entry("melee_training_expert")
-definition:entry("kickboxing_beginner")
-definition:entry("martial_training")
-definition:entry("self_defense")
-definition:entry("shaolin")
-definition:entry("blackbelt_hobby")
-definition:entry("cooking_beginner")
-definition:entry("cooking")
-definition:entry("cooking_expert")
-definition:entry("wrestling_beginner")
-definition:entry("wrestling")
-definition:entry("wrestling_expert")
-definition:entry("archery")
-definition:entry("archery_expert")
-definition:entry("archery_master")
-definition:entry("street_fighting")
-definition:entry("street_fighting_expert")
-definition:entry("sewing")
-definition:entry("sewing_expert")
-definition:entry("PARACLESIAN_BIRTH")
-definition:entry("PARACLESIAN_BIRTH_GRAMARYE")
-definition:entry("HOMULLUS_SOCIAL")
-definition:entry("UNDINE_MOVEMENT")
-definition:entry("SYLPH_EVERYWHERE_NOWHERE")
-definition:entry("ARVORE_NURTURE_GREEN")
-definition:entry("SALAMANDER_FIRE_DANCE")
-definition:entry("IERDE_MEDITATION")
-content.add(definition)
+local function add_blacklists(entries)
+    for _, spec in ipairs(entries) do
+        local fields = {}
+        for key, value in pairs(spec) do
+            if key ~= "calls" then
+                fields[key] = value
+            end
+        end
+        local entry = content.Blacklist(fields)
+        if spec.calls then
+            for _, call in ipairs(spec.calls) do
+                entry[call[1]](entry, table.unpack(call, 2))
+            end
+        end
+        content.add(entry)
+    end
 end
+
+add_blacklists {
+    {
+        kind = "profession",
+        whitelist = false,
+        calls = {
+            { "entry", "svictim" },
+            { "entry", "crossbow_hunter" },
+            { "entry", "hobby_eater" },
+            { "entry", "hobby_dreamer" },
+            { "entry", "hobby_inventor" },
+            { "entry", "hobby_dreamsmith" },
+            { "entry", "amateur_electronics" },
+            { "entry", "dodgeball" },
+            { "entry", "vid_games" },
+            { "entry", "baseball_expert" },
+            { "entry", "baseball" },
+            { "entry", "baseball_pitcher" },
+            { "entry", "baseball_beginner" },
+            { "entry", "chem_cooking" },
+            { "entry", "hobby_heli_pilot" },
+            { "entry", "bushcraft" },
+            { "entry", "camping" },
+            { "entry", "boating_license" },
+            { "entry", "lockpicking_expert" },
+            { "entry", "lockpicking" },
+            { "entry", "cosplay" },
+            { "entry", "caffeine_junkie" },
+            { "entry", "caffiend" },
+            { "entry", "sleepingpillhead" },
+            { "entry", "pillhead" },
+            { "entry", "homebrewer" },
+            { "entry", "meatarian" },
+            { "entry", "trapping" },
+            { "entry", "cheesemaking" },
+            { "entry", "parkour" },
+            { "entry", "gardening" },
+            { "entry", "gourmand" },
+            { "entry", "bushcraft" },
+            { "entry", "diy_crafts" },
+            { "entry", "tweaker" },
+            { "entry", "benzos_addict" },
+            { "entry", "crackhead" },
+            { "entry", "heroin_addict" },
+            { "entry", "back_yard_grilling" },
+            { "entry", "boating_license" },
+            { "entry", "diy_crafts" },
+            { "entry", "diy_crafts_expert" },
+            { "entry", "marathon_runner" },
+            { "entry", "canning_food" },
+            { "entry", "paintball" },
+            { "entry", "plinking" },
+            { "entry", "skeet_shooting" },
+            { "entry", "boating_license" },
+            { "entry", "fencing" },
+            { "entry", "fencing_expert" },
+            { "entry", "car_fan" },
+            { "entry", "racing" },
+            { "entry", "gourmand_alt" },
+            { "entry", "skating" },
+            { "entry", "car_rebuilding" },
+            { "entry", "modelling" },
+            { "entry", "handloading" },
+            { "entry", "game_mastering" },
+            { "entry", "ham_radio_operator" },
+            { "entry", "golfing" },
+            { "entry", "cyclist_beginner" },
+            { "entry", "cyclist_intermediate" },
+            { "entry", "cyclist_expert" },
+            { "entry", "basketball_beginner" },
+            { "entry", "basketball" },
+            { "entry", "basketball_expert" },
+            { "entry", "football_beginner" },
+            { "entry", "football" },
+            { "entry", "football_expert" },
+            { "entry", "soccer_beginner" },
+            { "entry", "soccer" },
+            { "entry", "soccer_expert" },
+            { "entry", "backpacking" },
+            { "entry", "shooter_beginner" },
+            { "entry", "shooter" },
+            { "entry", "trap_shooting" },
+            { "entry", "luthier" },
+            { "entry", "home_improvement" },
+            { "entry", "machinist_beginner" },
+            { "entry", "gunsmithing" },
+            { "entry", "roller_derby" },
+            { "entry", "hockey" },
+            { "entry", "frying" },
+            { "entry", "coaching" },
+            { "entry", "trivia" },
+            { "entry", "scrapart" },
+            { "entry", "moshing" },
+            { "entry", "melee_training" },
+            { "entry", "melee_training_expert" },
+            { "entry", "kickboxing_beginner" },
+            { "entry", "martial_training" },
+            { "entry", "self_defense" },
+            { "entry", "shaolin" },
+            { "entry", "blackbelt_hobby" },
+            { "entry", "cooking_beginner" },
+            { "entry", "cooking" },
+            { "entry", "cooking_expert" },
+            { "entry", "wrestling_beginner" },
+            { "entry", "wrestling" },
+            { "entry", "wrestling_expert" },
+            { "entry", "archery" },
+            { "entry", "archery_expert" },
+            { "entry", "archery_master" },
+            { "entry", "street_fighting" },
+            { "entry", "street_fighting_expert" },
+            { "entry", "sewing" },
+            { "entry", "sewing_expert" },
+            { "entry", "PARACLESIAN_BIRTH" },
+            { "entry", "PARACLESIAN_BIRTH_GRAMARYE" },
+            { "entry", "HOMULLUS_SOCIAL" },
+            { "entry", "UNDINE_MOVEMENT" },
+            { "entry", "SYLPH_EVERYWHERE_NOWHERE" },
+            { "entry", "ARVORE_NURTURE_GREEN" },
+            { "entry", "SALAMANDER_FIRE_DANCE" },
+            { "entry", "IERDE_MEDITATION" },
+        },
+    },
+}
