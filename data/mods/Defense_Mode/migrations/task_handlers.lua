@@ -1,4 +1,4 @@
-local transition = require("ccb_hooks_transition")
+local task_migrations = require("std.task_migrations")
 
 local function with_every_tick(args)
     local out = {}
@@ -9,12 +9,12 @@ local function with_every_tick(args)
     return out
 end
 
-transition.migrate_task("defense_mode", "eoc_glob:DEFENSE_MODE_FORTRESS_TRAP", "defense_mode:defense_waves.fortress_trap", {
+task_migrations.migrate_task("defense_mode", "eoc_glob:DEFENSE_MODE_FORTRESS_TRAP", "defense_mode:defense_waves.fortress_trap", {
     map_args = with_every_tick,
 })
-transition.migrate_task("defense_mode", "eoc_glob:DEFENSE_MODE_WAVE_CONTROL", "defense_mode:defense_waves.wave_control", {
+task_migrations.migrate_task("defense_mode", "eoc_glob:DEFENSE_MODE_WAVE_CONTROL", "defense_mode:defense_waves.wave_control", {
     map_args = with_every_tick,
 })
-transition.migrate_task("defense_mode", "eoc_glob:defense_mode_caravan_spawn", "defense_mode:defense_waves.caravan_spawn", {
+task_migrations.migrate_task("defense_mode", "eoc_glob:defense_mode_caravan_spawn", "defense_mode:defense_waves.caravan_spawn", {
     map_args = with_every_tick,
 })
