@@ -202,39 +202,49 @@ bind_scenario("friend_liam", "scenario_friend_liam_start", "scenario_friend_liam
 end)
 
 -- WAVE16B_START
-local services = ccb.services
-local E = require("eoc_runtime")
-local H = E.H
+local hooks = require("ccb_hooks")
+
+local function dispatch_scenario(payload, hook_ids)
+    local actor = payload and payload.character or nil
+    for i = 1, #hook_ids do
+        hooks.call(hook_ids[i], { actor = actor })
+    end
+end
 
 bind_scenario("lab_cargo_mutant", "w16b_scen_lab_cargo_mutant_start", "w16b_scen_lab_cargo_mutant_due", function(payload)
-    local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
-    E.H.run_eoc("EOC_LAB_MUTANT_FRIENDS", ctx)
-    E.H.run_eoc("EOC_LAB_MUTANT_NO_MUTAGENS", ctx)
-    E.H.run_eoc("EOC_MUTE_BIRD_START", ctx)
-    E.H.run_eoc("EOC_MUTE_CEPHALOPOD_START", ctx)
-    E.H.run_eoc("EOC_MUTE_INSECT_START", ctx)
+    dispatch_scenario(payload, {
+        "dda:labs_dungeons.lab_mutant_friends",
+        "dda:labs_dungeons.lab_mutant_no_mutagens",
+        "dda:bionics_mutations.mute_bird_start",
+        "dda:bionics_mutations.mute_cephalopod_start",
+        "dda:bionics_mutations.mute_insect_start",
+    })
 end)
 
 bind_scenario("Mansion", "w16b_scen_mansion_start", "w16b_scen_mansion_due", function(payload)
-    local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
-    E.H.run_eoc("scenario_paralyzepoison", ctx)
-    E.H.run_eoc("scenario_mansion_pursuit", ctx)
+    dispatch_scenario(payload, {
+        "dda:character_needs.scenario_paralyzepoison",
+        "dda:random_encounters.scenario_mansion_pursuit",
+    })
 end)
 
 bind_scenario("close_encounter_start", "w16b_scen_close_encounter_start_start", "w16b_scen_close_encounter_start_due", function(payload)
-    local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
-    E.H.run_eoc("scenario_surrounded_zombie", ctx)
-    E.H.run_eoc("EOC_scenario_fire", ctx)
-    E.H.run_eoc("EOC_scenario_smoke", ctx)
+    dispatch_scenario(payload, {
+        "dda:random_encounters.scenario_surrounded_zombie",
+        "dda:labs_dungeons.scenario_fire",
+        "dda:labs_dungeons.scenario_smoke",
+    })
 end)
 
 bind_scenario("camp_attack_start", "w16b_scen_camp_attack_start_start", "w16b_scen_camp_attack_start_due", function(payload)
-    local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
-    E.H.run_eoc("scenario_surrounded_zombie_heavy", ctx)
+    dispatch_scenario(payload, {
+        "dda:random_encounters.scenario_surrounded_zombie_heavy",
+    })
 end)
 
 bind_scenario("rock_hard_place_start", "w16b_scen_rock_hard_place_start_start", "w16b_scen_rock_hard_place_start_due", function(payload)
-    local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
-    E.H.run_eoc("scenario_surrounded_zombie", ctx)
+    dispatch_scenario(payload, {
+        "dda:random_encounters.scenario_surrounded_zombie",
+    })
 end)
 -- WAVE16B_END
