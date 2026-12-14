@@ -54,7 +54,6 @@ void set_special_args( tripoint_abs_omt &curs );
 void modify_horde_func( tripoint_abs_omt &curs );
 std::vector<tripoint_abs_omt> get_overmap_path_to( const tripoint_abs_omt &dest,
         bool driving, bool direct_travel = false );
-void show_north_america_chart( point_abs_omt center, bool reveal_all );
 bool try_travel_to_destination( avatar &player_character, const tripoint_abs_omt &curs,
                                 const tripoint_abs_omt &dest, bool driving );
 bool overmap_tiles_animated();

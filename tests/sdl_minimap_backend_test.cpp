@@ -16,6 +16,7 @@
 #include "legacy_frontends/legacy_world_globals.h"
 #include "domains/map/level_cache.h"
 #include "domains/map/map.h"
+#include "domains/map/map_vision_ops.h"
 #include "map_helpers_tests.h"
 #include "options_helpers.h"
 #include "legacy_frontends/sdl/pixel_minimap.h"
@@ -74,7 +75,7 @@ TEST_CASE( "pixel_minimap_renders_fresh_maps_on_gpu_direct3d12",
     set_time_to_day();
     map &here = get_map();
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here, 0, true );
     here.invalidate_visibility_cache();
     here.update_visibility_cache( 0 );
 

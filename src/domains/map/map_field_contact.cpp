@@ -85,7 +85,8 @@ using namespace map_field_processing;
 
 namespace
 {
-void char_field_acid( map & here, Character & you, field_entry & cur, bool /*inside*/, bool & /*skip_rest*/ )
+void char_field_acid( map &here, Character &you, field_entry &cur, bool /*inside*/,
+                      bool & /*skip_rest*/ )
 {
     if( you.body_state().in_vehicle || you.has_trait( trait_ACIDPROOF ) ) {
         return;
@@ -110,13 +111,13 @@ void char_field_acid( map & here, Character & you, field_entry & cur, bool /*ins
     }
     if( on_ground && total_damage > 0 ) {
         you.add_msg_player_or_npc( m_bad, _( "The acid burns your body!" ),
-                                       _( "The acid burns <npcname>'s body!" ) );
+                                   _( "The acid burns <npcname>'s body!" ) );
     } else if( total_damage > 0 ) {
         const std::vector<bodypart_id> bps = you.get_ground_contact_bodyparts();
         you.add_msg_player_or_npc( m_bad,
-                                       string_format( _( "The acid burns your %s!" ), you.string_for_ground_contact_bodyparts( bps ) ),
-                                       string_format( _( "The acid burns <npcname>'s %s!" ),
-                                               you.string_for_ground_contact_bodyparts( bps ) ) );
+                                   string_format( _( "The acid burns your %s!" ), you.string_for_ground_contact_bodyparts( bps ) ),
+                                   string_format( _( "The acid burns <npcname>'s %s!" ),
+                                           you.string_for_ground_contact_bodyparts( bps ) ) );
     } else if( on_ground ) {
         you.add_msg_if_player( m_warning, _( "You're lying in a pool of acid!" ) );
     } else if( !you.is_immune_field( fd_acid ) ) {
@@ -125,7 +126,8 @@ void char_field_acid( map & here, Character & you, field_entry & cur, bool /*ins
     you.check_dead_state( &here );
 }
 
-void char_field_sap( map & here, Character & you, field_entry & cur, bool /*inside*/, bool & /*skip_rest*/ )
+void char_field_sap( map &here, Character &you, field_entry &cur, bool /*inside*/,
+                     bool & /*skip_rest*/ )
 {
     if( !you.body_state().in_vehicle ) {
         ccb::domains::maps::mod_field_intensity( here, you.pos_bub( here ),
@@ -133,7 +135,8 @@ void char_field_sap( map & here, Character & you, field_entry & cur, bool /*insi
     }
 }
 
-void char_field_sludge( map & /*here*/, Character & you, field_entry & cur, bool /*inside*/, bool & /*skip_rest*/ )
+void char_field_sludge( map & /*here*/, Character &you, field_entry &cur, bool /*inside*/,
+                        bool & /*skip_rest*/ )
 {
     if( !you.has_trait( trait_GASTROPOD_FOOT ) && !you.body_state().in_vehicle ) {
         you.add_msg_if_player( m_bad, _( "The sludge is thick and sticky.  You struggle to pull free." ) );
@@ -142,7 +145,7 @@ void char_field_sludge( map & /*here*/, Character & you, field_entry & cur, bool
     }
 }
 
-void char_field_fire( map & here, Character & you, field_entry & cur, bool inside, bool & skip_rest )
+void char_field_fire( map &here, Character &you, field_entry &cur, bool inside, bool &skip_rest )
 {
     if( you.has_flag( json_flag_HEATSINK ) || you.has_flag( json_flag_HEAT_IMMUNE ) ) {
         return;
@@ -221,7 +224,8 @@ void char_field_fire( map & here, Character & you, field_entry & cur, bool insid
     you.check_dead_state( &here );
 }
 
-void char_field_tear_gas( map & /*here*/, Character & you, field_entry & cur, bool inside, bool & /*skip_rest*/ )
+void char_field_tear_gas( map & /*here*/, Character &you, field_entry &cur, bool inside,
+                          bool & /*skip_rest*/ )
 {
     if( ( cur.get_field_intensity() > 1 || !ccb::sim::random::chance( you.world(),  3 ) ) &&
         ( !inside || ccb::sim::random::chance( you.world(),  3 ) ) ) {
@@ -229,11 +233,12 @@ void char_field_tear_gas( map & /*here*/, Character & you, field_entry & cur, bo
     }
     if( cur.get_field_intensity() > 1 && ( !inside || ccb::sim::random::chance( you.world(),  3 ) ) ) {
         you.add_env_effect( effect_blind, bodypart_id( "eyes" ), cur.get_field_intensity() * 2,
-                                10_seconds );
+                            10_seconds );
     }
 }
 
-void char_field_fungal_haze( map & /*here*/, Character & you, field_entry & /*cur*/, bool inside, bool & /*skip_rest*/ )
+void char_field_fungal_haze( map & /*here*/, Character &you, field_entry & /*cur*/, bool inside,
+                             bool & /*skip_rest*/ )
 {
     if( !you.has_trait( trait_M_IMMUNE ) && ( !inside ||
             ccb::sim::random::chance( you.world(),  4 ) ) ) {
@@ -242,7 +247,8 @@ void char_field_fungal_haze( map & /*here*/, Character & you, field_entry & /*cu
     }
 }
 
-void char_field_flame_burst( map & here, Character & you, field_entry & /*cur*/, bool inside, bool & /*skip_rest*/ )
+void char_field_flame_burst( map &here, Character &you, field_entry & /*cur*/, bool inside,
+                             bool & /*skip_rest*/ )
 {
     if( inside ) {
         return;
@@ -259,11 +265,12 @@ void char_field_flame_burst( map & here, Character & you, field_entry & /*cur*/,
         you.check_dead_state( &here );
     } else {
         you.add_msg_player_or_npc( _( "These flames do not burn you." ),
-                                       _( "Those flames do not burn <npcname>." ) );
+                                   _( "Those flames do not burn <npcname>." ) );
     }
 }
 
-void char_field_electricity( map & /*here*/, Character & you, field_entry & cur, bool /*inside*/, bool & /*skip_rest*/ )
+void char_field_electricity( map & /*here*/, Character &you, field_entry &cur, bool /*inside*/,
+                             bool & /*skip_rest*/ )
 {
     if( cur.get_field_intensity() <= 0 || you.is_elec_immune() ||
         you.body_state().in_vehicle ) {
@@ -271,7 +278,7 @@ void char_field_electricity( map & /*here*/, Character & you, field_entry & cur,
     }
     const bodypart_id &main_part = bodypart_id( "torso" );
     const int dmg = std::max( 1, ccb::sim::random::range( you.world(),  cur.get_field_intensity() / 2,
-                                      cur.get_field_intensity() ) );
+                              cur.get_field_intensity() ) );
     const int main_part_damage = you.deal_damage( nullptr, main_part,
                                  damage_instance( damage_electric, dmg ) ).total_damage();
     if( main_part_damage > 0 ) {
@@ -282,11 +289,12 @@ void char_field_electricity( map & /*here*/, Character & you, field_entry & cur,
         }
     } else {
         you.add_msg_player_or_npc( _( "The electric cloud doesn't affect you." ),
-                                       _( "The electric cloud doesn't seem to affect <npcname>." ) );
+                                   _( "The electric cloud doesn't seem to affect <npcname>." ) );
     }
 }
 
-void char_field_fatigue( map & /*here*/, Character & you, field_entry & cur, bool /*inside*/, bool & /*skip_rest*/ )
+void char_field_fatigue( map & /*here*/, Character &you, field_entry &cur, bool /*inside*/,
+                         bool & /*skip_rest*/ )
 {
     if( !you.body_state().in_vehicle &&
         ccb::sim::random::range( you.world(),  0, 2 ) < cur.get_field_intensity() &&
@@ -298,27 +306,30 @@ void char_field_fatigue( map & /*here*/, Character & you, field_entry & cur, boo
     }
 }
 
-void char_field_clear_vent( map & /*here*/, Character & /*you*/, field_entry & cur, bool /*inside*/, bool & /*skip_rest*/ )
+void char_field_clear_vent( map & /*here*/, Character & /*you*/, field_entry &cur, bool /*inside*/,
+                            bool & /*skip_rest*/ )
 {
     cur.set_field_intensity( 0 );
 }
 
-void char_field_incendiary( map & /*here*/, Character & you, field_entry & cur, bool /*inside*/, bool & /*skip_rest*/ )
+void char_field_incendiary( map & /*here*/, Character &you, field_entry &cur, bool /*inside*/,
+                            bool & /*skip_rest*/ )
 {
     if( you.has_trait( trait_M_SKIN2 ) || you.has_trait( trait_M_SKIN3 ) ||
         cur.get_field_intensity() == 1 ) {
         you.add_msg_player_or_npc( m_bad, _( "The incendiary burns you!" ),
-                                       _( "The incendiary burns <npcname>!" ) );
+                                   _( "The incendiary burns <npcname>!" ) );
         you.hurtall( ccb::sim::random::range( you.world(),  1, 3 ), nullptr );
     } else {
         you.add_msg_player_or_npc( m_bad, _( "The incendiary melts into your skin!" ),
-                                       _( "The incendiary melts into <npcname>s skin!" ) );
+                                   _( "The incendiary melts into <npcname>s skin!" ) );
         you.add_effect( effect_onfire, 8_turns, bodypart_id( "torso" ) );
         you.hurtall( ccb::sim::random::range( you.world(),  2, 6 ), nullptr );
     }
 }
 
-void char_field_bio_gas( map & /*here*/, Character & you, field_entry & cur, bool inside, bool & /*skip_rest*/ )
+void char_field_bio_gas( map & /*here*/, Character &you, field_entry &cur, bool inside,
+                         bool & /*skip_rest*/ )
 {
     if( inside ) {
         return;
@@ -331,12 +342,12 @@ void char_field_bio_gas( map & /*here*/, Character & you, field_entry & cur, boo
     const int intensity = cur.get_field_intensity();
     const field_type_id ft = cur.get_field_type();
     bool inhaled = you.add_env_effect( effect_poison, bodypart_id( "mouth" ), 5,
-                                           intensity * 1_minutes );
+                                       intensity * 1_minutes );
     if( you.has_trait( trait_THRESH_MYCUS ) || you.has_trait( trait_THRESH_MARLOSS ) ||
         ( ft == fd_insecticidal_gas &&
           ( you.has_trait( trait_THRESH_INSECT ) || you.has_trait( trait_THRESH_SPIDER ) ) ) ) {
         inhaled |= you.add_env_effect( effect_badpoison, bodypart_id( "mouth" ), 5,
-                                           intensity * 1_minutes );
+                                       intensity * 1_minutes );
         you.hurtall( ccb::sim::random::range( you.world(),  intensity, intensity * 2 ), nullptr );
         you.add_msg_if_player( m_bad, _( "The %s burns your skin." ), cur.name() );
     }
@@ -345,7 +356,8 @@ void char_field_bio_gas( map & /*here*/, Character & you, field_entry & cur, boo
     }
 }
 
-void mon_field_acid( map & here, monster & z, field_entry & cur, int & /*dam*/, bool & /*early_return*/ )
+void mon_field_acid( map &here, monster &z, field_entry &cur, int & /*dam*/,
+                     bool & /*early_return*/ )
 {
     if( !z.flies() ) {
         const int d = ccb::sim::random::range( here.world(),  cur.get_field_intensity(),
@@ -355,14 +367,16 @@ void mon_field_acid( map & here, monster & z, field_entry & cur, int & /*dam*/, 
     }
 }
 
-void mon_field_sap( map & here, monster & z, field_entry & cur, int & /*dam*/, bool & /*early_return*/ )
+void mon_field_sap( map &here, monster &z, field_entry &cur, int & /*dam*/,
+                    bool & /*early_return*/ )
 {
     z.mod_moves( -cur.get_field_intensity() * 5 );
     ccb::domains::maps::mod_field_intensity( here, here.get_bub( z.pos_abs() ),
             cur.get_field_type(), -1 );
 }
 
-void mon_field_sludge( map & /*here*/, monster & z, field_entry & cur, int & /*dam*/, bool & /*early_return*/ )
+void mon_field_sludge( map & /*here*/, monster &z, field_entry &cur, int & /*dam*/,
+                       bool & /*early_return*/ )
 {
     if( !z.digs() && !z.flies() && !z.has_flag( mon_flag_SLUDGEPROOF ) ) {
         z.mod_moves( -cur.get_field_intensity() * 300 );
@@ -370,7 +384,8 @@ void mon_field_sludge( map & /*here*/, monster & z, field_entry & cur, int & /*d
     }
 }
 
-int mon_fire_material_base( const monster &z, const int flammable_bonus, const int flameres_penalty )
+int mon_fire_material_base( const monster &z, const int flammable_bonus,
+                            const int flameres_penalty )
 {
     int dam = 0;
     if( z.made_of_any( Creature::cmat_flesh ) ) {
@@ -388,7 +403,7 @@ int mon_fire_material_base( const monster &z, const int flammable_bonus, const i
     return dam;
 }
 
-void mon_field_fire( map & /*here*/, monster & z, field_entry & cur, int & dam, bool & early_return )
+void mon_field_fire( map & /*here*/, monster &z, field_entry &cur, int &dam, bool &early_return )
 {
     if( z.has_flag( mon_flag_FIREPROOF ) || z.has_flag( mon_flag_FIREY ) ) {
         early_return = true;
@@ -421,7 +436,8 @@ void mon_field_fire( map & /*here*/, monster & z, field_entry & cur, int & dam, 
     }
 }
 
-void mon_field_smoke( map & /*here*/, monster & z, field_entry & cur, int & /*dam*/, bool & /*early_return*/ )
+void mon_field_smoke( map & /*here*/, monster &z, field_entry &cur, int & /*dam*/,
+                      bool & /*early_return*/ )
 {
     if( z.has_flag( mon_flag_NO_BREATHE ) ) {
         return;
@@ -435,7 +451,8 @@ void mon_field_smoke( map & /*here*/, monster & z, field_entry & cur, int & /*da
     }
 }
 
-void mon_field_tear_gas( map & /*here*/, monster & z, field_entry & cur, int & /*dam*/, bool & /*early_return*/ )
+void mon_field_tear_gas( map & /*here*/, monster &z, field_entry &cur, int & /*dam*/,
+                         bool & /*early_return*/ )
 {
     if( !z.made_of_any( Creature::cmat_fleshnveg ) || z.has_flag( mon_flag_NO_BREATHE ) ) {
         return;
@@ -453,7 +470,8 @@ void mon_field_tear_gas( map & /*here*/, monster & z, field_entry & cur, int & /
     }
 }
 
-void mon_field_relax_gas( map & /*here*/, monster & z, field_entry & cur, int & /*dam*/, bool & /*early_return*/ )
+void mon_field_relax_gas( map & /*here*/, monster &z, field_entry &cur, int & /*dam*/,
+                          bool & /*early_return*/ )
 {
     if( z.made_of_any( Creature::cmat_fleshnveg ) && !z.has_flag( mon_flag_NO_BREATHE ) ) {
         z.add_effect( effect_stunned, ccb::sim::random::range( z.world(),
@@ -462,7 +480,8 @@ void mon_field_relax_gas( map & /*here*/, monster & z, field_entry & cur, int & 
     }
 }
 
-void mon_field_dazzling( map & /*here*/, monster & z, field_entry & cur, int & /*dam*/, bool & /*early_return*/ )
+void mon_field_dazzling( map & /*here*/, monster &z, field_entry &cur, int & /*dam*/,
+                         bool & /*early_return*/ )
 {
     if( z.has_flag( mon_flag_SEES ) && !z.has_flag( mon_flag_ELECTRONIC ) ) {
         z.add_effect( effect_blind, cur.get_field_intensity() * 12_turns );
@@ -471,7 +490,8 @@ void mon_field_dazzling( map & /*here*/, monster & z, field_entry & cur, int & /
     }
 }
 
-void mon_field_toxic_gas( map & /*here*/, monster & z, field_entry & cur, int & dam, bool & /*early_return*/ )
+void mon_field_toxic_gas( map & /*here*/, monster &z, field_entry &cur, int &dam,
+                          bool & /*early_return*/ )
 {
     if( !z.has_flag( mon_flag_NO_BREATHE ) ) {
         dam += cur.get_field_intensity();
@@ -479,7 +499,8 @@ void mon_field_toxic_gas( map & /*here*/, monster & z, field_entry & cur, int & 
     }
 }
 
-void mon_field_nuke_gas( map & /*here*/, monster & z, field_entry & cur, int & dam, bool & /*early_return*/ )
+void mon_field_nuke_gas( map & /*here*/, monster &z, field_entry &cur, int &dam,
+                         bool & /*early_return*/ )
 {
     if( z.has_flag( mon_flag_NO_BREATHE ) ) {
         return;
@@ -502,7 +523,8 @@ void mon_field_nuke_gas( map & /*here*/, monster & z, field_entry & cur, int & d
     }
 }
 
-void mon_field_flame_burst( map & /*here*/, monster & z, field_entry & /*cur*/, int & dam, bool & early_return )
+void mon_field_flame_burst( map & /*here*/, monster &z, field_entry & /*cur*/, int &dam,
+                            bool &early_return )
 {
     if( z.has_flag( mon_flag_FIREPROOF ) || z.has_flag( mon_flag_FIREY ) ) {
         early_return = true;
@@ -512,7 +534,8 @@ void mon_field_flame_burst( map & /*here*/, monster & z, field_entry & /*cur*/, 
     z.mod_moves( -to_moves<int>( 1_seconds ) * 0.2 );
 }
 
-void mon_field_electricity( map & /*here*/, monster & z, field_entry & cur, int & /*dam*/, bool & /*early_return*/ )
+void mon_field_electricity( map & /*here*/, monster &z, field_entry &cur, int & /*dam*/,
+                            bool & /*early_return*/ )
 {
     const int field_dmg = std::max( 1, ccb::sim::random::range( z.world(),
                                     cur.get_field_intensity() / 2,
@@ -520,7 +543,8 @@ void mon_field_electricity( map & /*here*/, monster & z, field_entry & cur, int 
     z.deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_electric, field_dmg ) );
 }
 
-void mon_field_fatigue( map & /*here*/, monster & z, field_entry & cur, int & dam, bool & /*early_return*/ )
+void mon_field_fatigue( map & /*here*/, monster &z, field_entry &cur, int &dam,
+                        bool & /*early_return*/ )
 {
     if( ccb::sim::random::range( z.world(),  0, 2 ) < cur.get_field_intensity() ) {
         dam += cur.get_field_intensity();
@@ -528,7 +552,8 @@ void mon_field_fatigue( map & /*here*/, monster & z, field_entry & cur, int & da
     }
 }
 
-void mon_field_incendiary( map & /*here*/, monster & z, field_entry & cur, int & dam, bool & early_return )
+void mon_field_incendiary( map & /*here*/, monster &z, field_entry &cur, int &dam,
+                           bool &early_return )
 {
     if( z.has_flag( mon_flag_FIREPROOF ) || z.has_flag( mon_flag_FIREY ) ) {
         early_return = true;
@@ -553,7 +578,8 @@ void mon_field_incendiary( map & /*here*/, monster & z, field_entry & cur, int &
     }
 }
 
-void mon_field_fungal_haze( map & /*here*/, monster & z, field_entry & cur, int & dam, bool & /*early_return*/ )
+void mon_field_fungal_haze( map & /*here*/, monster &z, field_entry &cur, int &dam,
+                            bool & /*early_return*/ )
 {
     if( !z.type->in_species( species_FUNGUS ) &&
         !z.type->has_flag( mon_flag_NO_BREATHE ) && !z.make_fungus() ) {
@@ -563,7 +589,8 @@ void mon_field_fungal_haze( map & /*here*/, monster & z, field_entry & cur, int 
     }
 }
 
-void mon_field_fungicidal_gas( map & /*here*/, monster & z, field_entry & cur, int & dam, bool & /*early_return*/ )
+void mon_field_fungicidal_gas( map & /*here*/, monster &z, field_entry &cur, int &dam,
+                               bool & /*early_return*/ )
 {
     if( z.type->in_species( species_FUNGUS ) ) {
         const int intensity = cur.get_field_intensity();
@@ -572,7 +599,8 @@ void mon_field_fungicidal_gas( map & /*here*/, monster & z, field_entry & cur, i
     }
 }
 
-void mon_field_insecticidal_gas( map & /*here*/, monster & z, field_entry & cur, int & dam, bool & /*early_return*/ )
+void mon_field_insecticidal_gas( map & /*here*/, monster &z, field_entry &cur, int &dam,
+                                 bool & /*early_return*/ )
 {
     if( z.made_of( material_iflesh ) && !z.has_flag( mon_flag_INSECTICIDEPROOF ) ) {
         const int intensity = cur.get_field_intensity();
@@ -590,55 +618,58 @@ const ccb::sim::map::FieldRuleRegistry &map_field_processing::contact_field_regi
         using char_fn_t = void ( * )( map &, Character &, field_entry &, bool, bool & );
         using mon_fn_t = void ( * )( map &, monster &, field_entry &, int &, bool & );
         static constexpr std::array<std::pair<const char *, char_fn_t>, 14> char_rows = {{
-            { "fd_acid", &char_field_acid },
-            { "fd_sap", &char_field_sap },
-            { "fd_sludge", &char_field_sludge },
-            { "fd_fire", &char_field_fire },
-            { "fd_tear_gas", &char_field_tear_gas },
-            { "fd_fungal_haze", &char_field_fungal_haze },
-            { "fd_flame_burst", &char_field_flame_burst },
-            { "fd_electricity", &char_field_electricity },
-            { "fd_fatigue", &char_field_fatigue },
-            { "fd_shock_vent", &char_field_clear_vent },
-            { "fd_acid_vent", &char_field_clear_vent },
-            { "fd_incendiary", &char_field_incendiary },
-            { "fd_fungicidal_gas", &char_field_bio_gas },
-            { "fd_insecticidal_gas", &char_field_bio_gas },
-        }};
+                { "fd_acid", &char_field_acid },
+                { "fd_sap", &char_field_sap },
+                { "fd_sludge", &char_field_sludge },
+                { "fd_fire", &char_field_fire },
+                { "fd_tear_gas", &char_field_tear_gas },
+                { "fd_fungal_haze", &char_field_fungal_haze },
+                { "fd_flame_burst", &char_field_flame_burst },
+                { "fd_electricity", &char_field_electricity },
+                { "fd_fatigue", &char_field_fatigue },
+                { "fd_shock_vent", &char_field_clear_vent },
+                { "fd_acid_vent", &char_field_clear_vent },
+                { "fd_incendiary", &char_field_incendiary },
+                { "fd_fungicidal_gas", &char_field_bio_gas },
+                { "fd_insecticidal_gas", &char_field_bio_gas },
+            }
+        };
         static constexpr std::array<std::pair<const char *, mon_fn_t>, 17> mon_rows = {{
-            { "fd_acid", &mon_field_acid },
-            { "fd_sap", &mon_field_sap },
-            { "fd_sludge", &mon_field_sludge },
-            { "fd_fire", &mon_field_fire },
-            { "fd_smoke", &mon_field_smoke },
-            { "fd_tear_gas", &mon_field_tear_gas },
-            { "fd_relax_gas", &mon_field_relax_gas },
-            { "fd_dazzling", &mon_field_dazzling },
-            { "fd_toxic_gas", &mon_field_toxic_gas },
-            { "fd_nuke_gas", &mon_field_nuke_gas },
-            { "fd_flame_burst", &mon_field_flame_burst },
-            { "fd_electricity", &mon_field_electricity },
-            { "fd_fatigue", &mon_field_fatigue },
-            { "fd_incendiary", &mon_field_incendiary },
-            { "fd_fungal_haze", &mon_field_fungal_haze },
-            { "fd_fungicidal_gas", &mon_field_fungicidal_gas },
-            { "fd_insecticidal_gas", &mon_field_insecticidal_gas },
-        }};
+                { "fd_acid", &mon_field_acid },
+                { "fd_sap", &mon_field_sap },
+                { "fd_sludge", &mon_field_sludge },
+                { "fd_fire", &mon_field_fire },
+                { "fd_smoke", &mon_field_smoke },
+                { "fd_tear_gas", &mon_field_tear_gas },
+                { "fd_relax_gas", &mon_field_relax_gas },
+                { "fd_dazzling", &mon_field_dazzling },
+                { "fd_toxic_gas", &mon_field_toxic_gas },
+                { "fd_nuke_gas", &mon_field_nuke_gas },
+                { "fd_flame_burst", &mon_field_flame_burst },
+                { "fd_electricity", &mon_field_electricity },
+                { "fd_fatigue", &mon_field_fatigue },
+                { "fd_incendiary", &mon_field_incendiary },
+                { "fd_fungal_haze", &mon_field_fungal_haze },
+                { "fd_fungicidal_gas", &mon_field_fungicidal_gas },
+                { "fd_insecticidal_gas", &mon_field_insecticidal_gas },
+            }
+        };
         ccb::sim::map::FieldRuleRegistry r;
-        for( const auto &[id, fn] : char_rows ) {
-            r.register_rule( id, FieldRulePhase::character_contact, [fn]( void *raw ) {
+        for( const auto &row : char_rows ) {
+            r.register_rule( row.first, FieldRulePhase::character_contact, [fn = row.second]( void *raw ) {
                 auto &c = *static_cast<char_field_contact_ctx *>( raw );
                 fn( c.here, c.you, c.cur, c.inside, c.skip_rest );
             } );
         }
-        for( const auto &[id, fn] : mon_rows ) {
-            r.register_rule( id, FieldRulePhase::monster_contact, [fn]( void *raw ) {
+        for( const auto &row : mon_rows ) {
+            r.register_rule( row.first, FieldRulePhase::monster_contact, [fn = row.second]( void *raw ) {
                 auto &c = *static_cast<mon_field_contact_ctx *>( raw );
                 fn( c.here, c.z, c.cur, c.dam, c.early_return );
             } );
         }
         return r;
-    }();
+    }
+    ();
     return reg;
 }
 

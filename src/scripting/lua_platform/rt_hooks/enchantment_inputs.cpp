@@ -111,7 +111,7 @@ static sol::table capture_enchantment_strings( sol::state &lua, const const_dial
         const sol::table &, const std::string & key ) -> sol::object {
             const auto found = deferred.find( key );
             return found == deferred.end() ? sol::make_object( state, sol::nil ) :
-                                    sol::make_object( state, found->second.str() );
+            sol::make_object( state, found->second.str() );
         } );
         values[sol::metatable_key] = meta;
     }
@@ -153,8 +153,8 @@ void populate_enchantment_overmap_environment(
     if( requested.overmap_terrain || requested.faction_camp ) {
         sol::table meta = lua.create_table();
         meta.set_function( "__index", [overmap_pos, world, speaker_rt, owner_ptr,
-                                       terrain = requested.overmap_terrain,
-                                       camp = requested.faction_camp]( sol::this_state state, const sol::table &,
+                                                    terrain = requested.overmap_terrain,
+                                                    camp = requested.faction_camp]( sol::this_state state, const sol::table &,
         const std::string & key ) -> sol::object {
             if( runtime_world_generation_storage() != world )
             {
@@ -168,7 +168,7 @@ void populate_enchantment_overmap_environment(
             if( terrain && key == "overmap_terrain" )
             {
                 return sol::make_object( state, std::string( oter_no_dir_or_connections(
-                            omb->ter( overmap_pos ) ) ) );
+                                             omb->ter( overmap_pos ) ) ) );
             }
             if( camp && key == "faction_camp" )
             {
@@ -184,7 +184,7 @@ void populate_enchantment_overmap_environment(
         sol::table nearby = lua.create_table();
         sol::table meta = lua.create_table();
         meta.set_function( "__index", [overmap_pos, world, speaker_rt, owner_ptr,
-                                       queries = requested.nearby_overmap_terrain](
+                                                    queries = requested.nearby_overmap_terrain](
         sol::this_state state, const sol::table &, const std::string & key ) -> sol::object {
             const auto found = queries.find( key );
             if( found == queries.end() || runtime_world_generation_storage() != world )
@@ -412,7 +412,7 @@ void populate_enchantment_equipment_and_magic_maps( sol::state &lua, sol::table 
         return actor.has_species( species_id( id ) );
     } );
     collect_requested_speaker_map( lua, inputs, speaker, "wielded_skills", requested.wielded_skills,
-                                   false, []( const const_talker & actor, const std::string & id ) {
+    false, []( const const_talker & actor, const std::string & id ) {
         return actor.wielded_with_weapon_skill( skill_id( id ) );
     } );
     collect_requested_speaker_map( lua, inputs, speaker, "wielded_categories",
@@ -426,7 +426,7 @@ void populate_enchantment_equipment_and_magic_maps( sol::state &lua, sol::table 
         return actor.wielded_with_item_ammotype( ammotype( id ) );
     } );
     collect_requested_speaker_map( lua, inputs, speaker, "active_traits", requested.active_traits,
-                                   false, []( const const_talker & actor, const std::string & id ) {
+    false, []( const const_talker & actor, const std::string & id ) {
         const Character *character = actor.get_const_character();
         return character && character->has_active_mutation( trait_id( id ) );
     } );
@@ -474,9 +474,10 @@ void populate_enchantment_body_and_vitamins( sol::state &lua, sol::table &inputs
             }
         } else if( food ) {
             const nutrients nutrition = default_character_compute_effective_nutrients( *food->get_item() );
+            const std::map<vitamin_id, int> vitamins = nutrition.vitamins();
             for( const std::string &id : requested.vitamins ) {
-                const auto found = nutrition.vitamins().find( vitamin_id( id ) );
-                values[id] = found != nutrition.vitamins().end() ? found->second : 0;
+                const auto found = vitamins.find( vitamin_id( id ) );
+                values[id] = found != vitamins.end() ? found->second : 0;
             }
         } else {
             // Keep errors behind the read so an unrelated short-circuit branch
@@ -566,13 +567,14 @@ void populate_enchantment_nearby_and_vars( const runtime &owner,
     if( !requested.nearby_monsters.empty() ) {
         sol::table counts = lua.create_table(
                                 0, static_cast<int>( requested.nearby_monsters.size() ) );
-        for( const auto &[key, query] : requested.nearby_monsters ) {
+        for( const auto &entry : requested.nearby_monsters ) {
+            const auto &query = entry.second;
             std::vector<species_id> species;
             species.reserve( query.species.size() );
             for( const std::string &id : query.species ) {
                 species.emplace_back( id );
             }
-            counts[key] = speaker ? count_native_nearby_monsters( world,
+            counts[entry.first] = speaker ? count_native_nearby_monsters( world,
             speaker->pos_abs(), query.radius, query.attitude, [&]( const monster & candidate ) {
                 return ( query.types.empty() || std::find( query.types.begin(), query.types.end(),
                          candidate.type->id.str() ) != query.types.end() ) &&

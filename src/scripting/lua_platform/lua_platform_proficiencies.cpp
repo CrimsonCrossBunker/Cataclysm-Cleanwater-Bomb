@@ -29,7 +29,6 @@ using namespace proficiencies_detail;
 
 namespace
 {
-constexpr std::size_t maximum_required_values = 128;
 constexpr int default_state_limit = 128;
 constexpr int maximum_state_limit = 256;
 constexpr int maximum_state_offset = 1000000;
@@ -446,17 +445,10 @@ sol::table set_progress_state(
                state, sol::make_object( state, std::move( value ) ) );
 }
 
-} // namespace
-
-void install_proficiency_api(
-    sol::table &services,
-    const std::function<game_handle_runtime()> &current_runtime_generation,
-    const std::function<std::size_t()> &current_world_generation,
-    const std::function<void()> &require_read,
-    const std::function<void()> &require_write )
+void register_proficiency_definition_functions(
+    sol::table &proficiencies,
+    const std::function<void()> &require_read )
 {
-    sol::state_view lua( services.lua_state() );
-    sol::table proficiencies = lua.create_table();
     proficiencies.set_function(
         "definitions",
         [require_read]( sol::this_state lua_state,
@@ -485,6 +477,20 @@ void install_proficiency_api(
         require_read();
         return get_category( lua_state, id );
     } );
+}
+
+} // namespace
+
+void install_proficiency_api(
+    sol::table &services,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write )
+{
+    sol::state_view lua( services.lua_state() );
+    sol::table proficiencies = lua.create_table();
+    register_proficiency_definition_functions( proficiencies, require_read );
     proficiencies.set_function(
         "list",
         [current_runtime_generation, current_world_generation, require_read](
