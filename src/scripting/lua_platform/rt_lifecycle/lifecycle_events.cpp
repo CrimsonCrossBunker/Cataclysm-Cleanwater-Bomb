@@ -24,6 +24,7 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_path.h"
 #include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/systems/safe_reference.h"
 #include "domains/creatures/creature_tracker.h"
@@ -135,6 +136,9 @@ void notify_character_ready( Character &actor, bool new_character )
 
 void notify_character_conditions_changed( Character &actor )
 {
+    if( actor.get_all_body_parts( get_body_part_flags::only_main ).empty() ) {
+        return;
+    }
     for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
         if( !owner || !owner->world_is_ready ||
             owner->subscriptions.count( "character_conditions_changed" ) == 0 ) {
