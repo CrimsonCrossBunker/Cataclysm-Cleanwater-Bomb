@@ -134,7 +134,7 @@
         "DYNAMIC_LINKING": "True",
         "TILES": "ON",
         "SOUND": "OFF",
-        "LOCALIZE": "OFF",
+        "LOCALIZE": "ON",
         "TESTS": "ON",
         "USE_PREFIX_DATA_DIR": "OFF",
         "CATA_STANDALONE_TESTS": "OFF",
