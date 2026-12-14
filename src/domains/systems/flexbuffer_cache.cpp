@@ -26,6 +26,10 @@
 #include "domains/game/init.h"
 #include "domains/systems/json.h"
 #include "domains/systems/mmap_file.h"
+#ifndef NO_STALE_DATA_WARN
+    #include "domains/systems/debug.h" // IWYU pragma: keep
+    #include "domains/systems/options.h" // IWYU pragma: keep
+#endif
 namespace
 {
 
@@ -581,7 +585,8 @@ std::shared_ptr<parsed_flexbuffer> flexbuffer_cache::parse_buffer( std::string b
     return std::make_shared<string_flexbuffer>( std::move( storage ), std::move( buffer ) );
 }
 
-std::shared_ptr<parsed_flexbuffer> flexbuffer_cache::wrap_flexbuffer( std::vector<uint8_t> buffer ) noexcept
+std::shared_ptr<parsed_flexbuffer> flexbuffer_cache::wrap_flexbuffer( std::vector<uint8_t> buffer )
+noexcept
 {
     auto storage = std::make_shared<flexbuffer_vector_storage>( std::move( buffer ) );
     return std::make_shared<direct_flexbuffer>( std::move( storage ) );
@@ -605,7 +610,7 @@ JsonValue json_from_owned_buffer( std::shared_ptr<const char[]> buffer )
     std::vector<uint8_t> fb = parse_json_to_flexbuffer_( buffer.get(), nullptr );
     auto storage = std::make_shared<flexbuffer_vector_storage>( std::move( fb ) );
     auto parsed = std::make_shared<owned_buffer_flexbuffer>( std::move( storage ),
-        std::move( buffer ) );
+                  std::move( buffer ) );
     flexbuffers::Reference root = flexbuffer_root_from_storage( parsed->get_storage() );
     return JsonValue( std::move( parsed ), root, nullptr, 0 );
 }

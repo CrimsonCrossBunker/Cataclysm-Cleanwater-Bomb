@@ -243,7 +243,6 @@ class mission_debug
 };
 
 
-void prompt_map_reveal( const std::optional<tripoint_abs_omt> &p );
 int player_uilist();
 tripoint_abs_ms player_picks_tile();
 void monster_ammo_edit( monster &mon );
@@ -262,7 +261,8 @@ int quick_setup_uilist();
 int faction_uilist();
 int dialogue_uilist();
 std::optional<debug_menu_index> debug_menu_uilist();
-void spell_description( std::tuple<spell_type, int, std::string> &spl_data, int width, Character &chrc );
+void spell_description( std::tuple<spell_type, int, std::string> &spl_data, int width,
+                        Character &chrc );
 void change_spells( Character &character );
 void spawn_artifact();
 void teleport_short();
@@ -287,7 +287,7 @@ void add_header( uilist &mmenu, const std::string &str );
 bool remove_from_vec( std::vector<mission *> &vec, mission *m );
 void draw_benchmark( int max_difference );
 #if defined(TILES)
-void run_shader_tint_self_test();
+    void run_shader_tint_self_test();
 #endif
 void debug_menu_game_state();
 void debug_menu_spawn_vehicle();

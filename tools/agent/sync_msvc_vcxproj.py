@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from pathlib import Path
 import re
 import sys
@@ -19,7 +20,8 @@ MSVC_DIR = REPO_ROOT / "msvc-full-features"
 LIBAL_PATH = MSVC_DIR / "Cataclysm-libAL-vcpkg-static.vcxproj"
 LIBMZ_PATH = MSVC_DIR / "Cataclysm-libMZ-vcpkg-static.vcxproj"
 
-LIBAL_LAYER_DIRS = ("core", "protocol", "sim", "domains", "activities")
+LIBAL_NON_DOMAIN_DIRS = ("core", "protocol", "sim", "activities")
+LIBMZ_DOMAIN_SUBDIRS = frozenset({"vehicles", "worldgen"})
 LIBMZ_LAYER_DIRS = ("scripting", "session", "legacy_frontends")
 
 LIBAL_EXCLUDED_CPP = frozenset({"src/domains/systems/messages.cpp"})
@@ -73,11 +75,36 @@ def _walk_files(
     return sorted(set(found))
 
 
+def _partition_domain_subdirs(
+    root: Path,
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    domains_dir = root / "src" / "domains"
+    if not domains_dir.is_dir():
+        return (), ()
+    libal_domains: list[str] = []
+    libmz_domains: list[str] = []
+    for child in sorted(domains_dir.iterdir()):
+        if not child.is_dir():
+            continue
+        if "obj-lua" in child.parts:
+            ensure_no_obj_lua(child)
+        rel = f"domains/{child.name}"
+        if child.name in LIBMZ_DOMAIN_SUBDIRS:
+            libmz_domains.append(rel)
+        else:
+            libal_domains.append(rel)
+    return tuple(libal_domains), tuple(libmz_domains)
+
+
 def collect_msvc_inventory(root: Path) -> dict[str, list[str]]:
-    """Collect deterministic non-CURSES L0+L1 and L2+L3 file lists."""
+    """Collect balanced non-CURSES libAL and libMZ file lists."""
+    libal_domains, libmz_domains = _partition_domain_subdirs(root)
+    libal_dirs = (*LIBAL_NON_DOMAIN_DIRS, *libal_domains)
+    libmz_dirs = (*libmz_domains, *LIBMZ_LAYER_DIRS)
+
     libal_cpp = [
         p
-        for p in _walk_files(root, LIBAL_LAYER_DIRS, frozenset({".cpp"}))
+        for p in _walk_files(root, libal_dirs, frozenset({".cpp"}))
         if p not in LIBAL_EXCLUDED_CPP
     ]
     if (root / "src/version.cpp").is_file():
@@ -94,7 +121,7 @@ def collect_msvc_inventory(root: Path) -> dict[str, list[str]]:
     libal_hdr = [
         p
         for p in _walk_files(
-            root, (*LIBAL_LAYER_DIRS, "lua", "sol"), frozenset({".h", ".hpp"})
+            root, (*libal_dirs, "lua", "sol"), frozenset({".h", ".hpp"})
         )
         if p not in LIBAL_EXCLUDED_HDR
     ]
@@ -104,10 +131,10 @@ def collect_msvc_inventory(root: Path) -> dict[str, list[str]]:
 
     libmz_cpp = [
         p
-        for p in _walk_files(root, LIBMZ_LAYER_DIRS, frozenset({".cpp"}))
+        for p in _walk_files(root, libmz_dirs, frozenset({".cpp"}))
         if p not in LIBMZ_EXCLUDED_CPP
     ]
-    libmz_hdr = _walk_files(root, LIBMZ_LAYER_DIRS, frozenset({".h", ".hpp"}))
+    libmz_hdr = _walk_files(root, libmz_dirs, frozenset({".h", ".hpp"}))
 
     return {
         "libal_c": libal_c,
@@ -123,7 +150,29 @@ def _win_rel(rel_posix: str) -> str:
     return "..\\" + rel_posix.replace("/", "\\")
 
 
+def _flat_obj_name(rel_posix: str) -> str:
+    inner = rel_posix[4:] if rel_posix.startswith("src/") else rel_posix
+    return Path(inner).with_suffix("").as_posix().replace("/", "_") + ".obj"
+
+
+def _duplicate_stems(sources: list[str]) -> frozenset[str]:
+    counts = Counter(Path(src).stem.lower() for src in sources)
+    return frozenset(stem for stem, count in counts.items() if count > 1)
+
+
+def _obj_override_line(
+    rel_posix: str, dup_stems: frozenset[str]
+) -> str | None:
+    if Path(rel_posix).stem.lower() not in dup_stems:
+        return None
+    obj_name = _flat_obj_name(rel_posix)
+    return f"      <ObjectFileName>$(IntDir){obj_name}</ObjectFileName>"
+
+
 def _render_libal_groups(inv: dict[str, list[str]], nl: str) -> str:
+    dup_stems = _duplicate_stems(
+        inv["libal_c"] + inv["libal_lua_c"] + inv["libal_cpp"]
+    )
     lines: list[str] = ["  <ItemGroup>"]
     for hdr in inv["libal_hdr"]:
         lines.append(f'    <ClInclude Include="{_win_rel(hdr)}" />')
@@ -133,6 +182,9 @@ def _render_libal_groups(inv: dict[str, list[str]], nl: str) -> str:
         lines.append(f'    <ClCompile Include="{_win_rel(c_src)}">')
         lines.append("      <ForcedIncludeFiles />")
         lines.append("      <PrecompiledHeader>NotUsing</PrecompiledHeader>")
+        obj_line = _obj_override_line(c_src, dup_stems)
+        if obj_line is not None:
+            lines.append(obj_line)
         lines.append("    </ClCompile>")
     for lua_c in inv["libal_lua_c"]:
         lines.append(f'    <ClCompile Include="{_win_rel(lua_c)}">')
@@ -144,21 +196,37 @@ def _render_libal_groups(inv: dict[str, list[str]], nl: str) -> str:
             "      <PreprocessorDefinitions>LUA_BUILD_AS_DLL;"
             "%(PreprocessorDefinitions)</PreprocessorDefinitions>"
         )
+        obj_line = _obj_override_line(lua_c, dup_stems)
+        if obj_line is not None:
+            lines.append(obj_line)
         lines.append("    </ClCompile>")
     for cpp in inv["libal_cpp"]:
-        lines.append(f'    <ClCompile Include="{_win_rel(cpp)}" />')
+        obj_line = _obj_override_line(cpp, dup_stems)
+        if obj_line is None:
+            lines.append(f'    <ClCompile Include="{_win_rel(cpp)}" />')
+        else:
+            lines.append(f'    <ClCompile Include="{_win_rel(cpp)}">')
+            lines.append(obj_line)
+            lines.append("    </ClCompile>")
     lines.append("  </ItemGroup>")
     return nl.join(lines)
 
 
 def _render_libmz_groups(inv: dict[str, list[str]], nl: str) -> str:
+    dup_stems = _duplicate_stems(inv["libmz_cpp"])
     lines: list[str] = ["  <ItemGroup>"]
     for hdr in inv["libmz_hdr"]:
         lines.append(f'    <ClInclude Include="{_win_rel(hdr)}" />')
     lines.append("  </ItemGroup>")
     lines.append("  <ItemGroup>")
     for cpp in inv["libmz_cpp"]:
-        lines.append(f'    <ClCompile Include="{_win_rel(cpp)}" />')
+        obj_line = _obj_override_line(cpp, dup_stems)
+        if obj_line is None:
+            lines.append(f'    <ClCompile Include="{_win_rel(cpp)}" />')
+        else:
+            lines.append(f'    <ClCompile Include="{_win_rel(cpp)}">')
+            lines.append(obj_line)
+            lines.append("    </ClCompile>")
     lines.append("  </ItemGroup>")
     return nl.join(lines)
 

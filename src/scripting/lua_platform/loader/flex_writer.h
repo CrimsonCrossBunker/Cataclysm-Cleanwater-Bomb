@@ -94,8 +94,8 @@ class native_flex_writer
             fbb_.Bool( v );
         }
 
-        template < typename T, std::enable_if_t < std::is_integral_v<T> && !std::is_same_v<T, bool>,
-                int > = 0 >
+        template < typename T, std::enable_if_t < std::is_integral_v<T>&& !std::is_same_v<T, bool>,
+                   int > = 0 >
         void write( T v ) {
             if constexpr( std::is_signed_v<T> ) {
                 fbb_.Int( static_cast<std::int64_t>( v ) );
@@ -384,7 +384,7 @@ void write_item_keyed_values( native_flex_writer &json, const char *field,
         }
     }
     for( const auto &[id, value] : values ) {
-        json.member( id.as<std::string>(), value.as<T>() );
+        json.member( id.template as<std::string>(), value.template as<T>() );
     }
     json.end_object();
 }
@@ -394,7 +394,7 @@ void write_static_values( native_flex_writer &json, const sol::table &values, co
                           Writer write_value )
 {
     const std::size_t count = checked_dense_array_size( values, field,
-        std::numeric_limits<std::size_t>::max() );
+                              std::numeric_limits<std::size_t>::max() );
     json.start_array();
     for( std::size_t i = 1; i <= count; ++i ) {
         write_value( json, values.raw_get<Value>( i ) );

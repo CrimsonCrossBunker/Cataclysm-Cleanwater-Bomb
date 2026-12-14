@@ -62,7 +62,6 @@
       <AdditionalOptions>/bigobj /utf-8 %(AdditionalOptions)</AdditionalOptions>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <AdditionalIncludeDirectories>$(CDDA_ROOT)objwin;$(MSBuildThisFileDirectory)..\pch;$(MSBuildThisFileDirectory)..\src;$(MSBuildThisFileDirectory)..\src\domains\systems;$(MSBuildThisFileDirectory)..\src\lua;$(MSBuildThisFileDirectory)..\src\third-party;$(MSBuildThisFileDirectory)..\src\third-party\asio\asio\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <ObjectFileName>$(IntDir)$([System.String]::Copy('%(RelativeDir)').Replace('..\', ''))</ObjectFileName>
       <DisableSpecificWarnings>4661;4819;4146;26495;26444;26451;4068;6319;6237</DisableSpecificWarnings>
       <PreprocessorDefinitions>_SCL_SECURE_NO_WARNINGS;_CRT_SECURE_NO_WARNINGS;WIN32_LEAN_AND_MEAN;LOCALIZE;USE_VCPKG;ZSTD_STATIC_LINKING_ONLY;CATA_ENABLE_LUA_PLATFORM=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
@@ -93,8 +92,8 @@
       <AdditionalIncludeDirectories>$(_CDDA_TRACY_VCPKG_ROOT)\include\tracy;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <ClCompile Condition="$(_CDDA_USE_CCACHE)">
-      <DebugInformationFormat>OldStyle</DebugInformationFormat>
-      <ObjectFileName>$(IntDir)$([System.String]::Copy('%(RelativeDir)').Replace('..\', '').Replace('\', '_').Replace('/', '_'))%(FileName).obj</ObjectFileName>
+      <DebugInformationFormat>None</DebugInformationFormat>
+      <ObjectFileName>$(IntDir)%(FileName).obj</ObjectFileName>
     </ClCompile>
     <Lib Condition="$(_CDDA_ENABLE_THIN_ARCHIVES)">
       <AdditionalOptions>/llvmlibthin $(AdditionalOptions)</AdditionalOptions>

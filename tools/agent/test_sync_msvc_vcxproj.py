@@ -4,6 +4,7 @@ layout."""
 
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 import sys
 import unittest
@@ -109,6 +110,39 @@ class SyncMsvcVcxprojTest(unittest.TestCase):
                 self.assertNotIn(
                     tok, text, f"{fname} still references retired {tok}"
                 )
+
+    def test_no_duplicate_obj_names_and_balanced_split(self):
+        counts: dict[str, int] = {}
+        for fname in (
+            "Cataclysm-libAL-vcpkg-static.vcxproj",
+            "Cataclysm-libMZ-vcpkg-static.vcxproj",
+        ):
+            tree = ET.parse(MSVC_DIR / fname)
+            obj_names: list[str] = []
+            for elem in tree.findall(".//msb:ClCompile", MSBUILD_NS):
+                inc = elem.attrib.get("Include")
+                if not inc:
+                    continue
+                obj_node = elem.find("msb:ObjectFileName", MSBUILD_NS)
+                if obj_node is not None and obj_node.text:
+                    obj_name = obj_node.text.strip().lower()
+                else:
+                    stem = Path(inc.replace("\\", "/")).stem.lower()
+                    obj_name = f"$(intdir){stem}.obj"
+                obj_names.append(obj_name)
+            dups = {k: v for k, v in Counter(obj_names).items() if v > 1}
+            self.assertEqual(dups, {}, f"{fname} has duplicate obj names")
+            counts[fname] = len(obj_names)
+        total = sum(counts.values())
+        self.assertGreater(total, 0)
+        for fname, count in counts.items():
+            share = count / total
+            self.assertGreaterEqual(
+                share, 0.35, f"{fname} share too small: {share:.2%}"
+            )
+            self.assertLessEqual(
+                share, 0.65, f"{fname} share too large: {share:.2%}"
+            )
 
 
 if __name__ == "__main__":

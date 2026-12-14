@@ -30,8 +30,8 @@ void write_static_mutation_pairs( native_flex_writer &json, const sol::table &op
         json.start_array();
         for( const auto &[key, value] : *entries ) {
             json.start_array();
-            json.write( key.as<std::string>() );
-            json.write( value.as<T>() );
+            json.write( key.template as<std::string>() );
+            json.write( value.template as<T>() );
             json.end_array();
         }
         json.end_array();
