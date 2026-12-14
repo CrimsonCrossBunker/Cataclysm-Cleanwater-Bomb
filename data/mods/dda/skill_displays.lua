@@ -1,32 +1,28 @@
 local ccb = require("ccb")
 local content = ccb.content
 
--- Native skill display categories
-do
-local definition = content.SkillDisplay {
-    id = "display_melee",
-    label = ccb.content.text("Melee skills"),
-}
-content.add(definition)
+local function register_entries(entries)
+    for _, spec in ipairs(entries) do
+        content.add(content.SkillDisplay(spec))
+    end
 end
-do
-local definition = content.SkillDisplay {
-    id = "display_ranged",
-    label = ccb.content.text("Ranged skills"),
+
+register_entries {
+    -- Native skill display categories
+    {
+        id = "display_melee",
+        label = ccb.content.text("Melee skills"),
+    },
+    {
+        id = "display_ranged",
+        label = ccb.content.text("Ranged skills"),
+    },
+    {
+        id = "display_crafting",
+        label = ccb.content.text("Crafting skills"),
+    },
+    {
+        id = "display_interaction",
+        label = ccb.content.text("Interaction skills"),
+    },
 }
-content.add(definition)
-end
-do
-local definition = content.SkillDisplay {
-    id = "display_crafting",
-    label = ccb.content.text("Crafting skills"),
-}
-content.add(definition)
-end
-do
-local definition = content.SkillDisplay {
-    id = "display_interaction",
-    label = ccb.content.text("Interaction skills"),
-}
-content.add(definition)
-end
