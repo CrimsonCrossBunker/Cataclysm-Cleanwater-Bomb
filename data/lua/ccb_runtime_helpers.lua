@@ -1,46 +1,12 @@
 -- Shared pure-Lua runtime helpers for migrated CCB mods.
 local ccb = require("ccb")
 local services = ccb.services
+local std_math = require("std.math")
+local std_var = require("std.variables")
 
 local M = {}
 
-function M.attach(H, E)
-    if H.CROSS_MOD_EOCS == nil then
-    H.CROSS_MOD_EOCS = {
-        ["DEFENSE_MODE_WAVE_CONTROL"] = true,
-        ["EOC_BALTHAZAR_CHECK_PROGRESS"] = true,
-        ["EOC_BANDIT_ASSASSIN"] = true,
-        ["EOC_BANDIT_ASSASSIN_2"] = true,
-        ["EOC_BANDIT_ASSASSIN_3"] = true,
-        ["EOC_CONDITION_XE_SUNRISE_MORALE_OVERRIDES"] = true,
-        ["EOC_CONDITION_XE_SUNSET_MORALE_OVERRIDES"] = true,
-        ["EOC_CONDITION_XE_YOU_ARE_FAIR_FOLK"] = true,
-        ["EOC_DEFENSE_MODE_BANDIT_ATTACK"] = true,
-        ["EOC_DEFENSE_MODE_RANDOM_NPC_ROBBER"] = true,
-        ["EOC_FACTION_SUCCESSION_CHANGE_REINIT"] = true,
-        ["EOC_FEAR_PARALYZE"] = true,
-        ["EOC_GIVE_NIGHTMARES"] = true,
-        ["EOC_NETHER_ATTENTION_NIGHTMARES"] = true,
-        ["EOC_OLD_GUARD_ASSASSIN"] = true,
-        ["EOC_PERK_ABSIT_INVIDIA_HOLY_SYMBOL"] = true,
-        ["EOC_PERK_ABSIT_INVIDIA_SALT"] = true,
-        ["EOC_PORTAL_STORM_CONDITION_FLAG_PORTAL_PROOF"] = true,
-        ["EOC_RandEnc_Roadstop_camper_add"] = true,
-        ["EOC_SHAPESHIFTING_ARMOR_CHECK_RETURN_ARMOR_TO_NORMAL"] = true,
-        ["EOC_SHAPESHIFTING_ARMOR_CHECK_SUBSUME_INTO_FORM"] = true,
-        ["EOC_SHAPESHIFTING_ARMOR_CHECK_SUBSUME_INTO_FORM_APPLY_FLAGS"] = true,
-        ["EOC_SHAPESHIFTING_ARMOR_CHECK_SUBSUME_INTO_FORM_REMOVE_FLAGS"] = true,
-        ["EOC_STARE"] = true,
-        ["EOC_STARE1"] = true,
-        ["EOC_STARE1_5"] = true,
-        ["EOC_YUGG_DEATH"] = true,
-        ["EOC_quietfarm_nearby_popup_welcome_message"] = true,
-        ["EOC_start_shield"] = true,
-        ["EOC_troubleseek_off"] = true,
-        ["EOC_troubleseek_on"] = true,
-        ["target_valid_drink"] = true,
-    }
-    end
+function M.attach(H)
     if H.add_bionic == nil then
     H.add_bionic = function(actor, bid)
         if not actor then return end
@@ -523,46 +489,28 @@ function M.attach(H, E)
     end
     end
     if H.coord_get == nil then
-    H.coord_get = function(scope, actor, ctx, key, axis)
-        local tp = H.get_tripoint_var(scope, actor, ctx, key)
+    H.coord_get = function(scope, actor, _, key, axis)
+        local tp = std_var.get_tripoint(scope, actor, key)
         if not tp then return 0 end
         return tp[axis] or 0
     end
     end
     if H.coord_set == nil then
-    H.coord_set = function(scope, actor, ctx, key, axis, val, op)
-        local tp = H.get_tripoint_var(scope, actor, ctx, key)
-        if not tp then
-            tp = services.coords.tripoint_abs_ms(0, 0, 0)
-        end
-        local x, y, z = tp.x or 0, tp.y or 0, tp.z or 0
-        local cur = (axis == "x") and x or ((axis == "y") and y or z)
-        local nxt = val
-        if op == "+=" then nxt = cur + val
-        elseif op == "-=" then nxt = cur - val
-        elseif op == "*=" then nxt = cur * val
-        elseif op == "/=" then nxt = cur / val
-        elseif op == "%=" then nxt = cur % val
-        end
-        nxt = math.floor(nxt + 0.5)
-        if axis == "x" then x = nxt elseif axis == "y" then y = nxt else z = nxt end
-        local out = services.coords.tripoint_abs_ms(x, y, z)
-        H.set_var(scope, actor, ctx, key, out)
+    H.coord_set = function(scope, actor, _, key, axis, val, op)
+        std_var.adjust_tripoint_axis(scope, actor, key, axis, val, op)
     end
     end
     if H.copy_var == nil then
-    H.copy_var = function(src_scope, src_actor, src_key, dst_scope, dst_actor, dst_key, ctx)
+    H.copy_var = function(src_scope, src_actor, src_key, dst_scope, dst_actor, dst_key)
         local val = nil
-        if src_scope == "context" then
-            val = ctx:get(src_key)
-        elseif src_scope == "global" then
+        if src_scope == "global" then
             local r = services.variables.get_global(src_key)
             if r.ok and r.value and r.value.exists then val = r.value.value end
         elseif src_actor then
             local r = services.variables.get(src_actor, src_key)
             if r.ok and r.value and r.value.exists then val = r.value.value end
         end
-        H.set_var(dst_scope, dst_actor, ctx, dst_key, val)
+        std_var.set_var(dst_scope, dst_actor, dst_key, val)
     end
     end
     if H.creature_effect_intensity == nil then
@@ -624,83 +572,8 @@ function M.attach(H, E)
         return 0
     end
     end
-    if H.ctx_new == nil then
-    H.ctx_new = function(u, npc, vars, extra)
-        local c = { u = u, npc = npc, vars = vars or {}, _conds = {} }
-        if extra then
-            for k, v in pairs(extra) do c[k] = v end
-        end
-        local function _disp(a)
-            if not a then return "" end
-            local r = services.creatures.snapshot(a)
-            if r and r.ok and r.value then return r.value.display_name or r.value.name or "" end
-            local ir = services.items.snapshot(a)
-            if ir and ir.ok and ir.value then return ir.value.display_name or ir.value.name or "" end
-            return ""
-        end
-        return setmetatable(c, {
-            __index = {
-                speaker = function(self) return self.u end,
-                interlocutor = function(self) return self.npc end,
-                alpha = function(self) return self.u end,
-                beta = function(self) return self.npc end,
-                has_speaker = function(self) return self.u ~= nil end,
-                has_interlocutor = function(self) return self.npc ~= nil end,
-                by_radio = function(self) return self._by_radio == true end,
-                has_reason = function(self) return self._has_reason == true end,
-                topic_item = function(self) return self._topic_item end,
-                assigned_mission_count = function(self)
-                    if not self.u then return 0 end
-                    local r = services.missions.active(self.u, { limit = 64 })
-                    if not r or not r.items then return 0 end
-                    return #r.items
-                end,
-                context_value = function(self, k)
-                    if self.vars[k] ~= nil then return self.vars[k] end
-                    if self._raw_dlg and self._raw_dlg.get then return self._raw_dlg:get(k) end
-                    return nil
-                end,
-                set_context_value = function(self, k, v)
-                    self.vars[k] = v
-                    if self._raw_dlg then
-                        if v == nil and self._raw_dlg.remove then self._raw_dlg:remove(k)
-                        elseif self._raw_dlg.set then self._raw_dlg:set(k, v) end
-                    end
-                end,
-                get = function(self, k) return self:context_value(k) end,
-                get_number = function(self, k)
-                    local v = self:context_value(k)
-                    return tonumber(v) or 0
-                end,
-                get_string = function(self, k)
-                    local v = self:context_value(k)
-                    return v == nil and "" or tostring(v)
-                end,
-                set = function(self, k, v) self:set_context_value(k, v) end,
-                remove = function(self, k) self:set_context_value(k, nil) end,
-                conditional = function(self, k) return self._conds[k] == true end,
-                evaluate_conditional = function(self, k) return self._conds[k] == true end,
-                set_conditional = function(self, k, v) self._conds[k] = (v == true) end,
-                expand_text = function(self, text)
-                    if type(text) ~= "string" then return "" end
-                    if self._raw_dlg and self._raw_dlg.expand_text then
-                        return self._raw_dlg:expand_text(text)
-                    end
-                    local out = string.gsub(text, "<context_val:([^>]+)>", function(k)
-                        local v = self.vars[k]
-                        return v == nil and "" or tostring(v)
-                    end)
-                    out = string.gsub(out, "<u_name>", function() return _disp(self.u) end)
-                    out = string.gsub(out, "<my_name>", function() return _disp(self.u) end)
-                    out = string.gsub(out, "<npc_name>", function() return _disp(self.npc) end)
-                    return out
-                end,
-            }
-        })
-    end
-    end
-    if H.eoc_add_effect == nil then
-    H.eoc_add_effect = function(actor, eff_id, turns, bp, intensity, force)
+    if H.add_effect_opts == nil then
+    H.add_effect_opts = function(actor, eff_id, turns, bp, intensity, force)
         if not actor then return end
         local gid = H.safe_id("effect", eff_id)
         if not gid then return end
@@ -725,149 +598,6 @@ function M.attach(H, E)
             services.monsters.cast_spell(actor, gid, opts)
         else
             services.characters.cast_spell(actor, gid, opts)
-        end
-    end
-    end
-    if H.eoc_loc_var == nil then
-    H.eoc_loc_var = function(actor, ctx, dst_scope, dst_key, om_sel, om_opts, wsel, wopts, adj, z_ovr, run_on_found, true_eocs, false_eocs)
-        local base_pos = nil
-        if ctx and ctx.proxy_pos and (actor == nil or actor == ctx.u) then
-            base_pos = ctx.proxy_pos
-        else
-            local cs = H.creature_snap(actor)
-            if not cs then
-                for _, fe in ipairs(false_eocs or {}) do H.run_eoc(fe, ctx) end
-                return false
-            end
-            base_pos = cs.position
-        end
-        local found = true
-        if om_sel ~= nil then
-            local omt = base_pos:project_to("omt")
-            local tgt = services.overmap.find_target(omt, om_sel, om_opts)
-            if tgt then
-                base_pos = tgt:project_to("ms")
-            else
-                found = false
-            end
-        end
-        if found and wsel ~= nil then
-            local wr = services.world.find_location(base_pos, wsel, wopts or {})
-            if wr.ok and wr.value and wr.value.position then
-                base_pos = wr.value.position
-            else
-                found = false
-            end
-        elseif found and wopts and ((wopts.min_radius and wopts.min_radius > 0) or (wopts.max_radius and wopts.max_radius > 0) or wopts.outdoor_only or wopts.passable_only) then
-            local wr = services.world.find_location(base_pos, nil, wopts)
-            if wr.ok and wr.value and wr.value.position then
-                base_pos = wr.value.position
-            else
-                found = false
-            end
-        end
-        if not found then
-            for _, fe in ipairs(false_eocs or {}) do H.run_eoc(fe, ctx) end
-            return false
-        end
-        if adj then
-            local x = (base_pos.x or 0) + (adj.dx or 0)
-            local y = (base_pos.y or 0) + (adj.dy or 0)
-            local z = z_ovr and (adj.dz or 0) or ((base_pos.z or 0) + (adj.dz or 0))
-            base_pos = services.coords.tripoint_abs_ms(x, y, z)
-        end
-        H.set_var(dst_scope, actor, ctx, dst_key, base_pos)
-        for _, te in ipairs(true_eocs or {}) do H.run_eoc(te, ctx) end
-        return true
-    end
-    end
-    if H.eoc_map_run_item_eocs == nil then
-    H.eoc_map_run_item_eocs = function(actor, ctx, mode, pos, min_r, max_r, title, search_list, true_eocs)
-        local origin = pos
-        if not origin then
-            local cs = H.creature_snap(actor)
-            origin = cs and cs.position
-        end
-        if not origin then return end
-        local r = services.items.on_map(origin, math.floor(min_r or 0), math.floor(max_r or 0))
-        if not r.ok or not r.value then return end
-        local matches = {}
-        for _, item in ipairs(r.value) do
-            local ok_match = (not search_list or #search_list == 0)
-            if not ok_match then
-                local sr = services.items.snapshot(item)
-                local snap = sr.ok and sr.value or {}
-                for _, crit in ipairs(search_list) do
-                    if H.item_matches_search(snap, crit, item) then ok_match = true break end
-                end
-            end
-            if ok_match then table.insert(matches, item) end
-        end
-        local picked = matches
-        if mode == "manual" then
-            local cr = services.inventory.choose_map(actor, matches, title and { title = title } or nil)
-            picked = (cr.ok and cr.value and cr.value.item) and { cr.value.item } or {}
-        elseif mode == "manual_mult" then
-            local cr = services.inventory.choose_many_map(actor, matches, title and { title = title } or nil)
-            picked = (cr.ok and cr.value and cr.value.items) or {}
-        elseif mode == "random" and #matches > 0 then
-            picked = { matches[services.random.native_int(1, #matches)] }
-        end
-        for _, item in ipairs(picked) do
-            for _, te in ipairs(true_eocs or {}) do
-                H.run_eoc(te, ctx, nil, ctx.u, item)
-            end
-        end
-    end
-    end
-    if H.eoc_run_inv_eocs == nil then
-    H.eoc_run_inv_eocs = function(actor, ctx, mode, title, search_list, true_eocs, false_eocs)
-        if not actor then return end
-        local matches = {}
-        local p = services.inventory.carried_items(actor)
-        if p.ok and p.value then
-            for _, item in ipairs(p.value) do
-                local ok_match = (not search_list or #search_list == 0)
-                if not ok_match then
-                    local sr = services.items.snapshot(item)
-                    local snap = sr.ok and sr.value or {}
-                    for _, crit in ipairs(search_list) do
-                        if H.item_matches_search(snap, crit, item) then
-                            local cond_ok = true
-                            if crit._cond_fn then
-                                cond_ok = crit._cond_fn(H.ctx_new(ctx.u, item, ctx.vars))
-                            end
-                            if cond_ok then ok_match = true break end
-                        end
-                    end
-                end
-                if ok_match then table.insert(matches, item) end
-            end
-        end
-        if #matches == 0 then
-            for _, fe in ipairs(false_eocs or {}) do H.run_eoc(fe, ctx) end
-            return
-        end
-        local picked = {}
-        if mode == "all" then
-            picked = matches
-        elseif mode == "random" then
-            picked = { matches[services.random.native_int(1, #matches)] }
-        elseif mode == "manual" then
-            local r = services.inventory.choose(actor, matches, title)
-            if r.ok and r.value and r.value.item then picked = { r.value.item } end
-        elseif mode == "manual_mult" then
-            local r = services.inventory.choose_many(actor, matches, title)
-            if r.ok and r.value and r.value.items then picked = r.value.items end
-        end
-        if #picked == 0 then
-            for _, fe in ipairs(false_eocs or {}) do H.run_eoc(fe, ctx) end
-            return
-        end
-        for _, item in ipairs(picked) do
-            for _, te in ipairs(true_eocs or {}) do
-                H.run_eoc(te, ctx, nil, ctx.u, item)
-            end
         end
     end
     end
@@ -954,10 +684,10 @@ function M.attach(H, E)
         if world_sel or world_opts then
             local res = services.world.find_location(origin_ms, world_sel, world_opts)
             if res and res.found and res.position then
-                H.set_var(dst_scope, actor, ctx, dst_key, res.position)
+                std_var.set_var(dst_scope, actor, dst_key, res.position)
             end
         else
-            H.set_var(dst_scope, actor, ctx, dst_key, origin_ms)
+            std_var.set_var(dst_scope, actor, dst_key, origin_ms)
         end
     end
     end
@@ -984,27 +714,12 @@ function M.attach(H, E)
     end
     end
     if H.get_tripoint_var == nil then
-    H.get_tripoint_var = function(scope, actor, ctx, key)
-        if scope == "indirect" then
-            return H.resolve_var_get(ctx, key, true)
-        elseif scope == "context" then
-            return ctx and (ctx.context_value and ctx:context_value(key) or (ctx.get and ctx:get(key))) or nil
-        elseif scope == "global" then
-            local r = services.variables.get_global_tripoint(key)
-            if r.ok and r.value and r.value.exists then return r.value.value end
-        elseif actor then
-            local r = services.variables.get_tripoint(actor, key)
-            if r.ok and r.value and r.value.exists then return r.value.value end
-        end
-        return nil
+    H.get_tripoint_var = function(scope, actor, _, key)
+        return std_var.get_tripoint(scope, actor, key)
     end
     end
     if H.global_var_num == nil then
-    H.global_var_num = function(key)
-        local r = services.variables.get_global_number(key)
-        if not r.ok or not r.value or not r.value.exists or r.value.value == nil then return 0 end
-        return r.value.value
-    end
+    H.global_var_num = std_var.global_num
     end
     if H.has_effect == nil then
     H.has_effect = function(actor, eff_id, bp_id, intensity)
@@ -1213,108 +928,14 @@ function M.attach(H, E)
         return u, npc, vars
     end
     end
-    if H.resolve_var_get == nil then
-    H.resolve_var_get = function(ctx, ind_key, as_tripoint)
-        local sc, act, key = H.resolve_var_ref(ctx, ind_key)
-        if key == "" then return nil end
-        if sc == "context" then return ctx and (ctx.context_value and ctx:context_value(key) or (ctx.get and ctx:get(key))) end
-        if as_tripoint then
-            local r = (sc == "global") and services.variables.get_global_tripoint(key) or (act and services.variables.get_tripoint(act, key))
-            return (r and r.ok and r.value and r.value.exists) and r.value.value or nil
-        end
-        local r = (sc == "global") and services.variables.get_global(key) or (act and services.variables.get(act, key))
-        return (r and r.ok and r.value and r.value.exists) and r.value.value or nil
-    end
-    end
-    if H.resolve_var_ref == nil then
-    H.resolve_var_ref = function(ctx, vname)
-        if type(vname) ~= "string" or vname == "" then return "global", nil, "" end
-        if string.sub(vname, 1, 2) == "u_" then return "actor", H.u(ctx), string.sub(vname, 3) end
-        if string.sub(vname, 1, 2) == "n_" then return "actor", H.npc(ctx), string.sub(vname, 3) end
-        if string.sub(vname, 1, 4) == "npc_" then return "actor", H.npc(ctx), string.sub(vname, 5) end
-        if string.sub(vname, 1, 1) == "_" then return "context", nil, string.sub(vname, 2) end
-        return "global", nil, vname
-    end
-    end
     if H.rl_dist == nil then
-    H.rl_dist = function(a, b)
-        if not a or not b or a.z ~= b.z then return 999999 end
-        return math.max(math.abs(a.x - b.x), math.abs(a.y - b.y))
-    end
+    H.rl_dist = std_math.rl_dist
     end
     if H.round_half_away == nil then
-    H.round_half_away = function(v)
-        if v >= 0 then return math.floor(v + 0.5) end
-        return math.ceil(v - 0.5)
-    end
-    end
-    local function has_proxy_hooks(ctx)
-        return ctx ~= nil and (
-            ctx.prevent_death_fn ~= nil
-            or ctx.avatar_death ~= nil
-            or ctx.proxy_pos ~= nil
-            or ctx.proxy_teleport ~= nil
-        )
-    end
-    local function serialize_eoc_vars(vars_tbl)
-        local flat_vars = {}
-        if type(vars_tbl) ~= "table" then return flat_vars end
-        for k, v in pairs(vars_tbl) do
-            if type(k) == "string" then
-                local vt = type(v)
-                if vt == "boolean" or vt == "number" or vt == "string" then
-                    flat_vars[k] = v
-                elseif vt == "userdata" and v.x ~= nil and v.y ~= nil and v.z ~= nil then
-                    flat_vars[k] = v
-                end
-            end
-        end
-        return flat_vars
-    end
-    if H.run_eoc == nil then
-    H.run_eoc = function(eid, ctx, vars_ovr, alpha_ovr, beta_ovr)
-        if not eid or eid == "" then return end
-        local sub = H.sub_ctx(ctx, vars_ovr, alpha_ovr, beta_ovr)
-        local u = sub.u
-        local npc = sub.npc
-        local vars = sub.vars
-        if H.CROSS_MOD_EOCS and H.CROSS_MOD_EOCS[eid]
-           and type(ccb.runtime.call_eoc) == "function"
-           and not has_proxy_hooks(ctx) then
-            local u_c = (u and H.creature_snap(u)) and u or nil
-            local npc_c = (npc and H.creature_snap(npc)) and npc or nil
-            local flat_vars = serialize_eoc_vars(vars)
-            local ok = pcall(ccb.runtime.call_eoc, "eoc:" .. tostring(eid), { u = u_c, npc = npc_c, vars = flat_vars })
-            if ok then
-                if vars_ovr == nil and ctx and ctx.vars then
-                    for k, v in pairs(flat_vars) do ctx.vars[k] = v end
-                end
-                return
-            end
-        end
-        local fn = E and E.run and E.run[eid]
-        if fn then
-            return fn(sub)
-        end
-        if type(ccb.runtime.call_eoc) == "function" then
-            local u_c = (u and H.creature_snap(u)) and u or nil
-            local npc_c = (npc and H.creature_snap(npc)) and npc or nil
-            local flat_vars = serialize_eoc_vars(vars)
-            local ok = pcall(ccb.runtime.call_eoc, "eoc:" .. tostring(eid), { u = u_c, npc = npc_c, vars = flat_vars })
-            if ok and vars_ovr == nil and ctx and ctx.vars then
-                for k, v in pairs(flat_vars) do ctx.vars[k] = v end
-            end
-        elseif u and H.creature_snap(u) then
-            pcall(ccb.runtime.call_creature, "eoc:" .. tostring(eid), u)
-        end
-    end
+    H.round_half_away = std_math.round_half_away
     end
     if H.safe_id == nil then
-    H.safe_id = function(kind, name)
-        local ok, gid = pcall(services.types.id, kind, name)
-        if not ok or not gid or not gid:is_valid() then return nil end
-        return gid
-    end
+    H.safe_id = std_var.safe_id
     end
     if H.set_bionic_power == nil then
     H.set_bionic_power = function(actor, val, op)
@@ -1424,37 +1045,8 @@ function M.attach(H, E)
     end
     end
     if H.set_var == nil then
-    H.set_var = function(scope, actor, ctx, key, val)
-        if scope == "indirect" then
-            return H.set_var_indirect(ctx, key, val)
-        end
-        if scope == "context" then
-            if ctx then
-                if ctx.set_context_value then ctx:set_context_value(key, val)
-                elseif val == nil and ctx.remove then ctx:remove(key)
-                elseif ctx.set then ctx:set(key, val) end
-            end
-            return
-        end
-        if val == nil then
-            if scope == "global" then services.variables.remove_global(key)
-            elseif actor then services.variables.remove(actor, key) end
-            return
-        end
-        local out = val
-        if type(out) == "boolean" then out = out and 1 or 0 end
-        if scope == "global" then
-            services.variables.set_global(key, out)
-        elseif actor then
-            services.variables.set(actor, key, out)
-        end
-    end
-    end
-    if H.set_var_indirect == nil then
-    H.set_var_indirect = function(ctx, ind_key, val)
-        local sc, act, key = H.resolve_var_ref(ctx, ind_key)
-        if key == "" then return end
-        return H.set_var(sc, act, ctx, key, val)
+    H.set_var = function(scope, actor, _, key, val)
+        std_var.set_var(scope, actor, key, val)
     end
     end
     if H.spawn_npc == nil then
@@ -1487,35 +1079,9 @@ function M.attach(H, E)
         return (r.ok and r.value) or 0
     end
     end
-    if H.sub_ctx == nil then
-    H.sub_ctx = function(ctx, vars_ovr, alpha_ovr, beta_ovr)
-        local vars = {}
-        if ctx and ctx.vars then
-            for k, v in pairs(ctx.vars) do vars[k] = v end
-        end
-        if vars_ovr then
-            for k, v in pairs(vars_ovr) do vars[k] = v end
-        end
-        local ctx_u = ctx and (ctx.u or (ctx.speaker and ctx:speaker())) or nil
-        local ctx_npc = ctx and (ctx.npc or (ctx.interlocutor and ctx:interlocutor())) or nil
-        local u = (alpha_ovr ~= nil) and alpha_ovr or ctx_u or services.characters.avatar()
-        local npc = (beta_ovr ~= nil) and beta_ovr or ctx_npc or nil
-        local extra = nil
-        if ctx then
-            extra = {
-                prevent_death_fn = ctx.prevent_death_fn,
-                avatar_death = ctx.avatar_death,
-                proxy_pos = ctx.proxy_pos,
-                proxy_teleport = ctx.proxy_teleport,
-                _raw_dlg = (not ctx.vars and ctx.get) and ctx or ctx._raw_dlg,
-            }
-        end
-        return H.ctx_new(u, npc, vars, extra)
-    end
-    end
     if H.teleport_to_var == nil then
-    H.teleport_to_var = function(ctx, scope, var_actor, var_name, opts, target_actor)
-        local p = H.get_tripoint_var(scope, var_actor, ctx, var_name)
+    H.teleport_to_var = function(actor, scope, var_actor, var_name, opts, target_actor)
+        local p = std_var.get_tripoint(scope, var_actor, var_name)
         if not p then return end
         if target_actor ~= nil then
             local cs = H.creature_snap(target_actor)
@@ -1526,78 +1092,16 @@ function M.attach(H, E)
             end
             return
         end
-        if ctx and ctx.proxy_teleport then
-            ctx.proxy_teleport(p, opts)
-        elseif ctx and ctx.avatar_death then
-            services.relocation.teleport_deceased_avatar(p, opts)
-        elseif ctx and H.u(ctx) then
-            services.relocation.teleport_character(H.u(ctx), p, opts)
+        if actor then
+            services.relocation.teleport_character(actor, p, opts)
         end
-    end
-    end
-    if H.test_eoc == nil then
-    H.test_eoc = function(eid, ctx)
-        if not eid or eid == "" then return false end
-        local u = ctx and (ctx.u or (ctx.speaker and ctx:speaker())) or nil
-        local npc = ctx and (ctx.npc or (ctx.interlocutor and ctx:interlocutor())) or nil
-        if H.CROSS_MOD_EOCS and H.CROSS_MOD_EOCS[eid]
-           and type(ccb.runtime.call_eoc) == "function"
-           and not has_proxy_hooks(ctx)
-           and (u == nil or H.creature_snap(u) ~= nil)
-           and (npc == nil or H.creature_snap(npc) ~= nil) then
-            local ok, res = pcall(ccb.runtime.call_eoc, "eoc_test:" .. tostring(eid), { u = u, npc = npc, vars = serialize_eoc_vars(ctx and ctx.vars) })
-            if ok then
-                return res == true
-            end
-        end
-        local cfn = E and E.cond and E.cond[eid]
-        if cfn then
-            if ctx and not ctx.context_value and ctx.get then
-                local wrapped = H.ctx_new(ctx:speaker(), ctx:interlocutor(), {}, { _raw_dlg = ctx })
-                return cfn(wrapped) == true
-            end
-            return cfn(ctx) == true
-        end
-        if type(ccb.runtime.call_eoc) == "function" then
-            local u_c = (u and H.creature_snap(u)) and u or nil
-            local npc_c = (npc and H.creature_snap(npc)) and npc or nil
-            local ok, res = pcall(ccb.runtime.call_eoc, "eoc_test:" .. tostring(eid), { u = u_c, npc = npc_c, vars = serialize_eoc_vars(ctx and ctx.vars) })
-            return ok and res == true
-        end
-        return false
     end
     end
     if H.time_since == nil then
-    H.time_since = function(point_turns, unit_div)
-        if point_turns == nil then return -1 end
-        local diff = services.turn() - point_turns
-        if unit_div and unit_div ~= 1 then return diff / unit_div end
-        return diff
-    end
+    H.time_since = std_math.time_since
     end
     if H.time_until_named == nil then
-    H.time_until_named = function(kind, is_since)
-        local snap = services.time.snapshot()
-        if not snap then return 0 end
-        local now = snap.turn or 0
-        if kind == "midnight" then
-            return is_since and (now % 86400) or (86400 - (now % 86400))
-        elseif kind == "noon" then
-            local ret = now - ((snap.noon and snap.noon.turn) or 0)
-            if not is_since and ret < 0 then ret = ret + 86400 end
-            return ret
-        end
-        local target = nil
-        if kind == "sunset" and snap.sunset then target = snap.sunset.turn
-        elseif kind == "sunrise" and snap.sunrise then target = snap.sunrise.turn
-        elseif kind == "night_time" and snap.nightfall then target = snap.nightfall.turn
-        elseif kind == "daylight_time" and snap.daylight then target = snap.daylight.turn
-        end
-        if not target then return 0 end
-        local ret = is_since and (now - target) or (target - now)
-        if ret < 0 then ret = ret + 86400 end
-        return ret
-    end
+    H.time_until_named = std_math.time_until_named
     end
     if H.transfer_item == nil then
     H.transfer_item = function(u, npc, item_id, count)
@@ -1621,57 +1125,23 @@ function M.attach(H, E)
         return v ~= false and v ~= nil and v ~= 0
     end
     end
-    if H.u == nil then
-    H.u = function(ctx)
-        return ctx:speaker()
-    end
-    end
     if H.var_exists == nil then
-    H.var_exists = function(scope, actor, ctx, key)
-        if scope == "context" then return ctx:get(key) ~= nil end
-        if scope == "global" then
-            local r = services.variables.get_global(key)
-            return r.ok and r.value and r.value.exists == true
-        end
-        if not actor then return false end
-        local r = services.variables.get(actor, key)
-        return r.ok and r.value and r.value.exists == true
+    H.var_exists = function(scope, actor, _, key)
+        return std_var.var_exists(scope, actor, key)
     end
     end
     if H.var_num == nil then
-    H.var_num = function(actor, key)
-        if not actor then return 0 end
-        local r = services.variables.get_number(actor, key)
-        if not r.ok or not r.value or not r.value.exists or r.value.value == nil then return 0 end
-        return r.value.value
-    end
+    H.var_num = std_var.get_num
     end
     if H.var_num_opt == nil then
-    H.var_num_opt = function(actor, key)
-        if not actor then return nil end
-        local r = services.variables.get_number(actor, key)
-        if not r.ok or not r.value or not r.value.exists or r.value.value == nil then return nil end
-        return r.value.value
-    end
+    H.var_num_opt = std_var.get_num_opt
     end
     if H.var_str == nil then
-    H.var_str = function(scope, actor, ctx, key, default_val)
-        if scope == "context" then
-            local v = ctx:get_string(key)
-            if v ~= nil and v ~= "" then return v end
-            local gv = ctx:get(key)
-            if gv ~= nil then return tostring(gv) end
-            return default_val or ""
-        end
+    H.var_str = function(scope, actor, _, key, default_val)
         if scope == "global" then
-            local r = services.variables.get_global_string(key)
-            if r.ok and r.value and r.value.exists and r.value.value ~= nil then return r.value.value end
-            return default_val or ""
+            return std_var.global_str(key, default_val)
         end
-        if not actor then return default_val or "" end
-        local r = services.variables.get_string(actor, key)
-        if r.ok and r.value and r.value.exists and r.value.value ~= nil then return r.value.value end
-        return default_val or ""
+        return std_var.get_str(actor, key, default_val)
     end
     end
     if H.weather_val == nil then
@@ -1686,15 +1156,12 @@ function M.attach(H, E)
         return 0
     end
     end
-    require("ccb_lua_idioms").attach(H, E)
-    if ccb._hooks_native ~= nil then
-        require("ccb_hooks_transition").attach_runtime(H, E)
-    end
+    require("ccb_lua_idioms").attach(H)
     return H
 end
 
-function M.create(E)
-    return M.attach({}, E)
+function M.create()
+    return M.attach({})
 end
 
 return M
