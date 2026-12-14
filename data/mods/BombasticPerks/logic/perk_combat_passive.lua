@@ -1,7 +1,6 @@
 --- Passive combat, survival, portal-storm, and status-effect perk hooks.
 local ccb = require("ccb")
 local hooks = require("ccb_hooks")
-local transition = require("ccb_hooks_transition")
 local helpers = require("logic.shared.helpers")
 local services = ccb.services
 
@@ -96,7 +95,7 @@ local function can_trigger_portal_conditions(actor)
     if not (snap and snap.creature and snap.creature.outside == true) then
         return false
     end
-    return transition.test_eoc("EOC_PORTAL_STORM_CONDITION_FLAG_PORTAL_PROOF", { actor = actor }) == true
+    return hooks.query("dda:portal_storm.condition_flag_portal_proof", { actor = actor }) == true
 end
 
 local function run_portal_mutator(actor, cfg)

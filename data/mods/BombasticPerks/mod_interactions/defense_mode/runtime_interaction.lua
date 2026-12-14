@@ -4,8 +4,9 @@ local helpers = require("logic.shared.helpers")
 
 hooks.override("bombastic_perks:perk_combat.troubleseek_on", {
     run = function(p)
-        if hooks.provider_info("defense_mode:defense_waves.troubleseek_on") ~= nil then
-            return hooks.call("defense_mode:defense_waves.troubleseek_on", { actor = p.actor })
+        local handled = hooks.call("defense_mode:defense_waves.troubleseek_on", { actor = p.actor }, { optional = true })
+        if handled ~= nil then
+            return handled
         end
         helpers.msg("You start seeking trouble.", "neutral", helpers.resolve_actor(p.actor))
         return true
@@ -14,8 +15,9 @@ hooks.override("bombastic_perks:perk_combat.troubleseek_on", {
 
 hooks.override("bombastic_perks:perk_combat.troubleseek_off", {
     run = function(p)
-        if hooks.provider_info("defense_mode:defense_waves.troubleseek_off") ~= nil then
-            return hooks.call("defense_mode:defense_waves.troubleseek_off", { actor = p.actor })
+        local handled = hooks.call("defense_mode:defense_waves.troubleseek_off", { actor = p.actor }, { optional = true })
+        if handled ~= nil then
+            return handled
         end
         helpers.msg("You stop seeking trouble for now.", "neutral", helpers.resolve_actor(p.actor))
         return true
