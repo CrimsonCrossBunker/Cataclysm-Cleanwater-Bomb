@@ -289,19 +289,22 @@ local function normalize_args(id, p)
     return p
 end
 
-local function lookup_slot_entry(id)
+local function lookup_slot_entry(id, optional)
     local entry = slots[id]
     if entry then
-        return entry
+        return entry, false
     end
     if not frozen and not (native.is_frozen and native.is_frozen()) then
         error(string.format("cannot dispatch hook '%s' before hooks_frozen", tostring(id)), 3)
     end
     local sid = native.slot_of and native.slot_of(id) or nil
     if not sid then
+        if optional then
+            return nil, true
+        end
         error(string.format("unknown hook '%s'", tostring(id)), 3)
     end
-    return nil
+    return nil, false
 end
 
 local function apply_frozen_snapshot(snapshot)
@@ -425,7 +428,7 @@ function hooks.on(id, fn)
     native.register_on(id, fn)
 end
 
-function hooks.call(id, p)
+function hooks.call(id, p, opts)
     local fn = fast_call[id]
     if fn then
         if p == nil then
@@ -448,7 +451,12 @@ function hooks.call(id, p)
         return finish_fast(idx, pcall(fn, p))
     end
 
-    local entry = lookup_slot_entry(id)
+    local optional = type(opts) == "table" and opts.optional == true
+    local entry, missing = lookup_slot_entry(id, optional)
+    if missing then
+        normalize_args(id, p)
+        return nil
+    end
     if not entry then
         local args = normalize_args(id, p)
         return native.call_by_id(id, args, slice_local_stack())
@@ -457,7 +465,7 @@ function hooks.call(id, p)
         error(string.format("cannot call event hook '%s'; use hooks.emit", id), 2)
     end
     if entry.kind == "query" then
-        return hooks.query(id, p)
+        return hooks.query(id, p, opts)
     end
 
     local args = normalize_args(id, p)
@@ -470,7 +478,7 @@ function hooks.call(id, p)
     return native.call_slot(entry.slot_id, args, slice_local_stack())
 end
 
-function hooks.query(id, p)
+function hooks.query(id, p, opts)
     local fq = fast_query[id]
     if fq then
         if p == nil then
@@ -539,7 +547,12 @@ function hooks.query(id, p)
         return finish_fast(idx, pcall(fw, p))
     end
 
-    local entry = lookup_slot_entry(id)
+    local optional = type(opts) == "table" and opts.optional == true
+    local entry, missing = lookup_slot_entry(id, optional)
+    if missing then
+        normalize_args(id, p)
+        return false
+    end
     if not entry then
         local args = normalize_args(id, p)
         return native.query_by_id(id, args, slice_local_stack())
@@ -607,6 +620,22 @@ function hooks.emit(id, p)
     native.emit_slot(entry.slot_id, args, slice_local_stack())
 end
 
+local function is_schedule_game_handle(v)
+    return type(v) == "userdata"
+        and type(v.is_valid) == "function"
+        and v.identity_generation ~= nil
+end
+
+local function shallow_copy_table(t)
+    local out = {}
+    if t ~= nil then
+        for k, v in pairs(t) do
+            out[k] = v
+        end
+    end
+    return out
+end
+
 function hooks.schedule(turns, hook_id, args, opts)
     if pure_query_depth > 0 then
         error("cannot call hooks.schedule inside a pure query/when evaluation", 2)
@@ -625,7 +654,25 @@ function hooks.schedule(turns, hook_id, args, opts)
     end
 
     local resolved_turns = math.max(1, math.floor(turns))
-    local resolved_opts = opts or {}
+    local clean_args = shallow_copy_table(args)
+    local resolved_opts = shallow_copy_table(opts)
+    if is_schedule_game_handle(clean_args.actor) then
+        if resolved_opts.actor == nil then
+            resolved_opts.actor = clean_args.actor
+        end
+        clean_args.actor = nil
+    end
+    if is_schedule_game_handle(clean_args.target) then
+        if resolved_opts.participants ~= nil and type(resolved_opts.participants) ~= "table" then
+            error("hooks.schedule opts.participants must be a table or nil", 2)
+        end
+        local participants = shallow_copy_table(resolved_opts.participants)
+        if participants.target == nil then
+            participants.target = clean_args.target
+        end
+        resolved_opts.participants = participants
+        clean_args.target = nil
+    end
     local scope = resolved_opts.scope
     if scope == nil then
         scope = resolved_opts.actor ~= nil and "character" or "world"
@@ -634,7 +681,7 @@ function hooks.schedule(turns, hook_id, args, opts)
         error("hooks.schedule opts.scope must be 'world' or 'character'", 2)
     end
 
-    return native.schedule_hook_task(resolved_turns, hook_id, args or {}, {
+    return native.schedule_hook_task(resolved_turns, hook_id, clean_args, {
         scope = scope,
         actor = resolved_opts.actor,
         participants = resolved_opts.participants,
