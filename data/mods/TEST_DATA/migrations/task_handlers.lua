@@ -1,7 +1,8 @@
-local transition = require("ccb_hooks_transition")
+local task_migrations = require("std.task_migrations")
 
-transition.migrate_task(
+task_migrations.migrate_task(
     "test_data",
     "eoc:EOC_FACTION_SUCCESSION_CHANGE_REINIT",
-    "test_data:refugee_factions.faction_succession_change_reinit"
+    "dda:refugee_factions.faction_succession_change_reinit",
+    { owner = "ccb" }
 )

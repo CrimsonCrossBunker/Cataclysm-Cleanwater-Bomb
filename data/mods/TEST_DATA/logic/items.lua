@@ -1,12 +1,12 @@
 local ccb = require("ccb")
 local content = ccb.content
-local transition = require("ccb_hooks_transition")
+local hooks = require("ccb_hooks")
 
 ccb.runtime.handler("test_heavy_debug_backpack_use", function(context)
     if not context or not context.character then
         return 0
     end
-    transition.call_eoc("EOC_CANCEL_PORTAL_STORM", { actor = context.character })
+    hooks.call("dda:portal_storm.cancel_portal_storm", { actor = context.character })
     return 0
 end)
 

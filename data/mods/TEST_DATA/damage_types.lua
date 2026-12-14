@@ -19,16 +19,35 @@ ccb.runtime.handler("test_fire_on_damage", function(payload)
     end
 end, 1)
 
-do
-    local definition = content.DamageType {
+local function replace_damage_types(entries)
+    for _, spec in ipairs(entries) do
+        local fields = {}
+        for key, value in pairs(spec) do
+            if key ~= "calls" then
+                fields[key] = value
+            end
+        end
+        local entry = content.DamageType(fields)
+        if spec.calls then
+            for _, call in ipairs(spec.calls) do
+                entry[call[1]](entry, table.unpack(call, 2))
+            end
+        end
+        content.replace(entry)
+    end
+end
+
+replace_damage_types {
+    {
         id = "test_fire",
         name = content.text("test fire"),
         magic_color = "red_red",
         physical = false,
-    }
-    definition:immune_character_flag("HEAT_IMMUNE")
-    definition:immune_monster_flag("FIREPROOF")
-    definition:on_hit("test_fire_on_hit")
-    definition:on_damage("test_fire_on_damage")
-    content.replace(definition)
-end
+        calls = {
+            { "immune_character_flag", "HEAT_IMMUNE" },
+            { "immune_monster_flag", "FIREPROOF" },
+            { "on_hit", "test_fire_on_hit" },
+            { "on_damage", "test_fire_on_damage" },
+        },
+    },
+}
