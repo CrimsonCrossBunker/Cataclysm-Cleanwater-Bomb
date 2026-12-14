@@ -1,7 +1,8 @@
-local transition = require("ccb_hooks_transition")
+local task_migrations = require("std.task_migrations")
 
-transition.migrate_task(
+task_migrations.migrate_task(
     "backrooms",
     "eoc:EOC_BALTHAZAR_CHECK_PROGRESS",
-    "backrooms:exodii_robofac.balthazar_check_progress"
+    "dda:exodii_robofac.balthazar_check_progress",
+    { owner = "ccb" }
 )

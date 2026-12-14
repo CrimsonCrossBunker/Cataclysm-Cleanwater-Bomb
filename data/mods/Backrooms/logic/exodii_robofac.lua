@@ -1,12 +1,10 @@
 local hooks = require("ccb_hooks")
 
-hooks.define {
-    id = "backrooms:exodii_robofac.balthazar_check_progress",
-    kind = "action",
-    params = {
-        actor = "creature?",
-    },
-    run = function()
+hooks.override("dda:exodii_robofac.balthazar_check_progress", {
+    when = function()
         return true
     end,
-}
+    run = function(_)
+        return true
+    end,
+})
