@@ -20,6 +20,7 @@
 #include "domains/character/character_id.h"
 #include "domains/dialogue/dialogue.h"
 #include "domains/dialogue/dialogue_helpers.h"
+#include "domains/systems/enums.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "game.h"
 #include "domains/items/inventory.h"
@@ -65,21 +66,17 @@ TEST_CASE( "lua_platform_item_use_context_message_matches_native_u_message_sever
         native_context.bind_world( &g->runtime() );
     }
 
-    const auto apply_native_message = [&native_context]( const std::string & source ) {
-        talk_effect_t effect;
-        const JsonValue json = json_loader::from_string( source );
-        effect.parse_sub_effect( json.get_object(), "item_use_message_semantics" );
-        for( const talk_effect_fun_t &operation : effect.effects ) {
-            operation( native_context );
-        }
+    const auto apply_native_message = [&native_context]( const std::string & msg,
+    const game_message_type severity ) {
+        dialogue_action::notify_player(
+            translation_or_var( translation::no_translation( msg ) ), severity )( native_context );
     };
 
     Messages::clear_messages();
     apply_native_message(
-        R"({"u_message":"You found some useful data in the map cache and noted it.",
-            "type":"good"})" );
+        "You found some useful data in the map cache and noted it.", m_good );
     apply_native_message(
-        R"({"u_message":"You already noted everything this map cache can offer."})" );
+        "You already noted everything this map cache can offer.", m_neutral );
     const std::vector<std::pair<std::string, std::string>> expected =
                 Messages::recent_messages_with_formatting( 2 );
     REQUIRE( expected.size() == 2 );
