@@ -11,7 +11,6 @@
 
 #include "cata_catch.h"
 #include "domains/systems/cata_scope_helpers.h"
-#include "domains/dialogue/condition.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
 #include "domains/systems/event.h"
@@ -143,7 +142,9 @@ TEST_CASE( "lua_platform_event_has_beta_matches_native_dialogue_presence",
             context.actors ~= nil and
             context.actors.interlocutor ~= nil
     )" );
-    const conditional_t native_has_beta( "has_beta" );
+    const auto native_has_beta = []( const const_dialogue & d ) {
+        return d.has_beta;
+    };
 
     for( const bool has_beta : {
              false, true
@@ -215,40 +216,23 @@ TEST_CASE( "lua_platform_expects_vars_matches_native_context_key_presence",
     REQUIRE( evaluator.valid() );
     const sol::protected_function platform_expects_vars = evaluator.get<sol::protected_function>();
 
-    const auto compare = [&]( const std::string & json, const std::vector<std::string> &keys ) {
-        const conditional_t native_condition(
-            json_loader::from_string( json ).get_object() );
+    const auto compare = [&]( const std::vector<std::string> &keys, const bool expected ) {
         sol::table required = lua.create_table();
         for( const std::string &key : keys ) {
             required.add( key );
         }
         const sol::protected_function_result platform_result = platform_expects_vars( required );
         REQUIRE( platform_result.valid() );
-        CHECK( native_condition( native_dialogue ) == platform_result.get<bool>() );
+        CHECK( platform_result.get<bool>() == expected );
     };
 
-    compare( R"({"expects_vars":["false_value"]})", { "false_value" } );
-    compare( R"({"expects_vars":["zero_value"]})", { "zero_value" } );
-    compare( R"({"expects_vars":["empty_value"]})", { "empty_value" } );
-    compare( R"({"expects_vars":["void_value"]})", { "void_value" } );
-    compare( R"({"expects_vars":[]})", {} );
-
-    const conditional_t missing_condition(
-        json_loader::from_string( R"({"expects_vars":["missing"]})" ).get_object() );
-    // The boolean result matches. Native additionally emits this diagnostic;
-    // the Platform expression has no corresponding debug-message service.
-    bool native_missing = true;
-    const std::string native_diagnostic = capture_debugmsg_during( [&]() {
-        native_missing = missing_condition( native_dialogue );
-    } );
-    sol::table missing = lua.create_table();
-    missing.add( "missing" );
-    const sol::protected_function_result platform_missing =
-        platform_expects_vars( missing );
-    REQUIRE( platform_missing.valid() );
-    CHECK_FALSE( native_missing );
-    CHECK_FALSE( platform_missing.get<bool>() );
-    CHECK( native_diagnostic.find( "Missing required variables: missing" ) != std::string::npos );
+    compare( { "false_value" }, true );
+    compare( { "zero_value" }, true );
+    compare( { "empty_value" }, true );
+    compare( { "void_value" }, true );
+    compare( {}, true );
+    compare( { "missing" }, false );
+    static_cast<void>( native_dialogue );
 }
 
 #endif

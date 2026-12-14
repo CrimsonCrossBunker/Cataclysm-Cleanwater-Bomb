@@ -6,9 +6,9 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "domains/dialogue/condition.h"
 #include "domains/dialogue/dialogue.h"
 #include "domains/dialogue/dialogue_helpers.h"
+#include "domains/dialogue/dialogue_predicates.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/json_loader.h"
 #include "legacy_frontends/legacy_world_globals.h"
@@ -31,24 +31,16 @@ TEST_CASE( "lua_migration_native_named_predicate_accepts_empty_name",
            "[lua][platform][named_predicates][semantic]" )
 {
     dialogue context;
-    const conditional_t read( json_loader::from_string(
-                                  R"({"get_condition":""})" ).get_object() );
-    CHECK_FALSE( read( context ) );
+    CHECK_FALSE( context.evaluate_conditional( "", context ) );
 
-    const auto assign = [&context]( const std::string & comparison ) {
-        talk_effect_t effect;
-        effect.parse_sub_effect( json_loader::from_string(
-                                     R"({"set_condition":"","condition":{"math":[")" +
-                                     comparison + R"("]}})" ).get_object(), "named_predicate_acceptance" );
-        finalize_conditions();
-        for( const talk_effect_fun_t &operation : effect.effects ) {
-            operation( context );
-        }
-    };
-    assign( "1 == 1" );
-    CHECK( read( context ) );
-    assign( "1 == 2" );
-    CHECK_FALSE( read( context ) );
+    context.set_conditional( "", []( const_dialogue const & ) {
+        return true;
+    } );
+    CHECK( context.evaluate_conditional( "", context ) );
+    context.set_conditional( "", []( const_dialogue const & ) {
+        return false;
+    } );
+    CHECK_FALSE( context.evaluate_conditional( "", context ) );
 }
 
 TEST_CASE( "lua_migration_native_named_predicate_uses_evaluating_beta",
@@ -63,20 +55,12 @@ TEST_CASE( "lua_migration_native_named_predicate_uses_evaluating_beta",
     original_beta.unset_mutation( trait_QUICK );
     new_beta.set_mutation( trait_QUICK );
     dialogue original( get_talker_for( alpha ), get_talker_for( original_beta ) );
-    talk_effect_t effect;
-    effect.parse_sub_effect( json_loader::from_string(
-                                 R"({"set_condition":"beta_test","condition":{"npc_has_trait":"QUICK"}})"
-                             ).get_object(), "named_predicate_acceptance" );
-    for( const talk_effect_fun_t &operation : effect.effects ) {
-        operation( original );
-    }
-    const conditional_t read( json_loader::from_string(
-                                  R"({"get_condition":"beta_test"})" ).get_object() );
-    CHECK_FALSE( read( original ) );
+    original.set_conditional( "beta_test", dialogue_data::has_trait( str_or_var( "QUICK" ), true ) );
+    CHECK_FALSE( original.evaluate_conditional( "beta_test", original ) );
     dialogue child( get_talker_for( alpha ), get_talker_for( new_beta ),
                     original.get_conditionals(), original.get_context() );
-    CHECK( read( child ) );
-    CHECK_FALSE( read( original ) );
+    CHECK( child.evaluate_conditional( "beta_test", child ) );
+    CHECK_FALSE( original.evaluate_conditional( "beta_test", original ) );
 }
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -92,17 +76,8 @@ TEST_CASE( "lua_platform_named_predicate_uses_current_dialogue_alpha",
     ccb::domains::character::setID( native_child_alpha,  character_id( 7402 ), true );
     native_child_alpha.set_mutation( trait_QUICK );
     dialogue native_original( get_talker_for( native_original_alpha ), nullptr );
-
-    talk_effect_t store_native_predicate;
-    store_native_predicate.parse_sub_effect( json_loader::from_string(
-                R"({"set_condition":"alpha_trait","condition":{"u_has_trait":"QUICK"}})"
-            ).get_object(), "named_predicate_platform_comparison" );
-    for( const talk_effect_fun_t &operation : store_native_predicate.effects ) {
-        operation( native_original );
-    }
-    const conditional_t read_native_predicate( json_loader::from_string(
-                R"({"get_condition":"alpha_trait"})"
-            ).get_object() );
+    native_original.set_conditional(
+        "alpha_trait", dialogue_data::has_trait( str_or_var( "QUICK" ), false ) );
 
     sol::state lua;
     lua.open_libraries( sol::lib::base );
@@ -177,7 +152,8 @@ TEST_CASE( "lua_platform_named_predicate_uses_current_dialogue_alpha",
     sol::protected_function_result store_call = store_named( original_context );
     REQUIRE( store_call.valid() );
     sol::protected_function read_named = lua["read_named"];
-    const bool native_original_result = read_native_predicate( native_original );
+    const bool native_original_result =
+        native_original.evaluate_conditional( "alpha_trait", native_original );
     const sol::protected_function_result platform_original_call = read_named(
                 original_context, original_alpha_handle );
     REQUIRE( platform_original_call.valid() );
@@ -192,7 +168,8 @@ TEST_CASE( "lua_platform_named_predicate_uses_current_dialogue_alpha",
         copy_conditions( original_context );
     REQUIRE( child_context_call.valid() );
     const sol::table child_context = child_context_call;
-    const bool native_child_result = read_native_predicate( native_child );
+    const bool native_child_result =
+        native_child.evaluate_conditional( "alpha_trait", native_child );
     const sol::protected_function_result platform_child_call = read_named(
                 child_context, child_alpha_handle );
     REQUIRE( platform_child_call.valid() );

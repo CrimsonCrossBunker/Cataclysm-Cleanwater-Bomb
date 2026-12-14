@@ -135,6 +135,11 @@ class TestDomainScriptPort final : public ccb::sim::scripting::IDomainScriptPort
             const Character &, ccb::sim::scripting::DomainPoint3, std::string_view ) override {
             return std::nullopt;
         }
+        std::optional<double> invoke_magic_formula_handler(
+            std::string_view, std::string_view, std::string_view,
+            std::string_view, std::string_view, const Creature *, double ) override {
+            return std::nullopt;
+        }
         std::optional<double> invoke_magic_type_number_handler(
             std::string_view, std::string_view, std::string_view,
             const Creature *, double ) override {
