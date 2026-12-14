@@ -232,8 +232,17 @@ return function(M)
             return s.carrying.weight_grams * 1000
         end
         local ir = services.items.snapshot(actor)
-        if ir.ok and ir.value and ir.value.weight_grams then
-            return ir.value.weight_grams * 1000
+        local w = ir and ir.ok and ir.value and ir.value.weight
+        if type(w) == "number" then
+            return w
+        end
+        if w ~= nil then
+            local v = w.value
+            if type(v) == "function" then
+                return w:value("milligram")
+            elseif type(v) == "number" then
+                return v
+            end
         end
         return 0
     end

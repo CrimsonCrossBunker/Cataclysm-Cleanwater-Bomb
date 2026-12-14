@@ -41,6 +41,16 @@ local function teleport_actor_to_global(actor, key, opts)
     end
 end
 
+local function dispatch_loaded_npcs(hook_id)
+    local nr = services.npcs.loaded()
+    for _, entry in ipairs((nr and nr.ok and nr.value) or {}) do
+        local npc = type(entry) == "table" and entry.handle or entry
+        if npc then
+            hooks.call(hook_id, { actor = npc })
+        end
+    end
+end
+
 local function schedule_ship_jump(actor)
     H.abandon_mission(actor, "MISSION_thi_location")
     H.assign_mission(actor, "MISSION_thi_location")
@@ -379,12 +389,7 @@ hooks.define {
     kind = "action",
     params = { actor = "creature?" },
     run = function(_)
-        local nr = services.npcs.loaded()
-        for _, entry in ipairs((nr and nr.items) or {}) do
-            hooks.call("aftershock_exoplanet:spaceship_navigation.ship_tp", {
-                actor = entry.handle or entry,
-            })
-        end
+        dispatch_loaded_npcs("aftershock_exoplanet:spaceship_navigation.ship_tp")
         return true
     end,
 }
@@ -596,12 +601,7 @@ hooks.define {
                 })
             end
         end
-        local nr = services.npcs.loaded()
-        for _, entry in ipairs((nr and nr.items) or {}) do
-            hooks.call("aftershock_exoplanet:spaceship_navigation.afs_landing_pad_tp", {
-                actor = entry.handle or entry,
-            })
-        end
+        dispatch_loaded_npcs("aftershock_exoplanet:spaceship_navigation.afs_landing_pad_tp")
         teleport_actor_to_global(p.actor, "landing_pad")
         H.notice(H.tr("An orbital drop in a rackety cargo shuttle preceded by an almost interminable wait within Port Augustmoon customs level leads you to the planetary wastes below.\n\n What passes by the spaceport is nothing but a small radio outpost surrounded by chainlink fencing.  Beyond it, any guarantees of civilization are left behind."))
         return true
@@ -631,12 +631,7 @@ hooks.define {
                 })
             end
         end
-        local nr = services.npcs.loaded()
-        for _, entry in ipairs((nr and nr.items) or {}) do
-            hooks.call("aftershock_exoplanet:spaceship_navigation.afs_test_augustmoon_tp", {
-                actor = entry.handle or entry,
-            })
-        end
+        dispatch_loaded_npcs("aftershock_exoplanet:spaceship_navigation.afs_test_augustmoon_tp")
         H.notice(H.tr("The shuttle's ascent is a little rough, but you're soon on your way to Port Augustmoon."))
         teleport_actor_to_global(p.actor, "Port_augustmoon")
         return true
