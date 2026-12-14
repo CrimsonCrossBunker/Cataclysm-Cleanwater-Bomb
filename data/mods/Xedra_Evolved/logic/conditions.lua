@@ -310,26 +310,6 @@ hooks.define({
 })
 
 hooks.define({
-    id = "xedra:conditions.sunrise_morale_overrides",
-    kind = "query",
-    params = { actor = "creature?" },
-    run = function(p)
-        local actor = core.resolve_actor(p)
-        return not core.has_any_trait(actor, { "VAMPIRE", "LILIN_TRAITS", "DHAMPIR_WEAKNESS_SUN_SENSITIVITY", "CHANGELING_COURT_WINTER" })
-    end,
-})
-
-hooks.define({
-    id = "xedra:conditions.sunset_morale_overrides",
-    kind = "query",
-    params = { actor = "creature?" },
-    run = function(p)
-        local actor = core.resolve_actor(p)
-        return not core.has_any_trait(actor, { "VAMPIRE", "LILIN_TRAITS" })
-    end,
-})
-
-hooks.define({
     id = "xedra:conditions.gracken_convert_rads_to_calories",
     kind = "action",
     params = { actor = "creature?" },

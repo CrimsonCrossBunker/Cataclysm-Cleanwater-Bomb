@@ -1,6 +1,5 @@
 local ccb = require("ccb")
 local hooks = require("ccb_hooks")
-local transition = require("ccb_hooks_transition")
 local core = require("logic.shared.core")
 local services = ccb.services
 
@@ -143,10 +142,10 @@ ccb.runtime.handler("mon_when_xe_troll_attacks_grab_effect_disarmed_body_part", 
 end)
 
 ccb.runtime.handler("mon_when_xe_troll_attacks_troll_weapon_club_is_disarmed", function(payload)
-    return transition.test_eoc("is_disarmed", {
+    return hooks.query("dda:random_encounters.is_disarmed", {
         actor = payload and payload.attacker or nil,
         target = payload and payload.target or nil,
-    })
+    }) == true
 end)
 
 ccb.runtime.handler("mon_hit_xe_troll_attacks_troll_weapon_club_xe_troll_hits_you_with_giant", function(payload)
@@ -158,10 +157,10 @@ ccb.runtime.handler("mon_hit_xe_troll_attacks_troll_weapon_club_xe_troll_hits_yo
 end)
 
 ccb.runtime.handler("mon_when_xe_troll_attacks_troll_smash_without_weapon_is_disarmed", function(payload)
-    return not transition.test_eoc("is_disarmed", {
+    return hooks.query("dda:random_encounters.is_disarmed", {
         actor = payload and payload.attacker or nil,
         target = payload and payload.target or nil,
-    })
+    }) ~= true
 end)
 
 ccb.runtime.handler("mon_when_march_lord_summer_attacks_xe_punishing_summer_heat", function(payload)

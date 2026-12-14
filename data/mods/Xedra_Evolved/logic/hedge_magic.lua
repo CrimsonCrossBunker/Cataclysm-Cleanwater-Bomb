@@ -65,21 +65,6 @@ for _, row in ipairs({
         end,
     },
     {
-        id = "xedra:hedge_magic.give_nightmares",
-        params = { actor = "creature?" },
-        guard = function(a)
-            return not core.has_effect(a, "effect_hedge_no_nightmares")
-                and core.has_effect(a, "nightmares") and core.global_num("dream_counter") == 0
-        end,
-        fn = function(a)
-            services.messages.add(services.snippets.native_random("nightmares") or "", "bad")
-            core.add_morale(a, "morale_nightmare", math.floor(services.random.native_int(-30, -15)), -30, 3600, 1800)
-            core.set_global("dream_counter", 1)
-            core.schedule(1, "dda:character_needs.reset_dream_counter", { actor = a })
-            return true
-        end,
-    },
-    {
         id = "xedra:hedge_magic.eggsac_host",
         params = { actor = "creature?", target = "creature?" },
         deact_key = "eoc_deact:eoc_eggsac_host",
@@ -217,6 +202,29 @@ for _, row in ipairs({
         end,
     })
 end
+
+local function can_give_nightmares(p)
+    local a = core.resolve_actor(p)
+    return a ~= nil
+        and not core.has_effect(a, "effect_hedge_no_nightmares")
+        and core.has_effect(a, "nightmares")
+        and core.global_num("dream_counter") == 0
+end
+
+hooks.override("dda:character_needs.give_nightmares", {
+    when = can_give_nightmares,
+    run = function(p)
+        if not can_give_nightmares(p) then
+            return false
+        end
+        local a = core.resolve_actor(p)
+        services.messages.add(services.snippets.native_random("nightmares") or "", "bad")
+        core.add_morale(a, "morale_nightmare", math.floor(services.random.native_int(-30, -15)), -30, 3600, 1800)
+        core.set_global("dream_counter", 1)
+        core.schedule(1, "dda:character_needs.reset_dream_counter", { actor = a })
+        return true
+    end,
+})
 
 -- Lucid dreams, eggsac switch, attack/movement queries & removals, witchlight, sleep shield
 

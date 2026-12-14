@@ -1,6 +1,5 @@
 local ccb = require("ccb")
 local hooks = require("ccb_hooks")
-local transition = require("ccb_hooks_transition")
 local services = ccb.services
 
 local core = require("logic.shared.core")
@@ -86,11 +85,8 @@ local function heartvine_drain_delay(actor)
     )
 end
 
-local function check_arvore_query(hook_id, old_eoc_id, actor)
-    if type(hooks.provider_info) == "function" and hooks.provider_info(hook_id) ~= nil then
-        return hooks.query(hook_id, { actor = actor }) == true
-    end
-    return transition.test_eoc(old_eoc_id, { actor = actor }) == true
+local function check_arvore_query(hook_id, actor)
+    return hooks.query(hook_id, { actor = actor }) == true
 end
 
 local function grant_random_missing_trait(actor, trait_ids)
@@ -227,8 +223,8 @@ hooks.define({
         if not (core.has_effect(actor, "vampire_virus") and core.has_trait_bool(actor, "BLOODTHORNE_DRUID_SYMBIOTIC_PLANT")) then
             return false
         end
-        local natural = check_arvore_query("xedra:paraclesians.check_arvore_on_natural_terrain", "EOC_CONDITION_CHECK_ARVORE_ON_NATURAL_TERRAIN", actor)
-            or check_arvore_query("xedra:paraclesians.check_arvore_in_the_forest", "EOC_CONDITION_CHECK_ARVORE_IN_THE_FOREST", actor)
+        local natural = check_arvore_query("xedra:paraclesians.check_arvore_on_natural_terrain", actor)
+            or check_arvore_query("xedra:paraclesians.check_arvore_in_the_forest", actor)
         if natural then
             core.notice("You dream of chalices of flowing blood and endless night, of the moon filling half the sky, of red eyes in the dark, when your dream is interrupted with the sensation of dozens of thorns pricking you from the inside.  You wake with a start, in terrible pain…but free of your curse.", actor)
             if actor then
@@ -580,14 +576,10 @@ hooks.define({
             + services.random.native_int(0, 5)
             + services.random.native_int(0, 5)
         if score >= 11 then
-            if type(hooks.provider_info) == "function"
-                and hooks.provider_info("xedra:vampire.dhampir_gain_new_power_tier_2") ~= nil
-            then
-                hooks.call("xedra:vampire.dhampir_gain_new_power_tier_2", { actor = actor })
-            else
-                transition.call_eoc("EOC_DHAMPIR_GAIN_NEW_POWER_TIER_2", { actor = actor }, { optional = true })
-            end
-        elseif grant_random_missing_trait(actor, DHAMPIR_TIER1_POWERS) then
+            -- Tier-2 dhampir powers are unimplemented upstream (formerly dangling EOC_DHAMPIR_GAIN_NEW_POWER_TIER_2).
+            return true
+        end
+        if grant_random_missing_trait(actor, DHAMPIR_TIER1_POWERS) then
             hooks.call("xedra:vampire.dhampir_gain_new_power_message", { actor = actor })
             hooks.call("xedra:vampire.dhampir_gain_new_power_reset_value", { actor = actor })
         end

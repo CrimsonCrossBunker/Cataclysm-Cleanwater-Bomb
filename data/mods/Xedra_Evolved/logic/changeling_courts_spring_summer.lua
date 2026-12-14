@@ -121,13 +121,12 @@ local function extinguish_ring_of_flames_on_kill(actor, target)
     return true
 end
 
-hooks.define({
-    id = "xedra:fae.is_fair_folk",
-    kind = "query",
-    params = { actor = "creature?" },
-    run = function(p)
-        return core.has_any_trait(core.resolve_actor(p), FAIR_FOLK_TRAITS)
-    end,
+local function is_fair_folk(p)
+    return core.has_any_trait(core.resolve_actor(p), FAIR_FOLK_TRAITS)
+end
+
+hooks.override("dda:character_needs.you_are_fair_folk", {
+    run = is_fair_folk,
 })
 
 hooks.define({
@@ -753,6 +752,25 @@ hooks.define({
         core.spawn_item(actor, "changeling_summer_sunglasses", 1, false, true)
         core.msg("The intensity of nearby light grows muted.", "neutral", actor)
         return true
+    end,
+})
+
+hooks.override("dda:character_needs.sunrise_morale_overrides", {
+    run = function(p)
+        local actor = core.resolve_actor(p)
+        return not core.has_any_trait(actor, {
+            "VAMPIRE",
+            "LILIN_TRAITS",
+            "DHAMPIR_WEAKNESS_SUN_SENSITIVITY",
+            "CHANGELING_COURT_WINTER",
+        })
+    end,
+})
+
+hooks.override("dda:character_needs.sunset_morale_overrides", {
+    run = function(p)
+        local actor = core.resolve_actor(p)
+        return not core.has_any_trait(actor, { "VAMPIRE", "LILIN_TRAITS" })
     end,
 })
 

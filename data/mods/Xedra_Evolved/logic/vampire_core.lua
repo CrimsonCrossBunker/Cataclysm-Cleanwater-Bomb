@@ -759,14 +759,15 @@ hooks.define({
     end,
 })
 
-hooks.define({
-    id = "xedra:vampire.target_valid_drink", kind = "query", params = { actor = "creature?", target = "creature?" },
-    run = function(p)
-        local target = type(p) == "table" and p.target or nil
-        if not is_valid_living_drink_source(target) then return false end
-        for _, sp in ipairs(INVALID_DRINK_SPECIES) do
-            if core.has_species(target, sp) then return false end
-        end
-        return true
-    end,
+local function is_target_valid_drink(p)
+    local target = type(p) == "table" and (p.target or p.actor) or nil
+    if not is_valid_living_drink_source(target) then return false end
+    for _, sp in ipairs(INVALID_DRINK_SPECIES) do
+        if core.has_species(target, sp) then return false end
+    end
+    return true
+end
+
+hooks.override("dda:items_vehicles.target_valid_drink", {
+    run = is_target_valid_drink,
 })

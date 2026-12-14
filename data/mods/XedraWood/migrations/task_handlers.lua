@@ -1,4 +1,4 @@
-local transition = require("ccb_hooks_transition")
+local task_migrations = require("std.task_migrations")
 
 local WORLD_TIMERS = {
     { "eoc_glob:EOC_XEDRAWOOD_LIZARDFOLK_HAVE_NO_HAIR_GLOBAL_NPCS", "xedrawood:wilderness_magic.lizardfolk_have_no_hair_global_npcs" },
@@ -9,7 +9,7 @@ local WORLD_TIMERS = {
 }
 
 for _, spec in ipairs(WORLD_TIMERS) do
-    transition.migrate_task("xedra_evolved_innawoods", spec[1], spec[2], {
+    task_migrations.migrate_task("xedra_evolved_innawoods", spec[1], spec[2], {
         map_args = function()
             return { __ccb_every_tick = true }
         end,

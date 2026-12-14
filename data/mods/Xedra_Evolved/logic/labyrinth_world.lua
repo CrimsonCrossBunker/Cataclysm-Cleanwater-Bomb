@@ -1,17 +1,16 @@
 local ccb = require("ccb")
 local hooks = require("ccb_hooks")
-local transition = require("ccb_hooks_transition")
 local services = ccb.services
 
 local core = require("logic.shared.core")
 local wg = require("logic.shared.weather_glamour")
 
 local function is_mom_nether_school_match(actor, school)
-    local mom_id = "mom:nether_attunement.spellcasting_finish_trait_and_school_list"
-    if type(hooks.provider_info) == "function" and hooks.provider_info(mom_id) ~= nil then
-        return hooks.query(mom_id, { actor = actor, school = school }) == true
-    end
-    return transition.test_eoc("EOC_CONDITION_SPELLCASTING_FINISH_TRAIT_AND_SCHOOL_LIST", { actor = actor, school = school }) == true
+    return hooks.query(
+        "mom:nether_attunement.spellcasting_finish_trait_and_school_list",
+        { actor = actor, school = school },
+        { optional = true }
+    ) == true
 end
 
 local function resolve_monster(p)
@@ -179,7 +178,7 @@ hooks.define({
             local mr = services.monsters.nearby(vp, 0, { anathema_gid })
             mon = mr.ok and mr.value and mr.value[1] or nil
         end
-        transition.call_eoc("EOC_BANISH_TARGET_MONSTER", { actor = actor, target = mon })
+        hooks.call("dda:random_encounters.banish_target_monster", { actor = actor, target = mon })
         core.msg("…but they will come back.", "bad", actor)
         return true
     end,
@@ -231,13 +230,13 @@ hooks.define({
     end,
 })
 
-hooks.define({
-    id = "xedra:labyrinth_world.portal_storm_condition_flag_portal_proof", kind = "query", params = { actor = "creature?" },
-    run = function(p)
-        local actor = core.resolve_actor(p)
-        return (not core.worn_has_flag(actor, "PORTAL_PROOF")) and (not core.has_flag(actor, "MAGICAL_MIND_PROTECTION"))
-    end,
-})
+hooks.wrap("dda:portal_storm.condition_flag_portal_proof", function(next_fn, p)
+    local actor = core.resolve_actor(p)
+    if core.has_flag(actor, "MAGICAL_MIND_PROTECTION") then
+        return false
+    end
+    return next_fn(p) == true
+end)
 
 hooks.define({
     id = "xedra:labyrinth_world.thornhound_death", kind = "action", params = { actor = "creature?", target = "creature?" },
@@ -581,28 +580,29 @@ hooks.define({
     end,
 })
 
-hooks.define({
-    id = "xedra:labyrinth_world.yugg_death", kind = "action", params = { actor = "creature?", target = "creature?" },
-    run = function(p)
-        local mon = resolve_monster(p)
-        local death_loc, viewer = core.creature_pos(mon), resolve_character(p)
-        local roll = services.random.native_int(0, 4)
-        local drop = YUGG_CORPSE_DROPS[roll]
-        if roll == 0 and death_loc then
-            core.spawn_world_item(death_loc, "black_glass_shard", services.random.native_int(750, 2250))
-        elseif roll == 3 and death_loc then
-            core.spawn_world_item(death_loc, drop.item, 1)
-            core.spawn_world_item(death_loc, "corpse_yugg_jade_fragments", services.random.native_int(1, 4))
-        elseif drop and drop.item and death_loc then
-            core.spawn_world_item(death_loc, drop.item, 1)
-        elseif drop and drop.emit and mon then
-            services.characters.emit(mon, drop.emit, 1)
-        end
-        if drop and viewer and services.creatures.player_can_see(viewer).value == true then
-            core.msg(drop.msg, "info", viewer)
-        end
-        return true
-    end,
+local function run_yugg_death(p)
+    local mon = resolve_monster(p)
+    local death_loc, viewer = core.creature_pos(mon), resolve_character(p)
+    local roll = services.random.native_int(0, 4)
+    local drop = YUGG_CORPSE_DROPS[roll]
+    if roll == 0 and death_loc then
+        core.spawn_world_item(death_loc, "black_glass_shard", services.random.native_int(750, 2250))
+    elseif roll == 3 and death_loc then
+        core.spawn_world_item(death_loc, drop.item, 1)
+        core.spawn_world_item(death_loc, "corpse_yugg_jade_fragments", services.random.native_int(1, 4))
+    elseif drop and drop.item and death_loc then
+        core.spawn_world_item(death_loc, drop.item, 1)
+    elseif drop and drop.emit and mon then
+        services.characters.emit(mon, drop.emit, 1)
+    end
+    if drop and viewer and services.creatures.player_can_see(viewer).value == true then
+        core.msg(drop.msg, "info", viewer)
+    end
+    return true
+end
+
+hooks.override("dda:random_encounters.yugg_death", {
+    run = run_yugg_death,
 })
 
 hooks.define({

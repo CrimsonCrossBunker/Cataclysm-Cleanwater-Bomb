@@ -1,6 +1,5 @@
 local ccb = require("ccb")
 local hooks = require("ccb_hooks")
-local transition = require("ccb_hooks_transition")
 local core = require("logic.shared.core")
 local services = ccb.services
 
@@ -316,53 +315,30 @@ hooks.define({
     end,
 })
 
-hooks.define({
-    id = "xedra:dreams_inventors.stare1_5",
-    kind = "action",
-    params = { actor = "creature?", target = "creature?" },
-    run = function(p)
-        local actor = core.resolve_actor(p)
-        local target = core.resolve_target(p)
-        if core.has_effect(actor, "effect_telepathic_psi_armor") or core.has_flag(actor, "TEEPSHIELD") then
-            core.msg("You sense <npc_name> trying to enter your mind, but you repel it!", "warning", actor, target)
-            return true
-        end
-        transition.call_eoc("EOC_STARE2", { actor = actor, target = target })
-        return false
-    end,
-})
+local function check_xedra_psi_stare_shield(actor, target)
+    if core.has_effect(actor, "effect_telepathic_psi_armor") or core.has_flag(actor, "TEEPSHIELD") then
+        core.msg("You sense <npc_name> trying to enter your mind, but you repel it!", "warning", actor, target)
+        return true
+    end
+    return false
+end
 
-hooks.define({
-    id = "xedra:dreams_inventors.stare1",
-    kind = "action",
-    params = { actor = "creature?", target = "creature?" },
-    run = function(p)
-        local actor = core.resolve_actor(p)
-        local target = core.resolve_target(p)
-        if core.worn_has_flag(actor, "MAGICAL_MIND_PROTECTION") then
-            core.msg("You sense <npc_name> trying to enter your mind, but your magic protects you!", "warning", actor, target)
-            return true
-        end
-        hooks.call("xedra:dreams_inventors.stare1_5", { actor = actor, target = target })
-        return false
-    end,
-})
+local function check_xedra_magic_stare_shield(actor, target)
+    if core.worn_has_flag(actor, "MAGICAL_MIND_PROTECTION") or core.has_flag(actor, "MAGICAL_MIND_PROTECTION") then
+        core.msg("You sense <npc_name> trying to enter your mind, but your magic protects you!", "warning", actor, target)
+        return true
+    end
+    return false
+end
 
-hooks.define({
-    id = "xedra:dreams_inventors.stare",
-    kind = "action",
-    params = { actor = "creature?", target = "creature?" },
-    run = function(p)
-        local actor = core.resolve_actor(p)
-        local target = core.resolve_target(p)
-        if core.worn_has_flag(actor, "DIMENSIONAL_ANCHOR") or core.has_flag(target, "DIMENSIONAL_ANCHOR") then
-            core.msg("You feel a strange reverberation across your body.", "warning", actor)
-            return true
-        end
-        hooks.call("xedra:dreams_inventors.stare1", { actor = actor, target = target })
-        return false
-    end,
-})
+hooks.wrap("dda:refugee_factions.stare2", function(next_fn, p)
+    local actor = core.resolve_actor(p)
+    local target = core.resolve_target(p)
+    if check_xedra_magic_stare_shield(actor, target) or check_xedra_psi_stare_shield(actor, target) then
+        return true
+    end
+    return next_fn(p)
+end)
 
 hooks.define({
     id = "xedra:dreams_inventors.summon_dream_drainer_2",

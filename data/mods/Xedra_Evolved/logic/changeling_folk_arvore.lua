@@ -106,8 +106,7 @@ local function in_forest_for_recipe_whisper(actor)
     if core.char_terrain_id(actor) == "t_barkfloor" then
         return true
     end
-    return hooks.provider_info("xedra:paraclesians.check_arvore_in_the_forest") ~= nil
-        and hooks.query("xedra:paraclesians.check_arvore_in_the_forest", { actor = actor }) == true
+    return hooks.query("xedra:paraclesians.check_arvore_in_the_forest", { actor = actor }) == true
 end
 
 local function can_learn_treesung_recipes(actor)

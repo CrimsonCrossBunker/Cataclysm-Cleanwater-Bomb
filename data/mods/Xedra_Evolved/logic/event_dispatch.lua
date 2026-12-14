@@ -95,7 +95,6 @@ bind_simple_events({
             "xedra:dreams_inventors.inventor_sleep_gaming",
             "xedra:cybernetics.wake_up_from_sleep_shield",
             "xedra:dreams_inventors.xe_queue_leveling",
-            "xedra:hedge_magic.give_nightmares",
             "xedra:hedge_magic.xe_alchemy_perk_wake_up_run",
             "xedra:vampire.bloodthorne_druid_purge_vampirism",
             "xedra:paraclesians.homullus_dreamwalker_gain_dreamdross",

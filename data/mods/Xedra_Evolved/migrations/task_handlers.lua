@@ -1,4 +1,4 @@
-local transition = require("ccb_hooks_transition")
+local task_migrations = require("std.task_migrations")
 
 local function with_every_tick(args)
     local out = {}
@@ -104,20 +104,20 @@ local RETIRED_TASKS = {
 }
 
 for _, spec in ipairs(SCHEDULED_TASKS) do
-    transition.migrate_task("xedra_evolved", spec[1], spec[2])
+    task_migrations.migrate_task("xedra_evolved", spec[1], spec[2])
 end
 
 for _, spec in ipairs(WORLD_RECURRING_TASKS) do
-    transition.migrate_task("xedra_evolved", spec[1], spec[2], {
+    task_migrations.migrate_task("xedra_evolved", spec[1], spec[2], {
         map_args = with_every_tick,
     })
 end
 
-transition.migrate_task("xedra_evolved", "eoc:EOC_RESET_DREAM_COUNTER", "dda:character_needs.reset_dream_counter", {
+task_migrations.migrate_task("xedra_evolved", "eoc:EOC_RESET_DREAM_COUNTER", "dda:character_needs.reset_dream_counter", {
     owner = "ccb",
     map_args = function()
         return {}
     end,
 })
 
-transition.retire_tasks(RETIRED_TASKS)
+task_migrations.retire_tasks(RETIRED_TASKS)

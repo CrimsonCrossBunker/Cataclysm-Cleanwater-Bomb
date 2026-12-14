@@ -1,6 +1,5 @@
 local ccb = require("ccb")
 local hooks = require("ccb_hooks")
-local transition = require("ccb_hooks_transition")
 local core = require("logic.shared.core")
 local formulas = require("logic.shared.formulas")
 local services = ccb.services
