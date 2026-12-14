@@ -1,18 +1,36 @@
 local ccb = require("ccb")
 local content = ccb.content
 
--- Native scent types
-do
-local definition = content.ScentType {
-    id = "sc_sugar",
-}
-definition:receptive_species("MAMMAL")
-definition:receptive_species("INSECT")
-definition:receptive_species("FUNGUS")
-definition:receptive_species("MARSHMALLOW")
-definition:receptive_species("GUMMY")
-definition:receptive_species("CRACKER")
-definition:receptive_species("COOKIE")
-definition:receptive_species("CHEWGUM")
-content.add(definition)
+local function add_scent_types(entries)
+    for _, spec in ipairs(entries) do
+        local fields = {}
+        for key, value in pairs(spec) do
+            if key ~= "calls" then
+                fields[key] = value
+            end
+        end
+        local entry = content.ScentType(fields)
+        if spec.calls then
+            for _, call in ipairs(spec.calls) do
+                entry[call[1]](entry, table.unpack(call, 2))
+            end
+        end
+        content.add(entry)
+    end
 end
+
+add_scent_types {
+    {
+        id = "sc_sugar",
+        calls = {
+            { "receptive_species", "MAMMAL" },
+            { "receptive_species", "INSECT" },
+            { "receptive_species", "FUNGUS" },
+            { "receptive_species", "MARSHMALLOW" },
+            { "receptive_species", "GUMMY" },
+            { "receptive_species", "CRACKER" },
+            { "receptive_species", "COOKIE" },
+            { "receptive_species", "CHEWGUM" },
+        },
+    },
+}
