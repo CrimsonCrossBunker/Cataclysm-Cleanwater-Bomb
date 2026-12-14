@@ -217,7 +217,6 @@
     { "type": "hit_range", "registration_count": 1 },
     { "type": "item_action", "registration_count": 1 },
     { "type": "item_group", "registration_count": 1 },
-    { "type": "jmath_function", "registration_count": 1 },
     { "type": "json_flag", "registration_count": 1 },
     { "type": "limb_score", "registration_count": 1 },
     { "type": "magic_type", "registration_count": 1 },
@@ -567,7 +566,6 @@
         "MapgenUpdateToken",
         "MartialArtDefinition",
         "MaterialDefinition",
-        "MathFunctionDefinition",
         "MigrationDefinition",
         "MissionDefinition",
         "MissionToken",
@@ -837,7 +835,7 @@
         "namespace": "ccb",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-          "line": 588
+          "line": 244
         },
         "direct_roots": [
           "AmmunitionTypeDefinition",
@@ -845,7 +843,6 @@
           "ItemCategoryDefinition",
           "JsonFlagDefinition",
           "MaterialDefinition",
-          "MathFunctionDefinition",
           "ProficiencyCategoryDefinition",
           "ProficiencyDefinition",
           "RecipeCategoryDefinition",
@@ -862,7 +859,7 @@
         "namespace": "ccb",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-          "line": 384
+          "line": 40
         },
         "direct_roots": [
           "ItemDefinition"
@@ -874,7 +871,7 @@
         "namespace": "ccb",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-          "line": 425
+          "line": 81
         },
         "direct_roots": [
           "AmmoEffectDefinition",
@@ -940,7 +937,7 @@
         "namespace": "ccb",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-          "line": 223
+          "line": 224
         },
         "direct_roots": [
           "EnchantmentDefinition",
@@ -1321,7 +1318,7 @@
         "callee": "platform_v1.items_content_transaction.install_items_usertypes_item_def",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-          "line": 668
+          "line": 319
         },
         "surfaces": [
           "platform_v1"
@@ -1332,7 +1329,7 @@
         "callee": "platform_v1.items_content_transaction.install_items_usertypes_recipes_groups",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-          "line": 669
+          "line": 320
         },
         "surfaces": [
           "platform_v1"
@@ -1376,7 +1373,7 @@
         "callee": "platform_v1.character_content_transaction.install_character_usertypes_abilities",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-          "line": 281
+          "line": 282
         },
         "surfaces": [
           "platform_v1"
@@ -1945,7 +1942,7 @@
       "registration_name": "AmmoEffectDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 498,
+        "line": 154,
         "installer": "platform_v1.items_content_transaction.install_items_usertypes_recipes_groups",
         "namespace": "ccb"
       },
@@ -1988,7 +1985,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 504
+                "line": 160
               }
             ]
           },
@@ -2005,7 +2002,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 511
+                "line": 167
               }
             ]
           },
@@ -2022,7 +2019,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 508
+                "line": 164
               }
             ]
           },
@@ -2039,7 +2036,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 505
+                "line": 161
               }
             ]
           },
@@ -2056,7 +2053,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 501
+                "line": 157
               }
             ]
           },
@@ -2073,7 +2070,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 507
+                "line": 163
               }
             ]
           },
@@ -2090,7 +2087,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 509
+                "line": 165
               }
             ]
           },
@@ -2107,7 +2104,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 500
+                "line": 156
               }
             ]
           },
@@ -2124,7 +2121,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 512
+                "line": 168
               }
             ]
           },
@@ -2140,8 +2137,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 278
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 273
               }
             ]
           },
@@ -2157,8 +2154,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 279
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 274
               }
             ]
           },
@@ -2175,7 +2172,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 503
+                "line": 159
               }
             ]
           },
@@ -2192,7 +2189,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 506
+                "line": 162
               }
             ]
           },
@@ -2209,7 +2206,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 510
+                "line": 166
               }
             ]
           },
@@ -2226,7 +2223,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 502
+                "line": 158
               }
             ]
           }
@@ -2240,7 +2237,7 @@
       "registration_name": "AmmunitionTypeDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 645,
+        "line": 296,
         "installer": "platform_v1.items_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -2282,7 +2279,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 647
+                "line": 298
               }
             ]
           },
@@ -2298,8 +2295,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 299
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 294
               }
             ]
           },
@@ -2315,8 +2312,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 300
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 295
               }
             ]
           }
@@ -4108,7 +4105,7 @@
       "registration_name": "ButcheryRequirementDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 483,
+        "line": 139,
         "installer": "platform_v1.items_content_transaction.install_items_usertypes_recipes_groups",
         "namespace": "ccb"
       },
@@ -4151,7 +4148,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 485
+                "line": 141
               }
             ]
           },
@@ -4167,8 +4164,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 254
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 249
               }
             ]
           },
@@ -4184,8 +4181,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 255
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 250
               }
             ]
           },
@@ -4202,7 +4199,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 486
+                "line": 142
               }
             ]
           }
@@ -6032,7 +6029,7 @@
       "registration_name": "DamageTypeDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 627,
+        "line": 278,
         "installer": "platform_v1.items_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -6074,7 +6071,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 630
+                "line": 281
               }
             ]
           },
@@ -6091,7 +6088,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 629
+                "line": 280
               }
             ]
           },
@@ -6108,7 +6105,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 631
+                "line": 282
               }
             ]
           },
@@ -6125,7 +6122,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 632
+                "line": 283
               }
             ]
           },
@@ -6141,8 +6138,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 228
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 223
               }
             ]
           },
@@ -6158,8 +6155,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 229
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 224
               }
             ]
           },
@@ -6176,7 +6173,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 634
+                "line": 285
               }
             ]
           },
@@ -6193,7 +6190,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 633
+                "line": 284
               }
             ]
           }
@@ -7227,7 +7224,7 @@
       "registration_name": "EnchantmentDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-        "line": 261,
+        "line": 262,
         "installer": "platform_v1.character_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -7269,7 +7266,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 280
+                "line": 281
               }
             ]
           },
@@ -7286,7 +7283,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 274
+                "line": 275
               }
             ]
           },
@@ -7303,7 +7300,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 266
+                "line": 267
               }
             ]
           },
@@ -7320,7 +7317,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 273
+                "line": 274
               }
             ]
           },
@@ -7337,7 +7334,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 267
+                "line": 268
               }
             ]
           },
@@ -7354,7 +7351,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 278
+                "line": 279
               }
             ]
           },
@@ -7371,7 +7368,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 277
+                "line": 278
               }
             ]
           },
@@ -7388,7 +7385,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 276
+                "line": 277
               }
             ]
           },
@@ -7405,7 +7402,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 263
+                "line": 264
               }
             ]
           },
@@ -7422,7 +7419,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 271
+                "line": 272
               }
             ]
           },
@@ -7439,7 +7436,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 269
+                "line": 270
               }
             ]
           },
@@ -7456,7 +7453,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 268
+                "line": 269
               }
             ]
           },
@@ -7473,7 +7470,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 270
+                "line": 271
               }
             ]
           },
@@ -7490,7 +7487,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 275
+                "line": 276
               }
             ]
           },
@@ -7541,7 +7538,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 272
+                "line": 273
               }
             ]
           },
@@ -7558,7 +7555,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 265
+                "line": 266
               }
             ]
           },
@@ -7575,7 +7572,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 264
+                "line": 265
               }
             ]
           },
@@ -7592,7 +7589,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 279
+                "line": 280
               }
             ]
           }
@@ -11126,7 +11123,7 @@
       "registration_name": "ItemActionDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 489,
+        "line": 145,
         "installer": "platform_v1.items_content_transaction.install_items_usertypes_recipes_groups",
         "namespace": "ccb"
       },
@@ -11169,7 +11166,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 491
+                "line": 147
               }
             ]
           },
@@ -11185,8 +11182,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 265
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 260
               }
             ]
           },
@@ -11202,8 +11199,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 266
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 261
               }
             ]
           }
@@ -11217,7 +11214,7 @@
       "registration_name": "ItemCategoryDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 648,
+        "line": 299,
         "installer": "platform_v1.items_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -11259,7 +11256,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 650
+                "line": 301
               }
             ]
           },
@@ -11275,8 +11272,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 304
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 299
               }
             ]
           },
@@ -11292,8 +11289,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 305
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 300
               }
             ]
           },
@@ -11310,7 +11307,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 651
+                "line": 302
               }
             ]
           }
@@ -11324,7 +11321,7 @@
       "registration_name": "ItemDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 387,
+        "line": 43,
         "installer": "platform_v1.items_content_transaction.install_items_usertypes_item_def",
         "namespace": "ccb"
       },
@@ -11367,7 +11364,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 415
+                "line": 71
               }
             ]
           },
@@ -11384,7 +11381,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 393
+                "line": 49
               }
             ]
           },
@@ -11401,7 +11398,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 394
+                "line": 50
               }
             ]
           },
@@ -11418,7 +11415,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 399
+                "line": 55
               }
             ]
           },
@@ -11435,7 +11432,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 415
+                "line": 71
               }
             ]
           },
@@ -11452,7 +11449,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 401
+                "line": 57
               }
             ]
           },
@@ -11469,7 +11466,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 404
+                "line": 60
               }
             ]
           },
@@ -11486,7 +11483,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 404
+                "line": 60
               }
             ]
           },
@@ -11503,7 +11500,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 413
+                "line": 69
               }
             ]
           },
@@ -11520,7 +11517,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 403
+                "line": 59
               }
             ]
           },
@@ -11537,7 +11534,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 411
+                "line": 67
               }
             ]
           },
@@ -11554,7 +11551,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 412
+                "line": 68
               }
             ]
           },
@@ -11571,7 +11568,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 412
+                "line": 68
               }
             ]
           },
@@ -11588,7 +11585,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 400
+                "line": 56
               }
             ]
           },
@@ -11605,7 +11602,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 392
+                "line": 48
               }
             ]
           },
@@ -11622,7 +11619,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 398
+                "line": 54
               }
             ]
           },
@@ -11639,7 +11636,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 418
+                "line": 74
               }
             ]
           },
@@ -11656,7 +11653,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 417
+                "line": 73
               }
             ]
           },
@@ -11673,7 +11670,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 402
+                "line": 58
               }
             ]
           },
@@ -11690,7 +11687,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 401
+                "line": 57
               }
             ]
           },
@@ -11707,7 +11704,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 405
+                "line": 61
               }
             ]
           },
@@ -11724,7 +11721,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 407
+                "line": 63
               }
             ]
           },
@@ -11741,7 +11738,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 406
+                "line": 62
               }
             ]
           },
@@ -11758,7 +11755,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 409
+                "line": 65
               }
             ]
           },
@@ -11775,7 +11772,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 396
+                "line": 52
               }
             ]
           },
@@ -11792,7 +11789,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 397
+                "line": 53
               }
             ]
           },
@@ -11809,7 +11806,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 406
+                "line": 62
               }
             ]
           },
@@ -11826,7 +11823,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 409
+                "line": 65
               }
             ]
           },
@@ -11843,7 +11840,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 399
+                "line": 55
               }
             ]
           },
@@ -11860,7 +11857,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 411
+                "line": 67
               }
             ]
           },
@@ -11877,7 +11874,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 388
+                "line": 44
               }
             ]
           },
@@ -11894,7 +11891,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 408
+                "line": 64
               }
             ]
           },
@@ -11911,7 +11908,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 394
+                "line": 50
               }
             ]
           },
@@ -11928,7 +11925,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 395
+                "line": 51
               }
             ]
           },
@@ -11945,7 +11942,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 405
+                "line": 61
               }
             ]
           },
@@ -11962,7 +11959,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 403
+                "line": 59
               }
             ]
           },
@@ -11979,7 +11976,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 417
+                "line": 73
               }
             ]
           },
@@ -11996,7 +11993,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 389
+                "line": 45
               }
             ]
           },
@@ -12013,7 +12010,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 389
+                "line": 45
               }
             ]
           },
@@ -12030,7 +12027,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 395
+                "line": 51
               }
             ]
           },
@@ -12047,7 +12044,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 391
+                "line": 47
               }
             ]
           },
@@ -12064,7 +12061,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 410
+                "line": 66
               }
             ]
           },
@@ -12081,7 +12078,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 397
+                "line": 53
               }
             ]
           },
@@ -12098,7 +12095,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 421
+                "line": 77
               }
             ]
           },
@@ -12114,8 +12111,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 35
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 37
               }
             ]
           },
@@ -12131,8 +12128,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 36
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 38
               }
             ]
           },
@@ -12149,7 +12146,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 419
+                "line": 75
               }
             ]
           },
@@ -12166,7 +12163,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 419
+                "line": 75
               }
             ]
           },
@@ -12183,7 +12180,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 408
+                "line": 64
               }
             ]
           },
@@ -12200,7 +12197,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 422
+                "line": 78
               }
             ]
           },
@@ -12217,7 +12214,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 421
+                "line": 77
               }
             ]
           },
@@ -12234,7 +12231,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 418
+                "line": 74
               }
             ]
           },
@@ -12251,7 +12248,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 416
+                "line": 72
               }
             ]
           },
@@ -12268,7 +12265,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 410
+                "line": 66
               }
             ]
           },
@@ -12285,7 +12282,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 413
+                "line": 69
               }
             ]
           },
@@ -12302,7 +12299,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 390
+                "line": 46
               }
             ]
           },
@@ -12319,7 +12316,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 391
+                "line": 47
               }
             ]
           },
@@ -12336,7 +12333,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 398
+                "line": 54
               }
             ]
           },
@@ -12353,7 +12350,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 396
+                "line": 52
               }
             ]
           },
@@ -12370,7 +12367,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 407
+                "line": 63
               }
             ]
           },
@@ -12387,7 +12384,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 420
+                "line": 76
               }
             ]
           },
@@ -12404,7 +12401,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 416
+                "line": 72
               }
             ]
           },
@@ -12421,7 +12418,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 393
+                "line": 49
               }
             ]
           },
@@ -12438,7 +12435,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 392
+                "line": 48
               }
             ]
           },
@@ -12455,7 +12452,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 403
+                "line": 59
               }
             ]
           },
@@ -12472,7 +12469,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 414
+                "line": 70
               }
             ]
           },
@@ -12489,7 +12486,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 420
+                "line": 76
               }
             ]
           },
@@ -12506,7 +12503,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 414
+                "line": 70
               }
             ]
           },
@@ -12523,7 +12520,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 400
+                "line": 56
               }
             ]
           },
@@ -12540,7 +12537,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 402
+                "line": 58
               }
             ]
           },
@@ -12557,7 +12554,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 390
+                "line": 46
               }
             ]
           }
@@ -12571,7 +12568,7 @@
       "registration_name": "ItemGroupDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 492,
+        "line": 148,
         "installer": "platform_v1.items_content_transaction.install_items_usertypes_recipes_groups",
         "namespace": "ccb"
       },
@@ -12614,7 +12611,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 497
+                "line": 153
               }
             ]
           },
@@ -12631,7 +12628,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 496
+                "line": 152
               }
             ]
           },
@@ -12648,7 +12645,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 494
+                "line": 150
               }
             ]
           },
@@ -12665,7 +12662,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 495
+                "line": 151
               }
             ]
           },
@@ -12681,8 +12678,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 270
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 265
               }
             ]
           },
@@ -12698,8 +12695,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 271
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 266
               }
             ]
           }
@@ -12713,7 +12710,7 @@
       "registration_name": "ItemMigrationDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 487,
+        "line": 143,
         "installer": "platform_v1.items_content_transaction.install_items_usertypes_recipes_groups",
         "namespace": "ccb"
       },
@@ -12755,8 +12752,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 261
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 256
               }
             ]
           },
@@ -12772,8 +12769,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 262
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 257
               }
             ]
           }
@@ -13203,7 +13200,7 @@
       "registration_name": "JsonFlagDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 618,
+        "line": 274,
         "installer": "platform_v1.items_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -13245,7 +13242,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 621
+                "line": 277
               }
             ]
           },
@@ -13262,7 +13259,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 620
+                "line": 276
               }
             ]
           },
@@ -13278,8 +13275,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 202
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 204
               }
             ]
           },
@@ -13295,8 +13292,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 203
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 205
               }
             ]
           }
@@ -13658,7 +13655,7 @@
       "registration_name": "MagicTypeDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-        "line": 153,
+        "line": 154,
         "installer": "platform_v1.character_content_transaction.install_character_usertypes_abilities",
         "namespace": "ccb"
       },
@@ -13701,7 +13698,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 156
+                "line": 157
               }
             ]
           },
@@ -13718,7 +13715,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 158
+                "line": 159
               }
             ]
           },
@@ -13735,7 +13732,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 159
+                "line": 160
               }
             ]
           },
@@ -13752,7 +13749,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 160
+                "line": 161
               }
             ]
           },
@@ -13769,7 +13766,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 161
+                "line": 162
               }
             ]
           },
@@ -13786,7 +13783,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 155
+                "line": 156
               }
             ]
           },
@@ -13837,7 +13834,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 162
+                "line": 163
               }
             ]
           },
@@ -13854,7 +13851,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 157
+                "line": 158
               }
             ]
           }
@@ -14635,7 +14632,7 @@
       "registration_name": "MartialArtDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-        "line": 145,
+        "line": 146,
         "installer": "platform_v1.character_content_transaction.install_character_usertypes_abilities",
         "namespace": "ccb"
       },
@@ -14678,7 +14675,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 148
+                "line": 149
               }
             ]
           },
@@ -14695,7 +14692,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 147
+                "line": 148
               }
             ]
           },
@@ -14712,7 +14709,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/content_character/handles_b.h",
-                "line": 432
+                "line": 443
               }
             ]
           },
@@ -14729,7 +14726,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/content_character/handles_b.h",
-                "line": 433
+                "line": 444
               }
             ]
           },
@@ -14746,7 +14743,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 152
+                "line": 153
               }
             ]
           },
@@ -14763,7 +14760,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 149
+                "line": 150
               }
             ]
           },
@@ -14780,7 +14777,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 150
+                "line": 151
               }
             ]
           },
@@ -14797,7 +14794,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 151
+                "line": 152
               }
             ]
           }
@@ -14811,7 +14808,7 @@
       "registration_name": "MaterialDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 635,
+        "line": 286,
         "installer": "platform_v1.items_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -14853,7 +14850,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 641
+                "line": 292
               }
             ]
           },
@@ -14870,7 +14867,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 642
+                "line": 293
               }
             ]
           },
@@ -14887,7 +14884,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 640
+                "line": 291
               }
             ]
           },
@@ -14904,7 +14901,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 643
+                "line": 294
               }
             ]
           },
@@ -14921,7 +14918,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 644
+                "line": 295
               }
             ]
           },
@@ -14938,7 +14935,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 637
+                "line": 288
               }
             ]
           },
@@ -14954,8 +14951,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 215
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 210
               }
             ]
           },
@@ -14971,8 +14968,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 216
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 211
               }
             ]
           },
@@ -14989,7 +14986,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 638
+                "line": 289
               }
             ]
           },
@@ -15006,131 +15003,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 639
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "MathFunctionDefinition",
-      "cpp_type": "math_function_definition_handle",
-      "lua_name": "MathFunctionDefinition",
-      "registration_name": "MathFunctionDefinition",
-      "registration": {
-        "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 622,
-        "installer": "platform_v1.items_content_transaction.install_lua_api",
-        "namespace": "ccb"
-      },
-      "surfaces": [
-        "platform_v1"
-      ],
-      "installations": [
-        {
-          "surface": "platform_v1",
-          "namespace": "ccb",
-          "installer_chain": [
-            "platform_v1.initialize_state",
-            "platform_v1.install_runtime_api",
-            "platform_v1.content_transaction.install_lua_api",
-            "platform_v1.items_content_transaction.install_lua_api"
-          ]
-        }
-      ],
-      "lifetime": {
-        "policy": "transaction-owned",
-        "guards": [
-          "owner-token",
-          "transaction-phase"
-        ]
-      },
-      "member_disposition": {
-        "scope": "registered Lua members plus explicitly reviewed native adaptations and exclusions",
-        "members": [
-          {
-            "id": "arguments",
-            "cpp_members": [
-              "arguments"
-            ],
-            "cpp_kind": "member",
-            "lua_access": [
-              "MathFunctionDefinition.arguments"
-            ],
-            "disposition": "bound",
-            "evidence": [
-              {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 625
-              }
-            ]
-          },
-          {
-            "id": "id",
-            "cpp_members": [
-              "id"
-            ],
-            "cpp_kind": "property",
-            "lua_access": [
-              "MathFunctionDefinition.id"
-            ],
-            "disposition": "bound",
-            "evidence": [
-              {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 624
-              }
-            ]
-          },
-          {
-            "id": "native.definition",
-            "cpp_members": [
-              "definition"
-            ],
-            "cpp_kind": "field",
-            "lua_access": [],
-            "disposition": "unbound",
-            "reason_code": "native-definition-storage",
-            "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
-            "evidence": [
-              {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 208
-              }
-            ]
-          },
-          {
-            "id": "native.token",
-            "cpp_members": [
-              "token"
-            ],
-            "cpp_kind": "field",
-            "lua_access": [],
-            "disposition": "unbound",
-            "reason_code": "native-owner-state",
-            "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
-            "evidence": [
-              {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 209
-              }
-            ]
-          },
-          {
-            "id": "returns",
-            "cpp_members": [
-              "returns"
-            ],
-            "cpp_kind": "member",
-            "lua_access": [
-              "MathFunctionDefinition.returns"
-            ],
-            "disposition": "bound",
-            "evidence": [
-              {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 626
+                "line": 290
               }
             ]
           }
@@ -15217,7 +15090,7 @@
       "registration_name": "MissionDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-        "line": 109,
+        "line": 110,
         "installer": "platform_v1.character_content_transaction.install_character_usertypes_abilities",
         "namespace": "ccb"
       },
@@ -15260,7 +15133,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 121
+                "line": 122
               }
             ]
           },
@@ -15277,7 +15150,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 115
+                "line": 116
               }
             ]
           },
@@ -15294,7 +15167,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 113
+                "line": 114
               }
             ]
           },
@@ -15311,7 +15184,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 116
+                "line": 117
               }
             ]
           },
@@ -15328,7 +15201,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 120
+                "line": 121
               }
             ]
           },
@@ -15345,7 +15218,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 119
+                "line": 120
               }
             ]
           },
@@ -15362,7 +15235,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 111
+                "line": 112
               }
             ]
           },
@@ -15379,7 +15252,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/content_character/handles_b.h",
-                "line": 143
+                "line": 154
               }
             ]
           },
@@ -15396,7 +15269,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/content_character/handles_b.h",
-                "line": 144
+                "line": 155
               }
             ]
           },
@@ -15413,7 +15286,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 112
+                "line": 113
               }
             ]
           },
@@ -15430,7 +15303,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 117
+                "line": 118
               }
             ]
           },
@@ -15447,7 +15320,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 114
+                "line": 115
               }
             ]
           },
@@ -15464,7 +15337,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 118
+                "line": 119
               }
             ]
           }
@@ -17329,7 +17202,7 @@
       "registration_name": "MovementModeDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-        "line": 163,
+        "line": 164,
         "installer": "platform_v1.character_content_transaction.install_character_usertypes_abilities",
         "namespace": "ccb"
       },
@@ -17372,7 +17245,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 165
+                "line": 166
               }
             ]
           },
@@ -17389,7 +17262,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 166
+                "line": 167
               }
             ]
           },
@@ -18088,7 +17961,7 @@
       "registration_name": "NestedRecipeCategoryDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 458,
+        "line": 114,
         "installer": "platform_v1.items_content_transaction.install_items_usertypes_recipes_groups",
         "namespace": "ccb"
       },
@@ -18131,7 +18004,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 460
+                "line": 116
               }
             ]
           },
@@ -18147,8 +18020,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 145
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 147
               }
             ]
           },
@@ -18164,8 +18037,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 146
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 148
               }
             ]
           },
@@ -18182,7 +18055,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 462
+                "line": 118
               }
             ]
           },
@@ -18199,7 +18072,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 461
+                "line": 117
               }
             ]
           }
@@ -19474,7 +19347,7 @@
       "registration_name": "PlantLifecycleDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 454,
+        "line": 110,
         "installer": "platform_v1.items_content_transaction.install_items_usertypes_recipes_groups",
         "namespace": "ccb"
       },
@@ -19517,7 +19390,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 456
+                "line": 112
               }
             ]
           },
@@ -19533,8 +19406,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 139
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 141
               }
             ]
           },
@@ -19550,8 +19423,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 140
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 142
               }
             ]
           },
@@ -19568,7 +19441,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 457
+                "line": 113
               }
             ]
           }
@@ -21181,7 +21054,7 @@
       "registration_name": "ProfessionDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-        "line": 226,
+        "line": 227,
         "installer": "platform_v1.character_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -21223,7 +21096,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 232
+                "line": 233
               }
             ]
           },
@@ -21240,7 +21113,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 233
+                "line": 234
               }
             ]
           },
@@ -21257,7 +21130,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 238
+                "line": 239
               }
             ]
           },
@@ -21274,7 +21147,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 237
+                "line": 238
               }
             ]
           },
@@ -21291,7 +21164,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 239
+                "line": 240
               }
             ]
           },
@@ -21308,7 +21181,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 228
+                "line": 229
               }
             ]
           },
@@ -21325,7 +21198,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 229
+                "line": 230
               }
             ]
           },
@@ -21342,7 +21215,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 240
+                "line": 241
               }
             ]
           },
@@ -21359,7 +21232,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 241
+                "line": 242
               }
             ]
           },
@@ -21376,7 +21249,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 244
+                "line": 245
               }
             ]
           },
@@ -21427,7 +21300,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 245
+                "line": 246
               }
             ]
           },
@@ -21444,7 +21317,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 242
+                "line": 243
               }
             ]
           },
@@ -21461,7 +21334,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 234
+                "line": 235
               }
             ]
           },
@@ -21478,7 +21351,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 235
+                "line": 236
               }
             ]
           },
@@ -21495,7 +21368,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 230
+                "line": 231
               }
             ]
           },
@@ -21512,7 +21385,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 231
+                "line": 232
               }
             ]
           },
@@ -21529,7 +21402,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 243
+                "line": 244
               }
             ]
           },
@@ -21546,7 +21419,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 236
+                "line": 237
               }
             ]
           }
@@ -21560,7 +21433,7 @@
       "registration_name": "ProfessionGroupDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-        "line": 246,
+        "line": 247,
         "installer": "platform_v1.character_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -21602,7 +21475,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 248
+                "line": 249
               }
             ]
           },
@@ -21653,7 +21526,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 249
+                "line": 250
               }
             ]
           }
@@ -21667,7 +21540,7 @@
       "registration_name": "ProfessionItemBonusDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-        "line": 126,
+        "line": 127,
         "installer": "platform_v1.character_content_transaction.install_character_usertypes_abilities",
         "namespace": "ccb"
       },
@@ -21710,7 +21583,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 128
+                "line": 129
               }
             ]
           },
@@ -21727,7 +21600,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/content_character/handles_b.h",
-                "line": 288
+                "line": 299
               }
             ]
           },
@@ -21744,7 +21617,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/content_character/handles_b.h",
-                "line": 289
+                "line": 300
               }
             ]
           },
@@ -21761,7 +21634,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 129
+                "line": 130
               }
             ]
           }
@@ -21775,7 +21648,7 @@
       "registration_name": "ProfessionItemSubstitutionDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-        "line": 122,
+        "line": 123,
         "installer": "platform_v1.character_content_transaction.install_character_usertypes_abilities",
         "namespace": "ccb"
       },
@@ -21818,7 +21691,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 124
+                "line": 125
               }
             ]
           },
@@ -21835,7 +21708,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/content_character/handles_b.h",
-                "line": 223
+                "line": 234
               }
             ]
           },
@@ -21852,7 +21725,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/content_character/handles_b.h",
-                "line": 224
+                "line": 235
               }
             ]
           },
@@ -21869,7 +21742,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 125
+                "line": 126
               }
             ]
           }
@@ -21883,7 +21756,7 @@
       "registration_name": "ProficiencyCategoryDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 656,
+        "line": 307,
         "installer": "platform_v1.items_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -21925,7 +21798,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 658
+                "line": 309
               }
             ]
           },
@@ -21941,8 +21814,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 317
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 312
               }
             ]
           },
@@ -21958,8 +21831,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 318
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 313
               }
             ]
           }
@@ -21973,7 +21846,7 @@
       "registration_name": "ProficiencyDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 659,
+        "line": 310,
         "installer": "platform_v1.items_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -22015,7 +21888,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 663
+                "line": 314
               }
             ]
           },
@@ -22032,7 +21905,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 661
+                "line": 312
               }
             ]
           },
@@ -22048,8 +21921,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 322
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 317
               }
             ]
           },
@@ -22065,8 +21938,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 323
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 318
               }
             ]
           },
@@ -22083,7 +21956,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 662
+                "line": 313
               }
             ]
           }
@@ -22097,7 +21970,7 @@
       "registration_name": "RecipeCategoryDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 652,
+        "line": 303,
         "installer": "platform_v1.items_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -22139,7 +22012,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 654
+                "line": 305
               }
             ]
           },
@@ -22155,8 +22028,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 311
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 306
               }
             ]
           },
@@ -22172,8 +22045,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 312
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 307
               }
             ]
           },
@@ -22190,7 +22063,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 655
+                "line": 306
               }
             ]
           }
@@ -22204,7 +22077,7 @@
       "registration_name": "RecipeDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 427,
+        "line": 83,
         "installer": "platform_v1.items_content_transaction.install_items_usertypes_recipes_groups",
         "namespace": "ccb"
       },
@@ -22247,7 +22120,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 446
+                "line": 102
               }
             ]
           },
@@ -22264,7 +22137,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 447
+                "line": 103
               }
             ]
           },
@@ -22281,7 +22154,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 444
+                "line": 100
               }
             ]
           },
@@ -22298,7 +22171,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 450
+                "line": 106
               }
             ]
           },
@@ -22315,7 +22188,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 451
+                "line": 107
               }
             ]
           },
@@ -22332,7 +22205,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 449
+                "line": 105
               }
             ]
           },
@@ -22349,7 +22222,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 432
+                "line": 88
               }
             ]
           },
@@ -22366,7 +22239,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 433
+                "line": 89
               }
             ]
           },
@@ -22383,7 +22256,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 430
+                "line": 86
               }
             ]
           },
@@ -22400,7 +22273,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 429
+                "line": 85
               }
             ]
           },
@@ -22417,7 +22290,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 445
+                "line": 101
               }
             ]
           },
@@ -22434,7 +22307,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 439
+                "line": 95
               }
             ]
           },
@@ -22450,8 +22323,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 109
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 111
               }
             ]
           },
@@ -22467,8 +22340,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 110
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 112
               }
             ]
           },
@@ -22485,7 +22358,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 453
+                "line": 109
               }
             ]
           },
@@ -22502,7 +22375,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 443
+                "line": 99
               }
             ]
           },
@@ -22519,7 +22392,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 437
+                "line": 93
               }
             ]
           },
@@ -22536,7 +22409,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 438
+                "line": 94
               }
             ]
           },
@@ -22553,7 +22426,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 452
+                "line": 108
               }
             ]
           },
@@ -22570,7 +22443,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 442
+                "line": 98
               }
             ]
           },
@@ -22587,7 +22460,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 440
+                "line": 96
               }
             ]
           },
@@ -22604,7 +22477,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 441
+                "line": 97
               }
             ]
           },
@@ -22621,7 +22494,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 431
+                "line": 87
               }
             ]
           },
@@ -22638,7 +22511,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 448
+                "line": 104
               }
             ]
           },
@@ -22655,7 +22528,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 434
+                "line": 90
               }
             ]
           },
@@ -22672,7 +22545,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 436
+                "line": 92
               }
             ]
           },
@@ -22689,7 +22562,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 435
+                "line": 91
               }
             ]
           }
@@ -22703,7 +22576,7 @@
       "registration_name": "RecipeGroupDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 473,
+        "line": 129,
         "installer": "platform_v1.items_content_transaction.install_items_usertypes_recipes_groups",
         "namespace": "ccb"
       },
@@ -22746,7 +22619,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 475
+                "line": 131
               }
             ]
           },
@@ -22762,8 +22635,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 239
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 234
               }
             ]
           },
@@ -22779,8 +22652,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 240
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 235
               }
             ]
           },
@@ -22797,7 +22670,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 476
+                "line": 132
               }
             ]
           },
@@ -22814,7 +22687,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 477
+                "line": 133
               }
             ]
           },
@@ -22831,7 +22704,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 478
+                "line": 134
               }
             ]
           }
@@ -26404,7 +26277,7 @@
       "registration_name": "RequirementDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 463,
+        "line": 119,
         "installer": "platform_v1.items_content_transaction.install_items_usertypes_recipes_groups",
         "namespace": "ccb"
       },
@@ -26447,7 +26320,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 466
+                "line": 122
               }
             ]
           },
@@ -26464,7 +26337,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 467
+                "line": 123
               }
             ]
           },
@@ -26481,7 +26354,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 465
+                "line": 121
               }
             ]
           },
@@ -26497,8 +26370,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 154
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 156
               }
             ]
           },
@@ -26514,8 +26387,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 155
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 157
               }
             ]
           },
@@ -26532,7 +26405,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 471
+                "line": 127
               }
             ]
           },
@@ -26549,7 +26422,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 472
+                "line": 128
               }
             ]
           },
@@ -26566,7 +26439,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 468
+                "line": 124
               }
             ]
           },
@@ -26583,7 +26456,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 470
+                "line": 126
               }
             ]
           },
@@ -26600,7 +26473,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 469
+                "line": 125
               }
             ]
           }
@@ -26928,7 +26801,7 @@
       "registration_name": "ScentTypeDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 479,
+        "line": 135,
         "installer": "platform_v1.items_content_transaction.install_items_usertypes_recipes_groups",
         "namespace": "ccb"
       },
@@ -26971,7 +26844,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 481
+                "line": 137
               }
             ]
           },
@@ -26987,8 +26860,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 248
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 243
               }
             ]
           },
@@ -27004,8 +26877,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 249
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 244
               }
             ]
           },
@@ -27022,7 +26895,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 482
+                "line": 138
               }
             ]
           }
@@ -28271,7 +28144,7 @@
       "registration_name": "SkillDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 599,
+        "line": 255,
         "installer": "platform_v1.items_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -28313,7 +28186,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 608
+                "line": 264
               }
             ]
           },
@@ -28330,7 +28203,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 603
+                "line": 259
               }
             ]
           },
@@ -28347,7 +28220,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 609
+                "line": 265
               }
             ]
           },
@@ -28364,7 +28237,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 601
+                "line": 257
               }
             ]
           },
@@ -28381,7 +28254,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 604
+                "line": 260
               }
             ]
           },
@@ -28398,7 +28271,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 605
+                "line": 261
               }
             ]
           },
@@ -28414,8 +28287,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 177
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 179
               }
             ]
           },
@@ -28431,8 +28304,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 178
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 180
               }
             ]
           },
@@ -28449,7 +28322,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 606
+                "line": 262
               }
             ]
           },
@@ -28466,7 +28339,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 607
+                "line": 263
               }
             ]
           },
@@ -28483,7 +28356,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 602
+                "line": 258
               }
             ]
           }
@@ -28497,7 +28370,7 @@
       "registration_name": "SkillDisplayDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 596,
+        "line": 252,
         "installer": "platform_v1.items_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -28539,7 +28412,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 598
+                "line": 254
               }
             ]
           },
@@ -28555,8 +28428,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 172
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 174
               }
             ]
           },
@@ -28572,8 +28445,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 173
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 175
               }
             ]
           }
@@ -29459,6 +29332,23 @@
             ]
           },
           {
+            "id": "progression",
+            "cpp_members": [
+              "progression"
+            ],
+            "cpp_kind": "member",
+            "lua_access": [
+              "SpellDefinition.progression"
+            ],
+            "disposition": "bound",
+            "evidence": [
+              {
+                "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
+                "line": 109
+              }
+            ]
+          },
+          {
             "id": "stat",
             "cpp_members": [
               "stat"
@@ -29967,7 +29857,7 @@
       "registration_name": "TechniqueDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-        "line": 130,
+        "line": 131,
         "installer": "platform_v1.character_content_transaction.install_character_usertypes_abilities",
         "namespace": "ccb"
       },
@@ -30010,7 +29900,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 139
+                "line": 140
               }
             ]
           },
@@ -30027,7 +29917,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 141
+                "line": 142
               }
             ]
           },
@@ -30044,7 +29934,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 134
+                "line": 135
               }
             ]
           },
@@ -30061,7 +29951,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 143
+                "line": 144
               }
             ]
           },
@@ -30078,7 +29968,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 142
+                "line": 143
               }
             ]
           },
@@ -30095,7 +29985,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 137
+                "line": 138
               }
             ]
           },
@@ -30112,7 +30002,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 133
+                "line": 134
               }
             ]
           },
@@ -30129,7 +30019,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 132
+                "line": 133
               }
             ]
           },
@@ -30146,7 +30036,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 138
+                "line": 139
               }
             ]
           },
@@ -30163,7 +30053,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/content_character/handles_b.h",
-                "line": 313
+                "line": 324
               }
             ]
           },
@@ -30180,7 +30070,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/content_character/handles_b.h",
-                "line": 314
+                "line": 325
               }
             ]
           },
@@ -30197,7 +30087,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 144
+                "line": 145
               }
             ]
           },
@@ -30214,7 +30104,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 140
+                "line": 141
               }
             ]
           },
@@ -30231,7 +30121,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 135
+                "line": 136
               }
             ]
           },
@@ -30248,7 +30138,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 136
+                "line": 137
               }
             ]
           }
@@ -31194,7 +31084,7 @@
       "registration_name": "ToolQualityDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 592,
+        "line": 248,
         "installer": "platform_v1.items_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -31236,7 +31126,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 594
+                "line": 250
               }
             ]
           },
@@ -31252,8 +31142,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 166
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 168
               }
             ]
           },
@@ -31269,8 +31159,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 167
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 169
               }
             ]
           },
@@ -31287,7 +31177,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 595
+                "line": 251
               }
             ]
           }
@@ -33531,7 +33421,7 @@
       "registration_name": "VitaminDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 610,
+        "line": 266,
         "installer": "platform_v1.items_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -33573,7 +33463,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 616
+                "line": 272
               }
             ]
           },
@@ -33590,7 +33480,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 614
+                "line": 270
               }
             ]
           },
@@ -33607,7 +33497,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 615
+                "line": 271
               }
             ]
           },
@@ -33624,7 +33514,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 617
+                "line": 273
               }
             ]
           },
@@ -33641,7 +33531,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 612
+                "line": 268
               }
             ]
           },
@@ -33657,8 +33547,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 191
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 193
               }
             ]
           },
@@ -33674,8 +33564,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 192
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 194
               }
             ]
           },
@@ -33692,7 +33582,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 613
+                "line": 269
               }
             ]
           }
@@ -33898,7 +33788,7 @@
       "registration_name": "WeaponCategoryDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-        "line": 664,
+        "line": 315,
         "installer": "platform_v1.items_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -33940,7 +33830,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 666
+                "line": 317
               }
             ]
           },
@@ -33956,8 +33846,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 329
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 324
               }
             ]
           },
@@ -33973,8 +33863,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 330
+                "path": "src/scripting/lua_platform/content_items/catalog_handle_structs.h",
+                "line": 325
               }
             ]
           },
@@ -33991,7 +33881,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
-                "line": 667
+                "line": 318
               }
             ]
           }
@@ -34372,7 +34262,7 @@
       "registration_name": "WidgetDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-        "line": 250,
+        "line": 251,
         "installer": "platform_v1.character_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -34414,7 +34304,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 253
+                "line": 254
               }
             ]
           },
@@ -34431,7 +34321,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 255
+                "line": 256
               }
             ]
           },
@@ -34448,7 +34338,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 256
+                "line": 257
               }
             ]
           },
@@ -34465,7 +34355,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 258
+                "line": 259
               }
             ]
           },
@@ -34482,7 +34372,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 254
+                "line": 255
               }
             ]
           },
@@ -34499,7 +34389,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 260
+                "line": 261
               }
             ]
           },
@@ -34516,7 +34406,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 259
+                "line": 260
               }
             ]
           },
@@ -34533,7 +34423,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 257
+                "line": 258
               }
             ]
           },
@@ -34550,7 +34440,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
-                "line": 252
+                "line": 253
               }
             ]
           },

@@ -224,7 +224,7 @@ class RepositoryNativeInventoryGeneratorTest(unittest.TestCase):
         inventory = self.inventory
         self.assertEqual(inventory["schema_version"], 2)
         self.assertEqual(len(inventory["id_kinds"]), 131)
-        self.assertEqual(len(inventory["json_types"]), 192)
+        self.assertEqual(len(inventory["json_types"]), 191)
         self.assertEqual(len(inventory["event_types"]), 114)
         self.assertEqual(
             [event["type"] for event in inventory["event_types"][-2:]],

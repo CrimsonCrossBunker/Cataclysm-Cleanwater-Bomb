@@ -453,12 +453,6 @@
       "synchronized": true
     },
     {
-      "declared_class": "MathFunctionDefinition",
-      "in_public_contract": true,
-      "native_name": "MathFunctionDefinition",
-      "synchronized": true
-    },
-    {
       "declared_class": "MigrationDefinition",
       "in_public_contract": true,
       "native_name": "MigrationDefinition",
@@ -1109,13 +1103,13 @@
   ],
   "platform_sync": {
     "contract_export_roots_missing_from_inventory": [],
-    "luals_class_count": 1416,
-    "luals_function_count": 1835,
-    "native_export_root_count": 184,
-    "native_export_roots_declared": 184,
-    "native_export_roots_in_public_contract": 184,
-    "native_registration_file_count": 392,
-    "public_contract_export_root_count": 184,
+    "luals_class_count": 1415,
+    "luals_function_count": 1833,
+    "native_export_root_count": 183,
+    "native_export_roots_declared": 183,
+    "native_export_roots_in_public_contract": 183,
+    "native_registration_file_count": 403,
+    "public_contract_export_root_count": 183,
     "synchronized": true,
     "unmatched_native_export_roots": []
   },

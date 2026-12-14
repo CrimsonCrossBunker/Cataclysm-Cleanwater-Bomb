@@ -4561,8 +4561,9 @@ local ShopkeeperDefinition = {}
 ---@param item_group string Item-group id matched by this entry.
 ---@param message string|LocalizedText Message shown when the entry matches.
 ---@param rate? integer Optional consumption rate override for ShopkeeperConsumptionRates entries.
+---@param condition_handler? string Optional predicate receiving CcbNpcShopConditionContext.
 ---@return ShopkeeperDefinition self
-function ShopkeeperDefinition:entry(item, category, item_group, message, rate) end
+function ShopkeeperDefinition:entry(item, category, item_group, message, rate, condition_handler) end
 
 ---@class MagicTypeDefinitionOptions
 ---@field id string Stable magic-system id.
@@ -4587,19 +4588,19 @@ function MagicTypeDefinition:cannot_cast_when(flag_id) end
 ---@return MagicTypeDefinition self
 function MagicTypeDefinition:progression(level_for_experience_handler, experience_for_level_handler) end
 
----@param handler_id string Named handler returning non-negative casting experience from `{ magic_type_id, spell_id, phase, caster }`.
+---@param handler_id string Named handler returning non-negative casting experience from `{ magic_type_id, spell_id, phase, input, caster }`.
 ---@return MagicTypeDefinition self
 function MagicTypeDefinition:casting_experience(handler_id) end
 
----@param handler_id string Named handler returning a failure chance from zero through one.
+---@param handler_id string Named handler returning a failure chance from zero through one from `{ magic_type_id, spell_id, phase, input, caster }`.
 ---@return MagicTypeDefinition self
 function MagicTypeDefinition:failure_chance(handler_id) end
 
----@param handler_id string Named handler returning a non-negative failed-cast cost fraction.
+---@param handler_id string Named handler returning a non-negative failed-cast cost fraction from `{ magic_type_id, spell_id, phase, input, caster }`.
 ---@return MagicTypeDefinition self
 function MagicTypeDefinition:failure_cost(handler_id) end
 
----@param handler_id string Named handler returning a non-negative failed-cast experience fraction.
+---@param handler_id string Named handler returning a non-negative failed-cast experience fraction from `{ magic_type_id, spell_id, phase, input, caster }`.
 ---@return MagicTypeDefinition self
 function MagicTypeDefinition:failure_experience(handler_id) end
 
@@ -6554,11 +6555,6 @@ local EventStatisticDefinition = {}
 ---@field where_lte any
 ---@field where_statistic any
 local EventTransformationDefinition = {}
----@class MathFunctionDefinition
----@field arguments any
----@field id any
----@field returns any
-local MathFunctionDefinition = {}
 ---@class MissionPhasePayload
 ---@field mission MissionToken Exact live mission instance.
 ---@field mission_type GameId GameId<mission_type>.
@@ -6670,6 +6666,7 @@ local RelicProcgenDefinition = {}
 ---@field learn_spell any
 ---@field lua_effect any
 ---@field lua_impact fun(self:SpellDefinition, handler:string):SpellDefinition Run the handler for each tile accepted by the native spell area. The payload includes the live caster, the bubble position and an optional target_creature.
+---@field progression fun(self:SpellDefinition, level_handler:string, experience_handler:string):SpellDefinition Named handlers overriding level-for-experience and experience-for-level progression.
 ---@field stat any
 ---@field stat_range any
 ---@field target any
@@ -7000,9 +6997,6 @@ function CcbPlatformContent.EventStatistic(options) end
 ---@param options CcbLuaValue
 ---@return any
 function CcbPlatformContent.EventTransformation(options) end
----@param options CcbLuaValue
----@return any
-function CcbPlatformContent.MathFunction(options) end
 
 ---@class MissionDefinitionOptions
 ---@field id string
@@ -7056,6 +7050,7 @@ function CcbPlatformContent.Mission(options) end
 ---@field [string] any
 
 ---@class CcbMutationReflexCondition
+---@field handler? string Named boolean reflex handler evaluated for this condition.
 ---@field message_on? string|LocalizedText
 ---@field msg_on? string|LocalizedText
 ---@field message_off? string|LocalizedText
@@ -7158,9 +7153,6 @@ function CcbPlatformContent.edit_event_statistic(id) end
 ---@param id string
 ---@return any
 function CcbPlatformContent.edit_event_transformation(id) end
----@param id string
----@return any
-function CcbPlatformContent.edit_math_function(id) end
 ---@param id string
 ---@return any
 function CcbPlatformContent.edit_mission(id) end
@@ -7585,10 +7577,10 @@ function CcbPlatformContent.define_region_settings_map_extras(options) end
 ---@field id? string Set id or abstract.
 ---@field abstract? string
 ---@field copy_from? string Parent magic type or abstract id.
----@field get_level_formula? string Native one-argument experience-to-level formula, paired with exp_for_level_formula.
----@field exp_for_level_formula? string Native one-argument level-to-experience formula.
----@field casting_xp_formula? string Native zero-argument casting experience formula.
----@field failure_chance_formula? string Native zero-argument casting failure formula.
+---@field get_level_formula? string Named Lua handler receiving `{ magic_type_id, spell_id, phase, input, experience, caster }` (`phase = "level_for_experience"`) and returning a non-negative level, paired with exp_for_level_formula.
+---@field exp_for_level_formula? string Named Lua handler receiving `{ magic_type_id, spell_id, phase, input, level, caster }` (`phase = "experience_for_level"`) and returning non-negative required experience.
+---@field casting_xp_formula? string Named Lua handler receiving `{ magic_type_id, spell_id, phase, input, caster }` (`phase = "casting_experience"`) and returning non-negative casting experience.
+---@field failure_chance_formula? string Named Lua handler receiving `{ magic_type_id, spell_id, phase, input, caster }` (`phase = "failure_chance"`) and returning a failure chance in `0..1`.
 ---@field energy_source? string|StaticSpellEnergy
 ---@field cannot_cast_flags? string|string[] Native blocking Character flags, added to inherited flags.
 ---@field cannot_cast_message? string|LocalizedText
@@ -8094,7 +8086,7 @@ function CcbPlatformContent.define_fault_fix(options) end
 ---@param options StaticVehicleGroupOptions
 function CcbPlatformContent.define_vehicle_group(options) end
 
----@alias WidgetReading "activity_level"|"bmi_permil"|"body_temp"|"body_temp_delta"|"bodypart_health"|"fine_detail_vision_mod"|"health"|"instant_thirst"|"mana_max"|"moon_phase"|"pain"|"power_max"|"power_percentage"|"sleepiness"|"bodypart_effect_intensity"|"effect_intensity"|"item_radiation"|"spell_level"|"vitamin"|"character_variable"|"global_variable"
+---@alias WidgetReading "activity_level"|"bmi_permil"|"body_temp"|"body_temp_delta"|"bodypart_health"|"fine_detail_vision_mod"|"health"|"instant_thirst"|"mana_max"|"moon_phase"|"pain"|"power_max"|"power_percentage"|"sleepiness"|"thirst"|"bodypart_effect_intensity"|"effect_intensity"|"item_radiation"|"spell_level"|"vitamin"|"character_variable"|"global_variable"
 ---@alias WidgetState "controlling_vehicle"|"has_bionics"|"oxygen_not_full"|"movement_mode"|"safe_mode_trigger"|"terrain_type"|"visible_monsters"|"wielded_flag"|"worn_flag"
 ---@class StaticWidgetConditions
 ---@field compare fun(reading:WidgetReading, operator:"=="|"!="|">"|">="|"<"|"<=", threshold:number, argument?:string):StaticDialoguePredicate Item radiation takes a flag, vitamins, spells and effects take an ID, and variables take a key. Body-part readings use the displayed body part.
@@ -9088,7 +9080,7 @@ function CcbPlatformContent.define_npc(options) end
 ---@field shopkeeper GameHandle The NPC whose policy is being evaluated.
 ---@field item? GameHandle Candidate item for a price rule.
 ---@field owner_id string NPC class or faction ID.
----@field policy_kind "npc_class_shop_group"|"npc_class_price_rule"|"faction_price_rule"
+---@field policy_kind "npc_class_shop_group"|"npc_class_price_rule"|"faction_price_rule"|"shopkeeper_blacklist"|"shopkeeper_whitelist"|"shopkeeper_consumption_rate"
 ---@field selector_kind "item"|"group"|"category"|"all"
 ---@field selector_id string
 
@@ -9696,7 +9688,7 @@ function CcbPlatformContent.define_item(options) end
 
 ---@alias StaticDialogueActorState 'male'|'female'|'available'|'following'|'friendly'|'hostile'
 ---| 'offers_skill_training'|'offers_style_training'|'offers_spell_training'
----| 'mission_complete'|'mission_incomplete'|'mission_failed'|'has_activity'|'has_weapon'|'outside'|'is_avatar'|'is_npc'|'is_character'
+---| 'mission_complete'|'mission_incomplete'|'mission_failed'|'has_activity'|'has_weapon'|'outside'|'is_avatar'|'is_npc'|'is_character'|'can_see'|'deaf'
 
 ---@class StaticDialoguePredicates
 do
@@ -19384,8 +19376,8 @@ function CcbSpellsApi.adjust_casting(character, property, amount, options) end
 ---@field spell_class? string
 ---@field damage_type? string
 ---@field magic_type? string
----@field get_level_formula? string
----@field exp_for_level_formula? string
+---@field get_level_formula? string Named Lua handler receiving `{ magic_type_id, spell_id, phase, input, experience, caster }` (`phase = "level_for_experience"`) and returning a non-negative level, paired with exp_for_level_formula.
+---@field exp_for_level_formula? string Named Lua handler receiving `{ magic_type_id, spell_id, phase, input, level, caster }` (`phase = "experience_for_level"`) and returning non-negative required experience.
 ---@field teachable? boolean
 ---@field sound_ambient? boolean
 ---@field max_book_level? integer
@@ -19464,6 +19456,7 @@ function CcbPlatformContent.define_spell(options) end
 ---@field target_size integer Native creature size ordinal.
 ---@field attacker_strength integer Current attacker's strength.
 ---@field target_grab_strength integer Monster grab strength, or zero for a Character.
+---@field target_bodytype string Native target creature bodytype ID.
 
 ---@class CcbTechniqueApplicationContext
 ---@field technique_id string

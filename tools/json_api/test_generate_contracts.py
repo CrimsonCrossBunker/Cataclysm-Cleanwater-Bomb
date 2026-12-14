@@ -99,6 +99,33 @@ class ParserFixtureTest(unittest.TestCase):
             entries[0]["compile_context"],
             entries[1]["compile_context"])
 
+    def test_json_registration_scans_split_initialize_helpers(self) -> None:
+        source = """
+        void DynamicDataLoader::initialize()
+        {
+            initialize_core_registrations();
+        }
+        void DynamicDataLoader::initialize_core_registrations()
+        {
+            add( "alpha", &loader::load_alpha );
+        }
+        void DynamicDataLoader::initialize_world_registrations()
+        {
+            add( "beta", &loader::load_beta );
+        }
+        """
+        entries = parse_json_registrations(source)
+        self.assertEqual([entry["type"] for entry in entries], ["alpha", "beta"])
+        self.assertEqual([entry["registration_order"] for entry in entries], [0, 1])
+        self.assertEqual(
+            entries[0]["source"]["symbol"],
+            "DynamicDataLoader::initialize_core_registrations",
+        )
+        self.assertEqual(
+            entries[1]["source"]["symbol"],
+            "DynamicDataLoader::initialize_world_registrations",
+        )
+
     def test_non_literal_json_registration_fails_closed(self) -> None:
         source = """
         void DynamicDataLoader::initialize()
@@ -117,13 +144,13 @@ class RepositoryParityTest(unittest.TestCase):
 
     def test_runtime_registry_parity(self) -> None:
         payload = self.payloads["json_object_types"]
-        self.assertEqual(payload["summary"]["registration_calls"], 193)
-        self.assertEqual(payload["summary"]["registered_types"], 192)
-        self.assertEqual(payload["summary"]["observed_types"], 73)
+        self.assertEqual(payload["summary"]["registration_calls"], 192)
+        self.assertEqual(payload["summary"]["registered_types"], 191)
+        self.assertEqual(payload["summary"]["observed_types"], 67)
         self.assertEqual(payload["summary"]["observed_not_registered"], [])
         registrations = sum(len(entry["registrations"])
                             for entry in payload["entries"])
-        self.assertEqual(registrations, 193)
+        self.assertEqual(registrations, 192)
 
     def test_generated_snapshots_match(self) -> None:
         for kind, filename in OUTPUT_NAMES.items():
@@ -161,7 +188,7 @@ class RepositoryParityTest(unittest.TestCase):
             for entry in json_entries
             if entry["field_contract"]["status"] == "unclassified"
         ]
-        self.assertEqual(len(unclassified), 192)
+        self.assertEqual(len(unclassified), 191)
         self.assertTrue(all(entry["schema"]["status"] ==
                         "none" for entry in json_entries))
 

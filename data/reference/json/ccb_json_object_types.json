@@ -4,7 +4,7 @@
   "inventory_kind": "json_object_types",
   "source": {
     "project": "Cataclysm-Cleanwater-Bomb",
-    "source_fingerprint": "sha256:29a41220b454d2d7635923658b7c8c3ae9da759e10f58dab85698d1b0be54c0e",
+    "source_fingerprint": "sha256:f18a21dad2c26ffffde0ab634d70cf66c64c37bcb69a967a8a6c5f3957d17f28",
     "contract_roots": [
       "data/core",
       "data/json",
@@ -15,10 +15,10 @@
     "registrations": "src/domains/game/init.cpp#DynamicDataLoader::initialize"
   },
   "summary": {
-    "registration_calls": 193,
-    "registered_types": 192,
-    "observed_types": 73,
-    "registered_and_observed": 73,
+    "registration_calls": 192,
+    "registered_types": 191,
+    "observed_types": 67,
+    "registered_and_observed": 67,
     "registered_not_observed": [
       "EXTERNAL_OPTION",
       "ITEM_BLACKLIST",
@@ -58,6 +58,7 @@
       "emit",
       "end_screen",
       "explosion_light",
+      "faction",
       "faction_mission",
       "fault",
       "fault_fix",
@@ -69,12 +70,13 @@
       "help",
       "hit_range",
       "item_action",
-      "jmath_function",
       "json_flag",
       "map_extra_collection",
+      "mission_definition",
       "mod_migration",
       "mod_tileset",
       "monster_adjustment",
+      "monster_attack",
       "monster_flag",
       "mood_face",
       "morale_type",
@@ -115,6 +117,8 @@
       "rotatable_symbol",
       "scent_type",
       "score",
+      "shopkeeper_blacklist",
+      "shopkeeper_consumption_rates",
       "shopkeeper_whitelist",
       "skill",
       "skill_display_type",
@@ -137,12 +141,13 @@
       "vehicle_spawn",
       "weather_generator",
       "weather_type",
+      "widget",
       "wound",
       "wound_fix"
     ],
     "observed_not_registered": [],
-    "tracked_json_files": 97,
-    "top_level_objects": 1138,
+    "tracked_json_files": 92,
+    "top_level_objects": 1018,
     "top_level_objects_without_string_type": 0,
     "schema_complete_types": 0
   },
@@ -164,8 +169,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 349,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 353,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -205,7 +210,7 @@
       "type": "ITEM",
       "registrations": [
         {
-          "registration_order": 83,
+          "registration_order": 82,
           "type": "ITEM",
           "handler_kind": "direct_function",
           "handler_symbol": "items::load",
@@ -213,8 +218,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 448,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 454,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -259,7 +264,7 @@
       "type": "ITEM_BLACKLIST",
       "registrations": [
         {
-          "registration_order": 143,
+          "registration_order": 142,
           "type": "ITEM_BLACKLIST",
           "handler_kind": "lambda",
           "handler_symbol": "load_item_blacklist",
@@ -267,8 +272,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 530,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 536,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -308,7 +313,7 @@
       "type": "ITEM_CATEGORY",
       "registrations": [
         {
-          "registration_order": 84,
+          "registration_order": 83,
           "type": "ITEM_CATEGORY",
           "handler_kind": "direct_function",
           "handler_symbol": "item_category::load_item_cat",
@@ -316,8 +321,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 449,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 455,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -357,7 +362,7 @@
       "type": "LOOT_ZONE",
       "registrations": [
         {
-          "registration_order": 92,
+          "registration_order": 91,
           "type": "LOOT_ZONE",
           "handler_kind": "direct_function",
           "handler_symbol": "zone_type::load_zones",
@@ -365,8 +370,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 467,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 473,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -406,7 +411,7 @@
       "type": "MIGRATION",
       "registrations": [
         {
-          "registration_order": 85,
+          "registration_order": 84,
           "type": "MIGRATION",
           "handler_kind": "lambda",
           "handler_symbol": "load_migration",
@@ -414,8 +419,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 451,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 457,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -455,7 +460,7 @@
       "type": "MOD_INFO",
       "registrations": [
         {
-          "registration_order": 147,
+          "registration_order": 146,
           "type": "MOD_INFO",
           "handler_kind": "direct_function",
           "handler_symbol": "load_ignored_type",
@@ -463,8 +468,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 544,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 553,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -509,7 +514,7 @@
       "type": "MONSTER",
       "registrations": [
         {
-          "registration_order": 89,
+          "registration_order": 88,
           "type": "MONSTER",
           "handler_kind": "lambda",
           "handler_symbol": "MonsterGenerator::generator",
@@ -517,8 +522,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 459,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 465,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -563,7 +568,7 @@
       "type": "MONSTER_BLACKLIST",
       "registrations": [
         {
-          "registration_order": 50,
+          "registration_order": 49,
           "type": "MONSTER_BLACKLIST",
           "handler_kind": "direct_function",
           "handler_symbol": "MonsterGroupManager::LoadMonsterBlacklist",
@@ -571,8 +576,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 398,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 401,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -612,7 +617,7 @@
       "type": "MONSTER_FACTION",
       "registrations": [
         {
-          "registration_order": 153,
+          "registration_order": 152,
           "type": "MONSTER_FACTION",
           "handler_kind": "direct_function",
           "handler_symbol": "monfactions::load_monster_faction",
@@ -620,8 +625,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 552,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 561,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -666,7 +671,7 @@
       "type": "MONSTER_WHITELIST",
       "registrations": [
         {
-          "registration_order": 51,
+          "registration_order": 50,
           "type": "MONSTER_WHITELIST",
           "handler_kind": "direct_function",
           "handler_symbol": "MonsterGroupManager::LoadMonsterWhitelist",
@@ -674,8 +679,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 399,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 402,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -715,7 +720,7 @@
       "type": "SCENARIO_BLACKLIST",
       "registrations": [
         {
-          "registration_order": 56,
+          "registration_order": 55,
           "type": "SCENARIO_BLACKLIST",
           "handler_kind": "direct_function",
           "handler_symbol": "scen_blacklist::load_scen_blacklist",
@@ -723,8 +728,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 404,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 407,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -764,7 +769,7 @@
       "type": "SPECIES",
       "registrations": [
         {
-          "registration_order": 90,
+          "registration_order": 89,
           "type": "SPECIES",
           "handler_kind": "lambda",
           "handler_symbol": "MonsterGenerator::generator",
@@ -772,8 +777,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 462,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 468,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -813,7 +818,7 @@
       "type": "SPELL",
       "registrations": [
         {
-          "registration_order": 173,
+          "registration_order": 172,
           "type": "SPELL",
           "handler_kind": "direct_function",
           "handler_symbol": "spell_type::load_spell",
@@ -821,8 +826,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 584,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 593,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -867,7 +872,7 @@
       "type": "TRAIT_BLACKLIST",
       "registrations": [
         {
-          "registration_order": 144,
+          "registration_order": 143,
           "type": "TRAIT_BLACKLIST",
           "handler_kind": "lambda",
           "handler_symbol": "mutation_branch::load_trait_blacklist",
@@ -875,8 +880,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 533,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 539,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -916,7 +921,7 @@
       "type": "TRAIT_MIGRATION",
       "registrations": [
         {
-          "registration_order": 145,
+          "registration_order": 144,
           "type": "TRAIT_MIGRATION",
           "handler_kind": "lambda",
           "handler_symbol": "mutation_branch::load_trait_migration",
@@ -924,8 +929,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 537,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 543,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -973,8 +978,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 348,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 352,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -1014,7 +1019,7 @@
       "type": "achievement",
       "registrations": [
         {
-          "registration_order": 181,
+          "registration_order": 180,
           "type": "achievement",
           "handler_kind": "direct_function",
           "handler_symbol": "achievement::load_achievement",
@@ -1022,8 +1027,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 592,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 601,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -1068,7 +1073,7 @@
       "type": "activity_type",
       "registrations": [
         {
-          "registration_order": 21,
+          "registration_order": 20,
           "type": "activity_type",
           "handler_kind": "direct_function",
           "handler_symbol": "activity_type::load_all",
@@ -1076,8 +1081,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 369,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 372,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -1122,7 +1127,7 @@
       "type": "addiction_type",
       "registrations": [
         {
-          "registration_order": 22,
+          "registration_order": 21,
           "type": "addiction_type",
           "handler_kind": "direct_function",
           "handler_symbol": "add_type::load_add_types",
@@ -1130,8 +1135,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 370,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 373,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -1176,7 +1181,7 @@
       "type": "ammo_effect",
       "registrations": [
         {
-          "registration_order": 17,
+          "registration_order": 16,
           "type": "ammo_effect",
           "handler_kind": "direct_function",
           "handler_symbol": "ammo_effects::load",
@@ -1184,8 +1189,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 365,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 368,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -1225,7 +1230,7 @@
       "type": "ammunition_type",
       "registrations": [
         {
-          "registration_order": 53,
+          "registration_order": 52,
           "type": "ammunition_type",
           "handler_kind": "direct_function",
           "handler_symbol": "ammunition_type::load_ammunition_type",
@@ -1233,8 +1238,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 401,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 404,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -1279,7 +1284,7 @@
       "type": "anatomy",
       "registrations": [
         {
-          "registration_order": 171,
+          "registration_order": 170,
           "type": "anatomy",
           "handler_kind": "direct_function",
           "handler_symbol": "anatomy::load_anatomy",
@@ -1287,8 +1292,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 582,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 591,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -1328,7 +1333,7 @@
       "type": "ascii_art",
       "registrations": [
         {
-          "registration_order": 64,
+          "registration_order": 63,
           "type": "ascii_art",
           "handler_kind": "direct_function",
           "handler_symbol": "ascii_art::load_ascii_art",
@@ -1336,8 +1341,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 412,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 415,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -1377,7 +1382,7 @@
       "type": "attack_vector",
       "registrations": [
         {
-          "registration_order": 105,
+          "registration_order": 104,
           "type": "attack_vector",
           "handler_kind": "direct_function",
           "handler_symbol": "attack_vector::load_attack_vectors",
@@ -1385,8 +1390,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 481,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 487,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -1431,7 +1436,7 @@
       "type": "bash_damage_profile",
       "registrations": [
         {
-          "registration_order": 26,
+          "registration_order": 25,
           "type": "bash_damage_profile",
           "handler_kind": "direct_function",
           "handler_symbol": "bash_damage_profile::load_all",
@@ -1439,8 +1444,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 374,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 377,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -1480,7 +1485,7 @@
       "type": "behavior",
       "registrations": [
         {
-          "registration_order": 152,
+          "registration_order": 151,
           "type": "behavior",
           "handler_kind": "direct_function",
           "handler_symbol": "behavior::load_behavior",
@@ -1488,8 +1493,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 550,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 559,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -1529,7 +1534,7 @@
       "type": "bionic",
       "registrations": [
         {
-          "registration_order": 27,
+          "registration_order": 26,
           "type": "bionic",
           "handler_kind": "direct_function",
           "handler_symbol": "bionic_data::load_bionic",
@@ -1537,8 +1542,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 375,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 378,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -1583,7 +1588,7 @@
       "type": "bionic_migration",
       "registrations": [
         {
-          "registration_order": 28,
+          "registration_order": 27,
           "type": "bionic_migration",
           "handler_kind": "direct_function",
           "handler_symbol": "bionic_data::load_bionic_migration",
@@ -1591,8 +1596,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 376,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 379,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -1632,7 +1637,7 @@
       "type": "body_graph",
       "registrations": [
         {
-          "registration_order": 170,
+          "registration_order": 169,
           "type": "body_graph",
           "handler_kind": "direct_function",
           "handler_symbol": "bodygraph::load_bodygraphs",
@@ -1640,8 +1645,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 581,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 590,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -1681,7 +1686,7 @@
       "type": "body_part",
       "registrations": [
         {
-          "registration_order": 168,
+          "registration_order": 167,
           "type": "body_part",
           "handler_kind": "direct_function",
           "handler_symbol": "body_part_type::load_bp",
@@ -1689,8 +1694,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 579,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 588,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -1735,7 +1740,7 @@
       "type": "butchery_requirement",
       "registrations": [
         {
-          "registration_order": 160,
+          "registration_order": 159,
           "type": "butchery_requirement",
           "handler_kind": "direct_function",
           "handler_symbol": "butchery_requirements::load_butchery_req",
@@ -1743,8 +1748,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 569,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 578,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -1784,7 +1789,7 @@
       "type": "camp_migration",
       "registrations": [
         {
-          "registration_order": 109,
+          "registration_order": 108,
           "type": "camp_migration",
           "handler_kind": "direct_function",
           "handler_symbol": "overmap::load_oter_id_camp_migration",
@@ -1792,8 +1797,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 485,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 491,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -1833,7 +1838,7 @@
       "type": "character_mod",
       "registrations": [
         {
-          "registration_order": 167,
+          "registration_order": 166,
           "type": "character_mod",
           "handler_kind": "direct_function",
           "handler_symbol": "character_modifier::load_character_modifiers",
@@ -1841,8 +1846,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 578,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 587,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -1887,7 +1892,7 @@
       "type": "charge_removal_blacklist",
       "registrations": [
         {
-          "registration_order": 86,
+          "registration_order": 85,
           "type": "charge_removal_blacklist",
           "handler_kind": "callable",
           "handler_symbol": "load_charge_removal_blacklist",
@@ -1895,8 +1900,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 455,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 461,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -1936,7 +1941,7 @@
       "type": "city",
       "registrations": [
         {
-          "registration_order": 119,
+          "registration_order": 118,
           "type": "city",
           "handler_kind": "direct_function",
           "handler_symbol": "city::load_city",
@@ -1944,8 +1949,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 495,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 501,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -1985,7 +1990,7 @@
       "type": "city_building",
       "registrations": [
         {
-          "registration_order": 122,
+          "registration_order": 121,
           "type": "city_building",
           "handler_kind": "direct_function",
           "handler_symbol": "city_buildings::load",
@@ -1993,8 +1998,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 498,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 504,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -2034,7 +2039,7 @@
       "type": "climbing_aid",
       "registrations": [
         {
-          "registration_order": 104,
+          "registration_order": 103,
           "type": "climbing_aid",
           "handler_kind": "direct_function",
           "handler_symbol": "climbing_aid::load_climbing_aid",
@@ -2042,8 +2047,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 480,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 486,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -2083,7 +2088,7 @@
       "type": "clothing_mod",
       "registrations": [
         {
-          "registration_order": 176,
+          "registration_order": 175,
           "type": "clothing_mod",
           "handler_kind": "direct_function",
           "handler_symbol": "clothing_mods::load",
@@ -2091,8 +2096,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 587,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 596,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -2132,7 +2137,7 @@
       "type": "colordef",
       "registrations": [
         {
-          "registration_order": 146,
+          "registration_order": 145,
           "type": "colordef",
           "handler_kind": "direct_function",
           "handler_symbol": "load_ignored_type",
@@ -2140,8 +2145,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 542,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 551,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -2181,7 +2186,7 @@
       "type": "conduct",
       "registrations": [
         {
-          "registration_order": 182,
+          "registration_order": 181,
           "type": "conduct",
           "handler_kind": "direct_function",
           "handler_symbol": "achievement::load_achievement",
@@ -2189,8 +2194,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 593,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 602,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -2230,7 +2235,7 @@
       "type": "connect_group",
       "registrations": [
         {
-          "registration_order": 6,
+          "registration_order": 5,
           "type": "connect_group",
           "handler_kind": "direct_function",
           "handler_symbol": "connect_group::load",
@@ -2238,8 +2243,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 354,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 357,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -2279,7 +2284,7 @@
       "type": "construction",
       "registrations": [
         {
-          "registration_order": 114,
+          "registration_order": 113,
           "type": "construction",
           "handler_kind": "direct_function",
           "handler_symbol": "load_construction",
@@ -2287,8 +2292,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 490,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 496,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -2333,7 +2338,7 @@
       "type": "construction_category",
       "registrations": [
         {
-          "registration_order": 112,
+          "registration_order": 111,
           "type": "construction_category",
           "handler_kind": "direct_function",
           "handler_symbol": "construction_categories::load",
@@ -2341,8 +2346,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 488,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 494,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -2382,7 +2387,7 @@
       "type": "construction_group",
       "registrations": [
         {
-          "registration_order": 113,
+          "registration_order": 112,
           "type": "construction_group",
           "handler_kind": "direct_function",
           "handler_symbol": "construction_groups::load",
@@ -2390,8 +2395,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 489,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 495,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -2436,7 +2441,7 @@
       "type": "damage_info_order",
       "registrations": [
         {
-          "registration_order": 186,
+          "registration_order": 185,
           "type": "damage_info_order",
           "handler_kind": "direct_function",
           "handler_symbol": "damage_info_order::load_damage_info_orders",
@@ -2444,8 +2449,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 597,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 606,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -2490,7 +2495,7 @@
       "type": "damage_type",
       "registrations": [
         {
-          "registration_order": 185,
+          "registration_order": 184,
           "type": "damage_type",
           "handler_kind": "direct_function",
           "handler_symbol": "damage_type::load_damage_types",
@@ -2498,8 +2503,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 596,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 605,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -2544,7 +2549,7 @@
       "type": "dimension",
       "registrations": [
         {
-          "registration_order": 141,
+          "registration_order": 140,
           "type": "dimension",
           "handler_kind": "direct_function",
           "handler_symbol": "dimension_world::load_dimensions",
@@ -2552,8 +2557,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 527,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 533,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -2593,7 +2598,7 @@
       "type": "dimension_region_layout",
       "registrations": [
         {
-          "registration_order": 142,
+          "registration_order": 141,
           "type": "dimension_region_layout",
           "handler_kind": "direct_function",
           "handler_symbol": "dimension_region_layout::load_dimension_regions",
@@ -2601,8 +2606,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 528,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 534,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -2642,7 +2647,7 @@
       "type": "disease_type",
       "registrations": [
         {
-          "registration_order": 63,
+          "registration_order": 62,
           "type": "disease_type",
           "handler_kind": "direct_function",
           "handler_symbol": "disease_type::load_disease_type",
@@ -2650,8 +2655,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 411,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 414,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -2691,7 +2696,7 @@
       "type": "dream",
       "registrations": [
         {
-          "registration_order": 42,
+          "registration_order": 41,
           "type": "dream",
           "handler_kind": "direct_function",
           "handler_symbol": "dream::load",
@@ -2699,8 +2704,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 390,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 393,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -2740,7 +2745,7 @@
       "type": "effect_migration",
       "registrations": [
         {
-          "registration_order": 107,
+          "registration_order": 106,
           "type": "effect_migration",
           "handler_kind": "direct_function",
           "handler_symbol": "effect_migration::load",
@@ -2748,8 +2753,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 483,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 489,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -2789,7 +2794,7 @@
       "type": "effect_type",
       "registrations": [
         {
-          "registration_order": 106,
+          "registration_order": 105,
           "type": "effect_type",
           "handler_kind": "direct_function",
           "handler_symbol": "load_effect_type",
@@ -2797,8 +2802,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 482,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 488,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -2843,7 +2848,7 @@
       "type": "emit",
       "registrations": [
         {
-          "registration_order": 19,
+          "registration_order": 18,
           "type": "emit",
           "handler_kind": "direct_function",
           "handler_symbol": "emit::load_emit",
@@ -2851,8 +2856,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 367,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 370,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -2892,7 +2897,7 @@
       "type": "enchantment",
       "registrations": [
         {
-          "registration_order": 60,
+          "registration_order": 59,
           "type": "enchantment",
           "handler_kind": "direct_function",
           "handler_symbol": "enchantment::load_enchantment",
@@ -2900,8 +2905,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 408,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 411,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -2946,7 +2951,7 @@
       "type": "end_screen",
       "registrations": [
         {
-          "registration_order": 65,
+          "registration_order": 64,
           "type": "end_screen",
           "handler_kind": "direct_function",
           "handler_symbol": "end_screen::load_end_screen",
@@ -2954,8 +2959,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 413,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 416,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -2995,7 +3000,7 @@
       "type": "event_statistic",
       "registrations": [
         {
-          "registration_order": 179,
+          "registration_order": 178,
           "type": "event_statistic",
           "handler_kind": "direct_function",
           "handler_symbol": "event_statistic::load_statistic",
@@ -3003,8 +3008,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 590,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 599,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -3049,7 +3054,7 @@
       "type": "event_transformation",
       "registrations": [
         {
-          "registration_order": 178,
+          "registration_order": 177,
           "type": "event_transformation",
           "handler_kind": "direct_function",
           "handler_symbol": "event_transformation::load_transformation",
@@ -3057,8 +3062,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 589,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 598,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -3103,7 +3108,7 @@
       "type": "explosion_light",
       "registrations": [
         {
-          "registration_order": 18,
+          "registration_order": 17,
           "type": "explosion_light",
           "handler_kind": "direct_function",
           "handler_symbol": "explosion_lights::load",
@@ -3111,8 +3116,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 366,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 369,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -3152,7 +3157,7 @@
       "type": "faction",
       "registrations": [
         {
-          "registration_order": 148,
+          "registration_order": 147,
           "type": "faction",
           "handler_kind": "direct_function",
           "handler_symbol": "faction_template::load",
@@ -3160,20 +3165,15 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 546,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 555,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 1,
-        "examples": [
-          {
-            "path": "data/mods/TEST_DATA/factions.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -3206,7 +3206,7 @@
       "type": "faction_mission",
       "registrations": [
         {
-          "registration_order": 190,
+          "registration_order": 189,
           "type": "faction_mission",
           "handler_kind": "direct_function",
           "handler_symbol": "faction_mission::load_faction_missions",
@@ -3214,8 +3214,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 601,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 610,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -3255,7 +3255,7 @@
       "type": "fault",
       "registrations": [
         {
-          "registration_order": 7,
+          "registration_order": 6,
           "type": "fault",
           "handler_kind": "direct_function",
           "handler_symbol": "faults::load_fault",
@@ -3263,8 +3263,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 355,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 358,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -3304,7 +3304,7 @@
       "type": "fault_fix",
       "registrations": [
         {
-          "registration_order": 9,
+          "registration_order": 8,
           "type": "fault_fix",
           "handler_kind": "direct_function",
           "handler_symbol": "faults::load_fix",
@@ -3312,8 +3312,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 357,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 360,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -3353,7 +3353,7 @@
       "type": "fault_group",
       "registrations": [
         {
-          "registration_order": 10,
+          "registration_order": 9,
           "type": "fault_group",
           "handler_kind": "direct_function",
           "handler_symbol": "faults::load_group",
@@ -3361,8 +3361,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 358,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 361,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -3402,7 +3402,7 @@
       "type": "field_type",
       "registrations": [
         {
-          "registration_order": 12,
+          "registration_order": 11,
           "type": "field_type",
           "handler_kind": "direct_function",
           "handler_symbol": "field_types::load",
@@ -3410,8 +3410,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 360,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 363,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -3456,7 +3456,7 @@
       "type": "field_type_migration",
       "registrations": [
         {
-          "registration_order": 13,
+          "registration_order": 12,
           "type": "field_type_migration",
           "handler_kind": "direct_function",
           "handler_symbol": "field_type_migrations::load",
@@ -3464,8 +3464,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 361,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 364,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -3510,7 +3510,7 @@
       "type": "forest_biome_component",
       "registrations": [
         {
-          "registration_order": 137,
+          "registration_order": 136,
           "type": "forest_biome_component",
           "handler_kind": "direct_function",
           "handler_symbol": "forest_biome_component::load_forest_biome_feature",
@@ -3518,8 +3518,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 520,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 526,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -3559,7 +3559,7 @@
       "type": "forest_biome_mapgen",
       "registrations": [
         {
-          "registration_order": 138,
+          "registration_order": 137,
           "type": "forest_biome_mapgen",
           "handler_kind": "direct_function",
           "handler_symbol": "forest_biome_mapgen::load_forest_biome_mapgen",
@@ -3567,8 +3567,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 522,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 528,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -3608,7 +3608,7 @@
       "type": "furniture",
       "registrations": [
         {
-          "registration_order": 46,
+          "registration_order": 45,
           "type": "furniture",
           "handler_kind": "direct_function",
           "handler_symbol": "load_furniture",
@@ -3616,8 +3616,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 394,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 397,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -3662,7 +3662,7 @@
       "type": "gate",
       "registrations": [
         {
-          "registration_order": 157,
+          "registration_order": 156,
           "type": "gate",
           "handler_kind": "direct_function",
           "handler_symbol": "gates::load",
@@ -3670,8 +3670,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 564,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 573,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -3711,7 +3711,7 @@
       "type": "harvest",
       "registrations": [
         {
-          "registration_order": 162,
+          "registration_order": 161,
           "type": "harvest",
           "handler_kind": "direct_function",
           "handler_symbol": "harvest_list::load_harvest_list",
@@ -3719,8 +3719,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 571,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 580,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -3765,7 +3765,7 @@
       "type": "harvest_drop_type",
       "registrations": [
         {
-          "registration_order": 161,
+          "registration_order": 160,
           "type": "harvest_drop_type",
           "handler_kind": "direct_function",
           "handler_symbol": "harvest_drop_type::load_harvest_drop_types",
@@ -3773,8 +3773,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 570,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 579,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -3814,7 +3814,7 @@
       "type": "help",
       "registrations": [
         {
-          "registration_order": 20,
+          "registration_order": 19,
           "type": "help",
           "handler_kind": "direct_function",
           "handler_symbol": "help::load",
@@ -3822,8 +3822,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 368,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 371,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -3863,7 +3863,7 @@
       "type": "hit_range",
       "registrations": [
         {
-          "registration_order": 61,
+          "registration_order": 60,
           "type": "hit_range",
           "handler_kind": "direct_function",
           "handler_symbol": "Creature::load_hit_range",
@@ -3871,8 +3871,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 409,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 412,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -3912,7 +3912,7 @@
       "type": "item_action",
       "registrations": [
         {
-          "registration_order": 69,
+          "registration_order": 68,
           "type": "item_action",
           "handler_kind": "lambda",
           "handler_symbol": "item_action_generator::generator",
@@ -3920,8 +3920,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 426,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 429,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -3961,7 +3961,7 @@
       "type": "item_group",
       "registrations": [
         {
-          "registration_order": 67,
+          "registration_order": 66,
           "type": "item_group",
           "handler_kind": "lambda",
           "handler_symbol": "load_item_group",
@@ -3969,8 +3969,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 420,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 423,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -4012,55 +4012,6 @@
       "contract_status": "partial"
     },
     {
-      "type": "jmath_function",
-      "registrations": [
-        {
-          "registration_order": 4,
-          "type": "jmath_function",
-          "handler_kind": "direct_function",
-          "handler_symbol": "jmath_func::load_func",
-          "handler_expression": "&jmath_func::load_func",
-          "compile_context": [],
-          "source": {
-            "path": "src/domains/game/init.cpp",
-            "line": 352,
-            "symbol": "DynamicDataLoader::initialize"
-          }
-        }
-      ],
-      "compile_conditional_variants": false,
-      "instance_evidence": {
-        "occurrences": 0,
-        "examples": [],
-        "contract_roots": [
-          "data/core",
-          "data/json",
-          "data/mods",
-          "data/sound"
-        ]
-      },
-      "schema": {
-        "status": "none",
-        "paths": [],
-        "note": "No general validator-backed Schema exists for this object type."
-      },
-      "documentation": {
-        "status": "not_found",
-        "evidence": [],
-        "confidence": "lexical_only"
-      },
-      "field_contract": {
-        "status": "unclassified",
-        "required_fields": [],
-        "optional_fields": [],
-        "inheritance": "unknown",
-        "copy_from": "unknown",
-        "validation": "unknown",
-        "note": "No field contract is inferred from instance frequency. Only mandatory()/optional() or validator-backed evidence may classify it."
-      },
-      "contract_status": "partial"
-    },
-    {
       "type": "json_flag",
       "registrations": [
         {
@@ -4072,8 +4023,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 351,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 355,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -4113,7 +4064,7 @@
       "type": "limb_score",
       "registrations": [
         {
-          "registration_order": 166,
+          "registration_order": 165,
           "type": "limb_score",
           "handler_kind": "direct_function",
           "handler_symbol": "limb_score::load_limb_scores",
@@ -4121,8 +4072,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 577,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 586,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -4167,7 +4118,7 @@
       "type": "magic_type",
       "registrations": [
         {
-          "registration_order": 175,
+          "registration_order": 174,
           "type": "magic_type",
           "handler_kind": "direct_function",
           "handler_symbol": "magic_type::load_magic_type",
@@ -4175,8 +4126,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 586,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 595,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -4221,7 +4172,7 @@
       "type": "map_extra",
       "registrations": [
         {
-          "registration_order": 123,
+          "registration_order": 122,
           "type": "map_extra",
           "handler_kind": "direct_function",
           "handler_symbol": "MapExtras::load",
@@ -4229,8 +4180,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 499,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 505,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -4275,7 +4226,7 @@
       "type": "map_extra_collection",
       "registrations": [
         {
-          "registration_order": 139,
+          "registration_order": 138,
           "type": "map_extra_collection",
           "handler_kind": "direct_function",
           "handler_symbol": "map_extra_collection::load_map_extra_collection",
@@ -4283,8 +4234,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 524,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 530,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -4324,7 +4275,7 @@
       "type": "mapgen",
       "registrations": [
         {
-          "registration_order": 115,
+          "registration_order": 114,
           "type": "mapgen",
           "handler_kind": "direct_function",
           "handler_symbol": "load_mapgen",
@@ -4332,8 +4283,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 491,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 497,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -4378,7 +4329,7 @@
       "type": "martial_art",
       "registrations": [
         {
-          "registration_order": 103,
+          "registration_order": 102,
           "type": "martial_art",
           "handler_kind": "direct_function",
           "handler_symbol": "load_martial_art",
@@ -4386,8 +4337,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 479,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 485,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -4432,7 +4383,7 @@
       "type": "material",
       "registrations": [
         {
-          "registration_order": 25,
+          "registration_order": 24,
           "type": "material",
           "handler_kind": "direct_function",
           "handler_symbol": "materials::load",
@@ -4440,8 +4391,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 373,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 376,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -4486,7 +4437,7 @@
       "type": "mission_definition",
       "registrations": [
         {
-          "registration_order": 159,
+          "registration_order": 158,
           "type": "mission_definition",
           "handler_kind": "lambda",
           "handler_symbol": "mission_type::load_mission_type",
@@ -4494,20 +4445,15 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 566,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 575,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 6,
-        "examples": [
-          {
-            "path": "data/mods/TEST_DATA/missions.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -4540,7 +4486,7 @@
       "type": "mod_migration",
       "registrations": [
         {
-          "registration_order": 189,
+          "registration_order": 188,
           "type": "mod_migration",
           "handler_kind": "direct_function",
           "handler_symbol": "mod_migrations::load",
@@ -4548,8 +4494,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 600,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 609,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -4589,7 +4535,7 @@
       "type": "mod_tileset",
       "registrations": [
         {
-          "registration_order": 191,
+          "registration_order": 190,
           "type": "mod_tileset",
           "handler_kind": "direct_function",
           "handler_symbol": "load_mod_tileset",
@@ -4599,12 +4545,12 @@
           ],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 603,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 612,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         },
         {
-          "registration_order": 192,
+          "registration_order": 191,
           "type": "mod_tileset",
           "handler_kind": "callable",
           "handler_symbol": "load_ignored_type",
@@ -4614,8 +4560,8 @@
           ],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 606,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 615,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -4655,7 +4601,7 @@
       "type": "monster_adjustment",
       "registrations": [
         {
-          "registration_order": 93,
+          "registration_order": 92,
           "type": "monster_adjustment",
           "handler_kind": "direct_function",
           "handler_symbol": "load_monster_adjustment",
@@ -4663,8 +4609,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 468,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 474,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -4704,7 +4650,7 @@
       "type": "monster_attack",
       "registrations": [
         {
-          "registration_order": 163,
+          "registration_order": 162,
           "type": "monster_attack",
           "handler_kind": "lambda",
           "handler_symbol": "MonsterGenerator::generator",
@@ -4712,20 +4658,15 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 572,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 581,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 2,
-        "examples": [
-          {
-            "path": "data/mods/TEST_DATA/monster_attacks.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -4758,7 +4699,7 @@
       "type": "monster_flag",
       "registrations": [
         {
-          "registration_order": 91,
+          "registration_order": 90,
           "type": "monster_flag",
           "handler_kind": "direct_function",
           "handler_symbol": "mon_flag::load_mon_flags",
@@ -4766,8 +4707,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 465,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 471,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -4807,7 +4748,7 @@
       "type": "monstergroup",
       "registrations": [
         {
-          "registration_order": 49,
+          "registration_order": 48,
           "type": "monstergroup",
           "handler_kind": "direct_function",
           "handler_symbol": "MonsterGroupManager::LoadMonsterGroup",
@@ -4815,8 +4756,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 397,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 400,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -4861,7 +4802,7 @@
       "type": "mood_face",
       "registrations": [
         {
-          "registration_order": 39,
+          "registration_order": 38,
           "type": "mood_face",
           "handler_kind": "direct_function",
           "handler_symbol": "mood_face::load_mood_faces",
@@ -4869,8 +4810,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 387,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 390,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -4910,7 +4851,7 @@
       "type": "morale_type",
       "registrations": [
         {
-          "registration_order": 172,
+          "registration_order": 171,
           "type": "morale_type",
           "handler_kind": "direct_function",
           "handler_symbol": "morale_type_data::load_type",
@@ -4918,8 +4859,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 583,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 592,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -4959,7 +4900,7 @@
       "type": "movement_mode",
       "registrations": [
         {
-          "registration_order": 23,
+          "registration_order": 22,
           "type": "movement_mode",
           "handler_kind": "direct_function",
           "handler_symbol": "move_mode::load_move_mode",
@@ -4967,8 +4908,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 371,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 374,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -5008,7 +4949,7 @@
       "type": "mutation",
       "registrations": [
         {
-          "registration_order": 45,
+          "registration_order": 44,
           "type": "mutation",
           "handler_kind": "direct_function",
           "handler_symbol": "mutation_branch::load_trait",
@@ -5016,14 +4957,14 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 393,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 396,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 38,
+        "occurrences": 34,
         "examples": [
           {
             "path": "data/mods/TEST_DATA/container_spawn_test.json",
@@ -5062,7 +5003,7 @@
       "type": "mutation_category",
       "registrations": [
         {
-          "registration_order": 43,
+          "registration_order": 42,
           "type": "mutation_category",
           "handler_kind": "direct_function",
           "handler_symbol": "mutation_category_trait::load",
@@ -5070,8 +5011,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 391,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 394,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -5081,7 +5022,7 @@
         "examples": [
           {
             "path": "data/mods/TEST_DATA/mutations.json",
-            "pointer": "/23"
+            "pointer": "/19"
           }
         ],
         "contract_roots": [
@@ -5116,7 +5057,7 @@
       "type": "mutation_type",
       "registrations": [
         {
-          "registration_order": 44,
+          "registration_order": 43,
           "type": "mutation_type",
           "handler_kind": "direct_function",
           "handler_symbol": "load_mutation_type",
@@ -5124,8 +5065,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 392,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 395,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -5165,7 +5106,7 @@
       "type": "named_color",
       "registrations": [
         {
-          "registration_order": 79,
+          "registration_order": 78,
           "type": "named_color",
           "handler_kind": "direct_function",
           "handler_symbol": "RGBColor::load_named_color",
@@ -5173,8 +5114,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 440,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 443,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -5214,7 +5155,7 @@
       "type": "nested_category",
       "registrations": [
         {
-          "registration_order": 98,
+          "registration_order": 97,
           "type": "nested_category",
           "handler_kind": "direct_function",
           "handler_symbol": "recipe_dictionary::load_nested_category",
@@ -5222,8 +5163,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 473,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 479,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -5263,7 +5204,7 @@
       "type": "npc",
       "registrations": [
         {
-          "registration_order": 149,
+          "registration_order": 148,
           "type": "npc",
           "handler_kind": "direct_function",
           "handler_symbol": "npc_template::load",
@@ -5271,18 +5212,18 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 547,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 556,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 2,
+        "occurrences": 1,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/npc_shop_cons_rates.json",
-            "pointer": "/4"
+            "path": "data/mods/TEST_DATA/throwing_npcs.json",
+            "pointer": "/2"
           }
         ],
         "contract_roots": [
@@ -5317,7 +5258,7 @@
       "type": "npc_class",
       "registrations": [
         {
-          "registration_order": 150,
+          "registration_order": 149,
           "type": "npc_class",
           "handler_kind": "direct_function",
           "handler_symbol": "npc_class::load_npc_class",
@@ -5325,18 +5266,18 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 548,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 557,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 2,
+        "occurrences": 1,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/npc_shop_cons_rates.json",
-            "pointer": "/3"
+            "path": "data/mods/TEST_DATA/throwing_npcs.json",
+            "pointer": "/1"
           }
         ],
         "contract_roots": [
@@ -5371,7 +5312,7 @@
       "type": "omt_placeholder",
       "registrations": [
         {
-          "registration_order": 124,
+          "registration_order": 123,
           "type": "omt_placeholder",
           "handler_kind": "direct_function",
           "handler_symbol": "map_data_placeholders::load",
@@ -5379,8 +5320,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 500,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 506,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -5428,8 +5369,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 350,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 354,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -5474,7 +5415,7 @@
       "type": "oter_id_migration",
       "registrations": [
         {
-          "registration_order": 108,
+          "registration_order": 107,
           "type": "oter_id_migration",
           "handler_kind": "direct_function",
           "handler_symbol": "overmap::load_oter_id_migration",
@@ -5482,8 +5423,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 484,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 490,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -5523,7 +5464,7 @@
       "type": "oter_vision",
       "registrations": [
         {
-          "registration_order": 111,
+          "registration_order": 110,
           "type": "oter_vision",
           "handler_kind": "direct_function",
           "handler_symbol": "oter_vision::load_oter_vision",
@@ -5531,8 +5472,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 487,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 493,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -5572,7 +5513,7 @@
       "type": "overlay_order",
       "registrations": [
         {
-          "registration_order": 158,
+          "registration_order": 157,
           "type": "overlay_order",
           "handler_kind": "direct_function",
           "handler_symbol": "load_overlay_ordering",
@@ -5580,8 +5521,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 565,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 574,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -5621,7 +5562,7 @@
       "type": "overmap_connection",
       "registrations": [
         {
-          "registration_order": 117,
+          "registration_order": 116,
           "type": "overmap_connection",
           "handler_kind": "direct_function",
           "handler_symbol": "overmap_connections::load",
@@ -5629,8 +5570,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 493,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 499,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -5670,7 +5611,7 @@
       "type": "overmap_land_use_code",
       "registrations": [
         {
-          "registration_order": 116,
+          "registration_order": 115,
           "type": "overmap_land_use_code",
           "handler_kind": "direct_function",
           "handler_symbol": "overmap_land_use_codes::load",
@@ -5678,8 +5619,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 492,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 498,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -5719,7 +5660,7 @@
       "type": "overmap_location",
       "registrations": [
         {
-          "registration_order": 118,
+          "registration_order": 117,
           "type": "overmap_location",
           "handler_kind": "direct_function",
           "handler_symbol": "overmap_locations::load",
@@ -5727,8 +5668,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 494,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 500,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -5773,7 +5714,7 @@
       "type": "overmap_special",
       "registrations": [
         {
-          "registration_order": 120,
+          "registration_order": 119,
           "type": "overmap_special",
           "handler_kind": "direct_function",
           "handler_symbol": "overmap_specials::load",
@@ -5781,8 +5722,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 496,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 502,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -5827,7 +5768,7 @@
       "type": "overmap_special_migration",
       "registrations": [
         {
-          "registration_order": 121,
+          "registration_order": 120,
           "type": "overmap_special_migration",
           "handler_kind": "direct_function",
           "handler_symbol": "overmap_special_migration::load_migrations",
@@ -5835,8 +5776,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 497,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 503,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -5876,7 +5817,7 @@
       "type": "overmap_terrain",
       "registrations": [
         {
-          "registration_order": 110,
+          "registration_order": 109,
           "type": "overmap_terrain",
           "handler_kind": "direct_function",
           "handler_symbol": "overmap_terrains::load",
@@ -5884,8 +5825,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 486,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 492,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -5930,7 +5871,7 @@
       "type": "palette",
       "registrations": [
         {
-          "registration_order": 164,
+          "registration_order": 163,
           "type": "palette",
           "handler_kind": "callable",
           "handler_symbol": "mapgen_palette::load",
@@ -5938,8 +5879,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 575,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 584,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -5984,7 +5925,7 @@
       "type": "pet_slot",
       "registrations": [
         {
-          "registration_order": 36,
+          "registration_order": 35,
           "type": "pet_slot",
           "handler_kind": "direct_function",
           "handler_symbol": "load_pet_slots",
@@ -5992,8 +5933,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 384,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 387,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -6033,7 +5974,7 @@
       "type": "playlist",
       "registrations": [
         {
-          "registration_order": 156,
+          "registration_order": 155,
           "type": "playlist",
           "handler_kind": "lambda",
           "handler_symbol": "ccb::sim::session::load_playlist",
@@ -6041,8 +5982,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 560,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 569,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -6087,7 +6028,7 @@
       "type": "pp_generator",
       "registrations": [
         {
-          "registration_order": 8,
+          "registration_order": 7,
           "type": "pp_generator",
           "handler_kind": "direct_function",
           "handler_symbol": "pp_generators::load",
@@ -6095,8 +6036,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 356,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 359,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -6141,7 +6082,7 @@
       "type": "practice",
       "registrations": [
         {
-          "registration_order": 97,
+          "registration_order": 96,
           "type": "practice",
           "handler_kind": "direct_function",
           "handler_symbol": "recipe_dictionary::load_practice",
@@ -6149,8 +6090,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 472,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 478,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -6190,7 +6131,7 @@
       "type": "profession",
       "registrations": [
         {
-          "registration_order": 29,
+          "registration_order": 28,
           "type": "profession",
           "handler_kind": "direct_function",
           "handler_symbol": "profession::load_profession",
@@ -6198,8 +6139,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 377,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 380,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -6244,7 +6185,7 @@
       "type": "profession_blacklist",
       "registrations": [
         {
-          "registration_order": 30,
+          "registration_order": 29,
           "type": "profession_blacklist",
           "handler_kind": "direct_function",
           "handler_symbol": "profession_blacklist::load_profession_blacklist",
@@ -6252,8 +6193,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 378,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 381,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -6293,7 +6234,7 @@
       "type": "profession_group",
       "registrations": [
         {
-          "registration_order": 31,
+          "registration_order": 30,
           "type": "profession_group",
           "handler_kind": "direct_function",
           "handler_symbol": "profession_group::load_profession_group",
@@ -6301,8 +6242,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 379,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 382,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -6342,7 +6283,7 @@
       "type": "profession_item_substitutions",
       "registrations": [
         {
-          "registration_order": 32,
+          "registration_order": 31,
           "type": "profession_item_substitutions",
           "handler_kind": "direct_function",
           "handler_symbol": "profession::load_item_substitutions",
@@ -6350,8 +6291,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 380,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 383,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -6396,7 +6337,7 @@
       "type": "proficiency",
       "registrations": [
         {
-          "registration_order": 33,
+          "registration_order": 32,
           "type": "proficiency",
           "handler_kind": "direct_function",
           "handler_symbol": "proficiency::load_proficiencies",
@@ -6404,8 +6345,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 381,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 384,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -6450,7 +6391,7 @@
       "type": "proficiency_category",
       "registrations": [
         {
-          "registration_order": 34,
+          "registration_order": 33,
           "type": "proficiency_category",
           "handler_kind": "direct_function",
           "handler_symbol": "proficiency_category::load_proficiency_categories",
@@ -6458,8 +6399,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 382,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 385,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -6504,7 +6445,7 @@
       "type": "proficiency_migration",
       "registrations": [
         {
-          "registration_order": 35,
+          "registration_order": 34,
           "type": "proficiency_migration",
           "handler_kind": "direct_function",
           "handler_symbol": "proficiency_migration::load",
@@ -6512,8 +6453,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 383,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 386,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -6553,7 +6494,7 @@
       "type": "recipe",
       "registrations": [
         {
-          "registration_order": 95,
+          "registration_order": 94,
           "type": "recipe",
           "handler_kind": "direct_function",
           "handler_symbol": "recipe_dictionary::load_recipe",
@@ -6561,8 +6502,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 470,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 476,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -6607,7 +6548,7 @@
       "type": "recipe_category",
       "registrations": [
         {
-          "registration_order": 94,
+          "registration_order": 93,
           "type": "recipe_category",
           "handler_kind": "direct_function",
           "handler_symbol": "load_recipe_category",
@@ -6615,8 +6556,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 469,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 475,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -6656,7 +6597,7 @@
       "type": "recipe_group",
       "registrations": [
         {
-          "registration_order": 99,
+          "registration_order": 98,
           "type": "recipe_group",
           "handler_kind": "direct_function",
           "handler_symbol": "recipe_group::load",
@@ -6664,8 +6605,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 474,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 480,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -6705,7 +6646,7 @@
       "type": "region_settings",
       "registrations": [
         {
-          "registration_order": 140,
+          "registration_order": 139,
           "type": "region_settings",
           "handler_kind": "direct_function",
           "handler_symbol": "region_settings::load_region_settings",
@@ -6713,8 +6654,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 526,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 532,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -6754,7 +6695,7 @@
       "type": "region_settings_city",
       "registrations": [
         {
-          "registration_order": 132,
+          "registration_order": 131,
           "type": "region_settings_city",
           "handler_kind": "direct_function",
           "handler_symbol": "region_settings_city::load_region_settings_city",
@@ -6762,8 +6703,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 510,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 516,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -6803,7 +6744,7 @@
       "type": "region_settings_forest",
       "registrations": [
         {
-          "registration_order": 129,
+          "registration_order": 128,
           "type": "region_settings_forest",
           "handler_kind": "direct_function",
           "handler_symbol": "region_settings_forest::load_region_settings_forest",
@@ -6811,8 +6752,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 506,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 512,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -6852,7 +6793,7 @@
       "type": "region_settings_forest_mapgen",
       "registrations": [
         {
-          "registration_order": 135,
+          "registration_order": 134,
           "type": "region_settings_forest_mapgen",
           "handler_kind": "direct_function",
           "handler_symbol": "region_settings_forest_mapgen::load_region_settings_forest_mapgen",
@@ -6860,8 +6801,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 516,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 522,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -6901,7 +6842,7 @@
       "type": "region_settings_forest_trail",
       "registrations": [
         {
-          "registration_order": 131,
+          "registration_order": 130,
           "type": "region_settings_forest_trail",
           "handler_kind": "direct_function",
           "handler_symbol": "region_settings_forest_trail::load_region_settings_forest_trail",
@@ -6909,8 +6850,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 508,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 514,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -6950,7 +6891,7 @@
       "type": "region_settings_highway",
       "registrations": [
         {
-          "registration_order": 130,
+          "registration_order": 129,
           "type": "region_settings_highway",
           "handler_kind": "direct_function",
           "handler_symbol": "region_settings_highway::load_region_settings_highway",
@@ -6958,8 +6899,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 507,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 513,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -6999,7 +6940,7 @@
       "type": "region_settings_lake",
       "registrations": [
         {
-          "registration_order": 126,
+          "registration_order": 125,
           "type": "region_settings_lake",
           "handler_kind": "direct_function",
           "handler_symbol": "region_settings_lake::load_region_settings_lake",
@@ -7007,8 +6948,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 503,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 509,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -7048,7 +6989,7 @@
       "type": "region_settings_map_extras",
       "registrations": [
         {
-          "registration_order": 136,
+          "registration_order": 135,
           "type": "region_settings_map_extras",
           "handler_kind": "direct_function",
           "handler_symbol": "region_settings_map_extras::load_region_settings_map_extras",
@@ -7056,8 +6997,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 518,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 524,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -7097,7 +7038,7 @@
       "type": "region_settings_ocean",
       "registrations": [
         {
-          "registration_order": 127,
+          "registration_order": 126,
           "type": "region_settings_ocean",
           "handler_kind": "direct_function",
           "handler_symbol": "region_settings_ocean::load_region_settings_ocean",
@@ -7105,8 +7046,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 504,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 510,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -7146,7 +7087,7 @@
       "type": "region_settings_ravine",
       "registrations": [
         {
-          "registration_order": 128,
+          "registration_order": 127,
           "type": "region_settings_ravine",
           "handler_kind": "direct_function",
           "handler_symbol": "region_settings_ravine::load_region_settings_ravine",
@@ -7154,8 +7095,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 505,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 511,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -7195,7 +7136,7 @@
       "type": "region_settings_river",
       "registrations": [
         {
-          "registration_order": 125,
+          "registration_order": 124,
           "type": "region_settings_river",
           "handler_kind": "direct_function",
           "handler_symbol": "region_settings_river::load_region_settings_river",
@@ -7203,8 +7144,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 502,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 508,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -7244,7 +7185,7 @@
       "type": "region_settings_terrain_furniture",
       "registrations": [
         {
-          "registration_order": 133,
+          "registration_order": 132,
           "type": "region_settings_terrain_furniture",
           "handler_kind": "direct_function",
           "handler_symbol": "region_settings_terrain_furniture::load_region_settings_terrain_furniture",
@@ -7252,8 +7193,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 512,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 518,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -7293,7 +7234,7 @@
       "type": "region_terrain_furniture",
       "registrations": [
         {
-          "registration_order": 134,
+          "registration_order": 133,
           "type": "region_terrain_furniture",
           "handler_kind": "direct_function",
           "handler_symbol": "region_terrain_furniture::load_region_terrain_furniture",
@@ -7301,8 +7242,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 514,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 520,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -7342,7 +7283,7 @@
       "type": "regional_climate_station",
       "registrations": [
         {
-          "registration_order": 16,
+          "registration_order": 15,
           "type": "regional_climate_station",
           "handler_kind": "direct_function",
           "handler_symbol": "regional_climate::load_station",
@@ -7350,8 +7291,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 364,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 367,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -7391,7 +7332,7 @@
       "type": "relic_procgen_data",
       "registrations": [
         {
-          "registration_order": 11,
+          "registration_order": 10,
           "type": "relic_procgen_data",
           "handler_kind": "direct_function",
           "handler_symbol": "relic_procgen_data::load_relic_procgen_data",
@@ -7399,8 +7340,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 359,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 362,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -7440,7 +7381,7 @@
       "type": "requirement",
       "registrations": [
         {
-          "registration_order": 80,
+          "registration_order": 79,
           "type": "requirement",
           "handler_kind": "lambda",
           "handler_symbol": "requirement_data::load_requirement",
@@ -7448,8 +7389,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 442,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 448,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -7494,7 +7435,7 @@
       "type": "riding_config",
       "registrations": [
         {
-          "registration_order": 37,
+          "registration_order": 36,
           "type": "riding_config",
           "handler_kind": "direct_function",
           "handler_symbol": "load_riding_config",
@@ -7502,8 +7443,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 385,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 388,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -7543,7 +7484,7 @@
       "type": "rotatable_symbol",
       "registrations": [
         {
-          "registration_order": 165,
+          "registration_order": 164,
           "type": "rotatable_symbol",
           "handler_kind": "direct_function",
           "handler_symbol": "rotatable_symbols::load",
@@ -7551,8 +7492,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 576,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 585,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -7592,7 +7533,7 @@
       "type": "scenario",
       "registrations": [
         {
-          "registration_order": 55,
+          "registration_order": 54,
           "type": "scenario",
           "handler_kind": "direct_function",
           "handler_symbol": "scenario::load_scenario",
@@ -7600,8 +7541,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 403,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 406,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -7646,7 +7587,7 @@
       "type": "scent_type",
       "registrations": [
         {
-          "registration_order": 62,
+          "registration_order": 61,
           "type": "scent_type",
           "handler_kind": "direct_function",
           "handler_symbol": "scent_type::load_scent_type",
@@ -7654,8 +7595,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 410,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 413,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -7695,7 +7636,7 @@
       "type": "score",
       "registrations": [
         {
-          "registration_order": 180,
+          "registration_order": 179,
           "type": "score",
           "handler_kind": "direct_function",
           "handler_symbol": "score::load_score",
@@ -7703,8 +7644,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 591,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 600,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -7744,7 +7685,7 @@
       "type": "shopkeeper_blacklist",
       "registrations": [
         {
-          "registration_order": 57,
+          "registration_order": 56,
           "type": "shopkeeper_blacklist",
           "handler_kind": "direct_function",
           "handler_symbol": "shopkeeper_blacklist::load_blacklist",
@@ -7752,20 +7693,15 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 405,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 408,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 1,
-        "examples": [
-          {
-            "path": "data/mods/TEST_DATA/npc_shop_cons_rates.json",
-            "pointer": "/2"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -7798,7 +7734,7 @@
       "type": "shopkeeper_consumption_rates",
       "registrations": [
         {
-          "registration_order": 59,
+          "registration_order": 58,
           "type": "shopkeeper_consumption_rates",
           "handler_kind": "direct_function",
           "handler_symbol": "shopkeeper_cons_rates::load_rate",
@@ -7806,20 +7742,15 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 407,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 410,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 2,
-        "examples": [
-          {
-            "path": "data/mods/TEST_DATA/npc_shop_cons_rates.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -7852,7 +7783,7 @@
       "type": "shopkeeper_whitelist",
       "registrations": [
         {
-          "registration_order": 58,
+          "registration_order": 57,
           "type": "shopkeeper_whitelist",
           "handler_kind": "direct_function",
           "handler_symbol": "shopkeeper_whitelist::load_whitelist",
@@ -7860,8 +7791,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 406,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 409,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -7901,7 +7832,7 @@
       "type": "skill",
       "registrations": [
         {
-          "registration_order": 40,
+          "registration_order": 39,
           "type": "skill",
           "handler_kind": "direct_function",
           "handler_symbol": "Skill::load_skill",
@@ -7909,8 +7840,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 388,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 391,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -7950,7 +7881,7 @@
       "type": "skill_display_type",
       "registrations": [
         {
-          "registration_order": 41,
+          "registration_order": 40,
           "type": "skill_display_type",
           "handler_kind": "direct_function",
           "handler_symbol": "SkillDisplayType::load",
@@ -7958,8 +7889,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 389,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 392,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -7999,7 +7930,7 @@
       "type": "snippet",
       "registrations": [
         {
-          "registration_order": 66,
+          "registration_order": 65,
           "type": "snippet",
           "handler_kind": "lambda",
           "handler_symbol": "load_snippet",
@@ -8007,8 +7938,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 417,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 420,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -8053,7 +7984,7 @@
       "type": "sound_effect",
       "registrations": [
         {
-          "registration_order": 154,
+          "registration_order": 153,
           "type": "sound_effect",
           "handler_kind": "lambda",
           "handler_symbol": "ccb::sim::session::load_sound_effects",
@@ -8061,8 +7992,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 554,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 563,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -8107,7 +8038,7 @@
       "type": "sound_effect_preload",
       "registrations": [
         {
-          "registration_order": 155,
+          "registration_order": 154,
           "type": "sound_effect_preload",
           "handler_kind": "lambda",
           "handler_symbol": "ccb::sim::session::load_sound_effect_preload",
@@ -8115,8 +8046,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 557,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 566,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -8156,7 +8087,7 @@
       "type": "speech",
       "registrations": [
         {
-          "registration_order": 52,
+          "registration_order": 51,
           "type": "speech",
           "handler_kind": "direct_function",
           "handler_symbol": "load_speech",
@@ -8164,8 +8095,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 400,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 403,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -8205,7 +8136,7 @@
       "type": "speed_description",
       "registrations": [
         {
-          "registration_order": 38,
+          "registration_order": 37,
           "type": "speed_description",
           "handler_kind": "direct_function",
           "handler_symbol": "speed_description::load_speed_descriptions",
@@ -8213,8 +8144,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 386,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 389,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -8259,7 +8190,7 @@
       "type": "spell_migration",
       "registrations": [
         {
-          "registration_order": 174,
+          "registration_order": 173,
           "type": "spell_migration",
           "handler_kind": "direct_function",
           "handler_symbol": "spell_migration::load",
@@ -8267,8 +8198,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 585,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 594,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -8308,7 +8239,7 @@
       "type": "start_location",
       "registrations": [
         {
-          "registration_order": 54,
+          "registration_order": 53,
           "type": "start_location",
           "handler_kind": "direct_function",
           "handler_symbol": "start_locations::load",
@@ -8316,8 +8247,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 402,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 405,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -8357,7 +8288,7 @@
       "type": "sub_body_part",
       "registrations": [
         {
-          "registration_order": 169,
+          "registration_order": 168,
           "type": "sub_body_part",
           "handler_kind": "direct_function",
           "handler_symbol": "sub_body_part_type::load_bp",
@@ -8365,8 +8296,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 580,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 589,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -8411,7 +8342,7 @@
       "type": "talk_topic",
       "registrations": [
         {
-          "registration_order": 151,
+          "registration_order": 150,
           "type": "talk_topic",
           "handler_kind": "direct_function",
           "handler_symbol": "load_talk_topic",
@@ -8419,8 +8350,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 549,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 558,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -8460,7 +8391,7 @@
       "type": "technique",
       "registrations": [
         {
-          "registration_order": 101,
+          "registration_order": 100,
           "type": "technique",
           "handler_kind": "direct_function",
           "handler_symbol": "load_technique",
@@ -8468,14 +8399,14 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 477,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 483,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 10,
+        "occurrences": 7,
         "examples": [
           {
             "path": "data/mods/TEST_DATA/martialarts.json",
@@ -8514,7 +8445,7 @@
       "type": "temperature_removal_blacklist",
       "registrations": [
         {
-          "registration_order": 87,
+          "registration_order": 86,
           "type": "temperature_removal_blacklist",
           "handler_kind": "callable",
           "handler_symbol": "load_temperature_removal_blacklist",
@@ -8522,8 +8453,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 456,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 462,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -8563,7 +8494,7 @@
       "type": "ter_furn_migration",
       "registrations": [
         {
-          "registration_order": 48,
+          "registration_order": 47,
           "type": "ter_furn_migration",
           "handler_kind": "direct_function",
           "handler_symbol": "ter_furn_migrations::load",
@@ -8571,8 +8502,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 396,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 399,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -8617,7 +8548,7 @@
       "type": "ter_furn_transform",
       "registrations": [
         {
-          "registration_order": 177,
+          "registration_order": 176,
           "type": "ter_furn_transform",
           "handler_kind": "direct_function",
           "handler_symbol": "ter_furn_transform::load_transform",
@@ -8625,8 +8556,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 588,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 597,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -8671,7 +8602,7 @@
       "type": "terrain",
       "registrations": [
         {
-          "registration_order": 47,
+          "registration_order": 46,
           "type": "terrain",
           "handler_kind": "direct_function",
           "handler_symbol": "load_terrain",
@@ -8679,8 +8610,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 395,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 398,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -8725,7 +8656,7 @@
       "type": "test_data",
       "registrations": [
         {
-          "registration_order": 88,
+          "registration_order": 87,
           "type": "test_data",
           "handler_kind": "direct_function",
           "handler_symbol": "test_data::load",
@@ -8733,8 +8664,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 457,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 463,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -8779,7 +8710,7 @@
       "type": "tool_quality",
       "registrations": [
         {
-          "registration_order": 100,
+          "registration_order": 99,
           "type": "tool_quality",
           "handler_kind": "direct_function",
           "handler_symbol": "quality::load_static",
@@ -8787,8 +8718,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 476,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 482,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -8833,7 +8764,7 @@
       "type": "trait_group",
       "registrations": [
         {
-          "registration_order": 68,
+          "registration_order": 67,
           "type": "trait_group",
           "handler_kind": "lambda",
           "handler_symbol": "mutation_branch::load_trait_group",
@@ -8841,8 +8772,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 423,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 426,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -8882,7 +8813,7 @@
       "type": "trap",
       "registrations": [
         {
-          "registration_order": 81,
+          "registration_order": 80,
           "type": "trap",
           "handler_kind": "direct_function",
           "handler_symbol": "trap::load_trap",
@@ -8890,8 +8821,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 445,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 451,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -8931,7 +8862,7 @@
       "type": "trap_migration",
       "registrations": [
         {
-          "registration_order": 82,
+          "registration_order": 81,
           "type": "trap_migration",
           "handler_kind": "direct_function",
           "handler_symbol": "trap_migrations::load",
@@ -8939,8 +8870,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 446,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 452,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -8980,7 +8911,7 @@
       "type": "uncraft",
       "registrations": [
         {
-          "registration_order": 96,
+          "registration_order": 95,
           "type": "uncraft",
           "handler_kind": "direct_function",
           "handler_symbol": "recipe_dictionary::load_uncraft",
@@ -8988,8 +8919,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 471,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 477,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -9034,7 +8965,7 @@
       "type": "var_migration",
       "registrations": [
         {
-          "registration_order": 5,
+          "registration_order": 4,
           "type": "var_migration",
           "handler_kind": "lambda",
           "handler_symbol": "global_variables::load_migrations",
@@ -9042,8 +8973,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 353,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 356,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -9083,7 +9014,7 @@
       "type": "vehicle",
       "registrations": [
         {
-          "registration_order": 74,
+          "registration_order": 73,
           "type": "vehicle",
           "handler_kind": "direct_function",
           "handler_symbol": "vehicles::load_prototype",
@@ -9091,8 +9022,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 434,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 437,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -9137,7 +9068,7 @@
       "type": "vehicle_color_palette",
       "registrations": [
         {
-          "registration_order": 78,
+          "registration_order": 77,
           "type": "vehicle_color_palette",
           "handler_kind": "direct_function",
           "handler_symbol": "VehiclePalette::load",
@@ -9145,8 +9076,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 439,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 442,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -9186,7 +9117,7 @@
       "type": "vehicle_group",
       "registrations": [
         {
-          "registration_order": 75,
+          "registration_order": 74,
           "type": "vehicle_group",
           "handler_kind": "direct_function",
           "handler_symbol": "VehicleGroup::load",
@@ -9194,8 +9125,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 435,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 438,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -9235,7 +9166,7 @@
       "type": "vehicle_part",
       "registrations": [
         {
-          "registration_order": 70,
+          "registration_order": 69,
           "type": "vehicle_part",
           "handler_kind": "direct_function",
           "handler_symbol": "vehicles::parts::load",
@@ -9243,8 +9174,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 430,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 433,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -9289,7 +9220,7 @@
       "type": "vehicle_part_category",
       "registrations": [
         {
-          "registration_order": 71,
+          "registration_order": 70,
           "type": "vehicle_part_category",
           "handler_kind": "direct_function",
           "handler_symbol": "vpart_category::load_all",
@@ -9297,8 +9228,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 431,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 434,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -9338,7 +9269,7 @@
       "type": "vehicle_part_location",
       "registrations": [
         {
-          "registration_order": 72,
+          "registration_order": 71,
           "type": "vehicle_part_location",
           "handler_kind": "direct_function",
           "handler_symbol": "vpart_location::load_vehicle_part_locations",
@@ -9346,8 +9277,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 432,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 435,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -9387,7 +9318,7 @@
       "type": "vehicle_part_migration",
       "registrations": [
         {
-          "registration_order": 73,
+          "registration_order": 72,
           "type": "vehicle_part_migration",
           "handler_kind": "direct_function",
           "handler_symbol": "vpart_migration::load",
@@ -9395,8 +9326,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 433,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 436,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -9436,7 +9367,7 @@
       "type": "vehicle_placement",
       "registrations": [
         {
-          "registration_order": 76,
+          "registration_order": 75,
           "type": "vehicle_placement",
           "handler_kind": "direct_function",
           "handler_symbol": "VehiclePlacement::load",
@@ -9444,8 +9375,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 436,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 439,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -9485,7 +9416,7 @@
       "type": "vehicle_spawn",
       "registrations": [
         {
-          "registration_order": 77,
+          "registration_order": 76,
           "type": "vehicle_spawn",
           "handler_kind": "direct_function",
           "handler_symbol": "VehicleSpawn::load",
@@ -9493,8 +9424,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 437,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 440,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -9534,7 +9465,7 @@
       "type": "vitamin",
       "registrations": [
         {
-          "registration_order": 24,
+          "registration_order": 23,
           "type": "vitamin",
           "handler_kind": "direct_function",
           "handler_symbol": "vitamins::load",
@@ -9542,8 +9473,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 372,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 375,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -9553,7 +9484,7 @@
         "examples": [
           {
             "path": "data/mods/TEST_DATA/mutations.json",
-            "pointer": "/24"
+            "pointer": "/20"
           }
         ],
         "contract_roots": [
@@ -9588,7 +9519,7 @@
       "type": "weakpoint_set",
       "registrations": [
         {
-          "registration_order": 184,
+          "registration_order": 183,
           "type": "weakpoint_set",
           "handler_kind": "direct_function",
           "handler_symbol": "weakpoints::load_weakpoint_sets",
@@ -9596,8 +9527,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 595,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 604,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -9642,7 +9573,7 @@
       "type": "weapon_category",
       "registrations": [
         {
-          "registration_order": 102,
+          "registration_order": 101,
           "type": "weapon_category",
           "handler_kind": "direct_function",
           "handler_symbol": "weapon_category::load_weapon_categories",
@@ -9650,8 +9581,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 478,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 484,
+            "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
       ],
@@ -9696,7 +9627,7 @@
       "type": "weather_generator",
       "registrations": [
         {
-          "registration_order": 15,
+          "registration_order": 14,
           "type": "weather_generator",
           "handler_kind": "direct_function",
           "handler_symbol": "weather_generator::load_weather_generator",
@@ -9704,8 +9635,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 363,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 366,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -9745,7 +9676,7 @@
       "type": "weather_type",
       "registrations": [
         {
-          "registration_order": 14,
+          "registration_order": 13,
           "type": "weather_type",
           "handler_kind": "direct_function",
           "handler_symbol": "weather_types::load",
@@ -9753,8 +9684,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 362,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 365,
+            "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
       ],
@@ -9794,7 +9725,7 @@
       "type": "widget",
       "registrations": [
         {
-          "registration_order": 183,
+          "registration_order": 182,
           "type": "widget",
           "handler_kind": "direct_function",
           "handler_symbol": "widget::load_widget",
@@ -9802,20 +9733,15 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 594,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 603,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 99,
-        "examples": [
-          {
-            "path": "data/mods/TEST_DATA/widgets.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -9848,7 +9774,7 @@
       "type": "wound",
       "registrations": [
         {
-          "registration_order": 187,
+          "registration_order": 186,
           "type": "wound",
           "handler_kind": "direct_function",
           "handler_symbol": "wound_type::load_wounds",
@@ -9856,8 +9782,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 598,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 607,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
@@ -9897,7 +9823,7 @@
       "type": "wound_fix",
       "registrations": [
         {
-          "registration_order": 188,
+          "registration_order": 187,
           "type": "wound_fix",
           "handler_kind": "direct_function",
           "handler_symbol": "wound_fix::load_wound_fixes",
@@ -9905,8 +9831,8 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 599,
-            "symbol": "DynamicDataLoader::initialize"
+            "line": 608,
+            "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
       ],
