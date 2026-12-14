@@ -108,8 +108,15 @@ function M.creature_weight_mg(actor)
         return s.carrying.weight_grams * 1000
     end
     local ir = actor and services.items.snapshot(actor)
-    if ir and ir.ok and ir.value and ir.value.weight_grams then
-        return ir.value.weight_grams * 1000
+    local w = ir and ir.ok and ir.value and ir.value.weight or nil
+    if type(w) == "number" then
+        return w
+    elseif w ~= nil then
+        if type(w.value) == "function" then
+            return w:value("milligram")
+        elseif type(w.value) == "number" then
+            return w.value
+        end
     end
     return 0
 end
@@ -205,7 +212,7 @@ function M.has_trait(actor, trait_id)
     if not (actor and gid) then
         return false
     end
-    local r = services.mutations.has_trait(actor, gid)
+    local r = services.mutations.has(actor, gid)
     return r ~= nil and r.ok == true and r.value == true
 end
 

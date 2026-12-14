@@ -53,7 +53,7 @@ ccb.runtime.handler("dlg_act_forge_lord_diviner_tower_mission_forge_diviner_towe
         or "MISSION_FORGE_DIVINER_TOWER2"
     local mgid = MH.safe_id("mission", mission_name)
     if npc and u and mgid then
-        services.npcs.missions.assign(npc, u, mgid)
+        services.npcs.missions.add_assigned(npc, u, mgid)
     end
     MH.consume_item(u, "denarius", 1, 0)
 end)
