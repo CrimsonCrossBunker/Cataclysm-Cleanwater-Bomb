@@ -719,7 +719,6 @@ replace_json_flags {
     { id = "CARGO", info = "You can store items here." },
     { id = "CTRL_ELECTRONIC", info = "You can 'e'xamine the tile to access the electronic controls.  If there are vehicle controls installed in the same spot, you can also use the vehicle control key (default '^')." },
     { id = "CONTROLS", info = "With a seat or saddle, you drive from here.  You can 'e'xamine the tile to access the controls, or use the vehicle control key (default '^')." },
-    { id = "EOC_ACTIVATION", info = "Enables an associated EOC to be triggered from the vehicle control menu." },
     { id = "SMART_ENGINE_CONTROLLER", info = "When active, turns engines on and off automatically." },
     { id = "COVERED", info = "Illuminated items in this space will not illuminate nearby squares." },
     { id = "CURTAIN", info = "Closed, it prevents people from seeing through the curtain.  A door motor allows you to remotely open or close it from the vehicle controls." },

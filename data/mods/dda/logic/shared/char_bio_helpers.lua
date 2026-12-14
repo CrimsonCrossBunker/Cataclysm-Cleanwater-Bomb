@@ -3,6 +3,7 @@
 
 local ccb = require("ccb")
 local hooks = require("ccb_hooks")
+local jmath = require("jmath")
 local services = ccb.services
 
 local M = {}
@@ -481,12 +482,7 @@ function M.set_addiction_sated_turns(actor, add_id, turns)
     })
 end
 
-function M.addiction_rational(max_v, scale, intensity)
-    local mv = max_v or 2000
-    local sc = scale or 20
-    local int_v = intensity or 0
-    return (mv / math.max(1, mv - (sc * int_v))) - 1
-end
+M.addiction_rational = jmath.addiction_rational
 
 function M.health(actor)
     return M.needs_val(actor, "lifestyle")

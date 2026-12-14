@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local jmath = require("jmath")
 local services = ccb.services
 
 local function char_artifact_resonance(actor)
@@ -21,10 +22,6 @@ local function get_actor_var_num(actor, key)
         return 0
     end
     return r.value.value
-end
-
-local function jmath_scaling_factor(payload, _0)
-    return ((_0 + 10) / 20)
 end
 
 ccb.runtime.handler("wave14a_dda_stat_1", function(payload)
@@ -52,9 +49,9 @@ ccb.runtime.handler("wave14a_dda_stat_6", function(payload)
 end)
 
 ccb.runtime.handler("wave14a_dda_stat_7", function(payload)
-    return (2 * jmath_scaling_factor(payload, (get_actor_var_num(payload.speaker, "grappled") * 4)))
+    return (2 * jmath.scaling_factor(get_actor_var_num(payload.speaker, "grappled") * 4))
 end)
 
 ccb.runtime.handler("wave14a_dda_stat_8", function(payload)
-    return (2 * jmath_scaling_factor(payload, (get_actor_var_num(payload.speaker, "grappled") * 6)))
+    return (2 * jmath.scaling_factor(get_actor_var_num(payload.speaker, "grappled") * 6))
 end)

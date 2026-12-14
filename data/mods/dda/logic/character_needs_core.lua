@@ -375,7 +375,7 @@ hooks.define({
 hooks.define({
     id = "dda:character_needs.guilt_attack",
     kind = "action",
-    params = { actor = "creature?" },
+    params = { actor = "creature?", target = "creature?", spell_level = "number?" },
     run = function(p)
         local actor = H.resolve_actor(p)
         H.set_global("portal_dungeon_carry_strength", math.max(H.global_num("portal_dungeon_carry_strength", 0) - 1, -75))
@@ -387,7 +387,7 @@ hooks.define({
 hooks.define({
     id = "dda:character_needs.sloth_attack",
     kind = "action",
-    params = { actor = "creature?" },
+    params = { actor = "creature?", target = "creature?", spell_level = "number?" },
     run = function(p)
         local actor = H.resolve_actor(p)
         H.set_global("portal_dungeon_slow_strength", math.max(H.global_num("portal_dungeon_slow_strength", 0) - 1, -75))
@@ -399,7 +399,7 @@ hooks.define({
 hooks.define({
     id = "dda:character_needs.impossible_shape_attack",
     kind = "action",
-    params = { actor = "creature?" },
+    params = { actor = "creature?", target = "creature?", spell_level = "number?" },
     run = function(p)
         local actor = H.resolve_actor(p)
         local visible = H.can_see(actor)

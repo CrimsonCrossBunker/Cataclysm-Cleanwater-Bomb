@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local jmath = require("jmath")
 local content = ccb.content
 local services = ccb.services
 
@@ -9,9 +10,7 @@ local function value(result)
     return result.value
 end
 
-local function addiction_rational(max_value, scale, intensity)
-    return (max_value / math.max(1, max_value - (scale * intensity))) - 1
-end
+local addiction_rational = jmath.addiction_rational
 
 ccb.runtime.handler("dda_mutagen_addiction_tick", function(payload)
     local character = payload.character

@@ -61,11 +61,6 @@ content.add(content.JsonFlag {
 })
 
 content.add(content.JsonFlag {
-    id = "EOC_ACTIVATION",
-    info = ccb.content.text("Enables an associated EOC to be triggered from the vehicle control menu."),
-})
-
-content.add(content.JsonFlag {
     id = "SMART_ENGINE_CONTROLLER",
     info = ccb.content.text("When active, turns engines on and off automatically."),
 })

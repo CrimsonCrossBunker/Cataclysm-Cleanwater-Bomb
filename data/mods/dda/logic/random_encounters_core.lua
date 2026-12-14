@@ -388,7 +388,7 @@ local ABSENCE_FALLBACK_POOL = {
 hooks.define {
     id = "dda:random_encounters.absence_capture_attack",
     kind = "action",
-    params = { actor = "creature?" },
+    params = { actor = "creature?", target = "creature?", spell_level = "number?" },
     returns = "boolean",
     run = function(p)
         local actor = helpers.resolve_actor(p)
@@ -417,7 +417,7 @@ hooks.define {
 hooks.define {
     id = "dda:random_encounters.mon_reflection_attack",
     kind = "action",
-    params = { actor = "creature?" },
+    params = { actor = "creature?", target = "creature?", spell_level = "number?" },
     returns = "boolean",
     run = function(p)
         local actor = helpers.resolve_actor(p)
@@ -460,7 +460,7 @@ hooks.define {
 hooks.define {
     id = "dda:random_encounters.mon_swarm_structure_attack",
     kind = "action",
-    params = { actor = "creature?" },
+    params = { actor = "creature?", target = "creature?", spell_level = "number?" },
     returns = "boolean",
     run = function(p)
         local actor = helpers.resolve_actor(p)
@@ -494,7 +494,7 @@ end
 hooks.define {
     id = "dda:random_encounters.mon_twisting_blade_attack",
     kind = "action",
-    params = { actor = "creature?" },
+    params = { actor = "creature?", target = "creature?", spell_level = "number?" },
     returns = "boolean",
     when = can_see_actor,
     run = function(p)
@@ -518,7 +518,7 @@ end
 hooks.define {
     id = "dda:random_encounters.shifting_mass_attack",
     kind = "action",
-    params = { actor = "creature?" },
+    params = { actor = "creature?", target = "creature?", spell_level = "number?" },
     returns = "boolean",
     when = can_shifting_mass,
     run = function(p)
@@ -539,7 +539,7 @@ hooks.define {
 hooks.define {
     id = "dda:random_encounters.conjure_memories",
     kind = "action",
-    params = { actor = "creature?" },
+    params = { actor = "creature?", target = "creature?", spell_level = "number?" },
     returns = "boolean",
     run = function(p)
         local actor = helpers.resolve_actor(p)

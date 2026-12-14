@@ -654,7 +654,7 @@ ccb.content.define_spell {
     min_damage = -25,
     max_damage = -50,
     damage_increment = -10.0,
-    effect_data = "EOC_shifting_mass_attack",
+    impact_handler = "spell_impact_shifting_mass_attack",
 }
 
 -- NO_I18N
@@ -713,7 +713,7 @@ ccb.content.define_spell {
     copy_from = "base_portal",
     min_range = 50,
     max_range = 50,
-    effect_data = "EOC_impossible_shape_attack",
+    impact_handler = "spell_impact_impossible_shape_attack",
 }
 
 -- NO_I18N
@@ -725,7 +725,7 @@ ccb.content.define_spell {
     copy_from = "base_portal",
     min_range = 12,
     max_range = 12,
-    effect_data = "EOC_absence_capture_attack",
+    impact_handler = "spell_impact_absence_capture_attack",
 }
 
 -- NO_I18N
@@ -826,7 +826,7 @@ ccb.content.define_spell {
     name = ccb.content.text_without_extraction("Twisting Blade Attack"),
     description = ccb.content.text_without_extraction("Hurts you mentally."),
     copy_from = "base_portal",
-    effect_data = "EOC_mon_twisting_blade_attack",
+    impact_handler = "spell_impact_mon_twisting_blade_attack",
 }
 
 -- NO_I18N
@@ -839,7 +839,7 @@ ccb.content.define_spell {
     extra_spells = { { spell = "portal_severely_hurt_self", self = true } },
     min_range = 15,
     max_range = 15,
-    effect_data = "EOC_mon_swarm_structure_attack",
+    impact_handler = "spell_impact_mon_swarm_structure_attack",
 }
 
 -- NO_I18N
@@ -851,7 +851,7 @@ ccb.content.define_spell {
     copy_from = "base_portal",
     min_range = 15,
     max_range = 15,
-    effect_data = "EOC_mon_reflection_attack",
+    impact_handler = "spell_impact_mon_reflection_attack",
 }
 
 -- NO_I18N
@@ -931,7 +931,7 @@ ccb.content.define_spell {
     name = ccb.content.text_without_extraction("Sloth Attack"),
     description = ccb.content.text_without_extraction("Slows you."),
     copy_from = "base_portal",
-    effect_data = "EOC_sloth_attack",
+    impact_handler = "spell_impact_sloth_attack",
 }
 
 ccb.content.define_spell {
@@ -970,7 +970,7 @@ ccb.content.define_spell {
     description = ccb.content.text_without_extraction("Brings back memories."),
     copy_from = "base_portal",
     max_range = 3,
-    effect_data = "EOC_conjure_memories",
+    impact_handler = "spell_impact_spell_conjure_memories",
 }
 
 -- NO_I18N
@@ -980,7 +980,7 @@ ccb.content.define_spell {
     name = ccb.content.text_without_extraction("Guilt Attack"),
     description = ccb.content.text_without_extraction("Makes things heavier."),
     copy_from = "base_portal",
-    effect_data = "EOC_guilt_attack",
+    impact_handler = "spell_impact_guilt_attack",
 }
 
 -- NO_I18N

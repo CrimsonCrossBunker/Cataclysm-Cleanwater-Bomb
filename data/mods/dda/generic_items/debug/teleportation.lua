@@ -51,7 +51,6 @@ content.add(ccb.content.VehiclePart {
     categories = { "utility" },
     durability = 100,
     description = ccb.content.text("A perambulator, for perambulating through dimensions"),
-    flags = { "EOC_ACTIVATION" },
     variants = { { symbols = "#", broken_symbols = "X" } },
     on_activate = "activate_dimensional_perambulator",
 })
