@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include "domains/creatures/monstergenerator_split_internal.h"
+#include "domains/creatures/monstergenerator_internal.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/flexbuffer_json.h"

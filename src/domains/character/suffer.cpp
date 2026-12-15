@@ -1,4 +1,4 @@
-#include "domains/character/suffer_split_internal.h"
+#include "domains/character/suffer_internal.h"
 
 #include <algorithm>
 #include <cmath>

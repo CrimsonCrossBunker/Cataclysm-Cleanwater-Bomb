@@ -36,7 +36,7 @@
 #include "domains/systems/weighted_list.h"
 #include "domains/systems/rng.h"
 
-#include "domains/character/mutation_data_split_internal.h"
+#include "domains/character/mutation_data_internal.h"
 
 using trait_reader = string_id_reader<::mutation_branch>;
 using flag_reader = string_id_reader<::json_flag>;

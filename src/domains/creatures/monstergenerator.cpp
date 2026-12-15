@@ -32,7 +32,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/combat/weakpoint.h"
-#include "domains/creatures/monstergenerator_split_internal.h"
+#include "domains/creatures/monstergenerator_internal.h"
 #include "sim/world/world_runtime.h"
 
 struct itype;

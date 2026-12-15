@@ -55,7 +55,7 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_world_ops.h"
 
-#include "domains/creatures/mattack_actors_split_internal.h"
+#include "domains/creatures/mattack_actors_internal.h"
 
 static const efftype_id effect_grabbing( "grabbing" );
 static const efftype_id effect_null( "null" );

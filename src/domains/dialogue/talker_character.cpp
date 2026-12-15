@@ -54,7 +54,7 @@
 
 struct bionic;
 
-#include "domains/dialogue/talker_character_split_internal.h"
+#include "domains/dialogue/talker_character_internal.h"
 
 map &talker_character_target_map( const Character &who )
 {

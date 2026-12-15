@@ -1,5 +1,5 @@
 #include "domains/creatures/mongroup.h"
-#include "domains/creatures/mongroup_split_internal.h"
+#include "domains/creatures/mongroup_internal.h"
 
 #include "domains/character/character.h"
 #include "domains/character/character_id.h"
@@ -42,7 +42,25 @@ MonsterGroupManager::t_string_set MonsterGroupManager::monster_categories_whitel
 MonsterGroupManager::t_string_set MonsterGroupManager::monster_species_blacklist;
 MonsterGroupManager::t_string_set MonsterGroupManager::monster_species_whitelist;
 
-static bool monster_whitelist_is_exclusive = false;
+struct ccb::domains::registries::monster_whitelist_filter_state {
+    bool exclusive = false;
+};
+
+namespace
+{
+bool &monster_whitelist_is_exclusive()
+{
+    return DynamicDataLoader::get_instance()
+           .domain_state<ccb::domains::registries::monster_whitelist_filter_state>().exclusive;
+}
+
+bool monster_whitelist_is_exclusive_read()
+{
+    const auto *state = DynamicDataLoader::get_instance()
+                        .find_domain_state<ccb::domains::registries::monster_whitelist_filter_state>();
+    return state != nullptr && state->exclusive;
+}
+} // namespace
 
 /** @relates string_id */
 template<>
@@ -397,7 +415,7 @@ void MonsterGroupManager::LoadMonsterBlacklist( const JsonObject &jo )
 void MonsterGroupManager::LoadMonsterWhitelist( const JsonObject &jo )
 {
     if( jo.has_string( "mode" ) && jo.get_string( "mode" ) == "EXCLUSIVE" ) {
-        monster_whitelist_is_exclusive = true;
+        monster_whitelist_is_exclusive() = true;
     }
     add_array_to_set( monster_whitelist, jo, "monsters" );
     add_array_to_set( monster_categories_whitelist, jo, "categories" );
@@ -417,7 +435,9 @@ void ccb::domains::registries::insert_platform_monster_blacklist(
     monsters.insert( value.entries.begin(), value.entries.end() );
     categories.insert( value.categories.begin(), value.categories.end() );
     species.insert( value.species.begin(), value.species.end() );
-    monster_whitelist_is_exclusive = monster_whitelist_is_exclusive || value.exclusive;
+    if( value.exclusive ) {
+        monster_whitelist_is_exclusive() = true;
+    }
 }
 
 ccb::domains::registries::MonsterFilterState
@@ -430,7 +450,7 @@ ccb::domains::registries::capture_platform_monster_filter()
         MonsterGroupManager::monster_categories_whitelist,
         MonsterGroupManager::monster_species_blacklist,
         MonsterGroupManager::monster_species_whitelist,
-        monster_whitelist_is_exclusive
+        monster_whitelist_is_exclusive_read()
     };
 }
 
@@ -442,7 +462,7 @@ void ccb::domains::registries::restore_platform_monster_filter( MonsterFilterSta
     MonsterGroupManager::monster_categories_whitelist = std::move( state.allowed_categories );
     MonsterGroupManager::monster_species_blacklist = std::move( state.blocked_species );
     MonsterGroupManager::monster_species_whitelist = std::move( state.allowed_species );
-    monster_whitelist_is_exclusive = state.exclusive;
+    monster_whitelist_is_exclusive() = state.exclusive;
 }
 
 std::vector<std::string> ccb::domains::registries::monster_blacklist_snapshot()
@@ -489,7 +509,7 @@ bool MonsterGroupManager::monster_is_blacklisted( const mtype_id &m )
         return true;
     }
     // Return true if the whitelist mode is exclusive and any whitelist is populated.
-    return monster_whitelist_is_exclusive &&
+    return monster_whitelist_is_exclusive_read() &&
            ( !monster_whitelist.empty() || !monster_categories_whitelist.empty() ||
              !monster_species_whitelist.empty() );
 }
@@ -539,7 +559,10 @@ void MonsterGroupManager::ClearMonsterGroups()
     ccb::internal::mongroup_split::clear_platform_monster_group_layers();
     monster_blacklist.clear();
     monster_whitelist.clear();
-    monster_whitelist_is_exclusive = false;
+    if( auto *state = DynamicDataLoader::get_instance()
+                      .find_domain_state<ccb::domains::registries::monster_whitelist_filter_state>() ) {
+        state->exclusive = false;
+    }
     monster_categories_blacklist.clear();
     monster_categories_whitelist.clear();
     monster_species_blacklist.clear();

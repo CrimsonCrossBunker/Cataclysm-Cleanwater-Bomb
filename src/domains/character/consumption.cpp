@@ -1,6 +1,6 @@
 #include "domains/character/character_action_guard.h"
 #include "domains/items/item_consumption.h"
-#include "domains/character/consumption_split_internal.h"
+#include "domains/character/consumption_internal.h"
 #include "activities/player_activity.h"
 
 #include <algorithm>
@@ -384,10 +384,7 @@ item &ccb::domains::character::get_consumable_from( const Character &char_self, 
         return *ret;
     }
 
-    static item null_comestible;
-    // Since it's not const.
-    null_comestible = item();
-    return null_comestible;
+    return null_item_reference();
 }
 
 time_duration ccb::domains::character::get_consume_time( const Character &char_self,  const item &it )

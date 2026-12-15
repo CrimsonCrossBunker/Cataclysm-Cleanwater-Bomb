@@ -55,7 +55,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/character/player_control.h"
 
-#include "domains/character/character_attire_split_internal.h"
+#include "domains/character/character_attire_internal.h"
 
 static const flag_id json_flag_ONE_PER_LAYER( "ONE_PER_LAYER" );
 static const sub_bodypart_str_id sub_body_part_foot_sole_l( "foot_sole_l" );

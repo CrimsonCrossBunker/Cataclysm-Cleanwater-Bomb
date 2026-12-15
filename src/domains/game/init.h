@@ -40,7 +40,19 @@ struct spell_migration_catalog_state;
 struct pending_spell_fields_state;
 struct profession_blacklist_state;
 struct vehicle_palette_registry;
+struct effect_migration_catalog_state;
+struct monster_whitelist_filter_state;
+struct connect_group_catalog_state;
+struct map_extras_catalog_state;
+struct recipe_deferred_json_state;
+struct requirement_catalog_state;
+struct tname_segment_cache_state;
 } // namespace ccb::domains::registries
+
+namespace ccb::internal::dev_bridge_split
+{
+struct bridge_state;
+} // namespace ccb::internal::dev_bridge_split
 
 namespace cata::lua_platform::loader_detail
 {
@@ -312,6 +324,8 @@ class DynamicDataLoader
         std::shared_ptr<cata::lua_platform::loader_detail::loader_session_state> lua_loader_session_;
         // Persistent across DynamicDataLoader::unload_data() reloads.
         std::shared_ptr<cata::lua_platform::loader_detail::static_fb_cache_store> static_fb_cache_store_;
+        std::shared_ptr<ccb::internal::dev_bridge_split::bridge_state> dev_bridge_state_;
+        std::uint64_t zone_type_revision_ = 1;
         std::tuple<
             std::shared_ptr<ccb::domains::registries::activity_type_catalog_state>,
             std::shared_ptr<ccb::domains::registries::bionic_migrations_state>,
@@ -322,7 +336,14 @@ class DynamicDataLoader
             std::shared_ptr<ccb::domains::registries::spell_migration_catalog_state>,
             std::shared_ptr<ccb::domains::registries::pending_spell_fields_state>,
             std::shared_ptr<ccb::domains::registries::profession_blacklist_state>,
-            std::shared_ptr<ccb::domains::registries::vehicle_palette_registry>
+            std::shared_ptr<ccb::domains::registries::vehicle_palette_registry>,
+            std::shared_ptr<ccb::domains::registries::effect_migration_catalog_state>,
+            std::shared_ptr<ccb::domains::registries::monster_whitelist_filter_state>,
+            std::shared_ptr<ccb::domains::registries::connect_group_catalog_state>,
+            std::shared_ptr<ccb::domains::registries::map_extras_catalog_state>,
+            std::shared_ptr<ccb::domains::registries::recipe_deferred_json_state>,
+            std::shared_ptr<ccb::domains::registries::requirement_catalog_state>,
+            std::shared_ptr<ccb::domains::registries::tname_segment_cache_state>
         > domain_catalog_states_;
 
     public:
@@ -361,6 +382,17 @@ class DynamicDataLoader
         void set_static_fb_cache_store_ptr(
             std::shared_ptr<cata::lua_platform::loader_detail::static_fb_cache_store> store ) noexcept {
             static_fb_cache_store_ = std::move( store );
+        }
+        const std::shared_ptr<ccb::internal::dev_bridge_split::bridge_state> &
+        dev_bridge_state_ptr() const noexcept {
+            return dev_bridge_state_;
+        }
+        void set_dev_bridge_state_ptr(
+            std::shared_ptr<ccb::internal::dev_bridge_split::bridge_state> state ) noexcept {
+            dev_bridge_state_ = std::move( state );
+        }
+        std::uint64_t &zone_type_revision() noexcept {
+            return zone_type_revision_;
         }
 };
 

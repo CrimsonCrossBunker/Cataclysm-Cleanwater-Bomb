@@ -55,7 +55,7 @@
 
 struct bionic;
 
-#include "domains/dialogue/talker_character_split_internal.h"
+#include "domains/dialogue/talker_character_internal.h"
 
 static const itype_id itype_foodperson_mask( "foodperson_mask" );
 static const itype_id itype_foodperson_mask_on( "foodperson_mask_on" );

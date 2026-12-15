@@ -64,7 +64,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/character/player_control.h"
 
-#include "domains/character/character_attire_split_internal.h"
+#include "domains/character/character_attire_internal.h"
 
 static const damage_type_id damage_heat( "heat" );
 static const efftype_id effect_heating_bionic( "heating_bionic" );

@@ -1,4 +1,4 @@
-#include "domains/character/character_body_split_internal.h"
+#include "domains/character/character_body_internal.h"
 #include <algorithm>
 #include <memory>
 #include <string>

@@ -16,7 +16,8 @@
 #include "domains/systems/type_id.h"
 #include "domains/items/visitable.h"
 
-#include "domains/character/character_split_internal.h"
+#include "domains/character/character.h"
+#include "domains/npc/npc.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/character/player_session_state.h"
 #include "domains/items/item_activation.h"

@@ -47,7 +47,7 @@
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/systems/rng.h"
-#include "domains/character/martialarts_split_internal.h"
+#include "domains/character/martialarts_internal.h"
 
 static const skill_id skill_unarmed( "unarmed" );
 
