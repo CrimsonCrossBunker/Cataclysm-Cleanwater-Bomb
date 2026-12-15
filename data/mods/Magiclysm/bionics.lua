@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 
@@ -11,57 +12,106 @@ end
 
 local LEY_TAP_TOKEN_KEY = "magiclysm_mana_to_bionic_power_gen"
 
+local function bionic_id_text(bionic)
+    if type(bionic) == "string" then
+        return bionic
+    end
+    return bionic and bionic.value or nil
+end
+
+hooks.define {
+    id = "magiclysm:bionics.mana_to_bionic_power_tick",
+    kind = "action",
+    params = { actor = "character?", token = "number?" },
+    run = function(p)
+        local character = p.actor
+        if not character then
+            return
+        end
+        local token = p.token
+        local current_token = value(services.variables.get_number(character, LEY_TAP_TOKEN_KEY)).value or 0
+        if token == nil or current_token ~= token then
+            return
+        end
+        local effect_id = services.types.id("effect", "effect_bio_mana_to_bionic_power")
+        if not value(services.effects.has(character, effect_id)) then
+            return
+        end
+        local mana = value(services.spells.mana(character)).current
+        if mana > 0 then
+            value(services.spells.set_mana_raw(character, mana - 1))
+            local current_power = value(services.bionics.summary(character)).power
+            value(services.bionics.set_power(
+                character,
+                current_power:add(services.units.new("energy", 35000, "millijoule"))
+            ))
+        end
+        hooks.schedule(10, "magiclysm:bionics.mana_to_bionic_power_tick", { token = token }, {
+            scope = "character",
+            actor = character,
+        })
+    end,
+}
+
 ccb.runtime.handler("magiclysm_mana_to_bionic_power_tick", function(context)
-    local character = context.character
-    if not character then
-        return
-    end
-    local token = context.data and context.data.token
-    local current_token = value(services.variables.get_number(character, LEY_TAP_TOKEN_KEY)).value or 0
-    if token == nil or current_token ~= token then
-        return
-    end
-    local effect_id = services.types.id("effect", "effect_bio_mana_to_bionic_power")
-    if not value(services.effects.has(character, effect_id)) then
-        return
-    end
-    local mana = value(services.spells.mana(character)).current
-    if mana > 0 then
-        value(services.spells.set_mana_raw(character, mana - 1))
-        local current_power = value(services.bionics.summary(character)).power
-        value(services.bionics.set_power(
-            character,
-            current_power:add(services.units.new("energy", 35000, "millijoule"))
-        ))
-    end
-    ccb.tasks.after_character_turn(character, 10, "magiclysm_mana_to_bionic_power_tick", { token = token })
+    hooks.call("magiclysm:bionics.mana_to_bionic_power_tick", {
+        actor = context and context.character or nil,
+        token = context and context.data and context.data.token or nil,
+    })
 end, 1)
 
+hooks.define {
+    id = "magiclysm:bionics.on_bionic_activated",
+    kind = "action",
+    params = { actor = "character", bionic = "string|game_id?" },
+    run = function(p)
+        if bionic_id_text(p.bionic) ~= "bio_mana_to_bionic_power" then
+            return
+        end
+        local character = p.actor
+        value(services.effects.add(
+            character,
+            services.types.id("effect", "effect_bio_mana_to_bionic_power"),
+            services.time.duration(1),
+            { permanent = true }
+        ))
+        local next_token = (value(services.variables.get_number(character, LEY_TAP_TOKEN_KEY)).value or 0) + 1
+        value(services.variables.set(character, LEY_TAP_TOKEN_KEY, next_token, { include_before = false }))
+        hooks.schedule(10, "magiclysm:bionics.mana_to_bionic_power_tick", { token = next_token }, {
+            scope = "character",
+            actor = character,
+        })
+    end,
+}
+
 ccb.runtime.handler("magiclysm_bionic_activated", function(payload)
-    if payload.bionic.value ~= "bio_mana_to_bionic_power" then
-        return
-    end
-    local character = payload.character
-    value(services.effects.add(
-        character,
-        services.types.id("effect", "effect_bio_mana_to_bionic_power"),
-        services.time.duration(1),
-        { permanent = true }
-    ))
-    local next_token = (value(services.variables.get_number(character, LEY_TAP_TOKEN_KEY)).value or 0) + 1
-    value(services.variables.set(character, LEY_TAP_TOKEN_KEY, next_token, { include_before = false }))
-    ccb.tasks.after_character_turn(character, 10, "magiclysm_mana_to_bionic_power_tick", { token = next_token })
+    hooks.call("magiclysm:bionics.on_bionic_activated", {
+        actor = payload.character,
+        bionic = payload.bionic,
+    })
 end, 1)
 ccb.runtime.hook("on_bionic_activated", "magiclysm_bionic_activated")
 
+hooks.define {
+    id = "magiclysm:bionics.on_bionic_deactivated",
+    kind = "action",
+    params = { actor = "character", bionic = "string|game_id?" },
+    run = function(p)
+        if bionic_id_text(p.bionic) ~= "bio_mana_to_bionic_power" then
+            return
+        end
+        value(services.effects.remove(
+            p.actor,
+            services.types.id("effect", "effect_bio_mana_to_bionic_power")
+        ))
+    end,
+}
+
 ccb.runtime.handler("magiclysm_bionic_deactivated", function(payload)
-    if payload.bionic.value ~= "bio_mana_to_bionic_power" then
-        return
-    end
-    value(services.effects.remove(
-        payload.character,
-        services.types.id("effect", "effect_bio_mana_to_bionic_power")
-    ))
+    hooks.call("magiclysm:bionics.on_bionic_deactivated", {
+        actor = payload.character,
+        bionic = payload.bionic,
+    })
 end, 1)
 ccb.runtime.hook("on_bionic_deactivated", "magiclysm_bionic_deactivated")
 

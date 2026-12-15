@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 
@@ -26,24 +27,33 @@ local function checked(result)
     return result.value
 end
 
-ccb.runtime.handler("ierde_vigil_turn", function(activity)
-    local character = activity.character
-    local needs = checked(services.needs.get(character))
-    if needs.sleepiness + needs.sleep_deprivation < 0 then
-        if character.subtype == "avatar" then
-            services.messages.add(ccb.services.translate("You are fully refreshed and end your vigil."), "neutral")
+hooks.define {
+    id = "xedra:activity_types.ierde_vigil_turn",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local needs = checked(services.needs.get(character))
+        if needs.sleepiness + needs.sleep_deprivation < 0 then
+            if character.subtype == "avatar" then
+                services.messages.add(ccb.services.translate("You are fully refreshed and end your vigil."), "neutral")
+            end
+            checked(services.activities.cancel(character))
+            return
         end
-        checked(services.activities.cancel(character))
-        return
-    end
-    local sleep_deprivation = needs.sleep_deprivation
-    if needs.sleepiness >= 0 and services.random.native_probability(1, 35) then
-        local updated = checked(services.needs.set(character, { sleepiness = needs.sleepiness - 1 }))
-        sleep_deprivation = updated.after.sleep_deprivation
-    end
-    if sleep_deprivation >= 0 then
-        checked(services.needs.set(character, { sleep_deprivation = sleep_deprivation - 1 }))
-    end
+        local sleep_deprivation = needs.sleep_deprivation
+        if needs.sleepiness >= 0 and services.random.native_probability(1, 35) then
+            local updated = checked(services.needs.set(character, { sleepiness = needs.sleepiness - 1 }))
+            sleep_deprivation = updated.after.sleep_deprivation
+        end
+        if sleep_deprivation >= 0 then
+            checked(services.needs.set(character, { sleep_deprivation = sleep_deprivation - 1 }))
+        end
+    end,
+}
+
+ccb.runtime.handler("ierde_vigil_turn", function(activity)
+    hooks.call("xedra:activity_types.ierde_vigil_turn", { actor = activity.character })
 end, 1)
 
 content.add(content.ActivityType {
@@ -57,24 +67,41 @@ content.add(content.ActivityType {
 
 local chronomancer_meditation = "ACT_XEDRA_CHRONOMANCER_MEDITATE"
 
-local function end_chronomancer_meditation(character)
-    local id = services.types.id
-    checked(services.effects.remove(character, id("effect", "effect_xedra_rewrite_wound_causality")))
-    checked(services.effects.remove(character, id("effect", "effect_xedra_rewrite_equipment_causality")))
-    if character.subtype == "avatar" then
-        services.messages.add(ccb.services.translate("You finish your meditations."), "good")
-    end
-end
+hooks.define {
+    id = "xedra:activity_types.end_chronomancer_meditation",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local id = services.types.id
+        checked(services.effects.remove(character, id("effect", "effect_xedra_rewrite_wound_causality")))
+        checked(services.effects.remove(character, id("effect", "effect_xedra_rewrite_equipment_causality")))
+        if character.subtype == "avatar" then
+            services.messages.add(ccb.services.translate("You finish your meditations."), "good")
+        end
+    end,
+}
 
 ccb.runtime.handler("finish_chronomancer_meditation", function(activity)
-    end_chronomancer_meditation(activity.character)
+    hooks.call("xedra:activity_types.end_chronomancer_meditation", { actor = activity.character })
 end, 1)
 
+hooks.define {
+    id = "xedra:activity_types.cleanup_chronomancer_meditation",
+    kind = "action",
+    params = { actor = "character?", activity = "string?" },
+    run = function(p)
+        if p.actor and p.activity == chronomancer_meditation then
+            hooks.call("xedra:activity_types.end_chronomancer_meditation", { actor = p.actor })
+        end
+    end,
+}
+
 ccb.runtime.handler("cleanup_chronomancer_meditation", function(event)
-    local character = event.actors.character
-    if character and event.data.activity == chronomancer_meditation then
-        end_chronomancer_meditation(character)
-    end
+    hooks.call("xedra:activity_types.cleanup_chronomancer_meditation", {
+        actor = event.actors.character,
+        activity = event.data and event.data.activity or nil,
+    })
 end, 1)
 ccb.runtime.on("game:character_finished_activity", "cleanup_chronomancer_meditation")
 
@@ -87,24 +114,33 @@ content.add(content.ActivityType {
     rooted = true,
 }:on_finish("finish_chronomancer_meditation"))
 
-ccb.runtime.handler("finish_keypad_entry", function(activity)
-    local character = activity.character
-    -- The original dialogue skill check truncates the effective skill level.
-    local deduction = math.modf(checked(services.skills.level(character, "deduction")))
-    local unlocked = services.random.native_int(1, 10) + deduction > 12
-    if unlocked then
-        local position = checked(services.creatures.snapshot(character)).position
-        checked(services.world.transform_radius(position, 2,
-            services.types.id("terrain_furniture_transform", "unlock_elock")))
-    end
-    if character.subtype == "avatar" then
+hooks.define {
+    id = "xedra:activity_types.finish_keypad_entry",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        -- The original dialogue skill check truncates the effective skill level.
+        local deduction = math.modf(checked(services.skills.level(character, "deduction")))
+        local unlocked = services.random.native_int(1, 10) + deduction > 12
         if unlocked then
-            ccb.presentation.notice(services.translate("The numpad glows green and emits a happy chirp as the door unlocks."))
-        else
-            ccb.presentation.notice(services.translate("The numpad flashes while beeping angrily at you."))
+            local position = checked(services.creatures.snapshot(character)).position
+            checked(services.world.transform_radius(position, 2,
+                services.types.id("terrain_furniture_transform", "unlock_elock")))
         end
-        services.activities.offer_interruption("")
-    end
+        if character.subtype == "avatar" then
+            if unlocked then
+                ccb.presentation.notice(services.translate("The numpad glows green and emits a happy chirp as the door unlocks."))
+            else
+                ccb.presentation.notice(services.translate("The numpad flashes while beeping angrily at you."))
+            end
+            services.activities.offer_interruption("")
+        end
+    end,
+}
+
+ccb.runtime.handler("finish_keypad_entry", function(activity)
+    hooks.call("xedra:activity_types.finish_keypad_entry", { actor = activity.character })
 end, 1)
 
 content.add(content.ActivityType {
@@ -116,14 +152,23 @@ content.add(content.ActivityType {
     interruptable_with_keyboard = false,
 }:on_finish("finish_keypad_entry"))
 
+hooks.define {
+    id = "xedra:activity_types.finish_treesinging",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if character.subtype == "avatar" then
+            services.messages.add(services.translate(
+                "As your song fades, you open your eyes to find a large growth of wood lying on the ground in front of you, separated from the tree without violence."),
+                "good")
+        end
+        checked(services.inventory.receive_item(character, services.types.id("item", "log_treesung"), 1))
+    end,
+}
+
 ccb.runtime.handler("finish_treesinging", function(activity)
-    local character = activity.character
-    if character.subtype == "avatar" then
-        services.messages.add(services.translate(
-            "As your song fades, you open your eyes to find a large growth of wood lying on the ground in front of you, separated from the tree without violence."),
-            "good")
-    end
-    checked(services.inventory.receive_item(character, services.types.id("item", "log_treesung"), 1))
+    hooks.call("xedra:activity_types.finish_treesinging", { actor = activity.character })
 end, 1)
 
 content.add(content.ActivityType {

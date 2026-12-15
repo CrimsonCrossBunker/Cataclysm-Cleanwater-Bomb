@@ -6,6 +6,7 @@ require("spaceport")
 require("npc_shop_rules")
 
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 
@@ -42,12 +43,22 @@ add_blacklists {
     },
 }
 
+hooks.define {
+    id = "aftershock_exoplanet:cybernetics.initialize_shield_display",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local actor = p.actor or services.characters.avatar()
+        local result = services.variables.set(actor, "shield_ratio", -1,
+            { include_before = false })
+        if not result.ok then
+            error(result.error.message)
+        end
+    end,
+}
+
 ccb.runtime.handler("initialize_shield_display", function()
-    local result = services.variables.set(services.characters.avatar(), "shield_ratio", -1,
-        { include_before = false })
-    if not result.ok then
-        error(result.error.message)
-    end
+    hooks.call("aftershock_exoplanet:cybernetics.initialize_shield_display", {})
 end, 1)
 
 ccb.runtime.on("game:game_start", "initialize_shield_display")

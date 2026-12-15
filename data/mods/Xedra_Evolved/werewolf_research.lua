@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 local id = services.types.id
@@ -25,32 +26,50 @@ local function store(character, key, value)
     checked(services.variables.set(character, key, value, { include_before = false }))
 end
 
+hooks.define {
+    id = "xedra:werewolf_research.check_moon_gift",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if under_moonlight(character) then
+            return
+        end
+        if character.subtype == "avatar" then
+            services.messages.add(services.translate("You can only learn a new Gift of the Moon under the moon's light."),
+                "mixed")
+        end
+        checked(services.activities.cancel(character))
+    end,
+}
+
 ccb.runtime.handler("check_moon_gift_research", function(activity)
-    local character = activity.character
-    if under_moonlight(character) then
-        return
-    end
-    if character.subtype == "avatar" then
-        services.messages.add(services.translate("You can only learn a new Gift of the Moon under the moon's light."),
-            "mixed")
-    end
-    checked(services.activities.cancel(character))
+    hooks.call("xedra:werewolf_research.check_moon_gift", { actor = activity.character })
 end, 1)
 
+hooks.define {
+    id = "xedra:werewolf_research.finish_moon_gift",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not under_moonlight(character) then
+            return
+        end
+        local trait = checked(services.variables.get_string(character, "xe_werewolf_power_to_gain")).value
+        checked(services.mutations.replace(character, id("mutation", trait)))
+        local increase = number(character, increase_key)
+        store(character, threshold_key, number(character, threshold_key) + increase)
+        store(character, increase_key, increase + 25)
+        checked(services.effects.remove(character, id("effect", "effect_werewolf_gain_more_powers")))
+        if character.subtype == "avatar" then
+            services.messages.add(services.translate("You learned a new Gift of the Moon."), "good")
+        end
+    end,
+}
+
 ccb.runtime.handler("finish_moon_gift_research", function(activity)
-    local character = activity.character
-    if not under_moonlight(character) then
-        return
-    end
-    local trait = checked(services.variables.get_string(character, "xe_werewolf_power_to_gain")).value
-    checked(services.mutations.replace(character, id("mutation", trait)))
-    local increase = number(character, increase_key)
-    store(character, threshold_key, number(character, threshold_key) + increase)
-    store(character, increase_key, increase + 25)
-    checked(services.effects.remove(character, id("effect", "effect_werewolf_gain_more_powers")))
-    if character.subtype == "avatar" then
-        services.messages.add(services.translate("You learned a new Gift of the Moon."), "good")
-    end
+    hooks.call("xedra:werewolf_research.finish_moon_gift", { actor = activity.character })
 end, 1)
 
 content.add(content.ActivityType {
@@ -98,27 +117,53 @@ local function reward_hunt(character, exp)
     end
 end
 
-local function is_outsider(event)
+local function is_outsider(victim_species, victim_kind, interlocutor)
     -- The slain monster's captured species remain available after its handle expires.
-    local victim = event.participants.interlocutor
-    if not victim then return false end
-    for _, species in ipairs(victim.species) do
-        if outsiders[species] then return true end
+    if victim_species then
+        for _, species in ipairs(victim_species) do
+            if outsiders[species] then return true end
+        end
     end
-    if victim.kind == "npc" or victim.kind == "avatar" then
-        local character = event.actors.interlocutor
-        return character and character:is_valid() and has_trait(character, "VAMPIRE")
+    if victim_kind == "npc" or victim_kind == "avatar" then
+        return interlocutor ~= nil and interlocutor:is_valid() and has_trait(interlocutor, "VAMPIRE")
     end
     return false
 end
 
+hooks.define {
+    id = "xedra:werewolf_research.reward_unarmed_outsider_hunt",
+    kind = "action",
+    params = {
+        actor = "character?",
+        victim_species = "table?",
+        victim_kind = "string?",
+        interlocutor = "character?",
+        exp = "number?",
+    },
+    run = function(p)
+        local character = p.actor
+        if character and is_outsider(p.victim_species, p.victim_kind, p.interlocutor)
+            and (checked(services.martial_arts.current(character)).force_unarmed
+                 or not checked(services.inventory.wielded(character))) then
+            reward_hunt(character, p.exp or 0)
+        end
+    end,
+}
+
 ccb.runtime.handler("reward_unarmed_outsider_hunt", function(event)
-    local character = event.actors.speaker or event.actors.killer
-    if character and is_outsider(event)
-        and (checked(services.martial_arts.current(character)).force_unarmed
-             or not checked(services.inventory.wielded(character))) then
-        reward_hunt(character, event.data.exp)
+    local victim = event.participants and event.participants.interlocutor or nil
+    local interlocutor = nil
+    if victim and (victim.kind == "npc" or victim.kind == "avatar")
+        and event.actors and event.actors.interlocutor and event.actors.interlocutor:is_valid() then
+        interlocutor = event.actors.interlocutor
     end
+    hooks.call("xedra:werewolf_research.reward_unarmed_outsider_hunt", {
+        actor = event.actors and (event.actors.speaker or event.actors.killer) or nil,
+        victim_species = victim and victim.species or nil,
+        victim_kind = victim and victim.kind or nil,
+        interlocutor = interlocutor,
+        exp = event.data and event.data.exp or 0,
+    })
 end)
 ccb.runtime.on("game:character_kills_monster", "reward_unarmed_outsider_hunt")
 
@@ -162,18 +207,27 @@ local function select_gift(character, index)
     return false
 end
 
+hooks.define {
+    id = "xedra:werewolf_research.choose_lunar_gift",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if has_trait(character, "VAMPIRE") then
+            message(character, ccb.services.translate("Your mind can't focus on the Moon.  You can only think about blood and how it's the only thing worth having."), "bad")
+        elseif not checked(services.effects.has(character, id("effect", ready), id("body_part", "bp_null"), -1)) then
+            message(character, ccb.services.translate("You are not get ready for another Gift of the Moon.  Continue the hunt."), "mixed")
+        elseif not under_moonlight(character) then
+            message(character, ccb.services.translate("You must be outside under the moon to learn another Gift of the Moon."), "mixed")
+        else
+            repeat
+                local index = select_tier(character)
+                if not gifts[index] then return end
+            until not select_gift(character, index)
+        end
+    end,
+}
+
 ccb.runtime.handler("choose_lunar_gift", function(context)
-    local character = context.character
-    if has_trait(character, "VAMPIRE") then
-        message(character, ccb.services.translate("Your mind can't focus on the Moon.  You can only think about blood and how it's the only thing worth having."), "bad")
-    elseif not checked(services.effects.has(character, id("effect", ready), id("body_part", "bp_null"), -1)) then
-        message(character, ccb.services.translate("You are not get ready for another Gift of the Moon.  Continue the hunt."), "mixed")
-    elseif not under_moonlight(character) then
-        message(character, ccb.services.translate("You must be outside under the moon to learn another Gift of the Moon."), "mixed")
-    else
-        repeat
-            local index = select_tier(character)
-            if not gifts[index] then return end
-        until not select_gift(character, index)
-    end
+    hooks.call("xedra:werewolf_research.choose_lunar_gift", { actor = context.character })
 end)

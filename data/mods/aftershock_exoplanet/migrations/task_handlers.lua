@@ -44,3 +44,14 @@ task_migrations.migrate_task("aftershock_exoplanet", "eoc_glob:EOC_AFS_REPEATED_
 })
 
 task_migrations.retire_task("aftershock_exoplanet", "eoc:EOC_LIEUTENANT_SPAWN_SHADOW")
+
+-- Wave 2 Stage C procedural task migrations
+task_migrations.migrate_task("aftershock_exoplanet", "esper_metaphysics_due", "aftershock_exoplanet:esper_contemplation.metaphysics_due")
+task_migrations.migrate_task("aftershock_exoplanet", "esper_study_focus_due", "aftershock_exoplanet:esper_contemplation.focus_due")
+task_migrations.migrate_task("aftershock_exoplanet", "process_afs_fast_blood_production", "aftershock_exoplanet:mutations.fast_blood_production_due")
+task_migrations.migrate_task("aftershock_exoplanet", "scenario_ship_due", "aftershock_exoplanet:scenarios.ship_due")
+task_migrations.migrate_task("aftershock_exoplanet", "scenario_crashing_ship_due", "aftershock_exoplanet:scenarios.crashing_ship_due")
+task_migrations.migrate_task("aftershock_exoplanet", "scenario_crashing_ship_die", "aftershock_exoplanet:scenarios.crashing_ship_die")
+task_migrations.migrate_task("aftershock_exoplanet", "scenario_afs_esper_due", "aftershock_exoplanet:scenarios.afs_esper_due")
+task_migrations.migrate_task("aftershock_exoplanet", "afs_augustmoon_shuttle_recall_due", "aftershock_exoplanet:tile_interactions.augustmoon_shuttle_recall_due")
+task_migrations.migrate_task("aftershock_exoplanet", "afs_augustmoon_reroll_vending_due", "aftershock_exoplanet:tile_interactions.augustmoon_reroll_vending_due")

@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 local id = services.types.id
@@ -124,54 +125,87 @@ local function advance_research(character)
     message(character, services.translate("The twitching of your heartvines subsides.  You have unlocked new gifts of nature."), "good")
 end
 
-ccb.runtime.handler("finish_heartvine_communion", function(payload)
-    local character = payload.character
-    if not has_trait(character, whip) then
-        add_trait(character, whip)
-        message(character, services.translate("You feel the heartvines extending themselves into your arms, coiling and lurking near your wrists.  With a moment's concentration, you could extend part of them into a whip and scourge the blood-drinkers with it, and in doing so, feed your heartvines.  Call them forth and rid the world of the vampiric scourge.\n\nKills with the heartwhip will empower your heartvines; enough kills and further gifts will be revealed to you."), "good")
-        store(character, required_kills, 5)
-        store(character, required_traits, 4)
-        for _, arm in ipairs { "arm_l", "arm_r" } do
-            local duration = services.time.duration(services.random.native_int(1800, 7200), "turn")
-            checked(services.effects.add(character, id("effect", "formication"), duration,
-                { body_part = id("body_part", arm) }))
+hooks.define {
+    id = "xedra:heartvine_communion.finish",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not has_trait(character, whip) then
+            add_trait(character, whip)
+            message(character, services.translate("You feel the heartvines extending themselves into your arms, coiling and lurking near your wrists.  With a moment's concentration, you could extend part of them into a whip and scourge the blood-drinkers with it, and in doing so, feed your heartvines.  Call them forth and rid the world of the vampiric scourge.\n\nKills with the heartwhip will empower your heartvines; enough kills and further gifts will be revealed to you."), "good")
+            store(character, required_kills, 5)
+            store(character, required_traits, 4)
+            for _, arm in ipairs { "arm_l", "arm_r" } do
+                local duration = services.time.duration(services.random.native_int(1800, 7200), "turn")
+                checked(services.effects.add(character, id("effect", "formication"), duration,
+                    { body_part = id("body_part", arm) }))
+            end
+        elseif grant_a_gift(character, first_gifts) then
+            advance_research(character)
+        elseif not has_trait(character, aura) then
+            add_trait(character, aura)
+            advance_research(character)
+        elseif grant_a_gift(character, second_gifts) then
+            advance_research(character)
+        elseif not has_trait(character, thorn_prison) then
+            add_trait(character, thorn_prison)
+            message(character, services.translate("You've reached the pinnacle of druidic powers.  Now the blood-drinkers will tremble."), "good")
         end
-    elseif grant_a_gift(character, first_gifts) then
-        advance_research(character)
-    elseif not has_trait(character, aura) then
-        add_trait(character, aura)
-        advance_research(character)
-    elseif grant_a_gift(character, second_gifts) then
-        advance_research(character)
-    elseif not has_trait(character, thorn_prison) then
-        add_trait(character, thorn_prison)
-        message(character, services.translate("You've reached the pinnacle of druidic powers.  Now the blood-drinkers will tremble."), "good")
-    end
+    end,
+}
+
+ccb.runtime.handler("finish_heartvine_communion", function(payload)
+    hooks.call("xedra:heartvine_communion.finish", { actor = payload.character })
 end, 1)
 
-ccb.runtime.handler("start_heartvine_communion", function(payload)
-    local character = payload.character
-    for _ = 1, payload.batch do
-        if not has_effect(character, ready) then
-            message(character, services.translate("Your heartvine is not ready to grow.  You must water it with vampire blood."), "bad")
-        elseif not is_communion_site(character) then
-            message(character, services.translate("You must commune with nature in the wild places.  Seek the depths of the sylvan wilderness."), "mixed")
-        else
-            local duration = services.time.duration(8, "hour")
-            checked(services.effects.add(character, id("effect", active), duration))
-            local assigned = services.activities.assign_timed(character, id("activity", communion), duration)
-            if not assigned.ok and assigned.error.code ~= "assignment_rejected" then
-                checked(assigned)
+hooks.define {
+    id = "xedra:heartvine_communion.start",
+    kind = "action",
+    params = { actor = "character", batch = "integer?" },
+    run = function(p)
+        local character = p.actor
+        for _ = 1, (p.batch or 1) do
+            if not has_effect(character, ready) then
+                message(character, services.translate("Your heartvine is not ready to grow.  You must water it with vampire blood."), "bad")
+            elseif not is_communion_site(character) then
+                message(character, services.translate("You must commune with nature in the wild places.  Seek the depths of the sylvan wilderness."), "mixed")
+            else
+                local duration = services.time.duration(8, "hour")
+                checked(services.effects.add(character, id("effect", active), duration))
+                local assigned = services.activities.assign_timed(character, id("activity", communion), duration)
+                if not assigned.ok and assigned.error.code ~= "assignment_rejected" then
+                    checked(assigned)
+                end
             end
         end
-    end
+    end,
+}
+
+ccb.runtime.handler("start_heartvine_communion", function(payload)
+    hooks.call("xedra:heartvine_communion.start", {
+        actor = payload.character,
+        batch = payload.batch,
+    })
 end, 1)
 
+hooks.define {
+    id = "xedra:heartvine_communion.interrupt",
+    kind = "action",
+    params = { actor = "character", activity = "string?", canceled = "boolean?" },
+    run = function(p)
+        if p.activity == communion and p.canceled then
+            checked(services.effects.remove(p.actor, id("effect", active)))
+        end
+    end,
+}
+
 ccb.runtime.handler("interrupt_heartvine_communion", function(event)
-    if event.data.activity == communion and event.data.canceled then
-        local character = event.actors.character or services.characters.avatar()
-        checked(services.effects.remove(character, id("effect", active)))
-    end
+    hooks.call("xedra:heartvine_communion.interrupt", {
+        actor = event.actors.character or services.characters.avatar(),
+        activity = event.data and event.data.activity or nil,
+        canceled = event.data and event.data.canceled or nil,
+    })
 end, 1)
 ccb.runtime.on("game:character_finished_activity", "interrupt_heartvine_communion")
 

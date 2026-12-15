@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 
@@ -9,31 +10,43 @@ local function value(result)
     return result.value
 end
 
+hooks.define {
+    id = "xedra:bionics.renfield_bionic_activated",
+    kind = "action",
+    params = { actor = "character", bionic = "string" },
+    run = function(p)
+        local bionic_id = p.bionic
+        if bionic_id == "xe_bio_chiropteran_signal" then
+            value(services.characters.cast_spell(
+                p.actor,
+                services.types.id("spell", "spell_summon_bat_swarm"),
+                {
+                    min_level = 1,
+                    max_level = 6,
+                    message = "There is a loud clicking sound as you commune with any nearby bats.",
+                    targeted = true,
+                }
+            ))
+        elseif bionic_id == "xe_bio_xl_chiropteran_signal" then
+            value(services.characters.cast_spell(
+                p.actor,
+                services.types.id("spell", "spell_summon_bat_giant"),
+                {
+                    min_level = 1,
+                    max_level = 6,
+                    message = "A click fires out of the back of your throat like a gunshot.  What could this possibly be speaking to?",
+                    targeted = true,
+                }
+            ))
+        end
+    end,
+}
+
 ccb.runtime.handler("xe_renfield_bionic_activated", function(payload)
-    local bionic_id = payload.bionic.value
-    if bionic_id == "xe_bio_chiropteran_signal" then
-        value(services.characters.cast_spell(
-            payload.character,
-            services.types.id("spell", "spell_summon_bat_swarm"),
-            {
-                min_level = 1,
-                max_level = 6,
-                message = "There is a loud clicking sound as you commune with any nearby bats.",
-                targeted = true,
-            }
-        ))
-    elseif bionic_id == "xe_bio_xl_chiropteran_signal" then
-        value(services.characters.cast_spell(
-            payload.character,
-            services.types.id("spell", "spell_summon_bat_giant"),
-            {
-                min_level = 1,
-                max_level = 6,
-                message = "A click fires out of the back of your throat like a gunshot.  What could this possibly be speaking to?",
-                targeted = true,
-            }
-        ))
-    end
+    hooks.call("xedra:bionics.renfield_bionic_activated", {
+        actor = payload.character,
+        bionic = payload.bionic.value,
+    })
 end, 1)
 ccb.runtime.hook("on_bionic_activated", "xe_renfield_bionic_activated")
 

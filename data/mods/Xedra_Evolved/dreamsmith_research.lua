@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 local id = services.types.id
@@ -208,41 +209,86 @@ local function advance_super_recipes(character)
     end
 end
 
-local function train(character)
-    if not has_trait(character, "DREAMSMITH") or not may_use_dream_magic(character) then
-        message(character, ccb.services.translate("You just can't seem to figure out even the simplest principles of dreamdross."), "info")
-        return
-    end
-    store(score, number(score) + number(training))
-    store(training, number(training) + 1)
-    store(super_score, number(super_score) + number(super_training))
-    store(super_training, number(super_training) + 1)
-    advance_enchanted_recipes(character)
-    advance_super_recipes(character)
-end
+hooks.define {
+    id = "xedra:dreamsmith_research.train",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not has_trait(character, "DREAMSMITH") or not may_use_dream_magic(character) then
+            message(character, ccb.services.translate("You just can't seem to figure out even the simplest principles of dreamdross."), "info")
+            return
+        end
+        store(score, number(score) + number(training))
+        store(training, number(training) + 1)
+        store(super_score, number(super_score) + number(super_training))
+        store(super_training, number(super_training) + 1)
+        advance_enchanted_recipes(character)
+        advance_super_recipes(character)
+    end,
+}
+
+hooks.define {
+    id = "xedra:dreamsmith_research.training_due",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        hooks.call("xedra:dreamsmith_research.train", { actor = p.actor })
+    end,
+}
+
+hooks.define {
+    id = "xedra:dreamsmith_research.dream_craft_due",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if has_trait(character, "DREAMSMITH") or has_trait(character, "INVENTOR") then
+            hooks.schedule(1, "xedra:dreamsmith_research.training_due", { actor = character })
+        end
+    end,
+}
+
+hooks.define {
+    id = "xedra:dreamsmith_research.try_dream_training",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        -- The other legacy branch tried to queue an event EOC, which the engine rejected.
+        if services.random.native_int(0, 1) == 0 then
+            hooks.schedule(1, "xedra:dreamsmith_research.dream_craft_due", { actor = p.actor })
+        end
+    end,
+}
 
 local function try_dream_training(character)
-    -- The other legacy branch tried to queue an event EOC, which the engine rejected.
-    if services.random.native_int(0, 1) == 0 then
-        ccb.tasks.after_character_turn(character, 1, craft_from_dream)
-    end
+    hooks.call("xedra:dreamsmith_research.try_dream_training", { actor = character })
 end
 
 ccb.runtime.handler(craft_from_dream, function(task)
-    local character = task.character
-    if has_trait(character, "DREAMSMITH") or has_trait(character, "INVENTOR") then
-        ccb.tasks.after_character_turn(character, 1, train_from_dream)
-    end
+    hooks.call("xedra:dreamsmith_research.dream_craft_due", { actor = task.character })
 end, 1)
 
 ccb.runtime.handler(train_from_dream, function(task)
-    train(task.character)
+    hooks.call("xedra:dreamsmith_research.training_due", { actor = task.character })
 end, 1)
 
+hooks.define {
+    id = "xedra:dreamsmith_research.finish_research",
+    kind = "action",
+    params = { actor = "character", batch = "integer?" },
+    run = function(p)
+        for _ = 1, (p.batch or 1) do
+            hooks.call("xedra:dreamsmith_research.train", { actor = p.actor })
+        end
+    end,
+}
+
 ccb.runtime.handler("finish_dreamsmith_research", function(craft)
-    for _ = 1, craft.batch do
-        train(craft.character)
-    end
+    hooks.call("xedra:dreamsmith_research.finish_research", {
+        actor = craft.character,
+        batch = craft.batch,
+    })
 end, 1)
 
 local function recurring(key, handler, minimum, maximum, effect)

@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local content = ccb.content
 local id = services.types.id
@@ -19,43 +20,71 @@ local function use_up_recipe_item(character, item_id)
     value(services.recipes.forget(character, id("recipe", item_id)))
 end
 
-ccb.runtime.handler("use_sky_island_ascendant_amplifier", function(context)
-    local character = context.character
-    if not character then
-        return 0
-    end
-    if not value(services.mutations.has_id_text(character, "VAMPIRE3")) then
-        local infected = services.effects.get(character, id("effect", "vampire_virus"), id("body_part", "bp_null"))
-        if infected.ok then
-            context:message(ccb.services.translate("You lack the vampiric potency to use this."), "bad")
-        elseif infected.error.code == "not_found" then
-            context:message(ccb.services.translate("You cannot empower your vampirism without being a vampire."), "bad")
-        else
-            error(infected.error.message)
+hooks.define {
+    id = "xedra:skyisland_vampire.use_ascendant_amplifier",
+    kind = "action",
+    params = { actor = "character?", use = "table|userdata?" },
+    run = function(p)
+        local character = p.actor
+        if not character then
+            return 0
         end
-        return 0
-    end
+        local function notify(text, kind)
+            if p.use then
+                p.use:message(text, kind)
+            elseif character.subtype == "avatar" then
+                services.messages.add(text, kind)
+            end
+        end
+        if not value(services.mutations.has_id_text(character, "VAMPIRE3")) then
+            local infected = services.effects.get(character, id("effect", "vampire_virus"), id("body_part", "bp_null"))
+            if infected.ok then
+                notify(ccb.services.translate("You lack the vampiric potency to use this."), "bad")
+            elseif infected.error.code == "not_found" then
+                notify(ccb.services.translate("You cannot empower your vampirism without being a vampire."), "bad")
+            else
+                error(infected.error.message)
+            end
+            return 0
+        end
 
-    use_up_recipe_item(character, "upgradekey_vampire4")
-    value(services.mutations.replace(character, id("mutation", "VAMPIRE4")))
-    cleanup.remove_dream_magic(character)
-    remove_drowned_morals(character)
-    cleanup.remove_other_supernatural_powers(character)
-    weaknesses.grant(character, 1)
-    ascension.gain_ascendant_potency(character)
-    return 0
+        use_up_recipe_item(character, "upgradekey_vampire4")
+        value(services.mutations.replace(character, id("mutation", "VAMPIRE4")))
+        cleanup.remove_dream_magic(character)
+        remove_drowned_morals(character)
+        cleanup.remove_other_supernatural_powers(character)
+        weaknesses.grant(character, 1)
+        ascension.gain_ascendant_potency(character)
+        return 0
+    end,
+}
+
+ccb.runtime.handler("use_sky_island_ascendant_amplifier", function(context)
+    return hooks.call("xedra:skyisland_vampire.use_ascendant_amplifier", {
+        actor = context.character,
+        use = context,
+    })
 end)
 
-ccb.runtime.handler("use_sky_island_post_mortal_amplifier", function(context)
-    local character = context.character
-    if not character then
+hooks.define {
+    id = "xedra:skyisland_vampire.use_post_mortal_amplifier",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = p.actor
+        if not character then
+            return 0
+        end
+        use_up_recipe_item(character, "upgradekey_vampire5")
+        value(services.mutations.replace(character, id("mutation", "BLOOD_DRINKER")))
+        weaknesses.grant(character, 2)
+        ascension.gain_post_mortal_potency(character)
         return 0
-    end
-    use_up_recipe_item(character, "upgradekey_vampire5")
-    value(services.mutations.replace(character, id("mutation", "BLOOD_DRINKER")))
-    weaknesses.grant(character, 2)
-    ascension.gain_post_mortal_potency(character)
-    return 0
+    end,
+}
+
+ccb.runtime.handler("use_sky_island_post_mortal_amplifier", function(context)
+    return hooks.call("xedra:skyisland_vampire.use_post_mortal_amplifier", { actor = context.character })
 end)
 
 local function has_trait(character, trait)
@@ -94,55 +123,99 @@ local function at_island_core(character)
     return services.overmap.matches_location(omt, "sky_island_core")
 end
 
+hooks.define {
+    id = "xedra:skyisland_vampire.unlock_recipes",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = (p and p.actor) or services.characters.avatar()
+        if should_unlock(character, "know_tier_4_recipes", "VAMPIRE3") and at_island_core(character) then
+            notify_unlock(ccb.services.translate("Your potent vampirism has been noticed.  The island has given you the knowledge to push your vampirism even further, should you want to.\n\nBe warned that once you use this item, you will remain a vampire forevermore."))
+            learn(character, "upgradekey_vampire4")
+            remember_unlock(character, "know_tier_4_recipes")
+        end
+        if should_unlock(character, "know_tier_5_recipes", "VAMPIRE4") and at_island_core(character) then
+            learn(character, "upgradekey_vampire5")
+            learn(character, "upgradekey_bloodgift_research")
+            notify_unlock(ccb.services.translate("You have decided to embrace your new condition, and the island has responded by giving you the knowledge to reach the apex of vampirism, should you find the required components."))
+            remember_unlock(character, "know_tier_5_recipes")
+        end
+    end,
+}
+
 ccb.runtime.handler("unlock_sky_island_vampire_recipes", function()
-    local character = services.characters.avatar()
-    if should_unlock(character, "know_tier_4_recipes", "VAMPIRE3") and at_island_core(character) then
-        notify_unlock(ccb.services.translate("Your potent vampirism has been noticed.  The island has given you the knowledge to push your vampirism even further, should you want to.\n\nBe warned that once you use this item, you will remain a vampire forevermore."))
-        learn(character, "upgradekey_vampire4")
-        remember_unlock(character, "know_tier_4_recipes")
-    end
-    if should_unlock(character, "know_tier_5_recipes", "VAMPIRE4") and at_island_core(character) then
-        learn(character, "upgradekey_vampire5")
-        learn(character, "upgradekey_bloodgift_research")
-        notify_unlock(ccb.services.translate("You have decided to embrace your new condition, and the island has responded by giving you the knowledge to reach the apex of vampirism, should you find the required components."))
-        remember_unlock(character, "know_tier_5_recipes")
-    end
+    hooks.call("xedra:skyisland_vampire.unlock_recipes", { actor = services.characters.avatar() })
 end)
 ccb.runtime.on("game:avatar_enters_omt", "unlock_sky_island_vampire_recipes")
 
+hooks.define {
+    id = "xedra:skyisland_vampire.restore_reshuffle_recipe",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = (p and p.actor) or services.characters.avatar()
+        if knows(character, "xe_vampire_blood_gift_research")
+            and not knows(character, "xe_vampire_blood_weaknesses_reshuffle") then
+            learn(character, "xe_vampire_blood_weaknesses_reshuffle")
+            services.messages.add(ccb.services.translate("You can now reshuffle your weaknesses."), "neutral")
+        end
+    end,
+}
+
 ccb.runtime.handler("restore_sky_island_vampire_reshuffle_recipe", function()
-    local character = services.characters.avatar()
-    if knows(character, "xe_vampire_blood_gift_research")
-        and not knows(character, "xe_vampire_blood_weaknesses_reshuffle") then
-        learn(character, "xe_vampire_blood_weaknesses_reshuffle")
-        services.messages.add(ccb.services.translate("You can now reshuffle your weaknesses."), "neutral")
-    end
+    hooks.call("xedra:skyisland_vampire.restore_reshuffle_recipe", { actor = services.characters.avatar() })
 end)
 ccb.runtime.on("game:game_load", "restore_sky_island_vampire_reshuffle_recipe")
 
-ccb.runtime.handler("start_sky_island_vampire", function()
-    local character = services.characters.avatar()
-    if has_trait(character, "START_AS_VAMPIRE") then
-        local result = services.effects.add(character, id("effect", "vampire_virus"),
-            services.time.duration(1, "turn"), { intensity = 1, permanent = true })
-        if not result.ok and result.error.code ~= "rejected" then
-            error(result.error.message)
+hooks.define {
+    id = "xedra:skyisland_vampire.start_vampire",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = (p and p.actor) or services.characters.avatar()
+        if has_trait(character, "START_AS_VAMPIRE") then
+            local result = services.effects.add(character, id("effect", "vampire_virus"),
+                services.time.duration(1, "turn"), { intensity = 1, permanent = true })
+            if not result.ok and result.error.code ~= "rejected" then
+                error(result.error.message)
+            end
         end
-    end
+    end,
+}
+
+ccb.runtime.handler("start_sky_island_vampire", function()
+    hooks.call("xedra:skyisland_vampire.start_vampire", { actor = services.characters.avatar() })
 end)
 ccb.runtime.on("game:game_start", "start_sky_island_vampire")
 
-ccb.runtime.handler("use_sky_island_vampire_knowledge", function(context)
-    local character = context.character
-    if not character then
+hooks.define {
+    id = "xedra:skyisland_vampire.use_knowledge",
+    kind = "action",
+    params = { actor = "character?", use = "table|userdata?" },
+    run = function(p)
+        local character = p.actor
+        if not character then
+            return 0
+        end
+        use_up_recipe_item(character, "upgradekey_bloodgift_research")
+        learn(character, "xe_vampire_blood_gift_research")
+        learn(character, "xe_vampire_blood_gift_refinement_research")
+        learn(character, "xe_vampire_blood_weaknesses_reshuffle")
+        local text = ccb.services.translate("You learn how to expand your blood gifts and reshuffle your weaknesses.")
+        if p.use then
+            p.use:message(text, "good")
+        elseif character.subtype == "avatar" then
+            services.messages.add(text, "good")
+        end
         return 0
-    end
-    use_up_recipe_item(character, "upgradekey_bloodgift_research")
-    learn(character, "xe_vampire_blood_gift_research")
-    learn(character, "xe_vampire_blood_gift_refinement_research")
-    learn(character, "xe_vampire_blood_weaknesses_reshuffle")
-    context:message(ccb.services.translate("You learn how to expand your blood gifts and reshuffle your weaknesses."), "good")
-    return 0
+    end,
+}
+
+ccb.runtime.handler("use_sky_island_vampire_knowledge", function(context)
+    return hooks.call("xedra:skyisland_vampire.use_knowledge", {
+        actor = context.character,
+        use = context,
+    })
 end)
 
 content.add(content.Item {

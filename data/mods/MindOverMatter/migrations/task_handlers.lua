@@ -10,6 +10,30 @@ local function with_every_tick(args)
     return out
 end
 
+local function preserve_crystal(args)
+    local nested = type(args.data) == "table" and args.data.crystal or nil
+    local out = {}
+    for k, v in pairs(args) do
+        out[k] = v
+    end
+    if out.crystal == nil and nested ~= nil then
+        out.crystal = nested
+    end
+    return out
+end
+
+local function preserve_spell(args)
+    local nested = type(args.data) == "table" and args.data.spell or nil
+    local out = {}
+    for k, v in pairs(args) do
+        out[k] = v
+    end
+    if out.spell == nil and nested ~= nil then
+        out.spell = nested
+    end
+    return out
+end
+
 local SCHEDULED_TASKS = {
     { "eoc:DEFENSE_MODE_WAVE_CONTROL_ACTUAL", "mom:psionic_learning.defense_mode_wave_control_actual" },
     { "eoc:EOC_BANDIT_ASSASSIN_1_ACTUAL_FAR", "mom:psionic_learning.bandit_assassin_1_actual_far" },
@@ -157,9 +181,216 @@ local RETIRED_TASKS = {
     { "mindovermatter", "eoc:EOC_LIEUTENANT_SPAWN_SHADOW_PREP" },
 }
 
+local PROCEDURAL_TASKS = {
+    -- crafting_knowledge.lua
+    { "grant_grounding_meditation", "mom:crafting_knowledge.grant_grounding_meditation" },
+    { "grant_psionic_crafting_basics", "mom:crafting_knowledge.grant_psionic_crafting_basics" },
+    { "grant_psionic_crafting_biokinesis", "mom:crafting_knowledge.grant_psionic_crafting_biokinesis" },
+    { "grant_psionic_crafting_pyrokinesis", "mom:crafting_knowledge.grant_psionic_crafting_pyrokinesis" },
+    { "grant_psionic_crafting_teleportation", "mom:crafting_knowledge.grant_psionic_crafting_teleportation" },
+    { "grant_psionic_crafting_vitakinesis", "mom:crafting_knowledge.grant_psionic_crafting_vitakinesis" },
+    { "discover_extended_channeling", "mom:crafting_knowledge.discover_extended_channeling" },
+    { "discover_torrential_channeling", "mom:crafting_knowledge.discover_torrential_channeling" },
+    -- heart_of_fire.lua
+    { "heart_of_fire_start_due", "mom:heart_of_fire.start_due" },
+    { "heart_of_fire_pressure_due", "mom:heart_of_fire.pressure_due" },
+    -- matrix_awakening.lua
+    { "portal_electro_overload_due", "mom:matrix_awakening.portal_electro_overload_due" },
+    { "portal_awakening_distant_due", "mom:matrix_awakening.portal_awakening_distant_due" },
+    { "portal_awakening_medium_due", "mom:matrix_awakening.portal_awakening_medium_due" },
+    { "portal_awakening_close_due", "mom:matrix_awakening.portal_awakening_close_due" },
+    -- matrix_elixirs.lua
+    { "come_down_from_biokin_elixir", "mom:matrix_elixirs.come_down_from_biokin_elixir" },
+    { "come_down_from_clair_elixir", "mom:matrix_elixirs.come_down_from_clair_elixir" },
+    { "come_down_from_electrokin_elixir", "mom:matrix_elixirs.come_down_from_electrokin_elixir" },
+    { "come_down_from_photokin_elixir", "mom:matrix_elixirs.come_down_from_photokin_elixir" },
+    { "come_down_from_pyrokin_elixir", "mom:matrix_elixirs.come_down_from_pyrokin_elixir" },
+    { "come_down_from_telekin_elixir", "mom:matrix_elixirs.come_down_from_telekin_elixir" },
+    { "come_down_from_telepath_elixir", "mom:matrix_elixirs.come_down_from_telepath_elixir" },
+    { "come_down_from_teleport_elixir", "mom:matrix_elixirs.come_down_from_teleport_elixir" },
+    { "come_down_from_vitakin_elixir", "mom:matrix_elixirs.come_down_from_vitakin_elixir" },
+    { "blink_during_teleport_elixir_comedown", "mom:matrix_elixirs.blink_during_teleport_elixir_comedown" },
+    { "come_down_from_noetic_resilience", "mom:matrix_elixirs.come_down_from_noetic_resilience" },
+    -- monster_oubliette.lua
+    { "mom_oubliette_return_due", "mom:monster_oubliette.return_due" },
+    { "mom_oubliette_highlands_return_due", "mom:monster_oubliette.highlands_return_due" },
+    -- mutations.lua
+    { "telelixir_cast_tick", "mom:mutations.telelixir_cast_tick" },
+    -- portal_storm_warning.lua
+    { "mom_portal_warning_due", "mom:portal_storm_warning.due" },
+    -- psychic_concentration.lua
+    { "clear_return_from_death_due", "mom:psychic_concentration.clear_return_from_death_due" },
+    -- psychic_contemplation.lua
+    { "psychic_contemplation_metaphysics", "mom:psychic_contemplation.metaphysics_due" },
+    { "psychic_contemplation_focus", "mom:psychic_contemplation.focus_due" },
+    { "psychic_contemplation_proficiency", "mom:psychic_contemplation.proficiency_due" },
+    { "psychic_contemplation_attunement", "mom:psychic_contemplation.attunement_due" },
+    -- psychic_insights.lua
+    { "initial_psychic_awakening_odds", "mom:psychic_insights.initial_awakening_odds" },
+    { "refresh_psychic_insight_counter", "mom:psychic_insights.refresh_counter" },
+}
+
+local INSIGHT_SPELLS = {
+    "biokin_breathe_skin",
+    "biokin_flexibility",
+    "biokin_dash",
+    "biokin_armor_skin",
+    "biokin_climate_control",
+    "biokin_adrenaline",
+    "biokin_enhance_mobility",
+    "biokin_hammerhand",
+    "biokin_reflex_enhance",
+    "biokin_sealed_system",
+    "biokin_metabolism_enhance",
+    "biokin_vitaminosis",
+    "biokin_combat_dance",
+    "biokin_perfected_motion",
+    "biokin_hurricane_blows",
+    "clair_danger_sense",
+    "clair_spot_weakness",
+    "clair_night_vision",
+    "clair_see_auras",
+    "clair_ranged_enhance",
+    "clair_examine_item",
+    "clair_sense_hostile_creatures",
+    "clair_voyance",
+    "clair_dodge_power",
+    "clair_craft_bonus",
+    "clair_perfect_shot",
+    "clair_see_map",
+    "clair_clear_sight",
+    "clair_astral_projection",
+    "clair_group_tactics",
+    "clair_omniscience",
+    "electrokinetic_zap_enemies",
+    "electrokinetic_melee_attacks",
+    "electrokinetic_personal_battery",
+    "electrokinetic_paralysis",
+    "electrokinetic_reduce_pain",
+    "electrokinetic_hacking_interface",
+    "electrokinetic_lightning_bolt",
+    "electrokinetic_recharge_vehicle",
+    "electrokinetic_pain_immune",
+    "electrokinetic_speed_boost",
+    "electrokinetic_robot_interface",
+    "electrokinetic_kill_robot",
+    "electrokinetic_lightning_aura",
+    "electrokinetic_lightning_blast",
+    "electrokinetic_revive",
+    "photokinetic_light_up_enemy",
+    "photokinetic_snuff_light",
+    "photokinetic_light_dodge",
+    "photokinetic_light_beam",
+    "photokinetic_camouflage",
+    "photokinetic_rad_immunity",
+    "photokinetic_light_arms",
+    "photokinetic_hide_ugly",
+    "photokinetic_flash_bang",
+    "photokinetic_light_image",
+    "photokinetic_radio",
+    "photokinetic_sterilize_food",
+    "photokinetic_stun_robots",
+    "photokinetic_invisibility",
+    "photokinetic_light_flash",
+    "photokinetic_blinding_glare",
+    "photokinetic_light_disintegrate",
+    "photokinetic_light_army",
+    "pyrokinetic_eruption",
+    "pyrokinetic_cauterize",
+    "pyrokinetic_call_flames",
+    "pyrokinetic_quell_flames",
+    "pyrokinetic_cloak",
+    "pyrokinetic_flamethrower",
+    "pyrokinetic_lance",
+    "pyrokinetic_thermogenesis",
+    "pyrokinetic_aura",
+    "pyrokinetic_flame_immunity",
+    "pyrokinetic_blast",
+    "pyrokinetic_aoe_blast",
+    "pyrokinetic_incineration",
+    "telekinetic_noise",
+    "telekinetic_slam_down",
+    "telekinetic_momentum",
+    "telekinetic_slowfall",
+    "telekinetic_wave",
+    "telekinetic_water_walk",
+    "telekinetic_lifting_field",
+    "telekinetic_strength",
+    "telekinetic_hammer",
+    "telekinetic_vehicle_lift",
+    "telekinetic_shield",
+    "telekinetic_explosion",
+    "telekinetic_levitation",
+    "telekinetic_move_large_weight",
+    "telekinetic_aegis",
+    "telekinetic_earthshaker",
+    "telepathic_shield",
+    "telepathic_mesmerize",
+    "telepathic_morale",
+    "telepathic_blast",
+    "telepathic_animal_mind_control",
+    "telepathic_confusion",
+    "telepathic_fear",
+    "telepathic_invisibility",
+    "telepathic_blast_radius",
+    "telepathic_beast_taming",
+    "telepathic_mind_control",
+    "telepathic_network",
+    "teleport_phase",
+    "teleport_warped_strikes",
+    "teleport_ephemeral_walk",
+    "teleport_item_apport",
+    "teleport_stride",
+    "teleport_transpose",
+    "teleport_displacement",
+    "teleport_reactive_displacement",
+    "teleport_collapse",
+    "teleport_farstep",
+    "teleport_banish",
+    "teleport_loci_establishment",
+    "teleport_gateway",
+    "teleport_dilated_gateway",
+    "teleport_relocation",
+    "teleport_summon",
+    "teleport_reality_tear",
+    "vita_concentrated_healing",
+    "vita_stop_bleeding",
+    "vita_health_power_ally",
+    "vita_hurt_touch",
+    "vita_remove_poison",
+    "vita_cure_disease",
+    "vita_increased_hp",
+    "vita_sleeping_trance",
+    "vita_stop_infection",
+    "vita_healing_trance",
+    "vita_attack_touch",
+    "vita_blood_purge",
+    "vita_no_need_for_sleep",
+    "vita_banish_illness",
+    "vita_super_heal",
+    "vita_degenerating_touch",
+    "vita_return_from_death",
+}
+
 for _, spec in ipairs(SCHEDULED_TASKS) do
     task_migrations.migrate_task("mindovermatter", spec[1], spec[2])
 end
+
+for _, spec in ipairs(PROCEDURAL_TASKS) do
+    task_migrations.migrate_task("mindovermatter", spec[1], spec[2])
+end
+
+for _, spell in ipairs(INSIGHT_SPELLS) do
+    task_migrations.migrate_task("mindovermatter", "insight_" .. spell, "mom:psychic_insights.insight_" .. spell)
+end
+
+task_migrations.migrate_task("mindovermatter", "drain_matrix_crystal", "mom:matrix_awakening.drain_matrix_crystal", {
+    map_args = preserve_crystal,
+})
+
+task_migrations.migrate_task("mindovermatter", "psychic_contemplation_learn", "mom:psychic_contemplation.learn_due", {
+    map_args = preserve_spell,
+})
 
 for _, spec in ipairs(WORLD_RECURRING_TASKS) do
     task_migrations.migrate_task("mindovermatter", spec[1], spec[2], {

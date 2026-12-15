@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local runtime = ccb.runtime
 local id = services.types.id
@@ -64,36 +65,68 @@ local function message(character, notice)
 end
 
 local pain_task = "paraclesian_ban_pain"
+
+hooks.define {
+    id = "xedra:paraclesian_fae_bans.ban_pain",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        checked(services.needs.modify_raw_pain(p.actor, services.random.native_int(0, 35) + 8))
+    end,
+}
+
 runtime.handler(pain_task, function(task)
-    checked(services.needs.modify_raw_pain(task.character, services.random.native_int(0, 35) + 8))
+    hooks.call("xedra:paraclesian_fae_bans.ban_pain", { actor = task.character })
 end)
 
 local function painful_violation(character)
     break_ban(character)
-    ccb.tasks.after_character_turn(character, 1, pain_task)
+    hooks.schedule(1, "xedra:paraclesian_fae_bans.ban_pain", { actor = character })
 end
 
+hooks.define {
+    id = "xedra:paraclesian_fae_bans.arvore_felling",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if has(character, "THRESH_ARVORE") or has(character, "ARVORE_NURTURING_THE_GREEN") then
+            painful_violation(character)
+            message(character, "fell_tree")
+        end
+    end,
+}
+
 runtime.handler("arvore_felling_ban", function(event)
-    local character = actor(event)
-    if has(character, "THRESH_ARVORE") or has(character, "ARVORE_NURTURING_THE_GREEN") then
-        painful_violation(character)
-        message(character, "fell_tree")
-    end
+    hooks.call("xedra:paraclesian_fae_bans.arvore_felling", { actor = actor(event) })
 end)
 runtime.on("game:cuts_tree", "arvore_felling_ban")
 
 local earth_tools = { ACT_MULTIPLE_MINE = true, ACT_PICKAXE = true, ACT_CHURN = true }
+
+hooks.define {
+    id = "xedra:paraclesian_fae_bans.tool_bans",
+    kind = "action",
+    params = { actor = "character", activity = "string?" },
+    run = function(p)
+        local character, activity = p.actor, p.activity
+        if activity == "ACT_START_FIRE" and has(character, "ARVORE") and checked(services.creatures.snapshot(character)).outside
+            and (checked(services.spells.effective_level(character, "arvore_damage_zombies_heal_living")) >= 0
+                or checked(services.spells.effective_level(character, "arvore_overgrowth_spell")) >= 0) then
+            painful_violation(character)
+            message(character, "light_fire")
+        elseif activity and earth_tools[activity] and has(character, "THRESH_IERDE") and has(character, "IERDE_RESHAPE_THE_EARTH") then
+            painful_violation(character)
+            message(character, "earth_tools")
+        end
+    end,
+}
+
 runtime.handler("paraclesian_tool_bans", function(event)
-    local character, activity = actor(event), event.data.activity
-    if activity == "ACT_START_FIRE" and has(character, "ARVORE") and checked(services.creatures.snapshot(character)).outside
-        and (checked(services.spells.effective_level(character, "arvore_damage_zombies_heal_living")) >= 0
-            or checked(services.spells.effective_level(character, "arvore_overgrowth_spell")) >= 0) then
-        painful_violation(character)
-        message(character, "light_fire")
-    elseif earth_tools[activity] and has(character, "THRESH_IERDE") and has(character, "IERDE_RESHAPE_THE_EARTH") then
-        painful_violation(character)
-        message(character, "earth_tools")
-    end
+    hooks.call("xedra:paraclesian_fae_bans.tool_bans", {
+        actor = actor(event),
+        activity = event.data and event.data.activity or nil,
+    })
 end)
 runtime.on("game:character_starts_activity", "paraclesian_tool_bans")
 
@@ -117,13 +150,26 @@ local gifts = {
     SALTWATER_TO_FRESHWATER = { "UNDINE", { "LIGHTWEIGHT" } },
     UNDINE_SLEEP_WATER = { "UNDINE", { "LIGHTWEIGHT" } },
 }
+
+hooks.define {
+    id = "xedra:paraclesian_fae_bans.ban_traits",
+    kind = "action",
+    params = { actor = "character", trait = "string?" },
+    run = function(p)
+        local rule = p.trait and gifts[p.trait] or nil
+        if not rule then return end
+        local character = p.actor
+        if has(character, rule[1]) then
+            for _, trait in ipairs(rule[2]) do gain(character, trait) end
+        end
+    end,
+}
+
 runtime.handler("paraclesian_ban_traits", function(event)
-    local rule = gifts[event.data.trait]
-    if not rule then return end
-    local character = actor(event)
-    if has(character, rule[1]) then
-        for _, trait in ipairs(rule[2]) do gain(character, trait) end
-    end
+    hooks.call("xedra:paraclesian_fae_bans.ban_traits", {
+        actor = actor(event),
+        trait = event.data and event.data.trait or nil,
+    })
 end)
 runtime.on("game:gains_mutation", "paraclesian_ban_traits")
 
@@ -149,101 +195,173 @@ local function keep_food_traits(character)
 end
 
 local sky_island = ccb.content.is_mod_active("skyisland")
-runtime.handler("paraclesian_sleep_bans", function(event)
-    local character = actor(event)
-    if sky_island then
-        keep_food_traits(character)
-        return
-    end
-    local location = checked(services.creatures.snapshot(character))
-    if (has(character, "THRESH_ARVORE") or has(character, "ARVORE_MOSS"))
-        and (near_settlement(location.position:project_to("omt")) or services.overmap.is_in_city(location.position)) then
-        unrested(character, "arvore_wake")
-    end
-    if mature(character, "IERDE", "IERDE_SINK_INTO_EARTH") then
-        local tile = checked(services.map.tile(location.position))
-        if location.outside or not underground_terrain[checked(services.map.snapshot(tile)).terrain.value] then
-            unrested(character, "ierde_wake")
+
+hooks.define {
+    id = "xedra:paraclesian_fae_bans.sleep_bans",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if sky_island then
+            keep_food_traits(character)
+            return
         end
-    end
-    if (has(character, "THRESH_HOMULLUS")
-        or (has(character, "HOMULLUS_BACKSTAGE") and has(character, "HOMULLUS_REGEN_STAMINA")))
-        and checked(services.characters.count_nearby(location.position, character, { radius = 45, attitude = "any" })) == 0 then
-        break_ban(character)
-        message(character, "loneliness")
-    end
-    keep_food_traits(character)
-    if (has(character, "THRESH_SYLPH") or has(character, "SYLPH_DEX_BONUS_2")) and not location.outside then
-        break_ban(character)
-        message(character, "still_air")
-    end
-    if has(character, "THRESH_UNDINE") and has(character, "UNDINE_SLEEP_WATER")
-        and not checked(services.characters.is_underwater(character)) then
-        break_ban(character)
-        message(character, "land")
-    end
+        local location = checked(services.creatures.snapshot(character))
+        if (has(character, "THRESH_ARVORE") or has(character, "ARVORE_MOSS"))
+            and (near_settlement(location.position:project_to("omt")) or services.overmap.is_in_city(location.position)) then
+            unrested(character, "arvore_wake")
+        end
+        if mature(character, "IERDE", "IERDE_SINK_INTO_EARTH") then
+            local tile = checked(services.map.tile(location.position))
+            if location.outside or not underground_terrain[checked(services.map.snapshot(tile)).terrain.value] then
+                unrested(character, "ierde_wake")
+            end
+        end
+        if (has(character, "THRESH_HOMULLUS")
+            or (has(character, "HOMULLUS_BACKSTAGE") and has(character, "HOMULLUS_REGEN_STAMINA")))
+            and checked(services.characters.count_nearby(location.position, character, { radius = 45, attitude = "any" })) == 0 then
+            break_ban(character)
+            message(character, "loneliness")
+        end
+        keep_food_traits(character)
+        if (has(character, "THRESH_SYLPH") or has(character, "SYLPH_DEX_BONUS_2")) and not location.outside then
+            break_ban(character)
+            message(character, "still_air")
+        end
+        if has(character, "THRESH_UNDINE") and has(character, "UNDINE_SLEEP_WATER")
+            and not checked(services.characters.is_underwater(character)) then
+            break_ban(character)
+            message(character, "land")
+        end
+    end,
+}
+
+runtime.handler("paraclesian_sleep_bans", function(event)
+    hooks.call("xedra:paraclesian_fae_bans.sleep_bans", { actor = actor(event) })
 end)
 runtime.on("game:character_wakes_up", "paraclesian_sleep_bans")
 
-local function human_monster(event)
-    local victim = event.participants.interlocutor
-    if not victim then return false end
+local function human_monster(victim_species, victim_type)
+    if not victim_species then return false end
     local human, zombie = false, false
-    for _, species in ipairs(victim.species) do
+    for _, species in ipairs(victim_species) do
         if species == "FERAL" then return true end
         if species == "ZOMBIE" then zombie = true end
         if species == "HUMAN" then human = true end
     end
-    return not zombie and (human or services.monsters.type_has_flag(id("monster", event.data.victim_type),
-        id("monster_flag", "HUMAN")))
+    return not zombie and (human or (victim_type ~= nil
+        and services.monsters.type_has_flag(id("monster", victim_type), id("monster_flag", "HUMAN"))))
 end
 
 local function homullus_kill(character)
     painful_violation(character)
     message(character, "slain_human")
 end
+
+hooks.define {
+    id = "xedra:paraclesian_fae_bans.homullus_kill_character",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if mature(character, "HOMULLUS", "HOMULLUS_BACKSTAGE") then homullus_kill(character) end
+    end,
+}
+
 runtime.handler("homullus_kill_character_ban", function(event)
-    local character = actor(event)
-    if mature(character, "HOMULLUS", "HOMULLUS_BACKSTAGE") then homullus_kill(character) end
+    hooks.call("xedra:paraclesian_fae_bans.homullus_kill_character", { actor = actor(event) })
 end)
 runtime.on("game:character_kills_character", "homullus_kill_character_ban")
+
+hooks.define {
+    id = "xedra:paraclesian_fae_bans.homullus_kill_monster",
+    kind = "action",
+    params = { actor = "character", victim_species = "table?", victim_type = "string?" },
+    run = function(p)
+        local character = p.actor
+        if mature(character, "HOMULLUS", "HOMULLUS_BACKSTAGE")
+            and human_monster(p.victim_species, p.victim_type) then
+            homullus_kill(character)
+        end
+    end,
+}
+
 runtime.handler("homullus_kill_monster_ban", function(event)
-    local character = actor(event)
-    if mature(character, "HOMULLUS", "HOMULLUS_BACKSTAGE") and human_monster(event) then homullus_kill(character) end
+    local victim = event.participants and event.participants.interlocutor or nil
+    hooks.call("xedra:paraclesian_fae_bans.homullus_kill_monster", {
+        actor = actor(event),
+        victim_species = victim and victim.species or nil,
+        victim_type = event.data and event.data.victim_type or nil,
+    })
 end)
 runtime.on("game:character_kills_monster", "homullus_kill_monster_ban")
 
 local wet_limiter = id("effect", "effect_salamander_wet_rate_limiter")
+
+hooks.define {
+    id = "xedra:paraclesian_fae_bans.salamander_wet",
+    kind = "action",
+    params = { actor = "character", effect = "string?", bodypart = "string?" },
+    run = function(p)
+        if p.effect ~= "wet" or (p.bodypart ~= "head" and p.bodypart ~= "foot_l") then return end
+        local character = p.actor
+        if (has(character, "THRESH_SALAMANDER") or has(character, "SALAMANDER_SKIN_2")) and not has_effect(character, wet_limiter) then
+            painful_violation(character)
+            add_effect(character, wet_limiter, services.time.duration_from_turns(60))
+            message(character, "wet")
+        end
+    end,
+}
+
 runtime.handler("salamander_wet_ban", function(event)
-    if event.data.effect ~= "wet" or (event.data.bodypart ~= "head" and event.data.bodypart ~= "foot_l") then return end
-    local character = actor(event)
-    if (has(character, "THRESH_SALAMANDER") or has(character, "SALAMANDER_SKIN_2")) and not has_effect(character, wet_limiter) then
-        painful_violation(character)
-        add_effect(character, wet_limiter, services.time.duration_from_turns(60))
-        message(character, "wet")
-    end
+    hooks.call("xedra:paraclesian_fae_bans.salamander_wet", {
+        actor = actor(event),
+        effect = event.data and event.data.effect or nil,
+        bodypart = event.data and event.data.bodypart or nil,
+    })
 end)
 runtime.on("game:character_gains_effect", "salamander_wet_ban")
 
 local confinement = id("effect", "effect_sylph_underground_timer")
 local confinement_task = "sylph_underground_ban"
+
+hooks.define {
+    id = "xedra:paraclesian_fae_bans.sylph_underground_ban",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if has(character, "THRESH_SYLPH") and has_effect(character, confinement) then
+            break_ban(character)
+            message(character, "underground")
+        end
+    end,
+}
+
+hooks.define {
+    id = "xedra:paraclesian_fae_bans.track_sylph_confinement",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not has(character, "THRESH_SYLPH") then return end
+        local location = checked(services.creatures.snapshot(character))
+        if location.position.z < 0 and has(character, "SYLPH_FLY_AT_WILL") and not has_effect(character, confinement) then
+            add_effect(character, confinement, services.time.duration(61, "minute"))
+            hooks.schedule(services.random.native_int(3600, 3600), "xedra:paraclesian_fae_bans.sylph_underground_ban", {
+                actor = character,
+            })
+        elseif location.position.z >= 0 and has_effect(character, confinement) and location.outside then
+            checked(services.effects.remove(character, confinement))
+        end
+    end,
+}
+
 runtime.handler("track_sylph_confinement", function(event)
-    local character = actor(event)
-    if not has(character, "THRESH_SYLPH") then return end
-    local location = checked(services.creatures.snapshot(character))
-    if location.position.z < 0 and has(character, "SYLPH_FLY_AT_WILL") and not has_effect(character, confinement) then
-        add_effect(character, confinement, services.time.duration(61, "minute"))
-        ccb.tasks.after_character_turn(character, services.random.native_int(3600, 3600), confinement_task)
-    elseif location.position.z >= 0 and has_effect(character, confinement) and location.outside then
-        checked(services.effects.remove(character, confinement))
-    end
+    hooks.call("xedra:paraclesian_fae_bans.track_sylph_confinement", { actor = actor(event) })
 end)
 runtime.on("game:avatar_moves", "track_sylph_confinement")
 
 runtime.handler(confinement_task, function(task)
-    local character = task.character
-    if has(character, "THRESH_SYLPH") and has_effect(character, confinement) then
-        break_ban(character)
-        message(character, "underground")
-    end
+    hooks.call("xedra:paraclesian_fae_bans.sylph_underground_ban", { actor = task.character })
 end)

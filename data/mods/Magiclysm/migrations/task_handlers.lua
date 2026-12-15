@@ -9,6 +9,21 @@ local function with_every_tick(args)
     return out
 end
 
+local function preserve_ley_tap_token(args)
+    local token = args.token
+    if token == nil and type(args.data) == "table" then
+        token = args.data.token
+    end
+    local out = {}
+    for k, v in pairs(args) do
+        out[k] = v
+    end
+    if out.token == nil and token ~= nil then
+        out.token = token
+    end
+    return out
+end
+
 local ACTOR_TASK_MIGRATIONS = {
     { "eoc:EOC_CLEANSING_FLAME_FIRE_FOOSTEPS_2", "magiclysm:arcane_schools.cleansing_flame_fire_foosteps_2" },
     { "eoc:EOC_CLEANSING_FLAME_FIRE_FOOSTEPS_CLEANUP", "magiclysm:arcane_schools.cleansing_flame_fire_foosteps_cleanup" },
@@ -27,11 +42,29 @@ local ACTOR_TASK_MIGRATIONS = {
     { "eoc:EOC_MAGICLYSM_WEARING_RING_OF_SUSTENANCE_FOLLOW_UP", "magiclysm:conjuration_items.wearing_ring_of_sustenance_follow_up" },
     { "eoc:EOC_SUMMON_MUSHROOMS", "magiclysm:conjuration_items.summon_mushrooms" },
     { "eoc:EOC_SUMMON_STAG_BEETLE", "magiclysm:conjuration_items.summon_stag_beetle" },
+    { "reset_druid_bear", "magiclysm:druid_forms.reset_bear" },
+    { "reset_druid_cougar", "magiclysm:druid_forms.reset_cougar" },
+    { "reset_druid_deer", "magiclysm:druid_forms.reset_deer" },
+    { "reset_druid_raven", "magiclysm:druid_forms.reset_raven" },
+    { "choose_starting_druid_form", "magiclysm:druid_forms.choose_starting_form" },
+    { "magiclysm_druid_training_due", "magiclysm:druid_forms.druid_training_due" },
+    { "druid_whisper_leaves_due", "magiclysm:druid_spells.whisper_leaves_due" },
+    { "druid_disinfectant_cleanup", "magiclysm:druid_spells.disinfectant_cleanup" },
+    { "magiclysm_human_build_due", "magiclysm:heritage.human_build_due" },
+    { "magiclysm_chronomancer_build_due", "magiclysm:heritage.chronomancer_build_due" },
+    { "magiclysm_lost_faith_due", "magiclysm:scenarios.lost_faith_due" },
 }
 
 for _, entry in ipairs(ACTOR_TASK_MIGRATIONS) do
     task_migrations.migrate_task("magiclysm", entry[1], entry[2])
 end
+
+task_migrations.migrate_task(
+    "magiclysm",
+    "magiclysm_mana_to_bionic_power_tick",
+    "magiclysm:bionics.mana_to_bionic_power_tick",
+    { map_args = preserve_ley_tap_token }
+)
 
 task_migrations.migrate_task(
     "magiclysm",

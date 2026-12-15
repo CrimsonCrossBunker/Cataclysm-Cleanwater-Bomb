@@ -8,6 +8,14 @@ local WORLD_TIMERS = {
     { "eoc_glob:EOC_XEDRAWOOD_LIZARDFOLK_HUNTING_PARTY_SWAMP_RANDENC", "xedrawood:wilderness_magic.lizardfolk_hunting_party_swamp_randenc" },
 }
 
+local SCHEDULED_TASKS = {
+    { "lose_whisper_leaves_due", "xedrawood:forest_rituals.lose_whisper_leaves" },
+}
+
+for _, spec in ipairs(SCHEDULED_TASKS) do
+    task_migrations.migrate_task("xedra_evolved_innawoods", spec[1], spec[2])
+end
+
 for _, spec in ipairs(WORLD_TIMERS) do
     task_migrations.migrate_task("xedra_evolved_innawoods", spec[1], spec[2], {
         map_args = function()

@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 local id = services.types.id
@@ -34,22 +35,42 @@ local function has_flag(item, flag)
     return checked(services.items.has_flag(item, flag))
 end
 
-local function hide_armor(character)
-    for _, item in ipairs(checked(services.inventory.worn_items(character))) do
-        if not has_flag(item, semitangible) and not has_flag(item, unrestricted) and not has_flag(item, integrated) then
-            for _, flag in ipairs(hide_flags) do
-                checked(services.items.set_flag(item, flag, true))
+hooks.define {
+    id = "magiclysm:druid_forms.hide_armor",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        for _, item in ipairs(checked(services.inventory.worn_items(character))) do
+            if not has_flag(item, semitangible) and not has_flag(item, unrestricted) and not has_flag(item, integrated) then
+                for _, flag in ipairs(hide_flags) do
+                    checked(services.items.set_flag(item, flag, true))
+                end
             end
         end
-    end
+    end,
+}
+
+hooks.define {
+    id = "magiclysm:druid_forms.restore_armor",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        for _, item in ipairs(checked(services.inventory.items_with_flag(character, concealed))) do
+            for _, flag in ipairs(restore_flags) do
+                checked(services.items.set_flag(item, flag, false))
+            end
+        end
+    end,
+}
+
+local function hide_armor(character)
+    hooks.call("magiclysm:druid_forms.hide_armor", { actor = character })
 end
 
 local function restore_armor(character)
-    for _, item in ipairs(checked(services.inventory.items_with_flag(character, concealed))) do
-        for _, flag in ipairs(restore_flags) do
-            checked(services.items.set_flag(item, flag, false))
-        end
-    end
+    hooks.call("magiclysm:druid_forms.restore_armor", { actor = character })
 end
 
 local function message(character, localized, kind)
@@ -83,7 +104,10 @@ local function activate(character, form)
     for _, other in ipairs(forms) do
         if other ~= form and has(character, other.trait) then
             message(character, form.already_shifted, "mixed")
-            ccb.tasks.after_character_turn(character, 0, form.reset)
+            hooks.schedule(1, form.reset_hook, {}, {
+                scope = "character",
+                actor = character,
+            })
             return
         end
     end
@@ -94,7 +118,10 @@ local function activate(character, form)
     local mana = checked(services.spells.mana(character)).current
     if mana < 50 then
         message(character, form.low_mana, "bad")
-        ccb.tasks.after_character_turn(character, 0, form.reset)
+        hooks.schedule(1, form.reset_hook, {}, {
+            scope = "character",
+            actor = character,
+        })
         return
     end
 
@@ -119,14 +146,47 @@ end
 local function register(form)
     local activation = "activate_druid_" .. form.animal
     local deactivation = "deactivate_druid_" .. form.animal
+    local activate_hook = "magiclysm:druid_forms.activate_" .. form.animal
+    local deactivate_hook = "magiclysm:druid_forms.deactivate_" .. form.animal
     form.mutation = id("mutation", form.id)
     form.trait = id("mutation", form.id .. "_TRAITS")
     form.reset = "reset_druid_" .. form.animal
+    form.reset_hook = "magiclysm:druid_forms.reset_" .. form.animal
     forms[#forms + 1] = form
-    ccb.runtime.handler(activation, function(ctx) activate(ctx.character, form) end)
-    ccb.runtime.handler(deactivation, function(ctx) revert(ctx.character, form) end)
+
+    hooks.define {
+        id = activate_hook,
+        kind = "action",
+        params = { actor = "character" },
+        run = function(p)
+            activate(p.actor, form)
+        end,
+    }
+    hooks.define {
+        id = deactivate_hook,
+        kind = "action",
+        params = { actor = "character" },
+        run = function(p)
+            revert(p.actor, form)
+        end,
+    }
+    hooks.define {
+        id = form.reset_hook,
+        kind = "action",
+        params = { actor = "character" },
+        run = function(p)
+            checked(services.mutations.invoke_activation(p.actor, form.mutation, false))
+        end,
+    }
+
+    ccb.runtime.handler(activation, function(ctx)
+        hooks.call(activate_hook, { actor = ctx.character })
+    end)
+    ccb.runtime.handler(deactivation, function(ctx)
+        hooks.call(deactivate_hook, { actor = ctx.character })
+    end)
     ccb.runtime.handler(form.reset, function(task)
-        checked(services.mutations.invoke_activation(task.character, form.mutation, false))
+        hooks.call(form.reset_hook, { actor = task.character })
     end, 1)
     content.add(content.Mutation {
         id = form.id,
@@ -261,31 +321,53 @@ end
 
 local select_starting_form = "choose_starting_druid_form"
 local menu_keys = { "a", "b", "c", "d" }
+
+hooks.define {
+    id = "magiclysm:druid_forms.choose_starting_form",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local options = {}
+        for index, form in ipairs(forms) do
+            local option = form.starting_option()
+            option.id = form.animal
+            option.hotkey = menu_keys[index]
+            options[index] = option
+        end
+        local selected = services.interaction.choose(options, {
+            title = ccb.services.translate("Which form did you learn how to shift into?"),
+            allow_cancel = false,
+            show_descriptions = true,
+        })
+        if not selected.accepted then return end
+        local character = p.actor
+        local form = forms[selected.index]
+        checked(services.mutations.replace(character, form.mutation))
+        complete_proficiency(character, id("proficiency", "prof_druid_transformation_" .. form.animal))
+    end,
+}
+
 ccb.runtime.handler(select_starting_form, function(task)
-    local options = {}
-    for index, form in ipairs(forms) do
-        local option = form.starting_option()
-        option.id = form.animal
-        option.hotkey = menu_keys[index]
-        options[index] = option
-    end
-    local selected = services.interaction.choose(options, {
-        title = ccb.services.translate("Which form did you learn how to shift into?"),
-        allow_cancel = false,
-        show_descriptions = true,
-    })
-    if not selected.accepted then return end
-    local character = task.character
-    local form = forms[selected.index]
-    checked(services.mutations.replace(character, form.mutation))
-    complete_proficiency(character, id("proficiency", "prof_druid_transformation_" .. form.animal))
+    hooks.call("magiclysm:druid_forms.choose_starting_form", { actor = task.character })
 end, 1)
 
+hooks.define {
+    id = "magiclysm:druid_forms.schedule_starting_form",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = p.actor or services.characters.avatar()
+        if checked(services.characters.has_profession(character, "shifter_druid")) then
+            hooks.schedule(1, "magiclysm:druid_forms.choose_starting_form", {}, {
+                scope = "character",
+                actor = character,
+            })
+        end
+    end,
+}
+
 ccb.runtime.handler("schedule_starting_druid_form", function()
-    local character = services.characters.avatar()
-    if checked(services.characters.has_profession(character, "shifter_druid")) then
-        ccb.tasks.after_character_turn(character, 0, select_starting_form)
-    end
+    hooks.call("magiclysm:druid_forms.schedule_starting_form", {})
 end)
 ccb.runtime.on("game:game_start", "schedule_starting_druid_form")
 
@@ -298,7 +380,7 @@ end, function(character)
     return has(character, druid)
 end, function(character)
     return checked(services.proficiencies.has_id_text(character, basis_name)) or not has(character, druid)
-end)
+end, "druid_forms")
 
 local blocked_activities = {
     ACT_LOCKPICK = true,
@@ -381,21 +463,40 @@ local blocked_activities = {
 }
 local fish_form = id("mutation", "DRUID_SHIFTER_FISH_FORM_TRAITS")
 
-local function is_shifted(character)
-    for _, form in ipairs(forms) do
-        if has(character, form.trait) then return true end
-    end
-    return has(character, fish_form)
-end
+hooks.define {
+    id = "magiclysm:druid_forms.is_shifted",
+    kind = "query",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        for _, form in ipairs(forms) do
+            if has(character, form.trait) then return true end
+        end
+        return has(character, fish_form)
+    end,
+}
+
+hooks.define {
+    id = "magiclysm:druid_forms.block_animal_activity",
+    kind = "action",
+    params = { actor = "character?", activity = "string?" },
+    run = function(p)
+        if not p.activity or not blocked_activities[p.activity] then return end
+        local character = p.actor or services.characters.avatar()
+        if hooks.query("magiclysm:druid_forms.is_shifted", { actor = character }) then
+            checked(services.activities.cancel(character))
+            if character.subtype == "avatar" then
+                services.messages.add(ccb.services.translate("You can't perform that activity while in the form of an animal."), "bad")
+            end
+        end
+    end,
+}
 
 ccb.runtime.handler("block_druid_animal_activity", function(event)
-    if not blocked_activities[event.data.activity] then return end
-    local character = event.actors.character or services.characters.avatar()
-    if is_shifted(character) then
-        checked(services.activities.cancel(character))
-        if character.subtype == "avatar" then
-            services.messages.add(ccb.services.translate("You can't perform that activity while in the form of an animal."), "bad")
-        end
-    end
+    local activity = event.data and event.data.activity
+    hooks.call("magiclysm:druid_forms.block_animal_activity", {
+        actor = event.actors and event.actors.character or nil,
+        activity = type(activity) == "string" and activity or nil,
+    })
 end)
 ccb.runtime.on("game:character_starts_activity", "block_druid_animal_activity")

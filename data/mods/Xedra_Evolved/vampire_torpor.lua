@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 local id = services.types.id
@@ -30,38 +31,55 @@ local function near_earth(position)
         or terrain == "t_rock_floor_no_roof" or environment.terrain_has_flag(position, "DIGGABLE"))
 end
 
-local function check_earth_sleep(character)
-    if not checked(services.mutations.has_id_text(character, "VAMPIRE_WEAKNESS_EARTH_SLEEP")) then
-        return
-    end
-    local position = checked(services.creatures.snapshot(character)).position
-    local avatar = character.subtype == "avatar"
-    if near_earth(position) then
+hooks.define {
+    id = "xedra:vampire_torpor.check_earth_sleep",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not checked(services.mutations.has_id_text(character, "VAMPIRE_WEAKNESS_EARTH_SLEEP")) then
+            return
+        end
+        local position = checked(services.creatures.snapshot(character)).position
+        local avatar = character.subtype == "avatar"
+        if near_earth(position) then
+            if avatar then
+                services.messages.add(services.translate(
+                    "Your sleep has been restful, thanks to the proximity of the earth."), "info")
+            end
+            return
+        end
+        checked(services.effects.add(character, id("effect", "effect_earth_sleeper_penalty"),
+            services.time.duration(24, "hour"), { intensity = 1 }))
+        local sleepiness = checked(services.needs.get(character)).sleepiness
+        checked(services.needs.set(character, { sleepiness = sleepiness + 550 }))
         if avatar then
             services.messages.add(services.translate(
-                "Your sleep has been restful, thanks to the proximity of the earth."), "info")
+                "You struggle to awaken, feeling tired and weakened.  Having slept away from the earth, your sleep wasn't as restful as it should've been."),
+                "bad")
         end
-        return
-    end
-    checked(services.effects.add(character, id("effect", "effect_earth_sleeper_penalty"),
-        services.time.duration(24, "hour"), { intensity = 1 }))
-    local sleepiness = checked(services.needs.get(character)).sleepiness
-    checked(services.needs.set(character, { sleepiness = sleepiness + 550 }))
-    if avatar then
-        services.messages.add(services.translate(
-            "You struggle to awaken, feeling tired and weakened.  Having slept away from the earth, your sleep wasn't as restful as it should've been."),
-            "bad")
-    end
-end
+    end,
+}
+
+hooks.define {
+    id = "xedra:vampire_torpor.finish",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        checked(services.needs.set(character, { sleepiness = 0, sleep_deprivation = 0 }))
+        hooks.call("xedra:vampire_torpor.check_earth_sleep", { actor = character })
+    end,
+}
 
 ccb.runtime.handler("finish_vampire_torpor", function(activity)
-    local character = activity.character
-    checked(services.needs.set(character, { sleepiness = 0, sleep_deprivation = 0 }))
-    check_earth_sleep(character)
+    hooks.call("xedra:vampire_torpor.finish", { actor = activity.character })
 end, 1)
 
 ccb.runtime.handler("check_earth_sleep_on_wake", function(event)
-    check_earth_sleep(event.actors.character or services.characters.avatar())
+    hooks.call("xedra:vampire_torpor.check_earth_sleep", {
+        actor = event.actors.character or services.characters.avatar(),
+    })
 end, 1)
 ccb.runtime.on("game:character_wakes_up", "check_earth_sleep_on_wake")
 

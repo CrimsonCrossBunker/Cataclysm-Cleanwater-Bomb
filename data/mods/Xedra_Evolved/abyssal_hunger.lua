@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 local id = services.types.id
@@ -93,33 +94,57 @@ local function enter(creature)
     return creature
 end
 
+hooks.define {
+    id = "xedra:abyssal_hunger.enter",
+    kind = "action",
+    params = { actor = "character", batch = "integer?" },
+    run = function(p)
+        local character = p.actor
+        for _ = 1, (p.batch or 1) do
+            character = enter(character)
+        end
+        return character
+    end,
+}
+
 ccb.runtime.handler("enter_abyssal_hunger", function(craft)
-    local character = craft.character
-    for _ = 1, craft.batch do
-        character = enter(character)
-    end
+    hooks.call("xedra:abyssal_hunger.enter", {
+        actor = craft.character,
+        batch = craft.batch,
+    })
 end, 1)
+
+hooks.define {
+    id = "xedra:abyssal_hunger.advance",
+    kind = "action",
+    params = { actor = "creature" },
+    run = function(p)
+        local creature = p.actor
+        local previous_level = dungeon_level()
+        local level = previous_level + 1
+        store(level_key, level)
+        local floor = point("dungeon_loc")
+        update_map(floor, "abyssal_hunger_cleanup")
+        creature = teleport(creature, point("dungeon_start"))
+        if previous_level < 5 then
+            update_map(floor, "abyssal_hunger_dungeon")
+            spawn_pair(creature, 2, 4, level)
+            spawn(creature, "mon_spewing_globule", 1, 2, level, -1)
+            message(creature, ccb.services.translate("You move through the monster's innards and reach another empty space."))
+        else
+            update_map(floor, "abyssal_hunger_brain")
+            spawn_pair(creature, 1, 2, level)
+            spawn(creature, "mon_spewing_globule", 3, 4, level, -1)
+            message(creature, ccb.services.translate("You reach the Abyssal Hunger's brain."))
+        end
+    end,
+}
 
 ccb.runtime.handler("advance_abyssal_hunger", function(spell)
     -- A ground impact without a victim uses the same caster fallback as the old spell.
-    local creature = spell.target_creature or spell.caster
-    local previous_level = dungeon_level()
-    local level = previous_level + 1
-    store(level_key, level)
-    local floor = point("dungeon_loc")
-    update_map(floor, "abyssal_hunger_cleanup")
-    creature = teleport(creature, point("dungeon_start"))
-    if previous_level < 5 then
-        update_map(floor, "abyssal_hunger_dungeon")
-        spawn_pair(creature, 2, 4, level)
-        spawn(creature, "mon_spewing_globule", 1, 2, level, -1)
-        message(creature, ccb.services.translate("You move through the monster's innards and reach another empty space."))
-    else
-        update_map(floor, "abyssal_hunger_brain")
-        spawn_pair(creature, 1, 2, level)
-        spawn(creature, "mon_spewing_globule", 3, 4, level, -1)
-        message(creature, ccb.services.translate("You reach the Abyssal Hunger's brain."))
-    end
+    hooks.call("xedra:abyssal_hunger.advance", {
+        actor = spell.target_creature or spell.caster,
+    })
 end, 1)
 
 local function finish_cleanup()
@@ -127,32 +152,50 @@ local function finish_cleanup()
     store(level_key, 0)
 end
 
+hooks.define {
+    id = "xedra:abyssal_hunger.take_shard",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        if dungeon_level() == 0 then
+            return
+        end
+        update_map(point("dungeon_loc"), "abyssal_hunger_cleanup")
+        local character, accepted = teleport(p.actor, point("original_loc"))
+        if accepted then
+            message(character, ccb.services.translate("You return to where you performed the ritual."))
+        end
+        finish_cleanup()
+        checked(services.inventory.receive_item(character, id("item", "abyssal_hunger_shard"), 1))
+    end,
+}
+
 ccb.runtime.handler("take_abyssal_hunger_shard", function(examine)
-    if dungeon_level() == 0 then
-        return
-    end
-    update_map(point("dungeon_loc"), "abyssal_hunger_cleanup")
-    local character, accepted = teleport(examine.character, point("original_loc"))
-    if accepted then
-        message(character, ccb.services.translate("You return to where you performed the ritual."))
-    end
-    finish_cleanup()
-    checked(services.inventory.receive_item(character, id("item", "abyssal_hunger_shard"), 1))
+    hooks.call("xedra:abyssal_hunger.take_shard", { actor = examine.character })
 end, 1)
 
+hooks.define {
+    id = "xedra:abyssal_hunger.leave_after_death",
+    kind = "action",
+    params = {},
+    run = function()
+        if dungeon_level() == 0 then
+            return
+        end
+        local text = ccb.services.translate("It is unclear if you were slain by an immune system or digested but suffice to say, you are no more.")
+        ccb.presentation.notice(text)
+        services.activities.offer_interruption("")
+        services.messages.add(text, "neutral")
+        update_map(point("dungeon_loc"), "abyssal_hunger_cleanup")
+        local accepted = services.relocation.teleport_deceased_avatar(point("original_loc"), { force = true })
+        services.messages.add(accepted and ccb.services.translate("You return to where you performed the ritual.")
+            or ccb.services.translate("Something is very wrong!"), "neutral")
+        finish_cleanup()
+    end,
+}
+
 ccb.runtime.handler("leave_abyssal_hunger_after_death", function()
-    if dungeon_level() == 0 then
-        return
-    end
-    local text = ccb.services.translate("It is unclear if you were slain by an immune system or digested but suffice to say, you are no more.")
-    ccb.presentation.notice(text)
-    services.activities.offer_interruption("")
-    services.messages.add(text, "neutral")
-    update_map(point("dungeon_loc"), "abyssal_hunger_cleanup")
-    local accepted = services.relocation.teleport_deceased_avatar(point("original_loc"), { force = true })
-    services.messages.add(accepted and ccb.services.translate("You return to where you performed the ritual.")
-        or ccb.services.translate("Something is very wrong!"), "neutral")
-    finish_cleanup()
+    hooks.call("xedra:abyssal_hunger.leave_after_death", {})
 end, 1)
 ccb.runtime.on("avatar_death", "leave_abyssal_hunger_after_death")
 

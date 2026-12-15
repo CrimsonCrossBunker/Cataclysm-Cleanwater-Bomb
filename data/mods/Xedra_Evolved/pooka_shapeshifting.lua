@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 local id = services.types.id
@@ -49,39 +50,72 @@ local function clear_partial_forms(character)
     end
 end
 
+hooks.define {
+    id = "xedra:pooka_shapeshifting.clear_partial_forms",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        clear_partial_forms(p.actor)
+    end,
+}
+
 ccb.runtime.handler("pooka_clear_partial_forms", function(context)
-    clear_partial_forms(context.character)
+    hooks.call("xedra:pooka_shapeshifting.clear_partial_forms", { actor = context.character })
 end)
+
+hooks.define {
+    id = "xedra:pooka_shapeshifting.start_partial_form",
+    kind = "action",
+    params = { actor = "character", mutation = "string" },
+    run = function(p)
+        local character = p.actor
+        if value(services.characters.has_flag(character, id("json_flag", "TEMPORARY_SHAPESHIFT"))) then
+            if character.subtype == "avatar" then
+                services.messages.add(ccb.services.translate("You are in the form of an animal.  You must turn back before shapeshifting individual parts of your body."), "bad")
+            end
+            hooks.call("xedra:pooka_shapeshifting.clear_partial_forms", { actor = character })
+            return
+        end
+
+        local form = forms[p.mutation]
+        if form.restores_elfa_ears then
+            value(mutations.erase(character, id("mutation", "ELFA_EARS")))
+        end
+        if form.conflicts then
+            for _, mutation in ipairs(form.conflicts) do
+                deactivate(character, mutation)
+            end
+        end
+        value(mutations.replace(character, id("mutation", form.trait)))
+    end,
+}
 
 ccb.runtime.handler("pooka_start_partial_form", function(context)
-    local character = context.character
-    if value(services.characters.has_flag(character, id("json_flag", "TEMPORARY_SHAPESHIFT"))) then
-        if character.subtype == "avatar" then
-            services.messages.add(ccb.services.translate("You are in the form of an animal.  You must turn back before shapeshifting individual parts of your body."), "bad")
-        end
-        clear_partial_forms(character)
-        return
-    end
-
-    local form = forms[context.mutation.value]
-    if form.restores_elfa_ears then
-        value(mutations.erase(character, id("mutation", "ELFA_EARS")))
-    end
-    if form.conflicts then
-        for _, mutation in ipairs(form.conflicts) do
-            deactivate(character, mutation)
-        end
-    end
-    value(mutations.replace(character, id("mutation", form.trait)))
+    hooks.call("xedra:pooka_shapeshifting.start_partial_form", {
+        actor = context.character,
+        mutation = context.mutation.value,
+    })
 end)
 
+hooks.define {
+    id = "xedra:pooka_shapeshifting.end_partial_form",
+    kind = "action",
+    params = { actor = "character", mutation = "string" },
+    run = function(p)
+        local character = p.actor
+        local form = forms[p.mutation]
+        value(mutations.erase(character, id("mutation", form.trait)))
+        if form.restores_elfa_ears then
+            value(mutations.replace(character, id("mutation", "ELFA_EARS")))
+        end
+    end,
+}
+
 ccb.runtime.handler("pooka_end_partial_form", function(context)
-    local character = context.character
-    local form = forms[context.mutation.value]
-    value(mutations.erase(character, id("mutation", form.trait)))
-    if form.restores_elfa_ears then
-        value(mutations.replace(character, id("mutation", "ELFA_EARS")))
-    end
+    hooks.call("xedra:pooka_shapeshifting.end_partial_form", {
+        actor = context.character,
+        mutation = context.mutation.value,
+    })
 end)
 
 local counted_traits = {
@@ -90,38 +124,47 @@ local counted_traits = {
     "LEAPING_LEGS", "TAIL_FLUFFY", "TAIL_LONG",
 }
 
-ccb.runtime.handler("pooka_maintain_partial_form", function(context)
-    local character = context.character
-    local mana = value(spells.mana(character)).current
-    if mana < 1 then
-        if character.subtype == "avatar" then
-            services.messages.add(ccb.services.translate("You do not have enough mana to maintain all of your shapeshifts!"), "bad")
+hooks.define {
+    id = "xedra:pooka_shapeshifting.maintain_partial_form",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local mana = value(spells.mana(character)).current
+        if mana < 1 then
+            if character.subtype == "avatar" then
+                services.messages.add(ccb.services.translate("You do not have enough mana to maintain all of your shapeshifts!"), "bad")
+            end
+            hooks.schedule(1, "xedra:pooka_shapeshifting.clear_partial_forms", { actor = character })
+            return
         end
-        ccb.tasks.after_character_turn(character, 0, "pooka_clear_partial_forms")
-        return
-    end
 
-    local count = 0
-    for _, mutation in ipairs(counted_traits) do
-        if value(mutations.has(character, id("mutation", mutation))) then
-            count = count + 1
+        local count = 0
+        for _, mutation in ipairs(counted_traits) do
+            if value(mutations.has(character, id("mutation", mutation))) then
+                count = count + 1
+            end
         end
-    end
-    local free_forms = 1
-    if value(mutations.has(character, id("mutation", "POOKA_SHAPESHIFT_GOOD"))) then
-        free_forms = free_forms + 1
-    end
-    if value(mutations.has(character, id("mutation", "POOKA_SHAPESHIFT_GOOD2"))) then
-        free_forms = free_forms + 2
-    end
-    if value(mutations.has(character, id("mutation", "POOKA_SHAPESHIFT_GOOD3"))) then
-        free_forms = free_forms + 4
-    end
-    local category = id("mutation_category", "FAIR_FOLK_COMMONER_POOKA")
-    free_forms = free_forms + value(mutations.category_count(character, category, "ALL", true)) / 50
-    if count >= free_forms then
-        value(spells.set_mana_raw(character, mana - 1))
-    end
+        local free_forms = 1
+        if value(mutations.has(character, id("mutation", "POOKA_SHAPESHIFT_GOOD"))) then
+            free_forms = free_forms + 1
+        end
+        if value(mutations.has(character, id("mutation", "POOKA_SHAPESHIFT_GOOD2"))) then
+            free_forms = free_forms + 2
+        end
+        if value(mutations.has(character, id("mutation", "POOKA_SHAPESHIFT_GOOD3"))) then
+            free_forms = free_forms + 4
+        end
+        local category = id("mutation_category", "FAIR_FOLK_COMMONER_POOKA")
+        free_forms = free_forms + value(mutations.category_count(character, category, "ALL", true)) / 50
+        if count >= free_forms then
+            value(spells.set_mana_raw(character, mana - 1))
+        end
+    end,
+}
+
+ccb.runtime.handler("pooka_maintain_partial_form", function(context)
+    hooks.call("xedra:pooka_shapeshifting.maintain_partial_form", { actor = context.character })
 end)
 
 local function player_message(character, text, tone)
@@ -217,62 +260,120 @@ local function leave_full_form(character, form)
     shapeshift_armor.restore(character)
 end
 
-ccb.runtime.handler("pooka_start_full_form", function(context)
-    local character = context.character
-    local form = full_forms[context.mutation.value]
-    if has_trait(character, form.traits[1]) then
-        leave_full_form(character, form)
-        return
-    end
+local function full_form_deactivate_hook(form)
+    return "xedra:pooka_shapeshifting." .. string.gsub(form.deactivate, "^pooka_", "")
+end
 
-    clear_partial_forms(character)
-    local mana = value(spells.mana(character)).current
-    if mana >= 2 then
-        assign_shift_activity(character, 2.5)
-        shapeshift_armor.subsume(character)
-        for _, trait_name in ipairs(form.traits) do
-            value(mutations.replace(character, id("mutation", trait_name)))
+hooks.define {
+    id = "xedra:pooka_shapeshifting.start_full_form",
+    kind = "action",
+    params = { actor = "character", mutation = "string" },
+    run = function(p)
+        local character = p.actor
+        local form = full_forms[p.mutation]
+        if has_trait(character, form.traits[1]) then
+            leave_full_form(character, form)
+            return
         end
-        if form.calorie_scale then
-            scale_calories(character, form.calorie_scale)
+
+        hooks.call("xedra:pooka_shapeshifting.clear_partial_forms", { actor = character })
+        local mana = value(spells.mana(character)).current
+        if mana >= 2 then
+            assign_shift_activity(character, 2.5)
+            shapeshift_armor.subsume(character)
+            for _, trait_name in ipairs(form.traits) do
+                value(mutations.replace(character, id("mutation", trait_name)))
+            end
+            if form.calorie_scale then
+                scale_calories(character, form.calorie_scale)
+            end
+            player_message(character, form.msg_on, "good")
+        else
+            player_message(character, form.msg_no_mana, "bad")
+            hooks.schedule(1, full_form_deactivate_hook(form), { actor = character })
         end
-        player_message(character, form.msg_on, "good")
-    else
-        player_message(character, form.msg_no_mana, "bad")
-        ccb.tasks.after_character_turn(character, 0, form.deactivate)
-    end
+    end,
+}
+
+ccb.runtime.handler("pooka_start_full_form", function(context)
+    hooks.call("xedra:pooka_shapeshifting.start_full_form", {
+        actor = context.character,
+        mutation = context.mutation.value,
+    })
 end)
+
+hooks.define {
+    id = "xedra:pooka_shapeshifting.end_full_form",
+    kind = "action",
+    params = { actor = "character", mutation = "string" },
+    run = function(p)
+        local form = full_forms[p.mutation]
+        leave_full_form(p.actor, form)
+    end,
+}
 
 ccb.runtime.handler("pooka_end_full_form", function(context)
-    local form = full_forms[context.mutation.value]
-    leave_full_form(context.character, form)
+    hooks.call("xedra:pooka_shapeshifting.end_full_form", {
+        actor = context.character,
+        mutation = context.mutation.value,
+    })
 end)
 
-ccb.runtime.handler("pooka_maintain_full_form", function(context)
-    local character = context.character
-    local mana = value(spells.mana(character)).current
-    if mana >= 2 then
-        value(spells.set_mana_raw(character, mana - 1))
-    else
-        for _, mutation in ipairs(all_full_forms) do
-            deactivate(character, mutation)
+hooks.define {
+    id = "xedra:pooka_shapeshifting.maintain_full_form",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local mana = value(spells.mana(character)).current
+        if mana >= 2 then
+            value(spells.set_mana_raw(character, mana - 1))
+        else
+            for _, mutation in ipairs(all_full_forms) do
+                deactivate(character, mutation)
+            end
         end
-    end
+    end,
+}
+
+ccb.runtime.handler("pooka_maintain_full_form", function(context)
+    hooks.call("xedra:pooka_shapeshifting.maintain_full_form", { actor = context.character })
 end)
 
 for mutation_id, form in pairs(full_forms) do
+    local deactivate_hook = full_form_deactivate_hook(form)
+    hooks.define {
+        id = deactivate_hook,
+        kind = "action",
+        params = { actor = "character" },
+        run = function(p)
+            deactivate(p.actor, mutation_id)
+        end,
+    }
     ccb.runtime.handler(form.deactivate, function(context)
-        deactivate(context.character, mutation_id)
+        hooks.call(deactivate_hook, { actor = context.character })
     end)
 end
+
+hooks.define {
+    id = "xedra:pooka_shapeshifting.reflex_quadruped",
+    kind = "query",
+    params = { actor = "creature?" },
+    run = function(p)
+        local actor = p.actor
+        if not actor then
+            return false
+        end
+        return value(services.movement_modes_snapshot(actor)).current_id == "crouch"
+            and not value(services.inventory.weapon_state(actor)).can_drop
+    end,
+}
 
 ccb.runtime.handler("reflex_pooka_quadruped", function(context)
     if not context.has_speaker or not context.speaker then
         return false
     end
-    local actor = context.speaker
-    return value(services.movement_modes_snapshot(actor)).current_id == "crouch"
-        and not value(services.inventory.weapon_state(actor)).can_drop
+    return hooks.query("xedra:pooka_shapeshifting.reflex_quadruped", { actor = context.speaker })
 end)
 
 content.add(content.Mutation {

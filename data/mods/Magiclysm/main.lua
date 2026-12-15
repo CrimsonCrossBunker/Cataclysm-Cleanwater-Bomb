@@ -4,6 +4,7 @@ require("region_settings")
 require("forge_of_wonders")
 
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 
@@ -13,19 +14,28 @@ if content.is_mod_active("innawood") then
     content.add(blocked)
 end
 
-ccb.runtime.handler("initialize_default_spellcasting", function()
-    local avatar = services.characters.avatar()
-    local trait = services.types.id("mutation", "SPELLCASTING_DEFAULT_TRAIT")
-    local existing = services.mutations.has(avatar, trait)
-    if not existing.ok then
-        error(existing.error.message)
-    end
-    if not existing.value then
-        local applied = services.mutations.replace(avatar, trait)
-        if not applied.ok then
-            error(applied.error.message)
+hooks.define {
+    id = "magiclysm:bootstrap.initialize_default_spellcasting",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local avatar = p.actor or services.characters.avatar()
+        local trait = services.types.id("mutation", "SPELLCASTING_DEFAULT_TRAIT")
+        local existing = services.mutations.has(avatar, trait)
+        if not existing.ok then
+            error(existing.error.message)
         end
-    end
+        if not existing.value then
+            local applied = services.mutations.replace(avatar, trait)
+            if not applied.ok then
+                error(applied.error.message)
+            end
+        end
+    end,
+}
+
+ccb.runtime.handler("initialize_default_spellcasting", function()
+    hooks.call("magiclysm:bootstrap.initialize_default_spellcasting", {})
 end, 1)
 ccb.runtime.on("game:game_begin", "initialize_default_spellcasting")
 

@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 
 local messages = {
     VAMPIRE_WEAKNESS_MORE_BLOOD = function()
@@ -45,14 +46,26 @@ local messages = {
     end,
 }
 
+hooks.define {
+    id = "xedra:vampire_weakness_messages.describe",
+    kind = "action",
+    params = { actor = "character?", trait = "string?" },
+    run = function(p)
+        local character = p.actor
+        if character and character.subtype ~= "avatar" then
+            return
+        end
+        local describe = p.trait and messages[p.trait] or nil
+        if describe then
+            ccb.services.messages.add(describe(), "bad")
+        end
+    end,
+}
+
 ccb.runtime.handler("describe_vampire_weakness", function(event)
-    local character = event.actors.character
-    if character and character.subtype ~= "avatar" then
-        return
-    end
-    local describe = messages[event.data.trait]
-    if describe then
-        ccb.services.messages.add(describe(), "bad")
-    end
+    hooks.call("xedra:vampire_weakness_messages.describe", {
+        actor = event.actors and event.actors.character or nil,
+        trait = event.data and event.data.trait or nil,
+    })
 end, 1)
 ccb.runtime.on("game:gains_mutation", "describe_vampire_weakness")

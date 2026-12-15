@@ -1,9 +1,21 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 
+hooks.define {
+    id = "mom:chaos_stone.use",
+    kind = "action",
+    params = { actor = "creature?" },
+    run = function(p)
+        if p.actor then
+            hooks.call("dda:portal_storm.start", { actor = p.actor }, { optional = true })
+        end
+        return 1
+    end,
+}
+
 ccb.runtime.handler("mom_chaos_stone_use", function(payload)
-    if payload.character then ccb.runtime.call_character("portal_storm_start", payload.character) end
-    return 1
+    return hooks.call("mom:chaos_stone.use", { actor = payload.character })
 end)
 
 local stone = content.Item {

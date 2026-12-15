@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local id = services.types.id
 local sky_island = ccb.content.is_mod_active("skyisland")
@@ -100,50 +101,71 @@ local function exposed(character)
     return true
 end
 
-local function warning(character)
-    if not away_from_island(character) or not active_night(character)
-        or not exposed(character) then return end
-    local warnings = number("Anathema_Warnings") + 1
-    set_number("Anathema_Warnings", warnings)
-    local snippet = services.snippets.native_random("Anathema_Warnings_Snippets") or ""
-    local text = value(services.text.expand_for(snippet, character, nil, nil, nil, true))
-    if warnings < 2 then
+hooks.define {
+    id = "xedra:anathema_encounters.warning",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not away_from_island(character) or not active_night(character)
+            or not exposed(character) then return end
+        local warnings = number("Anathema_Warnings") + 1
+        set_number("Anathema_Warnings", warnings)
+        local snippet = services.snippets.native_random("Anathema_Warnings_Snippets") or ""
+        local text = value(services.text.expand_for(snippet, character, nil, nil, nil, true))
+        if warnings < 2 then
+            ccb.presentation.notice(text)
+            services.activities.offer_interruption("")
+        end
+        services.messages.add(text, "neutral")
+    end,
+}
+
+hooks.define {
+    id = "xedra:anathema_encounters.encounter_message",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local text = value(services.text.expand_for(services.translate("You feel a threat closing in, more dangerous than anything you've ever faced.  Your vampiric instincts urge you to flee, as fighting them is certain to cause your death.\nRUN."), p.actor, nil, nil, nil, true))
         ccb.presentation.notice(text)
         services.activities.offer_interruption("")
-    end
-    services.messages.add(text, "neutral")
-end
+    end,
+}
 
 ccb.runtime.handler("anathema_encounter_message", function(event)
-    local text = value(services.text.expand_for(services.translate("You feel a threat closing in, more dangerous than anything you've ever faced.  Your vampiric instincts urge you to flee, as fighting them is certain to cause your death.\nRUN."), event.character, nil, nil, nil, true))
-    ccb.presentation.notice(text)
-    services.activities.offer_interruption("")
+    hooks.call("xedra:anathema_encounters.encounter_message", { actor = event.character })
 end)
 
-local function schedule_encounter()
-    ccb.tasks.after_avatar_turn(services.random.native_int(15 * 60, 9 * 3600), "anathema_encounter_due")
-end
+hooks.define {
+    id = "xedra:anathema_encounters.encounter_tick",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if away_from_island(character) and services.random.native_int(0, 5) == 0
+            and active_night(character) and number("Anathema_Warnings") >= 1
+            and exposed(character) then
+            set_number("Anathema_Ready", 0)
+            local position = value(services.creatures.snapshot(character)).position
+            value(services.spawns.population(id("monster", "mon_vampire_anathema"), position, {
+                count = 1, min_radius = 30, max_radius = 40,
+            }))
+            hooks.schedule(1, "xedra:anathema_encounters.encounter_message", { actor = character })
+        else
+            hooks.call("xedra:anathema_encounters.warning", { actor = character })
+        end
+    end,
+}
+
+hooks.every {
+    id = "xedra:anathema_encounters.encounter_tick",
+    scope = "character",
+    avatar_only = true,
+    interval = function()
+        return services.random.native_int(15 * 60, 9 * 3600)
+    end,
+}
 
 ccb.runtime.handler("anathema_encounter_due", function(event)
-    local character = event.character
-    if away_from_island(character) and services.random.native_int(0, 5) == 0
-        and active_night(character) and number("Anathema_Warnings") >= 1
-        and exposed(character) then
-        set_number("Anathema_Ready", 0)
-        local position = value(services.creatures.snapshot(character)).position
-        value(services.spawns.population(id("monster", "mon_vampire_anathema"), position, {
-            count = 1, min_radius = 30, max_radius = 40,
-        }))
-        ccb.tasks.after_character_turn(character, 1, "anathema_encounter_message")
-    else
-        warning(character)
-    end
-    schedule_encounter()
+    hooks.call("xedra:anathema_encounters.encounter_tick", { actor = event.character })
 end)
-
-ccb.runtime.handler("anathema_encounter_ready", function(event)
-    if event.actors.character.subtype == "avatar" and not ccb.tasks.has_avatar_turn("anathema_encounter_due") then
-        schedule_encounter()
-    end
-end)
-ccb.runtime.on("character_ready", "anathema_encounter_ready")

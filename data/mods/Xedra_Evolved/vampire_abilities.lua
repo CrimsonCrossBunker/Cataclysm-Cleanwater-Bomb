@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 local id = services.types.id
@@ -75,9 +76,8 @@ local function next_token(character, key)
     return token
 end
 
-local function is_current_token(context, key)
-    local token = context.data and context.data.token
-    return token ~= nil and read_number(context.character, key) == token
+local function is_current_token(character, token, key)
+    return token ~= nil and read_number(character, key) == token
 end
 
 local function assign_activity(character, turns)
@@ -203,66 +203,102 @@ local function maintenance_delay(character, weights, sun_burn_divisor)
 end
 
 -- Dhampir need suspension
+hooks.define {
+    id = "xedra:vampire_abilities.dhampir_avoid_needs_on",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if blood_amount(character) > 0 then
+            set_number(character, "dhampir_avoid_eat_sleep_drink_counter", 0)
+            set_number(character, "dhampir_avoid_eat_sleep_drink_long_counter", 0)
+        else
+            player_message(character, "You have not enough power in your blood to sustain yourself.", "bad")
+            hooks.schedule(1, "xedra:vampire_abilities.dhampir_avoid_needs_deactivate", { actor = character })
+        end
+    end,
+}
+
 ccb.runtime.handler("dhampir_avoid_needs_on", function(context)
-    local character = context.character
-    if blood_amount(character) > 0 then
-        set_number(character, "dhampir_avoid_eat_sleep_drink_counter", 0)
-        set_number(character, "dhampir_avoid_eat_sleep_drink_long_counter", 0)
-    else
-        player_message(character, "You have not enough power in your blood to sustain yourself.", "bad")
-        ccb.tasks.after_character_turn(character, 0, "dhampir_avoid_needs_deactivate")
-    end
+    hooks.call("xedra:vampire_abilities.dhampir_avoid_needs_on", { actor = context.character })
 end)
+
+hooks.define {
+    id = "xedra:vampire_abilities.dhampir_avoid_needs_process",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local counter = read_number(character, "dhampir_avoid_eat_sleep_drink_counter") + 1
+        local long_counter = read_number(character, "dhampir_avoid_eat_sleep_drink_long_counter") + 1
+        set_number(character, "dhampir_avoid_eat_sleep_drink_long_counter", long_counter)
+
+        if value(services.creatures.snapshot(character)).outside and services.time.now():is_day() then
+            local weather_id = services.weather.current().weather.value
+            if (weather_id == "sunny" or weather_id == "clear")
+                and (counter == 15 or counter == 30 or counter == 45)
+            then
+                modify_blood(character, -1)
+            end
+        end
+
+        if counter >= 60 then
+            modify_blood(character, -1)
+            counter = 0
+            if value(needs.get(character)).stored_kcal < 118000 then
+                value(needs.modify_calories(character, 2, false))
+            end
+            value(needs.set(character, { sleep_deprivation = 0 }))
+        end
+        set_number(character, "dhampir_avoid_eat_sleep_drink_counter", counter)
+
+        if blood_amount(character) <= 0 then
+            hooks.schedule(1, "xedra:vampire_abilities.dhampir_avoid_needs_deactivate", { actor = character })
+        end
+    end,
+}
 
 ccb.runtime.handler("dhampir_avoid_needs_process", function(context)
-    local character = context.character
-    local counter = read_number(character, "dhampir_avoid_eat_sleep_drink_counter") + 1
-    local long_counter = read_number(character, "dhampir_avoid_eat_sleep_drink_long_counter") + 1
-    set_number(character, "dhampir_avoid_eat_sleep_drink_long_counter", long_counter)
-
-    if value(services.creatures.snapshot(character)).outside and services.time.now():is_day() then
-        local weather_id = services.weather.current().weather.value
-        if (weather_id == "sunny" or weather_id == "clear")
-            and (counter == 15 or counter == 30 or counter == 45)
-        then
-            modify_blood(character, -1)
-        end
-    end
-
-    if counter >= 60 then
-        modify_blood(character, -1)
-        counter = 0
-        if value(needs.get(character)).stored_kcal < 118000 then
-            value(needs.modify_calories(character, 2, false))
-        end
-        value(needs.set(character, { sleep_deprivation = 0 }))
-    end
-    set_number(character, "dhampir_avoid_eat_sleep_drink_counter", counter)
-
-    if blood_amount(character) <= 0 then
-        ccb.tasks.after_character_turn(character, 0, "dhampir_avoid_needs_deactivate")
-    end
+    hooks.call("xedra:vampire_abilities.dhampir_avoid_needs_process", { actor = context.character })
 end)
+
+hooks.define {
+    id = "xedra:vampire_abilities.dhampir_avoid_needs_off",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        player_message(character,
+            "You feel a wave of tiredness as you allow mortal needs to assert their will once again.", "bad")
+        local long_counter = read_number(character, "dhampir_avoid_eat_sleep_drink_long_counter")
+        local sleep_add = math.modf(math.min(long_counter / 200, 700))
+        if sleep_add > 0 then
+            local cur_sleepiness = value(needs.get(character)).sleepiness
+            value(needs.set(character, { sleepiness = cur_sleepiness + sleep_add }))
+        end
+        local kcal_weariness = math.modf(math.min(long_counter * 0.06, 10000))
+        if kcal_weariness > 0 then
+            value(needs.modify_calories(character, -kcal_weariness, false))
+            value(needs.modify_calories(character, kcal_weariness, true))
+        end
+    end,
+}
 
 ccb.runtime.handler("dhampir_avoid_needs_off", function(context)
-    local character = context.character
-    player_message(character,
-        "You feel a wave of tiredness as you allow mortal needs to assert their will once again.", "bad")
-    local long_counter = read_number(character, "dhampir_avoid_eat_sleep_drink_long_counter")
-    local sleep_add = math.modf(math.min(long_counter / 200, 700))
-    if sleep_add > 0 then
-        local cur_sleepiness = value(needs.get(character)).sleepiness
-        value(needs.set(character, { sleepiness = cur_sleepiness + sleep_add }))
-    end
-    local kcal_weariness = math.modf(math.min(long_counter * 0.06, 10000))
-    if kcal_weariness > 0 then
-        value(needs.modify_calories(character, -kcal_weariness, false))
-        value(needs.modify_calories(character, kcal_weariness, true))
-    end
+    hooks.call("xedra:vampire_abilities.dhampir_avoid_needs_off", { actor = context.character })
 end)
 
+hooks.define {
+    id = "xedra:vampire_abilities.dhampir_avoid_needs_deactivate",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        deactivate_trait(p.actor, "DHAMPIR_AVOID_EAT_SLEEP_DRINK")
+    end,
+}
+
 ccb.runtime.handler("dhampir_avoid_needs_deactivate", function(context)
-    deactivate_trait(context.character, "DHAMPIR_AVOID_EAT_SLEEP_DRINK")
+    hooks.call("xedra:vampire_abilities.dhampir_avoid_needs_deactivate", { actor = context.character })
 end)
 
 -- Sustained vampire blood powers
@@ -308,7 +344,7 @@ local function start_power(character, spec)
     end
     if blood_amount(character) < spec.min_blood then
         player_message(character, spec.msg_no_blood, "bad")
-        ccb.tasks.after_character_turn(character, 0, spec.prefix .. "_deactivate")
+        hooks.schedule(1, "xedra:vampire_abilities." .. spec.prefix .. "_deactivate", { actor = character })
         return
     end
     assign_activity(character, spec.act)
@@ -327,49 +363,94 @@ local function start_power(character, spec)
     end
     local token = next_token(character, spec.prefix .. "_token")
     local delay = maintenance_delay(character, spec.weights, spec.sun_burn_divisor)
-    ccb.tasks.after_character_turn(character, delay, spec.prefix .. "_maintain", { token = token })
+    hooks.schedule(delay, "xedra:vampire_abilities." .. spec.prefix .. "_maintain", {
+        actor = character,
+        token = token,
+    })
 end
 
 local function register_blood_power(spec)
     local token_key = spec.prefix .. "_token"
+    local on_hook = "xedra:vampire_abilities." .. spec.prefix .. "_on"
+    local off_hook = "xedra:vampire_abilities." .. spec.prefix .. "_off"
+    local deactivate_hook = "xedra:vampire_abilities." .. spec.prefix .. "_deactivate"
+    local maintain_hook = "xedra:vampire_abilities." .. spec.prefix .. "_maintain"
+
+    hooks.define {
+        id = on_hook,
+        kind = "action",
+        params = { actor = "character" },
+        run = function(p)
+            start_power(p.actor, spec)
+        end,
+    }
 
     ccb.runtime.handler(spec.prefix .. "_on", function(context)
-        start_power(context.character, spec)
+        hooks.call(on_hook, { actor = context.character })
     end)
+
+    hooks.define {
+        id = off_hook,
+        kind = "action",
+        params = { actor = "character" },
+        run = function(p)
+            stop_power(p.actor, spec)
+        end,
+    }
 
     ccb.runtime.handler(spec.prefix .. "_off", function(context)
-        stop_power(context.character, spec)
+        hooks.call(off_hook, { actor = context.character })
     end)
+
+    hooks.define {
+        id = deactivate_hook,
+        kind = "action",
+        params = { actor = "character" },
+        run = function(p)
+            deactivate_trait(p.actor, spec.mutation)
+        end,
+    }
 
     ccb.runtime.handler(spec.prefix .. "_deactivate", function(context)
-        deactivate_trait(context.character, spec.mutation)
+        hooks.call(deactivate_hook, { actor = context.character })
     end)
 
-    ccb.runtime.handler(spec.prefix .. "_maintain", function(context)
-        if not is_current_token(context, token_key) then
-            return
-        end
-        local character = context.character
-        if not is_power_active(character, spec) then
-            return
-        end
-        if spec.skip_maint_trait and has_trait(character, spec.skip_maint_trait) then
-            return
-        end
-        if blood_amount(character) >= spec.min_blood and not sleeping_or_torpor(character) then
-            modify_blood(character, -spec.maint_cost)
-            player_message(character, spec.msg_maint, "mixed")
-            local delay = maintenance_delay(character, spec.weights, spec.sun_burn_divisor)
-            ccb.tasks.after_character_turn(character, delay, spec.prefix .. "_maintain",
-                { token = context.data.token })
-        else
-            if blood_amount(character) < spec.min_blood then
-                player_message(character, spec.msg_maint_fail, "bad")
+    hooks.define {
+        id = maintain_hook,
+        kind = "action",
+        params = { actor = "character", token = "number?" },
+        run = function(p)
+            local character = p.actor
+            if not is_current_token(character, p.token, token_key) then
+                return
             end
-            next_token(character, token_key)
-            clear_power_state(character, spec)
-            deactivate_trait(character, spec.mutation)
-        end
+            if not is_power_active(character, spec) then
+                return
+            end
+            if spec.skip_maint_trait and has_trait(character, spec.skip_maint_trait) then
+                return
+            end
+            if blood_amount(character) >= spec.min_blood and not sleeping_or_torpor(character) then
+                modify_blood(character, -spec.maint_cost)
+                player_message(character, spec.msg_maint, "mixed")
+                local delay = maintenance_delay(character, spec.weights, spec.sun_burn_divisor)
+                hooks.schedule(delay, maintain_hook, { actor = character, token = p.token })
+            else
+                if blood_amount(character) < spec.min_blood then
+                    player_message(character, spec.msg_maint_fail, "bad")
+                end
+                next_token(character, token_key)
+                clear_power_state(character, spec)
+                deactivate_trait(character, spec.mutation)
+            end
+        end,
+    }
+
+    ccb.runtime.handler(spec.prefix .. "_maintain", function(context)
+        hooks.call(maintain_hook, {
+            actor = context.character,
+            token = context.data and context.data.token or nil,
+        })
     end)
 end
 
@@ -562,8 +643,17 @@ for _, spec in ipairs(blood_power_specs) do
 end
 
 -- Obsolete spell fallback kept for legacy saves.
+hooks.define {
+    id = "xedra:vampire_abilities.vampire_bloodhaste_spell",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        hooks.call("xedra:vampire_abilities.vampire_bloodhaste_on", { actor = p.actor })
+    end,
+}
+
 ccb.runtime.handler("vampire_bloodhaste_spell", function(payload)
-    start_power(payload.caster, bloodhaste_spec)
+    hooks.call("xedra:vampire_abilities.vampire_bloodhaste_spell", { actor = payload.caster })
 end)
 
 ccb.content.add(content.Spell {
@@ -587,30 +677,39 @@ local function scale_calories(character, factor)
 end
 
 -- Feign death
-ccb.runtime.handler("vampire_feign_death_off", function(context)
-    local character = context.character
-    local seen = false
-    local offset = 0
-    while true do
-        local page = services.creatures.nearby(character, { radius = 45, limit = 256, offset = offset })
-        for _, entry in ipairs(page.items) do
-            if value(services.creatures.can_see(entry.handle, character)) then
-                seen = true
+hooks.define {
+    id = "xedra:vampire_abilities.vampire_feign_death_off",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local seen = false
+        local offset = 0
+        while true do
+            local page = services.creatures.nearby(character, { radius = 45, limit = 256, offset = offset })
+            for _, entry in ipairs(page.items) do
+                if value(services.creatures.can_see(entry.handle, character)) then
+                    seen = true
+                    break
+                end
+            end
+            if seen or page.returned == 0 then
+                break
+            end
+            offset = offset + page.returned
+            if offset >= page.total then
                 break
             end
         end
-        if seen or page.returned == 0 then
-            break
+        if seen then
+            value(effects.add(character, id("effect", "effect_vampire_feign_death_ended"),
+                services.time.duration_from_turns(services.random.native_int(180, 360))))
         end
-        offset = offset + page.returned
-        if offset >= page.total then
-            break
-        end
-    end
-    if seen then
-        value(effects.add(character, id("effect", "effect_vampire_feign_death_ended"),
-            services.time.duration_from_turns(services.random.native_int(180, 360))))
-    end
+    end,
+}
+
+ccb.runtime.handler("vampire_feign_death_off", function(context)
+    hooks.call("xedra:vampire_abilities.vampire_feign_death_off", { actor = context.character })
 end)
 
 -- Shapeshift forms
@@ -642,7 +741,7 @@ local function leave_bat_form(character)
         return
     end
     leave_shadow_form(character)
-    ccb.tasks.after_character_turn(character, 0, "vampire_shadow_form_deactivate")
+    hooks.schedule(1, "xedra:vampire_abilities.vampire_shadow_form_deactivate", { actor = character })
     player_message(character, "Your wings recede and you land on now-humanoid legs.", "neutral")
     value(mutations.erase(character, id("mutation", "VAMPIRE_BAT_FORM_TRAITS")))
     value(mutations.erase(character, id("mutation", "ECHOLOCATION")))
@@ -651,41 +750,68 @@ local function leave_bat_form(character)
     shapeshift_armor.restore(character)
 end
 
+hooks.define {
+    id = "xedra:vampire_abilities.vampire_bat_form_on",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if has_trait(character, "VAMPIRE_BAT_FORM_TRAITS") then
+            leave_bat_form(character)
+            return
+        end
+        if blood_amount(character) < -500 then
+            player_message(character, "You don't have enough blood to transform into a bat.", "bad")
+            hooks.schedule(1, "xedra:vampire_abilities.vampire_bat_form_deactivate", { actor = character })
+            return
+        end
+        cancel_other_forms(character, "bat")
+        assign_activity(character, 1.5)
+        modify_blood(character, has_trait(character, "VAMPIRE_FORM_UPGRADE") and -300 or -600)
+        shapeshift_armor.subsume(character)
+        value(mutations.replace(character, id("mutation", "VAMPIRE_BAT_FORM_TRAITS")))
+        value(mutations.replace(character, id("mutation", "ECHOLOCATION")))
+        scale_calories(character, 0.25)
+        if has_trait(character, "VAMPIRE_BAT_FORM_REFINEMENT_SWARM") then
+            player_message(character,
+                "Your body splits into a multitude of bats and as your transformation completes, you take to the air on many wings.",
+                "good")
+        else
+            player_message(character,
+                "Your fingers lengthen as flaps of skin grow between them and as your legs shorten, you take to the air.",
+                "good")
+        end
+    end,
+}
+
 ccb.runtime.handler("vampire_bat_form_on", function(context)
-    local character = context.character
-    if has_trait(character, "VAMPIRE_BAT_FORM_TRAITS") then
-        leave_bat_form(character)
-        return
-    end
-    if blood_amount(character) < -500 then
-        player_message(character, "You don't have enough blood to transform into a bat.", "bad")
-        ccb.tasks.after_character_turn(character, 0, "vampire_bat_form_deactivate")
-        return
-    end
-    cancel_other_forms(character, "bat")
-    assign_activity(character, 1.5)
-    modify_blood(character, has_trait(character, "VAMPIRE_FORM_UPGRADE") and -300 or -600)
-    shapeshift_armor.subsume(character)
-    value(mutations.replace(character, id("mutation", "VAMPIRE_BAT_FORM_TRAITS")))
-    value(mutations.replace(character, id("mutation", "ECHOLOCATION")))
-    scale_calories(character, 0.25)
-    if has_trait(character, "VAMPIRE_BAT_FORM_REFINEMENT_SWARM") then
-        player_message(character,
-            "Your body splits into a multitude of bats and as your transformation completes, you take to the air on many wings.",
-            "good")
-    else
-        player_message(character,
-            "Your fingers lengthen as flaps of skin grow between them and as your legs shorten, you take to the air.",
-            "good")
-    end
+    hooks.call("xedra:vampire_abilities.vampire_bat_form_on", { actor = context.character })
 end)
+
+hooks.define {
+    id = "xedra:vampire_abilities.vampire_bat_form_off",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        leave_bat_form(p.actor)
+    end,
+}
 
 ccb.runtime.handler("vampire_bat_form_off", function(context)
-    leave_bat_form(context.character)
+    hooks.call("xedra:vampire_abilities.vampire_bat_form_off", { actor = context.character })
 end)
 
+hooks.define {
+    id = "xedra:vampire_abilities.vampire_bat_form_deactivate",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        deactivate_trait(p.actor, "VAMPIRE_BAT_FORM")
+    end,
+}
+
 ccb.runtime.handler("vampire_bat_form_deactivate", function(context)
-    deactivate_trait(context.character, "VAMPIRE_BAT_FORM")
+    hooks.call("xedra:vampire_abilities.vampire_bat_form_deactivate", { actor = context.character })
 end)
 
 local function leave_wolf_form(character)
@@ -697,32 +823,59 @@ local function leave_wolf_form(character)
     shapeshift_armor.restore(character)
 end
 
+hooks.define {
+    id = "xedra:vampire_abilities.vampire_wolf_form_on",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if has_trait(character, "VAMPIRE_WOLF_FORM_TRAITS") then
+            leave_wolf_form(character)
+            return
+        end
+        if blood_amount(character) < -500 then
+            player_message(character, "You don't have enough blood to transform into a wolf.", "bad")
+            hooks.schedule(1, "xedra:vampire_abilities.vampire_wolf_form_deactivate", { actor = character })
+            return
+        end
+        cancel_other_forms(character, "wolf")
+        assign_activity(character, 1.5)
+        shapeshift_armor.subsume(character)
+        modify_blood(character, has_trait(character, "VAMPIRE_FORM_UPGRADE") and -300 or -600)
+        value(mutations.replace(character, id("mutation", "VAMPIRE_WOLF_FORM_TRAITS")))
+        player_message(character,
+            "Your nose pushes out into a muzzle as you fall forward on all fours and let out a snarl.", "good")
+    end,
+}
+
 ccb.runtime.handler("vampire_wolf_form_on", function(context)
-    local character = context.character
-    if has_trait(character, "VAMPIRE_WOLF_FORM_TRAITS") then
-        leave_wolf_form(character)
-        return
-    end
-    if blood_amount(character) < -500 then
-        player_message(character, "You don't have enough blood to transform into a wolf.", "bad")
-        ccb.tasks.after_character_turn(character, 0, "vampire_wolf_form_deactivate")
-        return
-    end
-    cancel_other_forms(character, "wolf")
-    assign_activity(character, 1.5)
-    shapeshift_armor.subsume(character)
-    modify_blood(character, has_trait(character, "VAMPIRE_FORM_UPGRADE") and -300 or -600)
-    value(mutations.replace(character, id("mutation", "VAMPIRE_WOLF_FORM_TRAITS")))
-    player_message(character,
-        "Your nose pushes out into a muzzle as you fall forward on all fours and let out a snarl.", "good")
+    hooks.call("xedra:vampire_abilities.vampire_wolf_form_on", { actor = context.character })
 end)
+
+hooks.define {
+    id = "xedra:vampire_abilities.vampire_wolf_form_off",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        leave_wolf_form(p.actor)
+    end,
+}
 
 ccb.runtime.handler("vampire_wolf_form_off", function(context)
-    leave_wolf_form(context.character)
+    hooks.call("xedra:vampire_abilities.vampire_wolf_form_off", { actor = context.character })
 end)
 
+hooks.define {
+    id = "xedra:vampire_abilities.vampire_wolf_form_deactivate",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        deactivate_trait(p.actor, "VAMPIRE_WOLF_FORM")
+    end,
+}
+
 ccb.runtime.handler("vampire_wolf_form_deactivate", function(context)
-    deactivate_trait(context.character, "VAMPIRE_WOLF_FORM")
+    hooks.call("xedra:vampire_abilities.vampire_wolf_form_deactivate", { actor = context.character })
 end)
 
 local function leave_mist_form(character)
@@ -736,88 +889,160 @@ local function leave_mist_form(character)
     value(spells.set_level(character, id("spell", "vampire_mist_form_pass_through_doors_and_windows"), -1))
 end
 
+hooks.define {
+    id = "xedra:vampire_abilities.vampire_mist_form_on",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if has_trait(character, "VAMPIRE_MIST_FORM_TRAITS") then
+            leave_mist_form(character)
+            return
+        end
+        if blood_amount(character) < -500 then
+            player_message(character, "You don't have enough blood to transform into mist.", "bad")
+            hooks.schedule(1, "xedra:vampire_abilities.vampire_mist_form_deactivate", { actor = character })
+            return
+        end
+        cancel_other_forms(character, "mist")
+        assign_activity(character, 1.5)
+        modify_blood(character, has_trait(character, "VAMPIRE_FORM_UPGRADE") and -300 or -600)
+        value(mutations.replace(character, id("mutation", "VAMPIRE_MIST_FORM_TRAITS")))
+        add_permanent_effect(character, "effect_vampire_mist_form")
+        add_permanent_effect(character, "incorporeal")
+        value(spells.set_level(character, id("spell", "vampire_mist_form_pass_through_doors_and_windows"), 0))
+        player_message(character, "Your body falls apart into billowing mist.", "good")
+    end,
+}
+
 ccb.runtime.handler("vampire_mist_form_on", function(context)
-    local character = context.character
-    if has_trait(character, "VAMPIRE_MIST_FORM_TRAITS") then
-        leave_mist_form(character)
-        return
-    end
-    if blood_amount(character) < -500 then
-        player_message(character, "You don't have enough blood to transform into mist.", "bad")
-        ccb.tasks.after_character_turn(character, 0, "vampire_mist_form_deactivate")
-        return
-    end
-    cancel_other_forms(character, "mist")
-    assign_activity(character, 1.5)
-    modify_blood(character, has_trait(character, "VAMPIRE_FORM_UPGRADE") and -300 or -600)
-    value(mutations.replace(character, id("mutation", "VAMPIRE_MIST_FORM_TRAITS")))
-    add_permanent_effect(character, "effect_vampire_mist_form")
-    add_permanent_effect(character, "incorporeal")
-    value(spells.set_level(character, id("spell", "vampire_mist_form_pass_through_doors_and_windows"), 0))
-    player_message(character, "Your body falls apart into billowing mist.", "good")
+    hooks.call("xedra:vampire_abilities.vampire_mist_form_on", { actor = context.character })
 end)
+
+hooks.define {
+    id = "xedra:vampire_abilities.vampire_mist_form_off",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        leave_mist_form(p.actor)
+    end,
+}
 
 ccb.runtime.handler("vampire_mist_form_off", function(context)
-    leave_mist_form(context.character)
+    hooks.call("xedra:vampire_abilities.vampire_mist_form_off", { actor = context.character })
 end)
+
+hooks.define {
+    id = "xedra:vampire_abilities.vampire_mist_form_deactivate",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        deactivate_trait(p.actor, "VAMPIRE_MIST_FORM")
+    end,
+}
 
 ccb.runtime.handler("vampire_mist_form_deactivate", function(context)
-    deactivate_trait(context.character, "VAMPIRE_MIST_FORM")
+    hooks.call("xedra:vampire_abilities.vampire_mist_form_deactivate", { actor = context.character })
 end)
 
+hooks.define {
+    id = "xedra:vampire_abilities.vampire_mist_form_move_cost",
+    kind = "action",
+    params = {},
+    run = function()
+        local character = services.creatures.avatar()
+        if not has_trait(character, "VAMPIRE_MIST_FORM_TRAITS") then
+            return
+        end
+        if blood_amount(character) >= -500 then
+            modify_blood(character, -2)
+        else
+            player_message(character, "You don't have enough blood to maintain your mist form.", "bad")
+            leave_mist_form(character)
+            hooks.schedule(1, "xedra:vampire_abilities.vampire_mist_form_deactivate", { actor = character })
+        end
+    end,
+}
+
 ccb.runtime.handler("vampire_mist_form_move_cost", function()
-    local character = services.creatures.avatar()
-    if not has_trait(character, "VAMPIRE_MIST_FORM_TRAITS") then
-        return
-    end
-    if blood_amount(character) >= -500 then
-        modify_blood(character, -2)
-    else
-        player_message(character, "You don't have enough blood to maintain your mist form.", "bad")
-        leave_mist_form(character)
-        ccb.tasks.after_character_turn(character, 0, "vampire_mist_form_deactivate")
-    end
+    hooks.call("xedra:vampire_abilities.vampire_mist_form_move_cost", {})
 end)
 ccb.runtime.on("game:avatar_moves", "vampire_mist_form_move_cost")
 
+hooks.define {
+    id = "xedra:vampire_abilities.vampire_shadow_form_on",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if has_trait(character, "VAMPIRE_SHADOW_FORM_TRAITS") then
+            leave_shadow_form(character)
+            return
+        end
+        if blood_amount(character) < 500 then
+            player_message(character, "You don't have enough blood to shroud yourself in shadow.", "bad")
+            hooks.schedule(1, "xedra:vampire_abilities.vampire_shadow_form_deactivate", { actor = character })
+            return
+        end
+        cancel_other_forms(character, "shadow")
+        assign_activity(character, 1.5)
+        modify_blood(character, has_trait(character, "VAMPIRE_FORM_UPGRADE") and -400 or -800)
+        value(mutations.replace(character, id("mutation", "VAMPIRE_SHADOW_FORM_TRAITS")))
+        player_message(character, "Shadows surround you until only your now-glowing eyes remain visible.", "good")
+    end,
+}
+
 ccb.runtime.handler("vampire_shadow_form_on", function(context)
-    local character = context.character
-    if has_trait(character, "VAMPIRE_SHADOW_FORM_TRAITS") then
-        leave_shadow_form(character)
-        return
-    end
-    if blood_amount(character) < 500 then
-        player_message(character, "You don't have enough blood to shroud yourself in shadow.", "bad")
-        ccb.tasks.after_character_turn(character, 0, "vampire_shadow_form_deactivate")
-        return
-    end
-    cancel_other_forms(character, "shadow")
-    assign_activity(character, 1.5)
-    modify_blood(character, has_trait(character, "VAMPIRE_FORM_UPGRADE") and -400 or -800)
-    value(mutations.replace(character, id("mutation", "VAMPIRE_SHADOW_FORM_TRAITS")))
-    player_message(character, "Shadows surround you until only your now-glowing eyes remain visible.", "good")
+    hooks.call("xedra:vampire_abilities.vampire_shadow_form_on", { actor = context.character })
 end)
+
+hooks.define {
+    id = "xedra:vampire_abilities.vampire_shadow_form_off",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        leave_shadow_form(p.actor)
+    end,
+}
 
 ccb.runtime.handler("vampire_shadow_form_off", function(context)
-    leave_shadow_form(context.character)
+    hooks.call("xedra:vampire_abilities.vampire_shadow_form_off", { actor = context.character })
 end)
+
+hooks.define {
+    id = "xedra:vampire_abilities.vampire_shadow_form_deactivate",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        deactivate_trait(p.actor, "VAMPIRE_SHADOW_FORM")
+    end,
+}
 
 ccb.runtime.handler("vampire_shadow_form_deactivate", function(context)
-    deactivate_trait(context.character, "VAMPIRE_SHADOW_FORM")
+    hooks.call("xedra:vampire_abilities.vampire_shadow_form_deactivate", { actor = context.character })
 end)
 
-ccb.runtime.handler("vampire_shadow_form_process", function(context)
-    local character = context.character
-    if not has_trait(character, "VAMPIRE_SHADOW_FORM_TRAITS") then
-        return
-    end
-    if blood_amount(character) >= -500 and not sleeping_or_torpor(character) then
-        modify_blood(character, -5)
-    else
-        if blood_amount(character) < -500 then
-            player_message(character, "You don't have enough blood to maintain the shadows surrounding you.", "bad")
+hooks.define {
+    id = "xedra:vampire_abilities.vampire_shadow_form_process",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not has_trait(character, "VAMPIRE_SHADOW_FORM_TRAITS") then
+            return
         end
-        leave_shadow_form(character)
-        ccb.tasks.after_character_turn(character, 0, "vampire_shadow_form_deactivate")
-    end
+        if blood_amount(character) >= -500 and not sleeping_or_torpor(character) then
+            modify_blood(character, -5)
+        else
+            if blood_amount(character) < -500 then
+                player_message(character, "You don't have enough blood to maintain the shadows surrounding you.", "bad")
+            end
+            leave_shadow_form(character)
+            hooks.schedule(1, "xedra:vampire_abilities.vampire_shadow_form_deactivate", { actor = character })
+        end
+    end,
+}
+
+ccb.runtime.handler("vampire_shadow_form_process", function(context)
+    hooks.call("xedra:vampire_abilities.vampire_shadow_form_process", { actor = context.character })
 end)

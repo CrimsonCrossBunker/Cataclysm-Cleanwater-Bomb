@@ -5,6 +5,7 @@ require("region_settings")
 require("dimensions")
 
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local knacks_only = ccb.content.is_mod_active("mom_knacks_only")
 
@@ -23,12 +24,21 @@ local function write_learning_time(key, seconds)
     end
 end
 
+hooks.define {
+    id = "mom:bootstrap.initialize_psychic_learning_times",
+    kind = "action",
+    params = {},
+    run = function()
+        for _, tier in ipairs(learning_times) do
+            local prefix = "global_" .. tier[1] .. "_power_learning_time_"
+            write_learning_time(prefix .. "low", knacks_only and 1 or tier[2])
+            write_learning_time(prefix .. "high", knacks_only and 1 or tier[3])
+        end
+    end,
+}
+
 ccb.runtime.handler("initialize_psychic_learning_times", function()
-    for _, tier in ipairs(learning_times) do
-        local prefix = "global_" .. tier[1] .. "_power_learning_time_"
-        write_learning_time(prefix .. "low", knacks_only and 1 or tier[2])
-        write_learning_time(prefix .. "high", knacks_only and 1 or tier[3])
-    end
+    hooks.call("mom:bootstrap.initialize_psychic_learning_times", {})
 end, 1)
 
 -- Psychic Scream disables skill-based learning again on every entry into play.
@@ -47,33 +57,42 @@ local starting_attunements = {
     "VITAKINETIC",
 }
 
-ccb.runtime.handler("count_starting_attunements", function()
-    local avatar = services.characters.avatar()
-    local count = 0
-    for _, trait in ipairs(starting_attunements) do
-        local present = services.mutations.has_id_text(avatar, trait)
-        if not present.ok then
-            error(present.error.message)
+hooks.define {
+    id = "mom:bootstrap.count_starting_attunements",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local avatar = p.actor or services.characters.avatar()
+        local count = 0
+        for _, trait in ipairs(starting_attunements) do
+            local present = services.mutations.has_id_text(avatar, trait)
+            if not present.ok then
+                error(present.error.message)
+            end
+            if present.value then
+                count = count + 1
+            end
         end
-        if present.value then
-            count = count + 1
+        if count == 0 then
+            return
         end
-    end
-    if count == 0 then
-        return
-    end
 
-    -- Keep the native variable used by the remaining awakening actions.
-    local key = "awakening_countup"
-    local current = services.variables.get_number(avatar, key, { strict = true })
-    if not current.ok then
-        error(current.error.message)
-    end
-    local result = services.variables.set(avatar, key, (current.value.value or 0) + count,
-        { include_before = false })
-    if not result.ok then
-        error(result.error.message)
-    end
+        -- Keep the native variable used by the remaining awakening actions.
+        local key = "awakening_countup"
+        local current = services.variables.get_number(avatar, key, { strict = true })
+        if not current.ok then
+            error(current.error.message)
+        end
+        local result = services.variables.set(avatar, key, (current.value.value or 0) + count,
+            { include_before = false })
+        if not result.ok then
+            error(result.error.message)
+        end
+    end,
+}
+
+ccb.runtime.handler("count_starting_attunements", function()
+    hooks.call("mom:bootstrap.count_starting_attunements", {})
 end, 1)
 ccb.runtime.on("game:game_start", "count_starting_attunements")
 

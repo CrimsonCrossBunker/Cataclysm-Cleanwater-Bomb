@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 
@@ -42,22 +43,31 @@ local function checked(result)
     return result.value
 end
 
-ccb.runtime.handler("initialize_character", function()
-    local avatar = services.characters.avatar()
-    local mutations = services.mutations
-    local function mutation(id)
-        return services.types.id("mutation", id)
-    end
+hooks.define {
+    id = "xedrawood:bootstrap.initialize_character",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local avatar = (p and p.actor) or services.characters.avatar()
+        local mutations = services.mutations
+        local function mutation(id)
+            return services.types.id("mutation", id)
+        end
 
-    checked(services.variables.set(avatar, "timer_XedraWood_RandEnc", services.time_snapshot().turn,
-        { include_before = false }))
-    checked(mutations.replace(avatar, mutation("XEDRA_WOOD_COMPUTER_ILLITERATE")))
-    if not checked(mutations.has_id_text(avatar, "WISE_LITERATE")) then
-        checked(mutations.replace(avatar, mutation("ILLITERATE")))
-    end
-    if checked(mutations.has_id_text(avatar, "LIZARDFOLK_BUILD")) then
-        checked(mutations.mutate_towards(avatar, mutation("LIZARDFOLK_NO_HAIR"), nil, false))
-    end
+        checked(services.variables.set(avatar, "timer_XedraWood_RandEnc", services.time_snapshot().turn,
+            { include_before = false }))
+        checked(mutations.replace(avatar, mutation("XEDRA_WOOD_COMPUTER_ILLITERATE")))
+        if not checked(mutations.has_id_text(avatar, "WISE_LITERATE")) then
+            checked(mutations.replace(avatar, mutation("ILLITERATE")))
+        end
+        if checked(mutations.has_id_text(avatar, "LIZARDFOLK_BUILD")) then
+            checked(mutations.mutate_towards(avatar, mutation("LIZARDFOLK_NO_HAIR"), nil, false))
+        end
+    end,
+}
+
+ccb.runtime.handler("initialize_character", function()
+    hooks.call("xedrawood:bootstrap.initialize_character", { actor = services.characters.avatar() })
 end, 1)
 
 ccb.runtime.on("game:game_start", "initialize_character")

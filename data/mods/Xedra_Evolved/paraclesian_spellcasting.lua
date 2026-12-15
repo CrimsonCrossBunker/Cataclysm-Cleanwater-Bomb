@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local id = services.types.id
 local env = services.gameplay.environment
@@ -92,58 +93,76 @@ local function salamander_modifiers(character, position)
     end
 end
 
+hooks.define {
+    id = "xedra:paraclesian_spellcasting.environmental_magic",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local location = checked(services.creatures.snapshot(character))
+        local position = location.position
+        local omt = position:project_to("omt")
+        local tile = terrain(position)
+        if has(character, "ARVORE") then
+            if location.outside and (env.terrain_has_flag(position, "SHRUB") or env.terrain_has_flag(position, "DIGGABLE")
+                or env.terrain_has_flag(position, "YOUNG") or tile == "t_barkfloor" or tile == "t_barkfloor_noroof")
+                and flag(character, "arvore_is_in_wilderness") then
+                easier(character, "ARVORE")
+            end
+            if (not location.outside and (env.terrain_has_flag(position, "FLAT") or env.terrain_has_flag(position, "ROAD"))
+                and not wooden[tile]) or (wooden[tile] and services.overmap.matches_location_near(omt, "road", 1)) then
+                penalize(character, "ARVORE")
+            end
+        end
+        if flag(character, "homullus_is_in_civilization") then
+            easier(character, "HOMULLUS")
+        elseif has(character, "HOMULLUS") and not services.overmap.matches_location_near(omt, "road", 1) then
+            penalize(character, "HOMULLUS")
+        end
+        if has(character, "IERDE") then
+            if (omt.z <= -1 or env.terrain_has_flag(position, "DIGGABLE") or tile == "t_rock_floor"
+                or tile == "t_railroad_rubble" or tile == "t_dirt_underground") and not unsuitable_earth[tile] then
+                easier(character, "IERDE")
+            end
+            if omt.z >= 1 then penalize(character, "IERDE") end
+        end
+        if has(character, "SALAMANDER") then salamander_modifiers(character, position) end
+        if has(character, "SYLPH") then
+            if location.outside and (omt.z >= 1 or services.weather.current().precise.wind_speed_mph >= 15) then
+                easier(character, "SYLPH")
+            end
+            if omt.z <= -1 and not location.outside then penalize(character, "SYLPH") end
+        end
+        if has(character, "UNDINE") then
+            if checked(services.characters.is_underwater(character)) or water[tile] or waterway(omt, true) then
+                easier(character, "UNDINE")
+            end
+            local last_wet = checked(services.variables.get_number(character, "timer_undine_last_in_water")).value
+            if last_wet and services.time.now().turn - last_wet >= 21600 then penalize(character, "UNDINE") end
+        end
+    end,
+}
+
 ccb.runtime.handler("paraclesian_environmental_magic", function(event)
-    local character = actor(event)
-    local location = checked(services.creatures.snapshot(character))
-    local position = location.position
-    local omt = position:project_to("omt")
-    local tile = terrain(position)
-    if has(character, "ARVORE") then
-        if location.outside and (env.terrain_has_flag(position, "SHRUB") or env.terrain_has_flag(position, "DIGGABLE")
-            or env.terrain_has_flag(position, "YOUNG") or tile == "t_barkfloor" or tile == "t_barkfloor_noroof")
-            and flag(character, "arvore_is_in_wilderness") then
-            easier(character, "ARVORE")
-        end
-        if (not location.outside and (env.terrain_has_flag(position, "FLAT") or env.terrain_has_flag(position, "ROAD"))
-            and not wooden[tile]) or (wooden[tile] and services.overmap.matches_location_near(omt, "road", 1)) then
-            penalize(character, "ARVORE")
-        end
-    end
-    if flag(character, "homullus_is_in_civilization") then
-        easier(character, "HOMULLUS")
-    elseif has(character, "HOMULLUS") and not services.overmap.matches_location_near(omt, "road", 1) then
-        penalize(character, "HOMULLUS")
-    end
-    if has(character, "IERDE") then
-        if (omt.z <= -1 or env.terrain_has_flag(position, "DIGGABLE") or tile == "t_rock_floor"
-            or tile == "t_railroad_rubble" or tile == "t_dirt_underground") and not unsuitable_earth[tile] then
-            easier(character, "IERDE")
-        end
-        if omt.z >= 1 then penalize(character, "IERDE") end
-    end
-    if has(character, "SALAMANDER") then salamander_modifiers(character, position) end
-    if has(character, "SYLPH") then
-        if location.outside and (omt.z >= 1 or services.weather.current().precise.wind_speed_mph >= 15) then
-            easier(character, "SYLPH")
-        end
-        if omt.z <= -1 and not location.outside then penalize(character, "SYLPH") end
-    end
-    if has(character, "UNDINE") then
-        if checked(services.characters.is_underwater(character)) or water[tile] or waterway(omt, true) then
-            easier(character, "UNDINE")
-        end
-        local last_wet = checked(services.variables.get_number(character, "timer_undine_last_in_water")).value
-        if last_wet and services.time.now().turn - last_wet >= 21600 then penalize(character, "UNDINE") end
-    end
+    hooks.call("xedra:paraclesian_spellcasting.environmental_magic", { actor = actor(event) })
 end)
 ccb.runtime.on("game:opens_spellbook", "paraclesian_environmental_magic")
 
+hooks.define {
+    id = "xedra:paraclesian_spellcasting.record_undine_water_contact",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not has(character, "UNDINE") then return end
+        local position = checked(services.creatures.snapshot(character)).position
+        if water[terrain(position)] or waterway(position:project_to("omt"), false) then
+            checked(services.variables.set(character, "timer_undine_last_in_water", services.time.now().turn, { include_before = false }))
+        end
+    end,
+}
+
 ccb.runtime.handler("record_undine_water_contact", function(event)
-    local character = actor(event)
-    if not has(character, "UNDINE") then return end
-    local position = checked(services.creatures.snapshot(character)).position
-    if water[terrain(position)] or waterway(position:project_to("omt"), false) then
-        checked(services.variables.set(character, "timer_undine_last_in_water", services.time.now().turn, { include_before = false }))
-    end
+    hooks.call("xedra:paraclesian_spellcasting.record_undine_water_contact", { actor = actor(event) })
 end)
 ccb.runtime.on("game:avatar_moves", "record_undine_water_contact")

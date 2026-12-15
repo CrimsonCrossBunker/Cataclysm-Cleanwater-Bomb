@@ -3,6 +3,7 @@ require("item_migrations")
 require("region_settings")
 
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 
@@ -35,28 +36,47 @@ local function set_starting_variable(key, value)
     end
 end
 
-ccb.runtime.handler("initialize_inventor_difficulty", function()
-    local initialized = variables.get_global_number("XE_INITIALIZATION", { strict = true })
-    if not initialized.ok then
-        error(initialized.error.message)
-    end
-    if initialized.value.value == 1 then
-        return
-    end
+hooks.define {
+    id = "xedra:bootstrap.initialize_inventor_difficulty",
+    kind = "action",
+    params = {},
+    run = function()
+        local initialized = variables.get_global_number("XE_INITIALIZATION", { strict = true })
+        if not initialized.ok then
+            error(initialized.error.message)
+        end
+        if initialized.value.value == 1 then
+            return
+        end
 
-    for _, variable in ipairs(starting_difficulties) do
-        set_starting_variable(variable[1], variable[2])
-    end
-    set_starting_variable("XE_INITIALIZATION", 1)
+        for _, variable in ipairs(starting_difficulties) do
+            set_starting_variable(variable[1], variable[2])
+        end
+        set_starting_variable("XE_INITIALIZATION", 1)
+    end,
+}
+
+ccb.runtime.handler("initialize_inventor_difficulty", function()
+    hooks.call("xedra:bootstrap.initialize_inventor_difficulty", {})
 end, 1)
 ccb.runtime.on("game:game_begin", "initialize_inventor_difficulty")
 
+hooks.define {
+    id = "xedra:bootstrap.initialize_encounter_timer",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local avatar = (p and p.actor) or services.characters.avatar()
+        local result = variables.set(avatar, "timer_xe_RandEnc",
+            services.time_snapshot().turn, { include_before = false })
+        if not result.ok then
+            error(result.error.message)
+        end
+    end,
+}
+
 ccb.runtime.handler("initialize_encounter_timer", function()
-    local result = variables.set(services.characters.avatar(), "timer_xe_RandEnc",
-        services.time_snapshot().turn, { include_before = false })
-    if not result.ok then
-        error(result.error.message)
-    end
+    hooks.call("xedra:bootstrap.initialize_encounter_timer", { actor = services.characters.avatar() })
 end, 1)
 ccb.runtime.on("game:game_start", "initialize_encounter_timer")
 

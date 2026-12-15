@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local id = services.types.id
 local state = ccb.state.character
@@ -29,16 +30,42 @@ local function skill(character)
     return math.modf(checked(services.skills.level(character, "metaphysics")))
 end
 
+local function scheduled_hook_set(character)
+    local loc = character and character.locator
+    if type(loc) == "function" then
+        loc = character:locator()
+    end
+    local want_id = type(loc) == "table" and loc.stable_id or nil
+    local page = ccb.tasks.list("__ccb_hook_task", "character", 1024)
+    local active = {}
+    for _, entry in ipairs(page.items or {}) do
+        if type(entry.payload) == "table" and type(entry.payload.hook_id) == "string"
+            and (want_id == nil or entry.actor_character_id == want_id) then
+            active[entry.payload.hook_id] = true
+        end
+    end
+    return active
+end
+
 local rules = {}
 local function recurring(handler, activate, dormant)
-    rules[#rules + 1] = { handler = handler, dormant = dormant }
+    local hook_id = "mom:crafting_knowledge." .. handler
+    rules[#rules + 1] = { handler = handler, hook_id = hook_id, dormant = dormant }
+    hooks.define {
+        id = hook_id,
+        kind = "action",
+        params = { actor = "character" },
+        run = function(p)
+            local character = p.actor
+            if activate(character) or not dormant(character) then
+                hooks.schedule(1, hook_id, {}, { scope = "character", actor = character })
+            else
+                state.set(handler, "dormant")
+            end
+        end,
+    }
     ccb.runtime.handler(handler, function(task)
-        local character = task.character
-        if activate(character) or not dormant(character) then
-            ccb.tasks.after_character_turn(character, 1, handler)
-        else
-            state.set(handler, "dormant")
-        end
+        hooks.call(hook_id, { actor = task.character })
     end)
 end
 
@@ -93,24 +120,46 @@ crafting_proficiency("vitakinesis", "VITAKINETIC", {
     "vita_cure_disease_knack", "vita_banish_illness_knack",
 })
 
-ccb.runtime.handler("initialize_psionic_crafting", function(event)
-    local character = event.actors.character
-    for _, rule in ipairs(rules) do
-        if state.get(rule.handler) ~= "dormant" and not ccb.tasks.has_character_turn(character, rule.handler) then
-            ccb.tasks.after_character_turn(character, 1, rule.handler)
+hooks.define {
+    id = "mom:crafting_knowledge.initialize",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local active = scheduled_hook_set(character)
+        for _, rule in ipairs(rules) do
+            if rule.dormant(character) then
+                state.set(rule.handler, "dormant")
+            elseif state.get(rule.handler) ~= "dormant" and not active[rule.hook_id] then
+                hooks.schedule(1, rule.hook_id, {}, { scope = "character", actor = character })
+            end
         end
-    end
+    end,
+}
+ccb.runtime.handler("initialize_psionic_crafting", function(event)
+    hooks.call("mom:crafting_knowledge.initialize", { actor = event.actors.character })
 end)
 ccb.runtime.on("character_ready", "initialize_psionic_crafting")
 
-ccb.runtime.handler("resume_psionic_crafting", function(event)
-    local character = event.actors.character
-    for _, rule in ipairs(rules) do
-        if state.get(rule.handler) == "dormant" and not rule.dormant(character) then
-            state.set(rule.handler, nil)
-            ccb.tasks.after_character_turn(character, 1, rule.handler)
+hooks.define {
+    id = "mom:crafting_knowledge.resume",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local active = scheduled_hook_set(character)
+        for _, rule in ipairs(rules) do
+            if state.get(rule.handler) == "dormant" and not rule.dormant(character) then
+                state.set(rule.handler, nil)
+                if not active[rule.hook_id] then
+                    hooks.schedule(1, rule.hook_id, {}, { scope = "character", actor = character })
+                end
+            end
         end
-    end
+    end,
+}
+ccb.runtime.handler("resume_psionic_crafting", function(event)
+    hooks.call("mom:crafting_knowledge.resume", { actor = event.actors.character })
 end)
 ccb.runtime.on("character_conditions_changed", "resume_psionic_crafting")
 
@@ -121,33 +170,59 @@ local function research_channeling(name, pressure, message)
     local trait = "PSI_" .. name:upper() .. "_CHANNELING"
     local recipe = "psi_research_" .. name .. "_channeling"
     local trigger = "discover_" .. name .. "_channeling"
+    local trigger_hook = "mom:crafting_knowledge." .. trigger
+    local casting = trigger .. "_after_cast"
+    local casting_hook = "mom:crafting_knowledge." .. casting
     local function can_learn(character)
         return not has_trait(character, trait) and not avatar_knows(recipe)
     end
 
-    ccb.runtime.handler(trigger, function(task)
-        local character = task.character
-        if can_learn(character) then
-            checked(services.recipes.learn(character, id("recipe", recipe)))
-            if character.subtype == "avatar" then
-                local text = message()
-                ccb.presentation.notice(text)
-                services.activities.offer_interruption("")
-                services.messages.add(text, "neutral")
+    hooks.define {
+        id = trigger_hook,
+        kind = "action",
+        params = { actor = "character" },
+        run = function(p)
+            local character = p.actor
+            if can_learn(character) then
+                checked(services.recipes.learn(character, id("recipe", recipe)))
+                if character.subtype == "avatar" then
+                    local text = message()
+                    ccb.presentation.notice(text)
+                    services.activities.offer_interruption("")
+                    services.messages.add(text, "neutral")
+                end
             end
-        end
+        end,
+    }
+    ccb.runtime.handler(trigger, function(task)
+        hooks.call(trigger_hook, { actor = task.character })
     end)
-    local casting = trigger .. "_after_cast"
+
+    hooks.define {
+        id = casting_hook,
+        kind = "action",
+        params = { actor = "character?", school = "string?", success = "boolean?" },
+        run = function(p)
+            local character = p.actor or services.characters.avatar()
+            if not schools[p.school] or not psion(character, true) or not can_learn(character) then return end
+            local multiplier = pressure(character)
+            if not multiplier then return end
+            local intelligence = checked(services.characters.snapshot(character, 1)).stats.intelligence
+            local chance = math.max((1000 - skill(character) * 50 - intelligence * 25) * multiplier, 1)
+            if services.random.native_probability(1, chance) and p.success then
+                hooks.schedule(services.random.native_int(21600, 86400), trigger_hook, {}, {
+                    scope = "character",
+                    actor = character,
+                })
+            end
+        end,
+    }
     ccb.runtime.handler(casting, function(event)
-        local character = event.actors.character or services.characters.avatar()
-        if not schools[event.data.school] or not psion(character, true) or not can_learn(character) then return end
-        local multiplier = pressure(character)
-        if not multiplier then return end
-        local intelligence = checked(services.characters.snapshot(character, 1)).stats.intelligence
-        local chance = math.max((1000 - skill(character) * 50 - intelligence * 25) * multiplier, 1)
-        if services.random.native_probability(1, chance) and event.data.success then
-            ccb.tasks.after_character_turn(character, services.random.native_int(21600, 86400), trigger)
-        end
+        hooks.call(casting_hook, {
+            actor = event.actors.character,
+            school = event.data.school,
+            success = event.data.success,
+        })
     end)
     ccb.runtime.on("game:spellcasting_finish", casting)
 end
@@ -166,19 +241,27 @@ end, function()
     return ccb.services.translate("Safety is all well and good, but sometimes you need power.  The ebb and flow of Nether energy…if you deliberately drew on it more deeply, could you charge your powers up more quickly?  Maybe you can figure out a way with some more experimentation.")
 end)
 
-ccb.runtime.handler("read_phavian_usb", function(use)
-    local character = use.character
-    if not character then return 0 end
-    if checked(services.inventory.has_type(character, id("item", "laptop")))
-        or checked(services.inventory.has_type(character, id("item", "laptop_screen_lit"))) then
-        checked(services.recipes.learn(character, id("recipe", "psi_research_rad_powers")))
-        if character.subtype == "avatar" then
-            services.messages.add(ccb.services.translate("You plug in the USB and find a series of powerpoint presentations, long technical-looking documents, video files, and other documents.  It's going to take a long while to sort through these."), "neutral")
+hooks.define {
+    id = "mom:crafting_knowledge.read_phavian_usb",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = p.actor
+        if not character then return 0 end
+        if checked(services.inventory.has_type(character, id("item", "laptop")))
+            or checked(services.inventory.has_type(character, id("item", "laptop_screen_lit"))) then
+            checked(services.recipes.learn(character, id("recipe", "psi_research_rad_powers")))
+            if character.subtype == "avatar" then
+                services.messages.add(ccb.services.translate("You plug in the USB and find a series of powerpoint presentations, long technical-looking documents, video files, and other documents.  It's going to take a long while to sort through these."), "neutral")
+            end
+        elseif character.subtype == "avatar" then
+            services.messages.add(ccb.services.translate("Without a laptop, you can't access the data on the USB"), "bad")
         end
-    elseif character.subtype == "avatar" then
-        services.messages.add(ccb.services.translate("Without a laptop, you can't access the data on the USB"), "bad")
-    end
-    return 0
+        return 0
+    end,
+}
+ccb.runtime.handler("read_phavian_usb", function(use)
+    return hooks.call("mom:crafting_knowledge.read_phavian_usb", { actor = use.character })
 end)
 
 local drive = ccb.content.Item {

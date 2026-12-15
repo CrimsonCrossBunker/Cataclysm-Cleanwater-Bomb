@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local id = services.types.id
 local time = services.time
@@ -42,68 +43,116 @@ end
 local function queue_reshuffle(character, minimum, maximum)
     local turns = random.native_int(time.duration(minimum, "minute").turns,
         time.duration(maximum, "minute").turns)
-    ccb.tasks.after_character_turn(character, turns, task)
+    hooks.schedule(turns, "xedra:vampire_weakness_reshuffle.reshuffle_due", { actor = character })
 end
 
-local function replace_weaknesses(character)
-    popup(character, ccb.services.translate("Your current weaknesses vanish, but are immediately replaced by new ones."))
-    weaknesses.clear(character)
-    value(services.effects.remove(character, id("effect", "vampire_need_living_blood")))
-    value(services.morale.remove(character, id("morale", "morale_vw_no_fun")))
+hooks.define {
+    id = "xedra:vampire_weakness_reshuffle.replace_weaknesses",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        popup(character, ccb.services.translate("Your current weaknesses vanish, but are immediately replaced by new ones."))
+        weaknesses.clear(character)
+        value(services.effects.remove(character, id("effect", "vampire_need_living_blood")))
+        value(services.morale.remove(character, id("morale", "morale_vw_no_fun")))
 
-    for _, tier in ipairs(tiers) do
-        if value(services.mutations.has_id_text(character, tier[1])) then
-            weaknesses.grant(character, tier[2])
+        for _, tier in ipairs(tiers) do
+            if value(services.mutations.has_id_text(character, tier[1])) then
+                weaknesses.grant(character, tier[2])
+            end
         end
-    end
 
-    remove_reshuffle_effect(character)
-    value(services.effects.add(character, id("effect", "effect_vampire_recently_reshuffled_weaknesses"),
-        time.duration(5, "day")))
-end
+        remove_reshuffle_effect(character)
+        value(services.effects.add(character, id("effect", "effect_vampire_recently_reshuffled_weaknesses"),
+            time.duration(5, "day")))
+    end,
+}
+
+hooks.define {
+    id = "xedra:vampire_weakness_reshuffle.reshuffle_due",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not value(services.effects.has(character, id("effect", "effect_vampire_reshuffling_weaknesses"))) or
+            value(services.effects.has(character, id("effect", "effect_vampire_recently_reshuffled_weaknesses"))) then
+            return
+        end
+        local intelligence = value(services.characters.snapshot(character)).stats.intelligence
+        local deduction = value(services.skills.level(character, "deduction"))
+        local score = intelligence / 2 + deduction + random.native_int(0, 9) + 1 + random.native_int(0, 9) + 1
+        if score >= 17 then
+            hooks.call("xedra:vampire_weakness_reshuffle.replace_weaknesses", { actor = character })
+        elseif score >= 0 then
+            queue_reshuffle(character, 90, 150)
+        end
+    end,
+}
 
 ccb.runtime.handler(task, function(context)
-    local character = context.character
-    if not value(services.effects.has(character, id("effect", "effect_vampire_reshuffling_weaknesses"))) or
-        value(services.effects.has(character, id("effect", "effect_vampire_recently_reshuffled_weaknesses"))) then
-        return
-    end
-    local intelligence = value(services.characters.snapshot(character)).stats.intelligence
-    local deduction = value(services.skills.level(character, "deduction"))
-    local score = intelligence / 2 + deduction + random.native_int(0, 9) + 1 + random.native_int(0, 9) + 1
-    if score >= 17 then
-        replace_weaknesses(character)
-    elseif score >= 0 then
-        queue_reshuffle(character, 90, 150)
-    end
+    hooks.call("xedra:vampire_weakness_reshuffle.reshuffle_due", { actor = context.character })
 end)
+
+hooks.define {
+    id = "xedra:vampire_weakness_reshuffle.begin",
+    kind = "action",
+    params = { actor = "character", batch = "number?" },
+    run = function(p)
+        local character = p.actor
+        local blood = id("vitamin", "human_blood_vitamin")
+        for _ = 1, (p.batch or 1) do
+            local amount = value(services.needs.get_vitamin(character, blood))
+            if amount >= 3000 then
+                value(services.needs.set_vitamin(character, blood, amount - 3000))
+                local duration = time.duration(8, "hour")
+                value(services.effects.add(character, id("effect", "effect_vampire_reshuffling_weaknesses"), duration))
+                value(services.activities.assign_timed(character, id("activity", activity), duration))
+                queue_reshuffle(character, 120, 180)
+            else
+                message(character, ccb.services.translate("You do not have enough blood to try to change your weaknesses."), "bad")
+            end
+        end
+    end,
+}
 
 ccb.runtime.handler("begin_vampire_weakness_reshuffle", function(craft)
-    local character = craft.character
-    local blood = id("vitamin", "human_blood_vitamin")
-    for _ = 1, craft.batch do
-        local amount = value(services.needs.get_vitamin(character, blood))
-        if amount >= 3000 then
-            value(services.needs.set_vitamin(character, blood, amount - 3000))
-            local duration = time.duration(8, "hour")
-            value(services.effects.add(character, id("effect", "effect_vampire_reshuffling_weaknesses"), duration))
-            value(services.activities.assign_timed(character, id("activity", activity), duration))
-            queue_reshuffle(character, 120, 180)
-        else
-            message(character, ccb.services.translate("You do not have enough blood to try to change your weaknesses."), "bad")
-        end
-    end
+    hooks.call("xedra:vampire_weakness_reshuffle.begin", {
+        actor = craft.character,
+        batch = craft.batch,
+    })
 end)
+
+hooks.define {
+    id = "xedra:vampire_weakness_reshuffle.finished",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        remove_reshuffle_effect(p.actor)
+        message(p.actor, ccb.services.translate("Your attempts are fruitless.  You'll have to try again."), "neutral")
+    end,
+}
 
 ccb.runtime.handler("vampire_weakness_reshuffle_finished", function(context)
-    remove_reshuffle_effect(context.character)
-    message(context.character, ccb.services.translate("Your attempts are fruitless.  You'll have to try again."), "neutral")
+    hooks.call("xedra:vampire_weakness_reshuffle.finished", { actor = context.character })
 end)
 
+hooks.define {
+    id = "xedra:vampire_weakness_reshuffle.stopped",
+    kind = "action",
+    params = { actor = "character?", activity = "string?" },
+    run = function(p)
+        if p.activity == activity then
+            remove_reshuffle_effect(p.actor or services.characters.avatar())
+        end
+    end,
+}
+
 ccb.runtime.handler("vampire_weakness_reshuffle_stopped", function(event)
-    if event.data.activity == activity then
-        remove_reshuffle_effect(event.actors.character or services.characters.avatar())
-    end
+    hooks.call("xedra:vampire_weakness_reshuffle.stopped", {
+        actor = event.actors and event.actors.character or nil,
+        activity = event.data and event.data.activity or nil,
+    })
 end)
 ccb.runtime.on("game:character_finished_activity", "vampire_weakness_reshuffle_stopped")
 

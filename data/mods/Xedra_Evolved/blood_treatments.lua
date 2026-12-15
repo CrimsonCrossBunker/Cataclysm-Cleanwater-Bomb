@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local id = services.types.id
 
@@ -62,20 +63,30 @@ local late_traits = {
 }
 local late_spells = { "vampire_magic_for_blood_spell", "spell_hypnotic_gaze", "vampire_command_beast_spell" }
 
+hooks.define {
+    id = "xedra:blood_treatments.cure_early_vampirism",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if intensity(character, infection) < 1 or intensity(character, ascendant) == 1 then return end
+        checked(services.effects.remove(character, infection))
+        erase_mutations(character, early_traits)
+        forget_spells(character, early_spells)
+        erase_mutations(character, middle_traits)
+        forget_spells(character, middle_spells)
+        erase_mutations(character, late_traits)
+        checked(services.effects.remove(character, id("effect", "vampire_need_living_blood")))
+        checked(services.morale.remove(character, id("morale", "morale_vw_no_fun")))
+        forget_spells(character, late_spells)
+        message(character, ccb.services.translate("The light seems less bright and the air fresher."), "good")
+        add_effect(character, cure, 72 * 86400)
+        checked(services.needs.set_vitamin(character, id("vitamin", "human_blood_vitamin"), 0))
+    end,
+}
+
 local function cure_early_vampirism(character)
-    if intensity(character, infection) < 1 or intensity(character, ascendant) == 1 then return end
-    checked(services.effects.remove(character, infection))
-    erase_mutations(character, early_traits)
-    forget_spells(character, early_spells)
-    erase_mutations(character, middle_traits)
-    forget_spells(character, middle_spells)
-    erase_mutations(character, late_traits)
-    checked(services.effects.remove(character, id("effect", "vampire_need_living_blood")))
-    checked(services.morale.remove(character, id("morale", "morale_vw_no_fun")))
-    forget_spells(character, late_spells)
-    message(character, ccb.services.translate("The light seems less bright and the air fresher."), "good")
-    add_effect(character, cure, 72 * 86400)
-    checked(services.needs.set_vitamin(character, id("vitamin", "human_blood_vitamin"), 0))
+    hooks.call("xedra:blood_treatments.cure_early_vampirism", { actor = character })
 end
 
 local function failed_treatment(character)
@@ -97,48 +108,70 @@ local function treat_post_mortal(character)
     end
 end
 
+hooks.define {
+    id = "xedra:blood_treatments.drink_blood_treatment",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if checked(services.effects.has(character, treatment)) then return end
+        add_effect(character, treatment, 3600)
+        message(character, ccb.services.translate("You take a blood treatment."), "info")
+        cure_early_vampirism(character)
+        treat_ascendant(character)
+        treat_post_mortal(character)
+    end,
+}
+
 ccb.runtime.handler("drink_blood_treatment", function(context)
-    local character = context.character
-    if checked(services.effects.has(character, treatment)) then return end
-    add_effect(character, treatment, 3600)
-    message(character, ccb.services.translate("You take a blood treatment."), "info")
-    cure_early_vampirism(character)
-    treat_ascendant(character)
-    treat_post_mortal(character)
+    hooks.call("xedra:blood_treatments.drink_blood_treatment", { actor = context.character })
 end)
 
+hooks.define {
+    id = "xedra:blood_treatments.drink_blood_of_saints",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if checked(services.effects.has(character, post_mortal)) then
+            add_effect(character, id("effect", "poisoned_blood2"), 2 * 3600)
+            failed_treatment(character)
+            return
+        end
+        message(character, ccb.services.translate("You imbibed the concoction and you feel your veins flex in a warm glow."), "good")
+        checked(services.mutations.replace(character, saint))
+        add_effect(character, treatment, 1, { permanent = true })
+    end,
+}
+
 ccb.runtime.handler("drink_blood_of_saints", function(context)
-    local character = context.character
-    if checked(services.effects.has(character, post_mortal)) then
-        add_effect(character, id("effect", "poisoned_blood2"), 2 * 3600)
-        failed_treatment(character)
-        return
-    end
-    message(character, ccb.services.translate("You imbibed the concoction and you feel your veins flex in a warm glow."), "good")
-    checked(services.mutations.replace(character, saint))
-    add_effect(character, treatment, 1, { permanent = true })
+    hooks.call("xedra:blood_treatments.drink_blood_of_saints", { actor = context.character })
 end)
 
 local saint_due = "blood_of_saints_treatment_due"
 local interval = 16 * 3600
 
-local function schedule_saint_treatment()
-    if not ccb.tasks.has_avatar_turn(saint_due) then
-        ccb.tasks.ensure_avatar_turn(services.random.native_int(interval, interval), saint_due)
-    end
-end
+hooks.define {
+    id = "xedra:blood_treatments.saint_treatment_tick",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        if checked(services.mutations.has(p.actor, saint)) then
+            cure_early_vampirism(p.actor)
+            treat_ascendant(p.actor)
+        end
+    end,
+}
+
+hooks.every {
+    id = "xedra:blood_treatments.saint_treatment_tick",
+    scope = "character",
+    avatar_only = true,
+    interval = interval,
+}
 
 ccb.runtime.handler(saint_due, function(task)
-    if checked(services.mutations.has(task.character, saint)) then
-        cure_early_vampirism(task.character)
-        treat_ascendant(task.character)
-    end
-    schedule_saint_treatment()
+    hooks.call("xedra:blood_treatments.saint_treatment_tick", { actor = task.character })
 end)
-
-ccb.runtime.handler("start_blood_of_saints_timer", function(event)
-    if event.actors.character.subtype == "avatar" then schedule_saint_treatment() end
-end)
-ccb.runtime.on("character_ready", "start_blood_of_saints_timer")
 
 return cure_early_vampirism

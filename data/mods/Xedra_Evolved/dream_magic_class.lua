@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local id = services.types.id
 local variables = services.variables
@@ -399,18 +400,47 @@ local function no_sequence()
     return number(allow) == 1 and number(eater_sequence) == 0 and number(inventor_sequence) == 0
 end
 
+hooks.define {
+    id = "xedra:dream_magic_class.eater_dreamer_dream",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        eater_dreamer_dream(p.actor)
+    end,
+}
+
+hooks.define {
+    id = "xedra:dream_magic_class.inventor_dreamsmith_dream",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        inventor_dreamsmith_dream(p.actor)
+    end,
+}
+
+hooks.define {
+    id = "xedra:dream_magic_class.on_wake",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not has_trait(character, "EATER") and not has_trait(character, "DREAMER") and no_sequence() then
+            store(allow, 0)
+            store(eater_sequence, number(eater_sequence) + 1)
+        end
+        if not has_trait(character, "INVENTOR") and not has_trait(character, "DREAMSMITH") and no_sequence() then
+            store(allow, 0)
+            store(inventor_sequence, number(inventor_sequence) + 1)
+        end
+        hooks.call("xedra:dream_magic_class.eater_dreamer_dream", { actor = character })
+        hooks.call("xedra:dream_magic_class.inventor_dreamsmith_dream", { actor = character })
+    end,
+}
+
 ccb.runtime.handler("xedra_dream_class_on_wake", function(event)
-    local character = event.actors.character or services.characters.avatar()
-    if not has_trait(character, "EATER") and not has_trait(character, "DREAMER") and no_sequence() then
-        store(allow, 0)
-        store(eater_sequence, number(eater_sequence) + 1)
-    end
-    if not has_trait(character, "INVENTOR") and not has_trait(character, "DREAMSMITH") and no_sequence() then
-        store(allow, 0)
-        store(inventor_sequence, number(inventor_sequence) + 1)
-    end
-    eater_dreamer_dream(character)
-    inventor_dreamsmith_dream(character)
+    hooks.call("xedra:dream_magic_class.on_wake", {
+        actor = event.actors.character or services.characters.avatar(),
+    })
 end, 1)
 ccb.runtime.on("game:character_wakes_up", "xedra_dream_class_on_wake")
 

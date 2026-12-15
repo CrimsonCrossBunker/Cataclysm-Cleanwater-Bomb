@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local variables = services.variables
 local proficiencies = services.proficiencies
@@ -11,7 +12,7 @@ local function checked(result)
 end
 
 local function is_character(actor)
-    return actor.subtype == "avatar" or actor.subtype == "npc" or actor.subtype == "character"
+    return actor ~= nil and (actor.subtype == "avatar" or actor.subtype == "npc" or actor.subtype == "character")
 end
 
 local function event_character(event)
@@ -84,13 +85,27 @@ local function award_practice(actor, school)
     set(actor, "prof_lowest", math.min(level, number(actor, "prof_lowest")))
 end
 
+local school_by_id = {}
+
 local function register_setup(school)
     local prefix = "prof_magic_" .. school.proficiency .. "_"
     school.ranks = { id("proficiency", prefix .. "beginner"), id("proficiency", prefix .. "apprentice"),
         id("proficiency", prefix .. "master") }
+    school_by_id[school.spell] = school
+
     local handler = "spell_practice_" .. school.spell
+    local hook_id = "magiclysm:spell_proficiencies.practice_" .. school.spell
+    hooks.define {
+        id = hook_id,
+        kind = "action",
+        params = { actor = "creature?" },
+        run = function(p)
+            if not p.actor then return end
+            award_practice(p.actor, school)
+        end,
+    }
     ccb.runtime.handler(handler, function(impact)
-        award_practice(impact.target_creature, school)
+        hooks.call(hook_id, { actor = impact.target_creature })
     end)
 
     ccb.content.add(ccb.content.Spell {
@@ -126,41 +141,115 @@ local function proficiency_bonus(actor, school)
     return total
 end
 
+hooks.define {
+    id = "magiclysm:spell_proficiencies.school_bonus",
+    kind = "query",
+    params = { actor = "creature?", school = "string" },
+    run = function(p)
+        local school = school_by_id[p.school]
+        if not school then return 0 end
+        return proficiency_bonus(p.actor, school)
+    end,
+}
+
+hooks.define {
+    id = "magiclysm:spell_proficiencies.evocation_modifier",
+    kind = "query",
+    params = { actor = "creature?" },
+    run = function(p)
+        return 1 + hooks.query("magiclysm:spell_proficiencies.school_bonus", {
+            actor = p.actor,
+            school = "evocation",
+        })
+    end,
+}
+
+hooks.define {
+    id = "magiclysm:spell_proficiencies.channeling_modifier",
+    kind = "query",
+    params = { actor = "creature?" },
+    run = function(p)
+        return 1 + hooks.query("magiclysm:spell_proficiencies.school_bonus", {
+            actor = p.actor,
+            school = "channeling",
+        })
+    end,
+}
+
+hooks.define {
+    id = "magiclysm:spell_proficiencies.transformation_modifier",
+    kind = "query",
+    params = { actor = "creature?" },
+    run = function(p)
+        return 1 + hooks.query("magiclysm:spell_proficiencies.school_bonus", {
+            actor = p.actor,
+            school = "transformation",
+        })
+    end,
+}
+
+hooks.define {
+    id = "magiclysm:spell_proficiencies.record_cast",
+    kind = "action",
+    params = { actor = "creature?", difficulty = "number?", cast_time = "number?" },
+    run = function(p)
+        local actor = p.actor or services.characters.avatar()
+        local difficulty = p.difficulty or 0
+        local casting_time = p.cast_time or 0
+        set(actor, "last_spell_cast_difficulty", difficulty)
+        set(actor, "last_spell_cast_casting_time", casting_time)
+        if actor.subtype == "avatar" then
+            local format = ccb.services.translate("Your last spell was Difficulty <u_val:last_spell_cast_difficulty> with casting time <u_val:last_spell_cast_casting_time>.  The adjustments value is <context_val:adjustments>.")
+            services.messages.add(checked(services.text.expand_for(format, actor, nil, nil,
+                { adjustments = cast_adjustment(difficulty, casting_time) })), "debug")
+        end
+    end,
+}
+
 ccb.runtime.handler("record_magiclysm_cast", function(event)
-    local actor = event_character(event)
-    local difficulty = event.data.difficulty
-    local casting_time = event.data.cast_time
-    set(actor, "last_spell_cast_difficulty", difficulty)
-    set(actor, "last_spell_cast_casting_time", casting_time)
-    if actor.subtype == "avatar" then
-        local format = ccb.services.translate("Your last spell was Difficulty <u_val:last_spell_cast_difficulty> with casting time <u_val:last_spell_cast_casting_time>.  The adjustments value is <context_val:adjustments>.")
-        services.messages.add(checked(services.text.expand_for(format, actor, nil, nil,
-            { adjustments = cast_adjustment(difficulty, casting_time) })), "debug")
-    end
+    hooks.call("magiclysm:spell_proficiencies.record_cast", {
+        actor = event_character(event),
+        difficulty = event.data and event.data.difficulty or nil,
+        cast_time = event.data and event.data.cast_time or nil,
+    })
 end)
 ccb.runtime.on("game:spellcasting_finish", "record_magiclysm_cast")
 
-ccb.runtime.handler("apply_spell_proficiency_bonuses", function(event)
-    local actor = event_character(event)
-    if not is_character(actor) then return end
-    for _, school in ipairs(schools) do
-        local bonus = proficiency_bonus(actor, school)
-        local filter = { flag_whitelist = school.flag }
-        for _, adjustment in ipairs(school.adjustments) do
-            checked(services.spells.adjust_casting(actor, adjustment[1], bonus * adjustment[2], filter))
+hooks.define {
+    id = "magiclysm:spell_proficiencies.apply_bonuses",
+    kind = "action",
+    params = { actor = "creature?" },
+    run = function(p)
+        local actor = p.actor or services.characters.avatar()
+        if not is_character(actor) then return end
+        for _, school in ipairs(schools) do
+            local bonus = hooks.query("magiclysm:spell_proficiencies.school_bonus", {
+                actor = actor,
+                school = school.spell,
+            })
+            local filter = { flag_whitelist = school.flag }
+            for _, adjustment in ipairs(school.adjustments) do
+                checked(services.spells.adjust_casting(actor, adjustment[1], bonus * adjustment[2], filter))
+            end
         end
-    end
+    end,
+}
+
+ccb.runtime.handler("apply_spell_proficiency_bonuses", function(event)
+    hooks.call("magiclysm:spell_proficiencies.apply_bonuses", {
+        actor = event_character(event),
+    })
 end)
 ccb.runtime.on("game:opens_spellbook", "apply_spell_proficiency_bonuses")
 
 return {
     evocation_modifier = function(actor)
-        return 1 + proficiency_bonus(actor, evocation)
+        return hooks.query("magiclysm:spell_proficiencies.evocation_modifier", { actor = actor })
     end,
     channeling_modifier = function(actor)
-        return 1 + proficiency_bonus(actor, channeling)
+        return hooks.query("magiclysm:spell_proficiencies.channeling_modifier", { actor = actor })
     end,
     transformation_modifier = function(actor)
-        return 1 + proficiency_bonus(actor, transformation)
+        return hooks.query("magiclysm:spell_proficiencies.transformation_modifier", { actor = actor })
     end,
 }
