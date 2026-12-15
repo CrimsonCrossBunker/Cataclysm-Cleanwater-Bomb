@@ -17,6 +17,10 @@ try:
         load_json,
         validate_schema_document,
     )
+    from .platform_api_reflection import (
+        audit_method_parity,
+        synthetic_method_parity,
+    )
 except ImportError:
     from generate_platform_contract import (  # type: ignore
         DEFAULT_NATIVE_INVENTORY,
@@ -26,6 +30,10 @@ except ImportError:
         build_contract,
         load_json,
         validate_schema_document,
+    )
+    from platform_api_reflection import (  # type: ignore
+        audit_method_parity,
+        synthetic_method_parity,
     )
 
 
@@ -42,7 +50,12 @@ def build_coverage(
     contract: dict[str, object] | None = None,
     native_inventory: dict[str, object] | None = None,
     schema_path: Path = DEFAULT_SCHEMA,
+    declarations_path: Path | None = None,
+    repo_root: Path = REPOSITORY_ROOT,
 ) -> dict[str, object]:
+    use_full_reflection = declarations_path is not None or (
+        contract is None and native_inventory is None
+    )
     contract = contract if contract is not None else build_contract()
     native_inventory = (
         native_inventory
@@ -97,6 +110,20 @@ def build_coverage(
             }
         )
     entries.sort(key=lambda entry: str(entry["native_name"]))
+    method_parity = (
+        audit_method_parity(
+            declarations_path or DEFAULT_DECLARATIONS,
+            native_inventory,
+            repo_root=repo_root,
+        )
+        if use_full_reflection
+        else synthetic_method_parity(contract, native_inventory)
+    )
+    synchronized = (
+        not unmatched
+        and not missing_from_inventory
+        and bool(method_parity["synchronized"])
+    )
     coverage = {
         "schema_version": 1,
         "coverage_id": "ccb_platform_api_v1_coverage",
@@ -134,7 +161,8 @@ def build_coverage(
             "contract_export_roots_missing_from_inventory": (
                 missing_from_inventory
             ),
-            "synchronized": not unmatched and not missing_from_inventory,
+            "method_parity": method_parity,
+            "synchronized": synchronized,
         },
         "entries": entries,
     }
@@ -161,6 +189,9 @@ def main() -> int:
     parser.add_argument(
         "--native-inventory", type=Path, default=DEFAULT_NATIVE_INVENTORY
     )
+    parser.add_argument(
+        "--declarations", type=Path, default=DEFAULT_DECLARATIONS
+    )
     parser.add_argument("--schema", type=Path, default=DEFAULT_SCHEMA)
     parser.add_argument(
         "--check", action="store_true", help="check without writing"
@@ -168,6 +199,7 @@ def main() -> int:
     arguments = parser.parse_args()
     contract_path = arguments.contract.resolve()
     inventory_path = arguments.native_inventory.resolve()
+    declarations_path = arguments.declarations.resolve()
     contract = (
         load_json(contract_path)
         if contract_path.exists()
@@ -180,6 +212,7 @@ def main() -> int:
         contract=contract,
         native_inventory=load_json(inventory_path),
         schema_path=arguments.schema,
+        declarations_path=declarations_path,
     )
     expected = serialize_coverage(coverage)
     if arguments.check:

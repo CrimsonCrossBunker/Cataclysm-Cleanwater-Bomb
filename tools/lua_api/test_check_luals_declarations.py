@@ -41,6 +41,31 @@ class LuaLsPlatformTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "repeats a LuaLS class"):
                 check(path)
 
+    def test_declarations_after_return_ccb_are_rejected(self) -> None:
+        contents = DECLARATIONS.read_text(encoding="utf-8")
+        trailing = (
+            "\n---@class CcbTrailingAfterReturn\n"
+            "---@field value integer\n"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / DECLARATIONS.name
+            path.write_text(contents + trailing, encoding="utf-8")
+            with self.assertRaisesRegex(
+                RuntimeError, "after return ccb"
+            ):
+                check(path)
+
+    def test_missing_return_ccb_is_rejected(self) -> None:
+        contents = DECLARATIONS.read_text(encoding="utf-8")
+        stripped = contents.replace("\nreturn ccb", "\n")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / DECLARATIONS.name
+            path.write_text(stripped, encoding="utf-8")
+            with self.assertRaisesRegex(
+                RuntimeError, "return ccb"
+            ):
+                check(path)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -31,6 +31,7 @@
         "native_export_roots_in_public_contract",
         "unmatched_native_export_roots",
         "contract_export_roots_missing_from_inventory",
+        "method_parity",
         "synchronized"
       ],
       "properties": {
@@ -43,6 +44,34 @@
         "native_export_roots_in_public_contract": { "type": "integer", "minimum": 0 },
         "unmatched_native_export_roots": { "type": "array", "items": { "type": "string" } },
         "contract_export_roots_missing_from_inventory": { "type": "array", "items": { "type": "string" } },
+        "method_parity": {
+          "type": "object",
+          "required": [
+            "native_table_function_count",
+            "declared_table_function_count",
+            "missing_table_functions",
+            "ghost_table_functions",
+            "native_usertype_member_count",
+            "declared_usertype_member_count",
+            "missing_usertype_members",
+            "ghost_usertype_members",
+            "unmapped_native_registrations",
+            "synchronized"
+          ],
+          "properties": {
+            "native_table_function_count": { "type": "integer", "minimum": 0 },
+            "declared_table_function_count": { "type": "integer", "minimum": 0 },
+            "missing_table_functions": { "type": "array", "items": { "type": "string" } },
+            "ghost_table_functions": { "type": "array", "items": { "type": "string" } },
+            "native_usertype_member_count": { "type": "integer", "minimum": 0 },
+            "declared_usertype_member_count": { "type": "integer", "minimum": 0 },
+            "missing_usertype_members": { "type": "array", "items": { "type": "string" } },
+            "ghost_usertype_members": { "type": "array", "items": { "type": "string" } },
+            "unmapped_native_registrations": { "type": "array", "items": { "type": "string" } },
+            "synchronized": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        },
         "synchronized": { "type": "boolean" }
       },
       "additionalProperties": false
