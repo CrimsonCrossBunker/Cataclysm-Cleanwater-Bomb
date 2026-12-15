@@ -312,6 +312,7 @@
     <ClInclude Include="..\src\domains\combat\projectile.h" />
     <ClInclude Include="..\src\domains\combat\ranged.h" />
     <ClInclude Include="..\src\domains\combat\ranged_actions.h" />
+    <ClInclude Include="..\src\domains\combat\ranged_target_modes.h" />
     <ClInclude Include="..\src\domains\combat\sling.h" />
     <ClInclude Include="..\src\domains\combat\teleport.h" />
     <ClInclude Include="..\src\domains\combat\vfx_emit.h" />

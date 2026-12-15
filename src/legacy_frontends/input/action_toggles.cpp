@@ -397,7 +397,9 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
         case ACTION_ITEMACTION:
             return std::nullopt;
         case ACTION_AUTOATTACK:
-            avatar_action::autoattack( player_character, here );
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                avatar_action::autoattack( player_character, here );
+            } );
             break;
         default:
             handle_system_toggle_action( g_inst, act, player_character );

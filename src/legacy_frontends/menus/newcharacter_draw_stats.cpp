@@ -448,8 +448,11 @@ void draw_profession_header( const avatar &u )
 
     if( get_option<bool>( "SHOW_OVERMAP_MOD_SOURCE" ) ) {
         const mod_manager *const mman = world_generator != nullptr ? &world_generator->get_mod_manager() : nullptr;
-        draw_colored_text_wrap( get_origin( selected_profession.src, mman ), COL_NOTE_MINOR );
-        draw_spacer();
+        const std::string origin = get_origin( selected_profession.src, mman );
+        if( !origin.empty() ) {
+            draw_colored_text_wrap( origin, COL_NOTE_MINOR );
+            draw_spacer();
+        }
     }
     draw_colored_text_wrap( _( "Profession story:" ), COL_HEADER );
     if( !selected_profession.can_pick().success() ) {

@@ -240,9 +240,11 @@ class LegacyItemPromptPort final : public sp::IItemPromptPort
         }
         std::optional<std::string> prompt_item_text(
             const char *source, const sp::PromptTextInputConfig &config ) override {
+            const std::string &label = !config.label.empty() ? config.label : config.title;
             return menus::prompt_text_imgui(
-                       source, config.width, config.default_value, config.label,
-                       config.description, config.identifier );
+                       source, config.width, config.default_value, label,
+                       config.description, config.identifier, config.max_length,
+                       config.only_digits, config.desc_monofont );
         }
         std::string prompt_yes_no_always_never(
             const char *source, const std::string &msg,
@@ -354,9 +356,11 @@ class LegacyIexaminePromptPort final : public sp::IIexaminePromptPort
         }
         std::optional<std::string> prompt_iexamine_text(
             const char *source, const sp::PromptTextInputConfig &config ) override {
+            const std::string &label = !config.label.empty() ? config.label : config.title;
             return menus::prompt_text_imgui(
-                       source, config.width, config.default_value, config.label,
-                       std::string(), config.identifier );
+                       source, config.width, config.default_value, label,
+                       config.description, config.identifier, config.max_length,
+                       config.only_digits, config.desc_monofont );
         }
         void pick_mortar_projectile_into(
             Character &you,
@@ -393,9 +397,11 @@ class LegacyDialoguePromptPort final : public sp::IDialoguePromptPort
         }
         std::optional<std::string> prompt_dialogue_text(
             const char *source, const sp::PromptTextInputConfig &config ) override {
+            const std::string &label = !config.label.empty() ? config.label : config.title;
             return menus::prompt_text_imgui(
-                       source, config.width, config.default_value, config.label,
-                       config.description, config.identifier );
+                       source, config.width, config.default_value, label,
+                       config.description, config.identifier, config.max_length,
+                       config.only_digits, config.desc_monofont );
         }
         void show_dialogue_static_popup(
             const std::string &message, const bool on_top ) override {

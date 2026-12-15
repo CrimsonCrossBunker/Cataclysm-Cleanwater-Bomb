@@ -287,8 +287,11 @@ void draw_scenario_details( const avatar &u )
 
     if( get_option<bool>( "SHOW_OVERMAP_MOD_SOURCE" ) ) {
         const mod_manager *const mman = world_generator != nullptr ? &world_generator->get_mod_manager() : nullptr;
-        draw_colored_text_wrap( get_origin( current_scenario->src, mman ), COL_NOTE_MINOR );
-        draw_spacer();
+        const std::string origin = get_origin( current_scenario->src, mman );
+        if( !origin.empty() ) {
+            draw_colored_text_wrap( origin, COL_NOTE_MINOR );
+            draw_spacer();
+        }
     }
 
     char_creation::draw_time_cataclysm_start();

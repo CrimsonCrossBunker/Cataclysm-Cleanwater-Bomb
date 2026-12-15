@@ -1,4 +1,5 @@
 #include "domains/combat/ranged.h"
+#include "domains/combat/ranged_target_modes.h"
 
 #include "combat_internal.h"
 
@@ -60,6 +61,8 @@
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_scale_constants.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "sim/world/choice_session.h"
@@ -80,10 +83,14 @@ namespace
 {
 target_handler::trajectory query_target_trajectory(
     const Character &you, const std::string &choice_id, const int range,
+    ccb::domains::combat::ActiveTargetUiContext *const ctx = nullptr,
     bool *const out_cancelled = nullptr )
 {
+    const int effective_range = ( range <= 0 && choice_id != "ranged::mode_spell" )
+                                ? MAX_VIEW_DISTANCE : std::max( 0, range );
     std::vector<ccb::protocol::ChoiceOption> hints;
-    hints.push_back( { "range", std::to_string( std::max( 1, range ) ), true } );
+    hints.push_back( { "range", std::to_string( effective_range ), true } );
+    const ccb::sim::ScopedChoiceContext bind_ctx( you.world(), ctx );
     const std::optional<ccb::protocol::ChoiceAnswer> ans = ccb::sim::ChoiceSession::consume_active(
         you.world(),
         ccb::protocol::ChoiceSpec::target_coord( choice_id, _( "Select target" ),
@@ -95,11 +102,17 @@ target_handler::trajectory query_target_trajectory(
         }
         return {};
     }
-    if( ans->cancelled || !ans->target_coord ) {
+    if( ans->cancelled ) {
         if( out_cancelled != nullptr ) {
             *out_cancelled = true;
         }
         return {};
+    }
+    if( !ans->target_coord ) {
+        return {};
+    }
+    if( ctx != nullptr && ctx->has_trajectory && !ctx->trajectory.empty() ) {
+        return std::move( ctx->trajectory );
     }
     const map &here = target_map( you );
     const tripoint_abs_ms target_abs(
@@ -107,19 +120,22 @@ target_handler::trajectory query_target_trajectory(
     if( !here.inbounds( target_abs ) ) {
         return {};
     }
-    const tripoint_bub_ms origin = you.pos_bub( here );
+    const tripoint_bub_ms origin = ccb::domains::maps::observer_position( here, you );
     const tripoint_bub_ms dst = here.get_bub( target_abs );
     if( dst == origin ) {
         return { dst };
     }
-    return line_to( origin, dst );
+    return ccb::domains::maps::find_clear_path( here, origin, dst );
 }
 } // namespace
 
 target_handler::trajectory target_handler::mode_select_only( Character &you, int range )
 {
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
-    return query_target_trajectory( you, "ranged::mode_select_only", range );
+    ccb::domains::combat::ActiveTargetUiContext ctx;
+    ctx.you = &you;
+    ctx.range = range > 0 ? range : MAX_VIEW_DISTANCE;
+    return query_target_trajectory( you, "ranged::mode_select_only", ctx.range, &ctx );
 }
 
 target_handler::trajectory target_handler::mode_fire( Character &you, aim_activity_actor &activity )
@@ -131,9 +147,14 @@ target_handler::trajectory target_handler::mode_fire( Character &you, aim_activi
         return {};
     }
     const int range = ccb::domains::items::gun_range( *( gun.target ), &you );
+    ccb::domains::combat::ActiveTargetUiContext ctx;
+    ctx.you = &you;
+    ctx.aim_activity = &activity;
+    ctx.relevant = relevant;
+    ctx.range = range;
     bool cancelled = false;
     target_handler::trajectory traj =
-        query_target_trajectory( you, "ranged::mode_fire", range, &cancelled );
+        query_target_trajectory( you, "ranged::mode_fire", range, &ctx, &cancelled );
     if( cancelled ) {
         activity.aborted = true;
     }
@@ -155,22 +176,36 @@ target_handler::trajectory target_handler::mode_throw( Character &you, item &rel
     }
     const int range = ccb::domains::character::throw_range( you, relevant );
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
+    ccb::domains::combat::ActiveTargetUiContext ctx;
+    ctx.you = &you;
+    ctx.relevant = &relevant;
+    ctx.range = range;
+    ctx.blind_throw = blind_from.has_value();
     return query_target_trajectory(
-               you, blind_from ? "ranged::mode_throw_blind" : "ranged::mode_throw", range );
+               you, blind_from ? "ranged::mode_throw_blind" : "ranged::mode_throw", range, &ctx );
 }
 
-target_handler::trajectory target_handler::mode_sling( Character &you, item &ammo, int /*moves*/ )
+target_handler::trajectory target_handler::mode_sling( Character &you, item &ammo, int moves )
 {
     const int range = ccb::domains::character::throw_range( you, ammo );
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
-    return query_target_trajectory( you, "ranged::mode_sling", range );
+    ccb::domains::combat::ActiveTargetUiContext ctx;
+    ctx.you = &you;
+    ctx.relevant = &ammo;
+    ctx.range = range;
+    ctx.sling_moves = moves;
+    return query_target_trajectory( you, "ranged::mode_sling", range, &ctx );
 }
 
 target_handler::trajectory target_handler::mode_reach( Character &you, item_location weapon )
 {
     const int range = weapon ? ccb::domains::items::current_reach_range( *weapon, you ).first : 1;
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
-    return query_target_trajectory( you, "ranged::mode_reach", range );
+    ccb::domains::combat::ActiveTargetUiContext ctx;
+    ctx.you = &you;
+    ctx.relevant = weapon ? &*weapon : nullptr;
+    ctx.range = range;
+    return query_target_trajectory( you, "ranged::mode_reach", range, &ctx );
 }
 
 target_handler::trajectory target_handler::mode_unarmed_reach( Character &you )
@@ -178,14 +213,24 @@ target_handler::trajectory target_handler::mode_unarmed_reach( Character &you )
     const int range = std::max( 1, static_cast<int>( you.calculate_by_enchantment( 1,
                                 enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) );
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
-    return query_target_trajectory( you, "ranged::mode_unarmed_reach", range );
+    ccb::domains::combat::ActiveTargetUiContext ctx;
+    ctx.you = &you;
+    ctx.range = range;
+    return query_target_trajectory( you, "ranged::mode_unarmed_reach", range, &ctx );
 }
 
 target_handler::trajectory target_handler::mode_turret_manual( Character &you, turret_data &turret,
-        item & /*preview*/, std::optional<firearm_sweep> * /*sweep*/, bool /*reaiming*/ )
+        item &preview, std::optional<firearm_sweep> *sweep, bool reaiming )
 {
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
-    return query_target_trajectory( you, "ranged::mode_turret_manual", turret.range() );
+    ccb::domains::combat::ActiveTargetUiContext ctx;
+    ctx.you = &you;
+    ctx.turret = &turret;
+    ctx.relevant = &preview;
+    ctx.sweep_out = sweep;
+    ctx.reaiming = reaiming;
+    ctx.range = turret.range();
+    return query_target_trajectory( you, "ranged::mode_turret_manual", ctx.range, &ctx );
 }
 
 target_handler::trajectory target_handler::mode_turrets( Character &you, vehicle &veh,
@@ -206,14 +251,25 @@ target_handler::trajectory target_handler::mode_turrets( Character &you, vehicle
     }
 
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
-    return query_target_trajectory( you, "ranged::mode_turrets", range_total );
+    ccb::domains::combat::ActiveTargetUiContext ctx;
+    ctx.you = &you;
+    ctx.veh = &veh;
+    ctx.vturrets = &turrets;
+    ctx.range = range_total;
+    return query_target_trajectory( you, "ranged::mode_turrets", range_total, &ctx );
 }
 
 target_handler::trajectory target_handler::mode_spell( Character &you, spell &casting,
-        bool /*no_fail*/, bool /*no_mana*/ )
+        bool no_fail, bool no_mana )
 {
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
-    return query_target_trajectory( you, "ranged::mode_spell", casting.range( you ) );
+    ccb::domains::combat::ActiveTargetUiContext ctx;
+    ctx.you = &you;
+    ctx.casting = &casting;
+    ctx.no_fail = no_fail;
+    ctx.no_mana = no_mana;
+    ctx.range = casting.range( you );
+    return query_target_trajectory( you, "ranged::mode_spell", ctx.range, &ctx );
 }
 
 

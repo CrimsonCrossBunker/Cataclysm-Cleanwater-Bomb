@@ -328,5 +328,7 @@ void place_construction( std::vector<construction_group_str_id> const &groups )
         return;
     }
     const tripoint_bub_ms &pnt = *pnt_;
-    finish_place_construction( player_character, pnt, valid, cons );
+    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+        finish_place_construction( player_character, pnt, valid, cons );
+    } );
 }

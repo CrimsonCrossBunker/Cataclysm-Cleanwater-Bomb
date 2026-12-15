@@ -592,13 +592,15 @@ int creature_ui::print_monster_info( const monster &m, const catacurses::window 
     if( get_option<bool>( "SHOW_OVERMAP_MOD_SOURCE" ) ) {
         const mod_manager *const mman = ( g != nullptr && g->runtime().worlds() != nullptr ) ?
                                         &g->runtime().worlds()->get_mod_manager() : nullptr;
-        oss << get_tag_from_color( c_white ) << get_origin( m.type->src, mman ) << "</color>" << "\n";
+        const std::string origin = get_origin( m.type->src, mman );
+        if( !origin.empty() ) {
+            oss << get_tag_from_color( c_white ) << origin << "</color>\n";
+        }
     }
 
     if( debug_mode ) {
-        oss << colorize( m.type->id.str(), c_white );
+        oss << colorize( m.type->id.str(), c_white ) << "\n";
     }
-    oss << "\n";
 
     nc_color bar_color = c_white;
     std::string bar_str;
@@ -696,17 +698,25 @@ void monster::print_info_imgui() const
 {
     const map &here = get_map();
 
+    bool wrote_meta = false;
     if( get_option<bool>( "SHOW_OVERMAP_MOD_SOURCE" ) ) {
         const ccb::sim::WorldRuntime *const wr = world() != nullptr ? world() :
                 ( g != nullptr ? &g->runtime() : nullptr );
         const mod_manager *const mman = ( wr != nullptr && wr->worlds() != nullptr ) ?
                                         &wr->worlds()->get_mod_manager() : nullptr;
-        ImGui::TextUnformatted( get_origin( type->src, mman ).c_str() );
+        const std::string origin = get_origin( type->src, mman );
+        if( !origin.empty() ) {
+            ImGui::TextUnformatted( origin.c_str() );
+            wrote_meta = true;
+        }
     }
     if( debug_mode ) {
         ImGui::TextUnformatted( type->id.c_str() );
+        wrote_meta = true;
     }
-    ImGui::NewLine();
+    if( wrote_meta ) {
+        ImGui::NewLine();
+    }
 
     nc_color bar_color = c_white;
     std::string bar_str;

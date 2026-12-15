@@ -574,7 +574,10 @@ bool client_dialogue_special_action( uint64_t session_id, uint64_t response_revi
 bool client_start_blueprint_construction( const construction_str_id &id,
         const tripoint_abs_ms &position )
 {
-    return g != nullptr && client_start_blueprint_construction( g->runtime(), id, position );
+    return g != nullptr &&
+           ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+               return client_start_blueprint_construction( g->runtime(), id, position );
+           } );
 }
 void client_start_smash( const tripoint_bub_ms &position )
 {
@@ -601,18 +604,26 @@ bool client_vehicle_control( const vehicle_control_selection &choice )
 void client_query_vehicle_control()
 {
     if( g != nullptr ) {
-        client_query_vehicle_control( g->runtime() );
+        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            client_query_vehicle_control( g->runtime() );
+        } );
     }
 }
 bool client_select_martial_style( const martial_style_choice &choice )
 {
-    return g != nullptr && client_select_martial_style( g->runtime(), choice );
+    return g != nullptr &&
+           ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+               return client_select_martial_style( g->runtime(), choice );
+           } );
 }
 
 // mp_inv_client_items wrappers
 bool client_query_spellbook( bool recast )
 {
-    return g != nullptr && client_query_spellbook( g->runtime(), recast );
+    return g != nullptr &&
+           ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+               return client_query_spellbook( g->runtime(), recast );
+           } );
 }
 bool client_activate_item( const item_location &source, std::string &method,
                            std::optional<tripoint_abs_ms> target,
@@ -660,7 +671,10 @@ bool client_query_vertical_move( int direction, const std::optional<tripoint_abs
 }
 bool client_query_ledge_move( const tripoint_abs_ms &ledge )
 {
-    return g != nullptr && client_query_ledge_move( g->runtime(), ledge );
+    return g != nullptr &&
+           ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+               return client_query_ledge_move( g->runtime(), ledge );
+           } );
 }
 bool client_peek_over_ledge( const tripoint_abs_ms &origin, const tripoint_abs_ms &ledge )
 {

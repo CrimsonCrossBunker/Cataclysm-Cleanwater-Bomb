@@ -431,6 +431,8 @@ int choose_point_menu( const char *const source, const std::string &title,
     uilist menu;
     if( set_menu_text ) {
         menu.text = title;
+    } else if( !title.empty() ) {
+        menu.title = title;
     }
     for( std::size_t i = 0; i < labels.size(); ++i ) {
         menu.addentry( static_cast<int>( i ), true, MENU_AUTOASSIGN, "%s", labels[i] );
@@ -536,6 +538,18 @@ std::optional<std::string> prompt_text_imgui(
         const std::string &prompt = !desc.empty() ? desc : label;
         return ccb::core::try_headless_text_input( source, prompt, default_val );
     }
+    if( only_digits ) {
+        sp::PromptTextInputConfig cfg;
+        cfg.width = width;
+        cfg.default_value = default_val;
+        cfg.title = label;
+        cfg.description = desc;
+        cfg.identifier = identifier;
+        cfg.max_length = max_length;
+        cfg.only_digits = true;
+        cfg.prefer_imgui = false;
+        return prompt_text( source, cfg );
+    }
     string_input_popup_imgui popup_box( width, default_val, label );
     if( !desc.empty() ) {
         if( desc_monofont ) {
@@ -550,7 +564,6 @@ std::optional<std::string> prompt_text_imgui(
     if( max_length > 0 ) {
         popup_box.set_max_input_length( max_length );
     }
-    ( void )only_digits;
     const std::string res = popup_box.query();
     if( popup_box.cancelled() ) {
         return std::nullopt;

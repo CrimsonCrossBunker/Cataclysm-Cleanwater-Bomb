@@ -235,7 +235,10 @@ void execute_targeted_active_technique( avatar &you, map &m, const matec_id &tec
             _( "You're too pacified to strike anything." ) ) ) {
         return;
     }
-    if( !ccb::domains::character::use_active_technique( you, *target, technique ) ) {
+    const bool used = menus::run_with_interactive_choices( g->runtime(), [&]() {
+        return ccb::domains::character::use_active_technique( you, *target, technique );
+    } );
+    if( !used ) {
         add_msg( m_info, _( "You cannot use that technique on this target right now." ) );
     }
 }
@@ -308,7 +311,9 @@ void active_technique( avatar &you, map &m )
             ccb::domains::character::try_break_relax_gas(
                 you, _( "Your willpower asserts itself, and so do you!" ),
                 _( "You're too pacified to strike anything." ) ) &&
-            !ccb::domains::character::use_active_technique( you, *position, technique ) ) {
+            !menus::run_with_interactive_choices( g->runtime(), [&]() {
+                return ccb::domains::character::use_active_technique( you, *position, technique );
+            } ) ) {
             add_msg( m_info, _( "You cannot use that technique at this position right now." ) );
         }
         return;

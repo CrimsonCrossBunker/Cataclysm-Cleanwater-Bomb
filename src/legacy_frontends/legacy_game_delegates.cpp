@@ -1,5 +1,6 @@
 #include "legacy_frontends/game.h"
 #include "legacy_frontends/menus/choice_spec_ui.h"
+#include "legacy_frontends/menus/inventory_action_ui.h"
 
 #include "domains/game/world_ops.h"
 #include "domains/savegame/savegame.h"
@@ -174,8 +175,8 @@ bool game::grabbed_furn_move( const tripoint_rel_ms &dp ) { return dgame::grabbe
 bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp ) { return dgame::grabbed_furn_move( runtime(), who, dp ); }
 void game::reload_wielded( bool prompt ) { dgame::reload_wielded( runtime(), prompt ); }
 void game::reload_weapon( bool try_everything ) { dgame::reload_weapon( runtime(), try_everything ); }
-void game::insert_item() { dgame::insert_item( runtime() ); }
-void game::insert_item( drop_locations &targets ) { dgame::insert_item( runtime(), targets ); }
+void game::insert_item() { ccb::legacy_frontends::menus::insert_item_interactive( *this ); }
+void game::insert_item( drop_locations &targets ) { ccb::legacy_frontends::menus::insert_item_targets_interactive( *this, targets ); }
 point_rel_sm game::place_player( const tripoint_bub_ms &dest, bool quick ) { return dgame::place_player( runtime(), dest, quick ); }
 point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest, bool quick ) { return dgame::place_character( runtime(), who, dest, quick ); }
 void game::place_player_overmap( const tripoint_abs_omt &om_dest, bool move_player, bool debug_landing ) { dgame::place_player_overmap( runtime(), om_dest, move_player, debug_landing ); }
@@ -190,7 +191,7 @@ bool game::prompt_dangerous_tile( Character &who, const tripoint_bub_ms &dest_lo
 bool game::prompt_dangerous_tile( const tripoint_bub_ms &dest_loc, std::vector<std::string> *harmful_stuff ) const { return dgame::prompt_dangerous_tile( runtime(), dest_loc, harmful_stuff ); }
 bool game::queue_contextual_actions( const tripoint_bub_ms &target, const std::vector<action_id> &actions ) { return dgame::queue_contextual_actions( runtime(), target, actions ); }
 void game::execute_contextual_action( action_id action, const tripoint_bub_ms &target ) { dgame::execute_contextual_action( runtime(), action, target ); }
-void game::pickup( const tripoint_bub_ms &p ) { dgame::pickup( runtime(), p ); }
+void game::pickup( const tripoint_bub_ms &p ) { ccb::legacy_frontends::menus::pickup_tile_interactive( *this, p ); }
 void game::chat( const std::optional<tripoint_bub_ms> &p ) { dgame::chat( runtime(), p ); }
 void game::despawn_monster( monster &critter ) { dgame::despawn_monster( runtime(), critter ); }
 void game::despawn_nonlocal_monsters() { dgame::despawn_nonlocal_monsters( runtime() ); }
@@ -231,10 +232,10 @@ bool game::can_pulp_corpse( const pulp_data &pd ) { return dgame::can_pulp_corps
 bool game::can_pulp_acid_corpse( const Character &you, const mtype &corpse_mtype ) { return dgame::can_pulp_acid_corpse( runtime(), you, corpse_mtype ); }
 bool game::start_game() { return dgame::start_game( runtime() ); }
 void game::reload( item_location &loc, bool prompt, bool empty ) { dgame::reload( runtime(), loc, prompt, empty ); }
-void game::drop_in_direction( const tripoint_bub_ms &pnt ) { dgame::drop_in_direction( runtime(), pnt ); }
-void game::unload_container( const std::optional<tripoint_bub_ms> &p ) { dgame::unload_container( runtime(), p ); }
-void game::pickup() { dgame::pickup( runtime() ); }
-void game::pickup_all() { dgame::pickup_all( runtime() ); }
+void game::drop_in_direction( const tripoint_bub_ms &pnt ) { ccb::legacy_frontends::menus::drop_in_direction_interactive( *this, pnt ); }
+void game::unload_container( const std::optional<tripoint_bub_ms> &p ) { ccb::legacy_frontends::menus::unload_container_interactive( *this, p ); }
+void game::pickup() { ccb::legacy_frontends::menus::pickup_interactive( *this ); }
+void game::pickup_all() { ccb::legacy_frontends::menus::pickup_all_interactive( *this ); }
 void game::butcher( const std::optional<tripoint_bub_ms> &p ) { dgame::butcher( runtime(), p ); }
 void game::examine( const tripoint_bub_ms &p, bool with_pickup ) { dgame::examine( runtime(), p, with_pickup ); }
 void game::examine( bool with_pickup ) { dgame::examine( runtime(), with_pickup ); }

@@ -324,6 +324,7 @@
     <ClInclude Include="..\src\legacy_frontends\menus\calendar_ui.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\character_ui.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\choice_spec_ui.h" />
+    <ClInclude Include="..\src\legacy_frontends\menus\choice_spec_ui_internal.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\construction_ui_internal.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\crafting_gui.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\crafting_gui_helpers.h" />
@@ -341,6 +342,7 @@
     <ClInclude Include="..\src\legacy_frontends\menus\game_ui.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\input_popup.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\interaction_ui_bridge.h" />
+    <ClInclude Include="..\src\legacy_frontends\menus\inventory_action_ui.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\inventory_ui.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\inventory_ui_column.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\inventory_ui_entry.h" />
@@ -934,6 +936,7 @@
     <ClCompile Include="..\src\legacy_frontends\menus\bodygraph.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\calendar_ui.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\choice_spec_ui.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\menus\choice_spec_ui_presenters.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\computer_ui.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\construction_ui.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\construction_ui_menu.cpp" />
@@ -983,6 +986,7 @@
     <ClCompile Include="..\src\legacy_frontends\menus\gunmod_ui.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\help.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\input_popup.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\menus\inventory_action_ui.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\inventory_ui_column.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\inventory_ui_column_draw.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\inventory_ui_input.cpp" />
@@ -1083,6 +1087,8 @@
     <ClCompile Include="..\src\legacy_frontends\menus\widget.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\widget_atlas_status.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\widget_vars.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\menus\wish_effects_monsters.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\menus\wish_items.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\worldfactory_basic.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\worldfactory_basic_android.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\worldfactory_compress.cpp" />

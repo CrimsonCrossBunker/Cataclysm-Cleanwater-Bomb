@@ -259,9 +259,13 @@ std::vector<std::pair<std::string, std::string>> collect_disp_effects(
     for( const auto &elem : effects_map ) {
         for( const auto &effect_it : elem.second ) {
             const std::string name = effect_it.second.disp_name();
-            effect_name_and_text.emplace_back( name,
-                                               effect_it.second.disp_desc( false, calendar::now( you.world() ) ) +
-                                               '\n' + effect_it.second.disp_mod_source_info( mman ) );
+            std::string desc = effect_it.second.disp_desc( false, calendar::now( you.world() ) );
+            const std::string origin = effect_it.second.disp_mod_source_info( mman );
+            if( !origin.empty() ) {
+                desc += '\n';
+                desc += origin;
+            }
+            effect_name_and_text.emplace_back( name, std::move( desc ) );
         }
     }
     append_pain_and_starvation_effects<EffectsMap>( you, effect_name_and_text );
@@ -389,269 +393,252 @@ input_context make_player_display_input_context()
     return ctxt;
 }
 
-struct player_display_windows {
-    border_helper borders;
-
-    catacurses::window w_tip;
-    ui_adaptor ui_tip;
-
-    catacurses::window w_stats;
-    catacurses::window w_stats_border;
-    border_helper::border_info &border_stats;
-    ui_adaptor ui_stats;
-
-    unsigned trait_win_size_y = 0;
-    unsigned bionics_win_size_y = 0;
-    catacurses::window w_traits;
-    catacurses::window w_traits_border;
-    border_helper::border_info &border_traits;
-    ui_adaptor ui_traits;
-
-    catacurses::window w_bionics;
-    catacurses::window w_bionics_border;
-    border_helper::border_info &border_bionics;
-    ui_adaptor ui_bionics;
-
-    catacurses::window w_encumb;
-    catacurses::window w_encumb_border;
-    border_helper::border_info &border_encumb;
-    ui_adaptor ui_encumb;
-
-    unsigned effect_win_size_y = 0;
-    unsigned proficiency_win_size_y = 0;
-    catacurses::window w_effects;
-    catacurses::window w_effects_border;
-    border_helper::border_info &border_effects;
-    ui_adaptor ui_effects;
-
-    catacurses::window w_proficiencies;
-    catacurses::window w_proficiencies_border;
-    border_helper::border_info &border_proficiencies;
-    ui_adaptor ui_proficiencies;
-
-    unsigned int skill_win_size_y = 0;
-    catacurses::window w_skills;
-    catacurses::window w_skills_border;
-    border_helper::border_info &border_skills;
-    ui_adaptor ui_skills;
-
-    catacurses::window w_info;
-    catacurses::window w_info_border;
-    border_helper::border_info &border_info;
-    ui_adaptor ui_info;
-
-    catacurses::window w_speed;
-    catacurses::window w_speed_border;
-    border_helper::border_info &border_speed;
-    ui_adaptor ui_speed;
-
-    player_display_windows()
-        : border_stats( borders.add_border() )
-        , border_traits( borders.add_border() )
-        , border_bionics( borders.add_border() )
-        , border_encumb( borders.add_border() )
-        , border_effects( borders.add_border() )
-        , border_proficiencies( borders.add_border() )
-        , border_skills( borders.add_border() )
-        , border_info( borders.add_border() )
-        , border_speed( borders.add_border() )
-    {}
-
-    void init_top_windows( Character &you, const std::string &race, const input_context &ctxt,
-                          bool customize_character, int &tip_btn_highlight, unsigned int &line,
-                          player_display_tab &curtab,
-                          const std::vector<speedlist_entry> &speedlist, int move_cost )
-    {
-        ui_tip.on_screen_resize( [&]( ui_adaptor & ui_tip_arg ) {
-            w_tip = catacurses::newwin( 1, FULL_SCREEN_WIDTH + 1, point::zero );
-            ui_tip_arg.position_from_window( w_tip );
-        } );
-        ui_tip.mark_resize();
-        ui_tip.on_redraw( [&]( ui_adaptor & ui_tip_arg ) {
-            ui_tip_arg.disable_cursor();
-            draw_tip( w_tip, you, race, ctxt, customize_character, tip_btn_highlight );
-        } );
-
-        ui_stats.on_screen_resize( [&]( ui_adaptor & ui_stats_arg ) {
-            // NOLINTNEXTLINE(cata-use-named-point-constants)
-            w_stats = catacurses::newwin( grid_height, grid_width, point( 0, 1 ) );
-            // NOLINTNEXTLINE(cata-use-named-point-constants)
-            w_stats_border = catacurses::newwin( grid_height + 1, grid_width + 1, point( 0, 1 ) );
-            // NOLINTNEXTLINE(cata-use-named-point-constants)
-            border_stats.set( point( -1, 0 ), point( grid_width + 2, grid_height + 2 ) );
-            ui_stats_arg.position_from_window( w_stats_border );
-        } );
-        ui_stats.mark_resize();
-        ui_stats.on_redraw( [&]( ui_adaptor & ui_stats_arg ) {
-            borders.draw_border( w_stats_border );
-            wnoutrefresh( w_stats_border );
-            ui_stats_arg.disable_cursor();
-            draw_stats_tab( ui_stats_arg, w_stats, you, line, curtab, ctxt );
-        } );
-
-        ui_encumb.on_screen_resize( [&]( ui_adaptor & ui_encumb_arg ) {
-            w_encumb = catacurses::newwin( grid_height, grid_width, point( grid_width + 1, 1 ) );
-            w_encumb_border = catacurses::newwin( grid_height + 1, grid_width + 1, point( grid_width + 1, 1 ) );
-            border_encumb.set( point( grid_width, 0 ), point( grid_width + 2, grid_height + 2 ) );
-            ui_encumb_arg.position_from_window( w_encumb_border );
-        } );
-        ui_encumb.mark_resize();
-        ui_encumb.on_redraw( [&]( ui_adaptor & ui_encumb_arg ) {
-            borders.draw_border( w_encumb_border );
-            wnoutrefresh( w_encumb_border );
-            ui_encumb_arg.disable_cursor();
-            draw_encumbrance_tab( ui_encumb_arg, w_encumb, you, line, curtab, ctxt );
-        } );
-
-        ui_speed.on_screen_resize( [&]( ui_adaptor & ui_speed_arg ) {
-            w_speed = catacurses::newwin( grid_height, grid_width, point( grid_width * 2 + 2, 1 ) );
-            w_speed_border = catacurses::newwin( grid_height + 1, grid_width + 1,
-                                                 point( grid_width * 2 + 2, 1 ) );
-            border_speed.set( point( grid_width * 2 + 1, 0 ),
-                              point( grid_width + 2, grid_height + 2 ) );
-            ui_speed_arg.position_from_window( w_speed_border );
-        } );
-        ui_speed.mark_resize();
-        ui_speed.on_redraw( [&]( ui_adaptor & ui_speed_arg ) {
-            borders.draw_border( w_speed_border );
-            wnoutrefresh( w_speed_border );
-            ui_speed_arg.disable_cursor();
-            draw_speed_tab( ui_speed_arg, w_speed, line, curtab, you, speedlist, move_cost );
-        } );
-    }
-
-    void init_shared_columns( Character &you, const input_context &ctxt,
-                              unsigned int &line, unsigned int &info_line,
-                              player_display_tab &curtab,
-                              const std::vector<trait_and_var> &traitslist,
-                              const std::vector<bionic_grouping> &bionicslist,
-                              const std::vector<std::pair<std::string, std::string>> &effect_name_and_text,
-                              std::vector<HeaderSkill> &skillslist,
-                              const std::vector<speedlist_entry> &speedlist,
-                              unsigned int trait_win_size_y_max, unsigned int bionics_win_size_y_max,
-                              unsigned int effect_win_size_y_max, unsigned int proficiency_win_size_y_max,
-                              unsigned int skill_win_size_y_max )
-    {
-        ui_traits.on_screen_resize( [&, trait_win_size_y_max, bionics_win_size_y_max]( ui_adaptor & ui_traits_arg ) {
-            std::tie( trait_win_size_y, bionics_win_size_y ) = calculate_shared_column_win_height(
-                    TERMY - infooffsetybottom, trait_win_size_y_max, bionics_win_size_y_max );
-            w_traits = catacurses::newwin( trait_win_size_y, grid_width,
-                                           point( grid_width + 1, infooffsetybottom ) );
-            w_traits_border = catacurses::newwin( trait_win_size_y + 1, grid_width + 2,
-                                                  point( grid_width, infooffsetybottom ) );
-            border_traits.set( point( grid_width, infooffsetybottom - 1 ),
-                               point( grid_width + 2, trait_win_size_y + 2 ) );
-            ui_traits_arg.position_from_window( w_traits_border );
-        } );
-        ui_traits.mark_resize();
-        ui_traits.on_redraw( [&]( ui_adaptor & ui_traits_arg ) {
-            borders.draw_border( w_traits_border );
-            wnoutrefresh( w_traits_border );
-            ui_traits_arg.disable_cursor();
-            draw_traits_tab( ui_traits_arg, w_traits, line, curtab, traitslist, ctxt );
-        } );
-
-        ui_bionics.on_screen_resize( [&, trait_win_size_y_max, bionics_win_size_y_max]( ui_adaptor & ui_bionics_arg ) {
-            std::tie( trait_win_size_y, bionics_win_size_y ) = calculate_shared_column_win_height(
-                    TERMY - infooffsetybottom, trait_win_size_y_max, bionics_win_size_y_max );
-            w_bionics = catacurses::newwin( bionics_win_size_y, grid_width,
-                                            point( grid_width + 1,
-                                                   infooffsetybottom + trait_win_size_y + 1 ) );
-            w_bionics_border = catacurses::newwin( bionics_win_size_y + 1, grid_width + 2,
-                                                   point( grid_width, infooffsetybottom + trait_win_size_y + 1 ) );
-            border_bionics.set( point( grid_width, infooffsetybottom + trait_win_size_y ),
-                                point( grid_width + 2, bionics_win_size_y + 2 ) );
-            ui_bionics_arg.position_from_window( w_bionics_border );
-        } );
-        ui_bionics.mark_resize();
-        ui_bionics.on_redraw( [&]( ui_adaptor & ui_bionics_arg ) {
-            borders.draw_border( w_bionics_border );
-            wnoutrefresh( w_bionics_border );
-            ui_bionics_arg.disable_cursor();
-            draw_bionics_tab( ui_bionics_arg, w_bionics, you, line, curtab, bionicslist, ctxt );
-        } );
-
-        ui_effects.on_screen_resize( [&, effect_win_size_y_max, proficiency_win_size_y_max]( ui_adaptor & ui_effects_arg ) {
-            std::tie( effect_win_size_y, proficiency_win_size_y ) = calculate_shared_column_win_height(
-                    TERMY - infooffsetybottom, effect_win_size_y_max, proficiency_win_size_y_max );
-            w_effects = catacurses::newwin( effect_win_size_y, grid_width,
-                                            point( grid_width * 2 + 2, infooffsetybottom ) );
-            w_effects_border = catacurses::newwin( effect_win_size_y + 1, grid_width + 2,
-                                                   point( grid_width * 2 + 1, infooffsetybottom ) );
-            border_effects.set( point( grid_width * 2 + 1, infooffsetybottom - 1 ),
-                                point( grid_width + 2, effect_win_size_y + 2 ) );
-            ui_effects_arg.position_from_window( w_effects_border );
-        } );
-        ui_effects.mark_resize();
-        ui_effects.on_redraw( [&]( ui_adaptor & ui_effects_arg ) {
-            borders.draw_border( w_effects_border );
-            wnoutrefresh( w_effects_border );
-            ui_effects_arg.disable_cursor();
-            draw_effects_tab( ui_effects_arg, w_effects, line, curtab, effect_name_and_text, ctxt );
-        } );
-
-        ui_proficiencies.on_screen_resize( [&, effect_win_size_y_max, proficiency_win_size_y_max]( ui_adaptor & ui_proficiencies_arg ) {
-            std::tie( effect_win_size_y, proficiency_win_size_y ) = calculate_shared_column_win_height(
-                    TERMY - infooffsetybottom, effect_win_size_y_max, proficiency_win_size_y_max );
-            const point profstart = point( grid_width * 2 + 2, infooffsetybottom + effect_win_size_y + 1 );
-            w_proficiencies = catacurses::newwin( proficiency_win_size_y, grid_width, profstart );
-            w_proficiencies_border = catacurses::newwin( proficiency_win_size_y + 1, grid_width + 2,
-                                                         profstart + point::west );
-            border_proficiencies.set( profstart + point::north_west, point( grid_width + 2,
-                                      proficiency_win_size_y + 2 ) );
-            ui_proficiencies_arg.position_from_window( w_proficiencies_border );
-        } );
-        ui_proficiencies.mark_resize();
-        ui_proficiencies.on_redraw( [&]( ui_adaptor & ui_proficiencies_arg ) {
-            borders.draw_border( w_proficiencies_border );
-            wnoutrefresh( w_proficiencies_border );
-            ui_proficiencies_arg.disable_cursor();
-            draw_proficiencies_tab( ui_proficiencies_arg, w_proficiencies, line, you, curtab, ctxt );
-        } );
-
-        ui_skills.on_screen_resize( [&, skill_win_size_y_max]( ui_adaptor & ui_skills_arg ) {
-            const unsigned int maxy = static_cast<unsigned>( TERMY );
-            skill_win_size_y = skill_win_size_y_max;
-            if( skill_win_size_y + infooffsetybottom > maxy ) {
-                skill_win_size_y = maxy - infooffsetybottom;
-            }
-            w_skills = catacurses::newwin( skill_win_size_y, grid_width,
-                                           point( 0, infooffsetybottom ) );
-            w_skills_border = catacurses::newwin( skill_win_size_y + 1, grid_width + 1,
-                                                  point( 0, infooffsetybottom ) );
-            border_skills.set( point( -1, infooffsetybottom - 1 ),
-                               point( grid_width + 2, skill_win_size_y + 2 ) );
-            ui_skills_arg.position_from_window( w_skills_border );
-        } );
-        ui_skills.mark_resize();
-        ui_skills.on_redraw( [&]( ui_adaptor & ui_skills_arg ) {
-            borders.draw_border( w_skills_border );
-            wnoutrefresh( w_skills_border );
-            ui_skills_arg.disable_cursor();
-            draw_skills_tab( ui_skills_arg, w_skills, you, line, curtab, skillslist, ctxt );
-        } );
-
-        ui_info.on_screen_resize( [&]( ui_adaptor & ui_info_arg ) {
-            w_info = catacurses::newwin( info_win_size_y, FULL_SCREEN_WIDTH,
-                                         point( 0, infooffsetytop ) );
-            w_info_border = catacurses::newwin( info_win_size_y + 1, FULL_SCREEN_WIDTH + 1,
-                                                point( 0, infooffsetytop ) );
-            border_info.set( point( -1, infooffsetytop - 1 ),
-                             point( FULL_SCREEN_WIDTH + 2, info_win_size_y + 2 ) );
-            ui_info_arg.position_from_window( w_info_border );
-        } );
-        ui_info.mark_resize();
-        ui_info.on_redraw( [&]( ui_adaptor & ui_info_arg ) {
-            borders.draw_border( w_info_border );
-            wnoutrefresh( w_info_border );
-            ui_info_arg.disable_cursor();
-            draw_info_window( w_info, you, line, info_line, curtab,
-                              speedlist, traitslist, bionicslist, effect_name_and_text, skillslist );
-        } );
-    }
-};
-
 } // namespace
+
+namespace ccb::legacy_frontends::menus::player_display_detail
+{
+
+player_display_windows::player_display_windows()
+    : border_stats( borders.add_border() )
+    , border_traits( borders.add_border() )
+    , border_bionics( borders.add_border() )
+    , border_encumb( borders.add_border() )
+    , border_effects( borders.add_border() )
+    , border_proficiencies( borders.add_border() )
+    , border_skills( borders.add_border() )
+    , border_info( borders.add_border() )
+    , border_speed( borders.add_border() )
+{
+}
+
+void player_display_windows::init_top_windows(
+    Character &you, const std::string &race, const input_context &ctxt,
+    bool customize_character, int &tip_btn_highlight, unsigned int &line,
+    player_display_tab &curtab,
+    const std::vector<speedlist_entry> &speedlist, const int &move_cost )
+{
+    ui_tip.on_screen_resize( [&]( ui_adaptor & ui_tip_arg ) {
+        w_tip = catacurses::newwin( 1, FULL_SCREEN_WIDTH + 1, point::zero );
+        ui_tip_arg.position_from_window( w_tip );
+    } );
+    ui_tip.mark_resize();
+    ui_tip.on_redraw( [&, customize_character]( ui_adaptor & ui_tip_arg ) {
+        ui_tip_arg.disable_cursor();
+        draw_tip( w_tip, you, race, ctxt, customize_character, tip_btn_highlight );
+    } );
+
+    ui_stats.on_screen_resize( [&]( ui_adaptor & ui_stats_arg ) {
+        // NOLINTNEXTLINE(cata-use-named-point-constants)
+        w_stats = catacurses::newwin( grid_height, grid_width, point( 0, 1 ) );
+        // NOLINTNEXTLINE(cata-use-named-point-constants)
+        w_stats_border = catacurses::newwin( grid_height + 1, grid_width + 1, point( 0, 1 ) );
+        // NOLINTNEXTLINE(cata-use-named-point-constants)
+        border_stats.set( point( -1, 0 ), point( grid_width + 2, grid_height + 2 ) );
+        ui_stats_arg.position_from_window( w_stats_border );
+    } );
+    ui_stats.mark_resize();
+    ui_stats.on_redraw( [&]( ui_adaptor & ui_stats_arg ) {
+        borders.draw_border( w_stats_border );
+        wnoutrefresh( w_stats_border );
+        ui_stats_arg.disable_cursor();
+        draw_stats_tab( ui_stats_arg, w_stats, you, line, curtab, ctxt );
+    } );
+
+    ui_encumb.on_screen_resize( [&]( ui_adaptor & ui_encumb_arg ) {
+        w_encumb = catacurses::newwin( grid_height, grid_width, point( grid_width + 1, 1 ) );
+        w_encumb_border = catacurses::newwin( grid_height + 1, grid_width + 1, point( grid_width + 1, 1 ) );
+        border_encumb.set( point( grid_width, 0 ), point( grid_width + 2, grid_height + 2 ) );
+        ui_encumb_arg.position_from_window( w_encumb_border );
+    } );
+    ui_encumb.mark_resize();
+    ui_encumb.on_redraw( [&]( ui_adaptor & ui_encumb_arg ) {
+        borders.draw_border( w_encumb_border );
+        wnoutrefresh( w_encumb_border );
+        ui_encumb_arg.disable_cursor();
+        draw_encumbrance_tab( ui_encumb_arg, w_encumb, you, line, curtab, ctxt );
+    } );
+
+    speed_resize_cb = [&]( ui_adaptor & ui_speed_arg ) {
+        w_speed = catacurses::newwin( grid_height, grid_width, point( grid_width * 2 + 2, 1 ) );
+        w_speed_border = catacurses::newwin( grid_height + 1, grid_width + 1,
+                                             point( grid_width * 2 + 2, 1 ) );
+        border_speed.set( point( grid_width * 2 + 1, 0 ),
+                          point( grid_width + 2, grid_height + 2 ) );
+        ui_speed_arg.position_from_window( w_speed_border );
+    };
+    ui_speed.on_screen_resize( speed_resize_cb );
+    ui_speed.mark_resize();
+    speed_redraw_cb = [&]( ui_adaptor & ui_speed_arg ) {
+        borders.draw_border( w_speed_border );
+        wnoutrefresh( w_speed_border );
+        ui_speed_arg.disable_cursor();
+        draw_speed_tab( ui_speed_arg, w_speed, line, curtab, you, speedlist, move_cost );
+    };
+    ui_speed.on_redraw( speed_redraw_cb );
+}
+
+void player_display_windows::init_trait_bionic_columns(
+    Character &you, const input_context &ctxt, unsigned int &line, player_display_tab &curtab,
+    const std::vector<trait_and_var> &traitslist,
+    const std::vector<bionic_grouping> &bionicslist,
+    unsigned int trait_win_size_y_max, unsigned int bionics_win_size_y_max )
+{
+    ui_traits.on_screen_resize( [&, trait_win_size_y_max, bionics_win_size_y_max]( ui_adaptor & ui_traits_arg ) {
+        std::tie( trait_win_size_y, bionics_win_size_y ) = calculate_shared_column_win_height(
+                    TERMY - infooffsetybottom, trait_win_size_y_max, bionics_win_size_y_max );
+        w_traits = catacurses::newwin( trait_win_size_y, grid_width,
+                                       point( grid_width + 1, infooffsetybottom ) );
+        w_traits_border = catacurses::newwin( trait_win_size_y + 1, grid_width + 2,
+                                              point( grid_width, infooffsetybottom ) );
+        border_traits.set( point( grid_width, infooffsetybottom - 1 ),
+                           point( grid_width + 2, trait_win_size_y + 2 ) );
+        ui_traits_arg.position_from_window( w_traits_border );
+    } );
+    ui_traits.mark_resize();
+    ui_traits.on_redraw( [&]( ui_adaptor & ui_traits_arg ) {
+        borders.draw_border( w_traits_border );
+        wnoutrefresh( w_traits_border );
+        ui_traits_arg.disable_cursor();
+        draw_traits_tab( ui_traits_arg, w_traits, line, curtab, traitslist, ctxt );
+    } );
+
+    ui_bionics.on_screen_resize( [&, trait_win_size_y_max, bionics_win_size_y_max]( ui_adaptor & ui_bionics_arg ) {
+        std::tie( trait_win_size_y, bionics_win_size_y ) = calculate_shared_column_win_height(
+                    TERMY - infooffsetybottom, trait_win_size_y_max, bionics_win_size_y_max );
+        w_bionics = catacurses::newwin( bionics_win_size_y, grid_width,
+                                        point( grid_width + 1,
+                                               infooffsetybottom + trait_win_size_y + 1 ) );
+        w_bionics_border = catacurses::newwin( bionics_win_size_y + 1, grid_width + 2,
+                                               point( grid_width, infooffsetybottom + trait_win_size_y + 1 ) );
+        border_bionics.set( point( grid_width, infooffsetybottom + trait_win_size_y ),
+                            point( grid_width + 2, bionics_win_size_y + 2 ) );
+        ui_bionics_arg.position_from_window( w_bionics_border );
+    } );
+    ui_bionics.mark_resize();
+    ui_bionics.on_redraw( [&]( ui_adaptor & ui_bionics_arg ) {
+        borders.draw_border( w_bionics_border );
+        wnoutrefresh( w_bionics_border );
+        ui_bionics_arg.disable_cursor();
+        draw_bionics_tab( ui_bionics_arg, w_bionics, you, line, curtab, bionicslist, ctxt );
+    } );
+}
+
+void player_display_windows::init_effect_prof_columns(
+    Character &you, const input_context &ctxt, unsigned int &line, player_display_tab &curtab,
+    const std::vector<std::pair<std::string, std::string>> &effect_name_and_text,
+    unsigned int effect_win_size_y_max, unsigned int proficiency_win_size_y_max )
+{
+    ui_effects.on_screen_resize( [&, effect_win_size_y_max, proficiency_win_size_y_max]( ui_adaptor & ui_effects_arg ) {
+        std::tie( effect_win_size_y, proficiency_win_size_y ) = calculate_shared_column_win_height(
+                    TERMY - infooffsetybottom, effect_win_size_y_max, proficiency_win_size_y_max );
+        w_effects = catacurses::newwin( effect_win_size_y, grid_width,
+                                        point( grid_width * 2 + 2, infooffsetybottom ) );
+        w_effects_border = catacurses::newwin( effect_win_size_y + 1, grid_width + 2,
+                                               point( grid_width * 2 + 1, infooffsetybottom ) );
+        border_effects.set( point( grid_width * 2 + 1, infooffsetybottom - 1 ),
+                            point( grid_width + 2, effect_win_size_y + 2 ) );
+        ui_effects_arg.position_from_window( w_effects_border );
+    } );
+    ui_effects.mark_resize();
+    ui_effects.on_redraw( [&]( ui_adaptor & ui_effects_arg ) {
+        borders.draw_border( w_effects_border );
+        wnoutrefresh( w_effects_border );
+        ui_effects_arg.disable_cursor();
+        draw_effects_tab( ui_effects_arg, w_effects, line, curtab, effect_name_and_text, ctxt );
+    } );
+
+    ui_proficiencies.on_screen_resize( [&, effect_win_size_y_max, proficiency_win_size_y_max]( ui_adaptor & ui_proficiencies_arg ) {
+        std::tie( effect_win_size_y, proficiency_win_size_y ) = calculate_shared_column_win_height(
+                    TERMY - infooffsetybottom, effect_win_size_y_max, proficiency_win_size_y_max );
+        const point profstart = point( grid_width * 2 + 2, infooffsetybottom + effect_win_size_y + 1 );
+        w_proficiencies = catacurses::newwin( proficiency_win_size_y, grid_width, profstart );
+        w_proficiencies_border = catacurses::newwin( proficiency_win_size_y + 1, grid_width + 2,
+                                                     profstart + point::west );
+        border_proficiencies.set( profstart + point::north_west, point( grid_width + 2,
+                                  proficiency_win_size_y + 2 ) );
+        ui_proficiencies_arg.position_from_window( w_proficiencies_border );
+    } );
+    ui_proficiencies.mark_resize();
+    ui_proficiencies.on_redraw( [&]( ui_adaptor & ui_proficiencies_arg ) {
+        borders.draw_border( w_proficiencies_border );
+        wnoutrefresh( w_proficiencies_border );
+        ui_proficiencies_arg.disable_cursor();
+        draw_proficiencies_tab( ui_proficiencies_arg, w_proficiencies, line, you, curtab, ctxt );
+    } );
+}
+
+void player_display_windows::init_skill_and_info_windows(
+    Character &you, const input_context &ctxt, unsigned int &line, unsigned int &info_line,
+    player_display_tab &curtab, const std::vector<trait_and_var> &traitslist,
+    const std::vector<bionic_grouping> &bionicslist,
+    const std::vector<std::pair<std::string, std::string>> &effect_name_and_text,
+    std::vector<HeaderSkill> &skillslist, const std::vector<speedlist_entry> &speedlist,
+    unsigned int skill_win_size_y_max )
+{
+    ui_skills.on_screen_resize( [&, skill_win_size_y_max]( ui_adaptor & ui_skills_arg ) {
+        const unsigned int maxy = static_cast<unsigned>( TERMY );
+        skill_win_size_y = skill_win_size_y_max;
+        if( skill_win_size_y + infooffsetybottom > maxy ) {
+            skill_win_size_y = maxy - infooffsetybottom;
+        }
+        w_skills = catacurses::newwin( skill_win_size_y, grid_width,
+                                       point( 0, infooffsetybottom ) );
+        w_skills_border = catacurses::newwin( skill_win_size_y + 1, grid_width + 1,
+                                              point( 0, infooffsetybottom ) );
+        border_skills.set( point( -1, infooffsetybottom - 1 ),
+                           point( grid_width + 2, skill_win_size_y + 2 ) );
+        ui_skills_arg.position_from_window( w_skills_border );
+    } );
+    ui_skills.mark_resize();
+    ui_skills.on_redraw( [&]( ui_adaptor & ui_skills_arg ) {
+        borders.draw_border( w_skills_border );
+        wnoutrefresh( w_skills_border );
+        ui_skills_arg.disable_cursor();
+        draw_skills_tab( ui_skills_arg, w_skills, you, line, curtab, skillslist, ctxt );
+    } );
+
+    ui_info.on_screen_resize( [&]( ui_adaptor & ui_info_arg ) {
+        w_info = catacurses::newwin( info_win_size_y, FULL_SCREEN_WIDTH,
+                                     point( 0, infooffsetytop ) );
+        w_info_border = catacurses::newwin( info_win_size_y + 1, FULL_SCREEN_WIDTH + 1,
+                                            point( 0, infooffsetytop ) );
+        border_info.set( point( -1, infooffsetytop - 1 ),
+                         point( FULL_SCREEN_WIDTH + 2, info_win_size_y + 2 ) );
+        ui_info_arg.position_from_window( w_info_border );
+    } );
+    ui_info.mark_resize();
+    ui_info.on_redraw( [&]( ui_adaptor & ui_info_arg ) {
+        borders.draw_border( w_info_border );
+        wnoutrefresh( w_info_border );
+        ui_info_arg.disable_cursor();
+        draw_info_window( w_info, you, line, info_line, curtab,
+                          speedlist, traitslist, bionicslist, effect_name_and_text, skillslist );
+    } );
+}
+
+void player_display_windows::init_shared_columns(
+    Character &you, const input_context &ctxt,
+    unsigned int &line, unsigned int &info_line,
+    player_display_tab &curtab,
+    const std::vector<trait_and_var> &traitslist,
+    const std::vector<bionic_grouping> &bionicslist,
+    const std::vector<std::pair<std::string, std::string>> &effect_name_and_text,
+    std::vector<HeaderSkill> &skillslist,
+    const std::vector<speedlist_entry> &speedlist,
+    unsigned int trait_win_size_y_max, unsigned int bionics_win_size_y_max,
+    unsigned int effect_win_size_y_max, unsigned int proficiency_win_size_y_max,
+    unsigned int skill_win_size_y_max )
+{
+    init_trait_bionic_columns( you, ctxt, line, curtab, traitslist, bionicslist,
+                               trait_win_size_y_max, bionics_win_size_y_max );
+    init_effect_prof_columns( you, ctxt, line, curtab, effect_name_and_text,
+                              effect_win_size_y_max, proficiency_win_size_y_max );
+    init_skill_and_info_windows( you, ctxt, line, info_line, curtab, traitslist, bionicslist,
+                                 effect_name_and_text, skillslist, speedlist,
+                                 skill_win_size_y_max );
+}
+
+} // namespace ccb::legacy_frontends::menus::player_display_detail
 
 void Character::disp_info( bool customize_character )
 {
@@ -683,7 +670,7 @@ void Character::disp_info( bool customize_character )
     const std::string race = build_disp_race_string( *this, identity_.custom_profession );
     input_context ctxt = make_player_display_input_context();
 
-    int move_cost;
+    int move_cost = 100;
     const std::map<std::string, int> speed_effects = collect_disp_speed_effects( *this, *effects );
     std::vector<speedlist_entry> speedlist = get_speedlist_entries( *this, move_cost, speed_effects );
 

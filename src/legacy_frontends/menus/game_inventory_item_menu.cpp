@@ -232,12 +232,16 @@ void execute_inv_menu_activate( avatar &u, item_location &locThisItem )
     if( ( locThisItem->is_gun() && !locThisItem->is_gunmod() ) ||
         ( locThisItem.get_item()->type->has_use() &&
           !ccb::domains::items::item_has_uses_recursive( *locThisItem.get_item(), true ) ) ) { // NOLINT(bugprone-branch-clone)
-        avatar_action::use_item( u, locThisItem );
+        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            avatar_action::use_item( u, locThisItem );
+        } );
     } else if( ccb::domains::items::item_has_uses_recursive( *locThisItem.get_item() ) ) {
         g->item_action_menu( locThisItem );
     } else if( ccb::domains::items::has_relic_activation( *locThisItem.get_item() ) &&
                ccb::domains::items::can_use_relic( *locThisItem.get_item(), u ) ) {
-        avatar_action::use_item( u, locThisItem );
+        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            avatar_action::use_item( u, locThisItem );
+        } );
     } else {
         add_msg( m_info, _( "You can't use a %s there." ), locThisItem->tname() );
         return;
@@ -259,11 +263,13 @@ void execute_inv_menu_wear_or_wield( avatar &u, item_location &locThisItem, bool
     }
     contents_change_handler handler;
     handler.unseal_pocket_containing( locThisItem );
-    if( is_wear ) {
-        u.wear( locThisItem );
-    } else {
-        u.wield( locThisItem );
-    }
+    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+        if( is_wear ) {
+            u.wear( locThisItem );
+        } else {
+            u.wield( locThisItem );
+        }
+    } );
     handler.handle_by( u );
 }
 
@@ -298,7 +304,9 @@ void execute_inv_menu_equip_or_use( game &g_inst, inv_item_menu_ctx &ctx, int ch
             ctx.ui_impl.reset();
             contents_change_handler handler;
             handler.unseal_pocket_containing( locThisItem );
-            avatar_action::plthrow( u, locThisItem );
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g_inst.runtime(), [&]() {
+                avatar_action::plthrow( u, locThisItem );
+            } );
             handler.handle_by( u );
             break;
         }
@@ -312,7 +320,9 @@ void execute_inv_menu_equip_or_use( game &g_inst, inv_item_menu_ctx &ctx, int ch
                 break;
             }
 #endif
-            u.takeoff( locThisItem.obtain( u ) );
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g_inst.runtime(), [&]() {
+                u.takeoff( locThisItem.obtain( u ) );
+            } );
             break;
         case 'd':
             ccb::legacy_frontends::menus::run_with_interactive_choices( g_inst.runtime(), [&]() {

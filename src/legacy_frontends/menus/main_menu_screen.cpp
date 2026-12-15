@@ -39,6 +39,7 @@
 #include "game.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 #include "legacy_frontends/menus/popup.h"
 #include "domains/systems/safemode_ui.h"
 #include "domains/systems/scenario.h"
@@ -671,6 +672,7 @@ bool main_menu_detail::dispatch_opening_action(
 
 bool main_menu::opening_screen()
 {
+    ccb::legacy_frontends::menus::bind_local_interactive_choices();
     current_holiday = get_holiday_from_time();
     if( music::get_music_id() != music::music_id::title ) {
         music::deactivate_music_id_all();

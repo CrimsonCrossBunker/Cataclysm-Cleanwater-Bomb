@@ -514,7 +514,9 @@ void game::reload_item()
         return;
     }
 
-    reload( item_loc );
+    ccb::legacy_frontends::menus::run_with_interactive_choices( runtime(), [&]() {
+        reload( item_loc );
+    } );
 }
 
 void game::disp_NPCs()

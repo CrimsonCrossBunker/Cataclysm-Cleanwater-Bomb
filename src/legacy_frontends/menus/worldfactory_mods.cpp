@@ -17,6 +17,7 @@
 #include "domains/map/point.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/color.h"
+#include "domains/systems/debug.h"
 #include "domains/systems/mod_manager.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
@@ -83,9 +84,10 @@ void draw_mod_row( worldfactory &wf, const catacurses::window &w,
         mvwprintz( w, point( 1, y ), is_active_list ? c_yellow : c_blue, ">> " );
     }
     const mod_id &mod_entry_id = *iter;
+    const MOD_INFORMATION *const mod_info = wf.get_mod_manager().find_mod( mod_entry_id );
     std::string mod_entry_name;
     nc_color mod_entry_color = c_white;
-    if( const MOD_INFORMATION *const mod_info = wf.get_mod_manager().find_mod( mod_entry_id ) ) {
+    if( mod_info != nullptr ) {
         mod_entry_name = mod_info->name();
         if( mod_info->obsolete ) {
             mod_entry_color = c_dark_gray;
@@ -94,7 +96,12 @@ void draw_mod_row( worldfactory &wf, const catacurses::window &w,
         mod_entry_color = c_light_red;
         mod_entry_name = _( "N/A" );
     }
-    mod_entry_name += string_format( _( " [%s]" ), mod_entry_id.str() );
+    const bool hide_core_id = !debug_mode && mod_info != nullptr &&
+                              ( mod_info->core || mod_entry_id.str() == "ccb" ||
+                                mod_entry_id.str() == "Migrated_Core" );
+    if( !hide_core_id ) {
+        mod_entry_name += string_format( _( " [%s]" ), mod_entry_id.str() );
+    }
     if( const std::optional<mod_id> conflict =
             make_mod_ui( wf ).find_mod_conflict( mod_entry_id, potential_conflicts ) ) {
         const MOD_INFORMATION *const conflict_info = wf.get_mod_manager().find_mod( *conflict );

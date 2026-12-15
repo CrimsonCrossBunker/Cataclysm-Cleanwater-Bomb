@@ -1,4 +1,5 @@
 #include "legacy_frontends/menus/choice_spec_ui.h"
+#include "legacy_frontends/menus/choice_spec_ui_internal.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -24,6 +25,7 @@
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "session/multiplayer/mp_gamestate.h"
 #include "domains/map/map.h"
 #include "activities/player_activity.h"
 #include "sim/world/command_dispatcher.h"
@@ -70,49 +72,16 @@ protocol::ChoiceAnswer present_target_coord_spec( const protocol::ChoiceSpec &sp
         return ans;
     }
 
+    if( spec.choice_id == "npctalk::query_omt" ) {
+        return choice_ui_detail::present_overmap_coord_spec( spec, prompt );
+    }
+
     if( spec.choice_id.rfind( "ranged::", 0 ) == 0 && g != nullptr ) {
-        avatar &you = g->sim_world().u;
-        int range = 60;
-        for( const protocol::ChoiceOption &opt : spec.options ) {
-            if( opt.id == "range" ) {
-                try {
-                    range = std::stoi( opt.label );
-                } catch( ... ) {
-                    range = 60;
-                }
-            }
-        }
-        ccb::internal::combat_split::target_ui ui;
-        ui.you = &you;
-        ui.range = range;
-        ui.mode = ccb::internal::combat_split::target_ui::TargetMode::SelectOnly;
-        if( spec.choice_id == "ranged::mode_fire" && you.mind().activity &&
-            you.mind().activity.actor ) {
-            if( auto *aim = dynamic_cast<aim_activity_actor *>( you.mind().activity.actor.get() ) ) {
-                item_location weap = aim->get_weapon( you );
-                if( weap ) {
-                    gun_mode gmode = ccb::domains::items::gun_current_mode( *weap );
-                    ui.mode = ccb::internal::combat_split::target_ui::TargetMode::Fire;
-                    ui.activity = aim;
-                    ui.abort_if_no_targets = aim->abort_if_no_targets;
-                    ui.sweeping = aim->sweeping;
-                    ui.relevant = &*weap;
-                    if( gmode ) {
-                        ui.range = ccb::domains::items::gun_range( *( gmode.target ), &you );
-                        ui.ammo = ccb::domains::items::ammo_data( *gmode );
-                    }
-                }
-            }
-        }
-        const target_handler::trajectory traj = ui.run();
-        if( traj.empty() ) {
-            ans.cancelled = true;
-            return ans;
-        }
-        const tripoint_abs_ms abs_p = here.get_abs( traj.back() );
-        ans.confirmed = true;
-        ans.target_coord = protocol::world_coord{ abs_p.x(), abs_p.y(), abs_p.z() };
-        return ans;
+        return choice_ui_detail::present_ranged_target_spec( spec, prompt );
+    }
+
+    if( choice_ui_detail::is_free_tile_look_around_choice( spec.choice_id ) ) {
+        return choice_ui_detail::present_look_around_spec( spec, prompt );
     }
 
     if( spec.prompt_key == "climb_landing" && !spec.options.empty() ) {
@@ -204,6 +173,10 @@ protocol::ChoiceAnswer present_choice_spec( const protocol::ChoiceSpec &spec )
             return ans;
         }
         case protocol::ChoiceKind::select_one: {
+            if( std::optional<protocol::ChoiceAnswer> rich =
+                    choice_ui_detail::try_present_rich_select_one( spec, prompt ) ) {
+                return *rich;
+            }
             uilist menu;
             menu.text = prompt;
             menu.allow_cancel = spec.allow_cancel;
@@ -288,6 +261,13 @@ protocol::ChoiceAnswer present_choice_spec( const protocol::ChoiceSpec &spec )
     }
     ans.cancelled = true;
     return ans;
+}
+
+void bind_local_interactive_choices() noexcept
+{
+    if( g != nullptr && !cata_mp::is_server_mode() ) {
+        g->runtime().set_interactive_choice_handler( present_choice_spec );
+    }
 }
 
 protocol::CommandResult dispatch_interactive_command(

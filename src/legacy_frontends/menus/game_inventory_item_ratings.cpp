@@ -156,6 +156,9 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_vision_ops.h"
 
+#include "domains/crafting/crafting.h"
+#include "legacy_frontends/menus/choice_spec_ui_internal.h"
+#include "legacy_frontends/menus/crafting_gui.h"
 #include "legacy_frontends/menus/game_inventory_internal.h"
 
 namespace ccb::legacy_frontends::menus::game_inv_detail
@@ -229,8 +232,18 @@ void view_recipe_crafting_menu( const item &it )
             add_msg( m_info, _( "You don't know how to craft the %s!" ), id->result_name() );
             return;
         }
-        ccb::legacy_frontends::menus::run_with_interactive_choices( you.world() != nullptr ? *you.world() : g->runtime(), [&]() {
-            ccb::domains::character::craft( you, std::nullopt, id );
+        ccb::sim::WorldRuntime &rt = you.world() != nullptr ? *you.world() : g->runtime();
+        ccb::legacy_frontends::menus::run_with_interactive_choices( rt, [&]() {
+            if( ccb::legacy_frontends::menus::choice_ui_detail::use_full_interactive_l3_ui( &rt ) ) {
+                int batch_size = 1;
+                const auto [crafter, rec] = select_crafter_and_crafting_recipe( batch_size, id, &you );
+                ( void )crafter;
+                if( rec != nullptr && crafting_allowed( you, *rec ) ) {
+                    you.make_craft( rec->ident(), std::max( 1, batch_size ), std::nullopt );
+                }
+            } else {
+                ccb::domains::character::craft( you, std::nullopt, id );
+            }
         } );
         return;
     }
