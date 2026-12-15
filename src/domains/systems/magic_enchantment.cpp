@@ -13,7 +13,7 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/systems/magic_enchantment_split_internal.h"
+#include "domains/systems/magic_enchantment_internal.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"

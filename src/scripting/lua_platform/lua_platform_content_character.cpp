@@ -3,8 +3,9 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include "scripting/lua_platform/content_character/impl.h"
-#include "scripting/lua_platform/content_character/handles_a.h"
-#include "scripting/lua_platform/content_character/handles_b.h"
+#include "scripting/lua_platform/content_character/handles_professions.h"
+#include "scripting/lua_platform/content_character/handles_abilities.h"
+#include "scripting/lua_platform/content_character/handles_combat_bionics.h"
 
 namespace cata::lua_platform
 {

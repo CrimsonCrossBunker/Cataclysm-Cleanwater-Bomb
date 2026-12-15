@@ -13,7 +13,7 @@
 #include "domains/systems/debug.h"
 #include "domains/systems/magic.h"
 #include "domains/systems/magic_spell_effect_helpers.h"
-#include "domains/systems/magic_spell_effect_split_internal.h"
+#include "domains/systems/magic_spell_effect_internal.h"
 #include "domains/map/map.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/overmapbuffer.h"

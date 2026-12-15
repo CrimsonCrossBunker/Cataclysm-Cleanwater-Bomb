@@ -62,7 +62,7 @@
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/character/player_control.h"
-#include "domains/systems/magic_spell_effect_split_internal.h"
+#include "domains/systems/magic_spell_effect_internal.h"
 
 static const json_character_flag
 json_flag_BLOCK_SUPERNATURAL_HEALING( "BLOCK_SUPERNATURAL_HEALING" );

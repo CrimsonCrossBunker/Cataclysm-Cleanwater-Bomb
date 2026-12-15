@@ -4,7 +4,7 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "scripting/lua_platform/content_creatures/handles_b.h"
+#include "scripting/lua_platform/content_creatures/handles_body.h"
 
 namespace cata::lua_platform::creatures_detail
 {

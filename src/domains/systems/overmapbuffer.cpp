@@ -47,7 +47,7 @@
 #include "domains/game/worldfactory.h"
 
 enum class ot_match_type : int;
-#include "domains/systems/overmapbuffer_split_internal.h"
+#include "domains/systems/overmapbuffer_internal.h"
 
 using ccb::internal::overmapbuffer_split::omt_to_sm_copy;
 

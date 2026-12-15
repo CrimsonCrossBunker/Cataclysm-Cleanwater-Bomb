@@ -59,7 +59,7 @@
 #include "domains/character/char_progression_social_ops.h"
 
 // IWYU pragma: no_forward_declare debug_menu::debug_menu_index
-#include "domains/systems/memorial_logger_split_internal.h"
+#include "domains/systems/memorial_logger_internal.h"
 
 memorial_log_entry::memorial_log_entry( const std::string &preformatted_msg ) :
     preformatted_( preformatted_msg )

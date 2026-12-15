@@ -45,7 +45,7 @@
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/session_prompt_port.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/game/do_turn_split_internal.h"
+#include "domains/game/do_turn_internal.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapbuffer.h"
 #include "domains/map/mapdata.h"

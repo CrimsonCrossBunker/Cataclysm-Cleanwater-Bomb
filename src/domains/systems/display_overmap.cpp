@@ -21,7 +21,7 @@
 #include "domains/character/effect.h"
 #include "domains/npc/faction.h"
 #include "domains/game/init.h"
-#include "domains/systems/display_split_internal.h"
+#include "domains/systems/display_internal.h"
 #include "domains/movement/move_mode.h"
 #include "domains/creatures/mtype.h"
 #include "domains/worldgen/north_america_elevation.h"

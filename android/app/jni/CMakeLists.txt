@@ -116,8 +116,8 @@ endif()
 
 set(
   LUA_PLATFORM_ENABLED_SOURCES
-  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_content_registry_forwarders_a.cpp
-  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_content_registry_forwarders_b.cpp
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_content_registry_forwarders_entities.cpp
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_content_registry_forwarders_world.cpp
   ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_dialogue.cpp
   ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_mapgen_dispatch.cpp
   ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_snapshots.cpp

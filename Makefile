@@ -1074,8 +1074,8 @@ LUA_C_SOURCE_NAMES := \
   lzio.c
 LUA_C_SOURCES := $(addprefix $(SRC_DIR)/lua/,$(LUA_C_SOURCE_NAMES))
 LUA_PLATFORM_ENABLED_SOURCES := \
-  $(SRC_DIR)/scripting/lua_platform/lua_content_registry_forwarders_a.cpp \
-  $(SRC_DIR)/scripting/lua_platform/lua_content_registry_forwarders_b.cpp \
+  $(SRC_DIR)/scripting/lua_platform/lua_content_registry_forwarders_entities.cpp \
+  $(SRC_DIR)/scripting/lua_platform/lua_content_registry_forwarders_world.cpp \
   $(SRC_DIR)/scripting/lua_platform/lua_platform_dialogue.cpp \
   $(SRC_DIR)/scripting/lua_platform/lua_platform_mapgen_dispatch.cpp \
   $(SRC_DIR)/scripting/lua_platform/lua_platform_snapshots.cpp \
@@ -1088,10 +1088,10 @@ THIRD_PARTY_C_SOURCES := $(wildcard $(SRC_DIR)/third-party/zstd/common/*.c $(SRC
 HEADERS := $(wildcard $(SRC_DIR)/*.h) $(MODULAR_HEADERS)
 TESTSRC := $(wildcard tests/*.cpp)
 TESTHDR := $(wildcard tests/*.h)
-JSON_FORMATTER_SOURCES := $(wildcard tools/format/*.cpp) src/domains/systems/wcwidth.cpp src/domains/systems/json.cpp src/domains/systems/json_split_object.cpp src/domains/systems/json_split_array.cpp src/domains/systems/json_split_text_in.cpp src/domains/systems/json_split_errors_read.cpp
+JSON_FORMATTER_SOURCES := $(wildcard tools/format/*.cpp) src/domains/systems/wcwidth.cpp src/domains/systems/json.cpp src/domains/systems/json_object.cpp src/domains/systems/json_array.cpp src/domains/systems/json_text_in.cpp src/domains/systems/json_errors_read.cpp
 JSON_FORMATTER_HEADERS := $(wildcard tools/format/*.h)
 ZZIP_SOURCES := tools/save/zzip_main.cpp
-CHKJSON_SOURCES := $(wildcard src/chkjson/*.cpp) src/domains/systems/wcwidth.cpp src/domains/systems/json.cpp src/domains/systems/json_split_object.cpp src/domains/systems/json_split_array.cpp src/domains/systems/json_split_text_in.cpp src/domains/systems/json_split_errors_read.cpp
+CHKJSON_SOURCES := $(wildcard src/chkjson/*.cpp) src/domains/systems/wcwidth.cpp src/domains/systems/json.cpp src/domains/systems/json_object.cpp src/domains/systems/json_array.cpp src/domains/systems/json_text_in.cpp src/domains/systems/json_errors_read.cpp
 CLANG_TIDY_PLUGIN_SOURCES := \
   $(wildcard tools/clang-tidy-plugin/*.cpp tools/clang-tidy-plugin/*/*.cpp)
 CLANG_TIDY_PLUGIN_HEADERS := \

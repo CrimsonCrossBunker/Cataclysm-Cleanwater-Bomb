@@ -1,5 +1,5 @@
 #include "domains/systems/achievement.h"
-#include "domains/systems/achievement_split_internal.h"
+#include "domains/systems/achievement_internal.h"
 
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_variant.h"

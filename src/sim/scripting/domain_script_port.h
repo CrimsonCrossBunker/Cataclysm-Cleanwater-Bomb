@@ -16,7 +16,7 @@
 #include <vector>
 
 #include "sim/scripting/domain_script_port_ext.h"
-#include "sim/scripting/domain_script_port_hdr_types.h" // IWYU pragma: export
+#include "sim/scripting/domain_script_port_types.h" // IWYU pragma: export
 #include "sim/scripting/domain_script_types.h"
 
 class Character;

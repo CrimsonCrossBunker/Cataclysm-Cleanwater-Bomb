@@ -31,6 +31,7 @@
 #include "domains/systems/debug.h"
 #include "domains/character/effect.h"
 #include "domains/systems/flexbuffer_json.h"
+#include "domains/game/init.h"
 #include "domains/game/sim_world.h"
 #include "protocol/command.h"
 #include "sim/world/command_dispatcher.h"
@@ -56,15 +57,20 @@
 #include "domains/game/world_ops.h"
 #include "domains/items/item_pockets_ops.h"
 
-#include "session/dev_bridge_split_internal.h"
+#include "session/dev_bridge_internal.h"
 
 namespace ccb::internal::dev_bridge_split
 {
 
 bridge_state &state()
 {
-    static bridge_state s;
-    return s;
+    DynamicDataLoader &loader = DynamicDataLoader::get_instance();
+    if( auto ptr = loader.dev_bridge_state_ptr() ) {
+        return *ptr;
+    }
+    auto ptr = std::make_shared<bridge_state>();
+    loader.set_dev_bridge_state_ptr( ptr );
+    return *ptr;
 }
 
 static const char *status_code_name( const ccb::core::status_code code )

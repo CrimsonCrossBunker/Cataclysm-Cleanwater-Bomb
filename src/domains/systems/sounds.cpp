@@ -47,7 +47,7 @@
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 
-#include "domains/systems/sounds_split_internal.h"
+#include "domains/systems/sounds_internal.h"
 
 namespace
 {

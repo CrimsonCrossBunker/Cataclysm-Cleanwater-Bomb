@@ -20,7 +20,7 @@
 #include "domains/systems/game_constants.h"
 #include "domains/game/init.h"
 #include "domains/creatures/mtype.h"
-#include "domains/systems/display_split_internal.h"
+#include "domains/systems/display_internal.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/options.h"
 #include "domains/systems/overmapbuffer.h"

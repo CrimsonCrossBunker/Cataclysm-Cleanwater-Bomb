@@ -1,5 +1,5 @@
 #include "domains/systems/profession.h"
-#include "domains/systems/profession_split_internal.h"
+#include "domains/systems/profession_internal.h"
 #include "domains/systems/translation.h"
 #include <algorithm>
 #include <map>

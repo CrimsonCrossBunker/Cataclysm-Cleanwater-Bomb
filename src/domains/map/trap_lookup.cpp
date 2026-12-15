@@ -4,7 +4,7 @@
 #include <unordered_map>
 
 #include "domains/systems/debug.h"
-#include "domains/systems/trapfunc_split_internal.h"
+#include "domains/systems/trapfunc_internal.h"
 
 bool trapfunc::invoke( const trap_function &fn, map &here, const tripoint_bub_ms &pos,
                        Creature *creature, item *triggering_item )

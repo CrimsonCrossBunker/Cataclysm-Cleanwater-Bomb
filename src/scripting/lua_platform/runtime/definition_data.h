@@ -21,7 +21,7 @@
 #include "scripting/lua_platform/lua_platform_content.h"
 #include "scripting/lua_platform/lua_platform_content_text.h"
 #include "domains/creatures/mongroup.h"
-#include "scripting/lua_platform/runtime/definition_data_hdr_defs.h" // IWYU pragma: export
+#include "scripting/lua_platform/runtime/definition_data_systems.h" // IWYU pragma: export
 
 namespace cata::lua_platform::runtime_detail
 {

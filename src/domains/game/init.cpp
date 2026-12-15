@@ -139,7 +139,7 @@
 #include "domains/character/wound.h"
 
 
-#include "domains/game/init_split_internal.h"
+#include "domains/game/init_internal.h"
 
 namespace
 {

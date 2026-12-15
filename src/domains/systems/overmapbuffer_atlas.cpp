@@ -15,7 +15,7 @@
 #include "domains/worldgen/north_america_elevation.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
-#include "domains/systems/overmapbuffer_split_internal.h"
+#include "domains/systems/overmapbuffer_internal.h"
 
 static const oter_str_id oter_deep_rock( "deep_rock" );
 static const oter_str_id oter_open_air( "open_air" );

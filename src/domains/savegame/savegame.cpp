@@ -45,7 +45,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/game/world_ops.h"
-#include "domains/savegame/savegame_split_internal.h"
+#include "domains/savegame/savegame_stream_internal.h"
 
 static const dimension_id dimension_world_default( "default" );
 

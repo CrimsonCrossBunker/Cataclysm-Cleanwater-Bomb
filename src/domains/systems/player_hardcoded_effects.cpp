@@ -46,7 +46,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_destruction_ops.h"
 
-#include "domains/systems/player_hardcoded_effects_split_internal.h"
+#include "domains/systems/player_hardcoded_effects_internal.h"
 
 static const bionic_id bio_sleep_shutdown( "bio_sleep_shutdown" );
 static const efftype_id effect_adrenaline( "adrenaline" );
