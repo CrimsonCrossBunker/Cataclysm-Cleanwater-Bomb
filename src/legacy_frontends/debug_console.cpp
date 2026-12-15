@@ -541,14 +541,14 @@ std::optional<debug_console::eval_result_view> debug_console::consume_lua_result
     return result;
 }
 
-void debug_console::set_eoc_trace_visible( bool v )
+void debug_console::set_hook_trace_visible( bool v )
 {
-    trace_show_eoc = v;
+    trace_show_hook = v;
 }
 
-bool debug_console::eoc_trace_visible() const
+bool debug_console::hook_trace_visible() const
 {
-    return trace_show_eoc;
+    return trace_show_hook;
 }
 
 void debug_console::draw_tab_views()
@@ -650,9 +650,10 @@ void debug_console::load_persisted_state()
             }
         }
 
-        // Cross-tab toggle: trace tab reads, EOC tab writes via the
-        // visibility verb pair.
-        jo.read( "trace_show_eoc", trace_show_eoc );
+        // Cross-tab toggle for hook trace visibility in the trace feed.
+        if( !jo.read( "trace_show_hook", trace_show_hook ) ) {
+            jo.read( "trace_show_eoc", trace_show_hook );
+        }
         omni_->load( jo );
 
         // Per-tab nested state.
@@ -698,7 +699,7 @@ void debug_console::save_persisted_state() const
 
         // Cross-tab visibility flag. Trace/eval state is written under
         // "tabs":{...} by per-tab save_state.
-        jo.member( "trace_show_eoc", trace_show_eoc );
+        jo.member( "trace_show_hook", trace_show_hook );
         omni_->save( jo );
 
         jo.member( "tabs" );

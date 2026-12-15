@@ -13,8 +13,7 @@ enum char_edit_choice {
     CHAR_D_HEALTHY, CHAR_D_STATUS, CHAR_D_MISSION_ADD, CHAR_D_MISSION_EDIT,
     CHAR_D_TELE, CHAR_D_MUTATE, CHAR_D_BIONICS, CHAR_D_CLASS, CHAR_D_ATTITUDE,
     CHAR_D_OPINION, CHAR_D_PERSONALITY, CHAR_D_ADD_EFFECT, CHAR_D_ASTHMA, CHAR_D_PRINT_VARS,
-    CHAR_D_WRITE_EOCS, CHAR_D_KILL_XP, CHAR_D_CHECK_TEMP, CHAR_D_EDIT_VARS, CHAR_D_FACTION,
-    CHAR_D_ALPHA_EOC, CHAR_D_BETA_EOC
+    CHAR_D_KILL_XP, CHAR_D_CHECK_TEMP, CHAR_D_EDIT_VARS, CHAR_D_FACTION
 };
 
 std::string build_npc_debug_summary( const npc &np )
@@ -85,8 +84,6 @@ void populate_char_edit_menu( uilist &nmenu, const Character &you )
     nmenu.addentry( CHAR_D_ASTHMA, true, 'K', "%s", _( "Cause asthma attack" ) );
     nmenu.addentry( CHAR_D_MISSION_EDIT, true, 'M', "%s", _( "Edit missions (WARNING: Unstable!)" ) );
     nmenu.addentry( CHAR_D_PRINT_VARS, true, 'V', "%s", _( "Print vars to file" ) );
-    nmenu.addentry( CHAR_D_WRITE_EOCS, true, 'W', "%s",
-                    _( "Write effect_on_condition(s) to eocs.output" ) );
     nmenu.addentry( CHAR_D_EDIT_VARS, true, 'v', "%s", _( "Edit vars" ) );
 
     if( you.is_npc() ) {
@@ -96,10 +93,6 @@ void populate_char_edit_menu( uilist &nmenu, const Character &you )
         nmenu.addentry( CHAR_D_OPINION, true, 'O', "%s", _( "Set opinions" ) );
         nmenu.addentry( CHAR_D_PERSONALITY, true, 'P', "%s", _( "Set personality" ) );
         nmenu.addentry( CHAR_D_FACTION, true, 'F', "%s", _( "Set faction" ) );
-        nmenu.addentry( CHAR_D_ALPHA_EOC, true, 'r', "%s",
-                        _( "Run EOC with character as alpha talker (avatar as beta)" ) );
-        nmenu.addentry( CHAR_D_BETA_EOC, true, 't', "%s",
-                        _( "Run EOC with character as beta talker (avatar as alpha)" ) );
     }
 }
 
@@ -405,20 +398,11 @@ void apply_char_edit_misc_and_npc( Character &you, npc *np, avatar &player_chara
             }, "var_list" );
             popup( _( "Var list written to var_list.output" ) );
             break;
-        case CHAR_D_WRITE_EOCS:
-            popup( _( "C++ EOC runtime has been retired." ) );
-            break;
         case CHAR_D_EDIT_VARS: {
             global_variables::impl_t &vals = you.get_values();
             edit_vars( string_format( _( "Edit %s's variables" ), you.disp_name() ), vals );
             break;
         }
-        case CHAR_D_ALPHA_EOC:
-            run_eoc_menu( &you, true );
-            break;
-        case CHAR_D_BETA_EOC:
-            run_eoc_menu( &you );
-            break;
         default:
             break;
     }

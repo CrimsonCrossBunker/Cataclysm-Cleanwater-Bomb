@@ -188,6 +188,17 @@ bool execute_list_hooks_cli(
     }
 }
 
+std::size_t write_active_hooks_text( std::ostream &out )
+{
+    const std::shared_ptr<HookRegistry> registry = active_hook_registry();
+    if( !registry || !registry->is_frozen() ) {
+        out << "# No active frozen Lua HookRegistry.\n";
+        return 0;
+    }
+    write_hooks_text( *registry, {}, out );
+    return registry->resolved_hooks().size();
+}
+
 } // namespace cata::lua_platform
 
 #endif // CATA_ENABLE_LUA_PLATFORM

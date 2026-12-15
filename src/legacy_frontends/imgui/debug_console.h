@@ -301,7 +301,7 @@ class tab_trace_view : public console_tab_view
         std::string cached_filter;
         uint8_t cached_toggle_mask = 0;
         std::bitset<debugmode::DF_LAST> cached_log_mask;
-        bool cached_eoc_visible = true;
+        bool cached_hook_visible = true;
 };
 
 
@@ -442,10 +442,9 @@ class debug_console : public cataimgui::window
         void request_lua( const std::string &mod_id, const std::string &source );
         std::optional<eval_result_view> consume_lua_result();
 
-        // Trace tab reads; EOC tab clears when the user pins a per-EOC
-        // monitor (raw feed becomes redundant).
-        void set_eoc_trace_visible( bool v );
-        bool eoc_trace_visible() const;
+        // Trace tab reads/writes Hook trace visibility in the unified feed.
+        void set_hook_trace_visible( bool v );
+        bool hook_trace_visible() const;
 
     protected:
         void draw_controls() override;
@@ -483,8 +482,8 @@ class debug_console : public cataimgui::window
 
         int disclaimer_idx = -1;
 
-        // Cross-tab visibility flag (see {get,set}_eoc_trace_visible).
-        bool trace_show_eoc = true;
+        // Cross-tab visibility flag (see {set_,}hook_trace_visible).
+        bool trace_show_hook = true;
 
         // While set, draw() skips the window so it isn't drawn over a blocking
         // sub-UI launched from execute().

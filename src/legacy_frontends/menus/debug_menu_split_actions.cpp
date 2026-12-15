@@ -1,7 +1,26 @@
 #include "legacy_frontends/menus/debug_menu_split_internal.h"
 
+#include <cstddef>
+
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    #include "scripting/lua_platform/hook_cli.h"
+#endif
+
 namespace debug_menu
 {
+
+void write_hooks()
+{
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    std::size_t hook_count = 0;
+    write_to_file( "hooks.output", [&hook_count]( std::ostream & testfile ) {
+        hook_count = cata::lua_platform::write_active_hooks_text( testfile );
+    }, "hooks" );
+    popup( string_format( _( "Wrote %zu Lua hook(s) to hooks.output" ), hook_count ) );
+#else
+    popup( _( "Lua Platform is disabled in this build." ) );
+#endif
+}
 
 void append_debug_actions_part_1( std::vector<debug_action_entry> &out )
 {
@@ -449,18 +468,11 @@ void append_debug_actions_part_5( std::vector<debug_action_entry> &out )
             translate_marker( "Dump every global variable to a file in the save dir" )
         },
         {
-            debug_menu_index::ACTIVATE_EOC, translate_marker( "Activate EOC" ), "eoc activate effect", "Data", []()
+            debug_menu_index::WRITE_HOOKS, translate_marker( "Write hooks" ), "hook lua write export dump", "Data", []()
             {
-                run_eoc_menu();
+                write_hooks();
             },
-            translate_marker( "Open the EOC picker and fire one against the avatar" )
-        },
-        {
-            debug_menu_index::WRITE_GLOBAL_EOCS, translate_marker( "Write EOCs" ), "eoc write export dump", "Data", []()
-            {
-                popup( _( "C++ EOC runtime has been retired." ) );
-            },
-            translate_marker( "Retired C++ EOC dump action" )
+            translate_marker( "Dump registered Lua hooks to hooks.output" )
         },
     };
     // NOLINTEND(cata-no-static-translation)

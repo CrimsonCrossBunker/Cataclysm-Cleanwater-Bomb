@@ -2,6 +2,7 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
+#include <chrono>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -9,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "domains/systems/debug_capture.h"
 #include "scripting/lua_platform/lua_platform_runtime_internal.h"
 
 namespace cata::lua_platform
@@ -52,6 +54,35 @@ struct PurityScope {
     }
     ~PurityScope() {
         reg.leave_purity_guard();
+    }
+};
+
+struct HookTraceScope {
+    const std::string *hook_id = nullptr;
+    int depth = 0;
+    bool success = false;
+    std::chrono::steady_clock::time_point started;
+
+    HookTraceScope( const std::string &id, const std::size_t current_depth ) noexcept {
+        if( debug_menu::debug_capture::is_hook_tracing() ) {
+            hook_id = &id;
+            depth = static_cast<int>( current_depth );
+            started = std::chrono::steady_clock::now();
+        }
+    }
+
+    void mark_success() noexcept {
+        success = true;
+    }
+
+    ~HookTraceScope() {
+        if( hook_id == nullptr ) {
+            return;
+        }
+        const auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
+                                 std::chrono::steady_clock::now() - started );
+        debug_menu::debug_capture::instance().push_hook_trace(
+            *hook_id, success, elapsed, depth );
     }
 };
 
@@ -386,6 +417,7 @@ bool HookRegistry::eval_when_value(
             stack.pop_back();
         }
     } pop{ call_stack_ };
+    HookTraceScope trace( hook.id, call_stack_.size() );
 
     const sol::object p_lua = marshal_to_lua( *when_rt->lua, params_val, *when_rt );
     const EntrySinkGuard sink_guard = make_synced_entry_sink(
@@ -398,7 +430,9 @@ bool HookRegistry::eval_when_value(
     if( !res.valid() ) {
         throw std::runtime_error( extract_lua_error( res, hook.id + ":when" ) );
     }
-    return res.return_count() > 0 && is_lua_truthy( sol::object( res[0] ) );
+    const bool matched = res.return_count() > 0 && is_lua_truthy( sol::object( res[0] ) );
+    trace.mark_success();
+    return matched;
 }
 
 std::vector<HookValue> HookRegistry::call_slot(
@@ -424,7 +458,10 @@ std::vector<HookValue> HookRegistry::call_slot(
             stack.pop_back();
         }
     } pop{ call_stack_ };
-    return invoke_chain( hook, frame_index, frame_id, 0, params_val );
+    HookTraceScope trace( hook.id, call_stack_.size() );
+    std::vector<HookValue> result = invoke_chain( hook, frame_index, frame_id, 0, params_val );
+    trace.mark_success();
+    return result;
 }
 
 std::vector<HookValue> HookRegistry::query_slot(
@@ -451,6 +488,7 @@ std::vector<HookValue> HookRegistry::query_slot(
             stack.pop_back();
         }
     } pop{ call_stack_ };
+    HookTraceScope trace( hook.id, call_stack_.size() );
     if( hook.winning_when.valid() ) {
         const std::shared_ptr<runtime> when_rt = hook.when_owner.lock();
         if( !when_rt || !when_rt->lua ) {
@@ -469,13 +507,17 @@ std::vector<HookValue> HookRegistry::query_slot(
             throw std::runtime_error( extract_lua_error( when_res, hook.id + ":when" ) );
         }
         if( when_res.return_count() == 0 ) {
+            trace.mark_success();
             return { HookValue( std::monostate{} ) };
         }
         if( !is_lua_truthy( sol::object( when_res[0] ) ) ) {
+            trace.mark_success();
             return { marshal_from_lua( sol::object( when_res[0] ), when_rt.get(), hook.id ) };
         }
     }
-    return invoke_chain( hook, frame_index, frame_id, 0, params_val );
+    std::vector<HookValue> result = invoke_chain( hook, frame_index, frame_id, 0, params_val );
+    trace.mark_success();
+    return result;
 }
 
 bool HookRegistry::eval_when_slot(
@@ -505,6 +547,7 @@ void HookRegistry::emit_slot(
             stack.pop_back();
         }
     } pop{ call_stack_ };
+    HookTraceScope trace( hook.id, call_stack_.size() );
 
     if( hook.winning_run.valid() ) {
         static_cast<void>( invoke_target_run( hook, params_val ) );
@@ -526,6 +569,7 @@ void HookRegistry::emit_slot(
             throw std::runtime_error( extract_lua_error( res, hook.id ) );
         }
     }
+    trace.mark_success();
 }
 
 std::vector<HookValue> HookRegistry::dispatch_value_by_id(
@@ -557,7 +601,10 @@ std::vector<HookValue> HookRegistry::dispatch_value_by_id(
             stack.pop_back();
         }
     } pop{ call_stack_ };
-    return invoke_chain( *hook, frame_index, frame_id, 0, params_val );
+    HookTraceScope trace( hook->id, call_stack_.size() );
+    std::vector<HookValue> result = invoke_chain( *hook, frame_index, frame_id, 0, params_val );
+    trace.mark_success();
+    return result;
 }
 
 } // namespace cata::lua_platform

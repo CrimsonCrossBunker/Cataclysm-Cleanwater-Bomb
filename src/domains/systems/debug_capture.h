@@ -43,10 +43,10 @@ struct event_log_entry {
     std::string fields_oneline;
 };
 
-struct eoc_trace_entry {
+struct hook_trace_entry {
     // Field order packs the 8/4/4/1-byte members after the string to minimize
     // padding.
-    std::string eoc_id;
+    std::string hook_id;
     int64_t us;
     int turn_num;
     int depth;
@@ -85,7 +85,7 @@ struct trace_file_settings {
     capture_format format = capture_format::jsonl;
     std::string path = "config/debug_trace.jsonl";
     size_t rotate_mib = 50;
-    std::set<std::string> sources = { "events", "eoc", "monitors", "log" };
+    std::set<std::string> sources = { "events", "hooks", "monitors", "log" };
 
     // Whether this source should currently be written to the trace file.
     bool wants( const std::string &src ) const {
@@ -96,14 +96,14 @@ struct trace_file_settings {
 struct capture_settings {
     size_t log_ring_size = 2000;
     size_t event_ring_size = 5000;
-    size_t eoc_trace_ring_size = 5000;
+    size_t hook_trace_ring_size = 5000;
 
     // Main gate. When false, push_* and tick_monitors short-circuit
     // (freeze capture without flipping every sub-toggle).
     bool main_enabled = true;
     bool add_msg_debug_capture = true;
     bool event_bus_capture = false;
-    bool eoc_trace_capture = false;
+    bool hook_trace_capture = false;
 
     trace_file_settings trace_file;
 };
@@ -130,20 +130,20 @@ class debug_capture
 
         void push_debug_log( debugmode::debug_filter type, const std::string &msg );
         void push_event( const cata::event &e );
-        void push_eoc_trace( const std::string &eoc_id, bool success,
-                             std::chrono::microseconds us, int depth );
+        void push_hook_trace( const std::string &hook_id, bool success,
+                              std::chrono::microseconds us, int depth );
 
         const std::deque<debug_log_entry> &logs() const;
         const std::deque<event_log_entry> &events() const;
-        const std::deque<eoc_trace_entry> &eoc_traces() const;
+        const std::deque<hook_trace_entry> &hook_traces() const;
 
         void clear_logs();
         void clear_events();
-        void clear_eoc_traces();
+        void clear_hook_traces();
 
         void resize_log_ring( size_t n );
         void resize_event_ring( size_t n );
-        void resize_eoc_trace_ring( size_t n );
+        void resize_hook_trace_ring( size_t n );
 
         // Serialize / restore the user-facing capture toggles, ring sizes,
         // and JSONL writer config into a flat object the caller wraps in
@@ -159,9 +159,9 @@ class debug_capture
 
         static void tick_if_active();
 
-        // Fast `eoc_trace_capture` flag check without exposing the
+        // Fast `hook_trace_capture` flag check without exposing the
         // settings struct to the call site.
-        static bool is_eoc_tracing();
+        static bool is_hook_tracing();
 
         debug_capture( const debug_capture & ) = delete;
         debug_capture &operator=( const debug_capture & ) = delete;

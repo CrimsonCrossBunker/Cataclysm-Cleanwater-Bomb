@@ -248,7 +248,6 @@ tripoint_abs_ms player_picks_tile();
 void monster_ammo_edit( monster &mon );
 std::string query_var_value_text();
 void edit_vars( std::string const &title, global_variables::impl_t &vars );
-void run_eoc_menu( Creature * = nullptr, bool = false );
 int creature_uilist();
 void monster_edit_menu();
 int info_uilist();
@@ -321,6 +320,7 @@ void print_overmaps();
 void run_imgui_demo();
 void write_city_list();
 void write_global_vars();
+void write_hooks();
 
 void append_debug_actions_part_1( std::vector<debug_action_entry> &out );
 void append_debug_actions_part_2( std::vector<debug_action_entry> &out );

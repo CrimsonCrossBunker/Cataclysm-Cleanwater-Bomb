@@ -457,7 +457,6 @@ void install_script_mapgen_context_api( sol::state &lua )
         "place_computer", &script_mapgen_context::place_computer,
         "add_computer_option", &script_mapgen_context::add_computer_option,
         "add_computer_failure", &script_mapgen_context::add_computer_failure,
-        "add_computer_eoc", &script_mapgen_context::add_computer_eoc,
         "set_computer_access_handler",
         &script_mapgen_context::set_computer_access_handler,
         "add_computer_chat_topic", &script_mapgen_context::add_computer_chat_topic,

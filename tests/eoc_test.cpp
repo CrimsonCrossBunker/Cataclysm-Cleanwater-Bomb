@@ -49,6 +49,7 @@
     #include "scripting/lua_platform/lua_platform_runtime.h"
     #include "scripting/lua_platform/lua_platform_runtime_internal.h"
     #include "scripting/lua_platform/lua_platform_sol.h"
+    #include "scripting/lua_platform/rt_services/impl.h"
     #include "lua_platform_test_map_support.h"
 #endif
 
@@ -454,8 +455,28 @@ TEST_CASE( "lua_platform_retired_eoc_compatibility_stubs",
     REQUIRE( transaction.ready() );
     const tripoint_bub_ms pos =
         cata::lua_platform::test::platform_mapgen_callback_transaction_test_fixture::position();
-    CHECK_NOTHROW( fixture.context.add_computer_eoc( pos.x(), pos.y(), "legacy_computer_eoc" ) );
-    CHECK_THROWS( fixture.context.add_computer_eoc( pos.x(), pos.y(), "" ) );
+    const auto ctx_ptr = std::shared_ptr<cata::lua_platform::script_mapgen_context>(
+                             std::shared_ptr<void> {}, &fixture.context );
+    const sol::table retired_eoc_computer = lua.script( R"(
+        return {
+            name = "Test Terminal",
+            eocs = { "legacy_computer_eoc" },
+        }
+    )" );
+    CHECK_THROWS_WITH(
+        cata::lua_platform::rt_services_detail::apply_platform_mapgen_computer(
+            *runtime, ctx_ptr, retired_eoc_computer, pos.x(), pos.y() ),
+        Catch::Matchers::Contains( "access_handler" ) &&
+        Catch::Matchers::Contains( "ccb_hooks" ) );
+    const sol::table empty_eoc_computer = lua.script( R"(
+        return {
+            name = "Empty EOC Terminal",
+            eocs = {},
+        }
+    )" );
+    CHECK_NOTHROW(
+        cata::lua_platform::rt_services_detail::apply_platform_mapgen_computer(
+            *runtime, ctx_ptr, empty_eoc_computer, pos.x(), pos.y() ) );
 }
 #endif // CATA_ENABLE_LUA_PLATFORM
 

@@ -432,8 +432,6 @@ void tab_data_view::draw_body( debug_console &host )
     framed_section( "data_edit", "Edit & inspect", [&]() {
         host.debug_button( debug_menu_index::EDIT_GLOBAL_VARS );
         ImGui::SameLine();
-        host.debug_button( debug_menu_index::ACTIVATE_EOC );
-        ImGui::SameLine();
         host.debug_button( debug_menu_index::EDIT_FACTION );
         ImGui::SameLine();
         host.debug_button( debug_menu_index::TALK_TOPIC );
@@ -456,7 +454,7 @@ void tab_data_view::draw_body( debug_console &host )
     } );
 
     framed_section( "data_export", "Export & print", [&]() {
-        host.debug_button( debug_menu_index::WRITE_GLOBAL_EOCS );
+        host.debug_button( debug_menu_index::WRITE_HOOKS );
         ImGui::SameLine();
         host.debug_button( debug_menu_index::WRITE_GLOBAL_VARS );
         ImGui::SameLine();

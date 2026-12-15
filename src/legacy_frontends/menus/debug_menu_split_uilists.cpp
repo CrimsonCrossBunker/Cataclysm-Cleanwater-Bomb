@@ -161,11 +161,6 @@ void edit_vars( std::string const &title, global_variables::impl_t &vars )
     }
 }
 
-void run_eoc_menu( Creature *, bool )
-{
-    popup( _( "C++ EOC runtime has been retired; use the Lua Platform debug tab." ) );
-}
-
 int creature_uilist()
 {
     std::vector<uilist_entry> uilist_initializer = {
@@ -180,7 +175,7 @@ namespace
 
 enum monster_edit_choice {
     MON_D_HP, MON_D_MORALE, MON_D_AGGRO, MON_D_ADD_EFFECT, MON_D_ADD_AMMO,
-    MON_D_TELE, MON_D_WANDER_DES, MON_D_WANDER, MON_D_ALPHA_EOC, MON_D_BETA_EOC
+    MON_D_TELE, MON_D_WANDER_DES, MON_D_WANDER
 };
 
 std::string build_monster_debug_summary( const monster &critter )
@@ -285,12 +280,6 @@ void apply_monster_edit_action( monster *critter, int ret )
             }
             break;
         }
-        case MON_D_ALPHA_EOC:
-            run_eoc_menu( critter, true );
-            break;
-        case MON_D_BETA_EOC:
-            run_eoc_menu( critter );
-            break;
     }
 }
 
@@ -333,10 +322,6 @@ void monster_edit_menu()
     nmenu.addentry( MON_D_WANDER_DES, true, 'W', "%s",
                     _( "Set wander destination (also sets wander desire to 1000 turns)" ) );
     nmenu.addentry( MON_D_WANDER, true, 'w', "%s", _( "Set wander desire" ) );
-    nmenu.addentry( MON_D_ALPHA_EOC, true, 'r', "%s",
-                    _( "Run EOC with monster as alpha talker (avatar as beta)" ) );
-    nmenu.addentry( MON_D_BETA_EOC, true, 't', "%s",
-                    _( "Run EOC with monster as beta talker (avatar as alpha)" ) );
 
     nmenu.query();
     apply_monster_edit_action( critter, nmenu.ret );
@@ -373,7 +358,7 @@ int info_uilist()
         { uilist_entry( debug_menu_index::PRINT_FACTION_INFO, true, 'f', _( "Print factions info to console" ) ) },
         { uilist_entry( debug_menu_index::PRINT_NPC_MAGIC, true, 'M', _( "Print NPC magic info to console" ) ) },
         { uilist_entry( debug_menu_index::TEST_WEATHER, true, 'W', _( "Test weather" ) ) },
-        { uilist_entry( debug_menu_index::WRITE_GLOBAL_EOCS, true, 'C', _( "Write global effect_on_condition(s) to eocs.output" ) ) },
+        { uilist_entry( debug_menu_index::WRITE_HOOKS, true, 'C', _( "Write registered Lua hooks to hooks.output" ) ) },
         { uilist_entry( debug_menu_index::WRITE_GLOBAL_VARS, true, 'G', _( "Write global var(s) to var_list.output" ) ) },
         { uilist_entry( debug_menu_index::WRITE_TIMED_EVENTS, true, 'E', _( "Write Timed (E)vents to timed_event_list.output" ) ) },
         { uilist_entry( debug_menu_index::EDIT_GLOBAL_VARS, true, 'a', _( "Edit global v(a)rs" ) ) },
@@ -398,7 +383,6 @@ int game_uilist()
         { uilist_entry( debug_menu_index::SHOW_MSG, true, 'd', _( "Show debug message" ) ) },
         { uilist_entry( debug_menu_index::CRASH_GAME, true, 'C', _( "Crash game (test crash handling)" ) ) },
         { uilist_entry( debug_menu_index::TEST_END_SCREEN, true, 'T', _( "Show end screen (game over/graveyard)" ) ) },
-        { uilist_entry( debug_menu_index::ACTIVATE_EOC, true, 'E', _( "Activate EOC" ) ) },
         { uilist_entry( debug_menu_index::QUIT_NOSAVE, true, 'Q', _( "Quit to main menu" ) )  },
         { uilist_entry( debug_menu_index::QUICKLOAD, true, 'q', _( "Quickload" ) )  },
         { uilist_entry( debug_menu_index::SNAPSHOT_MENU, true, 'n', _( "Snapshot save/load menu" ) )  },

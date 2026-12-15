@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -33,6 +34,7 @@
 #include "item.h"
 #include "legacy_frontends/avatar.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "scripting/lua_platform/hook_registry.h"
 #include "scripting/lua_platform/lua_platform_loader.h"
 
 namespace debug_menu
@@ -446,7 +448,7 @@ void tab_lua_view::draw_body( debug_console &host )
 
 const char *tab_eoc_view::label() const
 {
-    return "EOC";
+    return "Hooks";
 }
 
 void tab_eoc_view::load_state( const JsonObject &nested )
@@ -522,9 +524,54 @@ void tab_eoc_view::draw_eval_panel( debug_console &host )
 
 void tab_eoc_view::draw_eoc_browser( debug_console & )
 {
-    ImGui::SeparatorText( "Browser" );
-    ImGui::TextDisabled( "%s",
-                         "C++ EOC runtime has been retired; use the Lua tab for Lua Platform v1 scripts and turn tasks." );
+    ImGui::SeparatorText( "Hooks" );
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    const std::shared_ptr<cata::lua_platform::HookRegistry> registry =
+        cata::lua_platform::active_hook_registry();
+    if( !registry || !registry->is_frozen() || registry->resolved_hooks().empty() ) {
+        ImGui::TextDisabled( "%s",
+                             "No active Lua hooks registered; load a world or use the Lua tab." );
+        return;
+    }
+    ImGui::SetNextItemWidth( 260.0f );
+    ImGui::InputTextWithHint( "##hook_filter", "Filter hook ID or mod...", &eoc_filter );
+    const auto &hooks = registry->resolved_hooks();
+    ImGui::SameLine();
+    ImGui::TextDisabled( "%zu registered", hooks.size() );
+    if( !ImGui::BeginTable( "hook_browser", 3,
+                            ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders |
+                            ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingStretchProp,
+                            ImVec2( 0.0f, ImGui::GetContentRegionAvail().y ) ) ) {
+        return;
+    }
+    ImGui::TableSetupColumn( "Hook ID", ImGuiTableColumnFlags_WidthStretch, 3.0f );
+    ImGui::TableSetupColumn( "Kind", ImGuiTableColumnFlags_WidthFixed, 60.0f );
+    ImGui::TableSetupColumn( "Winner", ImGuiTableColumnFlags_WidthStretch, 1.5f );
+    ImGui::TableHeadersRow();
+    for( const cata::lua_platform::ResolvedHook &hook : hooks ) {
+        const std::string &winner = !hook.run_owner_mod_id.empty()
+                                    ? hook.run_owner_mod_id : hook.owner_mod_id;
+        if( !eoc_filter.empty() &&
+            hook.id.find( eoc_filter ) == std::string::npos &&
+            winner.find( eoc_filter ) == std::string::npos ) {
+            continue;
+        }
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        if( ImGui::Selectable( hook.id.c_str(), eoc_selected_id == hook.id,
+                               ImGuiSelectableFlags_SpanAllColumns ) ) {
+            eoc_selected_id = hook.id;
+        }
+        ImGui::TableNextColumn();
+        const std::string_view kind_sv = cata::lua_platform::HookRegistry::hook_kind_name( hook.kind );
+        ImGui::TextUnformatted( kind_sv.data(), kind_sv.data() + kind_sv.size() );
+        ImGui::TableNextColumn();
+        ImGui::TextUnformatted( winner.c_str() );
+    }
+    ImGui::EndTable();
+#else
+    ImGui::TextDisabled( "%s", "Lua Platform is disabled in this build." );
+#endif
 }
 
 } // namespace debug_menu

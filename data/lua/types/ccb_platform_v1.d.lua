@@ -13241,11 +13241,6 @@ function ScriptMapgenContext:add_computer_failure(x, y, failure) end
 
 ---@param x integer
 ---@param y integer
----@param eoc_id string
-function ScriptMapgenContext:add_computer_eoc(x, y, eoc_id) end
-
----@param x integer
----@param y integer
 ---@param handler_id string
 function ScriptMapgenContext:set_computer_access_handler(x, y, handler_id) end
 

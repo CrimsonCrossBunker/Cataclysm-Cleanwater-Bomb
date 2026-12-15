@@ -151,17 +151,17 @@ void draw_trace_ring_controls( debug_capture &cap, capture_settings &s )
         ImGui::SetTooltip( "%s", "Drop every entry from the captured-event ring" );
     }
     ImGui::SameLine();
-    int eoc_n = static_cast<int>( s.eoc_trace_ring_size );
+    int hook_n = static_cast<int>( s.hook_trace_ring_size );
     ImGui::SetNextItemWidth( ring_w );
-    if( ImGui::SliderInt( "##ring_eoc", &eoc_n, 100, 50000, "EOC %d" ) ) {
-        cap.resize_eoc_trace_ring( static_cast<size_t>( eoc_n ) );
+    if( ImGui::SliderInt( "##ring_hook", &hook_n, 100, 50000, "Hook %d" ) ) {
+        cap.resize_hook_trace_ring( static_cast<size_t>( hook_n ) );
     }
     ImGui::SameLine();
-    if( ImGui::SmallButton( "Clr##eoc" ) ) {
-        cap.clear_eoc_traces();
+    if( ImGui::SmallButton( "Clr##hook" ) ) {
+        cap.clear_hook_traces();
     }
     if( ImGui::IsItemHovered() ) {
-        ImGui::SetTooltip( "%s", "Drop every entry from the captured-EOC-trace ring" );
+        ImGui::SetTooltip( "%s", "Drop every entry from the captured-hook-trace ring" );
     }
 }
 
@@ -189,10 +189,10 @@ void draw_trace_capture_flags( capture_settings &s )
                            "Capture every event_bus emission (no per-category gate)" );
     }
     ImGui::SameLine();
-    ImGui::Checkbox( "EOC fire trace", &s.eoc_trace_capture );
+    ImGui::Checkbox( "Hook fire trace", &s.hook_trace_capture );
     if( ImGui::IsItemHovered() ) {
         ImGui::SetTooltip( "%s",
-                           "Capture EOC activations with success, depth and timing" );
+                           "Capture Lua hook dispatches with success, depth and timing" );
     }
     if( !debug_mode ) {
         ImGui::TextColored( ImVec4( 0.95f, 0.7f, 0.4f, 1.0f ), "%s",
@@ -253,12 +253,12 @@ void draw_trace_view_section( debug_console &host, bool &show_log, bool &show_ev
             ImGui::SetTooltip( "%s", "Show captured event_bus events in the feed" );
         }
         ImGui::SameLine();
-        bool eoc_visible = host.eoc_trace_visible();
-        if( ImGui::Checkbox( "EOC", &eoc_visible ) ) {
-            host.set_eoc_trace_visible( eoc_visible );
+        bool hook_visible = host.hook_trace_visible();
+        if( ImGui::Checkbox( "Hook", &hook_visible ) ) {
+            host.set_hook_trace_visible( hook_visible );
         }
         if( ImGui::IsItemHovered() ) {
-            ImGui::SetTooltip( "%s", "Show captured EOC fire traces in the feed" );
+            ImGui::SetTooltip( "%s", "Show captured Lua hook fire traces in the feed" );
         }
         ImGui::SameLine();
         ImGui::Checkbox( "Monitor", &show_monitor );
@@ -292,7 +292,7 @@ bool trace_matches_filter( const std::string &trace_filter,
 }
 
 void collect_trace_rows( debug_capture &cap, bool show_log, bool show_event,
-                         bool show_monitor, bool eoc_visible,
+                         bool show_monitor, bool hook_visible,
                          const std::bitset<debugmode::DF_LAST> &log_category_mask,
                          const std::string &trace_filter, const trace_row_sink &sink )
 {
@@ -319,12 +319,12 @@ void collect_trace_rows( debug_capture &cap, bool show_log, bool show_event,
             }
         }
     }
-    if( eoc_visible ) {
-        for( const eoc_trace_entry &t : cap.eoc_traces() ) {
+    if( hook_visible ) {
+        for( const hook_trace_entry &t : cap.hook_traces() ) {
             const std::string body = string_format( "%s us=%ld depth=%d",
                                                     t.success ? "ok" : "fail", t.us, t.depth );
-            if( trace_matches_filter( trace_filter, t.eoc_id, body ) ) {
-                sink( t.turn_num, 2, t.eoc_id, body, -1 );
+            if( trace_matches_filter( trace_filter, t.hook_id, body ) ) {
+                sink( t.turn_num, 2, t.hook_id, body, -1 );
             }
         }
     }
@@ -559,20 +559,20 @@ void tab_trace_view::draw_body( debug_console &host )
                              trace_show_monitor, trace_autoscroll,
                              log_category_mask, trace_filter );
 
-    const bool eoc_visible = host.eoc_trace_visible();
+    const bool hook_visible = host.hook_trace_visible();
     const uint8_t now_mask = ( trace_show_log ? 1 : 0 ) |
                              ( trace_show_event ? 2 : 0 ) |
                              ( trace_show_monitor ? 4 : 0 );
     const uint64_t now_gen = cap.feed_generation();
     const bool need_rebuild = now_gen != cached_feed_gen
                               || now_mask != cached_toggle_mask
-                              || eoc_visible != cached_eoc_visible
+                              || hook_visible != cached_hook_visible
                               || trace_filter != cached_filter
                               || log_category_mask != cached_log_mask;
     if( need_rebuild ) {
         cached_rows.clear();
         collect_trace_rows( cap, trace_show_log, trace_show_event,
-                            trace_show_monitor, eoc_visible,
+                            trace_show_monitor, hook_visible,
                             log_category_mask, trace_filter,
                             [&]( int turn, int source, std::string lbl, std::string body, int log_cat ) {
             cached_rows.push_back( { turn, source, std::move( lbl ), std::move( body ), log_cat } );
@@ -583,13 +583,13 @@ void tab_trace_view::draw_body( debug_console &host )
         } );
         cached_feed_gen = now_gen;
         cached_toggle_mask = now_mask;
-        cached_eoc_visible = eoc_visible;
+        cached_hook_visible = hook_visible;
         cached_filter = trace_filter;
         cached_log_mask = log_category_mask;
     }
     const std::vector<trace_row> &rows = cached_rows;
 
-    static const char *const source_names[] = { "Log", "Event", "EOC" };
+    static const char *const source_names[] = { "Log", "Event", "Hook" };
     static const ImVec4 source_colors[] = {
         ImVec4( 0.6f, 0.9f, 1.0f, 1.0f ),
         ImVec4( 0.7f, 1.0f, 0.7f, 1.0f ),
@@ -613,7 +613,7 @@ void tab_trace_view::draw_body( debug_console &host )
     }
     uint64_t key = lk_mix( now_gen, rows.size() );
     key = lk_mix( key, now_mask );
-    key = lk_mix( key, eoc_visible ? 1u : 0u );
+    key = lk_mix( key, hook_visible ? 1u : 0u );
     key = lk_mix( key, log_category_mask.to_ullong() );
     key = lk_str( key, trace_filter );
     const std::vector<colspec<trace_row>> specs = {
