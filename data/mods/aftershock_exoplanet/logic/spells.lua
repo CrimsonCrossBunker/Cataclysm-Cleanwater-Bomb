@@ -248,7 +248,7 @@ ccb.runtime.handler("spell_stat_afs_telekinetic_force_shove_min_range", function
     return math.min(((H.spell_level(actor, "afs_telekinetic_move_creature") * 0.9) + 2) * scaling_factor(stat_intel(actor)), 40)
 end)
 
-local SPELL_IMPACTS = {
+local CASTER_FIRST_IMPACTS = {
     spell_impact_afs_cryosuit_ui_spell_afs_cryosuit_ui_eoc = "aftershock_exoplanet:exoplanet_environment.afs_cryosuit_ui_eoc",
     spell_impact_shock_mine_control = "aftershock_exoplanet:cybernetics_hacking.shock_mine_control",
     spell_impact_afs_classless_toggleable_concentration_end_afs_end_psi = "aftershock_exoplanet:esper_psionics.afs_end_psi_powers_maintained",
@@ -261,22 +261,36 @@ local SPELL_IMPACTS = {
     spell_impact_afs_precog_dodge_bonus_afs_precog_dodge_bonus_initiate = "aftershock_exoplanet:esper_psionics.afs_precog_dodge_bonus_initiate",
     spell_impact_afs_precog_melee_enhance_afs_precog_melee_enhance_initiate = "aftershock_exoplanet:esper_psionics.afs_precog_melee_enhance_initiate",
     spell_impact_afs_telekinetic_momentum_afs_telekin_momentum_initiate = "aftershock_exoplanet:esper_psionics.afs_telekin_momentum_initiate",
-    spell_impact_afs_telekinetic_wave_afs_telekin_wave_targets = "aftershock_exoplanet:esper_psionics.afs_telekin_wave_targets",
     spell_impact_afs_telekinetic_move_item_afs_telekinetic_far_hand_selector = "aftershock_exoplanet:esper_psionics.afs_telekinetic_far_hand_selector",
     spell_impact_afs_telekinetic_move_creature_afs_telekinetic_force_shove = "aftershock_exoplanet:esper_psionics.afs_telekinetic_force_shove_selector",
-    spell_impact_afs_telekinetic_force_shove_away_target_afs_telekinetic = "aftershock_exoplanet:esper_psionics.afs_telekinetic_force_shove_push_checker",
-    spell_impact_afs_telekinetic_force_shove_toward_target_afs_telekinetic = "aftershock_exoplanet:esper_psionics.afs_telekinetic_force_shove_pull_checker",
     spell_impact_afs_telepathic_shield_afs_telepath_shield_initiate = "aftershock_exoplanet:esper_psionics.afs_telepath_shield_initiate",
     spell_impact_afs_telepathic_mind_sense_afs_telepath_sense_minds_initiate = "aftershock_exoplanet:esper_psionics.afs_telepath_sense_minds_initiate",
     spell_impact_afs_telepathic_suggestion_afs_telepath_suggestion_initiate = "aftershock_exoplanet:esper_psionics.afs_telepath_suggestion_initiate",
     spell_impact_afs_motion_sensor_spell_afs_motion_sensor_eoc = "aftershock_exoplanet:cybernetics_hacking.afs_motion_sensor_eoc",
 }
 
-for handler_id, hook_id in pairs(SPELL_IMPACTS) do
+-- Targeted impacts where hook actor = struck victim and target = caster.
+local TARGET_FIRST_IMPACTS = {
+    spell_impact_afs_telekinetic_wave_afs_telekin_wave_targets = "aftershock_exoplanet:esper_psionics.afs_telekin_wave_targets",
+    spell_impact_afs_telekinetic_force_shove_away_target_afs_telekinetic = "aftershock_exoplanet:esper_psionics.afs_telekinetic_force_shove_push_checker",
+    spell_impact_afs_telekinetic_force_shove_toward_target_afs_telekinetic = "aftershock_exoplanet:esper_psionics.afs_telekinetic_force_shove_pull_checker",
+}
+
+for handler_id, hook_id in pairs(CASTER_FIRST_IMPACTS) do
     ccb.runtime.handler(handler_id, function(payload)
         hooks.call(hook_id, {
             actor = payload and payload.caster or nil,
             target = payload and payload.target_creature or nil,
+            spell_level = payload and payload.level or 0,
+        })
+    end)
+end
+
+for handler_id, hook_id in pairs(TARGET_FIRST_IMPACTS) do
+    ccb.runtime.handler(handler_id, function(payload)
+        hooks.call(hook_id, {
+            actor = payload and payload.target_creature or nil,
+            target = payload and payload.caster or nil,
             spell_level = payload and payload.level or 0,
         })
     end)

@@ -12,6 +12,7 @@
 
 #include "domains/camp/basecamp.h"
 #include "domains/character/character_id.h"
+#include "domains/computer/computer.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/monster.h"
@@ -180,6 +181,7 @@ std::size_t game_handle::identity_generation() const noexcept
             return vehicle_identity_ ? vehicle_identity_generation_ : 0;
         case game_handle_kind::camp:
             return camp_identity_ ? camp_identity_generation_ : 0;
+        case game_handle_kind::computer:
         case game_handle_kind::none:
             return 0;
     }
@@ -334,6 +336,11 @@ std::optional<game_handle_error> game_handle::validation_error(
                     "invalid_camp",
                     "The GameHandle does not reference a live camp"
                 };
+            }
+            break;
+        case game_handle_kind::computer:
+            if( !computer_ || computer_.get() == nullptr ) {
+                return destroyed_error( kind_ );
             }
             break;
         case game_handle_kind::none:
@@ -681,6 +688,8 @@ std::string_view game_handle_kind_name( const game_handle_kind kind )
             return "vehicle_part";
         case game_handle_kind::camp:
             return "camp";
+        case game_handle_kind::computer:
+            return "computer";
     }
     throw std::invalid_argument( "unknown GameHandle kind" );
 }

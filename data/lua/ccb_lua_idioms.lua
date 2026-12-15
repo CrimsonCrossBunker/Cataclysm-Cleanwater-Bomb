@@ -31,6 +31,7 @@ local function attach_positions(H)
         return cs and cs.position and cs.position.z or 0
     end)
     define(H, "char_near_om_loc", function(actor, loc_id, radius)
+        if type(loc_id) ~= "string" or loc_id == "" then return false end
         local s = H.char_snap(actor)
         if not s or not s.creature then return false end
         return services.overmap.matches_location_near(s.creature.position:project_to('omt'), loc_id, radius)

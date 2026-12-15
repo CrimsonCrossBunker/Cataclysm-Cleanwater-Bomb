@@ -19,7 +19,7 @@ function content.register(ccb)
     local prof = ccb.content.Proficiency {
         id = "prof_lua_first_engineering",
         name = "Lua Modding Principles",
-        description = "Practical understanding of CCB Platform v1 content and runtime architectures.",
+        description = "Practical understanding of Cataclysm: Cleanwater Bomb Lua Platform v1 content and runtime architectures.",
         category = "prof_cat_lua_first",
     }
     ccb.content.add(prof)

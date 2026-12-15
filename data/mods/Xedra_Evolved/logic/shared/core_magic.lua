@@ -483,6 +483,9 @@ function core.creature_volume(actor)
 end
 
 function core.at_om_location(actor, loc_id)
+    if type(loc_id) ~= "string" or loc_id == "" then
+        return false
+    end
     local s = core.char_snap(actor)
     if not s or not s.creature then
         return false
@@ -491,6 +494,9 @@ function core.at_om_location(actor, loc_id)
 end
 
 function core.near_om_loc(actor, loc_id, radius)
+    if type(loc_id) ~= "string" or loc_id == "" then
+        return false
+    end
     local s = core.char_snap(actor)
     if not s or not s.creature then
         return false

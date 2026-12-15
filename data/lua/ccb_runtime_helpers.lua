@@ -95,6 +95,7 @@ function M.attach(H)
     end
     if H.char_at_om_location == nil then
     H.char_at_om_location = function(actor, loc_id)
+        if type(loc_id) ~= "string" or loc_id == "" then return false end
         local s = H.char_snap(actor)
         if not s or not s.creature then return false end
         return services.overmap.matches_location(s.creature.position:project_to("omt"), loc_id)

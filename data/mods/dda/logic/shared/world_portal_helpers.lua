@@ -507,11 +507,13 @@ function M.run_map_items(actor, opts)
 end
 
 function M.at_om_location(actor, loc_id)
+    if type(loc_id) ~= "string" or loc_id == "" then return false end
     local pos = M.creature_pos(actor)
     return pos ~= nil and services.overmap.matches_location(pos:project_to("omt"), loc_id)
 end
 
 function M.near_om_loc(actor, loc_id, radius)
+    if type(loc_id) ~= "string" or loc_id == "" then return false end
     local pos = M.creature_pos(actor)
     return pos ~= nil and services.overmap.matches_location_near(pos:project_to("omt"), loc_id, radius)
 end

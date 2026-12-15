@@ -194,10 +194,15 @@ ccb.runtime.handler("dlg_cond_comp_labyrinthine_safehouse_portal_storm_condition
     return (not (hooks.query("dda:portal_storm.condition_flag_dimensional_anchor", { actor = dlg.u(ctx) })))
 end)
 
+local function creature_npc(ctx)
+    local npc = dlg.npc(ctx)
+    return type(npc) == "userdata" and npc or nil
+end
+
 ccb.runtime.handler("dlg_act_comp_ls_entrance_controls2_labyrinth_access_points_ls_teleport", function(ctx)
     dlg.set_global("labyrinth_access_points", (dlg.global_num("labyrinth_access_points")) - (1))
     dlg.set_var(dlg.u(ctx), "timer_exodii_labyrinth_cooldown", services.turn())
-    hooks.call("dda:portal_storm.ls_teleport_to_labyrinth", { actor = dlg.u(ctx), target = dlg.npc(ctx) })
+    hooks.call("dda:portal_storm.ls_teleport_to_labyrinth", { actor = dlg.u(ctx), target = creature_npc(ctx) })
 end)
 
 local LABYRINTH_GROUP_9 = {
@@ -220,27 +225,27 @@ local LABYRINTH_GROUP_9 = {
 }
 for _, entry in ipairs(LABYRINTH_GROUP_9) do
     ccb.runtime.handler(entry[1], function(ctx)
-        hooks.call(entry[2], { actor = dlg.u(ctx), target = dlg.npc(ctx) })
+        hooks.call(entry[2], { actor = dlg.u(ctx), target = creature_npc(ctx) })
     end)
 end
 
 ccb.runtime.handler("dlg_act_comp_ls_passcode_door2_ls_unlock_ls_passcode_generator", function(ctx)
-    hooks.call("dda:portal_storm.ls_unlock", { actor = dlg.u(ctx), target = dlg.npc(ctx) })
-    hooks.call("dda:portal_storm.ls_passcode_generator", { actor = dlg.u(ctx), target = dlg.npc(ctx) })
+    hooks.call("dda:portal_storm.ls_unlock", { actor = dlg.u(ctx), target = creature_npc(ctx) })
+    hooks.call("dda:portal_storm.ls_passcode_generator", { actor = dlg.u(ctx), target = creature_npc(ctx) })
 end)
 
 ccb.runtime.handler("dlg_act_comp_labyrinthine_safehouse_missions_utility_space_ls_safehouse", function(ctx)
-    hooks.call("dda:portal_storm.ls_safehouse_update_utility_space_obelisk", { actor = dlg.u(ctx), target = dlg.npc(ctx) })
+    hooks.call("dda:portal_storm.ls_safehouse_update_utility_space_obelisk", { actor = dlg.u(ctx), target = creature_npc(ctx) })
     ccb.presentation.notice(ctx:expand_text(services.translate("The ground shakes for a moment, then you hear a distant, mechanical grinding.")))
 end)
 
 ccb.runtime.handler("dlg_act_comp_labyrinthine_safehouse_missions_autodoc_ls_safehouse", function(ctx)
-    hooks.call("dda:portal_storm.ls_safehouse_update_autodoc_obelisk", { actor = dlg.u(ctx), target = dlg.npc(ctx) })
+    hooks.call("dda:portal_storm.ls_safehouse_update_autodoc_obelisk", { actor = dlg.u(ctx), target = creature_npc(ctx) })
     ccb.presentation.notice(ctx:expand_text(services.translate("The ground shakes for a moment, then you hear a distant, mechanical grinding.")))
 end)
 
 ccb.runtime.handler("dlg_act_comp_labyrinthine_safehouse_missions_living_space_1_ls", function(ctx)
-    hooks.call("dda:portal_storm.ls_safehouse_update_living_space_1_obelisk", { actor = dlg.u(ctx), target = dlg.npc(ctx) })
+    hooks.call("dda:portal_storm.ls_safehouse_update_living_space_1_obelisk", { actor = dlg.u(ctx), target = creature_npc(ctx) })
     ccb.presentation.notice(ctx:expand_text(services.translate("The ground shakes for a moment, then you hear a distant, mechanical grinding.")))
 end)
 
@@ -250,6 +255,6 @@ ccb.runtime.handler("dlg_act_comp_labyrinthine_safehouse_earth_jaunt_vitamin", f
 end)
 
 ccb.runtime.handler("dlg_act_comp_labyrinthine_safehouse_string_dimension_tunnel_ls_sd_enter", function(ctx)
-    hooks.call("dda:portal_storm.ls_sd_enter_tunnel", { actor = dlg.u(ctx), target = dlg.npc(ctx) })
+    hooks.call("dda:portal_storm.ls_sd_enter_tunnel", { actor = dlg.u(ctx), target = creature_npc(ctx) })
     dlg.lose_trait(dlg.u(ctx), "LS_Passcode_string_dimension")
 end)

@@ -14,10 +14,10 @@ local function infuse_saline(volume, skill_level, empty_bag)
     local empty = id("item", empty_bag)
     return function(ctx)
         local character = ctx.character
-        if not character then return 1 end
+        if not character then return nil end
         if value(services.skills.level(character, "firstaid")) < skill_level then
             ctx:message(ccb.services.translate("You don't actually know how to use it properly."), "bad")
-            return 1
+            return nil
         end
 
         value(services.variables.set(character, "amount_of_saline_infused", volume))

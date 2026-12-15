@@ -403,7 +403,10 @@ for i = 1, #SIMPLE_ITEM_HANDLERS do
         if entry.with_item then
             args.target_item = payload and payload.item or nil
         end
-        hooks.call(entry.hook, args)
+        local executed = hooks.call(entry.hook, args)
+        if entry.ret > 0 and executed ~= true then
+            return 0
+        end
         return entry.ret
     end)
 end

@@ -18,6 +18,7 @@
 
 class Character;
 class Creature;
+class computer;
 class const_talker;
 class item;
 class vehicle;
@@ -98,6 +99,7 @@ struct native_callback_talker {
     // lookup key exposed to Lua; the receiving runtime still creates the
     // generation-safe GameHandle from the safe entity reference.
     std::optional<std::int64_t> stable_id;
+    safe_reference<computer> computer_ref;
 };
 
 native_callback_talker snapshot_native_callback_talker( const const_talker &value );

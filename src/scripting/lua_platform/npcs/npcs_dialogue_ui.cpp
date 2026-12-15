@@ -1,5 +1,11 @@
 #include "scripting/lua_platform/npcs/npcs_internal.h"
+#include "domains/character/player_session_state.h"
+#include "domains/computer/computer.h"
+#include "domains/creatures/monster.h"
+#include "domains/dialogue/talker.h"
+#include "domains/dialogue/talker_furniture.h"
 #include "sim/prompts/session_prompt_port.h"
+#include "sim/world/world_runtime.h"
 #include "sim/world/world_sim_ops.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -129,23 +135,75 @@ sol::table offer_item_to_npc(
                state, sol::make_object( state, std::move( value ) ) );
 }
 
+std::optional<game_handle> extract_dialogue_target_handle(
+    const sol::object &target )
+{
+    if( target.is<game_handle>() ) {
+        return target.as<game_handle>();
+    }
+    if( target.get_type() == sol::type::table ) {
+        const sol::table tbl = target.as<sol::table>();
+        const sol::object mt_obj = tbl[sol::metatable_key];
+        if( mt_obj.valid() && mt_obj.get_type() == sol::type::table ) {
+            const sol::object hidden =
+                mt_obj.as<sol::table>().raw_get<sol::object>( "__ccb_handle" );
+            if( hidden.valid() && hidden.is<game_handle>() ) {
+                return hidden.as<game_handle>();
+            }
+        }
+    }
+    return std::nullopt;
+}
+
 sol::table open_npc_dialogue(
-    sol::this_state lua, const game_handle &handle,
+    sol::this_state lua, const sol::object &target_obj,
     const game_handle &speaker_handle,
-    const std::string &topic,
+    const sol::object &topic_obj,
     const game_handle_runtime &runtime_generation,
     const std::size_t world_generation,
     const std::function<void()> &invalidate_handles )
 {
     sol::state_view state( lua );
-    validate_dialogue_topic(
-        topic, runtime_generation, world_generation );
+    const std::optional<game_handle> target_handle =
+        extract_dialogue_target_handle( target_obj );
+    if( !target_handle ) {
+        throw std::invalid_argument(
+            "services.npcs.open_dialogue requires an NPC, monster, or computer target" );
+    }
+    std::string topic_str;
+    if( topic_obj.valid() && topic_obj.get_type() != sol::type::lua_nil ) {
+        if( topic_obj.get_type() != sol::type::string ) {
+            throw std::invalid_argument(
+                "services.npcs.open_dialogue topic must be a string when provided" );
+        }
+        topic_str = topic_obj.as<std::string>();
+        validate_dialogue_topic(
+            topic_str, runtime_generation, world_generation );
+    }
     std::optional<game_handle_error> error;
-    npc *entry = resolve_exact_npc(
-                     handle, runtime_generation,
-                     world_generation, error );
-    if( entry == nullptr ) {
-        return make_game_error_result( state, *error );
+    npc *npc_entry = nullptr;
+    monster *mon_entry = nullptr;
+    computer *comp_entry = nullptr;
+    if( target_handle->kind() == game_handle_kind::computer ) {
+        const native_handle_result<computer> resolved =
+            target_handle->resolve_computer( runtime_generation, world_generation );
+        if( !resolved ) {
+            return make_game_error_result( state, *resolved.error );
+        }
+        comp_entry = resolved.value;
+    } else if( target_handle->kind() == game_handle_kind::creature &&
+               target_handle->subtype_name() == "monster" ) {
+        mon_entry = resolve_exact_monster(
+                        *target_handle, runtime_generation, world_generation, error );
+        if( mon_entry == nullptr ) {
+            return make_game_error_result( state, *error );
+        }
+    } else {
+        npc_entry = resolve_exact_npc(
+                        *target_handle, runtime_generation, world_generation, error );
+        if( npc_entry == nullptr ) {
+            return make_game_error_result( state, *error );
+        }
     }
     Character *player = resolve_exact_avatar(
                             speaker_handle, runtime_generation,
@@ -157,9 +215,20 @@ sol::table open_npc_dialogue(
         player->getID().get_value();
     ccb::sim::WorldRuntime *const talk_world =
         player->world() != nullptr ? player->world() : runtime_generation.world_runtime();
-    const int result =
-        ( talk_world != nullptr && talk_world->sim_ops() != nullptr ) ?
-        talk_world->sim_ops()->talk_to_npc( *player, *entry, topic ) : 0;
+    int result = 0;
+    if( npc_entry != nullptr ) {
+        if( talk_world != nullptr && talk_world->sim_ops() != nullptr ) {
+            result = talk_world->sim_ops()->talk_to_npc( *player, *npc_entry, topic_str );
+        }
+    } else if( mon_entry != nullptr ) {
+        result = static_cast<int>( ccb::domains::character::talk_to(
+                                       *player, talker::create( *mon_entry ), false, false, false,
+                                       topic_str, std::string(), false ) );
+    } else if( comp_entry != nullptr ) {
+        result = static_cast<int>( ccb::domains::character::talk_to(
+                                       *player, std::make_unique<talker_furniture>( comp_entry ),
+                                       false, true, false, topic_str, std::string(), false ) );
+    }
     const std::int64_t speaker_id_after =
         player->getID().get_value();
     const bool handles_invalidated =
@@ -206,18 +275,29 @@ sol::table open_npc_rules(
 
 sol::table open_npc_control_menu(
     sol::this_state lua,
-    const game_handle &avatar_handle,
+    const sol::optional<game_handle> &avatar_handle,
     const game_handle_runtime &runtime_generation,
     const std::size_t world_generation,
     const std::function<void()> &invalidate_handles )
 {
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
-    Character *player = resolve_exact_avatar(
-                            avatar_handle, runtime_generation,
-                            world_generation, error );
-    if( player == nullptr ) {
-        return make_game_error_result( state, *error );
+    Character *player = nullptr;
+    if( avatar_handle ) {
+        player = resolve_exact_avatar(
+                     *avatar_handle, runtime_generation,
+                     world_generation, error );
+        if( player == nullptr ) {
+            return make_game_error_result( state, *error );
+        }
+    } else {
+        ccb::sim::WorldRuntime *const wr = runtime_generation.world_runtime();
+        player = wr != nullptr ? wr->primary_avatar() : nullptr;
+        if( player == nullptr ) {
+            return make_game_error_result( state, {
+                "unavailable", "services.npcs.open_control_menu requires an active avatar"
+            } );
+        }
     }
     const std::int64_t speaker_id_before =
         player->getID().get_value();
@@ -331,12 +411,12 @@ void register_npc_dialogue_ui_services(
         "open_dialogue",
         [current_runtime_generation, current_world_generation,
          require_write, invalidate_handles](
-            sol::this_state lua_state, const game_handle & handle,
+            sol::this_state lua_state, const sol::object & target,
             const game_handle & speaker,
-    const std::string & topic ) {
+    const sol::object &topic ) {
         require_write();
         return open_npc_dialogue(
-                   lua_state, handle, speaker, topic,
+                   lua_state, target, speaker, topic,
                    current_runtime_generation(),
                    current_world_generation(),
                    invalidate_handles );
@@ -355,7 +435,7 @@ void register_npc_dialogue_ui_services(
         "open_control_menu",
         [current_runtime_generation, current_world_generation,
          require_write, invalidate_handles](
-    sol::this_state lua_state, const game_handle & avatar_handle ) {
+    sol::this_state lua_state, const sol::optional<game_handle> &avatar_handle ) {
         require_write();
         return open_npc_control_menu(
                    lua_state, avatar_handle,

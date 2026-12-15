@@ -281,6 +281,9 @@ return function(M)
     end
 
     function M.at_om_location(actor, loc_id)
+        if type(loc_id) ~= "string" or loc_id == "" then
+            return false
+        end
         local s = M.char_snap(actor)
         if not s or not s.creature then
             return false
@@ -289,6 +292,9 @@ return function(M)
     end
 
     function M.near_om_location(actor, loc_id, radius)
+        if type(loc_id) ~= "string" or loc_id == "" then
+            return false
+        end
         local s = M.char_snap(actor)
         if not s or not s.creature then
             return false

@@ -4,7 +4,7 @@ function content.register(ccb)
     local codex = ccb.content.Item {
         id = "lua_first_dev_codex",
         name = "Lua Modding Codex",
-        description = "An interactive field terminal and tutorial codex for CCB Lua Platform v1. Use it to access mod developer tutorials, interactive sandboxes, and runtime state inspectors.",
+        description = "An interactive field terminal and tutorial codex for Cataclysm: Cleanwater Bomb Lua Platform v1. Use it to access mod developer tutorials, interactive sandboxes, and runtime state inspectors.",
         symbol = "?",
     }
     codex:mass_grams(150)

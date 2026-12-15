@@ -114,12 +114,12 @@ local function register_inject(hook_name, handler_name, effect, minimum, maximum
             if supplies.charges == 0 and not supplies.has_amount
                 and not value(services.bionics.has(character, bio_syringe)) then
                 notify_inject_error(p.ctx, character, ccb.services.translate("You need a syringe to inject the liquid."))
-                return 1
+                return nil
             end
             if has_effect(character, "regen_serum_main") or has_effect(character, "regen_serum_crash_cardio")
                 or has_effect(character, "regen_serum_crash_fatigue") then
                 notify_inject_error(p.ctx, character, ccb.services.translate("You would not dare to inject two of them at once."))
-                return 1
+                return nil
             end
 
             value(services.inventory.consume_by_type(character, id("item", p.item_id), 1, 0))
@@ -131,8 +131,8 @@ local function register_inject(hook_name, handler_name, effect, minimum, maximum
         end,
     }
     ccb.runtime.handler(handler_name, function(ctx)
-        if not ctx.character then return 1 end
-        return hooks.call(hook_id, { actor = ctx.character, item_id = ctx.item_id, ctx = ctx }) or 1
+        if not ctx.character then return nil end
+        return hooks.call(hook_id, { actor = ctx.character, item_id = ctx.item_id, ctx = ctx })
     end)
 end
 

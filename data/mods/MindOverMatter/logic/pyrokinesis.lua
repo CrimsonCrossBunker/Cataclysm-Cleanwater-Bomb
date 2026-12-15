@@ -476,7 +476,14 @@ hooks.define({
     run = function(p)
         local actor = helpers.resolve_actor(p)
         local target_pos = p and p.pos or nil
-        helpers.msg("Choose target.", "neutral", actor)
+        if helpers.is_avatar(actor) then
+            local range = math.max(1, math.min(60, math.floor(helpers.spell_level(actor, "pyrokinetic_intensify_flames") + 4)))
+            local picked = services.targeting.choose_visible_map_square(services.translate("Choose target."), range)
+            if not picked then
+                return false
+            end
+            target_pos = picked
+        end
         if target_pos and helpers.pos_in_field(target_pos, "fd_fire") then
             helpers.add_field_area(target_pos, "fd_fire", { radius = 0, intensity = 1 })
         end

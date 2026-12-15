@@ -43,7 +43,7 @@ local function creature_on_terrain_flag(actor, flag_id)
 end
 
 local function char_at_om_location(actor, loc_id)
-    if not actor then
+    if not actor or type(loc_id) ~= "string" or loc_id == "" then
         return false
     end
     local r = services.creatures.snapshot(actor)

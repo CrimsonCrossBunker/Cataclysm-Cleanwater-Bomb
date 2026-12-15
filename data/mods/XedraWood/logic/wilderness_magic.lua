@@ -96,6 +96,9 @@ local function has_trait(actor, trait_name)
 end
 
 local function at_om_location(actor, loc_id)
+    if type(loc_id) ~= "string" or loc_id == "" then
+        return false
+    end
     local pos = creature_pos(actor)
     if not pos then
         return false
@@ -110,7 +113,8 @@ local function at_any_om_location(actor, loc_ids)
     end
     local omt = pos:project_to("omt")
     for i = 1, #loc_ids do
-        if services.overmap.matches_location(omt, loc_ids[i]) then
+        local loc_id = loc_ids[i]
+        if type(loc_id) == "string" and loc_id ~= "" and services.overmap.matches_location(omt, loc_id) then
             return true
         end
     end
@@ -118,7 +122,7 @@ local function at_any_om_location(actor, loc_ids)
 end
 
 local function near_om_location(actor, loc_id, radius)
-    if not loc_id or loc_id == "" then
+    if type(loc_id) ~= "string" or loc_id == "" then
         return false
     end
     local pos = creature_pos(actor)
@@ -282,9 +286,15 @@ local function can_start_randenc_base(actor, p)
 end
 
 local function can_remove_randenc(actor)
+    if global_num("XedraWood_RandEnc") ~= 1 then
+        return false
+    end
+    local omt = global_str("XedraWood_random_encounter_omt")
+    if omt == "" then
+        return false
+    end
     return time_since_actor_var(actor, "timer_XedraWood_RandEnc") > 7200
-        and not near_om_location(actor, global_str("XedraWood_random_encounter_omt"), 2)
-        and global_num("XedraWood_RandEnc") == 1
+        and not near_om_location(actor, omt, 2)
 end
 
 hooks.define {

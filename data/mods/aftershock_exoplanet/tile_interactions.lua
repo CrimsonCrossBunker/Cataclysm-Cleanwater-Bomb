@@ -22,10 +22,12 @@ end
 
 local function examine_args(ctx)
     local pt = ctx and ctx.position
+    local examined_id = (ctx.furniture_id ~= nil and ctx.furniture_id ~= "" and ctx.furniture_id ~= "f_null")
+        and ctx.furniture_id or ctx.target_id
     return {
         actor = ctx.character,
         pos = pt and services.coords.tripoint_abs_ms(pt.x, pt.y, pt.z) or nil,
-        furniture_id = ctx.furniture_id,
+        furniture_id = examined_id,
     }
 end
 

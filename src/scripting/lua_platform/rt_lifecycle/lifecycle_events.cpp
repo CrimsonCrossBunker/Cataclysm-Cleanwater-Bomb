@@ -139,12 +139,18 @@ void notify_character_conditions_changed( Character &actor )
     if( actor.get_all_body_parts( get_body_part_flags::only_main ).empty() ) {
         return;
     }
+    const character_action_guard lifetime( actor );
     for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
-        if( !owner || !owner->world_is_ready ||
-            owner->subscriptions.count( "character_conditions_changed" ) == 0 ) {
+        if( !owner || !owner->world_is_ready ) {
             continue;
         }
-        const character_action_guard lifetime( actor );
+        rt_lifecycle_detail::reactivate_character_recurring_hooks( *owner, actor, lifetime );
+        if( !lifetime ) {
+            return;
+        }
+        if( owner->subscriptions.count( "character_conditions_changed" ) == 0 ) {
+            continue;
+        }
         dispatch_character_lifecycle( *owner, "character_conditions_changed", actor );
         if( !lifetime ) {
             return;
@@ -247,11 +253,11 @@ void runtime_world_ready( bool new_game, ccb::sim::WorldRuntime *world,
             owner->world_is_ready = true;
         }
     }
+    detail::freeze_and_dispatch_hooks( world );
     if( finish_native_load ) {
         finish_native_load();
     }
     detail::start_runtime_event_bridge( world );
-    detail::freeze_and_dispatch_hooks( world );
     const auto pending = std::exchange( pending_character_ready_events, {} );
     for( const pending_character_ready &entry : pending ) {
         const std::shared_ptr<runtime> owner = entry.owner.lock();

@@ -9,7 +9,7 @@ end
 
 function ui.open_codex_menu(context)
     while true do
-        local choice = ccb.presentation.choose("=== CCB Lua 原生 MOD 开发教程与调试终端 ===", {
+        local choice = ccb.presentation.choose("=== 《大灾变：净化协议》Lua 原生 MOD 开发教程与调试终端 ===", {
             {
                 id = "chapter_1",
                 label = "1. 零配置发现与 mod.lua 架构",

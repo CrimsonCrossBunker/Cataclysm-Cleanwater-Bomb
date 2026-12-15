@@ -373,7 +373,13 @@ hooks.define({
         local caster = helpers.resolve_target(p)
         local u_pos = helpers.creature_pos(actor)
         local r = (p and p.pos) or helpers.creature_pos(caster)
-        helpers.msg("Select direction.", "neutral", caster or actor)
+        if helpers.is_avatar(caster) then
+            local picked = services.targeting.choose_visible_map_square(services.translate("Select direction."), 20)
+            if not picked then
+                return false
+            end
+            r = picked
+        end
         if u_pos and r and actor then
             local dir = services.coords.tripoint_abs_ms(2 * (u_pos.x or 0) - (r.x or 0), 2 * (u_pos.y or 0) - (r.y or 0), u_pos.z or 0)
             local sl = helpers.var_num(actor, "telekinesis_shove_spell_level")

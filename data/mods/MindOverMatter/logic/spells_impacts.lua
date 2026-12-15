@@ -2,6 +2,33 @@
 
 local ccb = require("ccb")
 local hooks = require("ccb_hooks")
+local services = ccb.services
+
+local function resolve_target_pos(payload)
+    local target = payload and payload.target or nil
+    if target == nil then
+        return nil
+    end
+    if type(target) == "userdata" then
+        if target.origin == "abs" then
+            return target
+        end
+        local ok, abs_pos = pcall(services.world.to_absolute, target)
+        return ok and abs_pos or nil
+    end
+    if type(target) == "table" and target.x ~= nil and target.y ~= nil and target.z ~= nil then
+        local space = target.coordinate_space
+        if space == "abs_ms" or space == "abs" then
+            return services.coords.tripoint_abs_ms(target.x, target.y, target.z)
+        end
+        local ok, abs_pos = pcall(
+            services.world.to_absolute,
+            services.coords.tripoint_bub_ms(target.x, target.y, target.z)
+        )
+        return ok and abs_pos or nil
+    end
+    return nil
+end
 
 -- Standard caster-first spells (self casts, targeted ground spells, or monster self/other anchor spells).
 local CASTER_FIRST_IMPACTS = {
@@ -162,7 +189,7 @@ for _, row in ipairs(CASTER_FIRST_IMPACTS) do
         hooks.call(hook_id, {
             actor = payload and payload.caster or nil,
             target = payload and payload.target_creature or nil,
-            pos = payload and payload.target or nil,
+            pos = resolve_target_pos(payload),
             spell_level = payload and payload.level or 0,
         })
     end)
@@ -176,7 +203,7 @@ for _, row in ipairs(TARGET_OR_CASTER_IMPACTS) do
         hooks.call(hook_id, {
             actor = victim,
             target = caster,
-            pos = payload and payload.target or nil,
+            pos = resolve_target_pos(payload),
             spell_level = payload and payload.level or 0,
         })
     end)
@@ -188,7 +215,7 @@ for _, row in ipairs(TARGET_STRICT_IMPACTS) do
         hooks.call(hook_id, {
             actor = payload and payload.target_creature or nil,
             target = payload and payload.caster or nil,
-            pos = payload and payload.target or nil,
+            pos = resolve_target_pos(payload),
             spell_level = payload and payload.level or 0,
         })
     end)

@@ -298,6 +298,9 @@ function MW.attach(core)
     end
 
     function W.char_at_om_location(actor, loc_id)
+        if type(loc_id) ~= "string" or loc_id == "" then
+            return false
+        end
         local pos = core.creature_pos(actor)
         if not pos then
             return false
@@ -306,6 +309,9 @@ function MW.attach(core)
     end
 
     function W.char_near_om_loc(actor, loc_id, radius)
+        if type(loc_id) ~= "string" or loc_id == "" then
+            return false
+        end
         local pos = core.creature_pos(actor)
         if not pos then
             return false

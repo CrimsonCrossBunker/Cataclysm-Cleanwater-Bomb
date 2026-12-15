@@ -19,6 +19,7 @@
 class Creature;
 class Character;
 class basecamp;
+class computer;
 class item;
 class monster;
 class npc;
@@ -43,7 +44,8 @@ enum class game_handle_kind : int {
     item,
     vehicle,
     vehicle_part,
-    camp
+    camp,
+    computer
 };
 
 // Locator aggregates mirror the published x/y/z wire fields and existing native callers.
@@ -159,6 +161,10 @@ class game_handle
             basecamp &value, game_handle_locator locator,
             const game_handle_runtime &runtime,
             std::size_t world_generation );
+        static game_handle from_computer(
+            computer &value, game_handle_locator locator,
+            const game_handle_runtime &runtime,
+            std::size_t world_generation );
 
         game_handle_kind kind() const noexcept;
         std::string kind_name() const;
@@ -183,6 +189,9 @@ class game_handle
             const game_handle_runtime &current_runtime,
             std::size_t current_world_generation ) const;
         native_handle_result<basecamp> resolve_camp(
+            const game_handle_runtime &current_runtime,
+            std::size_t current_world_generation ) const;
+        native_handle_result<computer> resolve_computer(
             const game_handle_runtime &current_runtime,
             std::size_t current_world_generation ) const;
         native_handle_result<vehicle_part> resolve_vehicle_part_for_vehicle(
@@ -217,6 +226,7 @@ class game_handle
         std::optional<std::int64_t> avatar_stable_id_;
         std::optional<std::int64_t> monster_uid_;
         safe_reference<basecamp> camp_;
+        safe_reference<computer> computer_;
         std::shared_ptr<camp_handle_identity_state> camp_identity_;
         std::size_t camp_identity_generation_ = 0;
         safe_reference<item> item_;

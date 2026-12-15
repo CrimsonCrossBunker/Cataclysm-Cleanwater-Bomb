@@ -38,6 +38,9 @@ void process_hook_character_recurring(
     runtime &owner, const std::size_t reg_index,
     Character &character, const character_action_guard &lifetime,
     std::int64_t now );
+void reactivate_character_recurring_hooks(
+    runtime &owner, Character &character,
+    const character_action_guard &lifetime );
 
 } // namespace rt_lifecycle_detail
 } // namespace cata::lua_platform

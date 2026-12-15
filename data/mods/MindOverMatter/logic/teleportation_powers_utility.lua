@@ -39,9 +39,15 @@ hooks.define({
     run = function(p)
         local actor = helpers.resolve_actor(p)
         local item = helpers.resolve_item(p)
-        local pos = (p and p.pos) or helpers.get_tripoint(actor, "teleporter_item_apport_location")
-        helpers.msg("Select apport location.", "neutral", actor)
+        local pos = nil
+        if helpers.is_avatar(actor) then
+            local range = math.max(1, math.min(60, math.floor((helpers.spell_level(actor, "teleport_item_apport") * 2) + 4)))
+            pos = services.targeting.choose_visible_map_square(services.translate("Select apport location."), range)
+        else
+            pos = (p and p.pos) or helpers.get_tripoint(actor, "teleporter_item_apport_location")
+        end
         if pos then
+            helpers.set_var(actor, "teleporter_item_apport_location", pos)
             if helpers.terrain_has_flag(pos, "WALL") or helpers.terrain_has_flag(pos, "DOOR") then
                 helpers.msg("You cannot apport an item inside a solid object.", "bad", actor)
             else

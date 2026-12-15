@@ -427,8 +427,13 @@ hooks.define {
     params = { actor = "creature?", push_direction_incorrect = "any?" },
     run = function(p)
         local u_pos = H.creature_pos(p.actor)
-        H.msg(H.tr("Select direction."), "neutral")
         local r = p.push_direction_incorrect
+        if r == nil then
+            r = services.targeting.choose_visible_map_square(H.tr("Select direction."), 20)
+            if r == nil then
+                return false
+            end
+        end
         local dir = nil
         if u_pos and r then
             dir = services.coords.tripoint_abs_ms(2 * (u_pos.x or 0) - (r.x or 0), 2 * (u_pos.y or 0) - (r.y or 0), u_pos.z or 0)

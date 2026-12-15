@@ -13,6 +13,7 @@
 
 #include "domains/camp/basecamp.h"
 #include "domains/character/character_id.h"
+#include "domains/computer/computer.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/monster.h"
@@ -383,6 +384,41 @@ game_handle game_handle::from_camp(
     result.locator_.y = position.y();
     result.locator_.z = position.z();
     return result;
+}
+
+game_handle game_handle::from_computer(
+    computer &value, game_handle_locator locator,
+    const game_handle_runtime &runtime, const std::size_t world_generation )
+{
+    game_handle result;
+    result.kind_ = game_handle_kind::computer;
+    result.locator_ = std::move( locator );
+    result.runtime_owner_ = runtime.owner_;
+    result.runtime_generation_ = runtime.generation_;
+    result.world_generation_ = world_generation;
+    result.computer_ = value.get_safe_reference();
+    result.locator_.scope = "computer";
+    result.locator_.x = value.loc.x();
+    result.locator_.y = value.loc.y();
+    result.locator_.z = value.loc.z();
+    return result;
+}
+
+native_handle_result<computer> game_handle::resolve_computer(
+    const game_handle_runtime &current_runtime,
+    const std::size_t current_world_generation ) const
+{
+    if( kind_ != game_handle_kind::computer ) {
+        return { nullptr, wrong_kind_error( game_handle_kind::computer, kind_ ) };
+    }
+    if( const std::optional<game_handle_error> error =
+            validation_error( current_runtime, current_world_generation ) ) {
+        return { nullptr, error };
+    }
+    computer *value = computer_.get();
+    return value == nullptr ?
+           native_handle_result<computer> { nullptr, destroyed_error( kind_ ) } :
+           native_handle_result<computer> { value, std::nullopt };
 }
 
 void retire_item_handle_identity( item &value )

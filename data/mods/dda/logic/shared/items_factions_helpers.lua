@@ -715,11 +715,13 @@ function M.mons_nearby(actor, ids, rad, loc)
 end
 
 function M.near_om_loc(actor, loc_id, radius, fallback_actor)
+    if type(loc_id) ~= "string" or loc_id == "" then return false end
     local pos = M.creature_pos(actor) or M.creature_pos(fallback_actor)
     return pos ~= nil and services.overmap.matches_location_near(pos:project_to("omt"), loc_id, radius)
 end
 
 function M.at_om_location(actor, loc_id)
+    if type(loc_id) ~= "string" or loc_id == "" then return false end
     local pos = M.creature_pos(actor)
     return pos ~= nil and services.overmap.matches_location(pos:project_to("omt"), loc_id)
 end

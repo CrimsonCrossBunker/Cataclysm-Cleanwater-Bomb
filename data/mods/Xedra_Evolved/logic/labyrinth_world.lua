@@ -485,9 +485,15 @@ hooks.define({
 hooks.define({
     id = "xedra:labyrinth_world.evolved_randenc_remove", kind = "action", params = { actor = "creature?" },
     run = function(p)
-        local actor = core.resolve_actor(p)
+        if core.global_num("XE_RandEnc") ~= 1 then
+            return false
+        end
         local om = core.global_str("XE_random_encounter_omt", "")
-        if core.time_since(core.var_num_opt(actor, "timer_xe_RandEnc"), 1) > 7200 and not core.near_om_loc(actor, om, 2) and core.global_num("XE_RandEnc") == 1 then
+        if om == "" then
+            return false
+        end
+        local actor = core.resolve_actor(p)
+        if core.time_since(core.var_num_opt(actor, "timer_xe_RandEnc"), 1) > 7200 and not core.near_om_loc(actor, om, 2) then
             core.msg("Current random encounter is being removed.", "debug", actor)
             local pos = core.global_tripoint("XE_randenc_loc")
             local rem = core.global_str("XE_random_encounter_map_remove", "")

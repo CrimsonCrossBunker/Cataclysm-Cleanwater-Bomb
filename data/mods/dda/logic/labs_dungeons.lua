@@ -528,10 +528,16 @@ hooks.define {
 }
 
 local function can_randenc_remove(p)
+    if helpers.global_num("RandEnc") ~= 1 then
+        return false
+    end
+    local omt = helpers.global_str("random_encounter_omt")
+    if omt == "" then
+        return false
+    end
     local actor = helpers.resolve_actor(p)
     return helpers.time_since(helpers.var_num(actor, "timer_caravan_RandEnc"), 1) > 3600
-        and not helpers.near_om_loc(actor, helpers.global_str("random_encounter_omt"), 2)
-        and helpers.global_num("RandEnc") == 1
+        and not helpers.near_om_loc(actor, omt, 2)
 end
 
 hooks.define {

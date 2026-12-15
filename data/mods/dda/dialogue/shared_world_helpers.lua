@@ -213,11 +213,13 @@ end
 -- World, overmap, mapgen, relocation, weather, and time
 
 function M.at_om_location(actor, loc_id)
+    if type(loc_id) ~= "string" or loc_id == "" then return false end
     local pos = M.creature_pos(actor)
     return pos ~= nil and services.overmap.matches_location(pos:project_to("omt"), loc_id) == true
 end
 
 function M.near_om_location(actor, loc_id, radius)
+    if type(loc_id) ~= "string" or loc_id == "" then return false end
     local pos = M.creature_pos(actor)
     return pos ~= nil and services.overmap.matches_location_near(pos:project_to("omt"), loc_id, radius) == true
 end

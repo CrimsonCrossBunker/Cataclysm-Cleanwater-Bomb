@@ -122,10 +122,17 @@ hooks.define {
     kind = "action",
     params = { actor = "creature?", spell_level = "number?", target = "creature?" },
     run = function(p)
+        if not p.actor then
+            return false
+        end
         if H.var_exists(p.actor, "death_timer") then
             local timer = H.var_num_opt(p.actor, "death_timer")
-            if timer ~= nil and (services.turn() - timer) > 28800 and p.actor then
-                services.characters.die(p.actor)
+            if timer ~= nil and (services.turn() - timer) > 28800 then
+                if p.actor.subtype == "monster" then
+                    services.monsters.die(p.actor)
+                else
+                    services.characters.die(p.actor)
+                end
             end
         else
             H.set_var(p.actor, "death_timer", services.turn())

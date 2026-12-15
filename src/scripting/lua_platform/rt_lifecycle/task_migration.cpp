@@ -16,6 +16,7 @@
 
 #include "domains/character/character.h"
 #include "domains/character/character_action_guard.h"
+#include "domains/systems/calendar.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/math_parser_diag_value.h"
 #include "scripting/lua_platform/hook_marshalling.h"
@@ -189,10 +190,35 @@ TaskMigrationStep evaluate_migration_rule(
     return step;
 }
 
-bool is_deact_flag_set( const Character &character, const std::string &key )
+bool is_persistent_value_truthy( const script_persistent_value &val )
+{
+    if( const auto *b = std::get_if<bool>( &val ) ) {
+        return *b;
+    }
+    if( const auto *i = std::get_if<std::int64_t>( &val ) ) {
+        return *i != 0;
+    }
+    if( const auto *d = std::get_if<double>( &val ) ) {
+        return std::isfinite( *d ) && *d != 0.0;
+    }
+    if( const auto *s = std::get_if<std::string>( &val ) ) {
+        return !s->empty() && *s != "0" && *s != "false";
+    }
+    return false;
+}
+
+bool is_deact_flag_set(
+    const runtime &owner, const Character &character, const std::string &key )
 {
     if( key.empty() ) {
         return false;
+    }
+    if( const script_persistent_state *mod_state =
+            character.identity().lua_character_state.find_for_mod( owner.mod_id ) ) {
+        const auto found = mod_state->find( key );
+        if( found != mod_state->end() && is_persistent_value_truthy( found->second ) ) {
+            return true;
+        }
     }
     const diag_value *const stored = character.maybe_get_value( key );
     if( stored == nullptr ) {
@@ -206,6 +232,52 @@ bool is_deact_flag_set( const Character &character, const std::string &key )
         return !s.empty() && s != "0" && s != "false";
     }
     return false;
+}
+
+bool clear_deact_flag(
+    const runtime &owner, Character &character, const std::string &key )
+{
+    if( key.empty() ) {
+        return false;
+    }
+    const bool was_set = is_deact_flag_set( owner, character, key );
+    if( character.maybe_get_value( key ) != nullptr ) {
+        character.remove_value( key );
+    }
+    if( const script_persistent_state *mod_state =
+            character.identity().lua_character_state.find_for_mod( owner.mod_id ) ) {
+        if( mod_state->find( key ) != mod_state->end() ) {
+            character.identity().lua_character_state.for_mod( owner.mod_id ).erase( key );
+        }
+    }
+    return was_set;
+}
+
+std::optional<std::int64_t> resolve_character_recurring_interval(
+    runtime &owner, const runtime::character_recurring_registration &reg,
+    Character &character, const game_handle &actor_handle )
+{
+    if( reg.fixed_interval ) {
+        return reg.fixed_interval;
+    }
+    if( !reg.interval_fn.valid() || !owner.lua ) {
+        return std::nullopt;
+    }
+    sol::table payload = owner.lua->create_table();
+    payload["actor"] = actor_handle;
+    detail::callback_scope scope( owner, &character );
+    const sol::protected_function_result res = reg.interval_fn( payload );
+    if( res.valid() && res.return_count() >= 1 && res.get_type() == sol::type::number ) {
+        const double raw = res.get<double>();
+        if( std::isfinite( raw ) && raw >= 1.0 &&
+            raw <= static_cast<double>( maximum_character_recurrence_turns ) &&
+            std::trunc( raw ) == raw ) {
+            return static_cast<std::int64_t>( raw );
+        }
+    } else if( !res.valid() ) {
+        detail::report_callback_error( owner, reg.hook_id, res, "hooks.every interval" );
+    }
+    return std::nullopt;
 }
 
 void write_character_recurring_due(
@@ -405,7 +477,7 @@ void process_hook_character_recurring(
     if( reg.avatar_only && character.script_actor_kind() != "avatar" ) {
         return;
     }
-    if( is_deact_flag_set( character, reg.deact_key ) ) {
+    if( is_deact_flag_set( owner, character, reg.deact_key ) ) {
         return;
     }
     const std::optional<std::int64_t> due = read_character_recurring_due( character, reg.due_variable );
@@ -437,26 +509,54 @@ void process_hook_character_recurring(
     if( !lifetime ) {
         return;
     }
-    std::optional<std::int64_t> interval_turns = reg.fixed_interval;
-    if( !interval_turns && reg.interval_fn.valid() ) {
-        sol::table payload = owner.lua->create_table();
-        payload["actor"] = actor_handle;
-        detail::callback_scope scope( owner, &character );
-        const sol::protected_function_result res = reg.interval_fn( payload );
-        if( res.valid() && res.return_count() >= 1 && res.get_type() == sol::type::number ) {
-            const double raw = res.get<double>();
-            if( std::isfinite( raw ) && raw >= 1.0 &&
-                raw <= static_cast<double>( maximum_character_recurrence_turns ) &&
-                std::trunc( raw ) == raw ) {
-                interval_turns = static_cast<std::int64_t>( raw );
-            }
-        } else if( !res.valid() ) {
-            detail::report_callback_error( owner, reg.hook_id, res, "hooks.every interval" );
-        }
+    const std::optional<std::int64_t> interval_turns =
+        resolve_character_recurring_interval( owner, reg, character, actor_handle );
+    if( !lifetime ) {
+        return;
     }
     write_character_recurring_due(
         character, reg.due_variable, now,
         interval_turns.value_or( maximum_character_recurrence_turns ) );
+}
+
+void reactivate_character_recurring_hooks(
+    runtime &owner, Character &character,
+    const character_action_guard &lifetime )
+{
+    if( !owner.world_is_ready || owner.character_recurring_handlers.empty() || !lifetime ) {
+        return;
+    }
+    const std::int64_t now = to_turn<std::int64_t>( calendar::now( character.world() ) );
+    for( std::size_t idx = 0; idx < owner.character_recurring_handlers.size(); ++idx ) {
+        const runtime::character_recurring_registration reg =
+            owner.character_recurring_handlers[idx];
+        if( reg.hook_id.empty() || reg.deact_key.empty() ) {
+            continue;
+        }
+        if( reg.avatar_only && character.script_actor_kind() != "avatar" ) {
+            continue;
+        }
+        if( !clear_deact_flag( owner, character, reg.deact_key ) ) {
+            continue;
+        }
+        if( reg.fixed_interval ) {
+            write_character_recurring_due( character, reg.due_variable, now, *reg.fixed_interval );
+            continue;
+        }
+        if( !reg.interval_fn.valid() || owner.callback_depth >= 16 || !owner.lua ) {
+            character.remove_value( reg.due_variable );
+            continue;
+        }
+        const game_handle actor_handle = detail::platform_creature_handle( owner, character );
+        const std::optional<std::int64_t> interval_turns =
+            resolve_character_recurring_interval( owner, reg, character, actor_handle );
+        if( !lifetime ) {
+            return;
+        }
+        write_character_recurring_due(
+            character, reg.due_variable, now,
+            interval_turns.value_or( maximum_character_recurrence_turns ) );
+    }
 }
 
 } // namespace cata::lua_platform::rt_lifecycle_detail

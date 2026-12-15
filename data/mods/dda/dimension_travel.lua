@@ -34,6 +34,7 @@ function M.notice(character, text)
 end
 
 function M.at(character, terrain)
+    if type(terrain) ~= "string" or terrain == "" then return false end
     return services.overmap.matches_location(state.position(character):project_to("omt"), terrain)
 end
 
