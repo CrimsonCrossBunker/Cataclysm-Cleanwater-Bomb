@@ -37,6 +37,7 @@ protocol::CommandResult CommandDispatcher::dispatch( WorldRuntime &runtime,
             "unsupported_command",
             std::string( "No handler registered for command: " ) + cmd.kind_name() );
     }
+    const ScopedNonBlockingChoices force_non_blocking( runtime );
     ChoiceSession choice_session( cmd.choices );
     const ScopedChoiceSession bind_choices( runtime, &choice_session );
     protocol::CommandResult res = handlers_[idx]( runtime, log, cmd );

@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <memory>
 #include <random>
@@ -54,6 +55,7 @@ enum class WorldDomainSlot : std::size_t {
     lua_event_bridge,
     lua_hook_registry,
     safemode,
+    dialogue_ui_window,
     count
 };
 
@@ -65,6 +67,7 @@ class WorldRuntime
 {
     public:
         using DestroyHook = std::function<void( std::uint64_t )>;
+        using InteractiveChoiceHandler = ccb::sim::InteractiveChoiceHandler;
 
         WorldRuntime( WorldRuntimeServices services, std::uint64_t seed = 1 );
         ~WorldRuntime();
@@ -244,6 +247,25 @@ class WorldRuntime
         void set_choice_session( ChoiceSession *session ) noexcept {
             choice_session_ = session;
         }
+        void *active_choice_context() const noexcept {
+            return active_choice_context_;
+        }
+        void set_active_choice_context( void *ctx ) noexcept {
+            active_choice_context_ = ctx;
+        }
+        void set_interactive_choice_handler( InteractiveChoiceHandler handler ) noexcept;
+        InteractiveChoiceHandler swap_interactive_choice_handler(
+            InteractiveChoiceHandler handler ) noexcept;
+        bool has_interactive_choice_handler() const noexcept;
+        bool can_invoke_interactive_choice() const noexcept;
+        protocol::ChoiceAnswer invoke_interactive_choice( const protocol::ChoiceSpec &spec ) const;
+        const protocol::ChoiceAnswer *store_transient_choice_answer(
+            protocol::ChoiceAnswer answer ) const;
+        void clear_transient_choice_answers() const noexcept;
+        ChoiceSession *interactive_fallback_session() const noexcept;
+        void push_non_blocking_choices() noexcept;
+        void pop_non_blocking_choices() noexcept;
+        bool non_blocking_choices_active() const noexcept;
         scripting::IDomainScriptPort *domain_script_port() const noexcept {
             return services_.domain_script_port;
         }
@@ -493,6 +515,11 @@ class WorldRuntime
         mutable std::array < std::shared_ptr<void>,
                 static_cast<std::size_t>( WorldDomainSlot::count ) > domain_slots_;
         ChoiceSession *choice_session_ = nullptr;
+        void *active_choice_context_ = nullptr;
+        InteractiveChoiceHandler interactive_choice_handler_;
+        int non_blocking_choices_depth_ = 0;
+        mutable std::deque<protocol::ChoiceAnswer> transient_choice_answers_;
+        mutable ChoiceSession interactive_fallback_session_;
         mutable std::chrono::steady_clock::time_point activity_interrupt_poll_time_ =
             std::chrono::steady_clock::now();
         std::uint64_t instance_id_ = 0;
