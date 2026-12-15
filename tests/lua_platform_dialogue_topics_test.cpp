@@ -153,9 +153,13 @@ TEST_CASE( "lua_platform_open_dialogue_requires_exact_handles_and_topic",
     platform_npc_dialogue_fixture fixture;
     const sol::protected_function open = fixture.open_dialogue();
 
-    const sol::protected_function_result missing_topic =
-        open( fixture.target_handle, fixture.speaker_handle );
-    CHECK_FALSE( missing_topic.valid() );
+    const sol::protected_function_result empty_topic =
+        open( fixture.target_handle, fixture.speaker_handle, "" );
+    CHECK_FALSE( empty_topic.valid() );
+
+    const sol::protected_function_result non_string_topic =
+        open( fixture.target_handle, fixture.speaker_handle, 123 );
+    CHECK_FALSE( non_string_topic.valid() );
 
     const sol::protected_function_result illegal_topic =
         open( fixture.target_handle, fixture.speaker_handle, "TALK\nINVALID" );
@@ -172,6 +176,15 @@ TEST_CASE( "lua_platform_open_dialogue_requires_exact_handles_and_topic",
     const sol::protected_function_result no_participants =
         open( "TALK_CCB_PLATFORM_UNKNOWN" );
     CHECK_FALSE( no_participants.valid() );
+
+    fixture.target.set_attitude( NPCATT_KILL );
+    const sol::protected_function_result omitted_topic =
+        open( fixture.target_handle, fixture.speaker_handle );
+    REQUIRE( omitted_topic.valid() );
+    const sol::table omitted_table = omitted_topic.get<sol::table>();
+    CHECK( omitted_table["ok"].get<bool>() );
+    CHECK( omitted_table["value"].get<sol::table>()["status"].get<std::string>() ==
+           "rejected" );
 
     const sol::table npcs = fixture.services["npcs"];
     CHECK_FALSE( npcs["open_current_dialogue"].valid() );
