@@ -27054,24 +27054,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_mapgen.cpp",
-                "line": 463
-              }
-            ]
-          },
-          {
-            "id": "add_computer_eoc",
-            "cpp_members": [
-              "add_computer_eoc"
-            ],
-            "cpp_kind": "member",
-            "lua_access": [
-              "ScriptMapgenContext.add_computer_eoc"
-            ],
-            "disposition": "bound",
-            "evidence": [
-              {
-                "path": "src/scripting/lua_platform/lua_platform_mapgen.cpp",
-                "line": 460
+                "line": 462
               }
             ]
           },
@@ -27173,7 +27156,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_mapgen.cpp",
-                "line": 470
+                "line": 469
               }
             ]
           },
@@ -27547,7 +27530,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_mapgen.cpp",
-                "line": 464
+                "line": 463
               }
             ]
           },
@@ -27564,7 +27547,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_mapgen.cpp",
-                "line": 465
+                "line": 464
               }
             ]
           },
@@ -27615,7 +27598,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_mapgen.cpp",
-                "line": 468
+                "line": 467
               }
             ]
           },
@@ -27632,7 +27615,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_mapgen.cpp",
-                "line": 467
+                "line": 466
               }
             ]
           },
@@ -27649,7 +27632,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_mapgen.cpp",
-                "line": 469
+                "line": 468
               }
             ]
           },
@@ -27751,7 +27734,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_mapgen.cpp",
-                "line": 461
+                "line": 460
               }
             ]
           },
@@ -27819,7 +27802,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_mapgen.cpp",
-                "line": 466
+                "line": 465
               }
             ]
           },
