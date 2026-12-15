@@ -9,9 +9,12 @@ import unittest
 from pathlib import Path
 
 try:
-    from check_fast_gate import run_fast_gate
+    from check_fast_gate import find_mechanical_slice_files, run_fast_gate
 except ImportError:  # pragma: no cover
-    from tools.agent.check_fast_gate import run_fast_gate
+    from tools.agent.check_fast_gate import (
+        find_mechanical_slice_files,
+        run_fast_gate,
+    )
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -203,7 +206,7 @@ class FastGateTest(unittest.TestCase):
         self.assertIn("std::thread::id lookup map forbidden", joined)
         self.assertIn("current_thread_token() lookup map forbidden", joined)
         self.assertIn("inside class/struct body is forbidden", joined)
-        self.assertEqual(joined.count("new slice-style filename"), 4, joined)
+        self.assertEqual(joined.count("slice-style filename"), 4, joined)
         self.assertIn(
             "adding new gameplay .json under data/json or data/mods is "
             "forbidden",
@@ -661,6 +664,64 @@ class FastGateTest(unittest.TestCase):
         )
         ok_report = run_fast_gate(root, files=[ok_lua], added_files=set())
         self.assertTrue(ok_report.passed, ok_report.errors)
+
+    def test_enforces_zero_slice_filenames_unconditionally_and_repo_wide(
+        self,
+    ) -> None:
+        root = self.make_repo()
+        clean_cpp = self.write(
+            root,
+            "src/domains/game/clean_module.cpp",
+            "int ok() { return 1; }\n",
+        )
+        vendored_slice = self.write(
+            root,
+            "src/third-party/vendor_split_01.cpp",
+            "int v() { return 0; }\n",
+        )
+        ok_report = run_fast_gate(
+            root, files=[clean_cpp, vendored_slice], added_files=set()
+        )
+        self.assertTrue(ok_report.passed, ok_report.errors)
+
+        existing_src = self.write(
+            root,
+            "src/domains/game/legacy_split_helper.cpp",
+            "int a() { return 1; }\n",
+        )
+        existing_test = self.write(
+            root,
+            "tests/legacy_part2.cpp",
+            'TEST_CASE("x") { CHECK(true); }\n',
+        )
+        # Existing (non-added) slice files are rejected unconditionally.
+        mod_report = run_fast_gate(
+            root, files=[existing_src, existing_test], added_files=set()
+        )
+        self.assertFalse(mod_report.passed)
+        mod_joined = "\n".join(mod_report.errors)
+        self.assertIn(
+            "legacy_split_helper.cpp: slice-style filename", mod_joined
+        )
+        self.assertIn("legacy_part2.cpp: slice-style filename", mod_joined)
+        self.assertNotIn("vendor_split_01.cpp", mod_joined)
+
+        # Whole-repo invariant catches untouched slice files even when only a
+        # clean file (or empty list) is passed.
+        repo_report = run_fast_gate(root, files=[clean_cpp], added_files=set())
+        self.assertFalse(repo_report.passed)
+        repo_joined = "\n".join(repo_report.errors)
+        self.assertIn(
+            "legacy_split_helper.cpp: slice-style filename", repo_joined
+        )
+        self.assertIn("legacy_part2.cpp: slice-style filename", repo_joined)
+
+        empty_report = run_fast_gate(root, files=[], added_files=set())
+        self.assertFalse(empty_report.passed)
+        self.assertEqual(len(empty_report.errors), 2, empty_report.errors)
+
+        # Live repository permanently holds zero mechanical slice files.
+        self.assertEqual(find_mechanical_slice_files(REPO_ROOT), [])
 
 
 if __name__ == "__main__":

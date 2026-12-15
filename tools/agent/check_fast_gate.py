@@ -21,11 +21,13 @@ try:
         NON_FRONTEND_LAYERS,
         RENDER3D_ALLOWED_CALLERS,
         INCLUDE_RE,
+        SLICE_FILENAME_RE,
         _check_modular_file,
         _load_list_file,
         check_mutable_statics_caps,
         ensure_no_obj_lua,
         find_class_body_includes,
+        find_mechanical_slice_files,
         find_pseudo_const_statics,
         find_thread_id_map_evasions,
         strip_comments_and_strings,
@@ -53,11 +55,13 @@ except ImportError:  # pragma: no cover
         NON_FRONTEND_LAYERS,
         RENDER3D_ALLOWED_CALLERS,
         INCLUDE_RE,
+        SLICE_FILENAME_RE,
         _check_modular_file,
         _load_list_file,
         check_mutable_statics_caps,
         ensure_no_obj_lua,
         find_class_body_includes,
+        find_mechanical_slice_files,
         find_pseudo_const_statics,
         find_thread_id_map_evasions,
         strip_comments_and_strings,
@@ -80,6 +84,8 @@ __all__ = [
     "AUDITED_PROCESS_STATIC_ALLOWLIST",
     "AUDITED_THREAD_LOCAL_FILES",
     "FastGateReport",
+    "SLICE_FILENAME_RE",
+    "find_mechanical_slice_files",
     "run_fast_gate",
 ]
 
@@ -120,9 +126,6 @@ STATIC_TOKEN_RE = re.compile(r"\bstatic\b")
 CONST_QUAL_RE = re.compile(r"\b(?:const|constexpr)\b")
 FUNCTION_SUFFIX_RE = re.compile(
     r"\)\s*(?:const|noexcept|override|final|mutable|->|[;:{=]|$)"
-)
-SLICE_FILENAME_RE = re.compile(
-    r"(?:(?:_split_|_hdr_)[^/]*|_part\d+|_\d\d|_[ab])\.(?:h|hpp|c|cc|cpp)$"
 )
 LUA_SLICE_FILENAME_RE = re.compile(
     r"(?:^eoc_handlers_\d+\.lua$|_wave\d+.*\.lua$)"
@@ -500,7 +503,13 @@ def run_fast_gate(
     ensure_no_obj_lua(resolved)
     targets = _normalize_files(resolved, files, base)
     report = FastGateReport(checked_files=targets)
+    reported_slices: set[str] = set()
     if not targets:
+        for rel_slice in find_mechanical_slice_files(resolved):
+            report.errors.append(
+                f"{rel_slice}: slice-style filename (_split_/_hdr_/_partN/"
+                "_NN/_a|_b) is forbidden"
+            )
         return report
 
     if files is None or ((resolved / ".git").exists() and added_files is None):
@@ -524,12 +533,14 @@ def run_fast_gate(
     for rel in targets:
         text = (resolved / rel).read_text(encoding="utf-8", errors="replace")
         _check_line_caps(rel, len(text.splitlines()), report.warnings)
-        if rel in added_set and (
-            rel.startswith("src/") or rel.startswith("tests/")
+        if (
+            (rel.startswith("src/") and not _is_vendored_src(rel)) or
+            rel.startswith("tests/")
         ):
             if SLICE_FILENAME_RE.search(rel):
+                reported_slices.add(rel)
                 report.errors.append(
-                    f"{rel}: new slice-style filename (_split_/_hdr_/_partN/"
+                    f"{rel}: slice-style filename (_split_/_hdr_/_partN/"
                     "_NN/_a|_b) is forbidden"
                 )
         if rel in added_set and (
@@ -576,6 +587,12 @@ def run_fast_gate(
                 has_allow,
                 report.errors,
                 report.warnings,
+            )
+    for rel_slice in find_mechanical_slice_files(resolved):
+        if rel_slice not in reported_slices:
+            report.errors.append(
+                f"{rel_slice}: slice-style filename (_split_/_hdr_/_partN/"
+                "_NN/_a|_b) is forbidden"
             )
     check_lua_eoc_ratchet(resolved, targets, report.errors)
     return report
