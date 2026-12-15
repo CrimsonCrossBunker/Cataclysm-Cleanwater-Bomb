@@ -68,8 +68,17 @@ local function event(character, name, item_type)
     services.native_events.emit(name, args)
 end
 
+ccb.runtime.handler("marloss_after_consumption_dispatch", function(task)
+    local hook_id = task and task.data and task.data.hook_id
+    if type(hook_id) == "string" and hook_id ~= "" then
+        hooks.call(hook_id, { actor = task.character })
+    end
+end)
+
 local function after_consumption(character, hook_id)
-    hooks.schedule(1, hook_id, { actor = character })
+    ccb.tasks.after_character_turn(character, 0, "marloss_after_consumption_dispatch", {
+        hook_id = hook_id,
+    })
 end
 
 local function sleep(character, base, discount)
