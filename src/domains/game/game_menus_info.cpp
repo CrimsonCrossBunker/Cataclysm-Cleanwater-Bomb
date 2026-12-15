@@ -401,7 +401,10 @@ namespace ccb::domains::game
 bool npc_menu( ccb::sim::WorldRuntime &wr, npc &who )
 {
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
-    if( !ccb::sim::scripting::domain_script_port( &wr ).begin_native_npc_interaction(
+    const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( &wr );
+    const bool replaying_menu = cs != nullptr && cs->find_answer( "game::npc_menu" ) != nullptr;
+    if( !replaying_menu &&
+        !ccb::sim::scripting::domain_script_port( &wr ).begin_native_npc_interaction(
             sw.u, who ) ) {
         return false;
     }

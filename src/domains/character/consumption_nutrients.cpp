@@ -33,6 +33,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_pockets_ops.h"
@@ -550,6 +551,7 @@ int Character::vitamin_mod( const vitamin_id &vit, int qty )
     // (Okay, technically it returns a pair<iterator, bool>, the iterator is what we want)
     auto it = metabolism_.vitamin_levels.emplace( vit, 0 ).first;
     const vitamin &v = *it->first;
+    const int initial_qty = it->second;
 
     if( qty > 0 ) {
         it->second = std::min( it->second + qty, v.max() );
@@ -579,7 +581,11 @@ int Character::vitamin_mod( const vitamin_id &vit, int qty )
         }
     }
 
-    return it->second;
+    const int final_qty = it->second;
+    if( final_qty != initial_qty ) {
+        ccb::domains::character::notify_conditions_changed( *this );
+    }
+    return final_qty;
 }
 
 void ccb::domains::character::vitamins_mod( Character &char_self,  const std::map<vitamin_id, int> &vitamins )

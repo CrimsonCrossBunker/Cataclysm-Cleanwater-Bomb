@@ -30,6 +30,7 @@
 #include "domains/systems/event_bus.h"
 #include "domains/map/field.h"
 #include "domains/systems/generic_factory.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/items/inventory.h"
 #include "domains/systems/localized_comparator.h"
@@ -572,21 +573,43 @@ bool spell::can_cast( const Character &guy, std::map<magic_type_id, bool> &succe
     }
 }
 
-void spell::use_components( Character &guy ) const
+bool spell::use_components( Character &guy ) const
 {
     if( type->spell_components.is_empty() ) {
-        return;
+        return true;
     }
     const requirement_data &spell_components = type->spell_components.obj();
-    // if we're here, we're assuming the Character has the correct components (using can_cast())
+    // Select all required components and tools first so a pending or cancelled
+    // ChoiceSession prompt never leaves components partially consumed or casts free.
     temp_crafting_inventory map_inv;
     map_inv.form_from_map( guy.pos_bub(), 0, &guy, false );
+    std::vector<comp_selection<item_comp>> selected_items;
+    selected_items.reserve( spell_components.get_components().size() );
     for( const std::vector<item_comp> &comp_vec : spell_components.get_components() ) {
-        guy.consume_items( ccb::domains::character::select_item_component( guy,  comp_vec, 1, map_inv ), 1 );
+        comp_selection<item_comp> sel =
+            ccb::domains::character::select_item_component( guy, comp_vec, 1, map_inv );
+        if( sel.use_from == usage_from::cancel ) {
+            return false;
+        }
+        selected_items.push_back( std::move( sel ) );
     }
+    std::vector<comp_selection<tool_comp>> selected_tools;
+    selected_tools.reserve( spell_components.get_tools().size() );
     for( const std::vector<tool_comp> &tool_vec : spell_components.get_tools() ) {
-        ccb::domains::character::consume_tools( guy,  ccb::domains::character::select_tool_component( guy,  tool_vec, 1, map_inv ), 1 );
+        comp_selection<tool_comp> sel =
+            ccb::domains::character::select_tool_component( guy, tool_vec, 1, map_inv );
+        if( sel.use_from == usage_from::cancel ) {
+            return false;
+        }
+        selected_tools.push_back( std::move( sel ) );
     }
+    for( const comp_selection<item_comp> &sel : selected_items ) {
+        guy.consume_items( sel, 1 );
+    }
+    for( const comp_selection<tool_comp> &sel : selected_tools ) {
+        ccb::domains::character::consume_tools( guy, sel, 1 );
+    }
+    return true;
 }
 
 bool spell::check_if_component_in_hand( Character &guy ) const

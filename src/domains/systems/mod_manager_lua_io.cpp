@@ -208,7 +208,7 @@ static void show_lua_execution_notice()
 {
     const std::string message = _(
                                     "Lua Mods are executable programs with access to your files and system.  "
-                                    "CCB does not sandbox them or protect your system from their actions.\n\n"
+                                    "Cataclysm: Cleanwater Bomb does not sandbox them or protect your system from their actions.\n\n"
                                     "Reading the Mod list can already execute mod.lua metadata, before a Mod "
                                     "is selected for a world.  Only install Mods you choose to trust.  "
                                     "Native libraries can also crash the game.\n\n"

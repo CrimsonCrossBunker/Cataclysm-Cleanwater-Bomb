@@ -575,10 +575,18 @@ item::reload_option select_ammo_via_choice_session( Character &you,
                                       ccb::domains::items::is_watertight_container( *loc ) ? _( "Refill %s" ) :
                                       loc->has_flag( flag_RELOAD_AND_SHOOT ) ? _( "Select ammo for %s" ) : _( "Reload %s" ),
                                       loc->display_name() );
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                    you.world(),
-                    ccb::protocol::ChoiceSpec::select_one(
-                        "character::select_ammo", title, std::move( opts ), true ) );
+        ActiveSelectAmmoContext ammo_ctx{ &you, &loc, prompt, empty, false, {} };
+        const ccb::protocol::ChoiceAnswer *ans = nullptr;
+        {
+            const ccb::sim::ScopedChoiceContext bind_ctx( you.world(), &ammo_ctx );
+            ans = ccb::sim::ChoiceSession::query_active(
+                      you.world(),
+                      ccb::protocol::ChoiceSpec::select_one(
+                          "character::select_ammo", title, std::move( opts ), true ) );
+        }
+        if( ammo_ctx.has_result ) {
+            return std::move( ammo_ctx.result );
+        }
         if( ans == nullptr || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
             static_cast<size_t>( *ans->selected_index ) >= candidates.size() ) {
             return item::reload_option();

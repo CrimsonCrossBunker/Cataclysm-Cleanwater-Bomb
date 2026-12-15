@@ -18,6 +18,7 @@
 #include "domains/map/submap.h"
 #include "domains/systems/translations.h"
 #include "domains/vehicles/vehicle_heating.h"
+#include "domains/items/handle_liquid.h"
 #include "domains/items/liquid_transfer.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/items/game_inventory.h"
@@ -29,7 +30,10 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
+
+static const itype_id itype_battery( "battery" );
 
 namespace
 {
@@ -40,10 +44,110 @@ map &target_map( const Creature &who )
     }
     return who.world()->current_map();
 }
+
+bool heat_has_pending_choice( const ccb::sim::WorldRuntime *const rt ) noexcept
+{
+    const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( rt );
+    return cs != nullptr && cs->has_pending_choice();
+}
+
+bool consume_heat_source( Character &p, map &here, heater &heat_source,
+                          const heating_requirements &heating_cost )
+{
+    if( !heat_source.consume_flag ) {
+        return true;
+    }
+    if( heat_source.pseudo_flag ) {
+        const optional_vpart_position vp = here.veh_at( heat_source.vpt );
+        if( !vp ) {
+            p.add_msg_if_player( _( "You can't find the appliance any more." ) );
+            return false;
+        }
+        const int cost = heating_cost.ammo * heat_source.heating_effect;
+        vehicle &veh = vp->vehicle();
+        const int available = heat_source.fuel_type == itype_battery ?
+                              veh.connected_battery_power_level( here ).first :
+                              veh.fuel_left( here, heat_source.fuel_type );
+        if( available < cost ) {
+            p.add_msg_if_player( _( "The appliance doesn't have enough power." ) );
+            return false;
+        }
+        if( heat_source.fuel_type == itype_battery ) {
+            ccb::domains::vehicles::power_grid::discharge_battery( veh, here, cost );
+        } else {
+            ccb::domains::vehicles::fuel::drain( veh, here, heat_source.fuel_type, cost );
+        }
+    } else {
+        if( !heat_source.loc ) {
+            p.add_msg_if_player( _( "You can't find the heater any more." ) );
+            return false;
+        }
+        ccb::domains::items::activation_consume(
+            *( heat_source.loc ), heating_cost.ammo, heat_source.loc.pos_bub( here ), &p );
+    }
+    heat_source.consume_flag = false;
+    return true;
+}
+
+bool heat_single_target( Character &p, drop_location &ait )
+{
+    item_location cold_item = ait.first;
+    if( !cold_item ) {
+        p.add_msg_if_player( _( "Some of the food you selected is gone." ) );
+        return true;
+    }
+    if( cold_item->count_by_charges() ) {
+        const int qty = std::min( ait.second, cold_item->charges );
+        item copy( *cold_item );
+        copy.charges = qty;
+        ccb::domains::items::heat_up( copy );
+        if( copy.made_of( phase_id::LIQUID ) ) {
+            const int before = copy.charges;
+            liquid_handler::handle_all_liquid_ref( copy, pickup_range, nullptr, p.world() );
+            const int handled = std::max( 0, before - copy.charges );
+            if( handled > 0 ) {
+                cold_item->charges -= handled;
+                ait.second -= handled;
+                if( cold_item->charges <= 0 ) {
+                    cold_item.remove_item();
+                }
+            }
+            if( heat_has_pending_choice( p.world() ) ) {
+                return false;
+            }
+            if( cold_item && ait.second > 0 ) {
+                cold_item->charges -= ait.second;
+                if( cold_item->charges <= 0 ) {
+                    cold_item.remove_item();
+                }
+            }
+            return true;
+        }
+        cold_item->charges -= qty;
+        if( cold_item->charges <= 0 ) {
+            cold_item.remove_item();
+        }
+        p.i_add_or_drop( copy );
+        return true;
+    }
+    item copy( *cold_item );
+    ccb::domains::items::heat_up( copy );
+    if( copy.made_of( phase_id::LIQUID ) ) {
+        liquid_handler::handle_all_liquid_ref( copy, pickup_range, nullptr, p.world() );
+        if( heat_has_pending_choice( p.world() ) ) {
+            return false;
+        }
+        cold_item.remove_item();
+        return true;
+    }
+    ccb::domains::items::heat_up( *( cold_item ) );
+    p.i_add_or_drop( *cold_item );
+    cold_item.remove_item();
+    return true;
+}
 } // namespace
 
 static const activity_id ACT_CONSUME( "ACT_CONSUME" );
-static const itype_id itype_battery( "battery" );
 static const skill_id skill_survival( "survival" );
 
 int heat_activity_actor::get_available_heater( Character &p, item_location &loc ) const
@@ -117,79 +221,26 @@ void heat_activity_actor::finish( player_activity &act, Character &p )
 {
     map &here = target_map( p );
 
-    // Liquid handling may assign ACT_CONSUME and destroy this actor. Retire
-    // heating before that handoff and keep its remaining work on the stack.
-    const drop_locations heating_targets = to_heat;
-    heater heat_source = heater_data;
-    const heating_requirements heating_cost = requirements;
-    act.set_to_null();
-
-    for( const drop_location &target : heating_targets ) {
+    for( const drop_location &target : to_heat ) {
         if( !target.first ) {
             p.add_msg_if_player( _( "Some of the food you selected is gone." ) );
+            act.set_to_null();
             return;
         }
     }
 
-    if( heat_source.consume_flag ) {
-        if( heat_source.pseudo_flag ) {
-            const optional_vpart_position vp = here.veh_at( heat_source.vpt );
-            if( !vp ) {
-                p.add_msg_if_player( _( "You can't find the appliance any more." ) );
-                return;
-            }
-            const int cost = heating_cost.ammo * heat_source.heating_effect;
-            vehicle &veh = vp->vehicle();
-            const int available = heat_source.fuel_type == itype_battery ?
-                                  veh.connected_battery_power_level( here ).first :
-                                  veh.fuel_left( here, heat_source.fuel_type );
-            if( available < cost ) {
-                p.add_msg_if_player( _( "The appliance doesn't have enough power." ) );
-                return;
-            }
-            if( heat_source.fuel_type == itype_battery ) {
-                ccb::domains::vehicles::power_grid::discharge_battery( veh,  here, cost );
-            } else {
-                ccb::domains::vehicles::fuel::drain( veh,  here, heat_source.fuel_type, cost );
-            }
-        } else {
-            if( !heat_source.loc ) {
-                p.add_msg_if_player( _( "You can't find the heater any more." ) );
-                return;
-            }
-            ccb::domains::items::activation_consume( *(heat_source.loc),  heating_cost.ammo, heat_source.loc.pos_bub( here ), &p );
-        }
+    if( !consume_heat_source( p, here, heater_data, requirements ) ) {
+        act.set_to_null();
+        return;
     }
 
-    for( const drop_location &ait : heating_targets ) {
-        item_location cold_item = ait.first;
-        if( !cold_item ) {
-            p.add_msg_if_player( _( "Some of the food you selected is gone." ) );
-            continue;
+    while( !to_heat.empty() ) {
+        if( !heat_single_target( p, to_heat.front() ) ) {
+            return;
         }
-        if( cold_item->count_by_charges() ) {
-            item copy( *cold_item );
-            copy.charges = ait.second;
-            ccb::domains::items::heat_up( copy );
-            cold_item->charges -= ait.second;
-            if( cold_item->charges <= 0 ) {
-                cold_item.remove_item();
-            }
-            if( copy.made_of( phase_id::LIQUID ) ) {
-                liquid_handler::handle_all_liquid( copy, pickup_range, nullptr, p.world() );
-            } else {
-                p.i_add_or_drop( copy );
-            }
-        } else {
-            ccb::domains::items::heat_up( *(cold_item) );
-            if( cold_item.get_item()->made_of( phase_id::LIQUID ) ) {
-                liquid_handler::handle_all_liquid( *cold_item, pickup_range, nullptr, p.world() );
-            } else {
-                p.i_add_or_drop( *cold_item );
-                cold_item.remove_item();
-            }
-        }
+        to_heat.erase( to_heat.begin() );
     }
+    act.set_to_null();
     p.add_msg_if_player( m_good, _( "You heated your items." ) );
 
     p.invalidate_crafting_inventory();

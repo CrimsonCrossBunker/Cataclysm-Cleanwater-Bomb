@@ -63,6 +63,7 @@ static const construction_category_id construction_category_APPLIANCE( "APPLIANC
 static const construction_str_id construction_constr_veh( "constr_veh" );
 static const json_character_flag json_flag_PSYCHOPATH( "PSYCHOPATH" );
 static const morale_type morale_gravedigger( "morale_gravedigger" );
+static const quality_id qual_CUT( "CUT" );
 static const ter_str_id ter_t_lava( "t_lava" );
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
 static const trait_id trait_SPIRITUAL( "SPIRITUAL" );
@@ -401,6 +402,60 @@ bool confirm_dig_lava_before_completion(
     return true;
 }
 
+struct construction_completion_choices {
+    std::optional<bool> dig_lava;
+    std::optional<std::string> vehicle_name;
+    std::optional<bool> reveal_wiring;
+    std::optional<std::string> grave_inscription;
+};
+
+bool collect_completion_choices_before_finish(
+    map &here, const tripoint_bub_ms &terp, const ::construction &built,
+    const bool owned, Character &you, construction_completion_choices &out )
+{
+    if( !confirm_dig_lava_before_completion( here, terp, built, owned, you, out.dig_lava ) ) {
+        return false;
+    }
+    if( owned || ccb::sim::active_choice_session( you.world() ) == nullptr ) {
+        return true;
+    }
+    const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( you.world() );
+    for( const auto &special : built.post_specials ) {
+        if( special == &construct::done_vehicle ) {
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                        you.world(),
+                        ccb::protocol::ChoiceSpec::text_input(
+                            "construction::done_vehicle", _( "Enter new vehicle name:" ) ) );
+            if( ans == nullptr && cs->has_pending_choice() ) {
+                return false;
+            }
+            out.vehicle_name = ( ans != nullptr && !ans->cancelled ) ? ans->text_value : std::string();
+        } else if( special == &construct::done_wiring ) {
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                        you.world(),
+                        ccb::protocol::ChoiceSpec::confirm(
+                            "construction::complete_wiring", _( "Also reveal all nearby wirings?" ) ) );
+            if( ans == nullptr && cs->has_pending_choice() ) {
+                return false;
+            }
+            out.reveal_wiring = ans != nullptr && ans->confirmed && !ans->cancelled;
+        } else if( special == &construct::done_grave && you.has_quality( qual_CUT ) ) {
+            const std::string prompt =
+                string_format( _( "%s (Press ESC to cancel)" ),
+                               _( "Inscribe something on the grave?" ) );
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                        you.world(),
+                        ccb::protocol::ChoiceSpec::text_input( "iuse::graffiti", prompt, true ) );
+            if( ans == nullptr && cs->has_pending_choice() ) {
+                return false;
+            }
+            out.grave_inscription =
+                ( ans != nullptr && !ans->cancelled ) ? ans->text_value : std::string();
+        }
+    }
+    return true;
+}
+
 void displace_construction_site_items( map &here, Character &you, const tripoint_bub_ms &terp )
 {
     std::vector<tripoint_bub_ms> dump_spots;
@@ -421,6 +476,40 @@ void displace_construction_site_items( map &here, Character &you, const tripoint
     }
 }
 } // namespace
+
+static void run_construction_post_specials(
+    map &here, const tripoint_bub_ms &terp, const ::construction &built, const bool owned,
+    const std::map<std::string, std::string> &choices,
+    const construction_completion_choices &pre_choices, Character &you )
+{
+    const auto answer = [&]( const std::string & key ) -> std::optional<bool> {
+        const auto found = choices.find( key );
+        return owned && found != choices.end() ?
+                                        std::make_optional( found->second == "yes" ) : std::nullopt;
+    };
+    for( const auto &special : built.post_specials ) {
+        if( special == &construct::done_vehicle ) {
+            if( owned ) {
+                const auto name = choices.find( "vehicle_name" );
+                construct::complete_vehicle( here, terp, name == choices.end() ? std::string() : name->second );
+            } else if( pre_choices.vehicle_name.has_value() ) {
+                construct::complete_vehicle( here, terp, *pre_choices.vehicle_name );
+            } else {
+                special( terp, you );
+            }
+        } else if( special == &construct::done_wiring ) {
+            construct::complete_wiring( terp, you, owned ? answer( "reveal_wiring" ) : pre_choices.reveal_wiring );
+        } else if( special == &construct::done_grave && pre_choices.grave_inscription.has_value() ) {
+            construct::complete_grave( terp, you, pre_choices.grave_inscription );
+        } else if( special == &construct::done_dig_stair ||
+                   special == &construct::done_mine_downstair ) {
+            construct::complete_digormine_stair( terp, special == &construct::done_dig_stair,
+                                                 you, owned ? answer( "dig_lava" ) : pre_choices.dig_lava );
+        } else {
+            special( terp, you );
+        }
+    }
+}
 
 void build_construction_activity_actor::complete_construction( player_activity &act,
         Character &you )
@@ -445,8 +534,8 @@ void build_construction_activity_actor::complete_construction( player_activity &
     const ::construction &built = pc->id.obj();
     const bool owned = server_owned;
     const auto choices = answers;
-    std::optional<bool> dig_lava_choice;
-    if( !confirm_dig_lava_before_completion( here, terp, built, owned, you, dig_lava_choice ) ) {
+    construction_completion_choices pre_choices;
+    if( !collect_completion_choices_before_finish( here, terp, built, owned, you, pre_choices ) ) {
         return;
     }
     const auto award_xp = [&]( Character & practicer ) {
@@ -458,15 +547,12 @@ void build_construction_activity_actor::complete_construction( player_activity &
     };
 
     award_xp( you );
-    // Other friendly Characters gain exp from assisting or watching...
-    // TODO: Characters watching other Characters do stuff and learning from it
     if( &you == &you.world()->player() || owned ) {
         for( Character *elem : ccb::domains::character::get_crafting_helpers( you ) ) {
             if( elem->meets_skill_requirements( built ) ) {
                 ccb::sim::messages::push( you.world(),  m_info, _( "%s assists you with the work…" ),
                                           elem->get_name() );
             } else {
-                //NPC near you isn't skilled enough to help
                 ccb::sim::messages::push( you.world(),  m_info, _( "%s watches you work…" ), elem->get_name() );
             }
 
@@ -474,19 +560,14 @@ void build_construction_activity_actor::complete_construction( player_activity &
         }
     }
 
-    // partial_con contains components for vehicle and appliance construction
-    // it's removal is handled in done_appliance() / done_vehicle
     if( pc->id->category != construction_category_APPLIANCE &&
         pc->id->id != construction_constr_veh ) {
         ccb::domains::maps::partial_con_remove( here,  terp );
     }
 
-    // Some constructions are allowed to have items left on the tile.
     if( built.post_flags.count( "keep_items" ) == 0 ) {
-        // Move any items that have found their way onto the construction site.
         displace_construction_site_items( here, you, terp );
     }
-    // Make the terrain change
     if( !built.post_terrain.empty() ) {
         if( built.post_is_furniture ) {
             here.furn_set( terp, furn_str_id( built.post_terrain ) );
@@ -500,7 +581,6 @@ void build_construction_activity_actor::complete_construction( player_activity &
         }
     }
 
-    // Spawn byproducts
     if( built.byproduct_item_group ) {
         here.spawn_items( you.pos_bub(), item_group::items_from( *built.byproduct_item_group,
                           calendar::now( you.world() != nullptr ? you.world() : here.world() ) ) );
@@ -509,33 +589,9 @@ void build_construction_activity_actor::complete_construction( player_activity &
     ccb::sim::messages::push( you.world(),  m_info, _( "%s finished construction: %s." ),
                               you.disp_name( false, true ),
                               built.group->name() );
-    // clear the activity
     act.set_to_null();
     you.body_state().recoil = MAX_RECOIL;
-
-    // This comes after clearing the activity, in case the function interrupts
-    // activities
-    for( const auto &special : built.post_specials ) {
-        const auto answer = [&]( const std::string & key ) -> std::optional<bool> {
-            const auto found = choices.find( key );
-            return owned && found != choices.end() ?
-                                            std::make_optional( found->second == "yes" ) : std::nullopt;
-        };
-        if( owned && special == &construct::done_vehicle ) {
-            const auto name = choices.find( "vehicle_name" );
-            construct::complete_vehicle( here, terp, name == choices.end() ? std::string() : name->second );
-        } else if( owned && special == &construct::done_wiring ) {
-            construct::complete_wiring( terp, you, answer( "reveal_wiring" ) );
-        } else if( special == &construct::done_dig_stair ||
-                   special == &construct::done_mine_downstair ) {
-            construct::complete_digormine_stair( terp, special == &construct::done_dig_stair,
-                                                 you, owned ? answer( "dig_lava" ) : dig_lava_choice );
-        } else {
-            special( terp, you );
-        }
-    }
-    // player_activity resumes the saved parent for both local and remote players.
-    // Recreating it here would discard the personal-zone origin and scan progress.
+    run_construction_post_specials( here, terp, built, owned, choices, pre_choices, you );
 }
 
 void prompt_partial_construction( Character &you, tripoint_bub_ms const &examp )

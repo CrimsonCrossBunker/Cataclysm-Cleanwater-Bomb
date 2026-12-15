@@ -23,6 +23,7 @@
 #include "domains/character/proficiency.h"
 #include "domains/crafting/recipe_dictionary.h"
 #include "domains/crafting/requirements.h"
+#include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/systems/safe_reference.h"
 #include "domains/character/skill.h"
 #include "domains/systems/translations.h"
@@ -34,6 +35,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 
 namespace
@@ -280,7 +282,11 @@ void disassemble_activity_actor::do_turn( player_activity &act, Character &who )
             if( choice ) {
                 apply_preparation( who, *choice );
             } else {
-                who.cancel_activity();
+                const ccb::sim::ChoiceSession *const cs =
+                    ccb::sim::active_choice_session( who.world() );
+                if( cs == nullptr || !cs->has_pending_choice() ) {
+                    who.cancel_activity();
+                }
             }
         }
         return;
@@ -437,6 +443,73 @@ void mend_item_activity_actor::start( player_activity &act, Character & )
     act.moves_left = act.moves_total;
 }
 
+namespace
+{
+bool select_mend_requirements( Character &who, const requirement_data &reqs,
+                               std::vector<comp_selection<item_comp>> &sel_items,
+                               std::vector<comp_selection<tool_comp>> &sel_tools )
+{
+    temp_crafting_inventory map_inv;
+    map_inv.form_from_map( who.pos_bub(), pickup_range, &who );
+    sel_items.reserve( reqs.get_components().size() );
+    for( const auto &e : reqs.get_components() ) {
+        comp_selection<item_comp> sel =
+            ccb::domains::character::select_item_component( who, e, 1, map_inv );
+        if( sel.use_from == usage_from::cancel ) {
+            return false;
+        }
+        sel_items.push_back( std::move( sel ) );
+    }
+    sel_tools.reserve( reqs.get_tools().size() );
+    for( const auto &e : reqs.get_tools() ) {
+        comp_selection<tool_comp> sel =
+            ccb::domains::character::select_tool_component( who, e, 1, map_inv );
+        if( sel.use_from == usage_from::cancel ) {
+            return false;
+        }
+        sel_tools.push_back( std::move( sel ) );
+    }
+    return true;
+}
+std::string apply_mend_fix_effects( item &target, const fault_fix &fix )
+{
+    int num_faults_removed = 0;
+    bool repaired_mechanical_damage = false;
+    for( const ::fault_id &id : fix.faults_removed ) {
+        if( ccb::domains::items::remove_fault( target, id ) ) {
+            num_faults_removed++;
+            repaired_mechanical_damage |= id->type() == "mechanical_damage";
+        }
+    }
+    for( const ::fault_id &id : fix.faults_added ) {
+        ccb::domains::items::set_fault( target, id, true, nullptr, true );
+    }
+    for( const auto &[var_name, var_value] : fix.set_variables ) {
+        target.set_var( var_name, var_value );
+    }
+    for( const auto &[var_name, var_value] : fix.adjust_variables_multiply ) {
+        const double var_oldvalue = target.get_var( var_name, 0.0 );
+        target.set_var( var_name, std::round( var_oldvalue * var_value ) );
+    }
+
+    const std::string start_durability = ccb::domains::items::durability_indicator( target, true );
+    if( fix.mod_damage ) {
+        ccb::domains::items::mod_damage( target, fix.mod_damage * num_faults_removed );
+    }
+    if( fix.mod_degradation ) {
+        target.set_degradation( target.degradation() + ( fix.mod_degradation * num_faults_removed ) );
+    }
+    if( repaired_mechanical_damage && fix.mod_damage < 0 &&
+        ccb::domains::items::get_category_shallow( target ).get_id() != item_category_veh_parts &&
+    std::none_of( target.faults.begin(), target.faults.end(), []( const fault_id & id ) {
+    return id->type() == "mechanical_damage";
+    } ) ) {
+        ccb::domains::items::mod_damage( target, -std::max( 0, target.damage() - target.degradation() ) );
+    }
+    return start_durability;
+}
+} // namespace
+
 void mend_item_activity_actor::finish( player_activity &act, Character &who )
 {
     const auto selected = owned_mend;
@@ -445,26 +518,30 @@ void mend_item_activity_actor::finish( player_activity &act, Character &who )
         location = who.getID() == operator_id ?
                    item_repair::resolve_target( who, target_map( who ), selected->target ) : item_location();
     }
-    act.set_to_null();
     if( selected && ( !location || !mended_fault.is_valid() || !ccb::domains::items::has_fault( *(location),  mended_fault ) ||
                       !mending_method.is_valid() || !mended_fault->get_fixes().count( mending_method ) ) ) {
+        act.set_to_null();
         who.add_msg_if_player( m_info, _( "The item or fault you were mending is no longer available." ) );
         return;
     }
     if( !location ) {
+        act.set_to_null();
         debugmsg( "lost item location for ACT_MEND_ITEM" );
         return;
     }
     item &target = *location;
     if( target.faults.count( mended_fault ) == 0 ) {
+        act.set_to_null();
         debugmsg( "item %s does not have fault %s", target.tname(), mended_fault.str() );
         return;
     }
     if( mending_method.is_empty() ) {
+        act.set_to_null();
         debugmsg( "missing fault_fix_id for ACT_MEND_ITEM." );
         return;
     }
     if( !mending_method.is_valid() ) {
+        act.set_to_null();
         debugmsg( "invalid fault_fix_id '%s' for ACT_MEND_ITEM.", mending_method.str() );
         return;
     }
@@ -475,6 +552,7 @@ void mend_item_activity_actor::finish( player_activity &act, Character &who )
     }
     if( selected ? !item_repair::can_mend_fault( who, fix ) :
         !reqs.can_make_with_inventory( &who, who.crafting_inventory(), is_crafting_component ) ) {
+        act.set_to_null();
         who.add_msg_if_player( m_info, _( "You are currently unable to mend the %s." ), target.tname() );
         return;
     }
@@ -482,18 +560,28 @@ void mend_item_activity_actor::finish( player_activity &act, Character &who )
     const character_action_guard lifetime( who );
     const auto context = target_map( who ).get_context_reference();
     const auto retained_target = target.get_safe_reference();
+    std::vector<comp_selection<item_comp>> sel_items;
+    std::vector<comp_selection<tool_comp>> sel_tools;
+    if( !select_mend_requirements( who, reqs, sel_items, sel_tools ) ) {
+        const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( who.world() );
+        if( cs == nullptr || !cs->has_pending_choice() ) {
+            act.set_to_null();
+        }
+        return;
+    }
+    act.set_to_null();
     const auto generation = act.identity_generation();
     const auto can_finish = [&]() {
         return lifetime && context && retained_target && act.identity_generation() == generation;
     };
-    for( const auto &e : reqs.get_components() ) {
-        who.consume_items( e );
+    for( const comp_selection<item_comp> &sel : sel_items ) {
+        who.consume_items( sel, 1 );
         if( !can_finish() ) {
             return;
         }
     }
-    for( const auto &e : reqs.get_tools() ) {
-        ccb::domains::character::consume_tools( who,  e );
+    for( const comp_selection<tool_comp> &sel : sel_tools ) {
+        ccb::domains::character::consume_tools( who, sel, 1 );
         if( !can_finish() ) {
             return;
         }
@@ -507,47 +595,7 @@ void mend_item_activity_actor::finish( player_activity &act, Character &who )
         }
     }
 
-    int num_faults_removed = 0;
-    bool repaired_mechanical_damage = false;
-    for( const ::fault_id &id : fix.faults_removed ) {
-        if( ccb::domains::items::remove_fault( target,  id ) ) {
-            num_faults_removed++;
-            repaired_mechanical_damage |= id->type() == "mechanical_damage";
-        }
-    }
-    for( const ::fault_id &id : fix.faults_added ) {
-        ccb::domains::items::set_fault( target,  id, true, nullptr, true );
-    }
-    for( const auto& [var_name, var_value] : fix.set_variables ) {
-        target.set_var( var_name, var_value );
-    }
-    for( const auto& [var_name, var_value] : fix.adjust_variables_multiply ) {
-        const double var_value_multiplier = var_value;
-        const double var_oldvalue = target.get_var( var_name, 0.0 );
-        target.set_var( var_name, std::round( var_oldvalue * var_value_multiplier ) );
-    }
-
-    const std::string start_durability = ccb::domains::items::durability_indicator( target,  true );
-
-    if( fix.mod_damage ) {
-        ccb::domains::items::mod_damage( target,  fix.mod_damage * num_faults_removed );
-    }
-    if( fix.mod_degradation ) {
-        target.set_degradation( target.degradation() + ( fix.mod_degradation * num_faults_removed ) );
-    }
-
-    // Wear is not one-to-one with faults: fault-rate modifiers can skip faults,
-    // and severe faults can replace several smaller ones.  Once the last
-    // mechanical fault is repaired, do not leave that wear for a second repair
-    // tool.  Vehicle parts retain their separate damage/degradation repairs.
-    if( repaired_mechanical_damage && fix.mod_damage < 0 &&
-        ccb::domains::items::get_category_shallow( target ).get_id() != item_category_veh_parts &&
-    std::none_of( target.faults.begin(), target.faults.end(), []( const fault_id & id ) {
-    return id->type() == "mechanical_damage";
-    } ) ) {
-        ccb::domains::items::mod_damage( target,  -std::max( 0, target.damage() - target.degradation() ) );
-    }
-
+    const std::string start_durability = apply_mend_fix_effects( target, fix );
     if( selected ) {
         location.on_contents_changed();
     }

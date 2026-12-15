@@ -177,8 +177,11 @@ void ccb::domains::items::basic_info( const item &item_self,  std::vector<itemin
         parts->test( iteminfo_parts::BASE_MOD_SRC ) ) {
         const mod_manager *const mman =
             ( world != nullptr && world->worlds() != nullptr ) ? &world->worlds()->get_mod_manager() : nullptr;
-        info.emplace_back( "BASE", get_origin( item_self.type->src, mman ) );
-        insert_separation_line( info );
+        const std::string origin = get_origin( item_self.type->src, mman );
+        if( !origin.empty() ) {
+            info.emplace_back( "BASE", origin );
+            insert_separation_line( info );
+        }
     }
 
     const std::string space = "  ";

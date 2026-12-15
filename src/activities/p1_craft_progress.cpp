@@ -15,6 +15,7 @@
 #include "domains/systems/json.h"
 #include "domains/systems/memory_fast.h"
 #include "domains/systems/translations.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 
@@ -52,11 +53,19 @@ void craft_activity_actor::check_failure( Character &crafter )
     const safe_reference<Creature> lifetime = crafter.get_safe_reference();
     // The local continuation prompt may cancel and destroy this actor.
     const bool destroy = ccb::domains::items::handle_craft_failure( *(target), crafter, !server_owned );
-    if( lifetime && destroy && target ) {
+    if( !lifetime ) {
+        return;
+    }
+    if( destroy && target ) {
         crafter.add_msg_player_or_npc( _( "There is nothing left of the %s to craft from." ),
                                        _( "There is nothing left of the %s <npcname> was crafting." ), target->tname() );
         target.remove_item();
         crafter.cancel_activity();
+        return;
+    }
+    const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( crafter.world() );
+    if( !destroy && cs != nullptr && cs->has_pending_choice() ) {
+        pending_continue_craft_query_ = true;
     }
 }
 

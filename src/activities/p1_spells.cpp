@@ -43,6 +43,7 @@
 #include "domains/worldgen/overmap.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/items/pickup.h"
+#include "sim/world/choice_session.h"
 #include "activities/player_activity.h"
 #include "domains/character/player_control.h"
 #include "domains/map/point.h"
@@ -382,6 +383,54 @@ void award_spellcasting_exp_and_event( Character &who, const character_action_gu
     }
 }
 
+bool spell_has_pending_choice( const ccb::sim::WorldRuntime *const rt ) noexcept
+{
+    const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( rt );
+    return cs != nullptr && cs->has_pending_choice();
+}
+
+void dispatch_spell_missing_components(
+    Character &who, const spell &spell_being_cast, const spell_id &sp )
+{
+    who.add_msg_if_player( game_message_params{ m_bad, gmf_bypass_cooldown },
+                           _( "You no longer have the components to cast %s." ),
+                           spell_being_cast.name() );
+    if( who.world() != nullptr && who.world()->events() != nullptr ) {
+        who.world()->events()->send<event_type::spellcasting_finish>( who.getID(), false, sp,
+                spell_being_cast.spell_class(), spell_being_cast.get_difficulty( who ),
+                spell_being_cast.energy_cost( who ), spell_being_cast.casting_time( who ),
+                spell_being_cast.damage( who ) );
+    }
+}
+
+void execute_resolved_spell_cast(
+    Character &who, const character_action_guard &lifetime, spell &spell_being_cast,
+    const spell_id &sp, bool is_fake_spell, int mana_override, int exp_gained,
+    const tripoint_bub_ms &target, item_location &spell_item_casting )
+{
+    if( spell_being_cast.has_flag( spell_flag::VERBAL ) && !who.has_flag( json_flag_SILENT_SPELL ) ) {
+        sounds::sound( who.world(), who.pos_bub(), ccb::domains::character::get_shout_volume( who ) / 2,
+                       sounds::sound_t::speech, _( "cast a spell" ), false );
+    }
+    who.add_msg_if_player( spell_being_cast.message(), spell_being_cast.name() );
+    if( !mana_override ) {
+        spell_being_cast.consume_spell_cost( who, true );
+        if( !lifetime ) {
+            return;
+        }
+    }
+    consume_spellcasting_item_uses( who, spell_item_casting );
+    if( !lifetime ) {
+        return;
+    }
+    spell_being_cast.cast_all_effects( who, target );
+    if( !lifetime ) {
+        return;
+    }
+    award_spellcasting_exp_and_event( who, lifetime, spell_being_cast, sp, is_fake_spell,
+                                      exp_gained );
+}
+
 } // namespace
 
 void spellcasting_activity_actor::finish( player_activity &act, Character &who )
@@ -403,11 +452,10 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
         act.set_to_null();
         return;
     }
-    prompt.reset();
-    act.set_to_null();
+    const std::uint64_t act_identity = act.identity_generation();
     if( is_fake_spell ) {
         spell_being_cast.set_level( who, *fake_spell_level );
-        if( !lifetime || ( owned && who.mind().activity ) ) {
+        if( !lifetime || ( owned && act.identity_generation() != act_identity ) ) {
             return;
         }
     }
@@ -416,71 +464,61 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
     const std::optional<tripoint_bub_ms> target = !spell_target ? spell_being_cast.select_target(
             &who ) : ccb::domains::maps::get_bub( here, *spell_target );
     if( !target ) {
+        if( spell_has_pending_choice( who.world() ) ) {
+            return;
+        }
+        prompt.reset();
+        act.set_to_null();
         return;
     }
-    if( owned || who.has_native_player_control() ||
+    if( !spell_target ) {
+        spell_target = ccb::domains::maps::get_abs( here, *target );
+    }
+    const bool can_cast_at_target = owned || who.has_native_player_control() ||
         ( who.world() != nullptr && who.world()->controls() != nullptr &&
           who.world()->controls()->controlled( who ) ) ||
-        spell_being_cast.is_valid_target( who, *target ) ) {
+        spell_being_cast.is_valid_target( who, *target );
+    if( can_cast_at_target ) {
         const bool success = always_succeeds ||
                              rng_float( who.world(),  0.0f, 1.0f ) >= spell_being_cast.spell_fail( who );
         const int exp_gained = spell_being_cast.casting_exp( who );
         if( !success ) {
+            prompt.reset();
+            act.set_to_null();
             handle_spellcasting_failure( who, lifetime, spell_being_cast, sp, is_fake_spell,
                                          mana_override, exp_gained );
             return;
         }
-
         if( spell_being_cast.has_components() ) {
             who.invalidate_crafting_inventory();
         }
         if( !spell_being_cast.has_required_components( who ) ) {
-            who.add_msg_if_player( game_message_params{ m_bad, gmf_bypass_cooldown },
-                                   _( "You no longer have the components to cast %s." ),
-                                   spell_being_cast.name() );
-            if( who.world() != nullptr && who.world()->events() != nullptr ) {
-                who.world()->events()->send<event_type::spellcasting_finish>( who.getID(), false, sp,
-                        spell_being_cast.spell_class(), spell_being_cast.get_difficulty( who ),
-                        spell_being_cast.energy_cost( who ), spell_being_cast.casting_time( who ),
-                        spell_being_cast.damage( who ) );
-            }
+            prompt.reset();
+            act.set_to_null();
+            dispatch_spell_missing_components( who, spell_being_cast, sp );
             return;
         }
-
-        if( spell_being_cast.has_flag( spell_flag::VERBAL ) && !who.has_flag( json_flag_SILENT_SPELL ) ) {
-            sounds::sound( who.world(), who.pos_bub(), ccb::domains::character::get_shout_volume( who ) / 2,
-                           sounds::sound_t::speech, _( "cast a spell" ), false );
-        }
-
-        who.add_msg_if_player( spell_being_cast.message(), spell_being_cast.name() );
-
         if( owned_choice ) {
             consume_spell_casting_components( who, *owned_choice );
-        } else {
-            spell_being_cast.use_components( who );
-        }
-        if( !lifetime ) {
-            return;
-        }
-
-        if( !mana_override ) {
-            spell_being_cast.consume_spell_cost( who, true );
-            if( !lifetime ) {
+        } else if( !spell_being_cast.use_components( who ) ) {
+            if( spell_has_pending_choice( who.world() ) ) {
                 return;
             }
+            prompt.reset();
+            act.set_to_null();
+            return;
         }
-
-        consume_spellcasting_item_uses( who, spell_item_casting );
         if( !lifetime ) {
             return;
         }
-        spell_being_cast.cast_all_effects( who, *target );
-        if( !lifetime ) {
-            return;
-        }
-
-        award_spellcasting_exp_and_event( who, lifetime, spell_being_cast, sp, is_fake_spell,
-                                          exp_gained );
+        item_location item_cast = spell_item_casting;
+        prompt.reset();
+        act.set_to_null();
+        execute_resolved_spell_cast( who, lifetime, spell_being_cast, sp, is_fake_spell,
+                                     mana_override, exp_gained, *target, item_cast );
+    } else {
+        prompt.reset();
+        act.set_to_null();
     }
     if( !lifetime ) {
         return;

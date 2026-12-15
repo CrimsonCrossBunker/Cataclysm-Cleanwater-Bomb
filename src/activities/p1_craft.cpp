@@ -476,16 +476,41 @@ void complete_local_craft_turn(
         }
     }
     pending_keep_practicing_query = false;
-    item craft_copy = craft;
-    craft_item.remove_item();
     const bool will_continue = is_long;
-    crafter.cancel_activity();
-    ccb::domains::character::complete_craft( crafter, craft_copy, location );
-    if( will_continue && ccb::domains::character::making_would_work(
-            crafter, crafter.inventory_state().lastrecipe,
-            ccb::domains::items::get_making_batch_size( craft_copy ) ) ) {
-        crafter.inventory_state().last_craft->execute( location );
+    const int batch_size = ccb::domains::items::get_making_batch_size( craft );
+    if( !ccb::domains::character::complete_craft_for_workpiece(
+            crafter, craft_item, location, !will_continue ) ) {
+        // Liquid container prompt is pending; keep ACT_CRAFT and craft_item alive.
+        pending_keep_practicing_query = true;
+        return;
     }
+    if( will_continue && ccb::domains::character::making_would_work(
+            crafter, crafter.inventory_state().lastrecipe, batch_size ) ) {
+        const std::size_t backlog_before = crafter.mind().backlog.size();
+        const std::uint64_t prev_gen = crafter.mind().activity.identity_generation();
+        item_location finished_craft = craft_item;
+        crafter.inventory_state().last_craft->execute( location );
+        const ccb::sim::ChoiceSession *const cs =
+            ccb::sim::active_choice_session( crafter.world() );
+        if( cs != nullptr && cs->has_pending_choice() ) {
+            pending_keep_practicing_query = true;
+            return;
+        }
+        const bool started_next = crafter.mind().activity &&
+                                  crafter.mind().activity.identity_generation() != prev_gen;
+        if( finished_craft ) {
+            finished_craft.remove_item();
+        }
+        if( started_next ) {
+            if( crafter.mind().backlog.size() > backlog_before ) {
+                crafter.mind().backlog.pop_front();
+            }
+            return;
+        }
+    } else if( craft_item ) {
+        craft_item.remove_item();
+    }
+    crafter.cancel_activity();
 }
 
 std::optional<tripoint_bub_ms> resolve_craft_location( const item_location &craft_item, const map &here )
@@ -567,6 +592,19 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
     }
 
     item &craft = *craft_item.get_item();
+    if( pending_continue_craft_query_ ) {
+        const bool ok = ccb::domains::character::can_continue_craft( crafter, craft );
+        const ccb::sim::ChoiceSession *const cs =
+            ccb::sim::active_choice_session( crafter.world() );
+        if( !ok && cs != nullptr && cs->has_pending_choice() ) {
+            return;
+        }
+        pending_continue_craft_query_ = false;
+        if( !ok ) {
+            crafter.cancel_activity();
+        }
+        return;
+    }
     const std::optional<tripoint_bub_ms> location = resolve_craft_location( craft_item, here );
     const recipe &rec = ccb::domains::items::get_making( craft );
     if( pending_keep_practicing_query_ ) {

@@ -38,6 +38,7 @@
 #include "domains/map/pathfinding.h"
 #include "domains/items/relic.h"
 #include "domains/systems/rng.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/dialogue/talker.h"
 #include "domains/systems/text_snippets.h"
@@ -450,7 +451,54 @@ void activate_tree_communion_mutation( Character &char_self, map &here,
     char_self.assign_activity( tree_communion_activity_actor( to_turns<int>( startup_time ) ) );
 }
 
-void trigger_activated_mutation_effect( Character &char_self, map *here, const trait_id &mut,
+bool mutation_has_pending_choice( const ccb::sim::WorldRuntime *const rt ) noexcept
+{
+    const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( rt );
+    return cs != nullptr && cs->has_pending_choice();
+}
+
+struct mutation_cost_snapshot {
+    bool paid_cost = false;
+    bool prev_powered = false;
+    time_duration prev_charge = 0_turns;
+    int cost = 0;
+};
+
+void restore_mutation_activation_cost( Character &char_self, const trait_id &mut,
+                                       const mutation_branch &mdata,
+                                       const mutation_cost_snapshot &snap )
+{
+    const auto it = char_self.body_state().cached_mutations.find( mut );
+    if( it != char_self.body_state().cached_mutations.end() ) {
+        it->second.powered = snap.prev_powered;
+        it->second.charge = snap.prev_charge;
+    }
+    if( !snap.paid_cost ) {
+        return;
+    }
+    if( mdata.hunger ) {
+        char_self.mod_stored_kcal( snap.cost );
+    }
+    if( mdata.thirst ) {
+        char_self.mod_thirst( -snap.cost );
+    }
+    if( mdata.sleepiness ) {
+        char_self.mod_sleepiness( -snap.cost );
+    }
+    if( mdata.mana ) {
+        char_self.progression().magic->mod_mana( char_self, snap.cost );
+    }
+    if( mdata.stamina ) {
+        char_self.mod_stamina( snap.cost );
+    }
+    char_self.body_state().trait_flag_cache.clear();
+    ccb::domains::character::recalc_sight_limits( char_self );
+    if( !mut->enchantments.empty() ) {
+        char_self.recalculate_enchantment_cache();
+    }
+}
+
+bool trigger_activated_mutation_effect( Character &char_self, map *here, const trait_id &mut,
                                         const mutation_branch &mdata, Character::trait_data &tdata )
 {
     if( mut == trait_WEB_WEAVER ) {
@@ -470,9 +518,13 @@ void trigger_activated_mutation_effect( Character &char_self, map *here, const t
         char_self.add_msg_if_player( _( "You start leaving a trail of sludge as you go." ) );
     } else if( mut == trait_BURROW || mut == trait_BURROWLARGE ) {
         tdata.powered = false;
+        const std::uint64_t act_gen = char_self.mind().activity.identity_generation();
+        const bool had_act = static_cast<bool>( char_self.mind().activity );
         item burrowing_item( itype_fake_burrowing );
         char_self.invoke_item( &burrowing_item );
-        // handled when the activity finishes
+        const bool started = char_self.mind().activity &&
+                             ( !had_act || char_self.mind().activity.identity_generation() != act_gen );
+        return started;
     } else if( mut == trait_SLIMESPAWNER ) {
         monster *const slime =
             ( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr )
@@ -484,7 +536,7 @@ void trigger_activated_mutation_effect( Character &char_self, map *here, const t
             // Oops, no room to divide!
             char_self.add_msg_if_player( m_bad, _( "You focus, but are too hemmed in to birth a new slime microbian!" ) );
             tdata.powered = false;
-            return;
+            return false;
         }
         char_self.add_msg_if_player( m_good,
                            _( "You focus, and with a pleasant splitting feeling, birth a new slime microbian!" ) );
@@ -523,6 +575,7 @@ void trigger_activated_mutation_effect( Character &char_self, map *here, const t
         avatar_action::fire_ranged_mutation( char_self, item( mdata.ranged_mutation ) );
         tdata.powered = false;
     }
+    return true;
 }
 
 } // namespace
@@ -541,12 +594,14 @@ void ccb::domains::character::activate_cached_mutation( Character &char_self,  c
         return;
     }
 
+    mutation_cost_snapshot snap{ false, initial.powered, initial.charge, cost };
     char_self.body_state().trait_flag_cache.clear();
     if( initial.powered && initial.charge > 0_turns ) {
         // Already-on units just lose a bit of charge
         initial.charge -= 1_turns;
     } else {
         // Not-on units, or those with zero charge, have to pay the power cost
+        snap.paid_cost = true;
         if( mdata.cooldown > 0_turns ) {
             initial.charge = mdata.cooldown - 1_turns;
         }
@@ -576,6 +631,10 @@ void ccb::domains::character::activate_cached_mutation( Character &char_self,  c
 
     if( mdata.platform_on_activate ) {
         mdata.platform_on_activate( char_self, mut );
+        if( mutation_has_pending_choice( char_self.world() ) ) {
+            restore_mutation_activation_cost( char_self, mut, mdata, snap );
+            return;
+        }
         const auto current = char_self.body_state().cached_mutations.find( mut );
         if( current == char_self.body_state().cached_mutations.end() ) {
             return;
@@ -601,6 +660,7 @@ void ccb::domains::character::activate_cached_mutation( Character &char_self,  c
         if( !mdata.transform->msg_transform.empty() ) {
             char_self.add_msg_if_player( m_neutral, mdata.transform->msg_transform );
         }
+        ccb::domains::character::notify_conditions_changed( char_self );
         return;
     }
 
@@ -608,7 +668,12 @@ void ccb::domains::character::activate_cached_mutation( Character &char_self,  c
                         char_self.world()->active_map_context() != nullptr )
                       ? &char_self.active_map()
                       : nullptr;
-    trigger_activated_mutation_effect( char_self, here, mut, mdata, tdata );
+    if( !trigger_activated_mutation_effect( char_self, here, mut, mdata, tdata ) ||
+        mutation_has_pending_choice( char_self.world() ) ) {
+        restore_mutation_activation_cost( char_self, mut, mdata, snap );
+        return;
+    }
+    ccb::domains::character::notify_conditions_changed( char_self );
 }
 
 void Character::deactivate_mutation( const trait_id &mut )
@@ -643,6 +708,7 @@ void Character::deactivate_mutation( const trait_id &mut )
             { "mutation", ccb::sim::scripting::DomainCallbackId{ "mutation", mut.str() } }
         } );
     }
+    ccb::domains::character::notify_conditions_changed( *this );
 }
 
 trait_id ccb::domains::character::trait_by_invlet( const Character &char_self,  const int ch )

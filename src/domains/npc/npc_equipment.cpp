@@ -591,14 +591,17 @@ bool npc::dispose_item( item_location &&obj, const std::string & )
     return true;
 }
 
-bool npc::invoke_item( item *used, const tripoint_bub_ms &pt, int )
+bool npc::invoke_item( item *used, const tripoint_bub_ms &pt, int pre_obtain_moves )
 {
+    if( used == nullptr ) {
+        return false;
+    }
     const auto &use_methods = used->type->use_methods;
 
     if( use_methods.empty() ) {
-        return false;
+        return Character::invoke_item( used, pt, pre_obtain_moves );
     } else if( use_methods.size() == 1 ) {
-        return Character::invoke_item( used, use_methods.begin()->first, pt );
+        return Character::invoke_item( used, use_methods.begin()->first, pt, pre_obtain_moves );
     }
     return false;
 }

@@ -71,7 +71,13 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_query_ops.h"
+#include "domains/map/map_selector.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_selector.h"
+#include "domains/vehicles/vpart_position.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const json_character_flag json_flag_CANNOT_ATTACK( "CANNOT_ATTACK" );
@@ -195,6 +201,63 @@ void plthrow_client_mode( Character &you, map &here, item_location &loc, bool in
     mp_hooks->client_request_throw( *rt, cmd );
 }
 
+bool action_has_pending_choice( const ccb::sim::WorldRuntime *const rt ) noexcept
+{
+    const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( rt );
+    return cs != nullptr && cs->has_pending_choice();
+}
+
+item_location select_throw_item_choice( Character &you, map &here )
+{
+    std::vector<item_location> candidates;
+    const auto add_candidate = [&]( const item_location &cand ) {
+        if( !cand || cand->made_of_from_type( phase_id::LIQUID ) ) {
+            return;
+        }
+        if( ccb::domains::character::throw_range( you, *cand ) <= 0 ) {
+            return;
+        }
+        if( you.is_wielding( *cand ) && cand->has_flag( flag_NO_UNWIELD ) ) {
+            return;
+        }
+        candidates.push_back( cand );
+    };
+    for( const item_location &loc : you.all_items_loc() ) {
+        add_candidate( loc );
+    }
+    const tripoint_bub_ms origin = you.pos_bub( here );
+    for( const tripoint_bub_ms &pos : closest_points_first( origin, 1 ) ) {
+        if( ccb::domains::maps::accessible_items( here, pos ) ) {
+            for( item *it : ccb::domains::maps::items_at( here, pos ) ) {
+                add_candidate( item_location( map_cursor( here, pos ), it ) );
+            }
+        }
+        if( const std::optional<vpart_reference> cargo = here.veh_at( pos ).cargo() ) {
+            for( item &it : cargo->items() ) {
+                add_candidate( item_location( vehicle_cursor( cargo->vehicle(), cargo->part_index() ), &it ) );
+            }
+        }
+    }
+    if( candidates.empty() ) {
+        ccb::sim::messages::push( you.world(), m_info, _( "You don't have any items to throw." ) );
+        return item_location();
+    }
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    opts.reserve( candidates.size() );
+    for( size_t i = 0; i < candidates.size(); ++i ) {
+        opts.push_back( { std::to_string( i ), candidates[i]->display_name(), true } );
+    }
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                you.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "avatar::select_throw_item", _( "Throw item" ), std::move( opts ), true ) );
+    if( ans == nullptr || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
+        static_cast<size_t>( *ans->selected_index ) >= candidates.size() ) {
+        return item_location();
+    }
+    return candidates[*ans->selected_index];
+}
+
 void finish_plthrow_consume_and_throw( Character &you, item_location &loc, item_location &weapon,
                                        item *orig, item &thrown, bool in_mech, bool keep_wielded,
                                        const tripoint_bub_ms &dest,
@@ -221,41 +284,53 @@ void finish_plthrow_consume_and_throw( Character &you, item_location &loc, item_
 
 } // namespace
 
+static bool validate_plthrow_preconditions( Character &you, bool &in_mech )
+{
+    const bool in_shell = you.has_active_mutation( trait_SHELL2 ) ||
+                          you.has_active_mutation( trait_SHELL3 );
+    if( in_shell ) {
+        ccb::sim::messages::push( you.world(), m_info,
+                                  _( "You can't effectively throw while you're in your shell." ) );
+        return false;
+    }
+    if( you.has_effect( effect_incorporeal ) ) {
+        ccb::sim::messages::push( you.world(), m_info, _( "You lack the substance to affect anything." ) );
+        return false;
+    }
+    if( you.has_flag( json_flag_CANNOT_ATTACK ) ) {
+        ccb::sim::messages::push( you.world(), m_info, _( "You are incapable of throwing anything!" ) );
+        return false;
+    }
+    if( you.is_mounted() ) {
+        monster *mons = you.body_state().mounted_creature.get();
+        if( mons->has_flag( mon_flag_RIDEABLE_MECH ) ) {
+            if( !mons->check_mech_powered() ) {
+                ccb::sim::messages::push( you.world(), m_bad,
+                                          _( "Your %s refuses to move as its batteries have been drained." ),
+                                          mons->get_name() );
+                return false;
+            }
+            in_mech = true;
+        }
+    }
+    return true;
+}
+
 void avatar_action::plthrow( Character &you, item_location loc,
                              const std::optional<tripoint_bub_ms> &blind_throw_from_pos )
 {
     map &here = you.active_map();
 
-    const bool in_shell = you.has_active_mutation( trait_SHELL2 ) ||
-                          you.has_active_mutation( trait_SHELL3 );
-    if( in_shell ) {
-        ccb::sim::messages::push( you.world(),  m_info,
-                                  _( "You can't effectively throw while you're in your shell." ) );
-        return;
-    } else if( you.has_effect( effect_incorporeal ) ) {
-        ccb::sim::messages::push( you.world(),  m_info, _( "You lack the substance to affect anything." ) );
-        return;
-    } else if( you.has_flag( json_flag_CANNOT_ATTACK ) ) {
-        ccb::sim::messages::push( you.world(),  m_info, _( "You are incapable of throwing anything!" ) );
-        return;
-    }
-
     bool in_mech = false;
-    if( you.is_mounted() ) {
-        monster *mons = you.body_state().mounted_creature.get();
-        if( mons->has_flag( mon_flag_RIDEABLE_MECH ) ) {
-            if( !mons->check_mech_powered() ) {
-                ccb::sim::messages::push( you.world(),  m_bad,
-                                          _( "Your %s refuses to move as its batteries have been drained." ),
-                                          mons->get_name() );
-                return;
-            }
-            in_mech = true;
-        }
+    if( !validate_plthrow_preconditions( you, in_mech ) ) {
+        return;
     }
 
     if( !loc ) {
-        return;
+        loc = select_throw_item_choice( you, here );
+        if( !loc ) {
+            return;
+        }
     }
 
     ccb::sim::WorldRuntime *const rt = you.world();
@@ -297,11 +372,6 @@ void avatar_action::plthrow( Character &you, item_location loc,
         return;
     }
 
-    if( !ccb::domains::character::try_break_relax_gas( you,
-            _( "You concentrate mightily, and your body obeys!" ),
-            _( "You can't muster up the effort to throw anything…" ) ) ) {
-        return;
-    }
     if( you.is_worn( *orig ) ) {
         ret_val<void> ret = you.can_takeoff( *orig );
         if( !ret.success() ) {
@@ -309,14 +379,7 @@ void avatar_action::plthrow( Character &you, item_location loc,
             return;
         }
     }
-    if( !in_mech && !keep_wielded && !you.is_wielding( *orig ) && !you.wield( *orig ) ) {
-        return;
-    }
 
-    item_location weapon = in_mech ? loc : ( keep_wielded ? wielded_item : you.get_wielded_item() );
-    if( !weapon ) {
-        return;
-    }
     ccb::sim::session::temp_exit_fullscreen();
     const on_out_of_scope restore_view( [&]() {
         ccb::sim::session::reenter_fullscreen();
@@ -326,8 +389,30 @@ void avatar_action::plthrow( Character &you, item_location loc,
     const target_handler::trajectory trajectory = target_handler::mode_throw( you, relevant,
             blind_throw_from_pos );
 
-    if( trajectory.empty() || you.pos_abs() != throw_origin || !weapon ||
-        ( keep_wielded && !loc ) ) {
+    if( trajectory.empty() || you.pos_abs() != throw_origin || !loc ) {
+        return;
+    }
+
+    if( !ccb::domains::character::try_break_relax_gas( you,
+            _( "You concentrate mightily, and your body obeys!" ),
+            _( "You can't muster up the effort to throw anything…" ) ) ) {
+        return;
+    }
+
+    orig = loc.get_item();
+    if( orig == nullptr ) {
+        return;
+    }
+    if( !in_mech && !keep_wielded && !you.is_wielding( *orig ) && !you.wield( loc ) ) {
+        return;
+    }
+
+    item_location weapon = in_mech ? loc : you.get_wielded_item();
+    if( !weapon || ( keep_wielded && !loc ) ) {
+        return;
+    }
+    orig = keep_wielded ? loc.get_item() : weapon.get_item();
+    if( orig == nullptr ) {
         return;
     }
 
@@ -432,10 +517,13 @@ static bool confirm_and_short_wet_item( Character &you, item_location &loc )
             _( "This item is still wet and it will break if you turn it on.  Proceed?" ) ) );
     if( ans != nullptr && ans->confirmed && !ans->cancelled ) {
         loc->deactivate();
-        ccb::domains::items::set_random_fault_of_type( *( loc.get_item() ),  "wet", true );
+        if( !ccb::domains::items::has_fault_of_type( *loc, "wet" ) ) {
+            ccb::domains::items::set_random_fault_of_type( *( loc.get_item() ), "wet", true );
+        }
         // An electronic item in water is also shorted.
-        if( loc->has_flag( flag_ELECTRONIC ) ) {
-            ccb::domains::items::set_random_fault_of_type( *( loc.get_item() ),  "shorted", true );
+        if( loc->has_flag( flag_ELECTRONIC ) &&
+            !ccb::domains::items::has_fault_of_type( *loc, "shorted" ) ) {
+            ccb::domains::items::set_random_fault_of_type( *( loc.get_item() ), "shorted", true );
         }
         return true;
     }
@@ -500,7 +588,10 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
     bool use_in_place = false;
 
     if( !loc ) {
-        return;
+        loc = select_throw_item_choice( you, here );
+        if( !loc ) {
+            return;
+        }
     }
 
     if( !resolve_gun_use_choice( you, loc, method ) ) {
@@ -526,11 +617,11 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
         return;
     }
 
-    loc.overflow( here );
-
     if( !confirm_and_short_wet_item( you, loc ) ) {
         return;
     }
+
+    loc.overflow( here );
 
     item_pocket *parent_pocket = nullptr;
     bool on_person = true;
@@ -542,12 +633,20 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
     if( use_in_place ) {
         update_lum( here, loc, false );
         you.use( loc, pre_obtain_moves, selected_method );
+        if( action_has_pending_choice( you.world() ) ) {
+            you.set_moves( pre_obtain_moves );
+            return;
+        }
         if( loc ) {
             update_lum( here, loc, true );
             loc.make_active();
         }
     } else {
         you.use( loc, pre_obtain_moves, selected_method );
+        if( action_has_pending_choice( you.world() ) ) {
+            you.set_moves( pre_obtain_moves );
+            return;
+        }
 
         if( parent_pocket && on_person && parent_pocket->will_spill() ) {
             parent_pocket->handle_liquid_or_spill( you, loc.parent_item().get_item() );

@@ -115,6 +115,7 @@ class craft_activity_actor : public activity_actor
         bool resume_planning = false;
         bool pending_practice_stop_query_ = false; // NOLINT(cata-serialize)
         bool pending_keep_practicing_query_ = false; // NOLINT(cata-serialize)
+        bool pending_continue_craft_query_ = false; // NOLINT(cata-serialize)
         std::string view_progress;
         character_id owner_id;
         item_source owned_source;

@@ -387,13 +387,15 @@ namespace
 std::pair<const recipe *, int> select_craft_recipe_choice(
     const Character &char_self, const recipe_id &goto_recipe, const std::string &filterstring )
 {
+    const recipe_subset &available =
+        ccb::domains::character::get_group_available_recipes( char_self );
     std::vector<const recipe *> candidates;
-    std::vector<ccb::protocol::ChoiceOption> opts;
-    for( const recipe *rec : char_self.get_learned_recipes() ) {
+    candidates.reserve( available.size() );
+    for( const recipe *rec : available ) {
         if( rec == nullptr || rec->is_null() || rec->obsolete ) {
             continue;
         }
-        if( !goto_recipe.is_null() && rec->ident() != goto_recipe ) {
+        if( !goto_recipe.is_empty() && !goto_recipe.is_null() && rec->ident() != goto_recipe ) {
             continue;
         }
         if( !filterstring.empty() &&
@@ -402,6 +404,10 @@ std::pair<const recipe *, int> select_craft_recipe_choice(
             continue;
         }
         candidates.push_back( rec );
+    }
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    opts.reserve( candidates.size() );
+    for( const recipe *rec : candidates ) {
         opts.push_back( { rec->ident().str(), rec->result_name(), char_self.can_make( rec, 1 ) } );
     }
     ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::select_one(

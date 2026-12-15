@@ -63,6 +63,8 @@ bool check_matching_down_above( const ccb::sim::WorldRuntime *, const tripoint_b
 void done_nothing( const tripoint_bub_ms &, Character & );
 void done_trunk_plank( const tripoint_bub_ms &p, Character &player_character );
 void done_grave( const tripoint_bub_ms &p, Character &player_character );
+void complete_grave( const tripoint_bub_ms &p, Character &player_character,
+                     const std::optional<std::string> &inscription );
 void done_vehicle( const tripoint_bub_ms &p, Character & );
 void complete_vehicle( map &here, const tripoint_bub_ms &p, const std::string &selected_name );
 void complete_wiring( const tripoint_bub_ms &p, Character &who, std::optional<bool> reveal_wiring );

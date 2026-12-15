@@ -53,6 +53,7 @@
 #include "domains/combat/ranged_actions.h"
 #include "domains/crafting/recipe.h"
 #include "domains/crafting/requirements.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/type_id.h"
@@ -96,6 +97,54 @@ ccb::sim::session::FirearmViewPhase actor_client_firearm_phase( const Character 
         return ccb::sim::session::FirearmViewPhase::inactive;
     }
     return who.world()->mp_hooks()->client_firearm_phase( *who.world() );
+}
+
+bool has_pending_choice( const ccb::sim::WorldRuntime *const rt ) noexcept
+{
+    const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( rt );
+    return cs != nullptr && cs->has_pending_choice();
+}
+
+void restore_view_offset( Character &who, const tripoint_rel_ms &initial_offset )
+{
+    Character *const player_character = who.world() != nullptr ? who.world()->primary_avatar() : nullptr;
+    if( player_character == nullptr || &who != player_character ) {
+        return;
+    }
+    const bool changed_z = player_character->mind().view_offset.z() != initial_offset.z();
+    player_character->mind().view_offset = initial_offset;
+    if( changed_z ) {
+        map &bubble_map = target_map( *player_character );
+        bubble_map.invalidate_map_cache( player_character->mind().view_offset.z() );
+        ccb::sim::session::invalidate_main_ui();
+    }
+}
+
+bool handle_remote_firearm_turn( player_activity &act, Character &who, ccb::sim::WorldRuntime *rt )
+{
+    const ccb::sim::session::FirearmViewPhase remote_phase = actor_client_firearm_phase( who );
+    if( !actor_is_client_mode( who ) ||
+        remote_phase == ccb::sim::session::FirearmViewPhase::inactive ) {
+        return false;
+    }
+    if( remote_phase == ccb::sim::session::FirearmViewPhase::preparing ) {
+        if( rt != nullptr && rt->mp_hooks() != nullptr ) {
+            const tripoint_bub_ms pos = who.pos_bub();
+            rt->mp_hooks()->client_request_firearm(
+                *rt, ccb::protocol::world_coord{ pos.x(), pos.y(), pos.z() }, "prepare" );
+        }
+        return true;
+    }
+    if( remote_phase == ccb::sim::session::FirearmViewPhase::pending ) {
+        who.set_moves( 0 );
+        return true;
+    }
+    if( remote_phase == ccb::sim::session::FirearmViewPhase::finished ||
+        remote_phase == ccb::sim::session::FirearmViewPhase::rejected ) {
+        act.moves_left = 0;
+        return true;
+    }
+    return false;
 }
 } // namespace
 
@@ -208,26 +257,8 @@ void aim_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
 
-    const ccb::sim::session::FirearmViewPhase remote_phase = actor_client_firearm_phase( who );
-    if( actor_is_client_mode( who ) &&
-        remote_phase != ccb::sim::session::FirearmViewPhase::inactive ) {
-        if( remote_phase == ccb::sim::session::FirearmViewPhase::preparing ) {
-            if( rt != nullptr && rt->mp_hooks() != nullptr ) {
-                const tripoint_bub_ms pos = who.pos_bub();
-                rt->mp_hooks()->client_request_firearm(
-                    *rt, ccb::protocol::world_coord{ pos.x(), pos.y(), pos.z() }, "prepare" );
-            }
-            return;
-        }
-        if( remote_phase == ccb::sim::session::FirearmViewPhase::pending ) {
-            who.set_moves( 0 );
-            return;
-        }
-        if( remote_phase == ccb::sim::session::FirearmViewPhase::finished ||
-            remote_phase == ccb::sim::session::FirearmViewPhase::rejected ) {
-            act.moves_left = 0;
-            return;
-        }
+    if( handle_remote_firearm_turn( act, who, rt ) ) {
+        return;
     }
     if( rt != nullptr && rt->mp_hooks() != nullptr ) {
         rt->mp_hooks()->client_apply_firearm_preview( *rt, *this );
@@ -244,6 +275,9 @@ void aim_activity_actor::do_turn( player_activity &act, Character &who )
     // therefore the order of evaluation matters here
     if( gun->has_flag( flag_RELOAD_AND_SHOOT ) && !gun->ammo_remaining( ) && !reload_loc ) {
         if( !load_RAS_weapon( you ) ) {
+            if( has_pending_choice( rt ) ) {
+                return;
+            }
             aborted = true;
             act.moves_left = 0;
             return;
@@ -294,9 +328,9 @@ void aim_activity_actor::finish( player_activity &act, Character &who )
             rt->mp_hooks()->client_finish_firearm_activity( *rt );
         }
     } );
-    act.set_to_null();
     item_location weapon = get_weapon( who );
     if( !weapon ) {
+        act.set_to_null();
         if( remote && rt != nullptr && rt->mp_hooks() != nullptr && bionic_uid && !aborted ) {
             rt->mp_hooks()->client_cancel_firearm_activity( *rt, false );
         }
@@ -307,16 +341,31 @@ void aim_activity_actor::finish( player_activity &act, Character &who )
         if( !remote ) {
             unload_RAS_weapon( who );
         }
-        if( reload_requested ) {
-            // Reload the gun / select different arrows
-            // May assign ACT_RELOAD
-            if( who.world() != nullptr ) {
-                ccb::domains::game::reload_wielded( *who.world(), true );
+        if( reload_requested && rt != nullptr ) {
+            // Reload the gun / select different arrows; keep ACT_AIM alive while
+            // a non-blocking ChoiceSession ammo prompt is pending.
+            const tripoint_rel_ms saved_view_offset = initial_view_offset;
+            const std::size_t backlog_before = who.mind().backlog.size();
+            const activity_id prev_id = act.id();
+            ccb::domains::game::reload_wielded( *rt, true );
+            if( has_pending_choice( rt ) ) {
+                finish_client_view.cancel();
+                return;
             }
+            const bool replaced = who.mind().activity && who.mind().activity.id() != prev_id;
+            if( replaced && who.mind().backlog.size() > backlog_before ) {
+                who.mind().backlog.pop_front();
+            } else if( !replaced ) {
+                act.set_to_null();
+            }
+            restore_view_offset( who, saved_view_offset );
+            return;
         }
+        act.set_to_null();
         restore_view( who );
         return;
     }
+    act.set_to_null();
 
     gun_mode gun = ccb::domains::items::gun_current_mode( *(weapon) );
     if( !remote ) {
@@ -473,18 +522,7 @@ void aim_activity_actor::update_bionic_weapon( unsigned int uid, const item &wea
 
 void aim_activity_actor::restore_view( Character &who ) const
 {
-    Character *const player_character = who.world() != nullptr ? who.world()->primary_avatar() : nullptr;
-    if( player_character == nullptr || &who != player_character ) {
-        return;
-    }
-    bool changed_z = player_character->mind().view_offset.z() != initial_view_offset.z();
-    player_character->mind().view_offset = initial_view_offset;
-    if( changed_z ) {
-        // bubble_map to indicate need to adjust when/if remote operation is implemented.
-        map &bubble_map = target_map( *player_character );
-        bubble_map.invalidate_map_cache( player_character->mind().view_offset.z() );
-        ccb::sim::session::invalidate_main_ui();
-    }
+    restore_view_offset( who, initial_view_offset );
 }
 
 bool aim_activity_actor::load_RAS_weapon( Character &you )

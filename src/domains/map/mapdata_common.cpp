@@ -83,8 +83,11 @@ std::vector<std::string> ter_t::extended_description( const time_point &now,
         const mod_manager *const mman =
             ( who != nullptr && who->world() != nullptr && who->world()->worlds() != nullptr ) ?
             &who->world()->worlds()->get_mod_manager() : nullptr;
-        ret.emplace_back( get_origin( src, mman ) );
-        ret.emplace_back( "--" );
+        const std::string origin = get_origin( src, mman );
+        if( !origin.empty() ) {
+            ret.emplace_back( origin );
+            ret.emplace_back( "--" );
+        }
     }
 
     std::vector<std::string> tmp = map_data_common_t::extended_description( now, who );
@@ -118,8 +121,11 @@ std::vector<std::string> furn_t::extended_description( const time_point &now,
         const mod_manager *const mman =
             ( who != nullptr && who->world() != nullptr && who->world()->worlds() != nullptr ) ?
             &who->world()->worlds()->get_mod_manager() : nullptr;
-        ret.emplace_back( get_origin( src, mman ) );
-        ret.emplace_back( "--" );
+        const std::string origin = get_origin( src, mman );
+        if( !origin.empty() ) {
+            ret.emplace_back( origin );
+            ret.emplace_back( "--" );
+        }
     }
 
     std::vector<std::string> tmp = map_data_common_t::extended_description( now, who );

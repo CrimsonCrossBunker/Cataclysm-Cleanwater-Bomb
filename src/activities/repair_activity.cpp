@@ -39,6 +39,7 @@
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 
 map &repair_activity_detail::target_map( const Creature &who )
@@ -621,7 +622,15 @@ void repair_activity_actor::run_local( Character &who )
     if( !lifetime || who.mind().activity.identity_generation() != generation ) {
         return;
     }
-    if( !selected || !apply_choice( who, *selected ) ) {
+    if( !selected ) {
+        const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( who.world() );
+        if( cs != nullptr && cs->has_pending_choice() ) {
+            return;
+        }
+        who.cancel_activity();
+        return;
+    }
+    if( !apply_choice( who, *selected ) ) {
         who.cancel_activity();
     }
 }

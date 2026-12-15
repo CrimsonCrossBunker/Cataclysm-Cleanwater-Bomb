@@ -67,6 +67,7 @@
 #include "domains/vehicles/vpart_position.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
@@ -554,6 +555,7 @@ void ccb::domains::character::on_item_wear( Character &char_self,  const item &i
     char_self.invalidate_inventory_validity_cache();
     ccb::domains::character::invalidate_leak_level_cache( char_self );
     char_self.mind().morale->on_item_wear( char_self, it );
+    ccb::domains::character::notify_conditions_changed( char_self );
 }
 
 void ccb::domains::character::on_item_takeoff( Character &char_self,  const item &it )
@@ -562,6 +564,7 @@ void ccb::domains::character::on_item_takeoff( Character &char_self,  const item
     char_self.invalidate_weight_carried_cache();
     ccb::domains::character::invalidate_leak_level_cache( char_self );
     char_self.mind().morale->on_item_takeoff( char_self, it );
+    ccb::domains::character::notify_conditions_changed( char_self );
 }
 
 void ccb::domains::character::on_item_acquire( Character &char_self,  const item &it )

@@ -550,8 +550,8 @@ class spell
                                        const tripoint_bub_ms &target ) const;
         // goes through the spell effect and all of its internal spells
         void cast_extra_spell_effects( Creature &source, const tripoint_bub_ms &target ) const;
-        // uses up the components in @guy's inventory
-        void use_components( Character &guy ) const;
+        // uses up the components in @guy's inventory; returns false if selection paused/cancelled
+        bool use_components( Character &guy ) const;
         // checks if the spell's component is in the @guy's hand
         bool check_if_component_in_hand( Character &guy ) const;
         // checks if a target point is in spell range

@@ -73,6 +73,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
 
 static const bionic_id bio_cqb( "bio_cqb" );
@@ -380,6 +381,7 @@ bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
         invalidate_crafting_inventory();
     }
 
+    ccb::domains::character::notify_conditions_changed( *this );
     return true;
 }
 

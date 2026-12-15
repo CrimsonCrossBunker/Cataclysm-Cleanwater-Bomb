@@ -452,16 +452,17 @@ std::string overmapbuffer::get_description_at( const tripoint_abs_sm &where, boo
     const mod_manager *const mman =
         ( world() != nullptr && world()->worlds() != nullptr ) ?
         &world()->worlds()->get_mod_manager() : nullptr;
+    const std::string origin = draw_origin ? get_origin( oter->get_type_id()->src, mman ) : std::string();
 
     if( where.z() != 0 ) {
-        return draw_origin ? ter_name + "\n" + get_origin( oter->get_type_id()->src, mman ) : ter_name;
+        return !origin.empty() ? ter_name + "\n" + origin : ter_name;
     }
 
     const city_reference closest_cref = closest_known_city( where );
 
     if( !closest_cref ) {
-        if( draw_origin ) {
-            return ter_name + "\n" + get_origin( oter->get_type_id()->src, mman );
+        if( !origin.empty() ) {
+            return ter_name + "\n" + origin;
         } else {
             return ter_name;
         }
@@ -502,8 +503,8 @@ std::string overmapbuffer::get_description_at( const tripoint_abs_sm &where, boo
         }
     }
 
-    if( draw_origin ) {
-        format_string += "\n" + get_origin( oter->get_type_id()->src, mman );
+    if( !origin.empty() ) {
+        format_string += "\n" + origin;
     }
     return string_format( format_string, ter_name, dir_name, closest_city_name );
 }

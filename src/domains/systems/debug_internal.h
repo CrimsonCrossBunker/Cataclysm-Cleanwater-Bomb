@@ -9,6 +9,7 @@
 namespace ccb::internal::debug_split
 {
 
+struct PathInfoState;
 struct DebugLoggerState;
 struct DebugMessagesState;
 struct DebugBacktraceState;
@@ -19,6 +20,7 @@ struct DebugProcessState {
     DebugProcessState( const DebugProcessState & ) = delete;
     DebugProcessState &operator=( const DebugProcessState & ) = delete;
 
+    std::shared_ptr<PathInfoState> path_info;
     std::shared_ptr<DebugLoggerState> logger;
     std::shared_ptr<DebugMessagesState> messages;
     std::shared_ptr<DebugBacktraceState> backtrace;

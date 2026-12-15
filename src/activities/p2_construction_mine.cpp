@@ -31,6 +31,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 
@@ -228,8 +229,10 @@ void build_construction_activity_actor::do_turn( player_activity &act, Character
                                   you.disp_name() );
         return;
     }
-    if( server_owned && pc->counter >= 10000000 ) {
-        complete_construction( act, you );
+    if( pc->counter >= 10000000 ) {
+        if( !server_owned || ( prepare_owned_turn( you ) && decision.empty() ) ) {
+            complete_construction( act, you );
+        }
         return;
     }
     ccb::domains::character::set_activity_level( you,  pc->id->activity_level );
@@ -260,6 +263,7 @@ void build_construction_activity_actor::do_turn( player_activity &act, Character
     // Current progress in moves
     const double current_progress = old_counter * base_total_moves / 10000000.0 +
                                     delta_progress;
+    const int saved_moves = you.get_moves();
     you.set_moves( 0 );
     const std::uint64_t identity = you.mind().activity.identity_generation();
     const int64_t original_site = pc->uid;
@@ -267,6 +271,11 @@ void build_construction_activity_actor::do_turn( player_activity &act, Character
     pc->id->do_turn_special( construction_bub, you );
     // A deconstruction refusal removes the site and cancels this actor.
     if( !lifetime || you.mind().activity.identity_generation() != identity ) {
+        return;
+    }
+    const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( you.world() );
+    if( cs != nullptr && cs->has_pending_choice() ) {
+        you.set_moves( saved_moves );
         return;
     }
     pc = ccb::domains::maps::partial_con_at( here,  construction_bub );

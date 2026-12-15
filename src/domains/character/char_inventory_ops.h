@@ -23,6 +23,7 @@
 #include "domains/systems/game_constants.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_pocket.h"
+#include "domains/items/item_types.h"
 #include "domains/systems/ret_val.h"
 #include "domains/character/subbodypart.h"
 #include "domains/systems/units.h"
@@ -198,6 +199,15 @@ std::vector < intrinsic_quality_source > intrinsic_quality_sources( const Charac
 item &best_unreserved_item_with_quality( Character &char_self, const quality_id &qid );
 bool wield_transferred_item( Character &char_self, item_location &source, Character &donor );
 bool wear_transferred_item( Character &char_self, item_location &source, Character &donor );
+struct ActiveSelectAmmoContext {
+    Character *you = nullptr;
+    const item_location *loc = nullptr;
+    bool prompt = false;
+    bool empty = true;
+    bool has_result = false;
+    ccb::domains::items::ItemReloadOption result;
+};
+
 item_location try_add_impl( Character &char_self, item it, const item *avoid, const item *original_inventory_item, bool allow_wield, bool ignore_pkt_settings, item_location *source );
 bool wield_impl( Character &char_self, item &it, std::optional < int > obtain_cost, bool combat, item_location *source, item_location *result, int source_charges = 0 );
 } // namespace ccb::domains::character

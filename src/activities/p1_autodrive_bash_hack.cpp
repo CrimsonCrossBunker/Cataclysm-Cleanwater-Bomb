@@ -43,6 +43,8 @@
 #include "domains/map/point.h"
 #include "domains/crafting/recipe.h"
 #include "domains/crafting/requirements.h"
+#include "domains/crafting/temp_crafting_inventory.h"
+#include "sim/world/choice_session.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/sounds.h"
 #include "domains/map/trap.h"
@@ -368,12 +370,6 @@ void bookbinder_copy_activity_actor::finish( player_activity &act, Character &p 
     std::set<recipe_id> recipes = ccb::domains::items::get_saved_recipes( *( book_binder ) );
 
     if( recipes.emplace( rec_id ).second ) { // if .second is true then recipe was inserted
-        ccb::domains::items::set_saved_recipes( *( book_binder ),  recipes );
-        p.add_msg_if_player( m_good, _( "You copy the recipe for %1$s into your recipe book." ),
-                             rec_id->result_name() );
-
-        p.use_charges( itype_paper, pages );
-
         const std::vector<const item *> writing_tools_filter =
         p.crafting_inventory().items_with( [&]( const item & it ) {
             // Match the local-only crafting drain so the filter doesn't pick
@@ -390,7 +386,24 @@ void bookbinder_copy_activity_actor::finish( player_activity &act, Character &p 
             writing_tools.emplace_back( tool->typeId(), 1 );
         }
 
-        ccb::domains::character::consume_tools( p,  writing_tools, pages );
+        temp_crafting_inventory map_inv;
+        map_inv.form_from_map( p.pos_bub(), pickup_range, &p );
+        const comp_selection<tool_comp> selected_tool =
+            ccb::domains::character::select_tool_component( p, writing_tools, pages, map_inv );
+        if( selected_tool.use_from == usage_from::cancel ) {
+            const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( p.world() );
+            if( cs == nullptr || !cs->has_pending_choice() ) {
+                act.set_to_null();
+            }
+            return;
+        }
+
+        ccb::domains::items::set_saved_recipes( *( book_binder ),  recipes );
+        p.add_msg_if_player( m_good, _( "You copy the recipe for %1$s into your recipe book." ),
+                             rec_id->result_name() );
+
+        p.use_charges( itype_paper, pages );
+        ccb::domains::character::consume_tools( p, selected_tool, pages );
         book_binder->put_in( item( itype_paper, calendar::now( p.world() ), pages ),
                              pocket_type::MAGAZINE );
     } else {

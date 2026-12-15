@@ -47,6 +47,17 @@ namespace liquid_handler
  * charges of the liquid have been transferred.
  * `true` indicates some charges have been transferred (but not necessarily all of them).
  */
+struct ActiveLiquidContainerContext {
+    Character *who = nullptr;
+    const item *liquid = nullptr;
+    int radius = 0;
+    const item *avoid = nullptr;
+    bool has_result = false;
+    item_location result;
+};
+
+void handle_all_liquid_ref( item &liquid, int radius, const item *avoid = nullptr,
+                            const ccb::sim::WorldRuntime *world = nullptr );
 void handle_all_liquid( item liquid, int radius, const item *avoid = nullptr,
                         const ccb::sim::WorldRuntime *world = nullptr );
 

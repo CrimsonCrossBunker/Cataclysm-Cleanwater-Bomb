@@ -95,6 +95,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 
 static const addiction_id addiction_opiate( "opiate" );
@@ -132,6 +133,7 @@ void Character::on_effect_int_change( const efftype_id &eid, int intensity,
     }
 
     mind_.morale->on_effect_int_change( eid, intensity, bp );
+    ccb::domains::character::notify_conditions_changed( *this );
 }
 
 
@@ -359,54 +361,58 @@ void Character::process_one_effect( effect &it, bool is_new )
     }
 }
 
+static void remove_immune_special_effects( Character &who, map *here )
+{
+    if( who.has_effect( effect_darkness ) && here != nullptr && who.world() != nullptr &&
+        ccb::domains::game::is_in_sunlight( *who.world(), who.pos_bub( *here ) ) ) {
+        who.remove_effect( effect_darkness );
+    }
+    if( who.has_trait( trait_M_IMMUNE ) && who.has_effect( effect_fungus ) ) {
+        who.vomit();
+        who.remove_effect( effect_fungus );
+        who.add_msg_if_player( m_bad, _( "We have mistakenly colonized a local guide!  Purging now." ) );
+    }
+    if( who.has_trait( trait_PARAIMMUNE ) && ( who.has_effect( effect_dermatik ) ||
+            who.has_effect( effect_tapeworm ) ||
+            who.has_effect( effect_blood_spiders ) ||
+            who.has_effect( effect_bloodworms ) || who.has_effect( effect_brainworms ) ||
+            who.has_effect( effect_paincysts ) ) ) {
+        who.remove_effect( effect_dermatik );
+        who.remove_effect( effect_tapeworm );
+        who.remove_effect( effect_bloodworms );
+        who.remove_effect( effect_blood_spiders );
+        who.remove_effect( effect_brainworms );
+        who.remove_effect( effect_paincysts );
+        who.add_msg_if_player( m_good, _( "Something writhes inside of you as it dies." ) );
+    }
+    if( who.has_flag( json_flag_ACIDBLOOD ) && ( who.has_effect( effect_dermatik ) ||
+            who.has_effect( effect_bloodworms ) ||
+            who.has_effect( effect_blood_spiders ) ||
+            who.has_effect( effect_brainworms ) ) ) {
+        who.remove_effect( effect_dermatik );
+        who.remove_effect( effect_bloodworms );
+        who.remove_effect( effect_blood_spiders );
+        who.remove_effect( effect_brainworms );
+    }
+    if( who.has_trait( trait_EATHEALTH ) && who.has_effect( effect_tapeworm ) ) {
+        who.remove_effect( effect_tapeworm );
+        who.add_msg_if_player( m_good, _( "Your bowels gurgle as something inside them dies." ) );
+    }
+    if( who.has_flag( json_flag_INFECTION_IMMUNE ) && ( who.has_effect( effect_bite ) ||
+            who.has_effect( effect_infected ) ||
+            who.has_effect( effect_recover ) ) ) {
+        who.remove_effect( effect_bite );
+        who.remove_effect( effect_infected );
+        who.remove_effect( effect_recover );
+    }
+}
+
 void Character::process_effects()
 {
     map *const here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
                       &active_map() : nullptr;
 
-    //Special Removals
-    if( has_effect( effect_darkness ) && here != nullptr && world() != nullptr &&
-        ccb::domains::game::is_in_sunlight( *world(), pos_bub( *here ) ) ) {
-        remove_effect( effect_darkness );
-    }
-    if( has_trait( trait_M_IMMUNE ) && has_effect( effect_fungus ) ) {
-        vomit();
-        remove_effect( effect_fungus );
-        add_msg_if_player( m_bad, _( "We have mistakenly colonized a local guide!  Purging now." ) );
-    }
-    if( has_trait( trait_PARAIMMUNE ) && ( has_effect( effect_dermatik ) ||
-                                           has_effect( effect_tapeworm ) ||
-                                           has_effect( effect_blood_spiders ) ||
-                                           has_effect( effect_bloodworms ) || has_effect( effect_brainworms ) ||
-                                           has_effect( effect_paincysts ) ) ) {
-        remove_effect( effect_dermatik );
-        remove_effect( effect_tapeworm );
-        remove_effect( effect_bloodworms );
-        remove_effect( effect_blood_spiders );
-        remove_effect( effect_brainworms );
-        remove_effect( effect_paincysts );
-        add_msg_if_player( m_good, _( "Something writhes inside of you as it dies." ) );
-    }
-    if( has_flag( json_flag_ACIDBLOOD ) && ( has_effect( effect_dermatik ) ||
-            has_effect( effect_bloodworms ) ||
-            has_effect( effect_blood_spiders ) ||
-            has_effect( effect_brainworms ) ) ) {
-        remove_effect( effect_dermatik );
-        remove_effect( effect_bloodworms );
-        remove_effect( effect_blood_spiders );
-        remove_effect( effect_brainworms );
-    }
-    if( has_trait( trait_EATHEALTH ) && has_effect( effect_tapeworm ) ) {
-        remove_effect( effect_tapeworm );
-        add_msg_if_player( m_good, _( "Your bowels gurgle as something inside them dies." ) );
-    }
-    if( has_flag( json_flag_INFECTION_IMMUNE ) && ( has_effect( effect_bite ) ||
-            has_effect( effect_infected ) ||
-            has_effect( effect_recover ) ) ) {
-        remove_effect( effect_bite );
-        remove_effect( effect_infected );
-        remove_effect( effect_recover );
-    }
+    remove_immune_special_effects( *this, here );
 
     // Clear hardcoded bonuses from last turn; recalculated in process_one_effect
     ccb::domains::character::clear_hardcoded_effect_stat_modifiers( *this );

@@ -268,7 +268,10 @@ class target_practice_activity_actor : public activity_actor
         int delay_between_shots = 0;
         character_id coach_id;
         bool is_spinner_target = false;
+        bool trajectory_chosen = false; // NOLINT(cata-serialize)
+        bool setup_complete = false; // NOLINT(cata-serialize)
 
+        bool finish_setup( player_activity &act, Character &who );
         bool check_weapon_valid( Character &who );
         // todo: when activity within activity will be possible, switch to reload_activity_actor
         bool attempt_reload( Character &who );

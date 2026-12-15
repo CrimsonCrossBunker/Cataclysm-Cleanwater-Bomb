@@ -144,6 +144,12 @@ static bool query_thief_for_world( ccb::sim::WorldRuntime *const wr, const item 
     };
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
             wr, ccb::protocol::ChoiceSpec::select_one( "pickup::query_thief", stealing_prompt, opts ) );
+    if( ans == nullptr ) {
+        const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( wr );
+        if( cs != nullptr && cs->has_pending_choice() ) {
+            return false;
+        }
+    }
     const std::string answer = ( ans != nullptr && !ans->cancelled && !ans->selected_id.empty() )
                                ? ans->selected_id : std::string( "NO" );
     // Get faction info for item so we can set steal persist
@@ -536,6 +542,16 @@ bool Pickup::do_pickup( Character &player_character, std::vector<item_location> 
                                 autopickup, stash_successful, got_frozen_liquid, info, prompts );
         if( !lifetime ) {
             return false;
+        }
+        if( problem ) {
+            const ccb::sim::ChoiceSession *const cs =
+                ccb::sim::active_choice_session( player_character.world() );
+            if( cs != nullptr && cs->has_pending_choice() ) {
+                targets.push_back( std::move( target ) );
+                quantities.push_back( quantity );
+                got_frozen_liquid = false;
+                return true;
+            }
         }
         if( info.total_bulk_volume > 200_ml ) {
             // Bulk loading is not allowed beyond a certain volume
