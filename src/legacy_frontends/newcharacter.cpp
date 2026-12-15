@@ -1,4 +1,4 @@
-#include "legacy_frontends/menus/newcharacter_split_internal.h"
+#include "legacy_frontends/menus/newcharacter_internal.h"
 
 namespace ccb::legacy_frontends::menus::newcharacter_detail
 {

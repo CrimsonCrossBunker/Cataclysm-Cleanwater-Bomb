@@ -15,7 +15,7 @@
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
 #include "legacy_frontends/sdl/sdltiles.h"
-#include "legacy_frontends/sdl/sdltiles_split_internal.h"
+#include "legacy_frontends/sdl/sdltiles_internal.h"
 
 std::optional<std::pair<tripoint_bub_ms, point>> input_context::get_subtile_coordinates(
             const catacurses::window &capture_win_, const point &offset, const bool center_cursor ) const

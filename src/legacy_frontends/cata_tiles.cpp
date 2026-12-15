@@ -1,6 +1,6 @@
 #if defined(TILES)
 #include "legacy_frontends/sdl/cata_tiles.h"
-#include "legacy_frontends/sdl/cata_tiles_split_internal.h"
+#include "legacy_frontends/sdl/cata_tiles_internal.h"
 
 #include <string>
 #include <vector>

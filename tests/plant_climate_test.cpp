@@ -41,7 +41,7 @@
 #include "domains/systems/value_ptr.h"
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_gen.h"
-#include "domains/worldgen/weather_split_internal.h"
+#include "domains/worldgen/weather_climate_internal.h"
 #include "domains/worldgen/weather_type.h"
 
 static const activity_id ACT_ADD_VARIABLE_COMPLETE( "ACT_ADD_VARIABLE_COMPLETE" );

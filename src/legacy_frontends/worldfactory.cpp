@@ -1,7 +1,7 @@
 #include "domains/game/worldfactory.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/worldfactory_ui.h"
-#include "legacy_frontends/menus/worldfactory_split_internal.h"
+#include "legacy_frontends/menus/worldfactory_internal.h"
 
 #include <algorithm>
 #include <array>

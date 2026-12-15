@@ -8,7 +8,8 @@
 #include <utility>
 
 #include "domains/systems/calendar.h"
-#include "domains/map/mapdata_split_internal.h"
+#include "domains/character/character.h"
+#include "item.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enum_conversions.h"
 #include "domains/items/flag.h"
@@ -28,7 +29,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/character/char_progression_social_ops.h"
 
-static furn_id f_null;
+static const furn_id f_null;
 
 
 namespace
@@ -363,70 +364,102 @@ std::string enum_to_string<ter_furn_flag>( ter_furn_flag data )
 
 } // namespace io
 
-static std::unordered_map<std::string, connect_group> ter_connects_map;
-static std::set<std::string> provisional_connect_groups;
-static bool connect_groups_finalized = false;
+namespace ccb::domains::registries
+{
+struct connect_group_catalog_state {
+    std::unordered_map<std::string, connect_group> ter_connects_map;
+    std::set<std::string> provisional_connect_groups;
+    bool connect_groups_finalized = false;
+};
+} // namespace ccb::domains::registries
+
+namespace
+{
+ccb::domains::registries::connect_group_catalog_state &connect_group_state()
+{
+    return DynamicDataLoader::get_instance()
+           .domain_state<ccb::domains::registries::connect_group_catalog_state>();
+}
+} // namespace
 
 static void validate_provisional_connect_groups()
 {
-    connect_groups_finalized = true;
-    for( const std::string &grp : provisional_connect_groups ) {
+    auto &state = connect_group_state();
+    state.connect_groups_finalized = true;
+    for( const std::string &grp : state.provisional_connect_groups ) {
         debugmsg( "can't find terrain group %s", grp.c_str() );
-        ter_connects_map.erase( grp );
+        state.ter_connects_map.erase( grp );
     }
-    provisional_connect_groups.clear();
+    state.provisional_connect_groups.clear();
 }
 
 const connect_group *ccb::domains::registries::connect_group_registry_find(
     const std::string &id )
 {
-    const auto found = ter_connects_map.find( id );
-    return found == ter_connects_map.end() || provisional_connect_groups.count( id ) != 0 ?
+    const auto *state =
+        DynamicDataLoader::get_instance().find_domain_state<connect_group_catalog_state>();
+    if( state == nullptr ) {
+        return nullptr;
+    }
+    const auto found = state->ter_connects_map.find( id );
+    return found == state->ter_connects_map.end() ||
+           state->provisional_connect_groups.count( id ) != 0 ?
            nullptr : &found->second;
 }
 
 std::size_t ccb::domains::registries::connect_group_registry_size()
 {
-    return ter_connects_map.size();
+    const auto *state =
+        DynamicDataLoader::get_instance().find_domain_state<connect_group_catalog_state>();
+    return state == nullptr ? 0 : state->ter_connects_map.size();
 }
 
 void ccb::domains::registries::connect_group_registry_set( const connect_group &value )
 {
+    auto &state = connect_group_state();
     connect_group replacement = value;
-    const auto found = ter_connects_map.find( value.id.str() );
-    replacement.index = found == ter_connects_map.end() ?
-                        static_cast<int>( ter_connects_map.size() ) : found->second.index;
-    ter_connects_map[value.id.str()] = std::move( replacement );
-    provisional_connect_groups.erase( value.id.str() );
+    const auto found = state.ter_connects_map.find( value.id.str() );
+    replacement.index = found == state.ter_connects_map.end() ?
+                        static_cast<int>( state.ter_connects_map.size() ) : found->second.index;
+    state.ter_connects_map[value.id.str()] = std::move( replacement );
+    state.provisional_connect_groups.erase( value.id.str() );
 }
 
 void ccb::domains::registries::connect_group_registry_erase( const std::string &id )
 {
-    ter_connects_map.erase( id );
-    provisional_connect_groups.erase( id );
+    auto *state =
+        DynamicDataLoader::get_instance().find_domain_state<connect_group_catalog_state>();
+    if( state == nullptr ) {
+        return;
+    }
+    state->ter_connects_map.erase( id );
+    state->provisional_connect_groups.erase( id );
 }
 
 /** @relates string_id */
 template<>
 bool connect_group_id::is_valid() const
 {
-    return ter_connects_map.find( str() ) != ter_connects_map.end() &&
-           provisional_connect_groups.count( str() ) == 0;
+    const auto *state = DynamicDataLoader::get_instance()
+                        .find_domain_state<ccb::domains::registries::connect_group_catalog_state>();
+    return state != nullptr &&
+           state->ter_connects_map.find( str() ) != state->ter_connects_map.end() &&
+           state->provisional_connect_groups.count( str() ) == 0;
 }
 
 connect_group get_connect_group( const std::string &name )
 {
-    return ter_connects_map[name];
+    return connect_group_state().ter_connects_map[name];
 }
 
 void connect_group::load( const JsonObject &jo )
 {
-
+    auto &state = connect_group_state();
     connect_group result;
 
     result.id = connect_group_id( jo.get_string( "id" ) );
-    result.index = ter_connects_map.find( result.id.str() ) == ter_connects_map.end() ?
-                   ter_connects_map.size() : ter_connects_map[result.id.str()].index;
+    result.index = state.ter_connects_map.find( result.id.str() ) == state.ter_connects_map.end() ?
+                   state.ter_connects_map.size() : state.ter_connects_map[result.id.str()].index;
     // Check index overflow for bitsets
     if( result.index >= NUM_TERCONN ) {
         debugmsg( "Exceeded current maximum of %d connection groups.  Increase NUM_TERCONN to allow for more groups!",
@@ -434,15 +467,20 @@ void connect_group::load( const JsonObject &jo )
         return;
     }
 
-    ter_connects_map[ result.id.str() ] = result;
-    provisional_connect_groups.erase( result.id.str() );
+    state.ter_connects_map[ result.id.str() ] = result;
+    state.provisional_connect_groups.erase( result.id.str() );
 }
 
 void connect_group::reset()
 {
-    ter_connects_map.clear();
-    provisional_connect_groups.clear();
-    connect_groups_finalized = false;
+    auto *state = DynamicDataLoader::get_instance()
+                  .find_domain_state<ccb::domains::registries::connect_group_catalog_state>();
+    if( state == nullptr ) {
+        return;
+    }
+    state->ter_connects_map.clear();
+    state->provisional_connect_groups.clear();
+    state->connect_groups_finalized = false;
 }
 
 furn_t null_furniture_t();
@@ -479,6 +517,7 @@ void finalize_terrain( )
 void map_data_common_t::set_groups( std::bitset<NUM_TERCONN> &bits,
                                     const std::vector<std::string> &connect_groups_vec, bool unset )
 {
+    auto &state = connect_group_state();
     for( const std::string &group : connect_groups_vec ) {
         if( group.empty() ) {
             debugmsg( "Can't use empty string for terrain groups" );
@@ -490,19 +529,19 @@ void map_data_common_t::set_groups( std::bitset<NUM_TERCONN> &bits,
             grp = grp.substr( 1 );
             remove = !remove;
         }
-        const auto it = ter_connects_map.find( grp );
-        if( it != ter_connects_map.end() ) {
+        const auto it = state.ter_connects_map.find( grp );
+        if( it != state.ter_connects_map.end() ) {
             if( remove ) {
                 bits.reset( it->second.index );
             } else {
                 bits.set( it->second.index );
             }
-        } else if( !connect_groups_finalized && ter_connects_map.size() < NUM_TERCONN ) {
+        } else if( !state.connect_groups_finalized && state.ter_connects_map.size() < NUM_TERCONN ) {
             connect_group provisional;
             provisional.id = connect_group_id( grp );
-            provisional.index = static_cast<int>( ter_connects_map.size() );
-            ter_connects_map[grp] = provisional;
-            provisional_connect_groups.insert( grp );
+            provisional.index = static_cast<int>( state.ter_connects_map.size() );
+            state.ter_connects_map[grp] = provisional;
+            state.provisional_connect_groups.insert( grp );
             if( remove ) {
                 bits.reset( provisional.index );
             } else {
@@ -538,7 +577,7 @@ void reset_furn_ter()
 
 void set_furn_ids()
 {
-    f_null = furn_id( "f_null" );
+    // null_furniture_t() is always inserted first into furniture_data (index 0).
 }
 
 size_t ter_t::count()

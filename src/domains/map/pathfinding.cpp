@@ -1,6 +1,6 @@
 #include "domains/map/pathfinding.h"
 
-#include "domains/map/pathfinding_split_internal.h"
+#include "domains/map/pathfinding_internal.h"
 #include <algorithm>
 #include <memory>
 #include <numeric>

@@ -34,7 +34,7 @@
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/map_draw_ui.h"
 #include "legacy_frontends/menus/choice_spec_ui.h"
-#include "legacy_frontends/menus/construction_ui_split_internal.h"
+#include "legacy_frontends/menus/construction_ui_internal.h"
 #include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/output.h"

@@ -1,5 +1,5 @@
 #include "activities/repair_activity.h"
-#include "activities/repair_activity_split_internal.h"
+#include "activities/repair_activity_internal.h"
 #include "sim/prompts/inventory_prompt_port.h"
 #include <algorithm>
 #include <cmath>

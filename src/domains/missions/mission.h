@@ -43,7 +43,7 @@ namespace debug_menu
 class mission_debug;
 } // namespace debug_menu
 
-#include "domains/missions/mission_hdr_types.h" // IWYU pragma: export
+#include "domains/missions/mission_types.h" // IWYU pragma: export
 
 namespace mission_util
 {

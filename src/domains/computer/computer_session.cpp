@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -54,7 +55,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_world_ops.h"
-#include "domains/computer/computer_session_split_internal.h"
+#include "domains/computer/computer_session_internal.h"
 
 static const furn_str_id furn_f_counter( "f_counter" );
 static const itype_id itype_sewage( "sewage" );
@@ -93,6 +94,30 @@ void computer_session::use()
     [this]() {
         refresh();
     } );
+}
+
+static std::pair<ccb::domains::computer::computer_reply_choice, int> run_computer_root_menu(
+    const std::string &computer_name,
+    const ccb::domains::computer::computer_menu_step &step,
+    ccb::domains::computer::computer_menu_state &fsm_state,
+    size_t option_count )
+{
+    ++fsm_state.headless_iters;
+    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
+    menu_opts.reserve( step.menu_options.size() );
+    for( const auto &opt : step.menu_options ) {
+        menu_opts.emplace_back( opt.index, std::to_string( opt.index ),
+                                opt.label, opt.activatable );
+    }
+    ccb::sim::prompts::PromptMenuConfig cfg;
+    cfg.text = string_format( _( "%s - Root Menu" ), computer_name );
+    cfg.initial_selected = fsm_state.selected;
+    const int menu_ret = ccb::sim::prompts::choose_gameplay_menu(
+                             "computer_session::use", cfg, menu_opts );
+    if( menu_ret < 0 || static_cast<size_t>( menu_ret ) >= option_count ) {
+        return { ccb::domains::computer::computer_reply_choice::cancel, -1 };
+    }
+    return { ccb::domains::computer::computer_reply_choice::select_index, menu_ret };
 }
 
 void computer_session::use_loop()
@@ -159,17 +184,10 @@ void computer_session::use_loop()
             case ccb::domains::computer::computer_step_kind::prompt_ynq:
                 if( step.source_id == "computer_session::bypass_security" ) {
                     print_error( "%s", comp.access_denied );
-                    switch( prompt_ynq( _( "Bypass security?" ) ) ) {
-                        case ynq::quit:
-                            reply = ccb::domains::computer::computer_reply_choice::quit;
-                            break;
-                        case ynq::no:
-                            reply = ccb::domains::computer::computer_reply_choice::no;
-                            break;
-                        case ynq::yes:
-                            reply = ccb::domains::computer::computer_reply_choice::yes;
-                            break;
-                    }
+                    const ynq ans = prompt_ynq( _( "Bypass security?" ) );
+                    reply = ans == ynq::yes ? ccb::domains::computer::computer_reply_choice::yes
+                            : ans == ynq::no ? ccb::domains::computer::computer_reply_choice::no
+                            : ccb::domains::computer::computer_reply_choice::quit;
                 } else if( step.source_id == "computer_session::hack_option" ) {
                     print_error( _( "Password required." ) );
                     reply = query_bool( _( "Hack into system?" ) )
@@ -199,33 +217,15 @@ void computer_session::use_loop()
                 }
                 break;
 
-            case ccb::domains::computer::computer_step_kind::choose_menu: {
-                ++fsm_state.headless_iters;
-                std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
-                menu_opts.reserve( step.menu_options.size() );
-                for( const auto &opt : step.menu_options ) {
-                    menu_opts.emplace_back( opt.index, std::to_string( opt.index ),
-                                            opt.label, opt.activatable );
-                }
-                ccb::sim::prompts::PromptMenuConfig cfg;
-                cfg.text = string_format( _( "%s - Root Menu" ), comp.name );
-                cfg.initial_selected = fsm_state.selected;
-                const int menu_ret = ccb::sim::prompts::choose_gameplay_menu(
-                                         "computer_session::use", cfg, menu_opts );
-                if( menu_ret < 0 || static_cast<size_t>( menu_ret ) >= comp.options.size() ) {
-                    reply = ccb::domains::computer::computer_reply_choice::cancel;
-                } else {
-                    reply = ccb::domains::computer::computer_reply_choice::select_index;
-                    reply_index = menu_ret;
-                }
+            case ccb::domains::computer::computer_step_kind::choose_menu:
+                std::tie( reply, reply_index ) =
+                    run_computer_root_menu( comp.name, step, fsm_state, comp.options.size() );
                 break;
-            }
 
             case ccb::domains::computer::computer_step_kind::execute_action:
                 if( step.option_index >= 0 &&
                     static_cast<size_t>( step.option_index ) < comp.options.size() ) {
-                    const computer_action act = comp.options[step.option_index].action;
-                    activate_function( act, here, player_character );
+                    activate_function( comp.options[step.option_index].action, here, player_character );
                 }
                 reset_terminal();
                 break;

@@ -1,4 +1,4 @@
-#include "legacy_frontends/menus/debug_menu_split_internal.h"
+#include "legacy_frontends/menus/debug_menu_internal.h"
 
 namespace debug_menu
 {

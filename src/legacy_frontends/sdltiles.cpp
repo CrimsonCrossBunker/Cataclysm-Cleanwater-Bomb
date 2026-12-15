@@ -24,7 +24,7 @@
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
-#include "legacy_frontends/sdl/sdltiles_split_internal.h"
+#include "legacy_frontends/sdl/sdltiles_internal.h"
 
 std::unique_ptr<cataimgui::client> imclient;
 

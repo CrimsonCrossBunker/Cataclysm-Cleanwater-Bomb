@@ -2,8 +2,8 @@
 #ifndef CATA_SRC_INVENTORY_UI_H
 #define CATA_SRC_INVENTORY_UI_H
 
-#include "legacy_frontends/menus/inventory_ui_hdr_entry.h"
-#include "legacy_frontends/menus/inventory_ui_hdr_column.h"
+#include "legacy_frontends/menus/inventory_ui_entry.h"
+#include "legacy_frontends/menus/inventory_ui_column.h"
 
 /**
  * Select an item from one or more inventory_column.
@@ -392,6 +392,6 @@ class inventory_selector
 inventory_selector::stat display_stat( const std::string &caption, int cur_value, int max_value,
                                        const std::function<std::string( int )> &disp_func );
 
-#include "legacy_frontends/menus/inventory_ui_hdr_selectors.h"
+#include "legacy_frontends/menus/inventory_ui_selectors.h"
 
 #endif // CATA_SRC_INVENTORY_UI_H

@@ -1,5 +1,5 @@
 #include "domains/worldgen/weather.h"
-#include "domains/worldgen/weather_split_internal.h"
+#include "domains/worldgen/weather_climate_internal.h"
 #include "domains/systems/color.h"
 #include "domains/systems/type_id.h"
 #include "domains/worldgen/weather_type.h"

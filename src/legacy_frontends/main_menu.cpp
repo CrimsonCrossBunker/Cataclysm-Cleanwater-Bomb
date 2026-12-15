@@ -1,5 +1,5 @@
 #include "legacy_frontends/menus/main_menu.h"
-#include "legacy_frontends/menus/main_menu_split_internal.h"
+#include "legacy_frontends/menus/main_menu_internal.h"
 
 #include "domains/map/cuboid_rectangle.h"
 #include "legacy_frontends/curses/cursesdef.h"

@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "domains/systems/cached_options.h"
-#include "domains/worldgen/overmap_terrain_split_internal.h"
+#include "domains/worldgen/overmap_terrain_internal.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/catacharset.h"
@@ -29,8 +29,6 @@ using oter_type_id = int_id<oter_type_t>;
 using oter_type_str_id = string_id<oter_type_t>;
 
 ////////////////
-static oter_id ot_null;
-
 const oter_type_t oter_type_t::null_type{};
 
 namespace
@@ -175,11 +173,24 @@ const oter_t &string_id<oter_t>::obj() const
     return terrains.obj( *this );
 }
 
+namespace
+{
+oter_id resolve_ot_null()
+{
+    return terrains.convert( oter_str_id::NULL_ID(), oter_id( 0 ), false );
+}
+} // namespace
+
 /** @relates string_id */
 template<>
 int_id<oter_t> string_id<oter_t>::id() const
 {
-    return terrains.convert( *this, ot_null );
+    const int_id<oter_t> invalid_sentinel( -1 );
+    const int_id<oter_t> found = terrains.convert( *this, invalid_sentinel, false );
+    if( found != invalid_sentinel ) {
+        return found;
+    }
+    return terrains.convert( *this, resolve_ot_null(), true );
 }
 
 /** @relates int_id */
@@ -205,11 +216,6 @@ template<>
 const string_id<oter_t> &int_id<oter_t>::id() const
 {
     return terrains.convert( *this );
-}
-
-static void set_oter_ids()   // FIXME: constify
-{
-    ot_null         = oter_str_id::NULL_ID();
 }
 
 std::string overmap_land_use_code::get_symbol() const
@@ -529,9 +535,9 @@ void oter_vision::check() const
 
 namespace overmap_terrain_internal
 {
-const oter_id &ot_null_id()
+oter_id ot_null_id()
 {
-    return ot_null;
+    return resolve_ot_null();
 }
 oter_id insert_terrain( const oter_t &peer )
 {
@@ -593,7 +599,6 @@ void overmap_terrains::finalize()
 {
     terrain_types.finalize();
     pending_oter_type_ids.clear();
-    set_oter_ids();
 }
 
 void overmap_terrains::reset()

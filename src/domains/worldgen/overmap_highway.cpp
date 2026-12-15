@@ -24,7 +24,7 @@
 #include "domains/systems/rng.h"
 #include "domains/map/simple_pathfinding.h"
 #include "domains/systems/type_id.h"
-#include "domains/worldgen/overmap_highway_split_internal.h"
+#include "domains/worldgen/overmap_highway_internal.h"
 
 namespace ccb::internal::overmap_highway_split
 {
@@ -174,11 +174,59 @@ tripoint_om_omt overmap::find_highway_intersection_point( const overmap_special_
 * e.g. from west edge of OM to south edge would be 3/2
 * connecting p1 to p2 may have no more than 2 bends
 */
+static bool compute_highway_bend_points(
+    const tripoint_om_omt &p1, const tripoint_om_omt &p2, om_direction::type direction1,
+    bool parallel, bool north_south, int max_deviance, bool &bend_draw_mode,
+    std::vector<std::pair<tripoint_om_omt, om_direction::type>> &bend_points )
+{
+    if( !bend_draw_mode ) {
+        return true;
+    }
+    if( !parallel ) {
+        bend_points.emplace_back( closest_corner_in_direction( p1, p2, direction1 ) );
+        return true;
+    }
+    const tripoint_rel_omt diff = tripoint_rel_omt( p1 - p2 ).abs();
+    const bool two_bends = north_south ? diff.x() >= max_deviance : diff.y() >= max_deviance;
+    if( !two_bends ) {
+        bend_draw_mode = false;
+        return true;
+    }
+    if( diff.x() < max_deviance || diff.y() < max_deviance ) {
+        return false;
+    }
+    const tripoint_om_omt bend_midpoint = midpoint( p1, p2 );
+    bend_points.emplace_back( closest_corner_in_direction( p1, bend_midpoint, direction1 ) );
+    bend_points.emplace_back( closest_corner_in_direction( bend_midpoint, p2,
+                              bend_points.back().second ) );
+    return true;
+}
+
+static void reserve_highway_segment_terrain(
+    overmap &om, const intrahighway_node &node, int base_z,
+    const oter_type_str_id &reserved_terrain_id,
+    const oter_type_str_id &reserved_terrain_water_id )
+{
+    const bool reserve_water = node.path_node.pos.z() > base_z;
+    const oter_type_str_id &z0_terrain_to_place =
+        reserve_water ? reserved_terrain_water_id : reserved_terrain_id;
+    const om_direction::type reserved_direction = node.get_effective_dir();
+    for( const overmap_special_locations &loc : node.placed_special->required_locations() ) {
+        const tripoint_om_omt rotated =
+            node.path_node.pos + om_direction::rotate( loc.p, reserved_direction );
+        const oter_id ter = z0_terrain_to_place.obj().get_rotated( reserved_direction );
+        om.ter_set( tripoint_om_omt( rotated.xy(), base_z ), ter );
+        // Prevent road bridges intersecting.
+        if( rotated.z() == base_z + 1 ) {
+            om.ter_set( rotated, ter );
+        }
+    }
+}
+
 Highway_path overmap::place_highway_reserved_path( const tripoint_om_omt &p1,
         const tripoint_om_omt &p2,
         int dir1, int dir2, int base_z )
 {
-
     const region_settings_highway &highway_settings = settings->get_settings_highway();
     // base-level segment OMT to use until finalize_highways()
     const oter_type_str_id &reserved_terrain_id = highway_settings.reserved_terrain_id;
@@ -194,43 +242,39 @@ Highway_path overmap::place_highway_reserved_path( const tripoint_om_omt &p1,
     //reverse directions for drawing
     direction1 = om_direction::opposite( direction1 );
     direction2 = om_direction::opposite( direction2 );
-    bool parallel = om_direction::are_parallel( direction1, direction2 );
-    bool north_south = direction1 == om_direction::type::north ||
-                       direction1 == om_direction::type::south;
+    const bool parallel = om_direction::are_parallel( direction1, direction2 );
+    const bool north_south = direction1 == om_direction::type::north ||
+                             direction1 == om_direction::type::south;
 
-    bool p1_invalid = p1.is_invalid();
-    bool p2_invalid = p2.is_invalid();
-    if( !p1_invalid ) {
-        if( !point_outside_overmap_corner( p1, HIGHWAY_MAX_DEVIANCE ) ) {
-            debugmsg( "highway path start point outside of expected deviance" );
-        }
+    const bool p1_invalid = p1.is_invalid();
+    const bool p2_invalid = p2.is_invalid();
+    if( !p1_invalid && !point_outside_overmap_corner( p1, HIGHWAY_MAX_DEVIANCE ) ) {
+        debugmsg( "highway path start point outside of expected deviance" );
     }
-    if( !p2_invalid ) {
-        if( !point_outside_overmap_corner( p2, HIGHWAY_MAX_DEVIANCE ) ) {
-            debugmsg( "highway path end point outside of expected deviance" );
-        }
+    if( !p2_invalid && !point_outside_overmap_corner( p2, HIGHWAY_MAX_DEVIANCE ) ) {
+        debugmsg( "highway path end point outside of expected deviance" );
     }
 
     //bools are separate from points for falling back to onramps even for valid points
     auto handle_invalid_points = [this, &fallback_onramp, &p1, &p2, &direction1, &direction2](
-    const bool p1_invalid, const bool p2_invalid ) {
-        if( p1_invalid || p2_invalid ) {
-            if( !p1_invalid ) {
-                tripoint_om_omt p1_rotated = p1;
-                highway_segment_offset( p1_rotated, direction1 );
-                place_special_forced( fallback_onramp, p1_rotated, direction1 );
-            }
-            if( !p2_invalid ) {
-                tripoint_om_omt p2_rotated = p2;
-                highway_segment_offset( p2_rotated, direction2 );
-                place_special_forced( fallback_onramp, p2_rotated, direction2 );
-            }
-            add_msg_debug( debugmode::DF_HIGHWAY,
-                           "overmap (%s) took invalid points and is falling back to onramp.",
-                           loc.to_string_writable() );
-            return true;
+    const bool p1_inv, const bool p2_inv ) {
+        if( !p1_inv && !p2_inv ) {
+            return false;
         }
-        return false;
+        if( !p1_inv ) {
+            tripoint_om_omt p1_rotated = p1;
+            highway_segment_offset( p1_rotated, direction1 );
+            place_special_forced( fallback_onramp, p1_rotated, direction1 );
+        }
+        if( !p2_inv ) {
+            tripoint_om_omt p2_rotated = p2;
+            highway_segment_offset( p2_rotated, direction2 );
+            place_special_forced( fallback_onramp, p2_rotated, direction2 );
+        }
+        add_msg_debug( debugmode::DF_HIGHWAY,
+                       "overmap (%s) took invalid points and is falling back to onramp.",
+                       loc.to_string_writable() );
+        return true;
     };
 
     //if either point is invalid, fallback to onramp for valid points only
@@ -243,43 +287,17 @@ Highway_path overmap::place_highway_reserved_path( const tripoint_om_omt &p1,
 
     std::vector<std::pair<tripoint_om_omt, om_direction::type>> bend_points;
     bool bend_draw_mode = !( p1.x() == p2.x() || p1.y() == p2.y() );
-
-    //determine bends; z-values are not accounted for here
-    if( bend_draw_mode ) {
-        //we need to draw two bends
-        if( parallel ) {
-            bool two_bends = false;
-            const tripoint_rel_omt diff = tripoint_rel_omt( p1 - p2 ).abs();
-            if( north_south ) { // N/S
-                two_bends |= diff.x() >= HIGHWAY_MAX_DEVIANCE;
-            } else { // E/W
-                two_bends |= diff.y() >= HIGHWAY_MAX_DEVIANCE;
-            }
-            if( two_bends ) {
-                //invalid two-bend configuration
-                if( diff.x() < HIGHWAY_MAX_DEVIANCE || diff.y() < HIGHWAY_MAX_DEVIANCE ) {
-                    handle_invalid_points( true, true );
-                    return highway_path;
-                }
-                tripoint_om_omt bend_midpoint = midpoint( p1, p2 );
-                bend_points.emplace_back( closest_corner_in_direction( p1, bend_midpoint, direction1 ) );
-                bend_points.emplace_back( closest_corner_in_direction( bend_midpoint, p2,
-                        bend_points.back().second ) );
-            } else {
-                bend_draw_mode = false;
-            }
-        } else { //we need to draw exactly one bend (p1->p2)
-            bend_points.emplace_back( closest_corner_in_direction( p1, p2, direction1 ) );
-        }
+    if( !compute_highway_bend_points( p1, p2, direction1, parallel, north_south,
+                                      HIGHWAY_MAX_DEVIANCE, bend_draw_mode, bend_points ) ) {
+        handle_invalid_points( true, true );
+        return highway_path;
     }
 
     //the z-value of any tripoints is an indicator for whether the returned highway path is above water
     //but all reserved highway OMTs are placed at z=0
-    //the current direction the highway path is traveling (also as vector)
     if( bend_draw_mode ) {
         place_highway_lines_with_bends( highway_path, bend_points, p1, p2, direction1, base_z );
     } else {
-        //quick path for no bends
         Highway_path straight_line = place_highway_line( p1, p2, direction1, base_z );
         for( const intrahighway_node &p : straight_line ) {
             highway_path.emplace_back( p );
@@ -290,27 +308,9 @@ Highway_path overmap::place_highway_reserved_path( const tripoint_om_omt &p1,
 
     //place reserved terrain and specials on path
     for( const intrahighway_node &node : highway_path ) {
-        pf::directed_node<tripoint_om_omt> node_z0( tripoint_om_omt(
-                    node.path_node.pos.xy(), base_z ), node.path_node.dir );
         if( node.is_segment ) {
-            int node_z = node.path_node.pos.z();
-            bool reserve_water = node_z > base_z;
-
-            std::vector<overmap_special_locations> locs = node.placed_special->required_locations();
-            for( overmap_special_locations &loc : locs ) {
-                const oter_type_str_id z0_terrain_to_place = reserve_water ?
-                    reserved_terrain_water_id : reserved_terrain_id;
-                om_direction::type reserved_direction = node.get_effective_dir();
-
-                tripoint_om_omt rotated = node.path_node.pos +
-                                          om_direction::rotate( loc.p, reserved_direction );
-                ter_set( tripoint_om_omt( rotated.xy(), base_z ),
-                         z0_terrain_to_place.obj().get_rotated( reserved_direction ) );
-                //prevent road bridges intersecting
-                if( rotated.z() == base_z + 1 ) {
-                    ter_set( rotated, z0_terrain_to_place.obj().get_rotated( reserved_direction ) );
-                }
-            }
+            reserve_highway_segment_terrain( *this, node, base_z,
+                                             reserved_terrain_id, reserved_terrain_water_id );
         } else {
             place_highway_supported_special( node.placed_special,
                                              node.path_node.pos, node.get_effective_dir() );
@@ -570,34 +570,29 @@ void overmap::highway_handle_ramps( Highway_path &path, int base_z )
 
     for( int i = 0; i < range; i++ ) {
         current_z = path[i].path_node.pos.z();
-        if( current_z != previous_z ) {
-            if( current_z == base_z + 1 ) {
-                if( i > 0 && path[i - 1].is_segment ) {
-                    path[i - 1].is_ramp = true;
-                }
-            } else if( current_z == base_z && path[i].is_segment ) {
-                bool place_ramp = true;
-                if( i + 1 < range ) {
-                    if( path[i + 1].path_node.pos.z() == base_z ) {
-                        if( i + 2 < range ) {
-                            if( path[i + 2].path_node.pos.z() == base_z + 1 ) {
-                                fill_bridge( path[i] );
-                                fill_bridge( path[i + 1] );
-                                place_ramp = false;
-                                current_z = base_z + 1;
-                            }
-                        }
-                    } else {
-                        fill_bridge( path[i] );
-                        place_ramp = false;
-                        current_z = base_z + 1;
-                    }
-                }
-
-                if( place_ramp ) {
-                    path[i].is_ramp = true;
-                    path[i].ramp_down = true;
-                }
+        if( current_z == previous_z ) {
+            continue;
+        }
+        if( current_z == base_z + 1 ) {
+            if( i > 0 && path[i - 1].is_segment ) {
+                path[i - 1].is_ramp = true;
+            }
+        } else if( current_z == base_z && path[i].is_segment ) {
+            bool place_ramp = true;
+            if( i + 1 < range && path[i + 1].path_node.pos.z() != base_z ) {
+                fill_bridge( path[i] );
+                place_ramp = false;
+                current_z = base_z + 1;
+            } else if( i + 2 < range && path[i + 1].path_node.pos.z() == base_z &&
+                       path[i + 2].path_node.pos.z() == base_z + 1 ) {
+                fill_bridge( path[i] );
+                fill_bridge( path[i + 1] );
+                place_ramp = false;
+                current_z = base_z + 1;
+            }
+            if( place_ramp ) {
+                path[i].is_ramp = true;
+                path[i].ramp_down = true;
             }
         }
         previous_z = current_z;

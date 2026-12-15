@@ -1,4 +1,4 @@
-#include "legacy_frontends/menus/player_display_split_internal.h"
+#include "legacy_frontends/menus/player_display_internal.h"
 
 using namespace ccb::legacy_frontends::menus::player_display_detail;
 

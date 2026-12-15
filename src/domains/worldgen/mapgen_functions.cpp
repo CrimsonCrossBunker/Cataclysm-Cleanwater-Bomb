@@ -11,7 +11,7 @@
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature_tracker.h"
-#include "domains/worldgen/mapgen_functions_split_internal.h"
+#include "domains/map/map.h"
 #include "domains/map/mapdata.h"
 #include "domains/worldgen/mapgen.h"
 #include "domains/systems/mapgendata.h"

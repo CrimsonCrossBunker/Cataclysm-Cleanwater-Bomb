@@ -22,6 +22,7 @@
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/creatures/fungal_effects.h"
 #include "domains/systems/generic_factory.h"
+#include "domains/game/init.h"
 #include "domains/items/item_group.h"
 #include "domains/map/line.h"
 #include "sim/scripting/domain_content_registries.h"
@@ -50,7 +51,7 @@
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 
-#include "domains/map/map_extras_split_internal.h"
+#include "domains/map/map_extras_internal.h"
 
 namespace ccb::internal::map_extras_split
 {
@@ -147,6 +148,13 @@ bool string_id<map_extra>::is_valid() const
     return extras.is_valid( *this );
 }
 
+namespace ccb::domains::registries
+{
+struct map_extras_catalog_state {
+    std::vector<map_extra_id> all_function_names;
+};
+} // namespace ccb::domains::registries
+
 namespace MapExtras
 {
 
@@ -158,11 +166,15 @@ const generic_factory<map_extra> &mapExtraFactory()
 void clear()
 {
     extras.reset();
+    if( auto *state = DynamicDataLoader::get_instance()
+                      .find_domain_state<ccb::domains::registries::map_extras_catalog_state>() ) {
+        state->all_function_names.clear();
+    }
 }
 
 using ccb::internal::map_extras_split::map_extra_mx_fungal_zone;
 
-static FunctionMap builtin_functions = {
+static const FunctionMap builtin_functions = {
     { map_extra_mx_null, mx_null },
     { map_extra_mx_roadworks, mx_roadworks },
     { map_extra_mx_helicopter, mx_helicopter },
@@ -188,10 +200,11 @@ map_extra_pointer get_function( const map_extra_id &name )
     return iter->second;
 }
 
-static std::vector<map_extra_id> all_function_names;
 std::vector<map_extra_id> get_all_function_names()
 {
-    return all_function_names;
+    const auto *state = DynamicDataLoader::get_instance()
+                        .find_domain_state<ccb::domains::registries::map_extras_catalog_state>();
+    return state != nullptr ? state->all_function_names : std::vector<map_extra_id>{};
 }
 
 void apply_function( const map_extra_id &id, map &m, const tripoint_abs_sm &abs_sub )
@@ -442,7 +455,9 @@ void map_extra::load( const JsonObject &jo, std::string_view )
 void map_extra::finalize() const
 {
     if( generator_method != map_extra_method::null ) {
-        MapExtras::all_function_names.push_back( id );
+        DynamicDataLoader::get_instance()
+        .domain_state<ccb::domains::registries::map_extras_catalog_state>()
+        .all_function_names.push_back( id );
     }
 }
 

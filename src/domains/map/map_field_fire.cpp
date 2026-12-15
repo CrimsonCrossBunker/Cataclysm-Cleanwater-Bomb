@@ -57,7 +57,7 @@
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_collision.h"
 
-#include "domains/map/map_field_split_internal.h"
+#include "domains/map/map_field_internal.h"
 
 static const damage_type_id damage_heat( "heat" );
 static const flag_id json_flag_NO_UNLOAD( "NO_UNLOAD" );

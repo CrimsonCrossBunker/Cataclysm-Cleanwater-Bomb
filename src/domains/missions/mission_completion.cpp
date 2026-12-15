@@ -8,6 +8,7 @@
 #include "domains/systems/type_id.h"
 #include <algorithm>
 #include <cstddef>
+#include <functional>
 #include <iterator>
 #include <list>
 #include <memory>
@@ -23,7 +24,8 @@
 #include "domains/dialogue/dialogue.h"
 #include "domains/dialogue/dialogue_chatbin.h"
 #include "domains/game/world_ops.h"
-#include "domains/missions/mission_split_internal.h"
+#include "item.h"
+#include "domains/npc/npc.h"
 #include "domains/items/item_group.h"
 #include "sim/scripting/domain_script_port.h"
 #include "domains/creatures/monster.h"
@@ -88,6 +90,81 @@ void mission::wrap_up()
     }
 }
 
+static void collect_item_group_matches( std::vector<item *> &items,
+                                        const item_group_id &grp_type, std::map<itype_id, int> &matches,
+                                        const itype_id &required_container, const itype_id &actual_container,
+                                        const bool specific_container_required )
+{
+    for( item *itm : items ) {
+        const bool correct_container = ( required_container == actual_container ) ||
+                                       !specific_container_required;
+        const bool item_in_group = item_group::group_contains_item( grp_type, itm->typeId() );
+
+        if( item_in_group && correct_container ) {
+            std::map<itype_id, int>::iterator it = matches.find( itm->typeId() );
+            if( it != matches.end() ) {
+                it->second = ( it->second ) + 1;
+            } else {
+                matches.insert( std::make_pair( itm->typeId(), 1 ) );
+            }
+        }
+
+        if( itm->is_container() && !ccb::domains::items::is_container_empty( *(itm) ) ) {
+            std::list<item *> content_list = itm->all_items_top();
+            std::vector<item *> content;
+            std::transform(
+                content_list.begin(), content_list.end(),
+                std::back_inserter( content ),
+            []( item * p ) {
+                return p;
+            } );
+
+            collect_item_group_matches(
+                content, grp_type, matches,
+                required_container, itm->typeId(), specific_container_required );
+        }
+    }
+}
+
+static bool consume_mission_find_item_group( Character &player_character,
+        const mission_type &mtype, const std::function<bool()> &live )
+{
+    temp_crafting_inventory tmp_inv = player_character.crafting_inventory();
+    std::vector<item *> items;
+    tmp_inv.dump( items );
+    const item_group_id grp_type = mtype.group_id;
+    const itype_id container = mtype.container_id;
+    const bool specific_container_required = !container.is_null();
+
+    std::map<itype_id, int> matches;
+    collect_item_group_matches(
+        items, grp_type, matches,
+        container, itype_id::NULL_ID(), specific_container_required );
+
+    std::vector<item_comp> comps;
+    comps.reserve( matches.size() );
+    for( const std::pair<const itype_id, int> &cnt : matches ) {
+        comps.emplace_back( cnt.first, cnt.second );
+    }
+
+    player_character.consume_items( comps );
+    if( !live() ) {
+        return false;
+    }
+
+    if( mtype.remove_container ) {
+        std::vector<item_comp> container_comp;
+        const itype_id target_container =
+            !mtype.empty_container.is_null() ? mtype.empty_container : container;
+        container_comp.emplace_back( target_container, mtype.item_count );
+        player_character.consume_items( container_comp );
+        if( !live() ) {
+            return false;
+        }
+    }
+    return true;
+}
+
 void mission::wrap_up( Character &player_character )
 {
     if( player_character.getID() != player_id || has_failed() || has_succeeded() ) {
@@ -108,60 +185,22 @@ void mission::wrap_up( Character &player_character )
 
     status = mission_status::success;
     nemesis_respawn_pending = false;
-    ccb::domains::character::on_mission_finished( player_character,  *this );
+    ccb::domains::character::on_mission_finished( player_character, *this );
     std::vector<item_comp> comps;
     switch( type->goal ) {
-        case MGOAL_FIND_ITEM_GROUP: {
-            temp_crafting_inventory tmp_inv = player_character.crafting_inventory();
-            std::vector<item *> items = std::vector<item *>();
-            tmp_inv.dump( items );
-            item_group_id grp_type = type->group_id;
-            itype_id container = type->container_id;
-            bool specific_container_required = !container.is_null();
-            bool remove_container = type->remove_container;
-            itype_id empty_container = type->empty_container;
-
-            std::map<itype_id, int> matches = std::map<itype_id, int>();
-            get_all_item_group_matches(
-                items, grp_type, matches,
-                container, itype_id::NULL_ID(), specific_container_required );
-
-            comps.reserve( matches.size() );
-            for( std::pair<const itype_id, int> &cnt : matches ) {
-                comps.emplace_back( cnt.first, cnt.second );
-
-            }
-
-            player_character.consume_items( comps );
-            if( !live() ) {
+        case MGOAL_FIND_ITEM_GROUP:
+            if( !consume_mission_find_item_group( player_character, *type, live ) ) {
                 return;
             }
-
-            if( remove_container ) {
-                std::vector<item_comp> container_comp = std::vector<item_comp>();
-                if( !empty_container.is_null() ) {
-                    container_comp.emplace_back( empty_container, type->item_count );
-                    player_character.consume_items( container_comp );
-                    if( !live() ) {
-                        return;
-                    }
-                } else {
-                    container_comp.emplace_back( container, type->item_count );
-                    player_character.consume_items( container_comp );
-                    if( !live() ) {
-                        return;
-                    }
-                }
-            }
-        }
-        break;
+            break;
 
         case MGOAL_FIND_ITEM: {
             const item item_sought( type->item_id );
             if( ccb::domains::items::is_software( item_sought ) ) {
                 int consumed = 0;
                 while( consumed < item_count ) {
-                    const bool consumed_item = ccb::domains::character::consume_software_container( player_character,  type->item_id );
+                    const bool consumed_item =
+                        ccb::domains::character::consume_software_container( player_character, type->item_id );
                     if( !live() ) {
                         return;
                     }
@@ -182,7 +221,7 @@ void mission::wrap_up( Character &player_character )
         }
         break;
         case MGOAL_FIND_ANY_ITEM:
-            ccb::domains::character::remove_mission_items( player_character,  uid );
+            ccb::domains::character::remove_mission_items( player_character, uid );
             break;
         case MGOAL_FIND_MONSTER: {
             if( monster *found_monster = find_mission_monster( rt, uid ) ) {
@@ -437,39 +476,8 @@ void mission::get_all_item_group_matches( std::vector<item *> &items,
         const itype_id &required_container, const itype_id &actual_container,
         bool &specific_container_required )
 {
-    for( item *itm : items ) {
-        bool correct_container = ( required_container == actual_container ) ||
-                                 !specific_container_required;
-
-        bool item_in_group = item_group::group_contains_item( grp_type, itm->typeId() );
-
-        //check whether item itself is target
-        if( item_in_group && correct_container ) {
-            std::map<itype_id, int>::iterator it = matches.find( itm->typeId() );
-            if( it != matches.end() ) {
-                it->second = ( it->second ) + 1;
-            } else {
-                matches.insert( std::make_pair( itm->typeId(), 1 ) );
-            }
-        }
-
-        //recursively check item contents for target
-        if( itm->is_container() && !ccb::domains::items::is_container_empty( *(itm) ) ) {
-            std::list<item *> content_list = itm->all_items_top();
-            std::vector<item *> content = std::vector<item *>();
-
-            //list of item into list item*
-            std::transform(
-                content_list.begin(), content_list.end(),
-                std::back_inserter( content ),
-            []( item * p ) {
-                return p;
-            } );
-
-            get_all_item_group_matches(
-                content, grp_type, matches,
-                required_container, itm->typeId(), specific_container_required );
-        }
-    }
+    collect_item_group_matches(
+        items, grp_type, matches,
+        required_container, actual_container, specific_container_required );
 }
 

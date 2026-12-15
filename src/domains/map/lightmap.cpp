@@ -15,7 +15,7 @@
 
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/map/lightmap_split_internal.h"
+#include "domains/map/lightmap_internal.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/systems/debug.h"
 #include "domains/map/field.h"

@@ -2,7 +2,7 @@
 #ifndef CATA_SRC_MAP_H
 #define CATA_SRC_MAP_H
 
-#include "domains/map/map_hdr_deps.h" // IWYU pragma: export
+#include "domains/map/map_deps.h" // IWYU pragma: export
 
 /**
  * Manage and cache data about a part of the map.

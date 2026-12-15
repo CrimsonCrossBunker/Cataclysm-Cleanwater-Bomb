@@ -1,5 +1,5 @@
 #include "domains/map/finite_water.h"
-#include "domains/map/finite_water_split_internal.h"
+#include "domains/map/finite_water_internal.h"
 
 #include <algorithm>
 #include <cstdlib>

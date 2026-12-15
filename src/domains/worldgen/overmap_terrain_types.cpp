@@ -1,6 +1,6 @@
 #include "domains/worldgen/omdata.h" // IWYU pragma: associated
 #include "domains/worldgen/overmap.h" // IWYU pragma: associated
-#include "domains/worldgen/overmap_terrain_split_internal.h"
+#include "domains/worldgen/overmap_terrain_internal.h"
 
 #include "domains/systems/color.h"
 #include "domains/systems/enum_conversions.h"

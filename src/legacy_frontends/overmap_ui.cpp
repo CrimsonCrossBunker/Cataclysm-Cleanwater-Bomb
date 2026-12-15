@@ -1,7 +1,7 @@
 #include "domains/worldgen/overmap_ui.h"
 
 #include "legacy_frontends/menus/overmap_sidebar_ui.h"
-#include "legacy_frontends/menus/overmap_ui_split_helpers.h"
+#include "legacy_frontends/menus/overmap_ui_helpers.h"
 
 #include <algorithm>
 #include <chrono>
