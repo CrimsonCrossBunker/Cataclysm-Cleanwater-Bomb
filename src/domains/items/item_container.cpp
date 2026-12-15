@@ -41,7 +41,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 
-#include "domains/items/item_container_split_internal.h"
+#include "domains/items/item_container_internal.h"
 
 class map;
 

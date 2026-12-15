@@ -12,7 +12,8 @@
 #include <vector>
 
 #include "domains/character/bodypart.h"
-#include "domains/items/item_armor_split_internal.h"
+#include "domains/character/character.h"
+#include "item.h"
 #include "domains/crafting/clothing_mod.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
@@ -82,25 +83,25 @@ int ccb::domains::items::breathability( const item &item_self,  const bodypart_i
         return ccb::domains::items::breathability( item_self );
     }
     const armor_portion_data *a = ccb::domains::items::portion_for_bodypart( item_self,  bp );
-    if( a == nullptr ) {
-        //This body part might still be covered by attachments of this armor (for example face shield).
-        //Check their breathability.
-        if( ccb::domains::items::is_ablative( item_self ) ) {
-            for( const item_pocket *pocket : item_self.get_contents().get_ablative_pockets() ) {
-                if( !pocket->empty() ) {
-                    // get the contained plate
-                    const item &ablative_armor = pocket->front();
-                    if( ccb::domains::items::covers( ablative_armor,  bp ) ) {
-                        return ccb::domains::items::breathability( ablative_armor,  bp );
-                    }
-                }
+    if( a != nullptr ) {
+        return a->breathability;
+    }
+    //This body part might still be covered by attachments of this armor (for example face shield).
+    //Check their breathability.
+    if( ccb::domains::items::is_ablative( item_self ) ) {
+        for( const item_pocket *pocket : item_self.get_contents().get_ablative_pockets() ) {
+            if( pocket->empty() ) {
+                continue;
+            }
+            // get the contained plate
+            const item &ablative_armor = pocket->front();
+            if( ccb::domains::items::covers( ablative_armor,  bp ) ) {
+                return ccb::domains::items::breathability( ablative_armor,  bp );
             }
         }
-        // if it doesn't cover it breathes great
-        return 100;
     }
-
-    return a->breathability;
+    // if it doesn't cover it breathes great
+    return 100;
 }
 
 int ccb::domains::items::breathability( const item &item_self )

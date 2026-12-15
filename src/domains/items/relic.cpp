@@ -7,7 +7,7 @@
 #include <string>
 
 #include "domains/systems/calendar.h"
-#include "domains/items/relic_split_internal.h"
+#include "domains/character/character.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
 #include "domains/systems/debug.h"

@@ -114,7 +114,7 @@ domains:
     - tests/vehicle_power_test.cpp
     - tests/vehicle_preview_test.cpp
     - tests/vehicle_ramp_test.cpp
-    - tests/vehicle_split_test.cpp
+    - tests/vehicle_splitting_test.cpp
     - tests/vehicle_turrets_test.cpp
   npc/monster:
     label: NPC与怪物

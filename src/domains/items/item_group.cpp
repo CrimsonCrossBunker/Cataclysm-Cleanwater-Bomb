@@ -43,7 +43,7 @@
 #include "domains/items/item_thermal_ops.h"
 
 #include "sim/world/world_runtime.h"
-#include "domains/items/item_group_split_internal.h"
+#include "domains/items/item_group_internal.h"
 
 static const flag_id json_flag_MISSION_ITEM( "MISSION_ITEM" );
 

@@ -8,7 +8,7 @@
 
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
-#include "domains/items/visitable_split_internal.h"
+#include "domains/items/visitable_internal.h"
 #include "domains/character/character_attire.h"
 #include "domains/systems/colony.h"
 #include "domains/systems/coordinates.h"

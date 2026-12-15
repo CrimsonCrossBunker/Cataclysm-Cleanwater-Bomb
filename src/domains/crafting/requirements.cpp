@@ -13,13 +13,15 @@
 
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/crafting/requirements_split_internal.h"
+#include "domains/character/character.h"
+#include "item.h"
 #include "domains/systems/color.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/debug_menu.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
+#include "domains/game/init.h"
 #include "domains/items/inventory.h"
 #include "domains/items/item_factory.h"
 #include "domains/items/item_pocket.h"
@@ -31,70 +33,80 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 
-static std::map<requirement_id, requirement_data> requirements_all;
+struct ccb::domains::registries::requirement_catalog_state {
+    struct layered_requirement {
+        std::optional<requirement_data> base;
+        std::vector<requirement_source_layer> layers;
+    };
+
+    std::map<requirement_id, requirement_data> requirements_all;
+    std::map<requirement_id, layered_requirement> requirement_layers;
+    std::unordered_map<std::string, std::size_t> requirement_mod_indices;
+    std::unordered_map<std::string, std::size_t> requirement_companion_indices;
+};
 
 namespace
 {
-struct layered_requirement {
-    std::optional<requirement_data> base;
-    std::vector<requirement_source_layer> layers;
-};
-
-std::map<requirement_id, layered_requirement> requirement_layers;
-std::unordered_map<std::string, std::size_t> requirement_mod_indices;
-std::unordered_map<std::string, std::size_t> requirement_companion_indices;
+ccb::domains::registries::requirement_catalog_state &requirement_catalog()
+{
+    return DynamicDataLoader::get_instance()
+           .domain_state<ccb::domains::registries::requirement_catalog_state>();
+}
 
 std::tuple<int, std::size_t, std::size_t> requirement_source_order( const std::string &source )
 {
     if( source == "core" ) {
         return { 0, 0, {} };
     }
+    const auto &catalog = requirement_catalog();
     const std::size_t separator = source.find( '#' );
-    const auto owner = requirement_mod_indices.find( source.substr( 0, separator ) );
-    if( owner == requirement_mod_indices.end() ) {
+    const auto owner = catalog.requirement_mod_indices.find( source.substr( 0, separator ) );
+    if( owner == catalog.requirement_mod_indices.end() ) {
         return { 3, 0, {} };
     }
     if( separator == std::string::npos ) {
         return { 1, owner->second, {} };
     }
-    const auto companion = requirement_companion_indices.find( source.substr( separator + 1 ) );
-    return { 2, owner->second, companion == requirement_companion_indices.end() ?
-             requirement_companion_indices.size() : companion->second };
+    const auto companion = catalog.requirement_companion_indices.find( source.substr( separator + 1 ) );
+    return { 2, owner->second, companion == catalog.requirement_companion_indices.end() ?
+             catalog.requirement_companion_indices.size() : companion->second };
 }
 } // namespace
 
 void requirement_data::set_mod_load_order( const std::vector<mod_id> &mods )
 {
-    requirement_mod_indices.clear();
+    auto &catalog = requirement_catalog();
+    catalog.requirement_mod_indices.clear();
     for( std::size_t i = 0; i < mods.size(); ++i ) {
-        requirement_mod_indices.emplace( mods[i].str(), i );
+        catalog.requirement_mod_indices.emplace( mods[i].str(), i );
     }
     std::vector<mod_id> companions = mods;
     std::sort( companions.begin(), companions.end() );
-    requirement_companion_indices.clear();
+    catalog.requirement_companion_indices.clear();
     for( std::size_t i = 0; i < companions.size(); ++i ) {
-        requirement_companion_indices.emplace( companions[i].str(), i );
+        catalog.requirement_companion_indices.emplace( companions[i].str(), i );
     }
 }
 
 std::map<requirement_id, requirement_data> &requirement_data::registry()
 {
-    return requirements_all;
+    return requirement_catalog().requirements_all;
 }
 
 /** @relates string_id */
 template<>
 bool string_id<requirement_data>::is_valid() const
 {
-    return requirements_all.count( *this );
+    return requirement_catalog().requirements_all.count( *this );
 }
 
 /** @relates string_id */
 template<>
 const requirement_data &string_id<requirement_data>::obj() const
 {
-    const auto found = requirements_all.find( *this );
-    if( found == requirements_all.end() ) {
+    const auto &reqs = requirement_catalog().requirements_all;
+    const auto found = reqs.find( *this );
+    if( found == reqs.end() ) {
         debugmsg( "Tried to get invalid requirements: %s", c_str() );
         static const requirement_data null_requirement{};
         return null_requirement;
@@ -104,9 +116,10 @@ const requirement_data &string_id<requirement_data>::obj() const
 
 std::vector<requirement_data> requirement_data::get_all()
 {
+    const auto &reqs = requirement_catalog().requirements_all;
     std::vector<requirement_data> ret;
-    ret.reserve( requirements_all.size() );
-    for( const std::pair<const requirement_id, requirement_data> &pair : requirements_all ) {
+    ret.reserve( reqs.size() );
+    for( const std::pair<const requirement_id, requirement_data> &pair : reqs ) {
         ret.push_back( pair.second );
     }
     return ret;
@@ -255,7 +268,8 @@ void requirement_data::save_requirement( const requirement_data &req, const requ
         dup.id_ = id;
     }
 
-    requirement_data &target = requirements_all.try_emplace( dup.id_, dup ).first->second;
+    auto &reqs = requirement_catalog().requirements_all;
+    requirement_data &target = reqs.try_emplace( dup.id_, dup ).first->second;
     merge_requirement( target, dup, extend );
 }
 
@@ -279,34 +293,36 @@ void requirement_data::merge_requirement( requirement_data &target,
 
 void requirement_data::register_requirement_layer( requirement_source_layer layer )
 {
+    auto &catalog = requirement_catalog();
     const requirement_id id = layer.definition.id_;
-    layered_requirement &requirement = requirement_layers[id];
+    auto &requirement = catalog.requirement_layers[id];
     if( requirement.layers.empty() ) {
-        const auto original = requirements_all.find( id );
-        if( original != requirements_all.end() ) {
+        const auto original = catalog.requirements_all.find( id );
+        if( original != catalog.requirements_all.end() ) {
             requirement.base = original->second;
         }
     }
 
     requirement.layers.push_back( std::move( layer ) );
-    requirements_all[id] = *resolve_requirement_layers( id, {} );
+    catalog.requirements_all[id] = *resolve_requirement_layers( id, {} );
 }
 
 std::optional<requirement_data> requirement_data::resolve_requirement_layers( const requirement_id &id,
         const std::vector<requirement_source_layer> &pending )
 {
+    const auto &catalog = requirement_catalog();
     std::optional<requirement_data> result;
     std::vector<const requirement_source_layer *> ordered;
-    const auto authored = requirement_layers.find( id );
-    if( authored != requirement_layers.end() ) {
+    const auto authored = catalog.requirement_layers.find( id );
+    if( authored != catalog.requirement_layers.end() ) {
         result = authored->second.base;
         ordered.reserve( authored->second.layers.size() + pending.size() );
         for( const requirement_source_layer &layer : authored->second.layers ) {
             ordered.push_back( &layer );
         }
     } else {
-        const auto existing = requirements_all.find( id );
-        if( existing != requirements_all.end() ) {
+        const auto existing = catalog.requirements_all.find( id );
+        if( existing != catalog.requirements_all.end() ) {
             result = existing->second;
         }
     }
@@ -331,17 +347,18 @@ std::optional<requirement_data> requirement_data::resolve_requirement_layers( co
 
 void requirement_data::pop_requirement_layer( const requirement_id &id )
 {
-    auto found = requirement_layers.find( id );
-    cata_assert( found != requirement_layers.end() && !found->second.layers.empty() );
+    auto &layers = requirement_catalog().requirement_layers;
+    auto found = layers.find( id );
+    cata_assert( found != layers.end() && !found->second.layers.empty() );
     found->second.layers.pop_back();
     if( found->second.layers.empty() ) {
-        requirement_layers.erase( found );
+        layers.erase( found );
     }
 }
 
 const std::map<requirement_id, requirement_data> &requirement_data::all()
 {
-    return requirements_all;
+    return requirement_catalog().requirements_all;
 }
 
 template <typename T>
@@ -463,8 +480,11 @@ void requirement_data::finalize()
 
 void requirement_data::reset()
 {
-    requirements_all.clear();
-    requirement_layers.clear();
-    requirement_mod_indices.clear();
-    requirement_companion_indices.clear();
+    if( auto *catalog = DynamicDataLoader::get_instance()
+                        .find_domain_state<ccb::domains::registries::requirement_catalog_state>() ) {
+        catalog->requirements_all.clear();
+        catalog->requirement_layers.clear();
+        catalog->requirement_mod_indices.clear();
+        catalog->requirement_companion_indices.clear();
+    }
 }

@@ -64,9 +64,10 @@ namespace ccb::sim
 class WorldRuntime;
 } // namespace ccb::sim
 
-#include "domains/items/itype_hdr_slots_base.h" // IWYU pragma: export
-#include "domains/items/itype_hdr_slots_armor_book.h" // IWYU pragma: export
-#include "domains/items/itype_hdr_slots_ranged.h" // IWYU pragma: export
+#include "domains/items/itype_slots_base.h" // IWYU pragma: export
+#include "domains/items/itype_slots_armor_book.h" // IWYU pragma: export
+#include "domains/items/itype_slots_ranged.h" // IWYU pragma: export
+#include "domains/items/itype_slots_misc.h" // IWYU pragma: export
 
 struct itype {
         friend class Item_factory;

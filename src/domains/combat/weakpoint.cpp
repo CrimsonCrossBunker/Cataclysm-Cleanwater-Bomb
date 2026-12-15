@@ -9,7 +9,8 @@
 
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
-#include "domains/combat/weakpoint_split_internal.h"
+#include "domains/character/character.h"
+#include "item.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"

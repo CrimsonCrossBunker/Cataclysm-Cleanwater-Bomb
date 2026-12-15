@@ -29,7 +29,7 @@
 #include "domains/items/flag.h"
 #include "domains/items/handle_liquid.h"
 #include "domains/items/harvest.h"
-#include "domains/crafting/butchery_split_internal.h"
+#include "domains/crafting/butchery_internal.h"
 #include "domains/items/itype.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/mtype.h"

@@ -9,7 +9,8 @@
 
 #include "domains/character/body_part_set.h"
 #include "domains/character/bodypart.h"
-#include "domains/items/item_armor_split_internal.h"
+#include "domains/character/character.h"
+#include "item.h"
 #include "domains/character/character_id.h"
 #include "domains/crafting/clothing_mod.h"
 #include "domains/combat/damage.h"

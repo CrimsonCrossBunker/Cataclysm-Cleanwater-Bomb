@@ -95,7 +95,7 @@ bool mod_damage( item &item_self, int qty, const Character *holder = nullptr );
 bool inc_damage( item &item_self, const Character *holder = nullptr );
 std::string damage_indicator( const item &item_self );
 std::string durability_indicator( const item &item_self, bool include_intact = false );
-const std::set<itype_id> &repaired_with( const item &item_self );
+std::set<itype_id> repaired_with( const item &item_self );
 bool is_disassemblable( const item &item_self );
 bool is_same_relic( const item &item_self, item const &rhs );
 bool is_same_temperature( const item &item_self, item const &rhs );

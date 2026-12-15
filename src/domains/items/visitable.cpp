@@ -1,6 +1,6 @@
 #include "domains/items/visitable.h"
 
-#include "domains/items/visitable_split_internal.h"
+#include "domains/items/visitable_internal.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
 #include <climits>

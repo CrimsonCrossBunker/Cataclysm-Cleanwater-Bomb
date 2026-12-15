@@ -7,7 +7,8 @@
 #include <vector>
 
 #include "domains/systems/cata_utility.h"
-#include "domains/vehicles/vehicle_move_split_internal.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"

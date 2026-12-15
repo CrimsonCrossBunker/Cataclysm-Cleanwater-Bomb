@@ -49,7 +49,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
-#include "domains/crafting/craft_command_split_internal.h"
+#include "domains/crafting/craft_command_internal.h"
 
 static const itype_id itype_candle( "candle" );
 
@@ -145,6 +145,68 @@ void craft_command::execute( const std::optional<tripoint_bub_ms> &new_loc )
     execute();
 }
 
+namespace
+{
+
+bool resolve_craft_filter_flags( Character &crafter, const recipe *rec, int batch_size,
+                                 recipe_filter_flags &flags )
+{
+    if( !crafter.can_make( rec, batch_size ) ) {
+        if( crafter.can_start_craft( rec, recipe_filter_flags::none, batch_size ) ) {
+            const ccb::protocol::ChoiceAnswer *const charges_ans = ccb::sim::ChoiceSession::query_active(
+                        crafter.world(),
+                        ccb::protocol::ChoiceSpec::confirm(
+                            "craft_command::insufficient_charges",
+                            string_format( _( "You don't have enough charges to complete the %s.\n"
+                                              "Start crafting anyway?" ), rec->result_name() ) ) );
+            if( !charges_ans || charges_ans->cancelled || !charges_ans->confirmed ) {
+                return false;
+            }
+        } else if( !rec->character_has_required_proficiencies( crafter ) ) {
+            ccb::sim::messages::push(
+                crafter.world(), m_info, "%s",
+                _( "You don't have the required proficiencies to craft this!" ) );
+            return false;
+        } else {
+            debugmsg( "Tried to start craft without sufficient charges" );
+            return false;
+        }
+    }
+
+    flags = recipe_filter_flags::no_rotten;
+
+    if( !crafter.can_start_craft( rec, flags, batch_size ) ) {
+        const ccb::protocol::ChoiceAnswer *const rotten_ans = ccb::sim::ChoiceSession::query_active(
+                    crafter.world(),
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "craft_command::rotten_components",
+                        _( "This craft will use rotten components.\n"
+                           "Start crafting anyway?" ) ) );
+        if( !rotten_ans || rotten_ans->cancelled || !rotten_ans->confirmed ) {
+            return false;
+        }
+        flags = recipe_filter_flags::none;
+    }
+
+    flags |= recipe_filter_flags::no_favorite;
+    if( !crafter.can_start_craft( rec, flags, batch_size ) ) {
+        const ccb::protocol::ChoiceAnswer *const fav_ans = ccb::sim::ChoiceSession::query_active(
+                    crafter.world(),
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "craft_command::favorite_components",
+                        _( "This craft will use favorited components.\n"
+                           "Start crafting anyway?" ) ) );
+        if( !fav_ans || fav_ans->cancelled || !fav_ans->confirmed ) {
+            return false;
+        }
+        flags = flags & recipe_filter_flags::no_rotten ? recipe_filter_flags::no_rotten :
+                recipe_filter_flags::none;
+    }
+    return true;
+}
+
+} // namespace
+
 bool craft_command::select_components( bool only_cache_comps )
 {
     if( empty() ) {
@@ -168,56 +230,8 @@ bool craft_command::select_components( bool only_cache_comps )
     }
 
     if( need_selections ) {
-        if( !crafter->can_make( rec, batch_size ) ) {
-            if( crafter->can_start_craft( rec, recipe_filter_flags::none, batch_size ) ) {
-                const ccb::protocol::ChoiceAnswer *const charges_ans = ccb::sim::ChoiceSession::query_active(
-                            crafter->world(),
-                            ccb::protocol::ChoiceSpec::confirm(
-                                "craft_command::insufficient_charges",
-                                string_format( _( "You don't have enough charges to complete the %s.\n"
-                                                  "Start crafting anyway?" ), rec->result_name() ) ) );
-                if( !charges_ans || charges_ans->cancelled || !charges_ans->confirmed ) {
-                    return false;
-                }
-            } else if( !rec->character_has_required_proficiencies( *crafter ) ) {
-                ccb::sim::messages::push(
-                    crafter->world(), m_info, "%s",
-                    _( "You don't have the required proficiencies to craft this!" ) );
-                return false;
-            } else {
-                debugmsg( "Tried to start craft without sufficient charges" );
-                return false;
-            }
-        }
-
-        flags = recipe_filter_flags::no_rotten;
-
-        if( !crafter->can_start_craft( rec, flags, batch_size ) ) {
-            const ccb::protocol::ChoiceAnswer *const rotten_ans = ccb::sim::ChoiceSession::query_active(
-                        crafter->world(),
-                        ccb::protocol::ChoiceSpec::confirm(
-                            "craft_command::rotten_components",
-                            _( "This craft will use rotten components.\n"
-                               "Start crafting anyway?" ) ) );
-            if( !rotten_ans || rotten_ans->cancelled || !rotten_ans->confirmed ) {
-                return false;
-            }
-            flags = recipe_filter_flags::none;
-        }
-
-        flags |= recipe_filter_flags::no_favorite;
-        if( !crafter->can_start_craft( rec, flags, batch_size ) ) {
-            const ccb::protocol::ChoiceAnswer *const fav_ans = ccb::sim::ChoiceSession::query_active(
-                        crafter->world(),
-                        ccb::protocol::ChoiceSpec::confirm(
-                            "craft_command::favorite_components",
-                            _( "This craft will use favorited components.\n"
-                               "Start crafting anyway?" ) ) );
-            if( !fav_ans || fav_ans->cancelled || !fav_ans->confirmed ) {
-                return false;
-            }
-            flags = flags & recipe_filter_flags::no_rotten ? recipe_filter_flags::no_rotten :
-                    recipe_filter_flags::none;
+        if( !resolve_craft_filter_flags( *crafter, rec, batch_size, flags ) ) {
+            return false;
         }
 
         item_selections.clear();

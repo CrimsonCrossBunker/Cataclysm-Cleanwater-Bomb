@@ -48,7 +48,7 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 
-#include "domains/items/item_location_split_internal.h"
+#include "domains/items/item_location_internal.h"
 
 class item_location::impl::nowhere : public item_location::impl
 {
