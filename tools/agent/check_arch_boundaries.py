@@ -173,7 +173,7 @@ THREAD_LOCAL_RE = re.compile(r"\bthread_local\b")
 CONST_QUAL_RE = re.compile(r"\b(?:const|constexpr)\b")
 AUDITED_THREAD_LOCAL_FILES: dict[str, int] = {
     "src/domains/items/item_gun_tool_ammo.cpp": 1,
-    "src/domains/systems/debug_split_messages.cpp": 1,
+    "src/domains/systems/debug_messages.cpp": 1,
     "src/domains/systems/rng.cpp": 3,
     "src/domains/worldgen/north_america.cpp": 1,
     "src/scripting/lua_platform/loader/flex_writer.cpp": 1,
@@ -186,7 +186,7 @@ AUDITED_THREAD_LOCAL_FILES: dict[str, int] = {
 AUDITED_PROCESS_STATIC_ALLOWLIST: dict[str, int] = {
     "src/domains/game/init.cpp": 1,
     "src/domains/systems/debug_capture.cpp": 1,
-    "src/domains/systems/debug_split_messages.cpp": 8,
+    "src/domains/systems/debug_messages.cpp": 1,
     "src/domains/systems/hsv_color.cpp": 1,
     "src/scripting/lua_platform/handle/handle_identity.cpp": 1,
     "src/scripting/lua_platform/rt_hooks/hook_dispatch.cpp": 1,

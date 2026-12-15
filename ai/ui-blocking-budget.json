@@ -18,7 +18,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/activities/activity_actor_split_deserialize.cpp": {
+    "src/activities/activity_actor_deserialize.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -230,7 +230,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/activities/repair_activity_split_vehicle.cpp": {
+    "src/activities/repair_activity_vehicle.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -346,7 +346,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/character/avatar_action_split_items.cpp": {
+    "src/domains/character/avatar_action_items.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -378,11 +378,11 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/character/bodypart_split_load.cpp": {
+    "src/domains/character/bodypart_load.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/character/bodypart_split_part.cpp": {
+    "src/domains/character/bodypart_state.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -478,7 +478,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/character/char_lifecycle_eoc.cpp": {
+    "src/domains/character/char_lifecycle.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -562,11 +562,11 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/character/character_body_split_stomach.cpp": {
+    "src/domains/character/character_body_stomach.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/character/character_body_split_temp.cpp": {
+    "src/domains/character/character_body_temp.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -602,6 +602,10 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/character/character_mend.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/character/character_missions.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -626,10 +630,6 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/character/character_split_mend.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
     "src/domains/character/character_turn.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -638,15 +638,15 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/character/consumption_split_eat.cpp": {
+    "src/domains/character/consumption_eat.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/character/consumption_split_morale_metabolism.cpp": {
+    "src/domains/character/consumption_morale_metabolism.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/character/consumption_split_nutrients.cpp": {
+    "src/domains/character/consumption_nutrients.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -662,15 +662,15 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/character/effect_modifiers.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/character/effect_query.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/character/effect_source.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/character/effect_split_modifiers.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/character/effect_split_query.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -686,19 +686,19 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/character/martialarts_character.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/character/martialarts_character_effects.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/character/martialarts_split_character.cpp": {
+    "src/domains/character/martialarts_styles.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/character/martialarts_split_styles.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/character/martialarts_split_techniques.cpp": {
+    "src/domains/character/martialarts_techniques.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -710,11 +710,11 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/character/morale_split_updates.cpp": {
+    "src/domains/character/morale_types.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/character/morale_types.cpp": {
+    "src/domains/character/morale_updates.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -722,27 +722,27 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/character/mutation_activation.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/character/mutation_data.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/character/mutation_data_split_groups.cpp": {
+    "src/domains/character/mutation_data_groups.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/character/mutation_split_activation.cpp": {
+    "src/domains/character/mutation_mutate.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/character/mutation_split_mutate.cpp": {
+    "src/domains/character/mutation_removal.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/character/mutation_split_removal.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/character/mutation_split_towards.cpp": {
+    "src/domains/character/mutation_towards.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -802,15 +802,15 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/character/suffer_split_body.cpp": {
+    "src/domains/character/suffer_body.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/character/suffer_split_mutations.cpp": {
+    "src/domains/character/suffer_mutations.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/character/suffer_split_sun_env.cpp": {
+    "src/domains/character/suffer_sun_env.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -858,7 +858,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/combat/ballistics_split_impact.cpp": {
+    "src/domains/combat/ballistics_impact.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -878,7 +878,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/combat/damage_split_instances.cpp": {
+    "src/domains/combat/damage_instances.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -998,7 +998,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/combat/weakpoint_split_combat.cpp": {
+    "src/domains/combat/weakpoint_combat.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -1014,11 +1014,11 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/computer/computer_session_split_archives.cpp": {
+    "src/domains/computer/computer_session_archives.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/computer/computer_session_split_facility.cpp": {
+    "src/domains/computer/computer_session_facility.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -1074,15 +1074,15 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/crafting/butchery_actions.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/crafting/butchery_harvest.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/crafting/butchery_requirements.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/crafting/butchery_split_actions.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/crafting/butchery_split_harvest.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -1130,11 +1130,11 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/crafting/craft_command_split_create.cpp": {
+    "src/domains/crafting/craft_command_create.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/crafting/craft_command_split_selection.cpp": {
+    "src/domains/crafting/craft_command_selection.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -1198,7 +1198,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/crafting/craft_reservation_search_split_candidates.cpp": {
+    "src/domains/crafting/craft_reservation_search_candidates.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -1258,7 +1258,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/crafting/recipe_dictionary_split_subset.cpp": {
+    "src/domains/crafting/recipe_dictionary_subset.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -1282,15 +1282,15 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/crafting/requirements_split_data.cpp": {
+    "src/domains/crafting/requirements_data.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/crafting/requirements_split_dedupe.cpp": {
+    "src/domains/crafting/requirements_dedupe.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/crafting/requirements_split_ops.cpp": {
+    "src/domains/crafting/requirements_ops.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -1398,15 +1398,15 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/creatures/mattack_actors_split_grab.cpp": {
+    "src/domains/creatures/mattack_actors_grab.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/creatures/mattack_actors_split_gun_and_poly.cpp": {
+    "src/domains/creatures/mattack_actors_gun_and_poly.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/creatures/mattack_actors_split_melee_and_bite.cpp": {
+    "src/domains/creatures/mattack_actors_melee_and_bite.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -1490,11 +1490,11 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/creatures/monexamine_split_care.cpp": {
+    "src/domains/creatures/monexamine_care.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/creatures/monexamine_split_saddle_items.cpp": {
+    "src/domains/creatures/monexamine_saddle_items.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -1506,7 +1506,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/creatures/mongroup_split_io.cpp": {
+    "src/domains/creatures/mongroup_io.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -1514,19 +1514,19 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/creatures/monmove_split_behavior.cpp": {
+    "src/domains/creatures/monmove_behavior.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/creatures/monmove_split_combat.cpp": {
+    "src/domains/creatures/monmove_combat.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/creatures/monmove_split_movement.cpp": {
+    "src/domains/creatures/monmove_movement.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/creatures/monmove_split_planning.cpp": {
+    "src/domains/creatures/monmove_planning.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -1558,19 +1558,19 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/creatures/monstergenerator_attacks_and_checks.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/creatures/monstergenerator_finalize.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/creatures/monstergenerator_loading.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/creatures/monstergenerator_reproduction.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/creatures/monstergenerator_split_attacks_and_checks.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/creatures/monstergenerator_split_finalize.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/creatures/monstergenerator_split_loading.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -1698,7 +1698,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/dialogue/talker_npc_split_trade.cpp": {
+    "src/domains/dialogue/talker_npc_trade.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -1718,7 +1718,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/game/action_split_world.cpp": {
+    "src/domains/game/action_world_queries.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -1726,11 +1726,11 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/game/do_turn_split_actors.cpp": {
+    "src/domains/game/do_turn_actors.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/game/do_turn_split_turn.cpp": {
+    "src/domains/game/do_turn_simulation.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -1770,11 +1770,11 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/game/game_io_split_save.cpp": {
+    "src/domains/game/game_io_save.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/game/game_io_split_snapshots.cpp": {
+    "src/domains/game/game_io_snapshots.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -1858,11 +1858,11 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/game/init_split_finalize.cpp": {
+    "src/domains/game/init_finalize.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/game/init_split_registry.cpp": {
+    "src/domains/game/init_registry.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -2066,7 +2066,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/items/inventory_split_query.cpp": {
+    "src/domains/items/inventory_query.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -2114,7 +2114,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/items/item_container_split_spill_and_queries.cpp": {
+    "src/domains/items/item_container_spill_and_queries.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -2190,11 +2190,11 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/items/item_degrade_split_damage_and_faults.cpp": {
+    "src/domains/items/item_degrade_damage_and_faults.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/items/item_degrade_split_repair_and_burn.cpp": {
+    "src/domains/items/item_degrade_repair_and_burn.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -2254,7 +2254,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/items/item_group_split_modifiers.cpp": {
+    "src/domains/items/item_group_modifiers.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -2342,11 +2342,11 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/items/item_location_split_ops.cpp": {
+    "src/domains/items/item_location_ops.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/items/item_location_split_storage.cpp": {
+    "src/domains/items/item_location_storage.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -2402,7 +2402,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/items/item_tname_split_segments.cpp": {
+    "src/domains/items/item_tname_segments.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -2446,7 +2446,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/items/relic_split_procgen.cpp": {
+    "src/domains/items/relic_procgen.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -2618,19 +2618,19 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/map/clzones_split_manage.cpp": {
+    "src/domains/map/clzones_manage.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/map/clzones_split_options.cpp": {
+    "src/domains/map/clzones_options.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/map/clzones_split_persist.cpp": {
+    "src/domains/map/clzones_persist.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/map/clzones_split_queries.cpp": {
+    "src/domains/map/clzones_queries.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -2666,7 +2666,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/map/finite_water_split_storage.cpp": {
+    "src/domains/map/finite_water_storage.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -2702,7 +2702,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/map/line_split_directions.cpp": {
+    "src/domains/map/line_directions.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -2750,11 +2750,11 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/map/map_extras_split_generators_a.cpp": {
+    "src/domains/map/map_extras_encounters.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/map/map_extras_split_generators_b.cpp": {
+    "src/domains/map/map_extras_wilderness.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -2898,7 +2898,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/map/mapbuffer_split_io.cpp": {
+    "src/domains/map/mapbuffer_io.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -2906,15 +2906,15 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/map/mapdata_split_common.cpp": {
+    "src/domains/map/mapdata_common.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/map/mapdata_split_props.cpp": {
+    "src/domains/map/mapdata_props.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/map/mapdata_split_ter_furn.cpp": {
+    "src/domains/map/mapdata_ter_furn.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3034,7 +3034,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/movement/grab_split_handling.cpp": {
+    "src/domains/movement/grab_handling.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3062,7 +3062,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/movement/vertical_movement_split_ledge_peek.cpp": {
+    "src/domains/movement/vertical_movement_ledge_peek.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3090,7 +3090,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/npc/npc_attack_split_ranged_throw.cpp": {
+    "src/domains/npc/npc_attack_ranged_throw.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3098,15 +3098,15 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/npc/npc_autonomy_gear.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/npc/npc_autonomy_inventory.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/npc/npc_autonomy_inventory_split_steps.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/npc/npc_autonomy_split_gear.cpp": {
+    "src/domains/npc/npc_autonomy_inventory_steps.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3326,23 +3326,19 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/savegame/savegame_overmap_load.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/savegame/savegame_overmap_omap.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/savegame/savegame_overmap_save.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/savegame/savegame_player_session.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/savegame/savegame_split_overmap_load.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/savegame/savegame_split_overmap_omap.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/savegame/savegame_split_overmap_save.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/savegame/savegame_split_world.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3359,6 +3355,10 @@
       "min_headless_guards": 0
     },
     "src/domains/savegame/savegame_weather_room_heat.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/savegame/savegame_world.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3414,11 +3414,11 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/calendar_split_formatting.cpp": {
+    "src/domains/systems/calendar_formatting.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/calendar_split_solar.cpp": {
+    "src/domains/systems/calendar_solar.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3454,7 +3454,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/color_split_io.cpp": {
+    "src/domains/systems/color_io.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3474,7 +3474,15 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/systems/debug_backtrace.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/systems/debug_capture.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/systems/debug_messages.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3482,15 +3490,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/debug_split_backtrace.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/systems/debug_split_messages.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/systems/debug_split_sysinfo.cpp": {
+    "src/domains/systems/debug_sysinfo.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3542,11 +3542,11 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/event_statistics_split_statistics.cpp": {
+    "src/domains/systems/event_statistics_aggregators.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/event_statistics_split_transformations.cpp": {
+    "src/domains/systems/event_statistics_transformations.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3586,23 +3586,23 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/systems/json_array.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/systems/json_errors_read.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/systems/json_loader.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/json_split_array.cpp": {
+    "src/domains/systems/json_object.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/json_split_errors_read.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/systems/json_split_object.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/systems/json_split_text_in.cpp": {
+    "src/domains/systems/json_text_in.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3630,11 +3630,11 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/magic_enchantment_split_cache_io.cpp": {
+    "src/domains/systems/magic_enchantment_cache_io.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/magic_enchantment_split_cache_ops.cpp": {
+    "src/domains/systems/magic_enchantment_cache_ops.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3650,15 +3650,15 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/magic_spell_effect_split_entities.cpp": {
+    "src/domains/systems/magic_spell_effect_entities.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/magic_spell_effect_split_geometry.cpp": {
+    "src/domains/systems/magic_spell_effect_geometry.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/magic_spell_effect_split_movement.cpp": {
+    "src/domains/systems/magic_spell_effect_movement.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3710,11 +3710,11 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/memorial_logger_split_events.cpp": {
+    "src/domains/systems/memorial_logger_events.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/memorial_logger_split_world_events.cpp": {
+    "src/domains/systems/memorial_logger_world_events.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3738,7 +3738,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/mod_manager_split_lua_io.cpp": {
+    "src/domains/systems/mod_manager_lua_io.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3790,19 +3790,19 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/overmapbuffer_split_queries_and_paths.cpp": {
+    "src/domains/systems/overmapbuffer_queries_and_paths.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/overmapbuffer_split_search_and_npcs.cpp": {
+    "src/domains/systems/overmapbuffer_search_and_npcs.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/overmapbuffer_split_spawning_and_specials.cpp": {
+    "src/domains/systems/overmapbuffer_spawning_and_specials.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/overmapbuffer_split_world_queries.cpp": {
+    "src/domains/systems/overmapbuffer_world_queries.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3830,11 +3830,11 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/player_hardcoded_effects_split_environmental.cpp": {
+    "src/domains/systems/player_hardcoded_effects_environmental.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/player_hardcoded_effects_split_systemic.cpp": {
+    "src/domains/systems/player_hardcoded_effects_systemic.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3846,11 +3846,11 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/profession_split_queries.cpp": {
+    "src/domains/systems/profession_queries.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/profession_split_substitutions.cpp": {
+    "src/domains/systems/profession_substitutions.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3878,7 +3878,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/scenario_split_checks_and_queries.cpp": {
+    "src/domains/systems/scenario_checks_and_queries.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -3890,19 +3890,19 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/sounds_split_audio.cpp": {
+    "src/domains/systems/sounds_audio.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/sounds_split_gameplay.cpp": {
+    "src/domains/systems/sounds_gameplay.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/sounds_split_sfx.cpp": {
+    "src/domains/systems/sounds_sfx.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/sounds_split_vehicle_engine.cpp": {
+    "src/domains/systems/sounds_vehicle_engine.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4034,15 +4034,15 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/systems/zzip_split_read.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/systems/zzip_split_write.cpp": {
+    "src/domains/systems/zzip_read.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
     "src/domains/systems/zzip_stack.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/systems/zzip_write.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4058,19 +4058,19 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/vehicles/veh_type_part_checks_and_info.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/veh_type_part_loading.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/vehicles/veh_type_powertrain.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/vehicles/veh_type_split_part_checks_and_info.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/vehicles/veh_type_split_part_loading.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/vehicles/veh_type_split_prototypes.cpp": {
+    "src/domains/vehicles/veh_type_prototypes.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4102,11 +4102,11 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/vehicles/vehicle_autodrive_split_control.cpp": {
+    "src/domains/vehicles/vehicle_autodrive_control.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/vehicles/vehicle_autodrive_split_nav.cpp": {
+    "src/domains/vehicles/vehicle_autodrive_nav.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4122,15 +4122,15 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/vehicles/vehicle_control_split_access.cpp": {
+    "src/domains/vehicles/vehicle_control_access.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/vehicles/vehicle_control_split_execute.cpp": {
+    "src/domains/vehicles/vehicle_control_execute.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/vehicles/vehicle_control_split_shift.cpp": {
+    "src/domains/vehicles/vehicle_control_shift.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4202,23 +4202,23 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/vehicles/vehicle_move_split_collision.cpp": {
+    "src/domains/vehicles/vehicle_move_collision.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/vehicles/vehicle_move_split_driving.cpp": {
+    "src/domains/vehicles/vehicle_move_driving.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/vehicles/vehicle_move_split_map_act.cpp": {
+    "src/domains/vehicles/vehicle_move_map_act.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/vehicles/vehicle_move_split_smart_controller.cpp": {
+    "src/domains/vehicles/vehicle_move_smart_controller.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/vehicles/vehicle_move_split_wheel_impact.cpp": {
+    "src/domains/vehicles/vehicle_move_wheel_impact.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4234,15 +4234,15 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/vehicles/vehicle_part_ops.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/vehicles/vehicle_part_queries.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
     "src/domains/vehicles/vehicle_part_refs.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/vehicles/vehicle_part_split_ops.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4270,6 +4270,10 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/vehicles/vehicle_refresh.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/vehicles/vehicle_security_locks.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -4279,10 +4283,6 @@
       "min_headless_guards": 0
     },
     "src/domains/vehicles/vehicle_shell_armor.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/vehicles/vehicle_split_refresh.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4346,23 +4346,23 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/vehicles/vehicle_use_split_doors_and_appliances.cpp": {
+    "src/domains/vehicles/vehicle_use_doors_and_appliances.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/vehicles/vehicle_use_split_farming.cpp": {
+    "src/domains/vehicles/vehicle_use_farming.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/vehicles/vehicle_use_split_interact_menu.cpp": {
+    "src/domains/vehicles/vehicle_use_interact_menu.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/vehicles/vehicle_use_split_locks_hoods.cpp": {
+    "src/domains/vehicles/vehicle_use_locks_hoods.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/vehicles/vehicle_use_split_tools.cpp": {
+    "src/domains/vehicles/vehicle_use_tools.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4394,11 +4394,11 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/worldgen/mapgen_functions_split_natural.cpp": {
+    "src/domains/worldgen/mapgen_functions_natural.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/worldgen/mapgen_functions_split_shore.cpp": {
+    "src/domains/worldgen/mapgen_functions_shore.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4458,7 +4458,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/worldgen/mapgen_post_process_split_execute.cpp": {
+    "src/domains/worldgen/mapgen_post_process_execute.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4483,6 +4483,10 @@
       "min_headless_guards": 0
     },
     "src/domains/worldgen/north_america.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/north_america_agriculture.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4626,7 +4630,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/worldgen/overmap_city_split_streets.cpp": {
+    "src/domains/worldgen/overmap_city_streets.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4646,6 +4650,14 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/worldgen/overmap_display.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/overmap_field_access.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/worldgen/overmap_generate.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -4654,7 +4666,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/worldgen/overmap_highway_split_layout.cpp": {
+    "src/domains/worldgen/overmap_highway_layout.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4698,15 +4710,11 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/worldgen/overmap_special_mutable_split_data.cpp": {
+    "src/domains/worldgen/overmap_special_mutable_data.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
     "src/domains/worldgen/overmap_specials_place.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/worldgen/overmap_split_display.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4746,7 +4754,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/worldgen/regional_settings_split_loading.cpp": {
+    "src/domains/worldgen/regional_settings_loading.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -4766,19 +4774,19 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/worldgen/weather_climate.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/weather_display_wind.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/worldgen/weather_gen.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
     "src/domains/worldgen/weather_room_heat.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/worldgen/weather_split_climate.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/worldgen/weather_split_display_wind.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },

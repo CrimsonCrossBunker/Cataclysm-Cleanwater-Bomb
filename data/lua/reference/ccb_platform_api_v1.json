@@ -59100,8 +59100,8 @@
         "id": "AnatomyDefinition",
         "lua_name": "AnatomyDefinition",
         "registration": {
-          "installer": "platform_v1.creatures_content_transaction.install_lua_api",
-          "line": 222,
+          "installer": "platform_v1.creatures_content_transaction.install_creatures_usertypes_monsters_mutations",
+          "line": 37,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp"
         },
@@ -59157,7 +59157,7 @@
         "lua_name": "BehaviorDefinition",
         "registration": {
           "installer": "platform_v1.creatures_content_transaction.install_lua_api",
-          "line": 115,
+          "line": 136,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp"
         },
@@ -59171,7 +59171,7 @@
         "lua_name": "BionicDefinition",
         "registration": {
           "installer": "platform_v1.character_content_transaction.install_character_usertypes_abilities",
-          "line": 67,
+          "line": 68,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_character.cpp"
         },
@@ -59198,8 +59198,8 @@
         "id": "BodyGraphDefinition",
         "lua_name": "BodyGraphDefinition",
         "registration": {
-          "installer": "platform_v1.creatures_content_transaction.install_lua_api",
-          "line": 226,
+          "installer": "platform_v1.creatures_content_transaction.install_creatures_usertypes_monsters_mutations",
+          "line": 41,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp"
         },
@@ -59213,7 +59213,7 @@
         "lua_name": "BodyPartDefinition",
         "registration": {
           "installer": "platform_v1.creatures_content_transaction.install_lua_api",
-          "line": 189,
+          "line": 210,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp"
         },
@@ -59339,7 +59339,7 @@
         "lua_name": "ConnectGroupDefinition",
         "registration": {
           "installer": "platform_v1.creatures_content_transaction.install_creatures_usertypes_monsters_mutations",
-          "line": 82,
+          "line": 103,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp"
         },
@@ -59451,7 +59451,7 @@
         "lua_name": "DiseaseTypeDefinition",
         "registration": {
           "installer": "platform_v1.creatures_content_transaction.install_creatures_usertypes_monsters_mutations",
-          "line": 55,
+          "line": 76,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp"
         },
@@ -59479,7 +59479,7 @@
         "lua_name": "EffectTypeDefinition",
         "registration": {
           "installer": "platform_v1.creatures_content_transaction.install_lua_api",
-          "line": 123,
+          "line": 144,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp"
         },
@@ -59493,7 +59493,7 @@
         "lua_name": "EmissionDefinition",
         "registration": {
           "installer": "platform_v1.creatures_content_transaction.install_creatures_usertypes_monsters_mutations",
-          "line": 71,
+          "line": 92,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp"
         },
@@ -59507,7 +59507,7 @@
         "lua_name": "EnchantmentDefinition",
         "registration": {
           "installer": "platform_v1.character_content_transaction.install_lua_api",
-          "line": 262,
+          "line": 263,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_character.cpp"
         },
@@ -59647,7 +59647,7 @@
         "lua_name": "FieldTypeDefinition",
         "registration": {
           "installer": "platform_v1.creatures_content_transaction.install_lua_api",
-          "line": 164,
+          "line": 185,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp"
         },
@@ -59969,7 +59969,7 @@
         "lua_name": "MagicTypeDefinition",
         "registration": {
           "installer": "platform_v1.character_content_transaction.install_character_usertypes_abilities",
-          "line": 154,
+          "line": 155,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_character.cpp"
         },
@@ -60053,7 +60053,7 @@
         "lua_name": "MartialArtDefinition",
         "registration": {
           "installer": "platform_v1.character_content_transaction.install_character_usertypes_abilities",
-          "line": 146,
+          "line": 147,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_character.cpp"
         },
@@ -60095,7 +60095,7 @@
         "lua_name": "MissionDefinition",
         "registration": {
           "installer": "platform_v1.character_content_transaction.install_character_usertypes_abilities",
-          "line": 110,
+          "line": 111,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_character.cpp"
         },
@@ -60151,7 +60151,7 @@
         "lua_name": "MonsterAttackDefinition",
         "registration": {
           "installer": "platform_v1.creatures_content_transaction.install_lua_api",
-          "line": 149,
+          "line": 170,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp"
         },
@@ -60165,7 +60165,7 @@
         "lua_name": "MonsterDefinition",
         "registration": {
           "installer": "platform_v1.creatures_content_transaction.install_creatures_usertypes_monsters_mutations",
-          "line": 25,
+          "line": 46,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp"
         },
@@ -60179,7 +60179,7 @@
         "lua_name": "MonsterFactionDefinition",
         "registration": {
           "installer": "platform_v1.creatures_content_transaction.install_creatures_usertypes_monsters_mutations",
-          "line": 75,
+          "line": 96,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp"
         },
@@ -60193,7 +60193,7 @@
         "lua_name": "MonsterFlagDefinition",
         "registration": {
           "installer": "platform_v1.creatures_content_transaction.install_creatures_usertypes_monsters_mutations",
-          "line": 59,
+          "line": 80,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp"
         },
@@ -60235,7 +60235,7 @@
         "lua_name": "MoraleTypeDefinition",
         "registration": {
           "installer": "platform_v1.creatures_content_transaction.install_creatures_usertypes_monsters_mutations",
-          "line": 51,
+          "line": 72,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp"
         },
@@ -60249,7 +60249,7 @@
         "lua_name": "MovementModeDefinition",
         "registration": {
           "installer": "platform_v1.character_content_transaction.install_character_usertypes_abilities",
-          "line": 164,
+          "line": 165,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_character.cpp"
         },
@@ -60263,7 +60263,7 @@
         "lua_name": "MutationCategoryDefinition",
         "registration": {
           "installer": "platform_v1.creatures_content_transaction.install_creatures_usertypes_monsters_mutations",
-          "line": 85,
+          "line": 106,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp"
         },
@@ -60277,7 +60277,7 @@
         "lua_name": "MutationDefinition",
         "registration": {
           "installer": "platform_v1.creatures_content_transaction.install_creatures_usertypes_monsters_mutations",
-          "line": 90,
+          "line": 111,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp"
         },
@@ -60291,7 +60291,7 @@
         "lua_name": "MutationTypeDefinition",
         "registration": {
           "installer": "platform_v1.creatures_content_transaction.install_creatures_usertypes_monsters_mutations",
-          "line": 79,
+          "line": 100,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp"
         },
@@ -60599,7 +60599,7 @@
         "lua_name": "ProfessionDefinition",
         "registration": {
           "installer": "platform_v1.character_content_transaction.install_lua_api",
-          "line": 227,
+          "line": 228,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_character.cpp"
         },
@@ -60613,7 +60613,7 @@
         "lua_name": "ProfessionGroupDefinition",
         "registration": {
           "installer": "platform_v1.character_content_transaction.install_lua_api",
-          "line": 247,
+          "line": 248,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_character.cpp"
         },
@@ -60627,7 +60627,7 @@
         "lua_name": "ProfessionItemBonusDefinition",
         "registration": {
           "installer": "platform_v1.character_content_transaction.install_character_usertypes_abilities",
-          "line": 127,
+          "line": 128,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_character.cpp"
         },
@@ -60641,7 +60641,7 @@
         "lua_name": "ProfessionItemSubstitutionDefinition",
         "registration": {
           "installer": "platform_v1.character_content_transaction.install_character_usertypes_abilities",
-          "line": 123,
+          "line": 124,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_character.cpp"
         },
@@ -61075,7 +61075,7 @@
         "lua_name": "SpeciesDefinition",
         "registration": {
           "installer": "platform_v1.creatures_content_transaction.install_creatures_usertypes_monsters_mutations",
-          "line": 62,
+          "line": 83,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp"
         },
@@ -61117,7 +61117,7 @@
         "lua_name": "SpellDefinition",
         "registration": {
           "installer": "platform_v1.character_content_transaction.install_character_usertypes_abilities",
-          "line": 91,
+          "line": 92,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_character.cpp"
         },
@@ -61173,7 +61173,7 @@
         "lua_name": "SubBodyPartDefinition",
         "registration": {
           "installer": "platform_v1.creatures_content_transaction.install_lua_api",
-          "line": 171,
+          "line": 192,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp"
         },
@@ -61187,7 +61187,7 @@
         "lua_name": "TechniqueDefinition",
         "registration": {
           "installer": "platform_v1.character_content_transaction.install_character_usertypes_abilities",
-          "line": 131,
+          "line": 132,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_character.cpp"
         },
@@ -61467,7 +61467,7 @@
         "lua_name": "WeakpointSetDefinition",
         "registration": {
           "installer": "platform_v1.creatures_content_transaction.install_lua_api",
-          "line": 155,
+          "line": 176,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp"
         },
@@ -61523,7 +61523,7 @@
         "lua_name": "WidgetDefinition",
         "registration": {
           "installer": "platform_v1.character_content_transaction.install_lua_api",
-          "line": 251,
+          "line": 252,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_character.cpp"
         },
@@ -61537,7 +61537,7 @@
         "lua_name": "WoundDefinition",
         "registration": {
           "installer": "platform_v1.creatures_content_transaction.install_lua_api",
-          "line": 178,
+          "line": 199,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp"
         },
@@ -61550,8 +61550,8 @@
         "id": "WoundFixDefinition",
         "lua_name": "WoundFixDefinition",
         "registration": {
-          "installer": "platform_v1.creatures_content_transaction.install_lua_api",
-          "line": 211,
+          "installer": "platform_v1.creatures_content_transaction.install_creatures_usertypes_monsters_mutations",
+          "line": 26,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp"
         },
@@ -61609,8 +61609,8 @@
       "src/scripting/lua_platform/content_character/apply_professions.cpp",
       "src/scripting/lua_platform/content_character/apply_spells.cpp",
       "src/scripting/lua_platform/content_character/builders_helpers.cpp",
-      "src/scripting/lua_platform/content_character/fingerprint_a.cpp",
-      "src/scripting/lua_platform/content_character/fingerprint_b.cpp",
+      "src/scripting/lua_platform/content_character/fingerprint_abilities_missions.cpp",
+      "src/scripting/lua_platform/content_character/fingerprint_combat_professions.cpp",
       "src/scripting/lua_platform/content_character/install_abilities.cpp",
       "src/scripting/lua_platform/content_character/install_combat.cpp",
       "src/scripting/lua_platform/content_character/install_professions.cpp",
@@ -61623,9 +61623,9 @@
       "src/scripting/lua_platform/content_creatures/apply_monsters.cpp",
       "src/scripting/lua_platform/content_creatures/apply_mutations.cpp",
       "src/scripting/lua_platform/content_creatures/apply_world.cpp",
-      "src/scripting/lua_platform/content_creatures/fingerprint_a.cpp",
-      "src/scripting/lua_platform/content_creatures/fingerprint_b.cpp",
-      "src/scripting/lua_platform/content_creatures/install_api_part2.cpp",
+      "src/scripting/lua_platform/content_creatures/fingerprint_effects_body.cpp",
+      "src/scripting/lua_platform/content_creatures/fingerprint_monsters_mutations.cpp",
+      "src/scripting/lua_platform/content_creatures/install_builders.cpp",
       "src/scripting/lua_platform/content_creatures/lifecycle.cpp",
       "src/scripting/lua_platform/content_creatures/validate_core.cpp",
       "src/scripting/lua_platform/content_creatures/validate_entities.cpp",
@@ -61663,8 +61663,8 @@
       "src/scripting/lua_platform/creatures/creatures_damage_factions.cpp",
       "src/scripting/lua_platform/creatures/creatures_nearby.cpp",
       "src/scripting/lua_platform/creatures/creatures_queries.cpp",
-      "src/scripting/lua_platform/creatures/creatures_register_characters_a.cpp",
-      "src/scripting/lua_platform/creatures/creatures_register_characters_b.cpp",
+      "src/scripting/lua_platform/creatures/creatures_register_character_combat.cpp",
+      "src/scripting/lua_platform/creatures/creatures_register_character_queries.cpp",
       "src/scripting/lua_platform/creatures/creatures_register_creatures.cpp",
       "src/scripting/lua_platform/creatures/creatures_snapshots.cpp",
       "src/scripting/lua_platform/creatures/creatures_spells_death.cpp",
@@ -61880,8 +61880,8 @@
       "src/scripting/lua_platform/overmap/overmap_selectors.cpp",
       "src/scripting/lua_platform/proficiencies/proficiency_definitions.cpp",
       "src/scripting/lua_platform/registry/registry_snapshots.cpp",
-      "src/scripting/lua_platform/rt_core/constructors_a.cpp",
-      "src/scripting/lua_platform/rt_core/constructors_b.cpp",
+      "src/scripting/lua_platform/rt_core/constructors_catalogs.cpp",
+      "src/scripting/lua_platform/rt_core/constructors_world_systems.cpp",
       "src/scripting/lua_platform/rt_core/disabled_stubs.cpp",
       "src/scripting/lua_platform/rt_core/handles_entities.cpp",
       "src/scripting/lua_platform/rt_core/handles_systems.cpp",
