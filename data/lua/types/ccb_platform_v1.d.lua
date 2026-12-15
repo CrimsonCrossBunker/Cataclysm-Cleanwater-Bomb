@@ -12,6 +12,8 @@
 ---@field value? any Detached value returned by the Platform operation.
 ---@field error? CcbPlatformResultError Present when the exact handle or value was rejected.
 
+---@alias CcbLuaValue nil|boolean|integer|number|string|NullValue|PointCoord|TripointCoord|GameId|GameEnum|UnitValue|TimeDuration|TimePoint|table
+
 ---@class GameId
 ---@field kind string Native typed-id kind.
 ---@field value string Stable string id.
@@ -31,7 +33,6 @@
 ---@field type string Native coordinate type.
 ---@field x integer
 ---@field y integer
----@field xy fun(self: PointCoord): PointCoord
 ---@field add fun(self: PointCoord, other: PointCoord): PointCoord
 ---@field subtract fun(self: PointCoord, other: PointCoord): PointCoord
 ---@field scale_by fun(self: PointCoord, factor: integer): PointCoord
@@ -68,7 +69,116 @@
 
 do
 ---@class CcbCoordsApi
+---@field max_range_points integer Maximum number of points returned by line, rectangle, or box ranges.
 local CcbCoordsApi = {}
+
+---@param origin string Coordinate origin tag (e.g. 'abs', 'rel', 'bub', 'om', 'omt', 'sm').
+---@param scale string Coordinate scale tag (e.g. 'ms', 'sm', 'omt', 'om', 'seg').
+---@param x integer
+---@param y integer
+---@return PointCoord
+function CcbCoordsApi.point(origin, scale, x, y) end
+
+---@param origin string Coordinate origin tag.
+---@param scale string Coordinate scale tag.
+---@param x integer
+---@param y integer
+---@param z integer
+---@return TripointCoord
+function CcbCoordsApi.tripoint(origin, scale, x, y, z) end
+
+---@return string[] Supported named coordinate frame tags.
+function CcbCoordsApi.kinds() end
+
+---@param x integer
+---@param y integer
+---@return PointCoord
+function CcbCoordsApi.point_abs_ms(x, y) end
+
+---@param x integer
+---@param y integer
+---@return PointCoord
+function CcbCoordsApi.point_abs_om(x, y) end
+
+---@param x integer
+---@param y integer
+---@return PointCoord
+function CcbCoordsApi.point_abs_omt(x, y) end
+
+---@param x integer
+---@param y integer
+---@return PointCoord
+function CcbCoordsApi.point_abs_seg(x, y) end
+
+---@param x integer
+---@param y integer
+---@return PointCoord
+function CcbCoordsApi.point_abs_sm(x, y) end
+
+---@param x integer
+---@param y integer
+---@return PointCoord
+function CcbCoordsApi.point_bub_ms(x, y) end
+
+---@param x integer
+---@param y integer
+---@return PointCoord
+function CcbCoordsApi.point_bub_sm(x, y) end
+
+---@param x integer
+---@param y integer
+---@return PointCoord
+function CcbCoordsApi.point_om_ms(x, y) end
+
+---@param x integer
+---@param y integer
+---@return PointCoord
+function CcbCoordsApi.point_om_omt(x, y) end
+
+---@param x integer
+---@param y integer
+---@return PointCoord
+function CcbCoordsApi.point_om_sm(x, y) end
+
+---@param x integer
+---@param y integer
+---@return PointCoord
+function CcbCoordsApi.point_omt_ms(x, y) end
+
+---@param x integer
+---@param y integer
+---@return PointCoord
+function CcbCoordsApi.point_omt_sm(x, y) end
+
+---@param x integer
+---@param y integer
+---@return PointCoord
+function CcbCoordsApi.point_rel_ms(x, y) end
+
+---@param x integer
+---@param y integer
+---@return PointCoord
+function CcbCoordsApi.point_rel_om(x, y) end
+
+---@param x integer
+---@param y integer
+---@return PointCoord
+function CcbCoordsApi.point_rel_omt(x, y) end
+
+---@param x integer
+---@param y integer
+---@return PointCoord
+function CcbCoordsApi.point_rel_seg(x, y) end
+
+---@param x integer
+---@param y integer
+---@return PointCoord
+function CcbCoordsApi.point_rel_sm(x, y) end
+
+---@param x integer
+---@param y integer
+---@return PointCoord
+function CcbCoordsApi.point_sm_ms(x, y) end
 
 ---@param x integer
 ---@param y integer
@@ -79,8 +189,8 @@ function CcbCoordsApi.tripoint_abs_ms(x, y, z) end
 ---@param x integer
 ---@param y integer
 ---@param z integer
----@return TripointCoord Relative map-square offset.
-function CcbCoordsApi.tripoint_rel_ms(x, y, z) end
+---@return TripointCoord
+function CcbCoordsApi.tripoint_abs_om(x, y, z) end
 
 ---@param x integer
 ---@param y integer
@@ -91,13 +201,125 @@ function CcbCoordsApi.tripoint_abs_omt(x, y, z) end
 ---@param x integer
 ---@param y integer
 ---@param z integer
+---@return TripointCoord
+function CcbCoordsApi.tripoint_abs_seg(x, y, z) end
+
+---@param x integer
+---@param y integer
+---@param z integer
+---@return TripointCoord
+function CcbCoordsApi.tripoint_abs_sm(x, y, z) end
+
+---@param x integer
+---@param y integer
+---@param z integer
+---@return TripointCoord
+function CcbCoordsApi.tripoint_bub_ms(x, y, z) end
+
+---@param x integer
+---@param y integer
+---@param z integer
+---@return TripointCoord
+function CcbCoordsApi.tripoint_bub_sm(x, y, z) end
+
+---@param x integer
+---@param y integer
+---@param z integer
+---@return TripointCoord
+function CcbCoordsApi.tripoint_om_ms(x, y, z) end
+
+---@param x integer
+---@param y integer
+---@param z integer
+---@return TripointCoord
+function CcbCoordsApi.tripoint_om_omt(x, y, z) end
+
+---@param x integer
+---@param y integer
+---@param z integer
+---@return TripointCoord
+function CcbCoordsApi.tripoint_om_sm(x, y, z) end
+
+---@param x integer
+---@param y integer
+---@param z integer
+---@return TripointCoord
+function CcbCoordsApi.tripoint_omt_ms(x, y, z) end
+
+---@param x integer
+---@param y integer
+---@param z integer
+---@return TripointCoord
+function CcbCoordsApi.tripoint_omt_sm(x, y, z) end
+
+---@param x integer
+---@param y integer
+---@param z integer
+---@return TripointCoord Relative map-square offset.
+function CcbCoordsApi.tripoint_rel_ms(x, y, z) end
+
+---@param x integer
+---@param y integer
+---@param z integer
+---@return TripointCoord
+function CcbCoordsApi.tripoint_rel_om(x, y, z) end
+
+---@param x integer
+---@param y integer
+---@param z integer
 ---@return TripointCoord Relative overmap-terrain offset.
 function CcbCoordsApi.tripoint_rel_omt(x, y, z) end
+
+---@param x integer
+---@param y integer
+---@param z integer
+---@return TripointCoord
+function CcbCoordsApi.tripoint_rel_seg(x, y, z) end
+
+---@param x integer
+---@param y integer
+---@param z integer
+---@return TripointCoord
+function CcbCoordsApi.tripoint_rel_sm(x, y, z) end
+
+---@param x integer
+---@param y integer
+---@param z integer
+---@return TripointCoord
+function CcbCoordsApi.tripoint_sm_ms(x, y, z) end
 
 ---@param value PointCoord|TripointCoord
 ---@param scale string Target coordinate scale.
 ---@return PointCoord|TripointCoord
 function CcbCoordsApi.project_to(value, scale) end
+
+---@param value PointCoord|TripointCoord
+---@param scale string Target coarse coordinate scale.
+---@return PointCoord|TripointCoord Remainder coordinate within the target scale.
+function CcbCoordsApi.project_remain(value, scale) end
+
+---@param coarse PointCoord|TripointCoord Coarse coordinate.
+---@param remainder PointCoord|TripointCoord Fine remainder coordinate matching the coarse scale.
+---@return PointCoord|TripointCoord Combined fine coordinate.
+function CcbCoordsApi.project_combine(coarse, remainder) end
+
+---@param from PointCoord|TripointCoord Inclusive line start.
+---@param to PointCoord|TripointCoord Inclusive line end in the same frame.
+---@param max_points integer Positive cap bounded by max_range_points.
+---@return (PointCoord|TripointCoord)[]
+function CcbCoordsApi.line(from, to, max_points) end
+
+---@param from PointCoord Inclusive rectangle corner.
+---@param to PointCoord Inclusive opposite corner in the same frame.
+---@param max_points integer Positive cap bounded by max_range_points.
+---@return PointCoord[]
+function CcbCoordsApi.rectangle(from, to, max_points) end
+
+---@param from TripointCoord Inclusive box corner.
+---@param to TripointCoord Inclusive opposite corner in the same frame.
+---@param max_points integer Positive cap bounded by max_range_points.
+---@return TripointCoord[]
+function CcbCoordsApi.box(from, to, max_points) end
 
 ---@class TimeDuration
 ---@field turns integer
@@ -162,6 +384,31 @@ function CcbTimeApi.before_time_starts() end
 ---@return TimeDuration Native indefinitely-long duration, matching authored infinite durations.
 function CcbTimeApi.infinite_duration() end
 
+---@param point? TimePoint Target point; defaults to the current calendar time.
+---@return table Detached calendar snapshot for the time point.
+function CcbTimeApi.snapshot(point) end
+
+---@return table Detached calendar configuration snapshot (season length, start points, eternal day/night/season flags).
+function CcbTimeApi.calendar() end
+
+---@return table Bounded time-mutation limits and turn bounds.
+function CcbTimeApi.limits() end
+
+---@param point TimePoint Target calendar time point.
+---@param expected? TimePoint Optional optimistic-concurrency expected current time.
+---@return CcbResult result `value` contains previous, current, delta, and simulated_turns.
+function CcbTimeApi.set_now(point, expected) end
+
+---@param duration TimeDuration Positive duration to advance.
+---@param expected? TimePoint Optional optimistic-concurrency expected current time.
+---@return CcbResult result `value` contains previous, current, delta, and simulated_turns.
+function CcbTimeApi.advance(duration, expected) end
+
+---@param key string Timed-event key to reschedule.
+---@param duration TimeDuration Relative reschedule offset.
+---@return CcbResult
+function CcbTimeApi.reschedule(key, duration) end
+
 ---@class UnitValue
 ---@field kind string Native unit kind.
 ---@field value number
@@ -176,9 +423,15 @@ function CcbTimeApi.infinite_duration() end
 ---@operator eq(UnitValue): boolean
 
 ---@class CcbCharacterNearbyOptions
----@field offset? integer
----@field limit? integer
----@field radius? integer
+---@field offset? integer Non-negative page offset; defaults to 0.
+---@field limit? integer Maximum entries returned (1..256).
+---@field radius? integer Search radius in map squares.
+---@field visible_only? boolean Restrict to creatures visible to the observer.
+---@field include_avatar? boolean Include the avatar in results.
+---@field include_hallucinations? boolean Include hallucination creatures.
+---@field kind? 'any'|'character'|'avatar'|'npc'|'monster' Creature kind filter.
+---@field attitude? 'any'|'hostile' Attitude filter relative to observer.
+---@field origin? TripointCoord Explicit absolute map-square search origin; defaults to observer position.
 
 ---@class CcbVehicleDefinitionQueryOptions
 ---@field offset? integer
@@ -234,13 +487,19 @@ function CcbTimeApi.infinite_duration() end
 ---@field query? string
 
 ---@class CcbCreatureNearbyOptions
----@field offset? integer
----@field limit? integer
----@field radius? integer
+---@field offset? integer Non-negative page offset; defaults to 0.
+---@field limit? integer Maximum entries returned (1..256).
+---@field radius? integer Search radius in map squares.
+---@field visible_only? boolean Restrict to creatures visible to the observer.
+---@field include_avatar? boolean Include the avatar in results.
+---@field include_hallucinations? boolean Include hallucination creatures.
+---@field kind? 'any'|'character'|'avatar'|'npc'|'monster' Creature kind filter.
+---@field attitude? 'any'|'hostile' Attitude filter relative to observer.
+---@field origin? TripointCoord Explicit absolute map-square search origin; defaults to observer position.
 
 ---@class GameHandle
----@field kind 'creature'|'item'|'vehicle'|'vehicle_part'|'camp'|'none' Broad native storage kind.
----@field subtype 'avatar'|'character'|'npc'|'monster'|'creature'|'item'|'vehicle'|'vehicle_part'|'camp' Diagnostic subtype hint; exact domain APIs validate the live subtype again.
+---@field kind 'creature'|'item'|'vehicle'|'vehicle_part'|'camp'|'computer'|'none' Broad native storage kind.
+---@field subtype 'avatar'|'character'|'npc'|'monster'|'creature'|'item'|'vehicle'|'vehicle_part'|'camp'|'computer' Diagnostic subtype hint; exact domain APIs validate the live subtype again.
 ---@field locator table<string, any> Bounded locator copied from native identity data.
 ---@field identity_generation integer Native identity generation; changes when the referenced object is replaced, relocated, unloaded, or retired.
 ---@field is_valid fun(self: GameHandle): boolean False after owner/runtime/world/entity invalidation.
@@ -360,8 +619,103 @@ function CcbMapApi.trap_set(tile, expected_revision, trap) end
 ---@field keys string[] Four event keys in submap x-then-y order.
 ---@field events integer Number of scheduled submap events; currently four.
 
+---@class CcbWorldRegionOptions
+---@field radius? integer Horizontal map-square radius.
+---@field radius_z? integer Vertical z-level radius.
+---@field offset? integer Non-negative page offset.
+---@field limit? integer Bounded tile page size.
+---@field item_limit? integer Per-tile item cap.
+---@field field_limit? integer Per-tile field cap.
+---@field filters? table<string, any> Optional region filter predicates.
+
+---@class CcbWorldNearbyOptions
+---@field min_radius? integer Minimum map-square distance.
+---@field max_radius? integer Maximum map-square distance.
+---@field offset? integer Non-negative page offset.
+---@field limit? integer Bounded page size.
+---@field filters? table<string, any> Optional item filter predicates.
+
+---@class CcbWorldVehicleQueryOptions
+---@field offset? integer Non-negative page offset.
+---@field limit? integer Bounded page size.
+---@field uses_energy? boolean Filter to vehicles using energy.
+---@field filters? table<string, any> Optional vehicle filter predicates.
+
 ---@class CcbWorldApi
 local CcbWorldApi = {}
+
+---@return table Loaded reality-bubble map coordinate bounds snapshot.
+function CcbWorldApi.bounds() end
+
+---@return string Current dimension prefix string (empty for the primary overworld dimension).
+function CcbWorldApi.dimension() end
+
+---@param first TripointCoord First absolute map-square position.
+---@param second TripointCoord Second absolute map-square position.
+---@param range? integer Optional explicit sight range.
+---@param with_fields? boolean Whether to consider fields blocking sight.
+---@return boolean
+function CcbWorldApi.has_line_of_sight(first, second, range, with_fields) end
+
+---@param position TripointCoord Absolute map-square position.
+---@param layer string Tile layer selector ('terrain', 'furniture', 'any').
+---@param flag string Native terrain or furniture flag name.
+---@return boolean
+function CcbWorldApi.tile_has_flag(position, layer, flag) end
+
+---@param position TripointCoord Absolute map-square position.
+---@return integer Native light level at the position.
+function CcbWorldApi.light_level(position) end
+
+---@param position TripointCoord Absolute map-square position.
+---@param field GameId GameId<field_type>.
+---@return integer Current field intensity at the position (0 when absent).
+function CcbWorldApi.field_strength(position, field) end
+
+---@param center TripointCoord Absolute map-square region center.
+---@param options? CcbWorldRegionOptions
+---@return table Detached bounded page of loaded region tile snapshots.
+function CcbWorldApi.region(center, options) end
+
+---@param origin TripointCoord Absolute map-square search origin.
+---@param options? CcbWorldNearbyOptions
+---@return table Detached bounded page of nearby ground item handles and snapshots.
+function CcbWorldApi.items_nearby(origin, options) end
+
+---@param options? CcbWorldVehicleQueryOptions
+---@return table Detached bounded page of loaded vehicle handles and summaries.
+function CcbWorldApi.vehicles(options) end
+
+---@param first TripointCoord Absolute map-square start position.
+---@param second TripointCoord Absolute map-square end position.
+---@param transform_id GameId GameId<ter_furn_transform>.
+---@return CcbResult
+function CcbWorldApi.transform_line(first, second, transform_id) end
+
+---@param position TripointCoord Absolute map-square position.
+---@param emission string Registered native emit id.
+---@param chance? number Optional chance multiplier.
+---@return CcbResult
+function CcbWorldApi.emit(position, emission, chance) end
+
+---@param position TripointCoord Absolute map-square spawn position.
+---@param group GameId GameId<item_group>.
+---@param flags? string[] Optional item flag ids applied to spawned items.
+---@return CcbResult result `value.items` contains the spawned CcbWorldSpawnedItem entries.
+function CcbWorldApi.spawn_item_group(position, group, flags) end
+
+---@param position TripointCoord Absolute map-square spawn position.
+---@param contents GameId GameId<item> spawned inside the container.
+---@param quantity integer Positive quantity or charges.
+---@param container GameId GameId<item> container type.
+---@param flags? string[] Optional item flag ids applied to spawned items.
+---@return CcbResult
+function CcbWorldApi.spawn_item_in_container(position, contents, quantity, container, flags) end
+
+---@param position TripointCoord Absolute map-square position holding the item.
+---@param handle GameHandle Exact live map-tile Item handle.
+---@return CcbResult
+function CcbWorldApi.remove_item(position, handle) end
 
 ---@param position TripointCoord Reality-bubble map-square or submap position.
 ---@return TripointCoord position Absolute position with the same scale.
@@ -555,8 +909,62 @@ function CcbWorldApi.reschedule_events(key, delay) end
 ---@field revision integer Tile revision after the edit.
 ---@field snapshot CcbOvermapTileSnapshot Committed detached tile snapshot.
 
+---@class CcbOvermapSearchOptions
+---@field types? (CcbOvermapTargetSelector|string|GameId)[] Terrain selectors to match.
+---@field exclude_types? (CcbOvermapTargetSelector|string|GameId)[] Terrain selectors to exclude.
+---@field special? string Overmap special id selector.
+---@field minimum_radius? integer Minimum OMT radius from origin.
+---@field radius? integer Maximum OMT radius from origin.
+---@field radius_z? integer Maximum vertical z-level radius.
+---@field seen? boolean Filter by overmap seen state.
+---@field explored? boolean Filter by overmap explored state.
+---@field offset? integer Non-negative page offset.
+---@field limit? integer Bounded page limit.
+
 ---@class CcbOvermapApi
 local CcbOvermapApi = {}
+
+---@return table Overmap query and mutation radius/page limits.
+function CcbOvermapApi.limits() end
+
+---@param origin TripointCoord Explicit absolute overmap-terrain (`abs_omt`) search origin.
+---@param options? CcbOvermapSearchOptions
+---@return table Detached bounded page of matching overmap tile snapshots.
+function CcbOvermapApi.search(origin, options) end
+
+---@param origin TripointCoord Explicit absolute overmap-terrain (`abs_omt`) search origin.
+---@param options? CcbOvermapSearchOptions
+---@return CcbResult result `value` is the closest matching overmap tile snapshot or nil.
+function CcbOvermapApi.closest(origin, options) end
+
+---@param origin TripointCoord Explicit absolute overmap-terrain (`abs_omt`) search origin.
+---@param known? boolean Restrict to seen/known cities; defaults to false.
+---@return CcbResult result `value` is the closest city snapshot or nil.
+function CcbOvermapApi.closest_city(origin, known) end
+
+---@param origin TripointCoord Explicit absolute overmap-terrain (`abs_omt`) search origin.
+---@param options? CcbOvermapSearchOptions
+---@return CcbResult result `value` is a randomly chosen matching overmap tile snapshot or nil.
+function CcbOvermapApi.random(origin, options) end
+
+---@param position TripointCoord Explicit absolute overmap-terrain (`abs_omt`) coordinate.
+---@param selector CcbOvermapTargetSelector|string|GameId Terrain id/text selector.
+---@param match? GameEnum GameEnum<OtMatchType>.
+---@return boolean
+function CcbOvermapApi.matches(position, selector, match) end
+
+---@param position TripointCoord Explicit absolute overmap-terrain (`abs_omt`) coordinate.
+---@param include_legacy_terrain? boolean Also treat legacy camp terrain ids as camps.
+---@return boolean
+function CcbOvermapApi.is_camp(position, include_legacy_terrain) end
+
+---@param position TripointCoord Explicit absolute overmap-terrain (`abs_omt`) coordinate.
+---@return boolean
+function CcbOvermapApi.is_camp_start(position) end
+
+---@param position TripointCoord Explicit absolute overmap-terrain (`abs_omt`) coordinate.
+---@return boolean
+function CcbOvermapApi.is_in_city(position) end
 
 ---@param position TripointCoord Explicit absolute overmap-terrain (`abs_omt`) coordinate; local/map-square/raw tables are rejected.
 ---@return CcbResult result `value` is a generation-bound OvermapTileToken.
@@ -7150,6 +7558,12 @@ function CcbPlatformContent.extend_sidebar(id, children) end
 ---@param id string
 ---@return any
 function CcbPlatformContent.edit_bionic(id) end
+---@param id string Martial-art id staged earlier by this Mod.
+---@return MartialArtDefinition
+function CcbPlatformContent.edit_martial_art(id) end
+---@param id string Technique id staged earlier by this Mod.
+---@return TechniqueDefinition
+function CcbPlatformContent.edit_technique(id) end
 ---@param id string
 ---@return any
 function CcbPlatformContent.edit_enchantment(id) end
@@ -7199,7 +7613,7 @@ function CcbPlatformContent.edit_widget(id) end
 local CcbPlatformEnvironmentQueries = {}
 
 ---@param dimension string
----@return any
+---@return CcbResult
 function CcbPlatformEnvironmentQueries.clear_saved_dimension(dimension) end
 ---@class CcbGameplayOptionSnapshot
 ---@field id string
@@ -7266,6 +7680,10 @@ function CcbPlatformMessagesApi.add_from_outdoors(message, type) end
 ---@return any
 function CcbPlatformMessagesApi.add_if_audible(message, type) end
 
+---@param limit? integer Maximum recent message entries to return.
+---@return table Detached recent message history entries.
+function CcbPlatformMessagesApi.recent(limit) end
+
 ---@alias CcbPlatformSoundCategory
 ---| 'background'
 ---| 'weather'
@@ -7280,8 +7698,34 @@ function CcbPlatformMessagesApi.add_if_audible(message, type) end
 ---| 'combat'
 ---| 'alert'
 ---| 'order'
+---@class CcbSoundPlayOptions
+---@field angle_degrees? number Optional playback angle in degrees.
+---@field pitch_min? number Minimum random pitch multiplier.
+---@field pitch_max? number Maximum random pitch multiplier.
+
+---@class CcbSoundAmbientOptions
+---@field channel? string Ambient channel id from `services.sound.channels()`.
+---@field fade_in_ms? integer Fade-in duration in milliseconds.
+---@field pitch? number Playback pitch multiplier.
+---@field loops? integer Loop count.
+
 ---@class CcbPlatformSoundApi
 local CcbPlatformSoundApi = {}
+
+---@param id string Native sound-effect id, 1..128 bytes.
+---@param variant string Native variant id, 1..128 bytes.
+---@param volume integer Playback volume, 0..128.
+---@param options? CcbSoundPlayOptions
+function CcbPlatformSoundApi.play(id, variant, volume, options) end
+
+---@param id string Native ambient sound-effect id, 1..128 bytes.
+---@param variant string Native variant id, 1..128 bytes.
+---@param volume integer Playback volume, 0..128.
+---@param options? CcbSoundAmbientOptions
+function CcbPlatformSoundApi.play_ambient(id, variant, volume, options) end
+
+---@return string[] Supported ambient sound channel names.
+function CcbPlatformSoundApi.channels() end
 ---@param id string Native sound-effect id, 1..128 bytes.
 ---@param variant string Native variant id, 1..128 bytes.
 ---@param volume? integer Playback volume, 0..128; omission uses 80.
@@ -12415,6 +12859,11 @@ function PlatformDialogueContext:start_trade() end
 ---@param value string Saved native value.
 function PlatformDialogueContext:set_speaker_variable_string(key, value) end
 
+---Write the live interlocutor's native string variable (including NPCs, monsters, and talker_furniture computers) when an interlocutor is present. Only available during a writable response action.
+---@param key string Native key, with no added prefix.
+---@param value string Saved native value.
+function PlatformDialogueContext:set_interlocutor_variable_string(key, value) end
+
 ---Grant one native-default item to the current native dialogue alpha.
 ---Only available in a writable `on_action` callback. Preserves native
 ---i_add_or_drop behavior, default ammunition, one charge for charge-counted
@@ -12913,6 +13362,47 @@ function CcbTargetingApi.choose_visible_map_square(message, range) end
 ---@param allow_autoselect? boolean Whether to auto-select one valid candidate; defaults to true.
 ---@return TripointCoord|nil selected Absolute map-square selection, or nil on failure/cancel.
 function CcbTargetingApi.choose_adjacent_where_at(center, message, failure_message, candidates, allow_vertical, allow_autoselect) end
+
+---@param message string Prompt text, at most 1024 UTF-8 bytes; may be empty.
+---@param allow_vertical? boolean Whether the picker may change z-level; defaults to false.
+---@return TripointCoord|nil selected Absolute adjacent map-square selection, or nil when cancelled.
+function CcbTargetingApi.choose_adjacent(message, allow_vertical) end
+
+---@param message string Prompt text, at most 1024 UTF-8 bytes; may be empty.
+---@param allow_vertical? boolean Whether the picker may change z-level; defaults to false.
+---@return TripointCoord|nil offset Relative direction offset (`rel_ms`), or nil when cancelled.
+function CcbTargetingApi.choose_direction(message, allow_vertical) end
+
+---@return TripointCoord|nil selected Absolute map-square inspected by look-around, or nil when cancelled.
+function CcbTargetingApi.look_around() end
+
+---@param message string Prompt text, at most 1024 UTF-8 bytes; may be empty.
+---@param center? TripointCoord Optional absolute overmap-terrain (`abs_omt`) starting center.
+---@param distance? integer Optional maximum selection distance.
+---@return TripointCoord|nil selected Absolute overmap-terrain (`abs_omt`) selection, or nil when cancelled.
+function CcbTargetingApi.choose_overmap_point(message, center, distance) end
+
+---@param message string Prompt text, at most 1024 UTF-8 bytes; may be empty.
+---@param start? TripointCoord Optional absolute map-square starting corner.
+---@param allow_vertical? boolean Whether the area picker may change z-level; defaults to false.
+---@return table|nil area Detached `{ first: TripointCoord, second: TripointCoord }` selection, or nil when cancelled.
+function CcbTargetingApi.choose_area(message, start, allow_vertical) end
+
+---@param message string Prompt text, at most 1024 UTF-8 bytes; may be empty.
+---@param failure_message string Failure text shown when no adjacent tile matches the action.
+---@param action string Native adjacent action selector.
+---@param allow_vertical? boolean Defaults to false.
+---@param allow_autoselect? boolean Defaults to true.
+---@return TripointCoord|nil selected Absolute map-square selection, or nil on failure/cancel.
+function CcbTargetingApi.choose_adjacent_for_action(message, failure_message, action, allow_vertical, allow_autoselect) end
+
+---@param message string Prompt text, at most 1024 UTF-8 bytes; may be empty.
+---@param failure_message string Failure text shown when no candidate tile is adjacent.
+---@param candidates TripointCoord[] Dense candidate absolute map-square positions.
+---@param allow_vertical? boolean Defaults to false.
+---@param allow_autoselect? boolean Defaults to true.
+---@return TripointCoord|nil selected Absolute map-square selection, or nil on failure/cancel.
+function CcbTargetingApi.choose_adjacent_where(message, failure_message, candidates, allow_vertical, allow_autoselect) end
 
 ---@class CcbPlatformInteractionApi
 local CcbPlatformInteractionApi = {}
@@ -14355,10 +14845,159 @@ function CcbCharactersApi.has_flag(character, flag) end
 ---@return CcbResult result `value` is the NPC danger-cache safety result; non-NPC Characters return true.
 function CcbCharactersApi.is_safe(character) end
 
+---@class CcbCharacterNearbyPage
+---@field items table[] Dense bounded array of nearby character entries (`handle`, `snapshot`, etc.).
+---@field total integer Total matching characters before pagination.
+---@field returned integer Number of entries returned in `items`.
+---@field offset integer Requested pagination offset.
+---@field radius integer Effective search radius.
+---@field limit integer Effective page size limit.
+---@field kind string Applied creature kind filter.
+---@field attitude string Applied attitude filter.
+---@field origin TripointCoord Absolute map-square search origin.
+---@field visible_only boolean Whether results were filtered by observer vision.
+---@field include_avatar boolean Whether the avatar was eligible.
+---@field include_hallucinations boolean Whether hallucinations were eligible.
+---@field has_more boolean Whether more matches remain beyond this page.
+---@field truncated boolean Whether the full match set exceeded this page.
+
+---@class CcbCharacterAttackOptions
+---@field allow_special? boolean Allow special attack triggers.
+---@field allow_unarmed? boolean Allow unarmed attack fallback.
+---@field forced_movecost? integer Override native move cost for the attack.
+
+---@class CcbCharacterKnockbackOptions
+---@field force? integer Knockback distance/force.
+---@field stun? integer Stun duration applied to knocked-back target.
+---@field dam_mult? integer Damage multiplier applied on collision.
+---@field target? TripointCoord Explicit absolute map-square target tile; defaults to creature position.
+---@field direction? TripointCoord Explicit absolute map-square source direction tile; defaults to creature position (random direction if equal to target).
+
+---@class CcbCharacterExplosionOptions
+---@field power? number Explosion power.
+---@field distance_factor? number Distance falloff factor.
+---@field max_noise? integer Maximum noise generated by the explosion.
+---@field fire? boolean Whether the explosion creates fire.
+---@field flashbang? boolean Trigger flashbang effect instead of standard blast.
+---@field flashbang_radius? integer Flashbang radius.
+---@field flashbang_avatar_is_immune? boolean Whether the avatar is immune to the flashbang.
+---@field emp_blast? boolean Trigger EMP blast.
+---@field scrambler_blast? boolean Trigger scrambler blast.
+---@field shrapnel? table<string, any> Optional shrapnel parameters.
+---@field target? TripointCoord Explicit absolute map-square explosion origin.
+
+---@class CcbCharacterCountNearbyOptions
+---@field radius? integer Native search radius in map squares.
+---@field attitude? 'any'|'hostile'|'friendly'|'allies'|'enemies' Relative attitude filter.
+---@field allow_hallucinations? boolean Include hallucination characters.
+
+---@class CcbCharacterBodyPartChoiceOptions
+---@field title? string Prompt title.
+---@field source? string Selection source mode.
+---@field body_part? GameId Explicit pre-selected GameId<body_part>.
+---@field wounded? boolean Restrict to wounded body parts.
+---@field types? string[] Allowed body-part type names.
+---@field exclude_types? string[] Excluded body-part type names.
+---@field flags? string[] Required body-part flags.
+---@field exclude_flags? string[] Excluded body-part flags.
+
+---@class CcbCharacterAttributeMutation
+---@field strength_base? integer Base strength value or delta.
+---@field dexterity_base? integer Base dexterity value or delta.
+---@field intelligence_base? integer Base intelligence value or delta.
+---@field perception_base? integer Base perception value or delta.
+---@field strength_bonus? integer Bonus strength value or delta.
+---@field dexterity_bonus? integer Bonus dexterity value or delta.
+---@field intelligence_bonus? integer Bonus intelligence value or delta.
+---@field perception_bonus? integer Bonus perception value or delta.
+
 ---@param observer GameHandle Exact live Character observer handle.
 ---@param options? CcbCharacterNearbyOptions
----@return CcbResult result
+---@return CcbCharacterNearbyPage|CcbResult page Returns a bare CcbCharacterNearbyPage on valid handle, or a CcbResult error envelope (`ok = false`) on invalid handle.
 function CcbCharactersApi.nearby(observer, options) end
+
+---@param id integer Stable native character_id integer.
+---@return CcbResult result `value` is the matching live Character GameHandle.
+function CcbCharactersApi.by_id(id) end
+
+---@param origin TripointCoord Absolute map-square center.
+---@param observer? GameHandle Optional observer Character handle for attitude filtering.
+---@param options? CcbCharacterCountNearbyOptions
+---@return CcbResult result `value` is the integer count of matching nearby characters.
+function CcbCharactersApi.count_nearby(origin, observer, options) end
+
+---@param observer GameHandle Exact live Character observer handle.
+---@param position TripointCoord Absolute map-square position to check visibility for.
+---@return CcbResult result `value` is boolean.
+function CcbCharactersApi.can_see_location(observer, position) end
+
+---@param character GameHandle Exact live Character handle.
+---@param damage_type GameId GameId<damage_type>.
+---@param body_part GameId GameId<body_part>.
+---@return CcbResult result `value` is the native armor protection value.
+function CcbCharactersApi.armor(character, damage_type, body_part) end
+
+---@param character GameHandle Exact live Character handle.
+---@param body_part GameId GameId<body_part>.
+---@return CcbResult result `value` is the native armor coverage percentage.
+function CcbCharactersApi.coverage(character, body_part) end
+
+---@param character GameHandle Exact live Character handle.
+---@param score GameId GameId<limb_score>.
+---@param body_part_type? string Optional body-part type filter.
+---@return CcbResult result `value` is the effective limb score number.
+function CcbCharactersApi.limb_score(character, score, body_part_type) end
+
+---@param character GameHandle Exact live Character handle.
+---@param values CcbCharacterAttributeMutation
+---@return CcbResult result `value` contains before and after attribute snapshots.
+function CcbCharactersApi.set_attributes(character, values) end
+
+---@param character GameHandle Exact live Character handle.
+---@param deltas CcbCharacterAttributeMutation
+---@return CcbResult result `value` contains before and after attribute snapshots.
+function CcbCharactersApi.modify_attributes(character, deltas) end
+
+---@param character GameHandle Exact live Character handle.
+---@param value integer Target kill XP value.
+---@return CcbResult
+function CcbCharactersApi.set_kill_xp(character, value) end
+
+---@param character GameHandle Exact live Character handle.
+---@param delta integer Signed kill XP delta.
+---@return CcbResult
+function CcbCharactersApi.modify_kill_xp(character, delta) end
+
+---@param character GameHandle Exact live Character handle.
+---@param options? CcbCharacterBodyPartChoiceOptions
+---@return CcbResult result `value` contains the chosen body-part GameId or cancellation state.
+function CcbCharactersApi.choose_body_part(character, options) end
+
+---@param source GameHandle Exact live source Character handle.
+---@param target GameHandle Exact live target Character handle.
+---@param relationship string Native faction relationship rule id.
+---@param enabled boolean
+---@return CcbResult
+function CcbCharactersApi.set_faction_relationship(source, target, relationship, enabled) end
+
+---@param character GameHandle Exact live Character handle.
+---@return CcbResult result `value` is boolean.
+function CcbCharactersApi.is_alive(character) end
+
+---@param character GameHandle Exact live Character handle.
+---@return CcbResult result `value` is boolean.
+function CcbCharactersApi.is_underwater(character) end
+
+---@param character GameHandle Exact live Character handle.
+---@param body_part GameId GameId<body_part>.
+---@param minimum number Minimum temperature threshold.
+---@return CcbResult result `value` is boolean.
+function CcbCharactersApi.has_part_temp(character, body_part, minimum) end
+
+---@param character GameHandle Exact live Character handle.
+---@param mode GameId GameId<movement_mode>.
+---@return CcbResult
+function CcbCharactersApi.set_movement_mode(character, mode) end
 
 ---@param attacker GameHandle Character handle performing the attack.
 ---@param target GameHandle Any live Creature handle to attack.
@@ -14372,10 +15011,10 @@ function CcbCharactersApi.attack(attacker, target, technique, options) end
 ---@return CcbResult
 function CcbCharactersApi.ranged_attack(attacker, target) end
 
----@param character GameHandle Character to knock back.
+---@param creature GameHandle Exact live Creature handle (Character or monster) to knock back.
 ---@param options? CcbCharacterKnockbackOptions
 ---@return CcbResult
-function CcbCharactersApi.knockback(character, options) end
+function CcbCharactersApi.knockback(creature, options) end
 
 ---@param character GameHandle Character supplying the explosion source and default position.
 ---@param options? CcbCharacterExplosionOptions
@@ -14428,8 +15067,108 @@ function CcbCharactersApi.recalculate_enchantments(character) end
 ---@return CcbResult result `value` is the modified number.
 function CcbCharactersApi.enchantment_value(character, key, base) end
 
+---@class CcbSpellQueryOptions
+---@field offset? integer Non-negative page offset.
+---@field limit? integer Bounded page limit.
+---@field query? string Optional substring filter.
+
+---@class CcbSpellLearnOptions
+---@field force? boolean Learn even when prerequisites are unmet.
+---@field level? integer Initial spell level.
+---@field experience? integer Initial spell experience.
+
 ---@class CcbSpellsApi
 local CcbSpellsApi = {}
+
+---@param options? CcbSpellQueryOptions
+---@return table Detached bounded page of registered spell definitions.
+function CcbSpellsApi.definitions(options) end
+
+---@param id GameId GameId<spell>.
+---@return table Detached spell definition snapshot.
+function CcbSpellsApi.definition(id) end
+
+---@param character GameHandle Exact live Character handle.
+---@param options? CcbSpellQueryOptions
+---@return CcbResult result `value` is a bounded page of known spell snapshots.
+function CcbSpellsApi.list(character, options) end
+
+---@param character GameHandle Exact live Character handle.
+---@param id GameId GameId<spell>.
+---@return CcbResult result `value` is boolean.
+function CcbSpellsApi.knows(character, id) end
+
+---@param character GameHandle Exact live Character handle.
+---@param id GameId GameId<spell>.
+---@return CcbResult result `value` is boolean.
+function CcbSpellsApi.can_learn(character, id) end
+
+---@param character GameHandle Exact live Character handle.
+---@param id GameId GameId<spell>.
+---@param options? CcbSpellLearnOptions
+---@return CcbResult
+function CcbSpellsApi.learn(character, id, options) end
+
+---@param character GameHandle Exact live Character handle.
+---@param id GameId GameId<spell>.
+---@param amount integer Experience points to add.
+---@return CcbResult
+function CcbSpellsApi.gain_experience(character, id, amount) end
+
+---@param character GameHandle Exact live Character handle.
+---@param id GameId GameId<spell>.
+---@param amount integer Spell levels to add.
+---@return CcbResult
+function CcbSpellsApi.gain_levels(character, id, amount) end
+
+---@param character GameHandle Exact live Character handle.
+---@param spell_id? GameId Optional GameId<spell>; omitted reads the global spell level adjustment.
+---@return CcbResult result `value` is the numeric level adjustment.
+function CcbSpellsApi.level_adjustment(character, spell_id) end
+
+---@param character GameHandle Exact live Character handle.
+---@param amount number Target spell level adjustment.
+---@param spell_id? GameId Optional GameId<spell>; omitted updates the global adjustment.
+---@return CcbResult
+function CcbSpellsApi.set_level_adjustment(character, amount, spell_id) end
+
+---@param character GameHandle Exact live Character handle.
+---@param school GameId GameId<mutation> spell school trait id.
+---@return CcbResult result `value` is the school level adjustment.
+function CcbSpellsApi.school_level_adjustment(character, school) end
+
+---@param character GameHandle Exact live Character handle.
+---@param school GameId GameId<mutation> spell school trait id.
+---@param amount number Target school level adjustment.
+---@return CcbResult
+function CcbSpellsApi.set_school_level_adjustment(character, school, amount) end
+
+---@param character GameHandle Exact live Character handle.
+---@param amount integer Target mana pool amount.
+---@return CcbResult
+function CcbSpellsApi.set_mana(character, amount) end
+
+---@param character GameHandle Exact live Character handle.
+---@param amount integer Signed mana delta.
+---@return CcbResult
+function CcbSpellsApi.modify_mana(character, amount) end
+
+---@param character GameHandle Exact live Character handle.
+---@param enabled boolean Whether casting restriction ignore is enabled.
+---@return CcbResult
+function CcbSpellsApi.set_casting_ignore(character, enabled) end
+
+---@param character GameHandle Exact live Character handle.
+---@param id GameId GameId<spell>.
+---@param favorite boolean
+---@return CcbResult
+function CcbSpellsApi.set_favorite(character, id, favorite) end
+
+---@param character GameHandle Exact live Character handle.
+---@param id GameId GameId<spell>.
+---@param target TripointCoord Absolute map-square target position.
+---@return CcbResult
+function CcbSpellsApi.queue_cast(character, id, target) end
 
 ---Read the Native math spell_level() result for an exact Character. The
 ---Native null id selects the highest known level; unknown ids return -1.
@@ -14567,6 +15306,14 @@ function CcbSpellsApi.set_mana_raw(character, amount) end
 do
 ---@class CcbRelocationApi
 local CcbRelocationApi = {}
+
+---@param position TripointCoord Absolute map-square position to recenter local reality bubble at.
+---@return CcbResult
+function CcbRelocationApi.local_at(position) end
+
+---@param dimension string Dimension identifier whose saved data should be cleared.
+---@return CcbResult
+function CcbRelocationApi.clear_dimension(dimension) end
 
 ---@class CcbCharacterTeleportOptions: CcbAvatarTeleportOptions
 
@@ -14932,6 +15679,7 @@ function CcbWeatherApi.append_light_event(level, duration, key) end
 ---@field relative_start? TripointCoord Relative map-square start for personal zones; use this for `set_position` round-trips.
 ---@field relative_end? TripointCoord Relative map-square end for personal zones; use this for `set_position` round-trips.
 ---@field vehicle boolean Whether the zone is vehicle-bound; vehicle zones are read-only loaded-map views.
+---@field personal boolean Whether the zone is a personal avatar-relative zone.
 ---@field kind 'global'|'personal'|'vehicle' Zone storage and position kind.
 ---@field is_valid fun(self: ZoneToken): boolean False after the native zone, runtime, or world identity becomes stale.
 ---@field status fun(self: ZoneToken): CcbResult Typed status with a fail-closed error when the token is stale or no longer resolves.
@@ -15412,6 +16160,213 @@ function CcbHordesApi.remove_legacy_group(token) end
 
 end
 
+---@class CcbAddictionQueryOptions
+---@field offset? integer Non-negative page offset.
+---@field limit? integer Bounded page limit.
+---@field query? string Optional substring filter.
+
+---@class CcbAddictionSetAdjustments
+---@field intensity? integer Target addiction intensity.
+---@field sated? integer Target sated duration/ticks.
+
+---@class CcbAddictionsApi
+local CcbAddictionsApi = {}
+
+---@param options? CcbAddictionQueryOptions
+---@return table Detached bounded page of registered addiction definitions.
+function CcbAddictionsApi.definitions(options) end
+
+---@param id GameId GameId<addiction>.
+---@return table Detached addiction definition snapshot.
+function CcbAddictionsApi.definition(id) end
+
+---@param character GameHandle Exact live Character handle.
+---@param options? CcbAddictionQueryOptions
+---@return CcbResult result `value` is a bounded page of active addiction snapshots.
+function CcbAddictionsApi.list(character, options) end
+
+---@param character GameHandle Exact live Character handle.
+---@param id GameId GameId<addiction>.
+---@return CcbResult result `value` is a detached addiction state snapshot.
+function CcbAddictionsApi.get(character, id) end
+
+---@param character GameHandle Exact live Character handle.
+---@param id GameId GameId<addiction>.
+---@param strength integer Exposure strength.
+---@return CcbResult
+function CcbAddictionsApi.expose(character, id, strength) end
+
+---@param character GameHandle Exact live Character handle.
+---@param id GameId GameId<addiction>.
+---@return CcbResult
+function CcbAddictionsApi.remove(character, id) end
+
+---@param character GameHandle Exact live Character handle.
+---@param id GameId GameId<addiction>.
+---@param adjustments CcbAddictionSetAdjustments
+---@return CcbResult
+function CcbAddictionsApi.set(character, id, adjustments) end
+
+---@param character GameHandle Exact live Character handle.
+---@param id GameId GameId<addiction>.
+---@return CcbResult
+function CcbAddictionsApi.run_effect(character, id) end
+
+---@class CcbConstantsApi
+local CcbConstantsApi = {}
+
+---@return table Detached engine constants snapshot (map sizes, z-levels, coordinate scales, timing).
+function CcbConstantsApi.snapshot() end
+
+---@class CcbEnumsApi
+local CcbEnumsApi = {}
+
+---@param kind string Native enum kind name.
+---@param name string Enum value name.
+---@return GameEnum
+function CcbEnumsApi.value(kind, name) end
+
+---@return string[] Supported native enum kind names.
+function CcbEnumsApi.kinds() end
+
+---@param kind string Native enum kind name.
+---@return table Detached descriptor for the enum kind.
+function CcbEnumsApi.describe(kind) end
+
+---@param kind string Native enum kind name.
+---@param offset? integer Non-negative page offset.
+---@param limit? integer Bounded page limit.
+---@return table Detached bounded page of enum value names.
+function CcbEnumsApi.values(kind, offset, limit) end
+
+---@param kind string Native enum kind name.
+---@param name string Enum value name to test.
+---@return boolean
+function CcbEnumsApi.has(kind, name) end
+
+---@class CcbFollowersApi
+local CcbFollowersApi = {}
+
+---@return CcbResult result `value` is a detached list of persistent follower NPC snapshots/handles.
+function CcbFollowersApi.list() end
+
+---@param npc GameHandle Exact live NPC handle to add to the follower roster.
+---@return CcbResult
+function CcbFollowersApi.add(npc) end
+
+---@param npc GameHandle Exact live NPC handle to remove from the follower roster.
+---@return CcbResult
+function CcbFollowersApi.remove(npc) end
+
+---@class CcbModsApi
+local CcbModsApi = {}
+
+---@param id string Mod identifier.
+---@return boolean
+function CcbModsApi.is_active(id) end
+
+---@return string[] Active mod identifiers in load order.
+function CcbModsApi.active() end
+
+---@class CcbOptionsApi
+local CcbOptionsApi = {}
+
+---@param name string Native option key name.
+---@return string Serialized native option value.
+function CcbOptionsApi.get(name) end
+
+---@class CcbSafetyApi
+local CcbSafetyApi = {}
+
+---@return table Detached safe-mode and danger-state snapshot.
+function CcbSafetyApi.snapshot() end
+
+---@class CcbSerdeApi
+---@field format string Serialization format identifier (`'ccb_lua_value'`).
+---@field version integer Serialization format version.
+---@field max_bytes integer Maximum serialized document size in bytes.
+---@field max_depth integer Maximum table nesting depth.
+---@field max_nodes integer Maximum total serialized value nodes.
+---@field max_table_entries integer Maximum entries in one serialized table.
+local CcbSerdeApi = {}
+
+---@param value CcbLuaValue Detached Lua/Platform value to serialize.
+---@return string Deterministic serialized representation.
+function CcbSerdeApi.encode(value) end
+
+---@param input string Serialized document produced by `services.serde.encode`.
+---@return CcbLuaValue Decoded Lua/Platform value.
+function CcbSerdeApi.decode(input) end
+
+---@return string[] Supported serializable Platform value type names.
+function CcbSerdeApi.types() end
+
+---@class CcbStatisticsQueryOptions
+---@field offset? integer Non-negative page offset.
+---@field limit? integer Bounded page limit.
+---@field query? string Optional substring filter.
+
+---@class CcbStatisticsApi
+local CcbStatisticsApi = {}
+
+---@param options? CcbStatisticsQueryOptions
+---@return table Detached bounded page of registered statistic definitions.
+function CcbStatisticsApi.definitions(options) end
+
+---@param id GameId GameId<statistic>.
+---@return table Detached statistic definition snapshot.
+function CcbStatisticsApi.definition(id) end
+
+---@param options? CcbStatisticsQueryOptions
+---@return CcbResult result `value` is a bounded page of statistic value snapshots.
+function CcbStatisticsApi.values(options) end
+
+---@param id GameId GameId<statistic>.
+---@return CcbResult result `value` is a detached statistic value snapshot.
+function CcbStatisticsApi.value(id) end
+
+---@param options? CcbStatisticsQueryOptions
+---@return table Detached bounded page of event-transformation definitions.
+function CcbStatisticsApi.transformations(options) end
+
+---@param id GameId GameId<event_transformation>.
+---@param options? CcbStatisticsQueryOptions
+---@return CcbResult result `value` is a detached event-transformation snapshot.
+function CcbStatisticsApi.transformation(id, options) end
+
+---@param options? CcbStatisticsQueryOptions
+---@return table Detached bounded page of native event-type descriptors.
+function CcbStatisticsApi.event_types(options) end
+
+---@param name string Registered native event type name.
+---@param options? CcbStatisticsQueryOptions
+---@return CcbResult result `value` is a detached event history snapshot.
+function CcbStatisticsApi.event(name, options) end
+
+---@param options? CcbStatisticsQueryOptions
+---@return CcbResult result `value` is a bounded page of score snapshots.
+function CcbStatisticsApi.scores(options) end
+
+---@param id GameId GameId<score>.
+---@return CcbResult result `value` is a detached score snapshot.
+function CcbStatisticsApi.score(id) end
+
+---@class CcbUnitsApi
+local CcbUnitsApi = {}
+
+---@param kind string Native unit family kind (e.g. 'mass', 'volume', 'energy', 'angle', 'length').
+---@param value integer|number Numeric magnitude.
+---@param unit string Unit name belonging to `kind`.
+---@return UnitValue
+function CcbUnitsApi.new(kind, value, unit) end
+
+---@return string[] Supported native unit family kinds.
+function CcbUnitsApi.kinds() end
+
+---@param kind string Native unit family kind.
+---@return string[] Supported unit names for `kind`.
+function CcbUnitsApi.units(kind) end
+
 ---@class CcbPlatformServices
 ---@field lore CcbPlatformLoreApi
 ---@field native_events CcbPlatformNativeEventsApi
@@ -15441,12 +16396,14 @@ end
 ---@field martial_arts CcbPlatformMartialArtsApi
 ---@field messages CcbPlatformMessagesApi
 ---@field missions CcbMissionsApi
+---@field mods CcbModsApi
 ---@field morale CcbPlatformMoraleApi
 ---@field mapgen CcbMapgenApi
 ---@field map CcbMapApi Token-gated loaded map tile snapshots and edits.
 ---@field mutations CcbMutationsApi
 ---@field needs CcbNeedsApi
 ---@field npcs CcbNpcsApi
+---@field options CcbOptionsApi
 ---@field overmap CcbOvermapApi
 ---@field proficiencies CcbProficienciesApi
 ---@field progression CcbPlatformProgressionApi
@@ -15455,6 +16412,7 @@ end
 ---@field relocation CcbRelocationApi
 ---@field requirements CcbRequirementsApi
 ---@field registry CcbRegistryApi Read-only native definition registry.
+---@field safety CcbSafetyApi
 ---@field serde CcbSerdeApi
 ---@field skills CcbSkillsApi
 ---@field sound CcbPlatformSoundApi
@@ -15485,10 +16443,10 @@ local CcbPlatformActivitiesApi = {}
 ---@return CcbResult
 function CcbPlatformActivitiesApi.assign_npc_job(handle, job) end
 ---@param character_handle GameHandle
----@return any
+---@return CcbResult
 function CcbPlatformActivitiesApi.clear_backlog(character_handle) end
 ---@param npc_handle GameHandle
----@return any
+---@return CcbResult
 function CcbPlatformActivitiesApi.dismount(npc_handle) end
 ---@param character_handle GameHandle
 ---@param item_handle GameHandle
@@ -15498,7 +16456,7 @@ function CcbPlatformActivitiesApi.dismount(npc_handle) end
 ---@return CcbResult result `value` is a CcbItemActivityResult; the input handle is retired before scheduling.
 function CcbPlatformActivitiesApi.drop_item(character_handle, item_handle, quantity, placement, force_ground) end
 ---@param npc_handle GameHandle
----@return any
+---@return CcbResult
 function CcbPlatformActivitiesApi.drop_nonfavorite_items(npc_handle) end
 ---@param reason string
 ---@return any
@@ -15523,10 +16481,10 @@ function CcbPlatformActivitiesApi.pickup_at(character_handle, target, options) e
 ---@param ereader_handle? GameHandle
 ---@param continuous? boolean
 ---@param learner_handle? GameHandle
----@return any
+---@return CcbResult
 function CcbPlatformActivitiesApi.read(character_handle, book_handle, duration, ereader_handle, continuous, learner_handle) end
 ---@param character_handle GameHandle
----@return any
+---@return CcbResult
 function CcbPlatformActivitiesApi.resume(character_handle) end
 ---@param handle GameHandle Exact NPC.
 ---@return CcbResult result Always restores native mission/attitude and clears activity, backlog and destination. value.restored is true; legacy value.changed indicates a previously active job only.
@@ -15534,24 +16492,24 @@ function CcbPlatformActivitiesApi.revert_npc_job(handle) end
 ---@param character_handle GameHandle
 ---@param partner_handle GameHandle
 ---@param duration TimeDuration
----@return any
+---@return CcbResult
 function CcbPlatformActivitiesApi.socialize(character_handle, partner_handle, duration) end
 ---@param teacher_handle GameHandle
 ---@param trainee_handles table
 ---@param subject_id GameId
 ---@param duration TimeDuration
----@return any
+---@return CcbResult
 function CcbPlatformActivitiesApi.start_training(teacher_handle, trainee_handles, subject_id, duration) end
 ---@param character_handle GameHandle
----@return any
+---@return CcbResult
 function CcbPlatformActivitiesApi.suspend(character_handle) end
 ---@param character_handle GameHandle
----@return any
+---@return CcbResult
 function CcbPlatformActivitiesApi.target_practice(character_handle) end
 ---@param character_handle GameHandle
 ---@param npc_handle GameHandle
 ---@param duration TimeDuration
----@return any
+---@return CcbResult
 function CcbPlatformActivitiesApi.wait_for_npc(character_handle, npc_handle, duration) end
 ---@param descriptor table
 ---@return any
@@ -15641,9 +16599,28 @@ function CcbPlatformPresentation.notice_top(message) end
 ---@field position TripointCoord
 ---@field parts integer Current part count; part identity is exposed only by `vehicles.parts`.
 ---@field real_parts integer
+---@field power table<string, any> Detached battery/power capacity snapshot.
+---@field owner? GameId Owning GameId<faction> when present.
+---@field old_owner? GameId Previous owning GameId<faction> when present.
+---@field unloaded_mass UnitValue Unloaded vehicle mass.
+---@field friendly_passengers integer Number of friendly passengers aboard.
+---@field hostile_passengers integer Number of hostile passengers aboard.
 ---@field state table<string, any> Detached vehicle state.
 ---@field motion table<string, any> Detached motion state including gear/load, drive_layout, shaft_power_watts, wheel_power_watts and combined driveline_efficiency.
 ---@field lift table<string, any> Detached lift state.
+
+---@class CcbVehicleDefinitionSnapshot
+---@field id GameId GameId<vehicle_prototype>
+---@field name string
+---@field parts integer
+
+---@class CcbVehicleDefinitionPage
+---@field items CcbVehicleDefinitionSnapshot[]
+---@field offset integer
+---@field limit integer
+---@field total integer
+---@field returned integer
+---@field has_more boolean
 
 ---@class CcbVehicleSpawnOptions
 ---@field rotation_degrees? integer
@@ -15673,10 +16650,10 @@ do
 local CcbVehiclesApi = {}
 
 ---@param options? CcbVehicleDefinitionQueryOptions
----@return CcbResult result `value` is a bounded page of detached prototype snapshots.
+---@return CcbVehicleDefinitionPage page Bare bounded page of detached prototype snapshots.
 function CcbVehiclesApi.definitions(options) end
 ---@param id GameId GameId<vehicle_prototype>
----@return CcbResult result `value` is a detached prototype snapshot.
+---@return CcbVehicleDefinitionSnapshot snapshot Bare detached prototype snapshot.
 function CcbVehiclesApi.definition(id) end
 ---@param vehicle GameHandle Exact live Vehicle handle.
 ---@return CcbResult result `value` is a detached CcbVehicleSnapshot.
@@ -15979,12 +16956,111 @@ function CcbMissionsApi.abandon(owner, token) end
 
 end
 
+---@class CcbNeedsMoraleOptions
+---@field maximum_bonus? integer Maximum stacked bonus.
+---@field duration? TimeDuration Effect duration.
+---@field decay_start? TimeDuration Duration before decay starts.
+---@field capped? boolean Whether bonus stacking is capped.
+
+---@class CcbNeedsSleepAdjustments
+---@field daily? TimeDuration Daily sleep delta.
+---@field continuous? TimeDuration Continuous sleep delta.
+
+---@class CcbNeedsHealthAdjustments
+---@field lifestyle? integer Target lifestyle value.
+---@field daily_health? integer Target daily health value.
+---@field daily_health_cap? integer Target daily health cap.
+---@field health_tally? integer Target health tally.
+
 ---@class CcbNeedsApi
 local CcbNeedsApi = {}
 
 ---@param character GameHandle Exact live Character.
 ---@return CcbResult result value is the detached native needs snapshot, including thirst, stamina/stamina_max, oxygen/oxygen_max and stored_kcal.
 function CcbNeedsApi.get(character) end
+
+---@param character GameHandle Exact live Character.
+---@param deltas CcbNeedsSetOptions Signed need deltas to apply.
+---@return CcbResult result `value` contains before and after needs snapshots.
+function CcbNeedsApi.modify(character, deltas) end
+
+---@param character GameHandle Exact live Character.
+---@param kcal integer Target stored kilocalories.
+---@return CcbResult
+function CcbNeedsApi.set_calories(character, kcal) end
+
+---@param character GameHandle Exact live Character.
+---@return CcbResult result `value` is current stomach/gut kilocalories.
+function CcbNeedsApi.get_gut_calories(character) end
+
+---@param character GameHandle Exact live Character.
+---@param kcal integer Target stomach/gut kilocalories.
+---@return CcbResult
+function CcbNeedsApi.set_gut_calories(character, kcal) end
+
+---@param character GameHandle Exact live Character.
+---@param delta integer Signed stomach/gut kilocalories delta.
+---@return CcbResult
+function CcbNeedsApi.modify_gut_calories(character, delta) end
+
+---@param character GameHandle Exact live Character.
+---@param id GameId GameId<vitamin>.
+---@return CcbResult result `value` is stomach/gut vitamin amount.
+function CcbNeedsApi.get_gut_vitamin(character, id) end
+
+---@param character GameHandle Exact live Character.
+---@param id GameId GameId<vitamin>.
+---@param amount integer Target stomach/gut vitamin amount.
+---@return CcbResult
+function CcbNeedsApi.set_gut_vitamin(character, id, amount) end
+
+---@param character GameHandle Exact live Character.
+---@param id GameId GameId<vitamin>.
+---@param delta integer Signed stomach/gut vitamin delta.
+---@return CcbResult
+function CcbNeedsApi.modify_gut_vitamin(character, id, delta) end
+
+---@param character GameHandle Exact live Character.
+---@param day? integer Optional day offset.
+---@param kind? string Optional calorie bucket selector.
+---@return CcbResult result `value` is the daily calorie snapshot.
+function CcbNeedsApi.daily_calories(character, day, kind) end
+
+---@param character GameHandle Exact live Character.
+---@param type? GameId Optional GameId<morale>; omitted returns aggregate morale state.
+---@return CcbResult
+function CcbNeedsApi.morale(character, type) end
+
+---@param character GameHandle Exact live Character.
+---@param type GameId GameId<morale>.
+---@param bonus integer Morale bonus magnitude.
+---@param options? CcbNeedsMoraleOptions
+---@return CcbResult
+function CcbNeedsApi.add_morale(character, type, bonus, options) end
+
+---@param character GameHandle Exact live Character.
+---@param type GameId GameId<morale>.
+---@return CcbResult
+function CcbNeedsApi.remove_morale(character, type) end
+
+---@param character GameHandle Exact live Character.
+---@return CcbResult
+function CcbNeedsApi.clear_morale(character) end
+
+---@param character GameHandle Exact live Character.
+---@param adjustments CcbNeedsSleepAdjustments
+---@return CcbResult
+function CcbNeedsApi.modify_sleep(character, adjustments) end
+
+---@param character GameHandle Exact live Character.
+---@param scope string Sleep counter scope to reset ('daily', 'continuous', or 'all').
+---@return CcbResult
+function CcbNeedsApi.reset_sleep(character, scope) end
+
+---@param character GameHandle Exact live Character.
+---@param adjustments CcbNeedsHealthAdjustments
+---@return CcbResult
+function CcbNeedsApi.set_health(character, adjustments) end
 
 ---@class CcbNeedsSetOptions
 ---@field hunger? integer Native signed-int hunger request.
@@ -17061,18 +18137,42 @@ function CcbNpcOrdersApi.choose_combat_style(handle) end
 ---@return CcbResult
 function CcbNpcOrdersApi.open_character_sheet(handle) end
 
+---@class CcbNpcClassSnapshot
+---@field id GameId GameId<npc_class>
+---@field name string
+---@field job_description string
+
+---@class CcbNpcClassPage
+---@field items CcbNpcClassSnapshot[]
+---@field offset integer
+---@field limit integer
+---@field total integer
+---@field returned integer
+---@field has_more boolean
+
+---@class CcbNpcControlMenuResult
+---@field changed boolean Whether avatar control transferred to another character.
+---@field speaker_id_before integer Active avatar character id before the menu opened.
+---@field speaker_id_after integer Active avatar character id after the menu closed.
+---@field handles_invalidated boolean Whether live handles were invalidated due to control transfer.
+
 ---@class CcbNpcsApi
 ---@field orders CcbNpcOrdersApi
+---@field medical CcbNpcMedicalApi
+---@field grooming CcbNpcGroomingApi
+---@field training CcbNpcTrainingApi
+---@field missions CcbNpcMissionsApi
+---@field dialogue CcbNpcDialogueActionsApi
 local CcbNpcsApi = {}
 ---Run the native talk-effect drop on this NPC; hallucinations are ignored and even an unarmed call passes its null weapon to the map-drop path.
 ---@param handle GameHandle Exact NPC handle.
 ---@return CcbResult result `value.dropped` is true only when a physical wielded item was dropped.
 function CcbNpcsApi.drop_weapon(handle) end
 ---@param options? CcbNpcQueryOptions
----@return CcbResult result `value` is a bounded NPC-class page.
+---@return CcbNpcClassPage page Bare bounded NPC-class page.
 function CcbNpcsApi.classes(options) end
 ---@param id GameId GameId<npc_class>
----@return CcbResult
+---@return CcbNpcClassSnapshot snapshot Bare detached NPC-class definition snapshot.
 function CcbNpcsApi.class(id) end
 ---@param options? CcbNpcQueryOptions
 ---@return CcbResult result `value` is a bounded list of exact NPC snapshots.
@@ -17179,68 +18279,102 @@ function CcbNpcsApi.record_refusal(handle, request) end
 ---@return CcbResult
 ---Clear prior mission, destination and guard goals without joining the player faction.
 function CcbNpcsApi.follow_temporarily(handle) end
+---@param handle GameHandle Exact NPC handle.
+---@return CcbResult
 function CcbNpcsApi.stop_temporary_following(handle) end
+---@param handle GameHandle Exact NPC handle.
+---@return CcbResult
 function CcbNpcsApi.make_neutral(handle) end
+---@param handle GameHandle Exact NPC handle.
+---@return CcbResult
 function CcbNpcsApi.start_fleeing(handle) end
+---@param handle GameHandle Exact NPC handle.
+---@return CcbResult
 function CcbNpcsApi.start_mugging(handle) end
 ---@param handle GameHandle Exact NPC handle.
 ---@param avatar GameHandle Exact avatar owner handle; required, no global-player fallback.
+---@return CcbResult
 ---Join the player faction, transfer cash and clear previous mission, destination and guard goals.
 function CcbNpcsApi.join_player(handle, avatar) end
 ---@param handle GameHandle Exact NPC handle.
 ---@param avatar GameHandle Exact avatar owner handle; required, no global-player fallback.
+---@return CcbResult
 function CcbNpcsApi.leave_player(handle, avatar) end
 ---@param handle GameHandle Exact NPC handle.
 ---@param enabled boolean
+---@return CcbResult
 function CcbNpcsApi.set_guarding(handle, enabled) end
+---@param handle GameHandle Exact NPC handle.
+---@return CcbResult
 function CcbNpcsApi.become_hostile(handle) end
 
 ---@param handle GameHandle Exact NPC.
 ---@return CcbResult result Value.changed is false when already talking. Otherwise sets talk attitude and emits the native notification only when the NPC sees the avatar.
 function CcbNpcsApi.request_talk(handle) end
 
+---@param handle GameHandle Exact NPC handle.
+---@return CcbResult
 function CcbNpcsApi.warn_player_departure(handle) end
+---@param handle GameHandle Exact NPC handle.
+---@return CcbResult
 function CcbNpcsApi.clear_stolen_item_claim(handle) end
 ---@param handle GameHandle Exact dialogue beta NPC whose faction owns the stolen items.
 ---@return CcbResult result Value.dropped reports whether any matching items were returned; matching items are recursively removed from the active avatar's inventory and placed at their current tile by the native operation.
 function CcbNpcsApi.drop_stolen_items(handle) end
 ---@param handle GameHandle Exact NPC handle.
+---@return CcbResult
 function CcbNpcsApi.destinations(handle) end
 ---@param handle GameHandle Exact NPC handle.
 ---@param goal TripointCoord
+---@return CcbResult
 function CcbNpcsApi.plan_travel(handle, goal) end
+---@param handle GameHandle Exact NPC handle.
+---@param goal TripointCoord
+---@return CcbResult
 function CcbNpcsApi.set_goal(handle, goal) end
+---@param handle GameHandle Exact NPC handle.
+---@param goal TripointCoord
+---@return CcbResult
 function CcbNpcsApi.lead_to(handle, goal) end
+---@param handle GameHandle Exact NPC handle.
+---@param position TripointCoord
+---@return CcbResult
 function CcbNpcsApi.set_guard_position(handle, position) end
+---@param handle GameHandle Exact NPC handle.
+---@return CcbResult
 function CcbNpcsApi.companion_state(handle) end
+---@param handle GameHandle Exact NPC handle.
+---@param role string
+---@return CcbResult
 function CcbNpcsApi.set_companion_role(handle, role) end
+---@param handle GameHandle Exact NPC handle.
+---@param role? string
+---@return CcbResult
 function CcbNpcsApi.open_companion_missions(handle, role) end
 ---@param recipient GameHandle Exact NPC recipient handle.
 ---@param giver GameHandle Exact Character giver handle; no avatar fallback.
 ---@param item GameHandle Exact item owned by giver.
 ---@param use_item? boolean
+---@return CcbResult
 function CcbNpcsApi.offer_item(recipient, giver, item, use_item) end
----@param npc GameHandle Exact NPC interlocutor; no nearby/current fallback.
+---@param target GameHandle|CcbDialogueParticipant Exact NPC, talkative monster, or computer interlocutor (`GameHandle` or computer dialogue participant table).
 ---@param speaker GameHandle Exact avatar speaker; no global-avatar fallback.
----@param topic string Required registered topic id; never inferred from either participant.
+---@param topic? string Optional registered topic id; when omitted, opens the target's default chat topics.
 ---@return CcbResult result `value` is a detached CcbNpcDialogueResult after synchronous UI teardown; it never carries a persistent or live dialogue session token.
-function CcbNpcsApi.open_dialogue(npc, speaker, topic) end
+function CcbNpcsApi.open_dialogue(target, speaker, topic) end
 ---@param handle GameHandle Exact NPC handle; ally membership is not required.
 ---@return CcbResult
 function CcbNpcsApi.open_rules(handle) end
----@param avatar GameHandle Exact avatar handle; required.
+---@param avatar? GameHandle Optional exact avatar handle; when omitted, falls back to the primary active avatar.
+---@return CcbResult result `value` is a CcbNpcControlMenuResult.
 function CcbNpcsApi.open_control_menu(avatar) end
 ---@param handle GameHandle Exact allied NPC handle.
 ---@param avatar GameHandle Exact avatar owner handle; required, no global-player fallback.
+---@return CcbResult
 function CcbNpcsApi.take_control(handle, avatar) end
 ---@param handle GameHandle Exact NPC handle.
 ---@return CcbResult result `value` is a CcbNpcAiRulesSnapshot.
 function CcbNpcsApi.ai_rules(handle) end
----@field medical CcbNpcMedicalApi
----@field grooming CcbNpcGroomingApi
----@field training CcbNpcTrainingApi
----@field missions CcbNpcMissionsApi
----@field dialogue CcbNpcDialogueActionsApi
 
 ---@class TradeQuoteToken
 ---@field quote_id integer Opaque runtime-owned quote identity; never serialized or constructed by Lua.
@@ -17512,6 +18646,47 @@ function CcbPlatformInventoryApi.wielded(character) end
 ---@return CcbResult result `value` is true only when a worn item has the exact requested type id.
 function CcbPlatformInventoryApi.is_wearing(character, item) end
 
+---@class CcbAchievementQueryOptions
+---@field offset? integer Non-negative page offset.
+---@field limit? integer Bounded page limit.
+---@field query? string Optional substring filter.
+---@field conduct? boolean Filter conduct achievements.
+---@field manually_given? boolean Filter manually-given achievements.
+---@field completion? string Filter completion status.
+---@field valid? boolean Filter valid achievements.
+
+---@class CcbAchievementsApi
+local CcbAchievementsApi = {}
+
+---@param options? CcbAchievementQueryOptions
+---@return table Detached bounded page of achievement definitions.
+function CcbAchievementsApi.definitions(options) end
+
+---@param id GameId GameId<achievement>.
+---@return table Detached achievement definition snapshot.
+function CcbAchievementsApi.definition(id) end
+
+---@param options? CcbAchievementQueryOptions
+---@return CcbResult result `value` is a bounded page of live achievement state snapshots.
+function CcbAchievementsApi.list(options) end
+
+---@param id GameId GameId<achievement>.
+---@return CcbResult result `value` is a detached live achievement state snapshot.
+function CcbAchievementsApi.get(id) end
+
+---@param enabled boolean Enable or disable achievement tracking.
+---@return CcbResult
+function CcbAchievementsApi.set_enabled(enabled) end
+
+---@param id GameId GameId<achievement>.
+---@param completion string Completion status reported for a manual achievement.
+---@return CcbResult
+function CcbAchievementsApi.report(id, completion) end
+
+---@param id GameId GameId<achievement>.
+---@return CcbResult
+function CcbAchievementsApi.reset(id) end
+
 ---@class CcbPlatformAchievementsApi: CcbAchievementsApi
 local CcbPlatformAchievementsApi = {}
 
@@ -17669,8 +18844,48 @@ function CcbPlatformWoundsApi.remove_all_direct(character, body_part, wound) end
 ---@field exercise_percent? integer Practical exercise percent in 0..99. Mutually exclusive with exercise_raw.
 ---@field exercise_raw? integer Native signed-int practical exercise points. Applies native level rollover without training or focus modifiers.
 
+---@class CcbSkillQueryOptions
+---@field offset? integer Non-negative page offset.
+---@field limit? integer Bounded page limit.
+---@field query? string Optional substring filter.
+---@field include_obsolete? boolean Include obsolete skills.
+---@field include_contextual? boolean Include contextual skills.
+
+---@class CcbSkillPracticeOptions
+---@field cap? integer Optional skill level cap for practice.
+---@field practical? boolean Whether to train practical level.
+---@field allow_multilevel? boolean Allow multiple level-ups in one call.
+---@field exercise_percent? integer Explicit exercise percentage.
+---@field exercise_raw? integer Explicit raw exercise points.
+
 ---@class CcbSkillsApi
 local CcbSkillsApi = {}
+
+---@param options? CcbSkillQueryOptions
+---@return table Detached bounded page of registered skill definitions.
+function CcbSkillsApi.definitions(options) end
+
+---@param id GameId GameId<skill>.
+---@return table Detached skill definition snapshot.
+function CcbSkillsApi.definition(id) end
+
+---@param character GameHandle Exact live Character.
+---@param options? CcbSkillQueryOptions
+---@return CcbResult result `value` is a bounded page of detached CcbSkillState entries.
+function CcbSkillsApi.list(character, options) end
+
+---@param character GameHandle Exact live Character.
+---@param id GameId GameId<skill>.
+---@param training boolean Whether skill training is enabled.
+---@return CcbResult
+function CcbSkillsApi.set_training(character, id, training) end
+
+---@param character GameHandle Exact live Character.
+---@param id GameId GameId<skill>.
+---@param amount integer Practice amount.
+---@param options? CcbSkillPracticeOptions
+---@return CcbResult
+function CcbSkillsApi.practice(character, id, amount, options) end
 
 ---Return the Character's effective skill level for an exact live Character handle.
 ---The raw ID is passed to the native getter without registry validation or an extra byte limit;
@@ -17800,28 +19015,28 @@ local CcbVariablesApi = {}
 ---Copy native values without converting arrays, nulls, coordinates, or full-length strings through Lua.
 ---Both owners are validated before mutation; missing sources write a stored empty value.
 ---An active write callback is required. Use nil owners for the global variable store.
----@param source_owner GameHandle|nil
+---@param source_owner GameHandle|CcbDialogueParticipant|nil
 ---@param source_key string Native GameHandle/global storage key; callback-context key limits do not apply.
----@param destination_owner GameHandle|nil
+---@param destination_owner GameHandle|CcbDialogueParticipant|nil
 ---@param destination_key string Native GameHandle/global storage key; callback-context key limits do not apply.
 ---@return CcbVariableCopyResult
 function CcbVariablesApi.copy(source_owner, source_key, destination_owner, destination_key) end
 
----@param character GameHandle Explicit live variable-owning actor.
----@param key string Native actor/item/vehicle storage key; callback-context key limits do not apply.
+---@param owner GameHandle|CcbDialogueParticipant Explicit live variable-owning creature, item, vehicle, or computer talker.
+---@param key string Native actor/item/vehicle/computer storage key; callback-context key limits do not apply.
 ---@return CcbVariableReadResult
-function CcbVariablesApi.get(character, key) end
+function CcbVariablesApi.get(owner, key) end
 
 ---Write phases and an active callback are required for variable mutations.
 ---Actor/global nil writes store an empty native value with exists=true; remove deletes the key.
----@param character GameHandle Explicit live variable-owning actor.
----@param key string Native actor/item/vehicle storage key; callback-context key limits do not apply.
+---@param owner GameHandle|CcbDialogueParticipant Explicit live variable-owning creature, item, vehicle, or computer talker.
+---@param key string Native actor/item/vehicle/computer storage key; callback-context key limits do not apply.
 ---@param value boolean|number|string|TripointCoord|NullValue|any[]|nil
 ---Top-level native strings preserve all bytes; strings in arrays remain bounded.
 ---Top-level numbers preserve IEEE double values, including infinity and NaN.
 ---@param options CcbVariableMutationOptions?
 ---@return CcbResult result `value` contains existed and after; before is present by default and omitted when include_before=false.
-function CcbVariablesApi.set(character, key, value, options) end
+function CcbVariablesApi.set(owner, key, value, options) end
 
 ---Store a native Character string and emit its variable-changed event during a writable callback.
 ---@param character GameHandle Exact live Character.
@@ -17829,11 +19044,11 @@ function CcbVariablesApi.set(character, key, value, options) end
 ---@param value string
 function CcbVariablesApi.set_string_notifying(character, key, value) end
 
----@param character GameHandle
----@param key string Native actor/item/vehicle storage key; callback-context key limits do not apply.
+---@param owner GameHandle|CcbDialogueParticipant Explicit live variable-owning creature, item, vehicle, or computer talker.
+---@param key string Native actor/item/vehicle/computer storage key; callback-context key limits do not apply.
 ---@param options CcbVariableMutationOptions?
 ---@return CcbResult result `value` contains removed; before is present by default and omitted when include_before=false.
-function CcbVariablesApi.remove(character, key, options) end
+function CcbVariablesApi.remove(owner, key, options) end
 
 ---@param key string Native global storage key; callback-context key limits do not apply.
 ---@return CcbVariableReadResult
@@ -17863,7 +19078,7 @@ function CcbVariablesApi.get_context_string(context, key) end
 
 ---Read an actor, item, or vehicle variable as the native string type without converting the full stored value through Lua.
 ---Preserves native legacy-string conversion and type-mismatch diagnostics; array snapshot limits do not apply.
----@param owner GameHandle Creature, item, or vehicle variable owner.
+---@param owner GameHandle|CcbDialogueParticipant Creature, item, vehicle, or computer variable owner.
 ---@param key string Native storage key; full byte sequences are preserved.
 ---@return CcbVariableStringReadResult
 function CcbVariablesApi.get_string(owner, key) end
@@ -17899,7 +19114,7 @@ function CcbVariablesApi.get_context_number(context, key, options) end
 
 ---Read an actor, item or vehicle variable directly as a native number, retaining handle validation.
 ---Strict reads distinguish type errors from zero/missing; handle errors remain their original error codes.
----@param owner GameHandle
+---@param owner GameHandle|CcbDialogueParticipant Creature, item, vehicle, or computer variable owner.
 ---@param key string Raw native storage key.
 ---@param options? CcbVariableNumberReadOptions
 ---@return CcbVariableNumberReadResult
@@ -17915,7 +19130,7 @@ function CcbVariablesApi.get_number(owner, key, options) end
 ---Read a stored Native coordinate, retaining legacy-string conversion and type-mismatch diagnostics.
 ---Explicit empty values yield the native zero coordinate; incompatible values yield zero with their native diagnostic.
 ---Ordinary strings are not parsed as legacy coordinates; unrelated arrays are not traversed or snapshotted.
----@param owner GameHandle Creature, item or vehicle variable owner; retains handle lifetime checks.
+---@param owner GameHandle|CcbDialogueParticipant Creature, item, vehicle, or computer variable owner; retains handle lifetime checks.
 ---@param key string Raw native key; empty, long and embedded-NUL bytes are supported.
 ---@return CcbVariableTripointReadResult
 function CcbVariablesApi.get_tripoint(owner, key) end
@@ -17952,11 +19167,11 @@ function CcbVariablesApi.remove_global(key, options) end
 ---All lookup keys, including callback context and var references, use raw native string semantics.
 ---Empty, long, ASCII-control and embedded-NUL keys are allowed, including indirect targets.
 ---@param context table<string, any>|nil Callback data for context/var references.
----@param actor GameHandle|nil Explicit owner for actor references.
+---@param actor GameHandle|CcbDialogueParticipant|nil Explicit owner for actor references.
 ---@param scope 'u'|'npc'|'global'|'context'|'var'
 ---@param key string Raw native storage key for the selected scope.
 ---@return CcbVariableReadResult
----@param participants {alpha: GameHandle?, beta: GameHandle?}?
+---@param participants {alpha: (GameHandle|CcbDialogueParticipant)?, beta: (GameHandle|CcbDialogueParticipant)?}?
 function CcbVariablesApi.resolve(context, actor, scope, key, participants) end
 
 ---For context scope, nil clears the entry; services.types.null retains an empty value.
@@ -17967,12 +19182,12 @@ function CcbVariablesApi.resolve(context, actor, scope, key, participants) end
 ---Empty, long, ASCII-control and embedded-NUL keys are allowed, including indirect targets.
 ---When include_before is false, the prior snapshot is omitted for every scope, including context.
 ---@param context table<string, any>|nil
----@param actor GameHandle|nil Explicit owner, including indirect actor references.
+---@param actor GameHandle|CcbDialogueParticipant|nil Explicit owner, including indirect actor references.
 ---@param scope 'u'|'npc'|'global'|'context'|'var'
 ---@param key string Raw native storage key for the selected scope.
 ---@param value boolean|number|string|TripointCoord|NullValue|any[]|nil
 ---@return CcbResult result `value` contains existed and after; before is present by default and omitted when include_before=false.
----@param participants {alpha: GameHandle?, beta: GameHandle?}? Same participant selection as resolve.
+---@param participants {alpha: (GameHandle|CcbDialogueParticipant)?, beta: (GameHandle|CcbDialogueParticipant)?}? Same participant selection as resolve.
 ---@param options CcbVariableMutationOptions? Same snapshot behavior as set/remove. If passing options without participants, pass nil for participants.
 function CcbVariablesApi.set_resolved(context, actor, scope, key, value, participants, options) end
 
@@ -18009,12 +19224,38 @@ function CcbVariablesApi.set_resolved(context, actor, scope, key, value, partici
 ---@field body_part? GameId GameId<body_part>; absent for an unqualified effect.
 ---@field resisted_by CcbEffectResistanceIds
 ---@field blocks_effects CcbEffectRelatedIdPage
+---@field removes_effects CcbEffectRelatedIdPage
+
+---@class CcbEffectUpdateOptions
+---@field body_part? GameId Optional GameId<body_part>.
+---@field duration? TimeDuration Target or updated duration.
+---@field intensity? integer Target intensity.
+---@field permanent? boolean Whether the effect is permanent.
+---@field force? boolean Apply even when resisted.
 
 ---@class CcbEffectSnapshotResult: CcbResult
 ---@field value? CcbEffectSnapshot
 
 ---@class CcbEffectsApi
 local CcbEffectsApi = {}
+
+---@param creature GameHandle Exact live Creature handle; Character or monster.
+---@param limit? integer Maximum number of active effect snapshots returned.
+---@return CcbResult result `value` is a bounded page of detached CcbEffectSnapshot entries.
+function CcbEffectsApi.list(creature, limit) end
+
+---@param creature GameHandle Exact live Creature handle; Character or monster.
+---@param effect GameId GameId<effect>.
+---@param delta integer Signed intensity delta.
+---@param body_part? GameId Optional GameId<body_part>.
+---@return CcbResult
+function CcbEffectsApi.adjust_intensity(creature, effect, delta, body_part) end
+
+---@param creature GameHandle Exact live Creature handle; Character or monster.
+---@param effect GameId GameId<effect>.
+---@param options CcbEffectUpdateOptions
+---@return CcbResult
+function CcbEffectsApi.update(creature, effect, options) end
 
 ---Apply an effect through native Creature rules. Nonpositive duration is preserved;
 ---it still applies immediately and expires when native effect processing runs.
@@ -18055,8 +19296,57 @@ function CcbEffectsApi.get(creature, effect, body_part) end
 ---@return CcbResult result `value` is whether any instance was removed.
 function CcbEffectsApi.remove(creature, effect, body_part) end
 
+---@class CcbProficiencyQueryOptions
+---@field offset? integer Non-negative page offset.
+---@field limit? integer Bounded page limit.
+---@field query? string Optional substring filter.
+
+---@class CcbProficiencyStateOptions
+---@field offset? integer Non-negative page offset.
+---@field limit? integer Bounded page limit.
+---@field include_known? boolean Include known proficiencies.
+---@field include_learning? boolean Include partially practiced proficiencies.
+---@field include_unstarted? boolean Include unstarted proficiencies.
+
+---@class CcbProficiencyGrantOptions
+---@field ignore_requirements? boolean Grant without checking prerequisites.
+
 ---@class CcbProficienciesApi
 local CcbProficienciesApi = {}
+
+---@param options? CcbProficiencyQueryOptions
+---@return table Detached bounded page of registered proficiency definitions.
+function CcbProficienciesApi.definitions(options) end
+
+---@param options? CcbProficiencyQueryOptions
+---@return table Detached bounded page of proficiency category definitions.
+function CcbProficienciesApi.categories(options) end
+
+---@param id GameId GameId<proficiency_category>.
+---@return table Detached proficiency category snapshot.
+function CcbProficienciesApi.category(id) end
+
+---@param character GameHandle Exact live Character.
+---@param options? CcbProficiencyStateOptions
+---@return CcbResult result `value` is a bounded page of proficiency state snapshots.
+function CcbProficienciesApi.list(character, options) end
+
+---@param character GameHandle Exact live Character.
+---@param id GameId GameId<proficiency>.
+---@param options? CcbProficiencyGrantOptions
+---@return CcbResult
+function CcbProficienciesApi.grant(character, id, options) end
+
+---@param character GameHandle Exact live Character.
+---@param id GameId GameId<proficiency>.
+---@return CcbResult
+function CcbProficienciesApi.remove(character, id) end
+
+---@param character GameHandle Exact live Character.
+---@param id GameId GameId<proficiency>.
+---@param progress TimeDuration Target practiced duration.
+---@return CcbResult
+function CcbProficienciesApi.set_progress(character, id, progress) end
 
 ---@param id GameId GameId<proficiency>.
 ---@return table Definition snapshot with time_to_learn as TimeDuration.
@@ -18082,8 +19372,33 @@ function CcbProficienciesApi.set_practiced_time(character, id, progress) end
 ---@return CcbResult result `value` is boolean.
 function CcbProficienciesApi.has_id_text(character, id_text) end
 
+---@class CcbMutationStateQueryOptions
+---@field offset? integer Non-negative page offset.
+---@field limit? integer Bounded page limit.
+---@field query? string Optional substring filter.
+
 ---@class CcbMutationsApi
 local CcbMutationsApi = {}
+
+---@param id GameId GameId<mutation>.
+---@return table Detached mutation definition snapshot.
+function CcbMutationsApi.definition(id) end
+
+---@param character GameHandle Exact avatar or NPC handle.
+---@param options? CcbMutationStateQueryOptions
+---@return CcbResult result `value` is a bounded page of active mutation state snapshots.
+function CcbMutationsApi.list(character, options) end
+
+---@param character GameHandle Exact avatar or NPC handle.
+---@param id GameId GameId<mutation>.
+---@return CcbResult result `value` is a detached mutation state snapshot.
+function CcbMutationsApi.get(character, id) end
+
+---@param character GameHandle Exact avatar or NPC handle.
+---@param id GameId GameId<mutation>.
+---@param variant string Variant identifier for the mutation.
+---@return CcbResult
+function CcbMutationsApi.set_variant(character, id, variant) end
 
 ---@class CcbMutationDefinitionQuery
 ---@field offset? integer
@@ -18233,8 +19548,71 @@ function CcbMutationsApi.mutate_towards(character, mutation, category, use_vitam
 ---@return CcbResult result `value` is CcbMutationTypeRemoval.
 function CcbMutationsApi.remove_type(character, mutation_type) end
 
+---@class CcbBionicDefinitionQueryOptions
+---@field offset? integer Non-negative page offset.
+---@field limit? integer Bounded page limit.
+---@field query? string Optional substring filter.
+
+---@class CcbBionicConfigureOptions
+---@field auto_shutdown? boolean Whether the bionic shuts down automatically at low power.
+---@field safe_fuel_threshold? number Safe fuel threshold percentage.
+---@field show_sprite? boolean Whether to render the bionic sprite.
+
 ---@class CcbPlatformBionicsApi: CcbBionicsApi
 local CcbPlatformBionicsApi = {}
+
+---@param options? CcbBionicDefinitionQueryOptions
+---@return table Detached bounded page of registered bionic definitions.
+function CcbPlatformBionicsApi.definitions(options) end
+
+---@param character GameHandle Character handle.
+---@param limit? integer Maximum number of installed bionic snapshots returned.
+---@return CcbResult result `value` is a bounded page of installed bionic instance snapshots.
+function CcbPlatformBionicsApi.list(character, limit) end
+
+---@param character GameHandle Character handle.
+---@param uid integer Installed bionic instance UID.
+---@return CcbResult result `value` is a detached bionic instance snapshot.
+function CcbPlatformBionicsApi.get(character, uid) end
+
+---@param character GameHandle Character handle.
+---@param id GameId GameId<bionic>.
+---@return CcbResult result `value` contains the installed bionic snapshot and uid.
+function CcbPlatformBionicsApi.install(character, id) end
+
+---@param character GameHandle Character handle.
+---@param uid integer Installed bionic instance UID.
+---@return CcbResult
+function CcbPlatformBionicsApi.remove(character, uid) end
+
+---@param character GameHandle Character handle.
+---@param power UnitValue Target stored bionic energy (`energy` UnitValue).
+---@return CcbResult
+function CcbPlatformBionicsApi.set_power(character, power) end
+
+---@param character GameHandle Character handle.
+---@param uid integer Installed bionic instance UID.
+---@return CcbResult
+function CcbPlatformBionicsApi.activate(character, uid) end
+
+---@param character GameHandle Character handle.
+---@param uid integer Installed bionic instance UID.
+---@return CcbResult
+function CcbPlatformBionicsApi.deactivate(character, uid) end
+
+---@param character GameHandle Character handle.
+---@param uid integer Installed bionic instance UID.
+---@param options CcbBionicConfigureOptions
+---@return CcbResult result `value` contains before and after bionic instance snapshots.
+function CcbPlatformBionicsApi.configure(character, uid, options) end
+
+---@param character GameHandle Character handle.
+---@return CcbResult result `value` is a quote of bionic limb repair costs and targets.
+function CcbPlatformBionicsApi.quote_limb_repairs(character) end
+
+---@param character GameHandle Character handle.
+---@return CcbResult
+function CcbPlatformBionicsApi.repair_limbs(character) end
 
 ---@class CcbPlatformBionicSummary
 ---@field installed_count integer Number of installed bionic instances; power-storage capacity may exist without an instance.
@@ -18310,8 +19688,14 @@ function CcbCraftingApi.start(character, recipe, batch, continue_while_possible)
 ---@class CcbRequirementsApi
 local CcbRequirementsApi = {}
 
+---@return table Bounded requirement query limits.
+function CcbRequirementsApi.limits() end
+
 ---@class CcbPlatformRecipesApi: CcbRecipesApi
 local CcbPlatformRecipesApi = {}
+
+---@return table Bounded recipe query limits.
+function CcbPlatformRecipesApi.limits() end
 
 ---All recipe availability queries require an exact Character handle; no avatar fallback.
 ---@param character GameHandle Exact live Character used for inventory/skill availability.
@@ -18458,8 +19842,60 @@ local CcbMartialArtsApi = {}
 ---@return CcbResult result `value.force_unarmed` is the selected style's native value.
 function CcbMartialArtsApi.current(character) end
 
+---@class CcbMartialArtQueryOptions
+---@field offset? integer Non-negative page offset.
+---@field limit? integer Bounded page limit.
+---@field query? string Optional substring filter.
+
+---@class CcbMartialArtStateQueryOptions
+---@field offset? integer Non-negative page offset.
+---@field limit? integer Bounded page limit.
+---@field teachable_only? boolean Restrict to teachable styles.
+
 ---@class CcbPlatformMartialArtsApi: CcbMartialArtsApi
 local CcbPlatformMartialArtsApi = {}
+
+---@param options? CcbMartialArtQueryOptions
+---@return table Detached bounded page of registered martial-art definitions.
+function CcbPlatformMartialArtsApi.definitions(options) end
+
+---@param id GameId GameId<martial_art>.
+---@return table Detached martial-art definition snapshot.
+function CcbPlatformMartialArtsApi.definition(id) end
+
+---@param options? CcbMartialArtQueryOptions
+---@return table Detached bounded page of registered martial-art technique definitions.
+function CcbPlatformMartialArtsApi.technique_definitions(options) end
+
+---@param character GameHandle Character handle.
+---@param options? CcbMartialArtStateQueryOptions
+---@return CcbResult result `value` is a bounded page of known martial-art state snapshots.
+function CcbPlatformMartialArtsApi.list(character, options) end
+
+---@param character GameHandle Character handle.
+---@param id GameId GameId<martial_art>.
+---@return CcbResult result `value` is a detached martial-art state snapshot.
+function CcbPlatformMartialArtsApi.get(character, id) end
+
+---@param character GameHandle Character handle.
+---@param id GameId GameId<martial_art>.
+---@return CcbResult
+function CcbPlatformMartialArtsApi.remove(character, id) end
+
+---@param character GameHandle Character handle.
+---@param id GameId GameId<martial_art>.
+---@return CcbResult
+function CcbPlatformMartialArtsApi.select(character, id) end
+
+---@param character GameHandle Character handle.
+---@param keep_hands_free boolean Whether to keep hands free for unarmed styles.
+---@return CcbResult
+function CcbPlatformMartialArtsApi.set_hands_free(character, keep_hands_free) end
+
+---@param character GameHandle Character handle.
+---@param trigger string Native martial-art trigger name (e.g. 'onmove', 'onpause', 'onhit').
+---@return CcbResult
+function CcbPlatformMartialArtsApi.trigger(character, trigger) end
 
 ---@class CcbTechniqueCooldownPayload
 ---The handler returns exactly one finite number in 0..86400 game seconds, rounded up. Missing, erroring, or invalid handlers use the base cooldown. Duration handlers should be side-effect-free.
@@ -18535,6 +19971,14 @@ function CcbPlatformMoraleApi.add(character, id, bonus, max_bonus, options) end
 ---@param id GameId GameId<morale>
 ---@return CcbResult result `value.before` and `value.after` are the matching net bonuses; `value.changed` reports whether they differ.
 function CcbPlatformMoraleApi.remove(character, id) end
+
+---@class CcbRandomApi
+local CcbRandomApi = {}
+
+---@param minimum number Inclusive lower bound.
+---@param maximum number Inclusive upper bound.
+---@return number Random real number drawn from `[minimum, maximum]`.
+function CcbRandomApi.real(minimum, maximum) end
 
 ---@class CcbPlatformRandomApi: CcbRandomApi
 local CcbPlatformRandomApi = {}
@@ -18760,16 +20204,34 @@ function CcbPlatformEnvironmentQueries.safe_mode_dangerous(direction) end
 local CcbPlatformGameplayApi = {}
 
 ---@class CcbCharacterSensesSnapshot
+---@field blind boolean
+---@field deaf boolean
+---@field invisible boolean
+---@field quiet boolean
+---@field stealthy boolean
 ---@field can_see boolean Native Character visibility state: not blind and either awake or flagged SEESLEEP.
+---@field has_watch boolean
+---@field has_alarm_clock boolean
+---@field fine_detail_vision_modifier number
 ---@field fine_detail_vision_legacy integer Native fine-detail vision modifier rounded up for activity visibility checks.
 
 ---@class CcbCharacterMovementSnapshot
+---@field id string Active movement mode id.
+---@field name string Localized active movement mode name.
+---@field speed integer Current effective speed.
+---@field speed_base integer Base speed.
+---@field speed_bonus integer Speed bonus.
+---@field mounted boolean
 ---@field driving boolean Native absolute-position vehicle query converted to the Character's map square; true only when that vehicle is moving and the Character controls it.
+---@field in_vehicle boolean
 ---@field controlling_vehicle boolean Native bubble-position vehicle query; true when the Character controls the vehicle at its map square, whether or not it is moving.
 
 ---@class CcbCharacterNpcStateSnapshot
 ---@field present boolean Whether the Character is an NPC.
+---@field enemy? boolean Present for NPCs.
 ---@field following? boolean Present for NPCs; native FOLLOW or WAIT attitude.
+---@field player_ally? boolean Present for NPCs.
+---@field marked_for_death? boolean Present for NPCs.
 
 ---@class CcbCharacterActivityStateSnapshot
 ---@field active boolean Whether the current native player_activity is non-null.
@@ -18781,9 +20243,62 @@ local CcbPlatformGameplayApi = {}
 
 ---@class CcbCharacterCombatSnapshot
 ---@field dodge number Effective native dodge, including current bonuses and penalties.
+---@field dodge_base number Base native dodge.
+---@field hit number Effective native hit modifier.
+---@field hit_base number Base native hit modifier.
+---@field melee number Effective melee skill/modifier.
+---@field blocks_left integer Remaining blocks this turn.
+---@field dodges_left integer Remaining dodges this turn.
+---@field working_arms integer Working arm count.
+---@field working_legs integer Working leg count.
+---@field attack_speed integer Move cost for attacking with current weapon.
 ---@field artifact_resonance number Raw native cached artifact-resonance modifier; truncate toward zero for the Character's integer resonance.
+---@field ugliness integer Effective ugliness score.
+---@field vision_range integer Unimpaired sight range.
+
+---@class CcbCharacterNeedsSnapshot
+---@field stamina integer
+---@field stamina_max integer
+---@field hunger integer
+---@field thirst integer
+---@field sleepiness integer
+---@field sleep_deprivation integer
+---@field instant_thirst integer
+---@field oxygen integer
+---@field oxygen_max integer
+---@field stimulant integer
+---@field stored_kcal integer
+---@field healthy_kcal integer
+---@field kcal_percent number
+---@field focus integer
+---@field effective_focus integer
+---@field morale integer
+---@field radiation integer
+---@field painkiller integer
+---@field lifestyle integer
+---@field daily_health integer
+---@field health_tally integer
+
+---@class CcbCharacterCarryingSnapshot
+---@field weight_grams integer
+---@field weight_capacity_grams integer
+---@field free_weight_capacity_grams integer
+---@field volume_ml integer
 
 ---@class CcbCharacterSnapshot
+---@field creature? CcbCreatureSnapshot Present in `services.characters.snapshot`.
+---@field id? integer Native character_id; present in `services.characters.snapshot`.
+---@field avatar? boolean Present in `services.characters.snapshot`.
+---@field npc? boolean Present in `services.characters.snapshot`.
+---@field male? boolean Present in `services.characters.snapshot`.
+---@field cash? integer Present in `services.characters.snapshot`.
+---@field faction_id? string Present in `services.characters.snapshot`.
+---@field demographics? table<string, any> Present in `services.characters.snapshot`.
+---@field progression? { kill_xp: integer } Present in `services.characters.snapshot`.
+---@field needs? CcbCharacterNeedsSnapshot Present in `services.characters.snapshot`.
+---@field carrying? CcbCharacterCarryingSnapshot Present in `services.characters.snapshot`.
+---@field temperature? table<string, any> Present in `services.characters.snapshot`.
+---@field body_parts? table[] Present in `services.characters.snapshot`.
 ---@field combat CcbCharacterCombatSnapshot
 ---@field name string
 ---@field x integer
@@ -18798,6 +20313,18 @@ local CcbPlatformGameplayApi = {}
 ---@field hunger integer
 ---@field thirst integer
 ---@field sleepiness integer
+---@field morale? integer Present in quick world character snapshot.
+---@field stored_kcal? integer Present in quick world character snapshot.
+---@field healthy_kcal? integer Present in quick world character snapshot.
+---@field kcal_percent? number Present in quick world character snapshot.
+---@field radiation? integer Present in quick world character snapshot.
+---@field bionic_power_kj? number Present in quick world character snapshot.
+---@field bionic_power_max_kj? number Present in quick world character snapshot.
+---@field movement_mode_id? string Present in quick world character snapshot.
+---@field movement_mode_name? string Present in quick world character snapshot.
+---@field desired_movement_mode_id? string Present in quick world character snapshot.
+---@field desired_movement_mode_name? string Present in quick world character snapshot.
+---@field movement_mode_pending? boolean Present in quick world character snapshot.
 ---@field stats CcbCharacterAttributesSnapshot
 ---@field senses CcbCharacterSensesSnapshot
 ---@field environment CcbCharacterEnvironmentSnapshot
@@ -18823,6 +20350,8 @@ local CcbPlatformGameplayApi = {}
 ---@class CcbCharacterEnvironmentSnapshot
 ---@field outside boolean Native is_creature_outside result, including its surface-z check.
 ---@field safe_space boolean Native overmap safe-state combined with NPC danger-cache safety.
+---@field climate_control_heat integer Effective heating climate control strength.
+---@field climate_control_chill integer Effective cooling climate control strength.
 
 ---@class CcbMovementModesSnapshot
 ---@field items table
@@ -18849,9 +20378,48 @@ local CcbPlatformGameplayApi = {}
 ---@field distance? integer Present only when a separate observer was supplied.
 ---@field attitude? string Present only when a separate observer was supplied.
 ---@field dead boolean
+---@field hallucination boolean
 ---@field hp integer
 ---@field hp_max integer
+---@field hp_percent integer
+---@field moves integer
+---@field pain integer
 ---@field perceived_pain integer Native perceived pain after applicable pain relief.
+---@field speed integer
+---@field power_rating number
+---@field speed_rating number
+---@field ranged_target_size number
+---@field underwater boolean
+---@field on_ground boolean
+---@field digging boolean
+---@field warm boolean
+---@field has_weapon boolean
+---@field effect_count integer
+---@field type_id string Monster type id for monsters; empty string for characters.
+---@field friendly? boolean Whether the creature is friendly (monsters and non-hostile characters).
+---@field friendly_value? integer Raw monster friendliness counter; present for monsters.
+---@field anger? integer Raw monster anger value; present for monsters.
+---@field morale? integer Raw monster morale value; present for monsters.
+---@field difficulty? number Monster difficulty rating; present for monsters.
+---@field grab_strength? integer Monster grab strength; present for monsters.
+---@field size_index? integer Numeric monster size index; present for monsters.
+---@field vision_range? integer Monster sight range; present for monsters.
+
+---@class CcbCreatureNearbyPage
+---@field items table[] Dense bounded array of nearby creature entries (`handle`, `snapshot`, etc.).
+---@field total integer Total matching creatures before pagination.
+---@field returned integer Number of entries returned in `items`.
+---@field offset integer Requested pagination offset.
+---@field radius integer Effective search radius.
+---@field limit integer Effective page size limit.
+---@field kind string Applied creature kind filter.
+---@field attitude string Applied attitude filter.
+---@field origin TripointCoord Absolute map-square search origin.
+---@field visible_only boolean Whether results were filtered by observer vision.
+---@field include_avatar boolean Whether the avatar was eligible.
+---@field include_hallucinations boolean Whether hallucinations were eligible.
+---@field has_more boolean Whether more matches remain beyond this page.
+---@field truncated boolean Whether the full match set exceeded this page.
 
 ---@class CcbCreaturesApi
 local CcbCreaturesApi = {}
@@ -18919,7 +20487,7 @@ function CcbCreaturesApi.has_body_type(creature, body_type) end
 
 ---@param observer GameHandle Exact live Character observer handle.
 ---@param options? CcbCreatureNearbyOptions Query limits and filters; results contain generation-safe handles and detached values.
----@return CcbResult result
+---@return CcbCreatureNearbyPage|CcbResult page Returns a bare CcbCreatureNearbyPage on valid handle, or a CcbResult error envelope (`ok = false`) on invalid handle or unavailable map.
 function CcbCreaturesApi.nearby(observer, options) end
 
 ---@class CcbVisibleMonsterSummary
@@ -18945,7 +20513,7 @@ function CcbCreaturesApi.has_line_of_sight(observer, target) end
 
 ---@param observer GameHandle Exact live avatar handle; NPC/monster/other Character handles fail closed.
 ---@param direction string One of N/NE/E/SE/S/SW/W/NW/L.
----@return CcbVisibleMonsterSummary
+---@return CcbVisibleMonsterSummary|CcbResult summary Returns a bare CcbVisibleMonsterSummary on valid avatar handle, or a CcbResult error envelope (`ok = false`) on invalid/non-avatar handle.
 function CcbCreaturesApi.visible_monsters(observer, direction) end
 
 ---@class CcbTimeSnapshot
@@ -19083,6 +20651,11 @@ function CcbPlatformServices.nearby_creatures_snapshot(character, radius, limit)
 ---@field query? string Filter identifier or translated name.
 ---@field order? "id"|"native" Default id; native preserves loaded registry order after filtering.
 
+---@class CcbVitaminStateQueryOptions
+---@field offset? integer Non-negative page offset.
+---@field limit? integer Bounded page limit.
+---@field query? string Optional substring filter.
+
 ---@class CcbVitaminsApi
 local CcbVitaminsApi = {}
 
@@ -19090,6 +20663,37 @@ local CcbVitaminsApi = {}
 ---@param options? CcbVitaminDefinitionQuery
 ---@return table page Contains items, total, offset, limit, returned and has_more; items contain vitamin GameIds in id.
 function CcbVitaminsApi.definitions(options) end
+
+---@param id GameId GameId<vitamin>.
+---@return table Detached vitamin definition snapshot.
+function CcbVitaminsApi.definition(id) end
+
+---@param character GameHandle Exact live Character.
+---@param options? CcbVitaminStateQueryOptions
+---@return CcbResult result `value` is a bounded page of vitamin state snapshots.
+function CcbVitaminsApi.list(character, options) end
+
+---@param character GameHandle Exact live Character.
+---@param id GameId GameId<vitamin>.
+---@return CcbResult result `value` is a detached vitamin state snapshot.
+function CcbVitaminsApi.get(character, id) end
+
+---@param character GameHandle Exact live Character.
+---@param id GameId GameId<vitamin>.
+---@param amount integer Target vitamin amount.
+---@return CcbResult
+function CcbVitaminsApi.set(character, id, amount) end
+
+---@param character GameHandle Exact live Character.
+---@param id GameId GameId<vitamin>.
+---@param delta integer Signed vitamin delta.
+---@return CcbResult
+function CcbVitaminsApi.modify(character, id, delta) end
+
+---@param character GameHandle Exact live Character.
+---@param id GameId GameId<vitamin>.
+---@return CcbResult
+function CcbVitaminsApi.reset_daily(character, id) end
 
 ---@class CcbRegistryQuery
 ---@field offset? integer
@@ -19114,6 +20718,18 @@ function CcbVitaminsApi.definitions(options) end
 
 ---@class CcbRegistryDefinitionsApi
 local CcbRegistryDefinitionsApi = {}
+
+---@return string[] Supported typed GameId definition kinds.
+function CcbRegistryDefinitionsApi.kinds() end
+
+---@param kind string Supported typed GameId definition kind.
+---@return table Detached descriptor for the definition kind.
+function CcbRegistryDefinitionsApi.describe(kind) end
+
+---@param id GameId
+---@return boolean
+function CcbRegistryDefinitionsApi.exists(id) end
+
 ---@param id GameId
 ---@return CcbRegistryTypedSnapshot? snapshot
 function CcbRegistryDefinitionsApi.get(id) end
@@ -19123,9 +20739,16 @@ function CcbRegistryDefinitionsApi.get(id) end
 ---@return table page Item entries include `book_skill` when `details` is true and the book teaches a skill.
 function CcbRegistryDefinitionsApi.list(kind, options) end
 
+---@return integer Monotonic registry revision counter.
+function CcbRegistryDefinitionsApi.revision() end
+
 ---@class CcbRegistryApi
 ---@field definitions CcbRegistryDefinitionsApi
 local CcbRegistryApi = {}
+
+---@return string[] Supported raw registry kind names.
+function CcbRegistryApi.kinds() end
+
 ---@param kind string
 ---@param id string
 ---@return CcbRegistryRawSnapshot? snapshot
@@ -19136,16 +20759,49 @@ function CcbRegistryApi.get(kind, id) end
 ---@return table page Item entries include `book_skill` when `details` is true and the book teaches a skill.
 function CcbRegistryApi.list(kind, options) end
 
+---@return integer Monotonic registry revision counter.
+function CcbRegistryApi.revision() end
+
 ---Read the native monster definition's default faction as raw text.
 ---Unknown IDs retain the native factory diagnostic and fallback definition.
 ---@param id string Raw monster ID, including empty, NUL-containing and long names; no snapshot ID validation.
 ---@return string faction Native default faction ID text.
 function CcbRegistryApi.monster_default_faction(id) end
 
+---@class CcbMonsterSpawnOptions
+---@field min_radius? integer Minimum placement radius (0..60).
+---@field max_radius? integer Maximum placement radius (0..60).
+---@field outdoor_only? boolean Restrict placement to outdoor tiles.
+---@field indoor_only? boolean Restrict placement to indoor tiles.
+---@field open_air_allowed? boolean Permit open-air placement.
+---@field upgrade? boolean Apply native monster upgrade after placement.
+---@field friendly? boolean Set permanent friendliness on spawn.
+---@field pet? boolean Mark the spawned monster as a player pet.
+---@field pacified? boolean Mark the spawned monster as pacified.
+---@field hallucination? boolean Spawn as a hallucination.
+---@field temporary_drop_items? boolean Allow temporary spawned monsters to drop items/corpses.
+---@field name? string Optional custom name for the monster.
+---@field summoner? GameHandle Optional summoner Creature handle.
+---@field lifespan? TimeDuration|{minimum:TimeDuration,maximum:TimeDuration} Optional summon/hallucination lifespan.
+
+---@class CcbHallucinationSpawnOptions
+---@field monster? GameId Optional explicit GameId<monster> to hallucinate.
+---@field min_radius? integer Minimum placement radius (0..60).
+---@field max_radius? integer Maximum placement radius (0..60).
+---@field outdoor_only? boolean Restrict placement to outdoor tiles.
+---@field indoor_only? boolean Restrict placement to indoor tiles.
+---@field open_air_allowed? boolean Permit open-air placement.
+---@field lifespan? TimeDuration|{minimum:TimeDuration,maximum:TimeDuration} Optional hallucination lifespan.
+
 ---@class CcbSpawnsApi
 local CcbSpawnsApi = {}
 
----Select one monster using the native group weights and game RNG.
+---Return detached candidate members of a registered monster group.
+---@param monster_group GameId GameId<monster_group>.
+---@return table[]
+function CcbSpawnsApi.group_members(monster_group) end
+
+---Select one monster using the native group weights and RNG.
 ---@param group GameId GameId<monster_group>.
 ---@return GameId monster GameId<monster>.
 function CcbSpawnsApi.choose_monster_from_group(group) end
@@ -19156,6 +20812,23 @@ function CcbSpawnsApi.choose_monster_from_group(group) end
 ---@param upgrade? boolean Apply native monster upgrade after placement; defaults to true.
 ---@return CcbResult result Value contains handle, monster, position and hallucination; blocked when no position exists.
 function CcbSpawnsApi.monster(monster_type, position, radius, upgrade) end
+
+---@param monster_type GameId GameId<monster>.
+---@param position TripointCoord Loaded absolute map-square center.
+---@param options? CcbMonsterSpawnOptions
+---@return CcbResult result Value contains handle, monster, position and hallucination.
+function CcbSpawnsApi.monster_configured(monster_type, position, options) end
+
+---@param monster_group GameId GameId<monster_group>.
+---@param position TripointCoord Loaded absolute map-square center.
+---@param options? CcbMonsterSpawnOptions
+---@return CcbResult result Value contains handle, monster, position and hallucination.
+function CcbSpawnsApi.monster_from_group(monster_group, position, options) end
+
+---@param position TripointCoord Loaded absolute map-square center.
+---@param options? CcbHallucinationSpawnOptions
+---@return CcbResult result Value contains spawned, handle, kind, and position.
+function CcbSpawnsApi.hallucination(position, options) end
 
 ---@class CcbMonsterPopulationOptions
 ---@field count? integer|fun():integer Real-monster attempts, 0..2147483647; defaults to one. A synchronous provider runs once after native prototype construction, before placement, and is never retained.
@@ -19276,6 +20949,30 @@ function CcbMonstersApi.set_friendly(monster, friendly) end
 ---@param values CcbMonsterDispositionOptions
 ---@return CcbResult
 function CcbMonstersApi.set_disposition(monster, values) end
+
+---@param monster GameHandle Exact live monster.
+---@param deltas CcbMonsterDispositionOptions Signed anger, morale, and friendly deltas.
+---@return CcbResult
+function CcbMonstersApi.modify_disposition(monster, deltas) end
+
+---@param monster GameHandle Exact live monster.
+---@param lifespan TimeDuration Summon lifespan duration.
+---@param summoner? GameHandle Optional summoner Creature handle.
+---@param temporary_drop_items? boolean Whether the temporary summon drops items/corpse on death.
+---@return CcbResult
+function CcbMonstersApi.set_summon(monster, lifespan, summoner, temporary_drop_items) end
+
+---@param origin TripointCoord Absolute map-square center.
+---@param species GameId|GameId[] Single GameId<species> or dense array of species IDs.
+---@param options? CcbNearbyMonsterCountOptions
+---@return CcbResult result `value` is the matching monster count.
+function CcbMonstersApi.count_species_nearby(origin, species, options) end
+
+---@param origin TripointCoord Absolute map-square center.
+---@param groups GameId|GameId[] Single GameId<monster_group> or dense array of monster group IDs.
+---@param options? CcbNearbyMonsterCountOptions
+---@return CcbResult result `value` is the matching monster count.
+function CcbMonstersApi.count_groups_nearby(origin, groups, options) end
 
 ---@class CcbMonsterDefinitionDeathPayload
 ---@field monster_type_id string Native id of the dying monster.
