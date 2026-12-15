@@ -43,7 +43,6 @@ struct comp_candidate {
     bool drop = false;
 };
 
-wide_route mapped_route_from_segment( const road_segment &road );
 void append_cross_junction( std::vector<bridge_cross_junction> &out, const wide_bridge_span &span,
                             const wide_route &jr, const highway_stroke &other, bool is_local,
                             const std::function<bool( point )> &on_land );

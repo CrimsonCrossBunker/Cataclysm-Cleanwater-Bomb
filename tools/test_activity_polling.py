@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Run the production activity loop with a fake clock and actor."""
+
 from pathlib import Path
 import os
 import subprocess
@@ -16,34 +17,47 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class ActivityPollingTest(unittest.TestCase):
     def test_activity_steps_yield_to_input(self):
-        source = Path(os.environ.get(
-            'CCB_DO_TURN_SOURCE',
-            ROOT / 'src/domains/game/do_turn.cpp'
-        )).read_text()
-        marker = 'void process_avatar_activity( Character &u, ccb::sim::WorldRuntime &wr,'
+        source = Path(
+            os.environ.get(
+                "CCB_DO_TURN_SOURCE", ROOT / "src/domains/game/do_turn.cpp"
+            )
+        ).read_text()
+        marker = (
+            "void process_avatar_activity( Character &u, "
+            "ccb::sim::WorldRuntime &wr,"
+        )
         if marker in source:
             body = braced_block(source, source.index(marker))
         else:
-            legacy_marker = 'void process_avatar_activity( avatar &u )'
-            loop = braced_block(source, source.index(
-                'while( u.get_moves() > 0 && u.activity )'))
-            body = legacy_marker + ' {' + loop + '}'
+            legacy_marker = "void process_avatar_activity( avatar &u )"
+            loop = braced_block(
+                source,
+                source.index("while( u.get_moves() > 0 && u.activity )"),
+            )
+            body = legacy_marker + " {" + loop + "}"
         # Replace only the clock provider, not scheduling or activity logic.
-        body = body.replace('std::chrono::steady_clock::now()', 'clock_now()')
+        body = body.replace("std::chrono::steady_clock::now()", "clock_now()")
         with tempfile.TemporaryDirectory() as temp:
-            cpp = Path(temp) / 'probe.cpp'
-            binary = Path(temp) / 'probe'
-            cpp.write_text(FIXTURE.replace('// PRODUCTION', body))
-            build = subprocess.run([os.environ.get(
-                'CXX', 'c++'), '-std=c++17', str(cpp), '-o', str(binary)],
-                capture_output=True, text=True)
+            cpp = Path(temp) / "probe.cpp"
+            binary = Path(temp) / "probe"
+            cpp.write_text(FIXTURE.replace("// PRODUCTION", body))
+            build = subprocess.run(
+                [
+                    os.environ.get("CXX", "c++"),
+                    "-std=c++17",
+                    str(cpp),
+                    "-o",
+                    str(binary),
+                ],
+                capture_output=True,
+                text=True,
+            )
             self.assertEqual(build.returncode, 0, build.stderr)
-            run = subprocess.run([str(binary)],
-                                 capture_output=True, text=True)
+            run = subprocess.run([str(binary)], capture_output=True, text=True)
             self.assertEqual(run.returncode, 0, run.stderr)
 
 
-FIXTURE = r'''
+FIXTURE = r"""
 #include <cassert>
 #include <chrono>
 int elapsed=0, calls=0, polls=0;
@@ -71,7 +85,9 @@ struct ChoiceSession {
 struct WorldRuntime {
     std::chrono::steady_clock::time_point last_poll{};
     ChoiceSession choices{};
-    std::chrono::steady_clock::time_point &activity_interrupt_poll_time() { return last_poll; }
+    std::chrono::steady_clock::time_point &activity_interrupt_poll_time() {
+        return last_poll;
+    }
     ChoiceSession &activity_choices() { return choices; }
 };
 struct ScopedChoiceSession {
@@ -124,6 +140,6 @@ int main() {
     process_avatar_activity(player, g_runtime, true);
     assert(calls==4 && polls==4 && player.moves==0);
 }
-'''
-if __name__ == '__main__':
+"""
+if __name__ == "__main__":
     unittest.main()

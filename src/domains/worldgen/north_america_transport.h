@@ -69,6 +69,8 @@ std::vector<road_cell> road_network( const ccb::sim::WorldRuntime *world, point_
 // STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::vector<road_cell> road_network( point_abs_omt origin, int width, int height,
                                      bool include_local_streets = true );
+std::vector<bool> mapped_road_footprint( point_abs_omt origin, int width, int height,
+        unsigned minimum_lanes );
 std::vector<unsigned> chart_roads( const ccb::sim::WorldRuntime *world, point_abs_omt origin,
                                    int width, int height, int stride );
 // STEP3-LEGACY-WRAPPER (LF-ONLY)
@@ -79,11 +81,11 @@ bool draw_mapped_road( mapgendata &dat );
 std::vector<unsigned char> wide_highway_footprint( const ccb::sim::WorldRuntime *world,
         point_abs_omt origin, int width, int height, bool mapped, bool arterials );
 bool controlled_highway_at( const ccb::sim::WorldRuntime *world, point_abs_omt tile,
-                              bool city_streets );
+                            bool city_streets );
 bool wide_highway_at( const ccb::sim::WorldRuntime *world, point_abs_omt tile,
                       bool mapped, bool city_streets );
 bool highway_service_connection_at( const ccb::sim::WorldRuntime *world, point_abs_omt tile,
-                                      bool city_streets );
+                                    bool city_streets );
 bool dry_road_site( const ccb::sim::WorldRuntime *world, point_abs_omt position );
 std::vector<highway_service_site> highway_services( const ccb::sim::WorldRuntime *world,
         point_abs_omt origin, int width, int height, bool city_streets );

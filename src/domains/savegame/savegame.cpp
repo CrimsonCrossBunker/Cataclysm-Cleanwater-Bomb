@@ -22,6 +22,7 @@
 #include "domains/systems/debug.h"
 #include "domains/npc/faction.h"
 #include "domains/items/item_wakeup.h"
+#include "domains/systems/input_enums.h"
 #include "domains/systems/json_loader.h"
 #include "domains/worldgen/mapgen_post_process.h"
 #include "domains/systems/messages.h"

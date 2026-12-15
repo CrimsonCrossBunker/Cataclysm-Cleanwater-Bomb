@@ -28,11 +28,6 @@
 #include "scripting/lua_platform/variables/variables_internal.h"
 #include "sim/world/world_runtime.h"
 
-namespace cata::lua_platform
-{
-struct script_null_value;
-} // namespace cata::lua_platform
-
 namespace cata::lua_platform::variables_detail
 {
 namespace
@@ -436,8 +431,8 @@ sol::table get_context_variable_tripoint(
     sol::table value = state.create_table();
     value["exists"] = exists;
     value["value"] = exists ? sol::make_object( state, script_tripoint_coord::from_native(
-            coords::origin::abs, coords::scale::map_square,
-            context_variable_tripoint( stored ).raw() ) ) :
+                         coords::origin::abs, coords::scale::map_square,
+                         context_variable_tripoint( stored ).raw() ) ) :
                      sol::make_object( state, sol::nil );
     return make_game_value_result(
                state, sol::make_object( state, std::move( value ) ) );
@@ -595,7 +590,7 @@ sol::table resolve_variable(
                        state, sol::make_object( state, std::move( result ) ) );
         }
         const resolved_variable_talker resolved = resolve_variable_talker(
-                *selected_actor, runtime_generation, world_generation );
+                    *selected_actor, runtime_generation, world_generation );
         if( resolved.error ) {
             return make_game_error_result( state, *resolved.error );
         }

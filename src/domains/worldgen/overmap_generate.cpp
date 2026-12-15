@@ -31,8 +31,8 @@ static const oter_type_str_id oter_type_sub_station( "sub_station" );
 void overmap::load_pregenerated_overmap_if_configured()
 {
     const oter_id omt_outside_defined_omap = static_cast<oter_id>
-        ( options_manager::get_option<std::string>( world() != nullptr ? world()->options() : nullptr,
-                "OUTSIDE_DEFINED_OMAP_OMT" ) );
+            ( options_manager::get_option<std::string>( world() != nullptr ? world()->options() : nullptr,
+                    "OUTSIDE_DEFINED_OMAP_OMT" ) );
     const std::string overmap_pregenerated_path =
         options_manager::get_option<std::string>( world() != nullptr ? world()->options() : nullptr,
                 "OVERMAP_PREGENERATED_PATH" );
@@ -46,7 +46,7 @@ void overmap::load_pregenerated_overmap_if_configured()
     static const std::string fname = "%s/overmap_%d_%d.omap.gz";
 #endif
     const cata_path fpath = PATH_INFO::moddir() / string_format( fname,
-        overmap_pregenerated_path, pos().x(), pos().y() );
+                            overmap_pregenerated_path, pos().x(), pos().y() );
     dbg( D_INFO ) << "trying" << fpath;
     if( !read_from_file_optional_json( fpath, [this, &fpath]( const JsonValue & jv ) {
     unserialize_omap( jv, fpath );
@@ -86,11 +86,17 @@ void overmap::finalize_generated_layers_and_spawns( bool atlas )
             for( int x = 0; x < OMAPX; ++x ) {
                 const tripoint_om_omt p( x, y, 0 );
                 const oter_id original = ter( p );
+                if( overmap_special_placements.count( p ) || is_atlas_road_reserved( p ) ) {
+                    continue;
+                }
                 const oter_id habitat = north_america::wilderness_terrain( origin + p.xy().raw(), original );
                 if( habitat != original ) {
                     ter_set( p, habitat );
                 }
             }
+        }
+        if( settings->place_roads ) {
+            place_atlas_field_access();
         }
     }
 
@@ -103,6 +109,7 @@ void overmap::generate( const std::vector<const overmap *> &neighbor_overmaps,
                         overmap_special_batch &enabled_specials )
 {
     dbg( D_INFO ) << "overmap::generate start…";
+    atlas_road_reservations.clear();
     load_pregenerated_overmap_if_configured();
 
     const bool atlas = north_america::active( world() );
@@ -151,10 +158,14 @@ void overmap::generate( const std::vector<const overmap *> &neighbor_overmaps,
         highway_paths = place_highways( neighbor_overmaps );
     }
     const std::vector<north_america::road_cell> atlas_streets = atlas &&
-        ( atlas_transport || settings->city_spec ) ?
-        north_america::road_network( world(), global_base_point(), OMAPX, OMAPY ) :
-        std::vector<north_america::road_cell> {};
+            ( atlas_transport || settings->city_spec ) ?
+            north_america::road_network( world(), global_base_point(), OMAPX, OMAPY ) :
+            std::vector<north_america::road_cell> {};
     if( !atlas_streets.empty() ) {
+        if( atlas_transport ) {
+            atlas_road_reservations = north_america::mapped_road_footprint( global_base_point(),
+                                      OMAPX, OMAPY, settings->place_roads ? 0 : 4 );
+        }
         if( settings->city_spec && settings->get_settings_city().city_size > 0 ) {
             place_atlas_campuses( atlas_streets, atlas_water );
         }
@@ -227,7 +238,7 @@ bool overmap::generate_sub( const int z )
     oter_above_actions = {
         {
             oter_type_road_nesw_manhole.id(),
-                                       [&]( const tripoint_om_omt & p )
+            [&]( const tripoint_om_omt & p )
             {
                 ter_set( p, oter_sewer_isolated.id() );
                 sewer_points.emplace_back( p.xy() );
@@ -466,9 +477,9 @@ std::vector<tripoint_om_omt> overmap::get_neighbor_border( const point_rel_om &d
 
     return iterx ?
            line_to( tripoint_om_omt( distance_corner, edges.y(), 0 ), tripoint_om_omt( corner_upper, edges.y(),
-                   z ) ) :
+                    z ) ) :
            line_to( tripoint_om_omt( edges.x(), distance_corner, 0 ), tripoint_om_omt( edges.x(), corner_upper,
-                   z ) );
+                    z ) );
 }
 
 std::vector<tripoint_om_omt> overmap::get_border( const point_rel_om &direction, int z,
@@ -494,13 +505,13 @@ void overmap::calculate_forestosity()
     }
     const region_settings_forest &settings_forest = settings->get_settings_forest();
     float northern_forest_increase = settings_forest.forest_increase[static_cast<int>
-        ( om_direction::type::north )];
+                                     ( om_direction::type::north )];
     float eastern_forest_increase = settings_forest.forest_increase[static_cast<int>
-        ( om_direction::type::east )];
+                                    ( om_direction::type::east )];
     float western_forest_increase = settings_forest.forest_increase[static_cast<int>
-        ( om_direction::type::west )];
+                                    ( om_direction::type::west )];
     float southern_forest_increase = settings_forest.forest_increase[static_cast<int>
-        ( om_direction::type::south )];
+                                     ( om_direction::type::south )];
     const point_abs_om this_om = pos();
     if( western_forest_increase != 0 && this_om.x() < 0 ) {
         forest_size_adjust -= this_om.x() * western_forest_increase;
@@ -528,11 +539,11 @@ void overmap::calculate_urbanity()
         return;
     }
     int northern_urban_increase = settings->urban_increase[static_cast<int>
-        ( om_direction::type::north )];
+                                  ( om_direction::type::north )];
     int eastern_urban_increase = settings->urban_increase[static_cast<int>( om_direction::type::east )];
     int western_urban_increase = settings->urban_increase[static_cast<int>( om_direction::type::west )];
     int southern_urban_increase = settings->urban_increase[static_cast<int>
-        ( om_direction::type::south )];
+                                  ( om_direction::type::south )];
     if( northern_urban_increase == 0 && eastern_urban_increase == 0 && western_urban_increase == 0 &&
         southern_urban_increase == 0 ) {
         return;

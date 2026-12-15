@@ -84,14 +84,15 @@ TransportWorldCache *get_transport_cache( const ccb::sim::WorldRuntime *const wo
 
 // Street axis, urban link, road_network, and chart_roads live in north_america_transport_streets.cpp.
 
-namespace
-{
 const oter_id &road_neighbor( const mapgendata &dat, om_direction::type direction )
 {
     return dat.neighbor_at( static_cast<om_direction::type>(
                                 modulo( static_cast<int>( direction ) -
                                         dat.terrain_type()->get_rotation(), 4 ) ) );
 }
+
+namespace
+{
 
 int taper_width( int edge, int interior, int distance, int length )
 {
@@ -292,7 +293,7 @@ bool draw_atlas_road_bridge( mapgendata &dat )
     for( const auto dir : om_direction::all ) {
         const point delta = om_direction::displace( dir ).raw();
         const road_cell &other = neighbors[4 + delta.y * 3 + delta.x];
-        const oter_id &adjacent = road_neighbor( dat, dir );
+        const oter_id &adjacent = transport_detail::road_neighbor( dat, dir );
         int width = 8;
         if( adjacent->get_type_id() == oter_type_atlas_road_bridge ) {
             width = std::min( half_width, width_for( other ) );

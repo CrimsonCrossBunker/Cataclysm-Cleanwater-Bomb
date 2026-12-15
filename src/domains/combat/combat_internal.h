@@ -28,7 +28,7 @@ class Creature;
 class creature_tracker;
 class item;
 class item_location;
-class itype;
+struct itype;
 class ma_technique;
 class map;
 class optional_vpart_position;

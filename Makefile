@@ -247,6 +247,9 @@ ifeq ($(TESTS), 1)
   endif
 endif
 
+ifeq ($(UNIVERSAL_BINARY), 1)
+  override PCH = 0
+endif
 ifndef PCH
   PCH = 1
 endif
@@ -428,7 +431,7 @@ else
   # (e.g. std::reference_wrapper<vehicle>) is link-compatible across TUs.
   GCC_MAJOR := $(shell $(CROSS)$(OS_COMPILER) -dumpversion 2>/dev/null | cut -d. -f1)
   ifeq ($(shell expr $(GCC_MAJOR) \>= 16 2>/dev/null), 1)
-    CXX_WARNINGS += -Wno-error=sfinae-incomplete -Wno-error=maybe-uninitialized
+    CXX_WARNINGS += -Wno-error=sfinae-incomplete -Wno-error=maybe-uninitialized -Wno-error=array-bounds
   endif
 endif
 
@@ -491,6 +494,9 @@ ifeq ($(RELEASE), 1)
       LTOFLAGS += -flto
     else
       LTOFLAGS += -flto=jobserver -flto-odr-type-merging
+      ifeq ($(shell expr $(GCC_MAJOR) \<= 9 2>/dev/null), 1)
+        LTOFLAGS += -Wno-error=uninitialized -Wno-error=maybe-uninitialized
+      endif
     endif
   endif
   LTOFLAGS += -Wodr
@@ -1262,8 +1268,10 @@ $(CCB_HEADLESS_TARGET): $(CCB_HEADLESS_OBJS) $(LUA_PLATFORM_LINK_MODE_STAMP)
 	+$(LD) $(W32FLAGS) -o $@ $(CCB_HEADLESS_OBJS) $(CCB_HEADLESS_LDFLAGS)
 -include $(CCB_HEADLESS_MAIN_OBJ:.o=.d)
 
+ifneq ($(PCH_P),)
 $(PCH_P): $(PCH_H)
 	-$(COMPILE.cc) $(OUTPUT_OPTION) -MMD -MP -Wno-error $<
+endif
 
 $(BUILD_PREFIX)$(TARGET_NAME).a: $(OBJS) $(LUA_PLATFORM_LINK_MODE_STAMP)
 	$(RM) $@
@@ -1310,9 +1318,11 @@ $(ODIR)/%.inc: $(SRC_DIR)/%.cpp
 	$(COMPILE.cc) -o /dev/null -Wno-error -H -E $< 2> $@
 
 $(ODIR)/%.inc: $(SRC_DIR)/%.cc
+	@mkdir -p $(@D)
 	$(COMPILE.cc) -o /dev/null -Wno-error -H -E $< 2> $@
 
 $(ODIR)/%.inc: $(SRC_DIR)/%.c
+	@mkdir -p $(@D)
 	$(COMPILE.c) -o /dev/null -Wno-error -H -E $< 2> $@
 
 .PHONY: includes
@@ -1320,28 +1330,33 @@ includes: $(OBJS:.o=.inc)
 	+make -C tests includes
 
 $(ODIR)/third-party/%.o: $(SRC_DIR)/third-party/%.cpp
+	@mkdir -p $(@D)
 	$(COMPILE.cc) $(OUTPUT_OPTION) -w -MMD -MP $<
 
 $(ODIR)/third-party/%.o: $(SRC_DIR)/third-party/%.cc
+	@mkdir -p $(@D)
 	$(COMPILE.cc) $(OUTPUT_OPTION) -w -MMD -MP $<
 
 $(ODIR)/third-party/%.o: $(SRC_DIR)/third-party/%.c
+	@mkdir -p $(@D)
 	$(COMPILE.c) $(OUTPUT_OPTION) -x c $(CFLAGS) -w -MMD -MP $<
 
 $(ODIR)/lua/%.o: $(SRC_DIR)/lua/%.c
+	@mkdir -p $(@D)
 	$(COMPILE.c) $(OUTPUT_OPTION) -x c $(CFLAGS) $(LUA_NATIVE_CFLAGS) -w -MMD -MP $<
 
 $(ODIR)/%.o: $(SRC_DIR)/%.cpp $(PCH_P)
 	@mkdir -p $(@D)
 	$(COMPILE.cc) $(OUTPUT_OPTION) $(PCHFLAGS) -MD -MP $<
 
-$(ODIR)/legacy_frontends/%.o: CXXFLAGS += -I$(SRC_DIR)/legacy_frontends
-$(ODIR)/main.o: CXXFLAGS += -I$(SRC_DIR)/legacy_frontends
+$(ODIR)/legacy_frontends/%.o $(ODIR)/legacy_frontends/%.inc: CXXFLAGS += -I$(SRC_DIR)/legacy_frontends
+$(ODIR)/main.o $(ODIR)/main.inc: CXXFLAGS += -I$(SRC_DIR)/legacy_frontends
 
 # Some GCC/PCH dependency files omit this header; keep route callers in sync.
 $(addprefix $(ODIR)/,domains/game/game_io.o scripting/lua_platform/lua_platform_overmap.o domains/missions/mission_start.o domains/missions/mission_util.o domains/npc/npctalk.o domains/systems/overmapbuffer.o): $(SRC_DIR)/domains/systems/overmapbuffer.h
 
 $(ODIR)/%.o: $(SRC_DIR)/%.c
+	@mkdir -p $(@D)
 	$(COMPILE.c) $(OUTPUT_OPTION) -x c $(CFLAGS) -MMD -MP $<
 
 $(ODIR)/%.o: $(SRC_DIR)/%.rc
@@ -1364,7 +1379,7 @@ check-builtin-mod-manifest:
 $(BUILTIN_MODS_HEADER): tools/generate_builtin_mods.py tools/bundled_mod_metadata.py tools/lua_api/extract_translations.py $(BUILTIN_MOD_SOURCES) | check-builtin-mod-manifest
 	@:
 
-$(ODIR)/domains/systems/mod_manager.o: $(BUILTIN_MODS_HEADER)
+$(ODIR)/domains/systems/mod_manager.o $(ODIR)/domains/systems/mod_manager.inc: $(BUILTIN_MODS_HEADER)
 
 TEST_MO := data/mods/TEST_DATA/lang/mo/ru/LC_MESSAGES/TEST_DATA.mo
 

@@ -63,7 +63,9 @@ DEFAULT_L1_DOMAINS = Path("ai/refactor/l1-promoted-domains.txt")
 DEFAULT_LUA_CONTRACT = Path("data/lua/reference/ccb_platform_api_v1.json")
 
 SIM_SKIP_DIRS = function_metrics.SIM_SKIP_DIRS
-NON_VENDORED_SKIP_DIRS = frozenset({"third-party", "lua", "sol", "chkjson", "obj-lua"})
+NON_VENDORED_SKIP_DIRS = frozenset(
+    {"third-party", "lua", "sol", "chkjson", "obj-lua"}
+)
 SIM_ENTRY_FILES = function_metrics.SIM_ENTRY_FILES
 SOURCE_SUFFIXES = function_metrics.SOURCE_SUFFIXES
 
@@ -112,7 +114,9 @@ G4_PATTERNS: dict[str, re.Pattern[str]] = {
     "MAPBUFFER": re.compile(r"\bMAPBUFFER\b"),
     "world_generator": re.compile(r"\bworld_generator\b"),
     "active_world": re.compile(r"\bactive_world\b"),
-    "zone_manager::get_manager(": re.compile(r"\bzone_manager::get_manager\s*\("),
+    "zone_manager::get_manager(": re.compile(
+        r"\bzone_manager::get_manager\s*\("
+    ),
     "mission::find/reserve": re.compile(
         r"\bmission::(?:find|reserve[A-Za-z0-9_]*)\s*\("
     ),
@@ -147,13 +151,17 @@ U2_RE = re.compile(
     r"|\btry_choose_headless_[A-Za-z0-9_]+\b"
     r"|\bhas_active_ui_prompt_hook\b"
     r"|\b[A-Za-z0-9_]*_or_headless(?:_[A-Za-z0-9_]+)?\b"
-    r"|\b(?:is|has|can|should|use|in|needs|allow|wants|check)_[A-Za-z0-9_]*headless[A-Za-z0-9_]*\s*\("
-    r"|\b(?!mon_headless_)[A-Za-z0-9_]*headless_(?:choose|menu|prompt|ui)[A-Za-z0-9_]*\s*\("
+    r"|\b(?:is|has|can|should|use|in|needs|allow|wants|check)_[A-Za-z0-"
+    r"9_]*headless[A-Za-z0-9_]*\s*\("
+    r"|\b(?!mon_headless_)[A-Za-z0-9_]*headless_(?:choose|menu|prompt|ui)[A-"
+    r"Za-z0-9_]*\s*\("
     r"|\bg_in_headless_turn\b"
     r"|\bis_headless\b"
 )
-# R4.H-A4: Inlined SIM probes for attached prompt/presentation/bridge ports or scripted drivers
-# outside src/sim/prompts/ and src/sim/session/ are headless UI-presence branches (U2).
+# R4.H-A4: Inlined SIM probes for attached prompt/presentation/bridge ports or
+# scripted drivers
+# outside src/sim/prompts/ and src/sim/session/ are headless UI-presence
+# branches (U2).
 U2_PORT_PROBE_RE = re.compile(
     r"\b[a-z0-9_]*_(?:prompt|presentation|bridge)_port\s*\("
     r"|\bactive_scripted_prompt_driver\s*\("
@@ -161,15 +169,19 @@ U2_PORT_PROBE_RE = re.compile(
 )
 U2_PORT_PROBE_SKIP_PREFIXES = ("src/sim/prompts/", "src/sim/session/")
 
-U3_EXTRA_UI_HEADERS = frozenset({
-    "output_ui.h",
-    "input_popup.h",
-    "string_input_popup.h",
-})
+U3_EXTRA_UI_HEADERS = frozenset(
+    {
+        "output_ui.h",
+        "input_popup.h",
+        "string_input_popup.h",
+    }
+)
 U3_CATACURSES_RE = re.compile(r"\bcatacurses::")
 
 T1_LEGACY_RE = re.compile(r"\b(?:is_avatar|as_avatar)\s*\(")
-T1_PLAYER_FLAG_RE = re.compile(r"\b(?:requires_prompts|controllable_by_player)\b")
+T1_PLAYER_FLAG_RE = re.compile(
+    r"\b(?:requires_prompts|controllable_by_player)\b"
+)
 T1_RE = re.compile(
     r"\b(?:is_avatar|as_avatar|is_player_controlled|is_primary_player)\s*\("
     r"|\b(?:requires_prompts|controllable_by_player)\b"
@@ -197,13 +209,16 @@ K1_SYMBOL_PATTERNS: dict[str, re.Pattern[str]] = {
     "WorldRuntime": re.compile(r"\bWorldRuntime\b"),
 }
 K1_FWD_DECL_RE = re.compile(
-    r"^\s*(?:class|struct)\s+(?:CommandDispatcher|ChoiceSpec|MessageSink|WorldRuntime)\s*;\s*$"
+    r"^\s*(?:class|struct)\s+(?:CommandDispatcher|ChoiceSpec|MessageSink|"
+    r"WorldRuntime)\s*;\s*$"
 )
 
-ACTOR_CAPS_FILES = frozenset({
-    "src/sim/actors/actor_capabilities.h",
-    "src/sim/actors/actor_capabilities.cpp",
-})
+ACTOR_CAPS_FILES = frozenset(
+    {
+        "src/sim/actors/actor_capabilities.h",
+        "src/sim/actors/actor_capabilities.cpp",
+    }
+)
 MP_REACHABLE_DOMAIN_PREFIXES = (
     "src/domains/movement/",
     "src/domains/combat/",
@@ -216,17 +231,20 @@ MP_REACHABLE_DOMAIN_PREFIXES = (
     "src/session/multiplayer/",
     "src/mp_",
 )
-MP_REACHABLE_ACTIVITY_FILES = frozenset({
-    "src/activities/p1_move_pickup.cpp",
-    "src/activities/p1_drop_stash_farm.cpp",
-    "src/activities/p1_reload.cpp",
-    "src/activities/p1_craft.cpp",
-    "src/activities/p1_aim_ranged.cpp",
-    "src/activities/p1_consume_sleep_unload.cpp",
-    "src/activities/p1_insert_item.cpp",
-})
+MP_REACHABLE_ACTIVITY_FILES = frozenset(
+    {
+        "src/activities/p1_move_pickup.cpp",
+        "src/activities/p1_drop_stash_farm.cpp",
+        "src/activities/p1_reload.cpp",
+        "src/activities/p1_craft.cpp",
+        "src/activities/p1_aim_ranged.cpp",
+        "src/activities/p1_consume_sleep_unload.cpp",
+        "src/activities/p1_insert_item.cpp",
+    }
+)
 MP_REACHABLE_ROOT_RE = re.compile(
-    r"^src/(?:pickup|ranged.*|melee.*|ballistics|throw|npctalk.*|crafting.*|consume|avatar_action|handle_action.*)\.(?:h|cpp)$"
+    r"^src/(?:pickup|ranged.*|melee.*|ballistics|throw|npctalk.*|crafting.*|"
+    r"consume|avatar_action|handle_action.*)\.(?:h|cpp)$"
 )
 
 D1_RE = re.compile(r"\bactivity_handlers::")
@@ -242,10 +260,10 @@ D2_RE = re.compile(
 
 D3_MP_DYNAMIC_CAST_RE = re.compile(r"\bdynamic_cast\s*<[^>]*activity_actor")
 D3_MP_YOU_SUB_RE = re.compile(
-    r'\bfix_you_verb\b'
-    r'|\bmp_addressee_to_you\b'
-    r'|\baction_msgs_pending\b'
-    r'|\bhost_action_msgs_pending\b'
+    r"\bfix_you_verb\b"
+    r"|\bmp_addressee_to_you\b"
+    r"|\baction_msgs_pending\b"
+    r"|\bhost_action_msgs_pending\b"
     r'|\.replace\s*\([^;\n]*"You"'
 )
 D3_IS_REMOTE_PLAYER_RE = re.compile(r"\bis_remote_player\s*\(")
@@ -253,25 +271,27 @@ D3_IS_REMOTE_PLAYER_RE = re.compile(r"\bis_remote_player\s*\(")
 D4_MOVE_LOGIC_RE = re.compile(
     r"\b(?:move_cost|open_door|vertical_move|climb_cost)\b"
 )
-D5_SESSION_CTRL_RE = re.compile(
-    r"\bsession_controller\b|\bcontroller_state\b"
+D5_SESSION_CTRL_RE = re.compile(r"\bsession_controller\b|\bcontroller_state\b")
+D5_ENTITY_HANDLE_RE = re.compile(
+    r"\bstruct\s+entity_handle\b|\bentity_handle\b"
 )
-D5_ENTITY_HANDLE_RE = re.compile(r"\bstruct\s+entity_handle\b|\bentity_handle\b")
 
-ROOT_FORBIDDEN_UI_FILES = frozenset({
-    "sdlsound.cpp",
-    "sound_backend_sdl3.cpp",
-    "cursesport.cpp",
-    "ncurses_def.cpp",
-    "cata_imgui.cpp",
-    "uilist.cpp",
-    "popup.cpp",
-    "widget.cpp",
-    "tileset_loader.cpp",
-    "surroundings_menu.cpp",
-    "ui_manager.cpp",
-    "render3d.cpp",
-})
+ROOT_FORBIDDEN_UI_FILES = frozenset(
+    {
+        "sdlsound.cpp",
+        "sound_backend_sdl3.cpp",
+        "cursesport.cpp",
+        "ncurses_def.cpp",
+        "cata_imgui.cpp",
+        "uilist.cpp",
+        "popup.cpp",
+        "widget.cpp",
+        "tileset_loader.cpp",
+        "surroundings_menu.cpp",
+        "ui_manager.cpp",
+        "render3d.cpp",
+    }
+)
 
 
 @dataclass
@@ -300,19 +320,19 @@ def _is_forbidden_system_header(inc_path: str) -> bool:
 def _is_legacy_frontend_header(inc_path: str) -> bool:
     norm = inc_path.replace("\\", "/").lstrip("./")
     return (
-        norm.startswith("legacy_frontends/")
-        or "/legacy_frontends/" in norm
-        or inc_path in LEGACY_FRONTEND_HEADERS
-        or Path(inc_path).name in LEGACY_FRONTEND_HEADERS
-        or inc_path.endswith("/imtui/imtui.h")
+        norm.startswith("legacy_frontends/") or
+        "/legacy_frontends/" in norm or
+        inc_path in LEGACY_FRONTEND_HEADERS or
+        Path(inc_path).name in LEGACY_FRONTEND_HEADERS or
+        inc_path.endswith("/imtui/imtui.h")
     )
 
 
 def _is_mp_reachable_sim_path(rel_posix: str) -> bool:
     return (
-        rel_posix.startswith(MP_REACHABLE_DOMAIN_PREFIXES)
-        or rel_posix in MP_REACHABLE_ACTIVITY_FILES
-        or bool(MP_REACHABLE_ROOT_RE.match(rel_posix))
+        rel_posix.startswith(MP_REACHABLE_DOMAIN_PREFIXES) or
+        rel_posix in MP_REACHABLE_ACTIVITY_FILES or
+        bool(MP_REACHABLE_ROOT_RE.match(rel_posix))
     )
 
 
@@ -330,15 +350,19 @@ def _scan_one_file(task: tuple[str, str]) -> dict[str, Any]:
     # parts[0] == "src"
     in_legacy_frontends = len(parts) >= 2 and parts[1] == "legacy_frontends"
     in_sim = (
-        len(parts) >= 2
-        and parts[1] not in SIM_SKIP_DIRS
-        and path.suffix in SOURCE_SUFFIXES
-        and rel_posix not in SIM_ENTRY_FILES
+        len(parts) >= 2 and
+        parts[1] not in SIM_SKIP_DIRS and
+        path.suffix in SOURCE_SUFFIXES and
+        rel_posix not in SIM_ENTRY_FILES
     )
     in_mp = (
-        rel_posix.startswith("src/domains/multiplayer/")
-        or rel_posix.startswith("src/session/multiplayer/")
-        or (len(parts) == 2 and parts[1].startswith("mp_") and path.suffix in SOURCE_SUFFIXES)
+        rel_posix.startswith("src/domains/multiplayer/") or
+        rel_posix.startswith("src/session/multiplayer/") or
+        (
+            len(parts) == 2 and
+            parts[1].startswith("mp_") and
+            path.suffix in SOURCE_SUFFIXES
+        )
     )
     in_domains = len(parts) >= 2 and parts[1] == "domains"
     in_k1_scope = not rel_posix.startswith(("src/sim/", "src/protocol/"))
@@ -352,7 +376,9 @@ def _scan_one_file(task: tuple[str, str]) -> dict[str, Any]:
     k1_lines: list[str] = []
     u1_legacy_lines: dict[int, int] = {}
 
-    for idx, (raw_ln, code_ln) in enumerate(zip(raw_lines, stripped_lines), start=1):
+    for idx, (raw_ln, code_ln) in enumerate(
+        zip(raw_lines, stripped_lines), start=1
+    ):
         m = INCLUDE_RE.match(raw_ln)
         if m:
             inc = m.group("path")
@@ -365,9 +391,9 @@ def _scan_one_file(task: tuple[str, str]) -> dict[str, Any]:
                 if inc_name in ("game.h", "avatar.h"):
                     g3_hits += 1
                 if (
-                    _is_legacy_frontend_header(inc)
-                    or _is_forbidden_system_header(inc)
-                    or inc_name in U3_EXTRA_UI_HEADERS
+                    _is_legacy_frontend_header(inc) or
+                    _is_forbidden_system_header(inc) or
+                    inc_name in U3_EXTRA_UI_HEADERS
                 ):
                     u3_hits += 1
             continue
@@ -422,9 +448,15 @@ def _scan_one_file(task: tuple[str, str]) -> dict[str, Any]:
     }
 
     if in_sim:
-        g1_sub = {k: len(p.findall(non_include_code)) for k, p in G1_PATTERNS.items()}
-        g2_sub = {k: len(p.findall(non_include_code)) for k, p in G2_PATTERNS.items()}
-        g4_sub = {k: len(p.findall(non_include_code)) for k, p in G4_PATTERNS.items()}
+        g1_sub = {
+            k: len(p.findall(non_include_code)) for k, p in G1_PATTERNS.items()
+        }
+        g2_sub = {
+            k: len(p.findall(non_include_code)) for k, p in G2_PATTERNS.items()
+        }
+        g4_sub = {
+            k: len(p.findall(non_include_code)) for k, p in G4_PATTERNS.items()
+        }
         res["g1_sub"] = g1_sub
         res["g2_sub"] = g2_sub
         res["g4_sub"] = g4_sub
@@ -456,21 +488,37 @@ def _scan_one_file(task: tuple[str, str]) -> dict[str, Any]:
         )
         res["d1"] = len(D1_RE.findall(non_include_code))
         res["d2"] = len(D2_RE.findall(non_include_code))
-        res["d3_remote"] = len(D3_IS_REMOTE_PLAYER_RE.findall(non_include_code))
+        res["d3_remote"] = len(
+            D3_IS_REMOTE_PLAYER_RE.findall(non_include_code)
+        )
         res["d5_sess"] = len(D5_SESSION_CTRL_RE.findall(non_include_code))
         res["d5_handle"] = len(D5_ENTITY_HANDLE_RE.findall(non_include_code))
 
     if in_k1_scope:
-        k1_sub = {k: len(p.findall(k1_code)) for k, p in K1_SYMBOL_PATTERNS.items()}
+        k1_sub = {
+            k: len(p.findall(k1_code)) for k, p in K1_SYMBOL_PATTERNS.items()
+        }
         res["k1_sub"] = k1_sub
         res["k1"] = sum(k1_sub.values())
         has_cmd = k1_sub["CommandDispatcher"] > 0
         if has_cmd and (
-            (rel_posix.startswith(("src/domains/multiplayer/", "src/session/multiplayer/")) and "host" in path.name)
-            or (len(parts) == 2 and parts[1].startswith("mp_") and "host" in path.name)
+            (
+                rel_posix.startswith(
+                    ("src/domains/multiplayer/", "src/session/multiplayer/")
+                ) and
+                "host" in path.name
+            ) or
+            (
+                len(parts) == 2 and
+                parts[1].startswith("mp_") and
+                "host" in path.name
+            )
         ):
             res["k1_mp_host_cmd"] = True
-        if has_cmd and rel_posix in ("src/dev_bridge.cpp", "src/session/dev_bridge.cpp"):
+        if has_cmd and rel_posix in (
+            "src/dev_bridge.cpp",
+            "src/session/dev_bridge.cpp",
+        ):
             res["k1_mcp_cmd"] = True
 
     if in_mp:
@@ -525,7 +573,13 @@ def _evaluate_d4_d5_b1_b2_q(
         if has_movement_system:
             break
     if not has_movement_system:
-        d4_violations.append({"file": "src/", "reason": "missing MovementSystem::execute", "value": 1})
+        d4_violations.append(
+            {
+                "file": "src/",
+                "reason": "missing MovementSystem::execute",
+                "value": 1,
+            }
+        )
 
     target_move_wrappers = {
         "game::walk_move",
@@ -535,56 +589,113 @@ def _evaluate_d4_d5_b1_b2_q(
     decision_only_moves = {"npc::move", "monster::move"}
     for fn in func_res.functions:
         if fn.qualified_name in target_move_wrappers and fn.body_lines > 40:
-            d4_violations.append({
-                "file": f"{fn.path}:{fn.start_line}",
-                "reason": f"{fn.qualified_name} has {fn.body_lines} lines (>40)",
-                "value": fn.body_lines,
-            })
+            d4_violations.append(
+                {
+                    "file": f"{fn.path}:{fn.start_line}",
+                    "reason": f"{fn.qualified_name} has {fn.body_lines} lines "
+                              "(>40)",
+                    "value": fn.body_lines,
+                }
+            )
         if fn.qualified_name in decision_only_moves:
             fpath = root / fn.path
             if fpath.is_file():
-                lines = fpath.read_text(encoding="utf-8", errors="replace").splitlines()
-                body = "\n".join(lines[max(0, fn.start_line - 1):fn.end_line])
+                lines = fpath.read_text(
+                    encoding="utf-8", errors="replace"
+                ).splitlines()
+                body = "\n".join(
+                    lines[max(0, fn.start_line - 1): fn.end_line]
+                )
                 if D4_MOVE_LOGIC_RE.search(strip_comments_and_strings(body)):
-                    d4_violations.append({
-                        "file": f"{fn.path}:{fn.start_line}",
-                        "reason": f"{fn.qualified_name} still contains terrain/door/stair logic",
-                        "value": fn.body_lines,
-                    })
+                    d4_violations.append(
+                        {
+                            "file": f"{fn.path}:{fn.start_line}",
+                            "reason": (
+                                f"{fn.qualified_name} still contains terrain/"
+                                "door/stair logic"
+                            ),
+                            "value": fn.body_lines,
+                        }
+                    )
 
     # D5: Control & handles
     d5_violations: list[dict[str, Any]] = []
     has_pcr = False
     for cand in (root / "src/player_control.h", root / "src/sim"):
         if cand.is_file():
-            if "player_control_registry" in cand.read_text(encoding="utf-8", errors="replace"):
+            if "player_control_registry" in cand.read_text(
+                encoding="utf-8", errors="replace"
+            ):
                 has_pcr = True
         elif cand.is_dir():
             for p in cand.rglob("*.h"):
-                if "player_control_registry" in p.read_text(encoding="utf-8", errors="replace"):
+                if "player_control_registry" in p.read_text(
+                    encoding="utf-8", errors="replace"
+                ):
                     has_pcr = True
                     break
     if not has_pcr:
-        d5_violations.append({"file": "src/player_control.h", "reason": "missing player_control_registry", "value": 1})
+        d5_violations.append(
+            {
+                "file": "src/player_control.h",
+                "reason": "missing player_control_registry",
+                "value": 1,
+            }
+        )
 
     sess_ctrl_hits = sum(r["d5_sess"] for r in file_results)
     handle_hits = sum(r["d5_handle"] for r in file_results)
     if sess_ctrl_hits > 0:
-        d5_violations.append({"file": "src/sim/control/", "reason": "session_controller/controller_state references", "value": sess_ctrl_hits})
+        d5_violations.append(
+            {
+                "file": "src/sim/control/",
+                "reason": "session_controller/controller_state references",
+                "value": sess_ctrl_hits,
+            }
+        )
     if handle_hits > 0:
-        d5_violations.append({"file": "src/protocol/handles.h", "reason": "parallel entity_handle references", "value": handle_hits})
+        d5_violations.append(
+            {
+                "file": "src/protocol/handles.h",
+                "reason": "parallel entity_handle references",
+                "value": handle_hits,
+            }
+        )
 
     # B1: Build isolation in src/CMakeLists.txt
     cmake_file = root / "src/CMakeLists.txt"
     b1_violations: list[dict[str, Any]] = []
     if cmake_file.is_file():
         cm = cmake_file.read_text(encoding="utf-8", errors="replace")
-        if "add_library(ccb_sim" not in cm or "domains" not in cm.split("add_library(ccb_sim", 1)[1].split(")", 1)[0]:
-            b1_violations.append({"file": "src/CMakeLists.txt", "reason": "ccb_sim does not compile domains/ + activities/ + sim/", "value": 1})
+        if (
+            "add_library(ccb_sim" not in cm or
+            "domains" not in
+            cm.split("add_library(ccb_sim", 1)[1].split(")", 1)[0]
+        ):
+            b1_violations.append(
+                {
+                    "file": "src/CMakeLists.txt",
+                    "reason": "ccb_sim does not compile domains/ + activities/"
+                    " + sim/",
+                    "value": 1,
+                }
+            )
         if "ccb_headless" not in cm:
-            b1_violations.append({"file": "src/CMakeLists.txt", "reason": "missing ccb_headless target", "value": 1})
+            b1_violations.append(
+                {
+                    "file": "src/CMakeLists.txt",
+                    "reason": "missing ccb_headless target",
+                    "value": 1,
+                }
+            )
     else:
-        b1_violations.append({"file": "src/CMakeLists.txt", "reason": "missing src/CMakeLists.txt", "value": 1})
+        b1_violations.append(
+            {
+                "file": "src/CMakeLists.txt",
+                "reason": "missing src/CMakeLists.txt",
+                "value": 1,
+            }
+        )
 
     # B2: Existing gates
     arch_report = check_arch_boundaries_repo(root, strict_target=True)
@@ -592,7 +703,10 @@ def _evaluate_d4_d5_b1_b2_q(
     meta_ok = True
     if run_slow_meta and (root / "ai/project-map.yml").is_file():
         proc = subprocess.run(
-            [sys.executable, str(root / "tools/agent/check_project_metadata.py")],
+            [
+                sys.executable,
+                str(root / "tools/agent/check_project_metadata.py"),
+            ],
             cwd=root,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -642,9 +756,9 @@ def _evaluate_d4_d5_b1_b2_q(
     manifest_path = root / "ai/refactor/include-cleaner-protected.yml"
     checker_path = root / "tools/agent/check_include_hygiene.py"
     include_hygiene_manifest_ok = (
-        checker_path.is_file()
-        and manifest_path.is_file()
-        and not check_include_hygiene.verify_manifest(manifest_path)
+        checker_path.is_file() and
+        manifest_path.is_file() and
+        not check_include_hygiene.verify_manifest(manifest_path)
     )
 
     return {
@@ -669,7 +783,8 @@ def compute_frontend_to_sim_line_transfer(
     root: Path,
     base_rev: str,
 ) -> dict[str, Any]:
-    """Verify §4.9 #2 condition: lf_net_deleted >= ceil(0.8 * sim_net_added) and sim_net_added > 0."""
+    """Verify §4.9 #2 condition: lf_net_deleted >= ceil(0.8 * sim_net_added)
+    and sim_net_added > 0."""
     resolved_root = root.resolve()
     ensure_no_obj_lua(resolved_root)
 
@@ -686,7 +801,8 @@ def compute_frontend_to_sim_line_transfer(
         return {
             "base_rev": base_rev,
             "eligible": False,
-            "error": proc.stderr.strip() or f"git diff --numstat failed for {base_rev}",
+            "error": proc.stderr.strip() or
+            f"git diff --numstat failed for {base_rev}",
             "sim_added": 0,
             "sim_deleted": 0,
             "sim_net_added": 0,
@@ -709,7 +825,10 @@ def compute_frontend_to_sim_line_transfer(
 
     def is_lf_rel(rel: str) -> bool:
         p = Path(rel)
-        return rel.startswith("src/legacy_frontends/") and p.suffix in SOURCE_SUFFIXES
+        return (
+            rel.startswith("src/legacy_frontends/") and
+            p.suffix in SOURCE_SUFFIXES
+        )
 
     sim_added = 0
     sim_deleted = 0
@@ -720,7 +839,11 @@ def compute_frontend_to_sim_line_transfer(
         parts = line.split("\t")
         if len(parts) < 3:
             continue
-        add_s, del_s, rel = parts[0].strip(), parts[1].strip(), parts[2].strip()
+        add_s, del_s, rel = (
+            parts[0].strip(),
+            parts[1].strip(),
+            parts[2].strip(),
+        )
         if add_s == "-" or del_s == "-" or "obj-lua" in rel:
             continue
         add_n = int(add_s)
@@ -732,10 +855,18 @@ def compute_frontend_to_sim_line_transfer(
             lf_added += add_n
             lf_deleted += del_n
 
-    # When comparing a base commit against working tree, also count untracked new src/ files.
+    # When comparing a base commit against working tree, also count untracked
+    # new src/ files.
     if ".." not in base_rev:
         uproc = subprocess.run(
-            ["git", "ls-files", "--others", "--exclude-standard", "--", "src/"],
+            [
+                "git",
+                "ls-files",
+                "--others",
+                "--exclude-standard",
+                "--",
+                "src/",
+            ],
             cwd=resolved_root,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
@@ -751,7 +882,11 @@ def compute_frontend_to_sim_line_transfer(
                 fpath = resolved_root / rel
                 if not fpath.is_file():
                     continue
-                n_lines = len(fpath.read_text(encoding="utf-8", errors="replace").splitlines())
+                n_lines = len(
+                    fpath.read_text(
+                        encoding="utf-8", errors="replace"
+                    ).splitlines()
+                )
                 if is_sim_rel(rel):
                     sim_added += n_lines
                 elif is_lf_rel(rel):
@@ -759,7 +894,9 @@ def compute_frontend_to_sim_line_transfer(
 
     sim_net_added = sim_added - sim_deleted
     lf_net_deleted = lf_deleted - lf_added
-    required_lf_net_deleted = math.ceil(0.8 * sim_net_added - 1e-9) if sim_net_added > 0 else 0
+    required_lf_net_deleted = (
+        math.ceil(0.8 * sim_net_added - 1e-9) if sim_net_added > 0 else 0
+    )
     eligible = sim_net_added > 0 and lf_net_deleted >= required_lf_net_deleted
     return {
         "base_rev": base_rev,
@@ -787,7 +924,8 @@ def collect_metrics(
     wp_base: str | None = None,
     ratchet_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Scan repository (or selected files) and compute raw v2.2 metrics dictionary."""
+    """Scan repository (or selected files) and compute raw v2.2 metrics
+    dictionary."""
     resolved_root = root.resolve()
     ensure_no_obj_lua(resolved_root)
 
@@ -826,15 +964,20 @@ def collect_metrics(
             if len(rel_parts) == 1:
                 root_cpp_h_count += 1
                 if (
-                    path.name in ROOT_FORBIDDEN_UI_FILES
-                    or path.name.endswith("_ui.cpp")
-                    or path.name.startswith("sdl_")
-                    or (path.name.startswith("lua_platform") and path.suffix == ".cpp")
+                    path.name in ROOT_FORBIDDEN_UI_FILES or
+                    path.name.endswith("_ui.cpp") or
+                    path.name.startswith("sdl_") or
+                    (
+                        path.name.startswith("lua_platform") and
+                        path.suffix == ".cpp"
+                    )
                 ):
                     root_forbidden_ui_lua += 1
             scan_targets.append((str(path), rel_posix))
 
-    n_workers = workers or min(4, os.cpu_count() or 2, max(1, len(scan_targets)))
+    n_workers = workers or min(
+        4, os.cpu_count() or 2, max(1, len(scan_targets))
+    )
     if n_workers <= 1 or len(scan_targets) < 32:
         file_results = [_scan_one_file(t) for t in scan_targets]
     else:
@@ -849,7 +992,9 @@ def collect_metrics(
         workers=workers,
     )
 
-    exemptions = load_exemptions(exemptions_path or (resolved_root / DEFAULT_EXEMPTIONS))
+    exemptions = load_exemptions(
+        exemptions_path or (resolved_root / DEFAULT_EXEMPTIONS)
+    )
     exempt_paths = {
         str(e.get("path"))
         for e in exemptions
@@ -867,7 +1012,8 @@ def collect_metrics(
         run_slow_meta=run_slow_meta and files is None,
     )
 
-    # Combine libclang U1 callgraph hits and U1_LEGACY_RE per (file, line) without double-counting.
+    # Combine libclang U1 callgraph hits and U1_LEGACY_RE per (file, line)
+    # without double-counting.
     u1_ast_by_file_line: dict[str, Counter[int]] = {}
     u1_ast_by_file_total: Counter[str] = Counter()
     for call in func_res.u1_calls:
@@ -939,7 +1085,9 @@ def collect_metrics(
             try:
                 from check_rename_evasion import check_wp_rename_evasion
             except ImportError:  # pragma: no cover
-                from tools.agent.check_rename_evasion import check_wp_rename_evasion
+                from tools.agent.check_rename_evasion import (
+                    check_wp_rename_evasion,
+                )
             r1_raw = check_wp_rename_evasion(
                 resolved_root,
                 wp_base=wp_base,
@@ -1001,10 +1149,10 @@ def collect_metrics(
         {"file": r["rel_posix"], "lines": r["line_count"]}
         for r in file_results
         if (
-            r["in_sim"]
-            and r["suffix"] == ".h"
-            and r["line_count"] > 800
-            and r["rel_posix"] not in exempt_paths
+            r["in_sim"] and
+            r["suffix"] == ".h" and
+            r["line_count"] > 800 and
+            r["rel_posix"] not in exempt_paths
         )
     ]
     s3_over.sort(key=lambda x: (-x["lines"], x["file"]))
@@ -1014,7 +1162,8 @@ def collect_metrics(
             (
                 r["line_count"]
                 for r in file_results
-                if r["rel_posix"] == rel or r["rel_posix"].endswith("/" + Path(rel).name)
+                if r["rel_posix"] == rel or
+                r["rel_posix"].endswith("/" + Path(rel).name)
             ),
             0,
         )
@@ -1030,7 +1179,9 @@ def collect_metrics(
     g4_val = sum(r["g4"] for r in file_results)
     u1_val = sum(r["u1"] for r in file_results)
     u1_legacy_val = sum(r["u1_legacy"] for r in file_results)
-    u1_libclang_val = sum(u1_ast_by_file_total[rel] for rel in sim_paths_scanned)
+    u1_libclang_val = sum(
+        u1_ast_by_file_total[rel] for rel in sim_paths_scanned
+    )
     u2_val = sum(r["u2"] for r in file_results)
     u2_legacy_val = sum(r["u2_legacy"] for r in file_results)
     u2_port_probes_val = sum(r["u2_port_probes"] for r in file_results)
@@ -1046,7 +1197,9 @@ def collect_metrics(
     t2_legacy_val = sum(r["t2_legacy"] for r in file_results)
     d1_val = sum(r["d1"] for r in file_results)
     d2_val = sum(r["d2"] for r in file_results)
-    d3_val = sum(r["d3_dyn"] + r["d3_you"] + r["d3_remote"] for r in file_results)
+    d3_val = sum(
+        r["d3_dyn"] + r["d3_you"] + r["d3_remote"] for r in file_results
+    )
     domains_lua_inc = sum(r["domains_lua_inc"] for r in file_results)
     b0_val = int(b0_res.get("B0", 0))
     k1_val = sum(r["k1"] for r in file_results)
@@ -1093,7 +1246,10 @@ def collect_metrics(
             "D5": extra["d5_total_refs"],
             "B0": b0_val,
             "B1": len(extra["b1_violations"]),
-            "B2": extra["arch_errors"] + extra["arch_warnings"] + extra["ui_errors"] + (0 if extra["meta_ok"] else 1),
+            "B2": extra["arch_errors"] +
+            extra["arch_warnings"] +
+            extra["ui_errors"] +
+            (0 if extra["meta_ok"] else 1),
             "K1": k1_val,
             "R1": r1_val,
             "Q4_lua_classes": extra["lua_classes"],
@@ -1109,7 +1265,9 @@ def collect_metrics(
             "U4_mp_reachable": u4_mp_val,
             "U5_calls": u5_val,
             "V1_calls": v1_val,
-            "lf_registered_sim_headers": list(func_res.lf_registered_sim_headers),
+            "lf_registered_sim_headers": list(
+                func_res.lf_registered_sim_headers
+            ),
             "R1_available": bool(r1_res.get("available", False)),
             "R1_wp_base": r1_res.get("wp_base"),
             "R1_diff_range": r1_res.get("diff_range"),
@@ -1117,18 +1275,22 @@ def collect_metrics(
             "B0_lf_only_count": int(b0_res.get("lf_only_count", 0)),
             "B0_external_ui_count": int(b0_res.get("external_ui_count", 0)),
             "B0_sim_object_count": int(b0_res.get("sim_object_count", 0)),
-            "B0_legacy_frontend_object_count": int(b0_res.get("legacy_frontend_object_count", 0)),
+            "B0_legacy_frontend_object_count": int(
+                b0_res.get("legacy_frontend_object_count", 0)
+            ),
             "K1_by_symbol": k1_by_symbol,
             "mp_host_uses_command_dispatcher": mp_host_uses_cmd,
             "mcp_uses_command_dispatcher": mcp_uses_cmd,
-            "has_legacy_frontends_dir": (resolved_root / "src/legacy_frontends").is_dir(),
+            "has_legacy_frontends_dir": (
+                resolved_root / "src/legacy_frontends"
+            ).is_dir(),
             "has_multiplayer_dir": (
-                (resolved_root / "src/domains/multiplayer").is_dir()
-                or (resolved_root / "src/session/multiplayer").is_dir()
+                (resolved_root / "src/domains/multiplayer").is_dir() or
+                (resolved_root / "src/session/multiplayer").is_dir()
             ),
             "has_dev_bridge": (
-                (resolved_root / "src/dev_bridge.cpp").is_file()
-                or (resolved_root / "src/session/dev_bridge.cpp").is_file()
+                (resolved_root / "src/dev_bridge.cpp").is_file() or
+                (resolved_root / "src/session/dev_bridge.cpp").is_file()
             ),
             "H1_per_header": h1_per_header,
             "root_forbidden_ui_and_lua": root_forbidden_ui_lua,
@@ -1143,14 +1305,26 @@ def collect_metrics(
             "arch_warnings": extra["arch_warnings"],
             "meta_ok": extra["meta_ok"],
             "lua_contract_ok": extra["lua_contract_ok"],
-            "include_hygiene_manifest_ok": extra["include_hygiene_manifest_ok"],
-            "q1_catch2_baseline_present": (resolved_root / "ai/refactor/catch2-baseline.json").is_file(),
+            "include_hygiene_manifest_ok": extra[
+                "include_hygiene_manifest_ok"
+            ],
+            "q1_catch2_baseline_present": (
+                resolved_root / "ai/refactor/catch2-baseline.json"
+            ).is_file(),
             "q2_safety_nets_present": (
-                (resolved_root / "tests/refactor_save_roundtrip_test.cpp").is_file()
-                and (resolved_root / "tests/refactor_mp_replay_test.cpp").is_file()
-                and (resolved_root / "tools/dev_mcp/scenario_regression.py").is_file()
+                (
+                    resolved_root / "tests/refactor_save_roundtrip_test.cpp"
+                ).is_file() and
+                (
+                    resolved_root / "tests/refactor_mp_replay_test.cpp"
+                ).is_file() and
+                (
+                    resolved_root / "tools/dev_mcp/scenario_regression.py"
+                ).is_file()
             ),
-            "q3_perf_baseline_present": (resolved_root / "ai/refactor/perf-baseline.json").is_file(),
+            "q3_perf_baseline_present": (
+                resolved_root / "ai/refactor/perf-baseline.json"
+            ).is_file(),
             "item_class": {
                 "method_count": t3_item_methods,
                 "ui_methods": func_res.item_class.ui_methods,
@@ -1207,12 +1381,18 @@ def collect_metrics(
             "D1": top_offenders("d1"),
             "D2": top_offenders("d2"),
             "D3": [
-                {"file": r["rel_posix"], "count": r["d3_dyn"] + r["d3_you"] + r["d3_remote"]}
+                {
+                    "file": r["rel_posix"],
+                    "count": r["d3_dyn"] + r["d3_you"] + r["d3_remote"],
+                }
                 for r in sorted(
                     file_results,
-                    key=lambda x: (-(x["d3_dyn"] + x["d3_you"] + x["d3_remote"]), x["rel_posix"]),
+                    key=lambda x: (
+                        -(x["d3_dyn"] + x["d3_you"] + x["d3_remote"]),
+                        x["rel_posix"],
+                    ),
                 )
-                if (x_sum := r["d3_dyn"] + r["d3_you"] + r["d3_remote"]) > 0
+                if r["d3_dyn"] + r["d3_you"] + r["d3_remote"] > 0
             ][:20],
             "D4": extra["d4_violations"][:20],
             "D5": extra["d5_violations"][:20],
@@ -1239,12 +1419,14 @@ def build_phase_thresholds(
     q4_fn_base = max(1804, int(bm.get("Q4_lua_functions", 1804)))
     return {
         "0": {
-            "description": "P0: compile_commands + baseline + existing boundary/ui/lua gates",
+            "description": "P0: compile_commands + baseline + existing "
+            "boundary/ui/lua gates",
             "Q4_lua_classes_min": q4_cls_base,
             "Q4_lua_functions_min": q4_fn_base,
         },
         "1": {
-            "description": "P1: D1=0, D2=0, D5=0, root_forbidden_ui_and_lua=0, H1<=70% baseline",
+            "description": "P1: D1=0, D2=0, D5=0, root_forbidden_ui_and_lua=0,"
+            " H1<=70% baseline",
             "D1": 0,
             "D2": 0,
             "D5": 0,
@@ -1254,11 +1436,13 @@ def build_phase_thresholds(
             },
         },
         "2": {
-            "description": "P2: l1-promoted-domains.txt established; zero regressions",
+            "description": "P2: l1-promoted-domains.txt established; zero "
+            "regressions",
             "require_l1_domains": ["core", "protocol", "sim"],
         },
         "3": {
-            "description": "P3: D3=0, D4=0, U1=0, U2=0, U3=0, G1<=85% baseline",
+            "descriptio"
+            "n": "P3: D3=0, D4=0, U1=0, U2=0, U3=0, G1<=85% baseline",
             "D3": 0,
             "D4": 0,
             "U1": 0,
@@ -1267,7 +1451,9 @@ def build_phase_thresholds(
             "G1": math.floor(g1_base * 0.85),
         },
         "4": {
-            "description": "P4 (v2.2): U1=U2=U3=U5=0, R1=0, T1<=WP4.H baseline+xfer_debt & T1_legacy=0, T2<=40% baseline, T3=done, core headers <=800/600, B0<=WP4.H baseline",
+            "description": "P4 (v2.2): U1=U2=U3=U5=0, R1=0, T1<=WP4.H "
+            "baseline+xfer_debt & T1_legacy=0, T2<=40% baseline, T3=done,"
+            " core headers <=800/600, B0<=WP4.H baseline",
             "U1": 0,
             "U2": 0,
             "U3": 0,
@@ -1283,7 +1469,8 @@ def build_phase_thresholds(
             "phase4_header_limits": PHASE_4_HEADER_LIMITS,
         },
         "5": {
-            "description": "P5: F1=0, F2<=40, T2<=15% baseline, U5=0, R1=0, domains lua_platform*=0, K1 wiring + U4_mp_reachable=0",
+            "description": "P5: F1=0, F2<=40, T2<=15% baseline, U5=0, R1=0, "
+            "domains lua_platform*=0, K1 wiring + U4_mp_reachable=0",
             "F1": 0,
             "F2": 40,
             "T2": math.floor(t2_base * 0.15),
@@ -1297,7 +1484,8 @@ def build_phase_thresholds(
             "B0": b0_p4_max,
         },
         "6": {
-            "description": "P6: G1=G2=G3=G4=0, T1=0, U5=0, R1=0, 100% domains & activities promoted to L1",
+            "description": "P6: G1=G2=G3=G4=0, T1=0, U5=0, R1=0, 100% domains "
+            "& activities promoted to L1",
             "G1": 0,
             "G2": 0,
             "G3": 0,
@@ -1310,7 +1498,8 @@ def build_phase_thresholds(
             "B0": b0_p4_max,
         },
         "7": {
-            "description": "P7 / Final: All R-Plan v2.2 §2.2 & §4.9 hard targets (including B0=0, U5=0, R1=0, U4<=30% post-inversion)",
+            "description": "P7 / Final: All R-Plan v2.2 §2.2 & §4.9 hard "
+            "targets (including B0=0, U5=0, R1=0, U4<=30% post-inversion)",
             "final": True,
         },
     }
@@ -1323,7 +1512,8 @@ def evaluate_report(
     phase: int | None = None,
     allow_transferred_debt: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Compare snapshot against baseline, last ratchet, phase target, and final target."""
+    """Compare snapshot against baseline, last ratchet, phase target, and final
+    target."""
     baseline = ratchet.get("baseline") or snapshot
     last = ratchet.get("last") or baseline
     v21 = ratchet.get("v2_1_wp4h_baseline") or {}
@@ -1339,13 +1529,19 @@ def evaluate_report(
     t2_15 = math.floor(int(bm.get("T2", cm["T2"])) * 0.15)
     t2_40 = math.floor(int(bm.get("T2", cm["T2"])) * 0.40)
     g1_85 = math.floor(int(bm.get("G1", cm["G1"])) * 0.85)
-    t1_p4_max = int(v21m.get("T1", bm.get("T1", cm["T1"]))) + int(td_totals.get("T1", 0))
+    t1_p4_max = int(v21m.get("T1", bm.get("T1", cm["T1"]))) + int(
+        td_totals.get("T1", 0)
+    )
     b0_p4_max = int(v21m.get("B0", lm.get("B0", bm.get("B0", cm["B0"]))))
-    u4_locked = ("u4_post_inversion_baseline" in v21d) or ("u4_post_inversion_baseline" in ratchet)
+    u4_locked = ("u4_post_inversion_baseline" in v21d) or (
+        "u4_post_inversion_baseline" in ratchet
+    )
     u4_base = int(
         ratchet.get(
             "u4_post_inversion_baseline",
-            v21d.get("u4_post_inversion_baseline", v21m.get("U4", bm.get("U4", 0))),
+            v21d.get(
+                "u4_post_inversion_baseline", v21m.get("U4", bm.get("U4", 0))
+            ),
         )
     )
     u4_final_limit = math.floor(u4_base * 0.30)
@@ -1493,10 +1689,16 @@ def evaluate_report(
             elif metric_id == "U4" and not u4_locked:
                 if last_val is None or cur_val <= last_val:
                     p_passed = True
-                    pt_str = f"<= {last_val} (cutover)" if last_val is not None else "cutover"
+                    pt_str = (
+                        f"<= {last_val} (cutover)"
+                        if last_val is not None
+                        else "cutover"
+                    )
                 else:
                     delta_u4 = cur_val - int(last_val)
-                    last_u12 = int(lm.get("U1", cm["U1"])) + int(lm.get("U2", cm["U2"]))
+                    last_u12 = int(lm.get("U1", cm["U1"])) + int(
+                        lm.get("U2", cm["U2"])
+                    )
                     cur_u12 = int(cm["U1"]) + int(cm["U2"])
                     drop_u12 = last_u12 - cur_u12
                     p_passed = drop_u12 >= delta_u4
@@ -1509,8 +1711,8 @@ def evaluate_report(
                     p_passed = True
                     pt_str = f"<= {last_val} (ratchet)"
                 elif (
-                    allow_transferred_debt is not None
-                    and metric_id in TRANSFERRED_DEBT_METRICS
+                    allow_transferred_debt is not None and
+                    metric_id in TRANSFERRED_DEBT_METRICS
                 ):
                     if allow_transferred_debt.get("eligible", False):
                         delta = cur_val - int(last_val)
@@ -1524,13 +1726,23 @@ def evaluate_report(
                             transferred_debt_rejected_noted = True
                             err = allow_transferred_debt.get("error")
                             if err:
-                                extra_failures.append(f"transferred_debt denied: {err}")
+                                extra_failures.append(
+                                    f"transferred_debt denied: {err}"
+                                )
                             else:
+                                s_add = allow_transferred_debt.get(
+                                    "sim_net_added", 0
+                                )
+                                l_del = allow_transferred_debt.get(
+                                    "lf_net_deleted", 0
+                                )
                                 extra_failures.append(
                                     "transferred_debt denied: "
-                                    f"sim_net_added={allow_transferred_debt.get('sim_net_added', 0)}, "
-                                    f"lf_net_deleted={allow_transferred_debt.get('lf_net_deleted', 0)} "
-                                    f"< required {allow_transferred_debt.get('required_lf_net_deleted', 0)} (80%)"
+                                    f"sim_net_added={s_add}, "
+                                    f"lf_net_deleted={l_del} "
+                                    f"< required {allow_transferred_debt.get((
+                                        'required_lf_net_deleted'
+                                    ), 0)} (80%)"
                                 )
                 else:
                     p_passed = False
@@ -1561,10 +1773,14 @@ def evaluate_report(
                 for h in H1_HEADERS:
                     if cd["H1_per_header"].get(h, 0) > h1_70[h]:
                         extra_ok = False
-        if (mode == "final" or (mode == "phase" and phase == 7)) and metric_id == "S3":
+        if (
+            mode == "final" or (mode == "phase" and phase == 7)
+        ) and metric_id == "S3":
             if cd["exemptions_count"] > 5:
                 extra_ok = False
-        if (mode == "final" or (mode == "phase" and phase == 7)) and metric_id == "B2":
+        if (
+            mode == "final" or (mode == "phase" and phase == 7)
+        ) and metric_id == "B2":
             if cd["ui_legacy_calls"] != 0 or not cd["lua_contract_ok"]:
                 extra_ok = False
 
@@ -1588,54 +1804,87 @@ def evaluate_report(
     # Phase-specific non-scalar structural gates
     if mode == "phase" and phase == 0:
         if cd["arch_errors"] > 0:
-            extra_failures.append(f"arch_boundaries errors={cd['arch_errors']} (expected 0)")
+            extra_failures.append(
+                f"arch_boundaries errors={cd['arch_errors']} (expected 0)"
+            )
         if cd["ui_errors"] > 0:
-            extra_failures.append(f"ui_blocking errors={cd['ui_errors']} (expected 0)")
+            extra_failures.append(
+                f"ui_blocking errors={cd['ui_errors']} (expected 0)"
+            )
         if not cd["lua_contract_ok"]:
             extra_failures.append("Lua contract check failed")
     elif mode == "phase" and phase == 1:
         if cd["root_forbidden_ui_and_lua"] > 0:
             extra_failures.append(
-                f"root_forbidden_ui_and_lua={cd['root_forbidden_ui_and_lua']} (expected 0)"
+                f"root_forbidden_ui_and_lua={cd[(
+                    'root_forbidden_ui_and_lua'
+                )]} (expected 0)"
             )
         if not cd.get("include_hygiene_manifest_ok", False):
-            extra_failures.append("include-cleaner-protected.yml or check_include_hygiene.py missing/invalid")
+            extra_failures.append(
+                "include-cleaner-protected.yml or check_include_hygiene.py "
+                "missing/invalid"
+            )
     elif mode == "phase" and phase == 2:
         promoted = set(cd["l1_promoted_domains"])
         for req in ("core", "protocol", "sim"):
             if req not in promoted:
-                extra_failures.append(f"l1-promoted-domains.txt missing '{req}'")
+                extra_failures.append(
+                    f"l1-promoted-domains.txt missing '{req}'"
+                )
     elif mode == "phase" and phase == 4:
         for hdr, lim in PHASE_4_HEADER_LIMITS.items():
             actual = cd["phase4_header_lines"].get(hdr, 0)
             if actual > lim:
                 extra_failures.append(f"{hdr} has {actual} lines (>{lim})")
         if cd.get("T1_legacy", 0) > 0:
-            extra_failures.append(f"T1 legacy is_avatar/as_avatar={cd['T1_legacy']} (expected 0)")
+            extra_failures.append(
+                f"T1 legacy is_avatar/as_avatar={cd['T1_legacy']} (expected 0)"
+            )
     elif mode == "phase" and phase == 5:
         if cd["domains_lua_platform_includes"] > 0:
             extra_failures.append(
-                f"domains lua_platform* includes={cd['domains_lua_platform_includes']} (expected 0)"
+                "domains lua_platform* includes="
+                f"{cd['domains_lua_platform_includes']} (expected 0)"
             )
     elif mode == "phase" and phase == 6:
         if cd["unpromoted_domains"]:
             extra_failures.append(
-                f"unpromoted L1 domains remain: {cd['unpromoted_domains'][:10]}"
+                f"unpromoted L1 domains remain: {cd[(
+                    'unpromoted_domains'
+                )][:10]}"
             )
 
     if mode == "final" or (mode == "phase" and phase in (5, 6, 7)):
-        if cd.get("has_multiplayer_dir", False) and not cd.get("mp_host_uses_command_dispatcher", False):
-            extra_failures.append("K1: multiplayer host missing CommandDispatcher wiring")
-        if cd.get("has_dev_bridge", False) and not cd.get("mcp_uses_command_dispatcher", False):
-            extra_failures.append("K1: dev_bridge/MCP missing CommandDispatcher wiring")
+        if cd.get("has_multiplayer_dir", False) and not cd.get(
+            "mp_host_uses_command_dispatcher", False
+        ):
+            extra_failures.append(
+                "K1: multiplayer host missing CommandDispatcher wiring"
+            )
+        if cd.get("has_dev_bridge", False) and not cd.get(
+            "mcp_uses_command_dispatcher", False
+        ):
+            extra_failures.append(
+                "K1: dev_bridge/MCP missing CommandDispatcher wiring"
+            )
         if cd.get("U4_mp_reachable", 0) > 0:
-            extra_failures.append(f"U4_mp_reachable={cd['U4_mp_reachable']} (expected 0)")
+            extra_failures.append(
+                f"U4_mp_reachable={cd['U4_mp_reachable']} (expected 0)"
+            )
 
     if mode == "final" or (mode == "phase" and phase == 7):
         if not cd.get("include_hygiene_manifest_ok", False):
-            extra_failures.append("include-cleaner-protected.yml or check_include_hygiene.py missing/invalid")
-        if cd.get("has_legacy_frontends_dir", False) and not cd.get("B0_available", False):
-            extra_failures.append("B0 requires valid object directory (build/obj-dev)")
+            extra_failures.append(
+                "include-cleaner-protected.yml or check_include_hygiene.py "
+                "missing/invalid"
+            )
+        if cd.get("has_legacy_frontends_dir", False) and not cd.get(
+            "B0_available", False
+        ):
+            extra_failures.append(
+                "B0 requires valid object directory (build/obj-dev)"
+            )
 
     if extra_failures:
         overall_passed = False
@@ -1666,24 +1915,32 @@ def evaluate_report(
 
 def format_report_table(report: dict[str, Any]) -> str:
     lines = [
-        f"Refactor Completion Gate (mode={report['mode']}, phase={report['phase']}, "
+        f"Refactor Completion Gate (mode={report['mode']}, "
+        f"phase={report['phase']}, "
         f"ast={report['function_metrics_mode']})",
-        f"{'ID':<26} | {'Baseline':>10} | {'Current':>10} | {'Phase Target':<18} | {'Final Target':<14} | {'Status':<6}",
-        f"{'-'*26}-+-{'-'*10}-+-{'-'*10}-+-{'-'*18}-+-{'-'*14}-+-{'-'*6}",
+        f"{'ID':<26} | {'Baseline':>10} | {'Current':>10} | {(
+            'Phase Target'
+        ):<18} | {'Final Target':<14} | {'Status':<6}",
+        f"{'-' * 26}-+-{'-' * 10}-+-{(
+            '-'
+        ) * 10}-+-{'-' * 18}-+-{'-' * 14}-+-{'-' * 6}",
     ]
     for ev in report["evaluations"]:
         base_str = "-" if ev["baseline"] is None else str(ev["baseline"])
         status = "PASS" if ev["passed"] else "FAIL"
         lines.append(
             f"{ev['id']:<26} | {base_str:>10} | {str(ev['current']):>10} | "
-            f"{ev['phase_target']:<18} | {ev['final_target']:<14} | {status:<6}"
+            f"{ev['phase_targe'
+                  't']:<18} | {ev['final_target']:<14} | {status:<6}"
         )
     if report["extra_failures"]:
         lines.append("Extra Failures:")
         for msg in report["extra_failures"]:
             lines.append(f"  - {msg}")
     failing_offenders = [
-        ev for ev in report["evaluations"] if not ev["passed"] and ev["offenders"]
+        ev
+        for ev in report["evaluations"]
+        if not ev["passed"] and ev["offenders"]
     ]
     if failing_offenders:
         lines.append("Top Offenders (failing metrics):")
@@ -1700,7 +1957,8 @@ def _bootstrap_v21_ratchet(
     ratchet: dict[str, Any],
     snapshot: dict[str, Any],
 ) -> dict[str, Any]:
-    """Record WP4.H-A v2.1 baseline while preserving original P0 baseline metrics."""
+    """Record WP4.H-A v2.1 baseline while preserving original P0 baseline
+    metrics."""
     try:
         head_sha = subprocess.check_output(
             ["git", "rev-parse", "--short", "HEAD"],
@@ -1716,8 +1974,12 @@ def _bootstrap_v21_ratchet(
         "metrics": dict(snapshot["metrics"]),
         "details": {
             "H1_per_header": snapshot["details"]["H1_per_header"],
-            "root_forbidden_ui_and_lua": snapshot["details"]["root_forbidden_ui_and_lua"],
-            "domains_lua_platform_includes": snapshot["details"]["domains_lua_platform_includes"],
+            "root_forbidden_ui_and_lua": snapshot["details"][
+                "root_forbidden_ui_and_lua"
+            ],
+            "domains_lua_platform_includes": snapshot["details"][
+                "domains_lua_platform_includes"
+            ],
         },
     }
     base_metrics = existing_base.setdefault("metrics", {})
@@ -1736,12 +1998,20 @@ def _bootstrap_v21_ratchet(
             "T2_legacy": snapshot["details"]["T2_legacy"],
             "U4_mp_reachable": snapshot["details"]["U4_mp_reachable"],
             "B0_lf_only_count": snapshot["details"]["B0_lf_only_count"],
-            "B0_external_ui_count": snapshot["details"]["B0_external_ui_count"],
+            "B0_external_ui_count": snapshot["details"][
+                "B0_external_ui_count"
+            ],
             "K1_by_symbol": snapshot["details"]["K1_by_symbol"],
-            "mp_host_uses_command_dispatcher": snapshot["details"]["mp_host_uses_command_dispatcher"],
-            "mcp_uses_command_dispatcher": snapshot["details"]["mcp_uses_command_dispatcher"],
+            "mp_host_uses_command_dispatcher": snapshot["details"][
+                "mp_host_uses_command_dispatcher"
+            ],
+            "mcp_uses_command_dispatcher": snapshot["details"][
+                "mcp_uses_command_dispatcher"
+            ],
             "H1_per_header": snapshot["details"]["H1_per_header"],
-            "domains_lua_platform_includes": snapshot["details"]["domains_lua_platform_includes"],
+            "domains_lua_platform_includes": snapshot["details"][
+                "domains_lua_platform_includes"
+            ],
         },
     }
 
@@ -1749,14 +2019,20 @@ def _bootstrap_v21_ratchet(
         "schema_version": 2,
         "baseline": existing_base,
         "v2_1_wp4h_baseline": v21_baseline,
-        "phase_thresholds": build_phase_thresholds(existing_base, v21_baseline),
+        "phase_thresholds": build_phase_thresholds(
+            existing_base, v21_baseline
+        ),
         "last": {
             "function_metrics_mode": snapshot["function_metrics_mode"],
             "metrics": dict(snapshot["metrics"]),
             "details": {
                 "H1_per_header": snapshot["details"]["H1_per_header"],
-                "root_forbidden_ui_and_lua": snapshot["details"]["root_forbidden_ui_and_lua"],
-                "domains_lua_platform_includes": snapshot["details"]["domains_lua_platform_includes"],
+                "root_forbidden_ui_and_lua": snapshot["details"][
+                    "root_forbidden_ui_and_lua"
+                ],
+                "domains_lua_platform_includes": snapshot["details"][
+                    "domains_lua_platform_includes"
+                ],
                 "T1_legacy": snapshot["details"]["T1_legacy"],
                 "T2_legacy": snapshot["details"]["T2_legacy"],
                 "U4_mp_reachable": snapshot["details"]["U4_mp_reachable"],
@@ -1770,26 +2046,45 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=REPO_ROOT)
     mode_group = parser.add_mutually_exclusive_group()
-    mode_group.add_argument("--wp", action="store_true", help="Compare against ratchet last recorded values.")
-    mode_group.add_argument("--phase", type=int, choices=range(0, 8), help="Check Phase N thresholds.")
-    mode_group.add_argument("--final", action="store_true", help="Check R-Plan v2.1 §2.2 final thresholds.")
+    mode_group.add_argument(
+        "--wp",
+        action="store_true",
+        help="Compare against ratchet last recorded values.",
+    )
+    mode_group.add_argument(
+        "--phase",
+        type=int,
+        choices=range(0, 8),
+        help="Check Phase N thresholds.",
+    )
+    mode_group.add_argument(
+        "--final",
+        action="store_true",
+        help="Check R-Plan v2.1 §2.2 final thresholds.",
+    )
     parser.add_argument("--ratchet", type=Path, default=None)
     parser.add_argument("--exemptions", type=Path, default=None)
     parser.add_argument("--l1-domains", type=Path, default=None)
     parser.add_argument("--compile-commands", type=Path, default=None)
     parser.add_argument("--obj-dir", type=Path, default=None)
     parser.add_argument("--files", nargs="+", type=Path, default=None)
-    parser.add_argument("--wp-base", default=None, help="Explicit WP start commit for cumulative R1 check.")
+    parser.add_argument(
+        "--wp-base",
+        default=None,
+        help="Explicit WP start commit for cumulative R1 check.",
+    )
     parser.add_argument(
         "--allow-transferred-debt",
         default=None,
         metavar="BASE_REV",
-        help="Allow G1-G4/T1/T2/F1/F2 transferred debt from legacy_frontends->SIM moves when LF net deletions >= 80%% of SIM net additions.",
+        help="Allow G1-G4/T1/T2/F1/F2 transferred debt from legacy_frontends-"
+        ">SIM moves when LF net deletions >= 80%% of SIM net additions.",
     )
     parser.add_argument(
         "--record-u4-post-inversion-baseline",
         action="store_true",
-        help="Lock u4_post_inversion_baseline in ratchet.json at WP4.H-B exit (requires --update-ratchet).",
+        help="Lock u4_post_inversion_baseline in ratchet.json at WP4.H-B exit "
+        "(requires --update-ratchet).",
     )
     parser.add_argument("--update-ratchet", action="store_true")
     parser.add_argument("--bootstrap-v21-ratchet", action="store_true")
@@ -1803,28 +2098,42 @@ def main(argv: list[str] | None = None) -> int:
     ensure_no_obj_lua(resolved_root)
 
     if args.files is not None and (
-        args.update_ratchet
-        or args.bootstrap_v21_ratchet
-        or args.record_u4_post_inversion_baseline
-        or args.allow_transferred_debt is not None
-        or args.final
-        or args.phase is not None
+        args.update_ratchet or
+        args.bootstrap_v21_ratchet or
+        args.record_u4_post_inversion_baseline or
+        args.allow_transferred_debt is not None or
+        args.final or
+        args.phase is not None
     ):
         print(
-            "--files fast mode cannot be combined with --phase, --final, --update-ratchet, --bootstrap-v21-ratchet, --allow-transferred-debt, or --record-u4-post-inversion-baseline",
+            "--files fast mode cannot be combined with --phase, --final, --"
+            "update-ratchet, --bootstrap-v21-ratchet, --allow-"
+            "transferred-debt, or --record-u4-post-inversion-baseline",
             file=sys.stderr,
         )
         return 2
 
-    ratchet_path = (args.ratchet or (resolved_root / DEFAULT_RATCHET)).resolve()
-    exemptions_path = (args.exemptions or (resolved_root / DEFAULT_EXEMPTIONS)).resolve()
-    l1_path = (args.l1_domains or (resolved_root / DEFAULT_L1_DOMAINS)).resolve()
-    cc_path = args.compile_commands.resolve() if args.compile_commands else None
+    ratchet_path = (
+        args.ratchet or (resolved_root / DEFAULT_RATCHET)
+    ).resolve()
+    exemptions_path = (
+        args.exemptions or (resolved_root / DEFAULT_EXEMPTIONS)
+    ).resolve()
+    l1_path = (
+        args.l1_domains or (resolved_root / DEFAULT_L1_DOMAINS)
+    ).resolve()
+    cc_path = (
+        args.compile_commands.resolve() if args.compile_commands else None
+    )
     obj_dir_path = args.obj_dir.resolve() if args.obj_dir else None
-    file_paths = [
-        (p if p.is_absolute() else (resolved_root / p)).resolve()
-        for p in args.files
-    ] if args.files is not None else None
+    file_paths = (
+        [
+            (p if p.is_absolute() else (resolved_root / p)).resolve()
+            for p in args.files
+        ]
+        if args.files is not None
+        else None
+    )
 
     if file_paths is not None:
         mode = "files"
@@ -1888,14 +2197,22 @@ def main(argv: list[str] | None = None) -> int:
             ih_cmd.extend(["--workers", str(args.workers)])
         ih_proc = subprocess.run(ih_cmd, cwd=resolved_root, check=False)
         if ih_proc.returncode != 0:
-            report["extra_failures"].append("check_include_hygiene --check failed")
+            report["extra_failures"].append(
+                "check_include_hygiene --check failed"
+            )
             report["passed"] = False
 
     if args.bootstrap_v21_ratchet:
-        updated_ratchet = _bootstrap_v21_ratchet(resolved_root, ratchet, snapshot)
-        updated_ratchet.setdefault("transferred_debt", {"totals": {}, "entries": []})
+        updated_ratchet = _bootstrap_v21_ratchet(
+            resolved_root, ratchet, snapshot
+        )
+        updated_ratchet.setdefault(
+            "transferred_debt", {"totals": {}, "entries": []}
+        )
         ratchet_path.parent.mkdir(parents=True, exist_ok=True)
-        ratchet_path.write_text(json.dumps(updated_ratchet, indent=2) + "\n", encoding="utf-8")
+        ratchet_path.write_text(
+            json.dumps(updated_ratchet, indent=2) + "\n", encoding="utf-8"
+        )
     elif args.update_ratchet and report["passed"]:
         if "baseline" not in ratchet or (mode == "phase" and phase == 0):
             ratchet["schema_version"] = ratchet.get("schema_version", 2)
@@ -1904,15 +2221,21 @@ def main(argv: list[str] | None = None) -> int:
                 "metrics": snapshot["metrics"],
                 "details": {
                     "H1_per_header": snapshot["details"]["H1_per_header"],
-                    "root_forbidden_ui_and_lua": snapshot["details"]["root_forbidden_ui_and_lua"],
-                    "domains_lua_platform_includes": snapshot["details"]["domains_lua_platform_includes"],
+                    "root_forbidden_ui_and_lua": snapshot["details"][
+                        "root_forbidden_ui_and_lua"
+                    ],
+                    "domains_lua_platform_includes": snapshot["details"][
+                        "domains_lua_platform_includes"
+                    ],
                 },
             }
             ratchet["phase_thresholds"] = build_phase_thresholds(
                 ratchet["baseline"], ratchet.get("v2_1_wp4h_baseline")
             )
         if report.get("transferred_debt_deltas"):
-            td = ratchet.setdefault("transferred_debt", {"totals": {}, "entries": []})
+            td = ratchet.setdefault(
+                "transferred_debt", {"totals": {}, "entries": []}
+            )
             totals = td.setdefault("totals", {})
             entries = td.setdefault("entries", [])
             for mid, dval in report["transferred_debt_deltas"].items():
@@ -1926,18 +2249,26 @@ def main(argv: list[str] | None = None) -> int:
                 ).strip()
             except (OSError, subprocess.CalledProcessError):
                 head_sha = "unknown"
-            entries.append({
-                "base_rev": args.allow_transferred_debt,
-                "head_rev": head_sha,
-                "sim_net_added": int((transfer_info or {}).get("sim_net_added", 0)),
-                "lf_net_deleted": int((transfer_info or {}).get("lf_net_deleted", 0)),
-                "deltas": dict(report["transferred_debt_deltas"]),
-            })
-        if args.record_u4_post_inversion_baseline:
-            v21_entry = ratchet.setdefault("v2_1_wp4h_baseline", {"metrics": {}, "details": {}})
-            v21_entry.setdefault("details", {})["u4_post_inversion_baseline"] = int(
-                snapshot["metrics"]["U4"]
+            entries.append(
+                {
+                    "base_rev": args.allow_transferred_debt,
+                    "head_rev": head_sha,
+                    "sim_net_added": int(
+                        (transfer_info or {}).get("sim_net_added", 0)
+                    ),
+                    "lf_net_deleted": int(
+                        (transfer_info or {}).get("lf_net_deleted", 0)
+                    ),
+                    "deltas": dict(report["transferred_debt_deltas"]),
+                }
             )
+        if args.record_u4_post_inversion_baseline:
+            v21_entry = ratchet.setdefault(
+                "v2_1_wp4h_baseline", {"metrics": {}, "details": {}}
+            )
+            v21_entry.setdefault("details", {})[
+                "u4_post_inversion_baseline"
+            ] = int(snapshot["metrics"]["U4"])
             ratchet["phase_thresholds"] = build_phase_thresholds(
                 ratchet["baseline"], ratchet.get("v2_1_wp4h_baseline")
             )
@@ -1946,8 +2277,12 @@ def main(argv: list[str] | None = None) -> int:
             "metrics": snapshot["metrics"],
             "details": {
                 "H1_per_header": snapshot["details"]["H1_per_header"],
-                "root_forbidden_ui_and_lua": snapshot["details"]["root_forbidden_ui_and_lua"],
-                "domains_lua_platform_includes": snapshot["details"]["domains_lua_platform_includes"],
+                "root_forbidden_ui_and_lua": snapshot["details"][
+                    "root_forbidden_ui_and_lua"
+                ],
+                "domains_lua_platform_includes": snapshot["details"][
+                    "domains_lua_platform_includes"
+                ],
                 "T1_legacy": snapshot["details"]["T1_legacy"],
                 "T2_legacy": snapshot["details"]["T2_legacy"],
                 "U4_mp_reachable": snapshot["details"]["U4_mp_reachable"],
@@ -1958,7 +2293,9 @@ def main(argv: list[str] | None = None) -> int:
             },
         }
         ratchet_path.parent.mkdir(parents=True, exist_ok=True)
-        ratchet_path.write_text(json.dumps(ratchet, indent=2) + "\n", encoding="utf-8")
+        ratchet_path.write_text(
+            json.dumps(ratchet, indent=2) + "\n", encoding="utf-8"
+        )
 
     if args.json:
         print(json.dumps(report, indent=2))

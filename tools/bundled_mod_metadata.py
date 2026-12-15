@@ -13,8 +13,11 @@ def literal_metadata(path: Path) -> dict:
     values = [token.value for token in tokens]
     for table in _dialogue_tables(tokens).values():
         start = table.token_index
-        if (values[max(0, start - 4):start] != ["return", "ccb", ".", "ModDefinition"]
-                or table.end_token_index != len(tokens) - 1):
+        if (
+            values[max(0, start - 4): start] !=
+            ["return", "ccb", ".", "ModDefinition"] or
+            table.end_token_index != len(tokens) - 1
+        ):
             continue
         result = {}
         for field in ("id", "dependencies", "obsolete"):
@@ -25,7 +28,7 @@ def literal_metadata(path: Path) -> dict:
             end = i + 1
             if field == "dependencies" and values[i] == "{":
                 end = values.index("}", i + 1) + 1
-                literals = values[i + 1:end - 1]
+                literals = values[i + 1: end - 1]
                 if literals[-1:] == [","]:
                     literals.pop()
                 if any(t != "," for t in literals[1::2]):
@@ -39,10 +42,15 @@ def literal_metadata(path: Path) -> dict:
                 parsed = json.loads(value)
             except ValueError:
                 continue
-            if ((field == "id" and isinstance(parsed, str))
-                    or (field == "obsolete" and isinstance(parsed, bool))
-                    or (field == "dependencies" and isinstance(parsed, list)
-                        and all(isinstance(dep, str) for dep in parsed))):
+            if (
+                (field == "id" and isinstance(parsed, str)) or
+                (field == "obsolete" and isinstance(parsed, bool)) or
+                (
+                    field == "dependencies" and
+                    isinstance(parsed, list) and
+                    all(isinstance(dep, str) for dep in parsed)
+                )
+            ):
                 result[field] = parsed
         return result
     return {}
@@ -58,8 +66,11 @@ def obsolete_roots(root: Path):
         if legacy.is_file():
             content = json.loads(legacy.read_text(encoding="utf-8-sig"))
             entries = content if isinstance(content, list) else [content]
-            obsolete = any(entry.get("obsolete") for entry in entries
-                           if entry.get("type") == "MOD_INFO")
+            obsolete = any(
+                entry.get("obsolete")
+                for entry in entries
+                if entry.get("type") == "MOD_INFO"
+            )
         if metadata.is_file():
             fields = literal_metadata(metadata)
             if fields.get("id") == "dev:default":

@@ -23,7 +23,7 @@
 
 class JsonObject;
 class JsonOut;
-class WORLD;
+struct WORLD;
 
 namespace ccb::sim
 {

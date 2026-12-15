@@ -19,7 +19,7 @@
 
 struct city;
 class overmap;
-class region_settings_city;
+struct region_settings_city;
 
 namespace ccb::sim
 {

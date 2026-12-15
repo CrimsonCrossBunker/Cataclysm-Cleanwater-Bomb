@@ -78,8 +78,6 @@ static const damage_type_id damage_bullet( "bullet" );
 static const damage_type_id damage_heat( "heat" );
 static const itype_id fuel_type_none( "null" );
 static const ter_str_id ter_t_open_air( "t_open_air" );
-static constexpr float fragment_mass = 0.0001f;
-static constexpr float fragment_area = 0.00001f;
 static constexpr float MIN_EFFECTIVE_VELOCITY = 70.0f;
 static constexpr float MIN_FRAGMENT_DENSITY = 0.001f;
 
@@ -310,8 +308,8 @@ static void apply_blast_character_damage( Character &pl, Creature *mutable_sourc
 
 // (C1001) Compiler Internal Error on Visual Studio 2015 with Update 2
 void do_blast( map *m, const Creature *source, const tripoint_bub_ms &p, const float power,
-                      const float distance_factor, const bool fire,
-                      const explosion_light_str_id &light_effect )
+               const float distance_factor, const bool fire,
+               const explosion_light_str_id &light_effect )
 {
     std::set<tripoint_bub_ms> closed;
     std::set<tripoint_bub_ms> bashed;
@@ -326,7 +324,7 @@ void do_blast( map *m, const Creature *source, const tripoint_bub_ms &p, const f
                                : creatures->creature_at( source->pos_abs() );
     for( const tripoint_bub_ms &pt : closed ) {
         const float force = ccb::sim::combat::DamagePlan::blast_force( power, distance_factor,
-            dist_map.at( pt ) );
+                            dist_map.at( pt ) );
         if( force < 1.0f ) {
             continue;
         }
@@ -365,8 +363,8 @@ void do_blast( map *m, const Creature *source, const tripoint_bub_ms &p, const f
 }
 
 std::vector<tripoint_bub_ms> shrapnel( map *m, const Creature *source,
-        const tripoint_bub_ms &src, int power,
-        int casing_mass, float per_fragment_mass, int range )
+                                       const tripoint_bub_ms &src, int power,
+                                       int casing_mass, float per_fragment_mass, int range )
 {
     // The gurney equation wants the total mass of the casing.
     const float fragment_velocity = gurney_spherical( power, casing_mass );
@@ -396,7 +394,8 @@ std::vector<tripoint_bub_ms> shrapnel( map *m, const Creature *source,
     // Need to update shadowcasting to support limiting range without adjusting initial distance.
     const tripoint_range<tripoint_bub_ms> area = m->points_on_zlevel( src.z() );
 
-    ccb::domains::maps::build_obstacle_cache( *(m),  area.min(), area.max() + tripoint::south_east, obstacle_cache );
+    ccb::domains::maps::build_obstacle_cache( *( m ),  area.min(), area.max() + tripoint::south_east,
+            obstacle_cache );
 
     // Shadowcasting normally ignores the origin square,
     // so apply it manually to catch monsters standing on the explosive.
@@ -467,7 +466,7 @@ std::vector<tripoint_bub_ms> shrapnel( map *m, const Creature *source,
             if( optional_vpart_position vp = m->veh_at( target ) ) {
                 ccb::domains::vehicles::collision::damage( vp->vehicle(),  *m, vp->part_index(), damage / 10 );
             } else {
-                ccb::domains::maps::bash( *(m),  target, damage / 100, true );
+                ccb::domains::maps::bash( *( m ),  target, damage / 100, true );
             }
         }
     }
@@ -475,7 +474,8 @@ std::vector<tripoint_bub_ms> shrapnel( map *m, const Creature *source,
     return distrib;
 }
 
-void explosion( const Creature *source, map *here, const tripoint_bub_ms &p, float power, float factor,
+void explosion( const Creature *source, map *here, const tripoint_bub_ms &p, float power,
+                float factor,
                 bool fire,
                 int casing_mass, float frag_mass )
 {
@@ -588,8 +588,8 @@ namespace explosion_handler
 void draw_explosion( const tripoint_bub_ms &p, const int radius, const nc_color &col )
 {
     ccb::sim::session::draw_explosion(
-        { p.x(), p.y(), p.z() }, radius,
-        { col.to_color_pair_index(), col.is_bold(), col.is_blink() } );
+    { p.x(), p.y(), p.z() }, radius,
+    { col.to_color_pair_index(), col.is_bold(), col.is_blink() } );
 }
 
 void draw_custom_explosion(

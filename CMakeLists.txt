@@ -178,7 +178,8 @@ else ()
     endif ()
 endif ()
 
-# Terminal CURSES/ImTui builds are retired; only cataclysm-tiles (TILES=ON) and ccb_headless (TILES=OFF) remain.
+# Terminal CURSES/ImTui builds are retired; only cataclysm-tiles (TILES=ON)
+# and ccb_headless (TILES=OFF) remain.
 
 # Can't use both home and xdg directories
 if (USE_XDG_DIR)
@@ -241,7 +242,8 @@ message(STATUS "CATA_ENABLE_LUA_PLATFORM  : ${CATA_ENABLE_LUA_PLATFORM}")
 message(STATUS "USE_XDG_DIR                   : ${USE_XDG_DIR}")
 message(STATUS "USE_HOME_DIR                  : ${USE_HOME_DIR}")
 message(STATUS "LANGUAGES                     : ${LANGUAGES}")
-message(STATUS "See https://crimsoncrossbunker.github.io/CCB-Docs/validation/quickstart/ for details --")
+message(STATUS
+    "See https://crimsoncrossbunker.github.io/CCB-Docs/validation/quickstart/ for details --")
 
 if (NOT MSVC)
     set(CATA_WARNINGS
@@ -296,8 +298,10 @@ if (NOT MSVC)
     else ()
         set(CATA_OTHER_FLAGS "${CATA_OTHER_FLAGS} -fsigned-char -g0")
         set(CMAKE_CXX_FLAGS_DEBUG "-Og -g0")
-        string(REGEX REPLACE "(^| )-g[0-9]*($| )" " -g0 " CMAKE_C_FLAGS_RELWITHDEBINFO "${CMAKE_C_FLAGS_RELWITHDEBINFO}")
-        string(REGEX REPLACE "(^| )-g[0-9]*($| )" " -g0 " CMAKE_CXX_FLAGS_RELWITHDEBINFO "${CMAKE_CXX_FLAGS_RELWITHDEBINFO}")
+        string(REGEX REPLACE "(^| )-g[0-9]*($| )" " -g0 "
+            CMAKE_C_FLAGS_RELWITHDEBINFO "${CMAKE_C_FLAGS_RELWITHDEBINFO}")
+        string(REGEX REPLACE "(^| )-g[0-9]*($| )" " -g0 "
+            CMAKE_CXX_FLAGS_RELWITHDEBINFO "${CMAKE_CXX_FLAGS_RELWITHDEBINFO}")
     endif ()
     # Compact the whitespace in the warning string
     string(REGEX REPLACE "[\t ]+" " " CATA_WARNINGS "${CATA_WARNINGS}")

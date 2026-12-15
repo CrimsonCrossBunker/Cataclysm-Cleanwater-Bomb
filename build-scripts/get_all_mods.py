@@ -53,7 +53,7 @@ def add_mods(mods):
 
 
 def print_modlist(modlist, master_list):
-    mods_lists.append(','.join(modlist))
+    mods_lists.append(",".join(modlist))
     master_list -= set(modlist)
     modlist.clear()
 
@@ -65,13 +65,23 @@ obsolete_mods = set()
 
 
 def read_mod_catalog():
-    parser = argparse.ArgumentParser(description="List compatible sets of bundled Mods")
-    parser.add_argument("--game", type=Path, help="path to a built CCB game binary")
+    parser = argparse.ArgumentParser(
+        description="List compatible sets of bundled Mods"
+    )
+    parser.add_argument(
+        "--game", type=Path, help="path to a built CCB game binary"
+    )
     args = parser.parse_args()
     game = args.game
     if game is None:
-        game = next((path for path in map(Path, ("cataclysm-tiles",))
-                     if path.is_file() and os.access(path, os.X_OK)), None)
+        game = next(
+            (
+                path
+                for path in map(Path, ("cataclysm-tiles",))
+                if path.is_file() and os.access(path, os.X_OK)
+            ),
+            None,
+        )
     if game is None:
         parser.error("no CCB binary found, pass its path with --game")
     try:
@@ -80,13 +90,21 @@ def read_mod_catalog():
             output = profile / "mods.json"
             config = profile / "config"
             config.mkdir()
-            subprocess.run([
-                str(game.resolve()),
-                "--datadir", str(Path("data").resolve()),
-                "--userdir", str(profile),
-                "--configdir", str(config),
-                "--mod-catalog", str(output),
-            ], check=True, stdout=subprocess.DEVNULL)
+            subprocess.run(
+                [
+                    str(game.resolve()),
+                    "--datadir",
+                    str(Path("data").resolve()),
+                    "--userdir",
+                    str(profile),
+                    "--configdir",
+                    str(config),
+                    "--mod-catalog",
+                    str(output),
+                ],
+                check=True,
+                stdout=subprocess.DEVNULL,
+            )
             return json.loads(output.read_text(encoding="utf-8"))
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"Cannot read the CCB Mod catalog: {error}\n")
@@ -99,7 +117,7 @@ for mod in catalog:
         obsolete_mods.add(ident)
         continue
     if "lua_error" in mod:
-        raise RuntimeError(f'{ident}: {mod["lua_error"]}')
+        raise RuntimeError(f"{ident}: {mod['lua_error']}")
     all_mod_dependencies[ident] = mod["dependencies"]
     all_mod_conflicts[ident] = mod["conflicts"]
     if mod["category"] == "total_conversion":
@@ -113,14 +131,14 @@ for mod in catalog:
     for companion in mod["interactions"]:
         if companion not in obsolete_mods:
             add_mods([companion])
-    mods_lists.append(','.join(mods_this_time))
+    mods_lists.append(",".join(mods_this_time))
     mods_this_time.clear()
 
 mods_remaining = set(all_mod_dependencies)
 
 # Remove mods already covered by mod_interactions lists above
 for ml in mods_lists:
-    mods_remaining -= set(ml.split(','))
+    mods_remaining -= set(ml.split(","))
 
 while mods_remaining:
     for mod in sorted(mods_remaining):
@@ -128,12 +146,13 @@ while mods_remaining:
             add_mods([mod])
     if not mods_remaining & set(mods_this_time):
         raise RuntimeError(
-            'mods remain ({}) but none could be added'.format(mods_remaining))
+            "mods remain ({}) but none could be added".format(mods_remaining)
+        )
     print_modlist(mods_this_time, mods_remaining)
 
 seen = set()
 for entry in sorted(mods_lists, key=len, reverse=True):
-    key = frozenset(entry.split(','))
+    key = frozenset(entry.split(","))
     if entry and key not in seen:
         seen.add(key)
         print(entry)

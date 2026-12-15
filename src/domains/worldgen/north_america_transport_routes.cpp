@@ -187,27 +187,6 @@ std::size_t resolve_placed_local_links( const ccb::sim::WorldRuntime *const worl
     return links;
 }
 
-double highway_tile_distance( const wide_route &route, const highway_stroke &stroke, point tile )
-{
-    const point low = tile * road_span;
-    const point high = low + point( road_span, road_span );
-    if( clip_highway_stroke( route, stroke, low, high ) ) {
-        return 0.0;
-    }
-    const auto endpoint_distance = [low, high]( point endpoint ) {
-        return std::hypot( endpoint.x - std::clamp( endpoint.x, low.x, high.x ),
-                           endpoint.y - std::clamp( endpoint.y, low.y, high.y ) );
-    };
-    double distance = std::min( endpoint_distance( route.begin ), endpoint_distance( route.end ) );
-    for( const point &corner : {
-             low, point( low.x, high.y ), point( high.x, low.y ), high
-         } ) {
-        const point offset = corner - route.begin;
-        distance = std::min( distance, highway_distance( stroke, offset.x, offset.y ) );
-    }
-    return distance;
-}
-
 void stamp_footprint_tile( const wide_route &route, const highway_stroke &stroke, int corridor,
                            int offset, point first, int width, int height,
                            unsigned char footprint, point sample, std::vector<unsigned char> &result )
@@ -233,7 +212,7 @@ std::vector<unsigned char> highway_footprint( const ccb::sim::WorldRuntime *cons
     const point first = origin.raw();
     const point halo( wide_highway_halo, wide_highway_halo );
     visit_wide_routes( world, origin - halo, width + 2 * halo.x, height + 2 * halo.y,
-                       mapped, arterials, false, [&]( const wide_route & route ) {
+    mapped, arterials, false, [&]( const wide_route & route ) {
         if( controlled_only && !route.controlled_access && !route.ramp && !route.auxiliary ) {
             return;
         }
@@ -255,6 +234,27 @@ std::vector<unsigned char> highway_footprint( const ccb::sim::WorldRuntime *cons
     return result;
 }
 } // namespace
+
+double highway_tile_distance( const wide_route &route, const highway_stroke &stroke, point tile )
+{
+    const point low = tile * road_span;
+    const point high = low + point( road_span, road_span );
+    if( clip_highway_stroke( route, stroke, low, high ) ) {
+        return 0.0;
+    }
+    const auto endpoint_distance = [low, high]( point endpoint ) {
+        return std::hypot( endpoint.x - std::clamp( endpoint.x, low.x, high.x ),
+                           endpoint.y - std::clamp( endpoint.y, low.y, high.y ) );
+    };
+    double distance = std::min( endpoint_distance( route.begin ), endpoint_distance( route.end ) );
+    for( const point &corner : {
+             low, point( low.x, high.y ), point( high.x, low.y ), high
+         } ) {
+        const point offset = corner - route.begin;
+        distance = std::min( distance, highway_distance( stroke, offset.x, offset.y ) );
+    }
+    return distance;
+}
 
 int highway_half_width( unsigned lanes )
 {
@@ -401,14 +401,14 @@ void visit_wide_routes( const ccb::sim::WorldRuntime *const world, point_abs_omt
                 visit( route );
             }
         }
-        visit_roads( world, first, first + point( width - 1, height - 1 ),
+        visit_roads( first, first + point( width - 1, height - 1 ),
         [&]( const road_segment & route ) {
             if( route.lanes >= 4 && route.begin != route.end ) {
                 const point offset = point( SEEX, SEEY ) + highway_alignment( route );
                 visit( wide_route{ route.begin * road_span + offset,
                                    route.end * road_span + offset, route.lanes, true } );
             }
-        }, 4, false );
+        }, 4 );
     }
     if( !arterials ) {
         return;
@@ -421,6 +421,17 @@ void visit_wide_routes( const ccb::sim::WorldRuntime *const world, point_abs_omt
                                        streets[row * width + column], use_placed_streets, visit );
         }
     }
+}
+
+void visit_mapped_narrow_routes( point_abs_omt origin, int width, int height,
+                                 const std::function<void( const wide_route & )> &visit )
+{
+    visit_roads( origin.raw(), origin.raw() + point( width - 1, height - 1 ),
+    [&]( const road_segment & road ) {
+        if( road.lanes < 4 && road.begin != road.end ) {
+            visit( mapped_route_from_segment( road ) );
+        }
+    } );
 }
 
 void visit_local_road_routes( const ccb::sim::WorldRuntime *const world, point_abs_omt origin,
@@ -438,6 +449,10 @@ void visit_local_road_routes( const ccb::sim::WorldRuntime *const world, point_a
             const point_abs_omt tile = origin + point( x, y );
             if( use_placed_streets ) {
                 links = resolve_placed_local_links( world, omb, tile, cell, links, mapped, city_streets );
+            }
+            if( mapped ) {
+                // The source polyline supplies the road, not its cardinal raster arms.
+                links &= ~cell.mapped_narrow_connections;
             }
             const point center = tile.raw() * road_span + point( SEEX, SEEY );
             int link_count = 0;
@@ -544,6 +559,40 @@ bool is_highway_omt( const oter_id &omt )
 }
 } // namespace transport_detail
 
+std::vector<bool> mapped_road_footprint( point_abs_omt origin, int width, int height,
+        unsigned minimum_lanes )
+{
+    std::vector<bool> result( width * height, false );
+    const point halo( transport_detail::wide_highway_halo, transport_detail::wide_highway_halo );
+    transport_detail::visit_roads(
+        origin.raw() - halo, origin.raw() + point( width - 1, height - 1 ) + halo,
+    [&]( const transport_detail::road_segment & segment ) {
+        const transport_detail::wide_route route =
+            transport_detail::mapped_route_from_segment( segment );
+        const transport_detail::highway_stroke stroke =
+            transport_detail::make_highway_stroke( route );
+        const int radius = stroke.half_width + transport_detail::highway_shoulder;
+        const point padding( radius, radius );
+        const point low_ms( std::min( route.begin.x, route.end.x ),
+                            std::min( route.begin.y, route.end.y ) );
+        const point high_ms( std::max( route.begin.x, route.end.x ),
+                             std::max( route.begin.y, route.end.y ) );
+        const point low = divide_xy_round_to_minus_infinity(
+                              low_ms - padding, transport_detail::road_span ) - origin.raw();
+        const point high = divide_xy_round_to_minus_infinity(
+                               high_ms + padding, transport_detail::road_span ) - origin.raw();
+        for( int y = std::max( 0, low.y ); y <= std::min( height - 1, high.y ); ++y ) {
+            for( int x = std::max( 0, low.x ); x <= std::min( width - 1, high.x ); ++x ) {
+                if( transport_detail::highway_tile_distance(
+                        route, stroke, origin.raw() + point( x, y ) ) < radius ) {
+                    result[y * width + x] = true;
+                }
+            }
+        }
+    }, minimum_lanes );
+    return result;
+}
+
 std::vector<unsigned char> wide_highway_footprint( const ccb::sim::WorldRuntime *const world,
         point_abs_omt origin, int width, int height, bool mapped, bool arterials )
 {
@@ -552,7 +601,7 @@ std::vector<unsigned char> wide_highway_footprint( const ccb::sim::WorldRuntime 
 }
 
 bool controlled_highway_at( const ccb::sim::WorldRuntime *const world, point_abs_omt tile,
-                              bool city_streets )
+                            bool city_streets )
 {
     return transport_detail::highway_footprint_at( world, tile, true, city_streets, true ) != 0;
 }
@@ -564,7 +613,7 @@ bool wide_highway_at( const ccb::sim::WorldRuntime *const world, point_abs_omt t
 }
 
 bool highway_service_connection_at( const ccb::sim::WorldRuntime *const world, point_abs_omt tile,
-                                      bool city_streets )
+                                    bool city_streets )
 {
     for( const highway_service_site &site :
          highway_services( world, tile - point( 2, 2 ), 5, 5, city_streets ) ) {

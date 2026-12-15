@@ -1,4 +1,5 @@
 #include "domains/worldgen/overmap_internal.h"
+#include "domains/worldgen/north_america_soil.h"
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 
@@ -96,11 +97,58 @@ bool overmap::contains_unique_special( const overmap_special_id &id ) const
 }
 
 static bool allows_atlas_military_base( const ccb::sim::WorldRuntime *world,
-        const overmap_special &special )
+                                        const overmap_special &special )
 {
     static const overmap_special_id military_base( "mil_base" );
     return north_america::active( world ) && special.id == military_base;
 }
+
+namespace
+{
+struct atlas_special_site_rules {
+    bool allowed = true;
+    bool dry_footprint = false;
+    bool exclude_urban = false;
+    int urban_clearance = 4;
+};
+
+template<typename WorldPtr>
+atlas_special_site_rules compute_atlas_special_site_rules(
+    const WorldPtr world_ptr, const overmap_special &special,
+    const std::vector<overmap_special_locations> &fixed_terrains,
+    const point_abs_omt &base, const tripoint_om_omt &p )
+{
+    atlas_special_site_rules rules;
+    if( north_america::active( world_ptr ) && p.z() == 0 && special.has_flag( "FARM" ) ) {
+        const point_abs_ms center = project_to<coords::ms>( base + p.xy().raw() ) +
+                                    point( SEEX, SEEY );
+        if( north_america::cropland_coverage_at( center ) == 0 ) {
+            rules.allowed = false;
+            return rules;
+        }
+    }
+    // Explicit waterfront locations opt into shoreline overlap (docks, marinas, etc.).
+    rules.dry_footprint = north_america::active( world_ptr ) &&
+                          std::none_of( fixed_terrains.begin(), fixed_terrains.end(),
+    []( const overmap_special_locations & elem ) {
+        return elem.p.z() == 0 && ( elem.can_be_placed_on( oter_id( "river_center" ) ) ||
+                                    elem.can_be_placed_on( oter_id( "lake_shore" ) ) ||
+                                    elem.can_be_placed_on( oter_id( "lake_surface" ) ) ||
+                                    elem.can_be_placed_on( oter_id( "ocean_shore" ) ) ||
+                                    elem.can_be_placed_on( oter_id( "ocean_surface" ) ) );
+    } );
+    // Keep wilderness/exurban specials (and their outer spawns) clear of North American cities,
+    // since place_specials() runs before build_atlas_neighborhoods() fills urban blocks.
+    const overmap_special_placement_constraints &constraints = special.get_constraints();
+    rules.exclude_urban = rules.dry_footprint &&
+                          ( special.has_flag( "WILDERNESS" ) ||
+                            ( constraints.city_distance.min >= 5 &&
+                              constraints.city_distance.max > std::max( OMAPX, OMAPY ) ) );
+    rules.urban_clearance = special.has_flag( "WILDERNESS" ) ?
+                            std::clamp( constraints.city_distance.min, 2, 6 ) : 4;
+    return rules;
+}
+} // namespace
 
 bool overmap::can_place_special( const overmap_special &special, const tripoint_om_omt &p,
                                  om_direction::type dir, const bool must_be_unexplored, int margin ) const
@@ -119,25 +167,11 @@ bool overmap::can_place_special( const overmap_special &special, const tripoint_
 
     const point_abs_omt base = coords::project_to<coords::omt>( this->pos() );
     const std::vector<overmap_special_locations> fixed_terrains = special.required_locations();
-    // Explicit waterfront locations opt into shoreline overlap (docks, marinas, etc.).
-    const bool dry_footprint = north_america::active( world() ) &&
-                               std::none_of( fixed_terrains.begin(), fixed_terrains.end(),
-    []( const overmap_special_locations & elem ) {
-        return elem.p.z() == 0 && ( elem.can_be_placed_on( oter_id( "river_center" ) ) ||
-                                    elem.can_be_placed_on( oter_id( "lake_shore" ) ) ||
-                                    elem.can_be_placed_on( oter_id( "lake_surface" ) ) ||
-                                    elem.can_be_placed_on( oter_id( "ocean_shore" ) ) ||
-                                    elem.can_be_placed_on( oter_id( "ocean_surface" ) ) );
-    } );
-    // Keep wilderness/exurban specials (and their outer spawns) clear of North American cities,
-    // since place_specials() runs before build_atlas_neighborhoods() fills urban blocks.
-    const overmap_special_placement_constraints &constraints = special.get_constraints();
-    const bool exclude_urban = dry_footprint &&
-                               ( special.has_flag( "WILDERNESS" ) ||
-                                 ( constraints.city_distance.min >= 5 &&
-                                   constraints.city_distance.max > std::max( OMAPX, OMAPY ) ) );
-    const int urban_clearance = special.has_flag( "WILDERNESS" ) ?
-                                std::clamp( constraints.city_distance.min, 2, 6 ) : 4;
+    const atlas_special_site_rules site_rules = compute_atlas_special_site_rules(
+                world(), special, fixed_terrains, base, p );
+    if( !site_rules.allowed ) {
+        return false;
+    }
 
     const bool terrain_ok = std::all_of( fixed_terrains.begin(), fixed_terrains.end(),
     [&]( const overmap_special_locations & elem ) {
@@ -160,12 +194,16 @@ bool overmap::can_place_special( const overmap_special &special, const tripoint_
 
         const oter_id &tid = ter( rp );
 
-        if( exclude_urban && rp.z() == 0 &&
-            north_america::in_urban_footprint( base + rp.xy().raw(), urban_clearance ) ) {
+        if( is_atlas_road_reserved( rp ) && !elem.can_be_placed_on( oter_id( "road_nesw" ) ) ) {
             return false;
         }
 
-        if( dry_footprint && rp.z() == 0 &&
+        if( site_rules.exclude_urban && rp.z() == 0 &&
+            north_america::in_urban_footprint( base + rp.xy().raw(), site_rules.urban_clearance ) ) {
+            return false;
+        }
+
+        if( site_rules.dry_footprint && rp.z() == 0 &&
             !north_america::dry_building_site( world(), base + rp.xy().raw() ) ) {
             return false;
         }
@@ -186,7 +224,8 @@ bool overmap::can_place_special( const overmap_special &special, const tripoint_
     const std::optional<bool> lua_condition =
         ccb::sim::scripting::domain_script_port( world() )
         .invoke_overmap_special_condition_handler(
-            special.id.str(), ccb::sim::scripting::to_domain_point3( absolute_position ), static_cast<int>( dir ),
+            special.id.str(), ccb::sim::scripting::to_domain_point3( absolute_position ),
+            static_cast<int>( dir ),
             nearest_city.name, nearest_city.size, nearest_city.population );
     if( lua_condition && !*lua_condition ) {
         return false;

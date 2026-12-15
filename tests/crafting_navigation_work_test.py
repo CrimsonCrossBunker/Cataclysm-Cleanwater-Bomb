@@ -4,6 +4,7 @@
 The fixture substitutes game data and ImGui, not the production algorithm.
 This bounds work per redraw; it does not measure real save/device latency.
 """
+
 from pathlib import Path
 import os
 import subprocess
@@ -15,48 +16,66 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def block(source, marker):
     start = source.index(marker)
-    opening = source.index('{', start)
+    opening = source.index("{", start)
     depth = 1
     end = opening + 1
     while depth:
-        depth += (source[end] == '{') - (source[end] == '}')
+        depth += (source[end] == "{") - (source[end] == "}")
         end += 1
     return source[start:end]
 
 
 class CraftingWorkTest(unittest.TestCase):
     def test_inventory_work_is_linear_and_not_repeated_on_redraw(self):
-        helpers = (ROOT / 'src/legacy_frontends/menus/crafting_gui_helpers.cpp').read_text()
-        gui = Path(os.environ.get(
-            'CCB_CRAFTING_GUI_SOURCE',
-            ROOT / 'src/legacy_frontends/crafting_gui.cpp'
-        )).read_text()
-        header = (ROOT / 'src/legacy_frontends/menus/crafting_gui_helpers.h').read_text()
-        structure = block(header, 'struct crafting_component_display') + ';'
-        builder = block(helpers, 'crafting_component_groups '
-                        'build_component_display(')
-        draw = block(gui, 'void crafting_ui_impl::draw_components(')
-        draw = draw[:draw.index('    const auto component_text')] + '}\n'
-        timer = block(gui, 'int64_t expected_time(')
-        fixture = (FIXTURE.replace('// STRUCTURE', structure)
-                   .replace('// BUILDER', builder)
-                   .replace('// DRAW', draw)
-                   .replace('// TIMER', timer))
+        helpers = (
+            ROOT / "src/legacy_frontends/menus/crafting_gui_helpers.cpp"
+        ).read_text()
+        gui = Path(
+            os.environ.get(
+                "CCB_CRAFTING_GUI_SOURCE",
+                ROOT / "src/legacy_frontends/crafting_gui.cpp",
+            )
+        ).read_text()
+        header = (
+            ROOT / "src/legacy_frontends/menus/crafting_gui_helpers.h"
+        ).read_text()
+        structure = block(header, "struct crafting_component_display") + ";"
+        builder = block(
+            helpers, "crafting_component_groups build_component_display("
+        )
+        draw = block(gui, "void crafting_ui_impl::draw_components(")
+        draw = draw[: draw.index("    const auto component_text")] + "}\n"
+        timer = block(gui, "int64_t expected_time(")
+        fixture = (
+            FIXTURE.replace("// STRUCTURE", structure)
+            .replace("// BUILDER", builder)
+            .replace("// DRAW", draw)
+            .replace("// TIMER", timer)
+        )
         with tempfile.TemporaryDirectory() as directory:
-            cpp = Path(directory) / 'probe.cpp'
-            binary = Path(directory) / 'probe'
+            cpp = Path(directory) / "probe.cpp"
+            binary = Path(directory) / "probe"
             cpp.write_text(fixture)
-            result = subprocess.run([
-                os.environ.get('CXX', 'c++'), '-std=c++17', str(cpp),
-                '-o', str(binary)], capture_output=True, text=True)
+            result = subprocess.run(
+                [
+                    os.environ.get("CXX", "c++"),
+                    "-std=c++17",
+                    str(cpp),
+                    "-o",
+                    str(binary),
+                ],
+                capture_output=True,
+                text=True,
+            )
             self.assertEqual(result.returncode, 0, result.stderr)
             result = subprocess.run(
-                [str(binary)], capture_output=True, text=True)
+                [str(binary)], capture_output=True, text=True
+            )
             self.assertEqual(result.returncode, 0, result.stderr)
             print(result.stdout.strip())
 
 
-FIXTURE = r'''
+FIXTURE = r"""
 #include <algorithm>
 #include <cassert>
 #include <climits>
@@ -76,7 +95,8 @@ struct Character {
     }
 };
 namespace ccb::domains::character {
-inline int64_t expected_time_to_craft(const Character &c, const recipe &rec, int batch) {
+inline int64_t expected_time_to_craft(
+    const Character &c, const recipe &rec, int batch) {
     return c.expected_time_to_craft(rec, batch);
 }
 }
@@ -166,7 +186,7 @@ int main() {
     std::cout << "300 alternatives, 100 redraws: 300 count queries, "
                  "1 requirement check, 1 time calculation\n";
 }
-'''
+"""
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

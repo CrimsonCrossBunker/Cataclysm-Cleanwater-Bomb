@@ -2,6 +2,7 @@
 
 import os
 import sys
+import lua_content_loader
 import util
 
 SCRIPT_DIR = os.path.abspath(os.path.dirname(__file__))
@@ -180,11 +181,19 @@ def blacklisted_items(data):
 
 def main():
     core_data, core_errors = util.import_data()
+    core_lua_data, core_lua_errors = lua_content_loader.import_lua_data(
+        util.JSON_DIR, '*.data.lua')
+    core_data += core_lua_data
+    core_errors += core_lua_errors
     print('Importing Generic Guns data from %r' % GG_DIR)
     gg_data, gg_errors = util.import_data(GG_DIR)
+    gg_lua_data, gg_lua_errors = lua_content_loader.import_lua_data(
+        GG_DIR, '*.lua')
+    gg_data += gg_lua_data
+    gg_errors += gg_lua_errors
 
     if core_errors or gg_errors:
-        print('Errors reading json:\n%s' % '\n'.join(core_errors + gg_errors))
+        print('Errors reading data:\n%s' % '\n'.join(core_errors + gg_errors))
         sys.exit(1)
 
     gg_migrations = get_ids(items_of_type(gg_data, 'MIGRATION'))

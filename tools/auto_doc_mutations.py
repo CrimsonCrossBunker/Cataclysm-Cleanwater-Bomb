@@ -17,13 +17,19 @@ def find_files(
 ) -> Generator[str, None, None]:
     """Recursively search :paths: for files that have :extensions:.
 
-    Skip mod directories unless requested. Yield their metadata before data files.
+    Skip mod directories unless requested. Yield metadata before data files.
     """
     for path in paths:
         if os.path.isdir(path):
             for dirpath, dirnames, filenames in os.walk(path):
-                metadata = next((name for name in ("modinfo.json", "mod.lua")
-                                 if name in filenames), None)
+                metadata = next(
+                    (
+                        name
+                        for name in ("modinfo.json", "mod.lua")
+                        if name in filenames
+                    ),
+                    None,
+                )
                 if metadata:
                     if not include_mods:
                         dirnames.clear()
@@ -83,7 +89,7 @@ def write_mutations(mutations: list[Mutation], filename: Path) -> None:
         fd.write("- Categories\n")
         for category in categories.keys():
             fd.write(
-                f'  - [{category}](#{category.replace(" ", "-").lower()})\n'
+                f"  - [{category}](#{category.replace(' ', '-').lower()})\n"
             )
         fd.write("\n\n")
 
@@ -94,7 +100,7 @@ def write_mutations(mutations: list[Mutation], filename: Path) -> None:
                 fd.write(f"### {mut.name}\n")
                 fd.write(f"src: `{mut.mod}`\n")
                 fd.write(f"id: `{mut.id_}` \n")
-                fd.write(f'categories: `{"`, `".join(mut.categories)}`\n')
+                fd.write(f"categories: `{'`, `'.join(mut.categories)}`\n")
                 fd.write(f"Description: {mut.description}\n")
             fd.write("\n\n")
 
@@ -226,14 +232,25 @@ def cli(paths, outfile, include_mods) -> None:
                 else:
                     with open(file, "rb") as fd:
                         jfile = orjson.loads(fd.read())
-                    mod_info = jfile[0] if isinstance(jfile, list) and jfile else jfile
+                    mod_info = (
+                        jfile[0]
+                        if isinstance(jfile, list) and jfile
+                        else jfile
+                    )
 
-                if (isinstance(mod_info, dict) and mod_info.get("id")
-                        and isinstance(mod_info.get("dependencies"), list)):
-                    new_mod = Mod(mod_info["id"], [], [
-                        "ccb" if dep == "dda" else dep
-                        for dep in mod_info["dependencies"]
-                    ])
+                if (
+                    isinstance(mod_info, dict) and
+                    mod_info.get("id") and
+                    isinstance(mod_info.get("dependencies"), list)
+                ):
+                    new_mod = Mod(
+                        mod_info["id"],
+                        [],
+                        [
+                            "ccb" if dep == "dda" else dep
+                            for dep in mod_info["dependencies"]
+                        ],
+                    )
                     mod_stack.append((new_mod, Path(os.path.dirname(file))))
                     mods[new_mod.id_] = new_mod
                 else:

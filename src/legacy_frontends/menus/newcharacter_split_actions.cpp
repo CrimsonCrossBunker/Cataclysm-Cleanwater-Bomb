@@ -102,8 +102,8 @@ void handle_choose_city_action( avatar &you )
             city_entries.push_back( { candidate.name,
                                       string_format( _( "Population: %d" ), candidate.population ),
                                       true, false } );
-            if( you.starting_city && you.starting_city->name == candidate.name &&
-                you.starting_city->pos_om == candidate.pos_om ) {
+            if( you.identity().starting_city && you.identity().starting_city->name == candidate.name &&
+                you.identity().starting_city->pos_om == candidate.pos_om ) {
                 initial_selection = static_cast<int>( index ) + 1;
             }
         }
@@ -111,12 +111,12 @@ void handle_choose_city_action( avatar &you )
                                                 _( "Starting City" ), city_entries,
                                                 std::string(), initial_selection );
         if( selected && *selected == 0 ) {
-            you.starting_city.reset();
-            you.world_origin.reset();
+            you.identity().starting_city.reset();
+            you.identity().world_origin.reset();
         } else if( selected ) {
             const city &chosen = cities[*selected - 1];
-            you.starting_city = chosen;
-            you.world_origin = chosen.pos_om;
+            you.identity().starting_city = chosen;
+            you.identity().world_origin = chosen.pos_om;
         }
         return;
     }
@@ -153,7 +153,7 @@ void handle_choose_location_action( avatar &you )
                                                   loc.targets_count() ), loc.targets_count() ),
                                           true, false } );
             location_ids.push_back( loc.id.id().to_i() );
-            if( !you.random_start_location && loc.id == you.start_location ) {
+            if( !you.identity().random_start_location && loc.id == you.identity().start_location ) {
                 initial_selection = static_cast<int>( location_ids.size() ) - 1;
             }
         }

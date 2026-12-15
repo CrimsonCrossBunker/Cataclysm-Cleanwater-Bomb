@@ -7,6 +7,7 @@
 #include "legacy_frontends/input/action_dispatch.h"
 #include "legacy_frontends/menus/choice_spec_ui.h"
 #include "sim/prompts/session_prompt_port.h"
+#include "sim/session/legacy_runtime_bridge.h"
 
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
@@ -141,78 +142,67 @@ static const trait_id trait_SHELL2( "SHELL2" );
 static const trait_id trait_SHELL3( "SHELL3" );
 static const trait_id trait_WAYFARER( "WAYFARER" );
 
-bool game::do_regular_action( action_id &act, avatar &player_character,
-                              const std::optional<tripoint_bub_ms> &mouse_target )
+namespace
 {
-    using namespace ccb::internal::combat_split;
+using namespace ccb::internal::combat_split;
 
-#if defined(__ANDROID__)
-    // Android button management is a Java-side screen.  Handle it before
-    // touching map/terrain or movement-mode state; the main-menu path can be
-    // entered while those world objects are not ready for a regular action.
-    if( act == ACTION_MANAGE_ANDROID_EXTRA_BUTTONS ) {
-        ccb::sim::session::android_handle_extra_buttons();
+std::optional<bool> handle_client_mp_action( game &g_inst, const action_id act,
+        avatar &player_character )
+{
+#ifdef MP_ENABLED
+    if( !cata_mp::is_client_mode() ) {
+        return std::nullopt;
+    }
+    action_id mutable_act = act;
+    if( const std::optional<bool> handled =
+            ccb::internal::combat_split::do_regular_action_client_mp_common(
+                g_inst, mutable_act, player_character ) ) {
+        return *handled;
+    }
+    if( act == ACTION_LIST_ITEMS ) {
+        ccb::domains::game::list_surroundings( g_inst.runtime() );
         return false;
     }
-#endif
-
-#ifdef MP_ENABLED
-    if( cata_mp::is_client_mode() ) {
-        if( const std::optional<bool> handled = do_regular_action_client_mp_common( *this, act,
-            player_character ) ) {
-            return *handled;
-        }
-        if( act == ACTION_LIST_ITEMS ) {
-            ccb::domains::game::list_surroundings( runtime() );
-            return false;
-        }
-        if( act == ACTION_PICKUP || act == ACTION_PICKUP_ALL ) {
-            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-                if( act == ACTION_PICKUP_ALL ) {
-                    pickup_all();
-                } else {
-                    pickup();
-                }
-            } );
-            return true;
-        }
-        if( act == ACTION_DROP || act == ACTION_DIR_DROP ) {
-            tripoint_bub_ms drop_pos = player_character.pos_bub();
-            if( act == ACTION_DIR_DROP ) {
-                const std::optional<ccb::protocol::world_coord> pnt =
-                    ccb::sim::prompts::choose_adjacent_tile( _( "Drop where?" ) );
-                if( !pnt ) {
-                    return true;
-                }
-                drop_pos = tripoint_bub_ms( pnt->x, pnt->y, pnt->z );
+    if( act == ACTION_PICKUP || act == ACTION_PICKUP_ALL ) {
+        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            if( act == ACTION_PICKUP_ALL ) {
+                g_inst.pickup_all();
+            } else {
+                g_inst.pickup();
             }
-            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-                drop_in_direction( drop_pos );
-            } );
-            if( player_character.mind().activity ) {
-                add_msg( m_info, _( "Now dropping items, %s to interrupt." ),
-                         press_x( ACTION_PAUSE ) );
+        } );
+        return true;
+    }
+    if( act == ACTION_DROP || act == ACTION_DIR_DROP ) {
+        tripoint_bub_ms drop_pos = player_character.pos_bub();
+        if( act == ACTION_DIR_DROP ) {
+            const std::optional<ccb::protocol::world_coord> pnt =
+                ccb::sim::prompts::choose_adjacent_tile( _( "Drop where?" ) );
+            if( !pnt ) {
+                return true;
             }
-            return true;
+            drop_pos = tripoint_bub_ms( pnt->x, pnt->y, pnt->z );
         }
-    }
-
-    // Host waiting for client action: allow pure UI actions, block everything else.
-    if( cata_mp::is_hosting() && player_character.get_moves() <= 0 ) {
-        if( !is_host_ui_action( act ) ) {
-            cata_mp::mp_log( "[cdda-mp] HOST-LOCKED-BLOCK: act=" + std::to_string( act ) );
-            return false;
+        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            g_inst.drop_in_direction( drop_pos );
+        } );
+        if( player_character.mind().activity ) {
+            add_msg( m_info, _( "Now dropping items, %s to interrupt." ),
+                     press_x( ACTION_PAUSE ) );
         }
-        cata_mp::mp_log( "[cdda-mp] HOST-LOCKED-ALLOW: act=" + std::to_string( act ) );
+        return true;
     }
+#else
+    ( void )g_inst;
+    ( void )act;
+    ( void )player_character;
 #endif
+    return std::nullopt;
+}
 
-    map &here = get_map();
-
-    item_location weapon = player_character.get_wielded_item();
-    const bool in_shell = player_character.has_active_mutation( trait_SHELL2 )
-                          || player_character.has_active_mutation( trait_SHELL3 );
-
+std::optional<bool> check_action_disabled_states( game &g_inst, const action_id act,
+        const avatar &player_character, const bool in_shell )
+{
     const std::map<action_id, std::string> &disabled_mounted = actions_disabled_mounted();
     const std::map<action_id, std::string> &disabled_in_shell = actions_disabled_in_shell();
     const std::map<action_id, std::string> &disabled_while_handless_shapeshifted =
@@ -222,83 +212,99 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
         add_msg( m_info, disabled_in_shell.at( act ) );
         return true;
     }
-
-    if( sim_world().u.has_effect( effect_incorporeal ) && actions_disabled_in_incorporeal().count( act ) > 0 ) {
+    if( g_inst.sim_world().u.has_effect( effect_incorporeal ) &&
+        actions_disabled_in_incorporeal().count( act ) > 0 ) {
         add_msg( m_info, _( "You lack the substance to affect anything." ) );
         return true;
     }
-
-    if( sim_world().u.has_flag( json_flag_TEMPORARY_SHAPESHIFT_NO_HANDS ) &&
+    if( g_inst.sim_world().u.has_flag( json_flag_TEMPORARY_SHAPESHIFT_NO_HANDS ) &&
         disabled_while_handless_shapeshifted.count( act ) > 0 ) {
         add_msg( m_info, _( "You can't do that while shapeshifted." ) );
         return true;
     }
-
     if( player_character.is_mounted() && disabled_mounted.count( act ) > 0 ) {
         add_msg( m_info, disabled_mounted.at( act ) );
         return true;
     }
+    return std::nullopt;
+}
 
-    const std::vector<action_id> &move_mode_actions = actions_move_mode();
-    const bool is_actions_move_mode = std::find( move_mode_actions.begin(),
-        move_mode_actions.end(), act ) != move_mode_actions.end();
-    // Are we performing an action that is not a move mode action?
-    const int desired_move_mode_cost =
-        ccb::domains::game::apply_desired_move_mode_before_action( runtime(), is_actions_move_mode );
+bool handle_vertical_move_action( const action_id act, avatar &player_character, map &here )
+{
+    const int direction = act == ACTION_MOVE_UP ? 1 : -1;
+    // Aircraft controls take priority over ladders under the pilot.
+    if( vehicle *craft = controlled_vehicle( player_character, here ); craft &&
+        ccb::domains::vehicles::kinematics::is_aircraft( *craft, here ) ) {
+        action_pldrive( tripoint_rel_ms( 0, 0, direction ) );
+        return false;
+    }
+    const auto pending_move = capture_automove_step( player_character, here,
+                              player_character.pos_abs() + tripoint_rel_ms( 0, 0, direction ) );
+    const character_action_guard mover( player_character );
+    const auto move_context = here.get_context_reference();
+    const auto choice = ccb::legacy_frontends::menus::run_with_interactive_choices(
+    g->runtime(), [&]() {
+        return query_vertical_move( player_character, here, direction );
+    } );
+    if( choice && mover && move_context ) {
+        execute_vertical_move( player_character, here, *choice );
+    }
+    if( !mover ) {
+        return true;
+    }
+    if( pending_move ) {
+        pending_move->finish( player_character, here, !choice );
+    }
+    return !move_context;
+}
 
+std::optional<bool> handle_wait_or_movement_action(
+    game &g_inst, action_id &act, avatar &player_character, map &here,
+    const int desired_move_mode_cost, const item_location &weapon )
+{
     switch( act ) {
-        case ACTION_NULL: // dummy entry
-        case NUM_ACTIONS: // dummy entry
-        case ACTION_ACTIONMENU: // handled above
+        case ACTION_NULL:
+        case NUM_ACTIONS:
+        case ACTION_ACTIONMENU:
         case ACTION_MAIN_MENU:
         case ACTION_KEYBINDINGS:
-            break;
-
+            return true;
         case ACTION_TIMEOUT:
 #ifdef MP_ENABLED
             if( cata_mp::is_client_mode() && player_character.mind().activity ) {
-                break;
+                return true;
             }
 #endif
-            if( check_safe_mode_allowed( false ) ) {
+            if( g_inst.check_safe_mode_allowed( false ) ) {
                 ccb::domains::character::pause( player_character );
             }
-            break;
-
+            return true;
         case ACTION_PAUSE:
-            if( check_safe_mode_allowed() ) {
+            if( g_inst.check_safe_mode_allowed() ) {
                 ccb::domains::character::pause( player_character );
             }
-            break;
-
+            return true;
         case ACTION_CYCLE_MOVE:
             ccb::domains::character::cycle_desired_move_mode( player_character );
-            break;
-
+            return true;
         case ACTION_CYCLE_MOVE_REVERSE:
             ccb::domains::character::cycle_desired_move_mode_reverse( player_character );
-            break;
-
+            return true;
         case ACTION_RESET_MOVE:
             ccb::domains::character::set_walk_mode_desired( player_character );
-            break;
-
+            return true;
         case ACTION_TOGGLE_RUN:
             ccb::domains::character::toggle_run_mode_desired( player_character );
-            break;
-
+            return true;
         case ACTION_TOGGLE_CROUCH:
             ccb::domains::character::toggle_crouch_mode_desired( player_character );
-            break;
-
+            return true;
         case ACTION_TOGGLE_PRONE:
             ccb::domains::character::toggle_prone_mode_desired( player_character );
-            break;
-
+            return true;
         case ACTION_OPEN_MOVEMENT:
             action_open_movement_mode_menu();
-            break;
-
+            return true;
         case ACTION_MOVE_FORTH:
         case ACTION_MOVE_FORTH_RIGHT:
         case ACTION_MOVE_RIGHT:
@@ -318,49 +324,29 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
                 // vehicle control uses x for steering and y for ac/deceleration,
                 // so no rotation needed
                 action_pldrive( get_delta_from_movement_action( act, iso_rotate::no ) );
-            } else {
-                if( run_avatar_walk_action( act, player_character, here, desired_move_mode_cost,
-                                            weapon, sim_world().auto_travel_mode, destination_preview ) ) {
-                    return true;
-                }
+            } else if( ccb::internal::combat_split::run_avatar_walk_action(
+                           act, player_character, here, desired_move_mode_cost,
+                           weapon, g_inst.sim_world().auto_travel_mode, g_inst.destination_preview ) ) {
+                return true;
             }
-            break;
+            return true;
         case ACTION_MOVE_DOWN:
-        case ACTION_MOVE_UP: {
-            const int direction = act == ACTION_MOVE_UP ? 1 : -1;
-            // Aircraft controls take priority over ladders under the pilot.
-            if( vehicle *craft = controlled_vehicle( player_character, here ); craft &&
-                ccb::domains::vehicles::kinematics::is_aircraft( *(craft),  here ) ) {
-                action_pldrive( tripoint_rel_ms( 0, 0, direction ) );
-            } else {
-                const auto pending_move = capture_automove_step( player_character, here,
-                    player_character.pos_abs() + tripoint_rel_ms( 0, 0, direction ) );
-                const character_action_guard mover( player_character );
-                const auto move_context = here.get_context_reference();
-                const auto choice = ccb::legacy_frontends::menus::run_with_interactive_choices(
-                g->runtime(), [&]() {
-                    return query_vertical_move( player_character, here, direction );
-                } );
-                if( choice && mover && move_context ) {
-                    execute_vertical_move( player_character, here, *choice );
-                }
-                if( !mover ) {
-                    return true;
-                }
-                if( pending_move ) {
-                    pending_move->finish( player_character, here, !choice );
-                }
-                if( !move_context ) {
-                    return true;
-                }
-            }
-            break;
-        }
+        case ACTION_MOVE_UP:
+            handle_vertical_move_action( act, player_character, here );
+            return true;
+        default:
+            return std::nullopt;
+    }
+}
 
+std::optional<bool> handle_world_interaction_action(
+    game &g_inst, const action_id act, avatar &player_character,
+    const std::optional<tripoint_bub_ms> &mouse_target, map &here )
+{
+    switch( act ) {
         case ACTION_OPEN:
             ccb::domains::game::start_open_tile_activity( player_character );
-            break;
-
+            return true;
         case ACTION_CLOSE:
             if( player_character.is_mounted() ) {
                 auto *mon = player_character.body_state().mounted_creature.get();
@@ -370,144 +356,134 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             } else {
                 action_close( mouse_target );
             }
-            break;
-
+            return true;
         case ACTION_SMASH:
             if( has_vehicle_control( player_character ) ) {
                 handbrake( here );
             } else {
                 action_smash( mouse_target );
             }
-            break;
-
+            return true;
         case ACTION_EXAMINE:
         case ACTION_EXAMINE_AND_PICKUP:
             ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
                 if( mouse_target ) {
                     // Examine including item pickup if ACTION_EXAMINE_AND_PICKUP is used
-                    examine( *mouse_target, act == ACTION_EXAMINE_AND_PICKUP );
+                    g_inst.examine( *mouse_target, act == ACTION_EXAMINE_AND_PICKUP );
                 } else {
-                    examine( act == ACTION_EXAMINE_AND_PICKUP );
+                    g_inst.examine( act == ACTION_EXAMINE_AND_PICKUP );
                 }
             } );
-            break;
-
+            return true;
         case ACTION_ADVANCEDINV:
             ccb::sim::prompts::create_advanced_inv();
-            break;
-
+            return true;
         case ACTION_PICKUP:
         case ACTION_PICKUP_ALL:
             ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
                 if( mouse_target ) {
-                    pickup( *mouse_target );
+                    g_inst.pickup( *mouse_target );
+                } else if( act == ACTION_PICKUP_ALL ) {
+                    g_inst.pickup_all();
                 } else {
-                    if( act == ACTION_PICKUP_ALL ) {
-                        pickup_all();
-                    } else {
-                        pickup();
-                    }
+                    g_inst.pickup();
                 }
             } );
-            break;
-
+            return true;
         case ACTION_GRAB:
             action_grab( mouse_target );
-            break;
+            return true;
         case ACTION_HAUL:
             action_haul();
-            break;
+            return true;
         case ACTION_HAUL_TOGGLE:
             action_haul_toggle();
-            break;
-
+            return true;
         case ACTION_BUTCHER:
             ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-                butcher( mouse_target );
+                g_inst.butcher( mouse_target );
             } );
-            break;
-
+            return true;
         case ACTION_CHAT: {
 #ifdef MP_ENABLED
             const int pre_chat_moves = player_character.get_moves();
 #endif
             ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-                chat( mouse_target );
+                g_inst.chat( mouse_target );
             } );
 #ifdef MP_ENABLED
             cata_mp::mp_client_post_action( pre_chat_moves );
 #endif
-            break;
+            return true;
         }
-
         case ACTION_PEEK:
             ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
                 if( mouse_target ) {
-                    peek( *mouse_target );
+                    g_inst.peek( *mouse_target );
                 } else {
-                    peek();
+                    g_inst.peek();
                 }
             } );
-            break;
-
+            return true;
         case ACTION_LIST_ITEMS:
-            ccb::domains::game::list_surroundings( runtime() );
-            break;
-
+            ccb::domains::game::list_surroundings( g_inst.runtime() );
+            return true;
         case ACTION_ZONES:
             if( !cata_mp::client_query_zones() ) {
                 ccb::sim::prompts::display_zone_manager_ui();
             }
-            break;
-
+            return true;
         case ACTION_LOOT:
             ccb::sim::prompts::display_zone_actions_ui();
-            break;
-
+            return true;
         case ACTION_INVENTORY:
             ccb::sim::prompts::inv_common();
-            break;
-
+            return true;
         case ACTION_COMPARE:
             ccb::sim::prompts::inv_compare( std::nullopt );
-            break;
-
+            return true;
         case ACTION_ORGANIZE:
             ccb::sim::prompts::inv_swap_letters();
-            break;
+            return true;
+        default:
+            return std::nullopt;
+    }
+}
 
-        case ACTION_OPEN_CONSUME:
-            if( !avatar_action::eat_here( player_character ) ) {
-                open_consume_item_menu();
-            }
-            break;
+void run_drop_in_dir( game &g_inst, avatar &player_character, const tripoint_bub_ms &pnt )
+{
+#ifdef MP_ENABLED
+    const int pre_drop_moves = player_character.get_moves();
+#endif
+    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+        g_inst.drop_in_direction( pnt );
+    } );
+#ifdef MP_ENABLED
+    cata_mp::mp_client_post_action( pre_drop_moves );
+#endif
+}
 
+std::optional<bool> handle_drop_vehicle_and_mode_action(
+    game &g_inst, const action_id act, avatar &player_character,
+    const std::optional<tripoint_bub_ms> &mouse_target, const bool in_shell )
+{
+    switch( act ) {
         case ACTION_UNLOAD_CONTAINER: {
             // You CAN drop things to your own tile while in the shell.
 #ifdef MP_ENABLED
             const int pre_unload_moves = player_character.get_moves();
 #endif
             ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-                unload_container( mouse_target );
+                g_inst.unload_container( mouse_target );
             } );
 #ifdef MP_ENABLED
             cata_mp::mp_client_post_action( pre_unload_moves );
 #endif
-            break;
+            return true;
         }
-
-        case ACTION_DROP: {
-#ifdef MP_ENABLED
-            const int pre_drop_moves = player_character.get_moves();
-#endif
-            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-                drop_in_direction( player_character.pos_bub() );
-            } );
-#ifdef MP_ENABLED
-            cata_mp::mp_client_post_action( pre_drop_moves );
-#endif
-            break;
-        }
+        case ACTION_DROP:
+            run_drop_in_dir( g_inst, player_character, player_character.pos_bub() );
+            return true;
         case ACTION_DIR_DROP: {
             std::optional<tripoint_bub_ms> pnt = mouse_target;
             if( !pnt ) {
@@ -521,18 +497,10 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
                     add_msg( m_info, _( "You can't drop things to another tile while you're in your shell." ) );
                 } else {
                     // MP-HOOK: verify - non-animation branch timeout and MP poll hooks
-#ifdef MP_ENABLED
-                    const int pre_drop_moves = player_character.get_moves();
-#endif
-                    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-                        drop_in_direction( *pnt );
-                    } );
-#ifdef MP_ENABLED
-                    cata_mp::mp_client_post_action( pre_drop_moves );
-#endif
+                    run_drop_in_dir( g_inst, player_character, *pnt );
                 }
             }
-            break;
+            return true;
         }
         case ACTION_CONTROL_VEHICLE:
             if( player_character.is_mounted() ) {
@@ -543,53 +511,114 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
                 add_msg( m_info, _( "You refuse to take control of this vehicle." ) );
             } else {
                 ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-                    control_vehicle( mouse_target );
+                    g_inst.control_vehicle( mouse_target );
                 } );
             }
-            break;
-
+            return true;
         case ACTION_TOGGLE_AUTO_TRAVEL_MODE:
-            ccb::domains::game::toggle_auto_travel_mode( runtime() );
-            break;
-
+            ccb::domains::game::toggle_auto_travel_mode( g_inst.runtime() );
+            return true;
         case ACTION_TOGGLE_SAFEMODE:
-            ccb::domains::game::toggle_safe_mode_action( runtime() );
-            break;
-
-        case ACTION_TOGGLE_AUTOSAFE: {
+            ccb::domains::game::toggle_safe_mode_action( g_inst.runtime() );
+            return true;
+        case ACTION_TOGGLE_AUTOSAFE:
             // Set Auto reactivate safe mode to x
             action_set_next_option( "AUTOSAFEMODE" );
-            break;
-        }
-
+            return true;
         case ACTION_IGNORE_ENEMY:
-            ccb::domains::game::ignore_enemy_or_laser_safe_mode( runtime() );
-            break;
-
+            ccb::domains::game::ignore_enemy_or_laser_safe_mode( g_inst.runtime() );
+            return true;
         case ACTION_WHITELIST_ENEMY:
-            if( !ccb::domains::game::try_whitelist_last_seen_enemy( runtime() ) ) {
+            if( !ccb::domains::game::try_whitelist_last_seen_enemy( g_inst.runtime() ) ) {
                 ccb::sim::prompts::show_safemode_ui( get_safemode() );
             }
-            break;
-
+            return true;
         case ACTION_WORKOUT:
             ccb::domains::game::start_workout_activity( player_character );
-            break;
-
+            return true;
         case ACTION_ITEMACTION:
             ccb::sim::prompts::item_action_menu_default();
-            break;
-
+            return true;
         default:
-            if( const std::optional<bool> handled = do_regular_action_items_and_combat( *this, act,
-                player_character, weapon, here ) ) {
-                return *handled;
-            }
-            if( const std::optional<bool> handled = do_regular_action_toggles_and_system( *this, act,
-                player_character, here ) ) {
-                return *handled;
-            }
-            break;
+            return std::nullopt;
+    }
+}
+
+} // namespace
+
+bool game::do_regular_action( action_id &act, avatar &player_character,
+                              const std::optional<tripoint_bub_ms> &mouse_target )
+{
+    using namespace ccb::internal::combat_split;
+
+#if defined(__ANDROID__)
+    // Android button management is a Java-side screen.  Handle it before
+    // touching map/terrain or movement-mode state; the main-menu path can be
+    // entered while those world objects are not ready for a regular action.
+    if( act == ACTION_MANAGE_ANDROID_EXTRA_BUTTONS ) {
+        ccb::sim::session::android_handle_extra_buttons();
+        return false;
+    }
+#endif
+
+    if( const std::optional<bool> client_handled =
+            handle_client_mp_action( *this, act, player_character ) ) {
+        return *client_handled;
+    }
+
+#ifdef MP_ENABLED
+    // Host waiting for client action: allow pure UI actions, block everything else.
+    if( cata_mp::is_hosting() && player_character.get_moves() <= 0 ) {
+        if( !is_host_ui_action( act ) ) {
+            cata_mp::mp_log( "[cdda-mp] HOST-LOCKED-BLOCK: act=" + std::to_string( act ) );
+            return false;
+        }
+        cata_mp::mp_log( "[cdda-mp] HOST-LOCKED-ALLOW: act=" + std::to_string( act ) );
+    }
+#endif
+
+    map &here = get_map();
+    item_location weapon = player_character.get_wielded_item();
+    const bool in_shell = player_character.has_active_mutation( trait_SHELL2 )
+                          || player_character.has_active_mutation( trait_SHELL3 );
+
+    if( const std::optional<bool> blocked =
+            check_action_disabled_states( *this, act, player_character, in_shell ) ) {
+        return *blocked;
+    }
+
+    const std::vector<action_id> &move_mode_actions = actions_move_mode();
+    const bool is_actions_move_mode = std::find( move_mode_actions.begin(),
+                                      move_mode_actions.end(), act ) != move_mode_actions.end();
+    // Are we performing an action that is not a move mode action?
+    const int desired_move_mode_cost =
+        ccb::domains::game::apply_desired_move_mode_before_action( runtime(), is_actions_move_mode );
+
+    if( act == ACTION_OPEN_CONSUME ) {
+        if( !avatar_action::eat_here( player_character ) ) {
+            open_consume_item_menu();
+        }
+        return true;
+    }
+    if( const std::optional<bool> handled = handle_wait_or_movement_action(
+            *this, act, player_character, here, desired_move_mode_cost, weapon ) ) {
+        return *handled;
+    }
+    if( const std::optional<bool> handled = handle_world_interaction_action(
+            *this, act, player_character, mouse_target, here ) ) {
+        return *handled;
+    }
+    if( const std::optional<bool> handled = handle_drop_vehicle_and_mode_action(
+            *this, act, player_character, mouse_target, in_shell ) ) {
+        return *handled;
+    }
+    if( const std::optional<bool> handled = do_regular_action_items_and_combat( *this, act,
+                                            player_character, weapon, here ) ) {
+        return *handled;
+    }
+    if( const std::optional<bool> handled = do_regular_action_toggles_and_system( *this, act,
+                                            player_character, here ) ) {
+        return *handled;
     }
 
     return true;

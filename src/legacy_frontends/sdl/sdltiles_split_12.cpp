@@ -225,7 +225,8 @@ void handle_mouse_motion_in_check_messages( const SDL_Event &ev, const SDL_Event
     }
 }
 
-void handle_mouse_button_in_check_messages( const SDL_Event &ev, const bool imgui_owns_mouse_button )
+void handle_mouse_button_in_check_messages( const SDL_Event &ev,
+        const bool imgui_owns_mouse_button )
 {
     if( imgui_owns_mouse_button ) {
         return;
@@ -327,7 +328,7 @@ void dispatch_other_sdl_event( const SDL_Event &ev, const SDL_Event &ev_display,
     }
 }
 
-void handle_quit_cleanup()
+[[noreturn]] void handle_quit_cleanup()
 {
     Json::globally_report_unvisited_members( false );
     input_replay::finish();

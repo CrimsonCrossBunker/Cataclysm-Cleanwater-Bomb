@@ -4,6 +4,8 @@
 
     #include <vector>
 
+    #include "domains/systems/cata_scope_helpers.h"
+    #include "domains/systems/native_file_path.h"
     #include "domains/systems/platform_win.h"
 
 #else

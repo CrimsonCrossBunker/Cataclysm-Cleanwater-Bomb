@@ -53,16 +53,7 @@ constexpr int default_effect_snapshot_limit = 64;
 constexpr int default_skill_snapshot_limit = 128;
 constexpr int default_equipment_snapshot_limit = 64;
 constexpr int default_contents_snapshot_limit = 128;
-constexpr int default_field_snapshot_limit = 32;
-constexpr int default_mutation_snapshot_limit = 128;
-constexpr int default_bionic_snapshot_limit = 128;
-constexpr int default_mission_snapshot_limit = 128;
-constexpr int default_activity_snapshot_limit = 64;
-constexpr int default_creature_snapshot_limit = 64;
-constexpr int default_creature_snapshot_radius = 20;
 constexpr int maximum_snapshot_limit = 512;
-constexpr int maximum_creature_snapshot_limit = 256;
-constexpr int maximum_creature_snapshot_radius = 60;
 constexpr std::size_t maximum_snapshot_offset = 1000000;
 
 std::string season_id( season_type season )
@@ -374,7 +365,7 @@ sol::table item_contents_snapshot( sol::this_state lua, const Character &player,
 
     sol::state_view state( lua );
     const native_handle_result<item> resolved = item_handle.resolve_item(
-            runtime_generation, world_generation );
+                runtime_generation, world_generation );
     if( !resolved ) {
         return make_game_error_result( state, *resolved.error );
     }

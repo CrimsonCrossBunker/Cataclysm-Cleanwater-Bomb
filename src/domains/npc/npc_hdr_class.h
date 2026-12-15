@@ -75,7 +75,7 @@ class npc : public Character
         npc( const npc & ) = delete;
         npc( npc && ) noexcept( map_is_noexcept );
         npc &operator=( const npc & ) = delete;
-        npc &operator=( npc && ) noexcept( list_is_noexcept );
+        npc &operator=( npc && );
         ~npc() override;
 
         ccb::sim::ActorCapabilities capabilities() const override;

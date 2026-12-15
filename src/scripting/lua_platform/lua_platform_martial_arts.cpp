@@ -36,7 +36,6 @@ using namespace martial_arts_detail;
 
 namespace
 {
-constexpr std::size_t maximum_nested_ids = 256;
 constexpr int default_state_limit = 64;
 constexpr int maximum_state_limit = 256;
 constexpr int maximum_state_offset = 1000000;

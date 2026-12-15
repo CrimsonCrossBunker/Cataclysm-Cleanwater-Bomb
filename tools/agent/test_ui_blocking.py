@@ -49,7 +49,11 @@ class UiBlockingAuditTests(unittest.TestCase):
             base = Path(tmp)
             populate_all_global_hooks(base)
             # Strip hook from one of the 5 global modal entry points.
-            write_fixture(base, "src/legacy_frontends/menus/popup.cpp", "void plain_popup() {}\n")
+            write_fixture(
+                base,
+                "src/legacy_frontends/menus/popup.cpp",
+                "void plain_popup() {}\n",
+            )
             write_fixture(base, "src/do_turn.cpp", "void turn() {}\n")
             write_budget(base)
 
@@ -57,7 +61,10 @@ class UiBlockingAuditTests(unittest.TestCase):
             self.assertFalse(report.passed)
             self.assertEqual(report.global_hooks_present, 4)
             self.assertTrue(
-                any("src/legacy_frontends/menus/popup.cpp" in err for err in report.errors)
+                any(
+                    "src/legacy_frontends/menus/popup.cpp" in err
+                    for err in report.errors
+                )
             )
 
     def test_all_global_hooks_and_within_budget_pass_check(self) -> None:
@@ -69,7 +76,7 @@ class UiBlockingAuditTests(unittest.TestCase):
                 "src/do_turn.cpp",
                 '#include "core/ui_prompt_hook.h"\n'
                 "void step() {\n"
-                '    if (auto ans = ccb::core::try_headless_confirm_yn('
+                "    if (auto ans = ccb::core::try_headless_confirm_yn("
                 '"s", "q")) { return; }\n'
                 '    if (query_yn("ok")) {}\n'
                 "}\n",
@@ -87,9 +94,9 @@ class UiBlockingAuditTests(unittest.TestCase):
                 "src/do_turn.cpp",
                 '#include "core/ui_prompt_hook.h"\n'
                 "void step() {\n"
-                '    if (auto ans = ccb::core::try_headless_confirm_yn('
+                "    if (auto ans = ccb::core::try_headless_confirm_yn("
                 '"s", "q")) { return; }\n'
-                '    if (ccb::core::has_active_ui_prompt_hook()) { return; }\n'
+                "    if (ccb::core::has_active_ui_prompt_hook()) { return; }\n"
                 "}\n",
             )
             report = check_repository(base)
@@ -165,7 +172,7 @@ class UiBlockingAuditTests(unittest.TestCase):
                 "src/ranged.cpp",
                 '#include "core/ui_prompt_hook.h"\n'
                 "bool ask() {\n"
-                '    if (auto v = ccb::core::try_headless_confirm_yn('
+                "    if (auto v = ccb::core::try_headless_confirm_yn("
                 '"r", "q")) { return *v; }\n'
                 '    return query_yn("q");\n'
                 "}\n",
@@ -205,7 +212,7 @@ class UiBlockingAuditTests(unittest.TestCase):
                 '#include "popup.h"\n'
                 '#include "core/ui_prompt_hook.h"\n'
                 '// query_yn("ignored"); uilist menu; popup("x");\n'
-                '/* get_input_event(); string_input_popup_imgui p; */\n'
+                "/* get_input_event(); string_input_popup_imgui p; */\n"
                 'const char *msg = "popup(\\"x\\") query_yn(\\"y\\")";\n'
                 "void clean() {}\n",
             )
@@ -217,7 +224,10 @@ class UiBlockingAuditTests(unittest.TestCase):
             report = check_repository(base)
             self.assertFalse(report.passed)
             self.assertTrue(
-                any("src/legacy_frontends/menus/uilist.cpp" in err for err in report.errors)
+                any(
+                    "src/legacy_frontends/menus/uilist.cpp" in err
+                    for err in report.errors
+                )
             )
 
     def test_input_popup_variable_named_popup_not_double_counted(self) -> None:
@@ -251,7 +261,7 @@ class UiBlockingAuditTests(unittest.TestCase):
                 "src/do_turn.cpp",
                 '#include "core/ui_prompt_hook.h"\n'
                 "void step() {\n"
-                '    if (ccb::core::has_active_ui_prompt_hook()) { return; }\n'
+                "    if (ccb::core::has_active_ui_prompt_hook()) { return; }\n"
                 '    query_yn("ok");\n'
                 "}\n",
             )
@@ -351,7 +361,7 @@ class UiBlockingAuditTests(unittest.TestCase):
                 "src/do_turn.cpp",
                 '#include "core/ui_prompt_hook.h"\n'
                 "void step() {\n"
-                '    if (ccb::core::has_active_ui_prompt_hook()) { return; }\n'
+                "    if (ccb::core::has_active_ui_prompt_hook()) { return; }\n"
                 '    query_yn("ok");\n'
                 "}\n",
             )
@@ -424,13 +434,15 @@ class UiBlockingAuditTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="ccb_ui_exp_") as tmp:
             base = Path(tmp)
             populate_all_global_hooks(base)
-            # Only populate two expanded files; missing optional files are ignored.
+            # Only populate two expanded files; missing optional files are
+            # ignored.
             write_fixture(
                 base,
                 "src/iexamine.cpp",
                 '#include "core/ui_prompt_hook.h"\n'
                 "void ex() {\n"
-                '    if (ccb::core::try_headless_confirm_yn("e", "q")) { return; }\n'
+                '    if (ccb::core::try_headless_confirm_yn("e", "q")) { '
+                'return; }\n'
                 '    query_yn("q");\n'
                 "}\n",
             )
@@ -467,7 +479,8 @@ class UiBlockingAuditTests(unittest.TestCase):
                 "src/domains/crafting/craft_ui.cpp",
                 '#include "core/ui_prompt_hook.h"\n'
                 "void craft_prompt() {\n"
-                '    if (ccb::core::try_headless_confirm_yn("c", "q")) { return; }\n'
+                '    if (ccb::core::try_headless_confirm_yn("c", "q")) { '
+                'return; }\n'
                 '    query_yn("q");\n'
                 "}\n",
             )
@@ -481,7 +494,7 @@ class UiBlockingAuditTests(unittest.TestCase):
                 "src/activities/p9_guarded.cpp",
                 '#include "core/ui_prompt_hook.h"\n'
                 "void act() {\n"
-                '    if (ccb::core::has_active_ui_prompt_hook()) { return; }\n'
+                "    if (ccb::core::has_active_ui_prompt_hook()) { return; }\n"
                 '    popup("fallback");\n'
                 "}\n",
             )
@@ -503,13 +516,14 @@ class UiBlockingAuditTests(unittest.TestCase):
             self.assertFalse(bad_report.passed)
             self.assertTrue(
                 any(
-                    "src/domains/camp/unguarded.cpp" in err
-                    and "legacy_calls" in err
+                    "src/domains/camp/unguarded.cpp" in err and
+                    "legacy_calls" in err
                     for err in bad_report.errors
                 )
             )
 
-            # Once budgeted, max_legacy_calls / min_headless_guards are enforced.
+            # Once budgeted, max_legacy_calls / min_headless_guards are
+            # enforced.
             write_budget(base)
             budgeted_ok = check_repository(base)
             self.assertTrue(budgeted_ok.passed, msg=budgeted_ok.errors)
@@ -523,13 +537,15 @@ class UiBlockingAuditTests(unittest.TestCase):
             self.assertFalse(budgeted_fail.passed)
             self.assertTrue(
                 any(
-                    "src/domains/camp/unguarded.cpp" in err
-                    and "exceeds budget" in err
+                    "src/domains/camp/unguarded.cpp" in err and
+                    "exceeds budget" in err
                     for err in budgeted_fail.errors
                 )
             )
 
-    def test_zero_tolerance_mode_rejects_any_legacy_calls_or_guards(self) -> None:
+    def test_zero_tolerance_mode_rejects_any_legacy_calls_or_guards(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory(prefix="ccb_ui_zt_") as tmp:
             base = Path(tmp)
             populate_all_global_hooks(base)
@@ -540,13 +556,15 @@ class UiBlockingAuditTests(unittest.TestCase):
             self.assertTrue(ok_report.passed, msg=ok_report.errors)
             self.assertTrue(ok_report.zero_tolerance)
 
-            # Even a guarded legacy call in unbudgeted domains/ fails zero_tolerance.
+            # Even a guarded legacy call in unbudgeted domains/ fails
+            # zero_tolerance.
             write_fixture(
                 base,
                 "src/domains/crafting/craft_ui.cpp",
                 '#include "legacy_frontends/ui_prompt_hook.h"\n'
                 "void craft_prompt() {\n"
-                '    if (ccb::core::try_headless_confirm_yn("c", "q")) { return; }\n'
+                '    if (ccb::core::try_headless_confirm_yn("c", "q")) { '
+                'return; }\n'
                 '    query_yn("q");\n'
                 "}\n",
             )
@@ -554,13 +572,14 @@ class UiBlockingAuditTests(unittest.TestCase):
             self.assertFalse(guarded_fail.passed)
             self.assertTrue(
                 any(
-                    "src/domains/crafting/craft_ui.cpp" in err
-                    and "zero_tolerance" in err
+                    "src/domains/crafting/craft_ui.cpp" in err and
+                    "zero_tolerance" in err
                     for err in guarded_fail.errors
                 )
             )
 
-            # Removing the domain leak restores pass; introducing only a guard fails.
+            # Removing the domain leak restores pass; introducing only a guard
+            # fails.
             (base / "src/domains/crafting/craft_ui.cpp").unlink()
             write_fixture(
                 base,
@@ -577,7 +596,8 @@ class UiBlockingAuditTests(unittest.TestCase):
                 )
             )
 
-            # Non-zero budget entry (e.g., max_legacy_calls: 1) also fails in zero_tolerance.
+            # Non-zero budget entry (e.g., max_legacy_calls: 1) also fails in
+            # zero_tolerance.
             write_fixture(base, "src/do_turn.cpp", "void turn() {}\n")
             budget_file = base / "ai/ui-blocking-budget.json"
             budget_data = json.loads(budget_file.read_text(encoding="utf-8"))

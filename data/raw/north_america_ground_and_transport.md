@@ -15,8 +15,11 @@ come from the corresponding terrain definitions.
 
 The frozen-ground layer is sampled at 0.5° from the North American subset of
 the GGD318 Permaice shapefile. Its continuous, discontinuous, sporadic, and
-isolated classes set deterministic patch coverage at z=-1. Frozen ground
-replaces natural solid rock and preserves open underground rooms and tunnels.
+isolated classes set deterministic patch coverage through generated underground
+levels. Frozen sediment and frozen bedrock replace natural solid earth and rock
+and preserve open underground rooms and tunnels. See the
+[substrate notes](north_america_substrate.md) for depth assumptions, Canadian
+bedrock, wetlands and agriculture.
 
 Brown, J., Ferrians, O., Heginbottom, J. A., and Melnikov, E. (2002).
 *Circum-Arctic Map of Permafrost and Ground-Ice Conditions, Version 2*.

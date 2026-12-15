@@ -44,7 +44,7 @@ TEST_CASE( "lua_platform_translation_fallback_and_lifetime",
 
     const auto run = [&lua]( std::string_view source ) {
         const sol::protected_function_result result = lua.safe_script(
-                source, sol::script_pass_on_error );
+                    source, sol::script_pass_on_error );
         if( !result.valid() ) {
             const sol::error error = result;
             INFO( error.what() );
@@ -75,9 +75,9 @@ TEST_CASE( "lua_platform_translation_fallback_and_lifetime",
     const sol::protected_function translate = ccb["services"]["translate"];
     for( const std::string &text : std::vector<std::string> {
     "", "ccb translation raw regression 1901", std::string( 1, '\0' ),
-    std::string( "ccb translation NUL regression 1901" ) + '\0' + "suffix" + '\0' + "tail",
-    std::string( 10000, 'x' ), std::string( 10000, 'x' ) + '\0' + "tail"
-} ) {
+        std::string( "ccb translation NUL regression 1901" ) + '\0' + "suffix" + '\0' + "tail",
+        std::string( 10000, 'x' ), std::string( 10000, 'x' ) + '\0' + "tail"
+    } ) {
         const sol::protected_function_result result = translate( text );
         REQUIRE( result.valid() );
         CHECK( result.get<std::string>() == to_translation( text ).translated() );
@@ -88,9 +88,9 @@ TEST_CASE( "lua_platform_translation_fallback_and_lifetime",
 #endif
         for( const std::string &context : std::vector<std::string> {
         "", std::string( 1, '\0' ), "ccb regression context 1901",
-        std::string( "ccb regression context 1901" ) + '\0' + "ignored suffix",
-        std::string( 10000, 'y' ), "CCB 翻译上下文 1901"
-    } ) {
+            std::string( "ccb regression context 1901" ) + '\0' + "ignored suffix",
+            std::string( 10000, 'y' ), "CCB 翻译上下文 1901"
+        } ) {
             CAPTURE( text.size(), context.size() );
             const sol::protected_function_result contextual_result = translate( text, context );
             REQUIRE( contextual_result.valid() );
@@ -305,7 +305,7 @@ TEST_CASE( "lua_platform_dialogue_text_preserves_raw_bytes_context_and_native_rn
     platform::set_active_runtimes( { runtime } );
     platform::runtime_world_ready( true );
     const platform::game_handle_runtime runtime_identity = platform::detail::runtime_handle_identity(
-            runtime );
+                runtime );
     const std::size_t world_generation = platform::runtime_world_generation();
     platform::dialogue::begin_session( conversation, runtime_identity, world_generation );
     const on_out_of_scope retire_session( [&]() {
@@ -313,14 +313,14 @@ TEST_CASE( "lua_platform_dialogue_text_preserves_raw_bytes_context_and_native_rn
     } );
     const std::string topic = "TALK_CCB_TEXT_RAW";
     const platform::dialogue::dialogue_session_ptr session = platform::dialogue::session_for(
-            conversation, topic, runtime_identity, world_generation );
+                conversation, topic, runtime_identity, world_generation );
     platform::dialogue::context context(
         lua.lua_state(), conversation, topic, false,
         "dialogue text context is stale", {}, session, runtime_identity, world_generation );
     REQUIRE( context.valid() );
     const sol::protected_function_result loaded = lua.safe_script(
-            "return function(ctx,text,item) return ctx:expand_text(text,item) end",
-            sol::script_pass_on_error );
+                "return function(ctx,text,item) return ctx:expand_text(text,item) end",
+                sol::script_pass_on_error );
     REQUIRE( loaded.valid() );
     const sol::protected_function expand = loaded.get<sol::protected_function>();
     const sol::protected_function expand_for = ccb["services"]["text"]["expand_for"];
@@ -388,7 +388,7 @@ TEST_CASE( "lua_platform_dialogue_text_preserves_raw_bytes_context_and_native_rn
     for( const std::string &text : texts ) {
         for( const std::string &item_id : std::vector<std::string> {
         "", "water", std::string( 300, 'i' ) + '\0' + "tail"
-    } ) {
+        } ) {
             for( const unsigned int seed : {
                      4854U, 4855U, 4856U
                  } ) {
@@ -415,7 +415,7 @@ TEST_CASE( "lua_platform_dialogue_text_preserves_raw_bytes_context_and_native_rn
                 std::string copied_actual;
                 const std::string copied_diagnostic = capture_debugmsg_during( [&]() {
                     const sol::protected_function_result copied = expand_for(
-                            text, alpha_handle, beta_handle, item_id, data );
+                                text, alpha_handle, beta_handle, item_id, data );
                     REQUIRE( copied.valid() );
                     const sol::table result = copied.get<sol::table>();
                     REQUIRE( result["ok"].get<bool>() );
@@ -445,7 +445,7 @@ TEST_CASE( "lua_platform_dialogue_text_preserves_raw_bytes_context_and_native_rn
     REQUIRE( omitted_item.valid() );
     CHECK( omitted_item.get<std::string>() == "context label" );
     const sol::protected_function_result nil_slots = expand_for(
-            "<context_val:ctx>", alpha_handle, sol::nil, sol::nil, data );
+                "<context_val:ctx>", alpha_handle, sol::nil, sol::nil, data );
     REQUIRE( nil_slots.valid() );
     const sol::table nil_result = nil_slots.get<sol::table>();
     REQUIRE( nil_result["ok"].get<bool>() );
@@ -458,7 +458,7 @@ TEST_CASE( "lua_platform_dialogue_text_preserves_raw_bytes_context_and_native_rn
     cyclic_context["cycle"] = cycle;
     const cata_default_random_engine before_cycle = rng_get_engine(); // NOLINT(cata-determinism)
     const sol::protected_function_result rejected_cycle = expand_for(
-            "<ccb_text_raw_4851>", alpha_handle, beta_handle, sol::nil, cyclic_context );
+                "<ccb_text_raw_4851>", alpha_handle, beta_handle, sol::nil, cyclic_context );
     CHECK_FALSE( rejected_cycle.valid() );
     CHECK( rng_get_engine() == before_cycle );
     cycle[1] = sol::nil;

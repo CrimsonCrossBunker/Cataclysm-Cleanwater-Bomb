@@ -43,12 +43,6 @@ using namespace snapshots_detail;
 
 namespace
 {
-constexpr int default_inventory_snapshot_limit = 128;
-constexpr int maximum_inventory_snapshot_limit = 512;
-constexpr int default_effect_snapshot_limit = 64;
-constexpr int default_skill_snapshot_limit = 128;
-constexpr int default_equipment_snapshot_limit = 64;
-constexpr int default_contents_snapshot_limit = 128;
 constexpr int default_field_snapshot_limit = 32;
 constexpr int default_mutation_snapshot_limit = 128;
 constexpr int default_bionic_snapshot_limit = 128;
@@ -59,7 +53,6 @@ constexpr int default_creature_snapshot_radius = 20;
 constexpr int maximum_snapshot_limit = 512;
 constexpr int maximum_creature_snapshot_limit = 256;
 constexpr int maximum_creature_snapshot_radius = 60;
-constexpr std::size_t maximum_snapshot_offset = 1000000;
 
 template<typename Snapshot>
 sol::table character_value_result(
@@ -251,8 +244,8 @@ sol::table missions_snapshot( sol::this_state lua, const Character &player,
                                           player.get_active_missions() :
                                           std::vector<mission *>();
     const std::vector<mission *> completed = track_missions ?
-        player.get_completed_missions() :
-        std::vector<mission *>();
+            player.get_completed_missions() :
+            std::vector<mission *>();
     const std::vector<mission *> failed = track_missions ?
                                           player.get_failed_missions() :
                                           std::vector<mission *>();
@@ -297,7 +290,7 @@ sol::table snapshot_activity( sol::state_view &state, const Character &player,
     snapshot["interruptible_with_keyboard"] = activity.is_interruptible_with_kb();
     snapshot["auto_resume"] = activity.auto_resume;
     const std::optional<std::string> progress = is_player_snapshot_actor( player ) ?
-        activity.get_progress_message( player ) : std::nullopt;
+            activity.get_progress_message( player ) : std::nullopt;
     snapshot["progress_message"] = progress.value_or( std::string() );
     if( activity.moves_total > 0 && activity.moves_left >= 0 ) {
         snapshot["progress"] = std::clamp(
@@ -406,7 +399,7 @@ void install_core_snapshots(
     const std::function<::time_point()> &current_time )
 {
     services.set_function( "character_snapshot", [
-                               current_runtime_generation, current_world_generation, require_read
+                            current_runtime_generation, current_world_generation, require_read
     ]( sol::this_state lua, const game_handle & handle ) {
         require_read();
         return character_value_result(
@@ -414,7 +407,7 @@ void install_core_snapshots(
                    current_world_generation(), character_snapshot );
     } );
     services.set_function( "movement_modes_snapshot", [
-                               current_runtime_generation, current_world_generation, require_read
+                            current_runtime_generation, current_world_generation, require_read
     ]( sol::this_state lua, const game_handle & handle ) {
         require_read();
         return character_value_result(
@@ -422,20 +415,20 @@ void install_core_snapshots(
                    current_world_generation(), movement_modes_snapshot );
     } );
     services.set_function( "time_snapshot", [
-                               require_read, current_time, current_runtime_generation
+                            require_read, current_time, current_runtime_generation
     ]( sol::this_state lua ) {
         require_read();
         return time_snapshot( lua, current_runtime_generation().world_runtime(),
                               current_time ? current_time() : ::time_point{} );
     } );
     services.set_function( "weather_snapshot", [
-                               current_runtime_generation, require_read
+                            current_runtime_generation, require_read
     ]( sol::this_state lua ) {
         require_read();
         return weather_snapshot( lua, current_runtime_generation().world_runtime() );
     } );
     services.set_function( "inventory_snapshot", [
-                               current_runtime_generation, current_world_generation, require_read
+                            current_runtime_generation, current_world_generation, require_read
     ]( sol::this_state lua, const game_handle & handle, sol::optional<int> limit ) {
         require_read();
         return character_value_result(
@@ -446,7 +439,7 @@ void install_core_snapshots(
         } );
     } );
     services.set_function( "effects_snapshot", [
-                               current_runtime_generation, current_world_generation, require_read
+                            current_runtime_generation, current_world_generation, require_read
     ]( sol::this_state lua, const game_handle & handle, sol::optional<int> limit ) {
         require_read();
         return character_value_result(
@@ -457,7 +450,7 @@ void install_core_snapshots(
         } );
     } );
     services.set_function( "skills_snapshot", [
-                               current_runtime_generation, current_world_generation, require_read
+                            current_runtime_generation, current_world_generation, require_read
     ]( sol::this_state lua, const game_handle & handle, sol::optional<int> limit ) {
         require_read();
         return character_value_result(
@@ -468,7 +461,7 @@ void install_core_snapshots(
         } );
     } );
     services.set_function( "equipment_snapshot", [
-                               current_runtime_generation, current_world_generation, require_read
+                            current_runtime_generation, current_world_generation, require_read
     ]( sol::this_state lua, const game_handle & handle, sol::optional<int> limit ) {
         require_read();
         return character_value_result(
@@ -479,8 +472,8 @@ void install_core_snapshots(
         } );
     } );
     services.set_function( "item_contents_snapshot", [
-                               current_runtime_generation, current_world_generation, require_read
-                           ]( sol::this_state lua, const game_handle & character_handle,
+                            current_runtime_generation, current_world_generation, require_read
+                        ]( sol::this_state lua, const game_handle & character_handle,
                               const game_handle & item_handle, std::optional<int> offset,
     sol::optional<int> limit ) {
         require_read();
@@ -507,7 +500,7 @@ void install_world_and_progression_snapshots(
     const std::function<void()> &require_read )
 {
     services.set_function( "current_tile_snapshot", [
-                               current_runtime_generation, current_world_generation, require_read
+                            current_runtime_generation, current_world_generation, require_read
     ]( sol::this_state lua, const game_handle & handle, sol::optional<int> limit ) {
         require_read();
         return character_value_result(
@@ -518,7 +511,7 @@ void install_world_and_progression_snapshots(
         } );
     } );
     services.set_function( "mutations_snapshot", [
-                               current_runtime_generation, current_world_generation, require_read
+                            current_runtime_generation, current_world_generation, require_read
     ]( sol::this_state lua, const game_handle & handle, sol::optional<int> limit ) {
         require_read();
         return character_value_result(
@@ -529,7 +522,7 @@ void install_world_and_progression_snapshots(
         } );
     } );
     services.set_function( "bionics_snapshot", [
-                               current_runtime_generation, current_world_generation, require_read
+                            current_runtime_generation, current_world_generation, require_read
     ]( sol::this_state lua, const game_handle & handle, sol::optional<int> limit ) {
         require_read();
         return character_value_result(
@@ -540,7 +533,7 @@ void install_world_and_progression_snapshots(
         } );
     } );
     services.set_function( "missions_snapshot", [
-                               current_runtime_generation, current_world_generation, require_read
+                            current_runtime_generation, current_world_generation, require_read
     ]( sol::this_state lua, const game_handle & handle, sol::optional<int> limit ) {
         require_read();
         return character_value_result(
@@ -551,7 +544,7 @@ void install_world_and_progression_snapshots(
         } );
     } );
     services.set_function( "activity_snapshot", [
-                               current_runtime_generation, current_world_generation, require_read
+                            current_runtime_generation, current_world_generation, require_read
     ]( sol::this_state lua, const game_handle & handle, sol::optional<int> limit ) {
         require_read();
         return character_value_result(
@@ -562,8 +555,8 @@ void install_world_and_progression_snapshots(
         } );
     } );
     services.set_function( "nearby_creatures_snapshot", [
-                               current_runtime_generation, current_world_generation, require_read
-                           ]( sol::this_state lua, const game_handle & handle,
+                            current_runtime_generation, current_world_generation, require_read
+                        ]( sol::this_state lua, const game_handle & handle,
     sol::optional<int> radius, sol::optional<int> limit ) {
         require_read();
         return character_value_result(

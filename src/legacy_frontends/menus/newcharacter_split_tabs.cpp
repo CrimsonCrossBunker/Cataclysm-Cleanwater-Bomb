@@ -1,5 +1,7 @@
 #include "legacy_frontends/menus/newcharacter_split_internal.h"
 
+#include "domains/character/char_progression_social_ops.h"
+
 namespace ccb::legacy_frontends::menus::newcharacter_detail
 {
 void draw_point_change( int change )
@@ -57,13 +59,14 @@ static void dispatch_adaptive_mobile_action( character_creator_ui &ui,
         return;
     }
     if( mobile_action.type == adaptive_character_creator_action_type::set_name ) {
-        get_avatar().name = utf8_truncate( mobile_action.value, NAME_CHARACTER_LIMIT );
+        get_avatar().identity().name = utf8_truncate( mobile_action.value, NAME_CHARACTER_LIMIT );
         return;
     }
     if( mobile_action.type == adaptive_character_creator_action_type::set_age ) {
         const ret_val<int> age = try_parse_integer<int>( mobile_action.value, true );
         if( age.success() ) {
-            get_avatar().set_base_age( clamp( age.value(), CHARACTER_AGE_MIN, CHARACTER_AGE_MAX ) );
+            ccb::domains::character::set_base_age(
+                get_avatar(), clamp( age.value(), CHARACTER_AGE_MIN, CHARACTER_AGE_MAX ) );
         }
         return;
     }

@@ -11,6 +11,9 @@
 #include <vector>
 
 #include "core/android_ui_mode.h"
+#if defined(__ANDROID__)
+    #include "legacy_frontends/imgui/android_hud.h"
+#endif
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/systems/debug_capture.h"
@@ -21,6 +24,7 @@
 #include "domains/systems/overmapbuffer.h"
 #include "domains/systems/event_bus.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/menus/legacy_prompt_ports.h"
 #include "legacy_frontends/uistate.h"
 #include "scripting/lua_platform/lua_platform_loader.h"
 #include "scripting/lua_platform/lua_script_hook_adapter.h"
@@ -30,6 +34,7 @@
 #include "legacy_frontends/sdl/render_backend.h"
 #include "session/live_sim_session.h"
 #include "session/multiplayer/mp_session_hooks_impl.h"
+#include "sim/prompts/prompt_port_registry.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/vehicles/vehicle.h"
@@ -41,37 +46,38 @@ std::unique_ptr<game> g;
 game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds,
             zone_manager *zones, options_manager *opts ) :
     world_runtime_ptr( ccb::domains::game::bootstrap_world_runtime( {
-        submaps, overmaps, worlds, zones, opts,
-        ccb::session::mp::create_mp_session_hooks(),
-        std::make_shared<cata_mp::world_session>(),
-        true, 1,
-        static_cast<std::uint64_t>( std::hash<std::thread::id> {}( std::this_thread::get_id() ) )
-    } ) ),
-    is_looking( world_runtime_ptr->sim_world()->is_looking ),
-    async_anim_layer_curses( world_runtime_ptr->sim_world()->async_anim_layer_curses ),
-    blink_layer_curses( world_runtime_ptr->sim_world()->blink_layer_curses ),
-    blink_active_phase( world_runtime_ptr->sim_world()->blink_active_phase ),
-    vehicle_guidance( world_runtime_ptr->sim_world()->vehicle_guidance ),
-    displaying_overlays( world_runtime_ptr->sim_world()->displaying_overlays ),
-    should_draw( world_runtime_ptr->sim_world()->should_draw ),
-    ter_view_p( world_runtime_ptr->sim_world()->ter_view_p ),
-    driving_view_offset( world_runtime_ptr->sim_world()->driving_view_offset ),
-    debug_pathfinding( world_runtime_ptr->sim_world()->debug_pathfinding ),
-    follower_path_to_show( world_runtime_ptr->sim_world()->follower_path_to_show ),
-    displaying_visibility_creature( world_runtime_ptr->sim_world()->displaying_visibility_creature ),
-    displaying_lighting_condition( world_runtime_ptr->sim_world()->displaying_lighting_condition ),
-    show_panel_adm( world_runtime_ptr->sim_world()->show_panel_adm ),
-    fullscreen( world_runtime_ptr->sim_world()->fullscreen ),
-    was_fullscreen( world_runtime_ptr->sim_world()->was_fullscreen ),
-    queue_screenshot( world_runtime_ptr->sim_world()->queue_screenshot ),
-    debug_hour_timer( world_runtime_ptr->sim_world()->debug_hour_timer ),
-    bVMonsterLookFire( world_runtime_ptr->sim_world()->bVMonsterLookFire ),
-    first_redraw_since_waiting_started( world_runtime_ptr->sim_world()->first_redraw_since_waiting_started ),
-    skip_mid_step_render( world_runtime_ptr->sim_world()->skip_mid_step_render ),
-    zones_manager_open( world_runtime_ptr->sim_world()->zones_manager_open ),
-    destination_preview( world_runtime_ptr->sim_world()->destination_preview ),
-    last_mouse_edge_scroll( std::chrono::steady_clock::now() ),
-    frontend_windows_( nullptr, []( game_frontend_windows * ) {} )
+    submaps, overmaps, worlds, zones, opts,
+    ccb::session::mp::create_mp_session_hooks(),
+    std::make_shared<cata_mp::world_session>(),
+    true, 1,
+    static_cast<std::uint64_t>( std::hash<std::thread::id> {}( std::this_thread::get_id() ) )
+} ) ),
+is_looking( world_runtime_ptr->sim_world()->is_looking ),
+            async_anim_layer_curses( world_runtime_ptr->sim_world()->async_anim_layer_curses ),
+            blink_layer_curses( world_runtime_ptr->sim_world()->blink_layer_curses ),
+            blink_active_phase( world_runtime_ptr->sim_world()->blink_active_phase ),
+            vehicle_guidance( world_runtime_ptr->sim_world()->vehicle_guidance ),
+            displaying_overlays( world_runtime_ptr->sim_world()->displaying_overlays ),
+            should_draw( world_runtime_ptr->sim_world()->should_draw ),
+            ter_view_p( world_runtime_ptr->sim_world()->ter_view_p ),
+            driving_view_offset( world_runtime_ptr->sim_world()->driving_view_offset ),
+            debug_pathfinding( world_runtime_ptr->sim_world()->debug_pathfinding ),
+            follower_path_to_show( world_runtime_ptr->sim_world()->follower_path_to_show ),
+            displaying_visibility_creature( world_runtime_ptr->sim_world()->displaying_visibility_creature ),
+            displaying_lighting_condition( world_runtime_ptr->sim_world()->displaying_lighting_condition ),
+            show_panel_adm( world_runtime_ptr->sim_world()->show_panel_adm ),
+            fullscreen( world_runtime_ptr->sim_world()->fullscreen ),
+            was_fullscreen( world_runtime_ptr->sim_world()->was_fullscreen ),
+            queue_screenshot( world_runtime_ptr->sim_world()->queue_screenshot ),
+            debug_hour_timer( world_runtime_ptr->sim_world()->debug_hour_timer ),
+            bVMonsterLookFire( world_runtime_ptr->sim_world()->bVMonsterLookFire ),
+            first_redraw_since_waiting_started(
+                world_runtime_ptr->sim_world()->first_redraw_since_waiting_started ),
+            skip_mid_step_render( world_runtime_ptr->sim_world()->skip_mid_step_render ),
+            zones_manager_open( world_runtime_ptr->sim_world()->zones_manager_open ),
+            destination_preview( world_runtime_ptr->sim_world()->destination_preview ),
+            last_mouse_edge_scroll( std::chrono::steady_clock::now() ),
+frontend_windows_( nullptr, []( game_frontend_windows * ) {} )
 {
     ccb::sim::WorldRuntime *const rt = world_runtime_ptr.get();
     if( rt->options() != nullptr ) {
@@ -84,6 +90,9 @@ game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds,
     cata::lua_platform::mount_lua_script_hook_registry( rt );
     ccb::session::shared_live_sim_session().bind_runtime( rt );
     debug_menu::debug_capture::instance().on_game_load( events() );
+    if( ccb::sim::prompts::gameplay_bridge_port() == nullptr ) {
+        ccb::legacy_frontends::menus::register_legacy_gameplay_bridge_port();
+    }
     render_backend_ptr = create_render_backend();
 }
 
@@ -248,12 +257,14 @@ Creature *game::get_creature_if( const std::function<bool( const Creature & )> &
     return ccb::domains::game::get_creature_if( runtime(), pred );
 }
 
-std::vector<Creature *> game::get_creatures_if( const std::function<bool( const Creature & )> &pred )
+std::vector<Creature *> game::get_creatures_if( const std::function<bool( const Creature & )>
+        &pred )
 {
     return ccb::domains::game::get_creatures_if( runtime(), pred );
 }
 
-std::vector<Character *> game::get_characters_if( const std::function<bool( const Character & )> &pred )
+std::vector<Character *> game::get_characters_if( const std::function<bool( const Character & )>
+        &pred )
 {
     return ccb::domains::game::get_characters_if( runtime(), pred );
 }

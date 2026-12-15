@@ -66,8 +66,8 @@
 ---@field project_combine fun(self: TripointCoord, remainder: TripointCoord): TripointCoord
 ---@field to fun(self: TripointCoord, scale: string): TripointCoord
 
----@class CcbCoordsApi
 do
+---@class CcbCoordsApi
 local CcbCoordsApi = {}
 
 ---@param x integer
@@ -2945,8 +2945,6 @@ function EmissionDefinition:profile(handler_id) end
 
 ---@class MonsterFactionDefinition
 ---@field id string
-end
-do
 local MonsterFactionDefinition = {}
 
 ---@param kind 'by_mood'|'neutral'|'friendly'|'hate' Direct relation kind.
@@ -3591,6 +3589,9 @@ function ClimbingAidDefinition:deploy(furniture_id) end
 ---@field phase 'enter'|'leave'
 ---@field character GameHandle Character using the debug menu.
 
+end
+
+do
 ---@class WeatherTypeDefinition
 ---@field id string
 local WeatherTypeDefinition = {}
@@ -3811,8 +3812,6 @@ function PlaylistDefinition:track(relative_file, volume) end
 
 ---@class SoundEffectDefinition
 ---@field id string
-end
-do
 local SoundEffectDefinition = {}
 
 ---@param relative_file string Sound file relative to the active soundpack; absolute and parent-traversing paths are rejected.
@@ -4509,7 +4508,6 @@ local ItemMigrationDefinition = {}
 
 ---@class TraitGroupDefinition
 ---@field id string
-end
 local TraitGroupDefinition = {}
 
 ---@class MonsterAdjustmentDefinitionOptions
@@ -4521,7 +4519,6 @@ local TraitGroupDefinition = {}
 ---@field special? string Special attack adjusted by this entry.
 
 ---@class MonsterAdjustmentDefinition
-do
 local MonsterAdjustmentDefinition = {}
 
 ---@param trait_id string Native trait id weighted by this group.
@@ -6188,8 +6185,6 @@ local FactionDefinition = {}
 
 ---@class NpcClassDefinition
 ---@field id string
-end
-do
 local NpcClassDefinition = {}
 
 ---@class NpcDefinitionOptions
@@ -6210,6 +6205,9 @@ local NpcClassDefinition = {}
 ---@field height? integer Fixed generated height in centimeters.
 ---@field on_death? string Registered handler receiving CcbNpcDeathContext.
 
+end
+
+do
 ---@class NpcDefinition
 ---@field id string
 local NpcDefinition = {}
@@ -6737,6 +6735,14 @@ local WidgetDefinition = {}
 ---@field activation_spell? CcbFakeSpellOptions
 ---@field [string] any
 
+end
+
+---@class CcbPlatformContent
+---@field widget_conditions StaticWidgetConditions Only available while loading ordered data.
+---@field dialogue_predicates StaticDialoguePredicates Only available while loading ordered data.
+---@field dialogue_actions StaticDialogueActions Only available while loading ordered data.
+local CcbPlatformContent = {}
+
 ---@param options BionicDefinitionOptions
 ---@return BionicDefinition
 function CcbPlatformContent.Bionic(options) end
@@ -7189,6 +7195,9 @@ function CcbPlatformContent.edit_vehicle_spawn(id) end
 ---@param id string
 ---@return any
 function CcbPlatformContent.edit_widget(id) end
+---@class CcbPlatformEnvironmentQueries
+local CcbPlatformEnvironmentQueries = {}
+
 ---@param dimension string
 ---@return any
 function CcbPlatformEnvironmentQueries.clear_saved_dimension(dimension) end
@@ -7204,6 +7213,7 @@ function CcbPlatformEnvironmentQueries.clear_saved_dimension(dimension) end
 ---@field hidden boolean
 ---@field prerequisite_satisfied boolean
 
+do
 ---@class CcbPlatformGameplayOptionsApi
 local CcbPlatformGameplayOptionsApi = {}
 ---@param id string Existing or unknown bounded native option name.
@@ -7348,12 +7358,6 @@ function CcbPlatformTilesetApi.limits() end
 ---@param descriptor table
 ---@return any
 function CcbPlatformTilesetApi.register(descriptor) end
----@class CcbPlatformContent
----@field widget_conditions StaticWidgetConditions Only available while loading ordered data.
----@field dialogue_predicates StaticDialoguePredicates Only available while loading ordered data.
----@field dialogue_actions StaticDialogueActions Only available while loading ordered data.
-end
-local CcbPlatformContent = {}
 
 ---Check a selected Mod by its stable ID, including data-only Mods. Available during entry loading.
 ---A script reload uses the same selection as the loaded world.
@@ -9691,7 +9695,6 @@ function CcbPlatformContent.define_item(options) end
 ---| 'mission_complete'|'mission_incomplete'|'mission_failed'|'has_activity'|'has_weapon'|'outside'|'is_avatar'|'is_npc'|'is_character'|'can_see'|'deaf'
 
 ---@class StaticDialoguePredicates
-do
 local StaticDialoguePredicates = {}
 
 ---Evaluate a registered runtime predicate handler receiving a read-only dialogue context.
@@ -12230,7 +12233,6 @@ function CcbPlatformContent.edit_forest_biome_mapgen(id) end
 ---@field results table Aggregate results from earlier handlers; `allowed` is false after a veto.
 
 ---@class CcbPlatformRuntime
-end
 local CcbPlatformRuntime = {}
 
 ---@param id string
@@ -12337,7 +12339,6 @@ function CcbPlatformRuntime.dialogue_topic(topic_id, handler_id) end
 ---@field topic? string Next native or Lua-owned topic; defaults to `TALK_NONE`.
 
 ---@class PlatformDialogueContext
-do
 local PlatformDialogueContext = {}
 
 ---@return boolean Whether this callback-scoped context can still be used.
@@ -12729,8 +12730,9 @@ function CcbPlatformStateScope.keys(after_key, requested_limit) end
 ---@field limit integer
 ---@field truncated boolean
 
----@class CcbPlatformTasks
 end
+
+---@class CcbPlatformTasks
 local CcbPlatformTasks = {}
 
 ---@param turns integer Non-negative delay in game turns.
@@ -12803,12 +12805,12 @@ function CcbPlatformTasks.cancel(task_id) end
 ---@field allow_quit? boolean Allow the native close control and QUIT action; default true. Otherwise the callback must provide a close button.
 ---@field music? string Existing audio file relative to the owning Mod. Canonical paths must remain inside that Mod; temporary music is restored on exit.
 
+do
 ---@class PlatformCanvasContext
 ---@field width integer Logical pixel width (not the scaled window width); read-only.
 ---@field height integer Logical pixel height; read-only.
 ---@field elapsed_ms integer Monotonic real milliseconds since opening; read-only.
 ---@field delta_ms integer Real milliseconds since the previous frame, capped at 250; read-only.
-do
 local PlatformCanvasContext = {}
 
 ---Every method and property rejects use after its frame callback returns.
@@ -12855,8 +12857,9 @@ function PlatformCanvasContext:sprite(id, x, y, width, height) end
 ---@return boolean clicked
 function PlatformCanvasContext:button(id, label, x, y, width, height, request_focus) end
 
----@class CcbPlatformPresentation
 end
+
+---@class CcbPlatformPresentation
 local CcbPlatformPresentation = {}
 
 ---Runtime callbacks in a ready world only. Uses native ImGui/tileset rendering, fits logical pixels to the display, and does not advance game turns. Nested canvases are rejected. Callback errors close the window, invalidate the frame and propagate; music is restored on every exit.
@@ -12887,8 +12890,8 @@ function CcbPlatformPresentation.choose(prompt, entries) end
 ---@return string|nil text
 function CcbPlatformPresentation.input_text(prompt, options) end
 
----@class CcbTargetingApi
 do
+---@class CcbTargetingApi
 local CcbTargetingApi = {}
 
 ---@param message string Prompt text, at most 1024 UTF-8 bytes; may be empty.
@@ -13460,8 +13463,9 @@ function MapgenPatch:stamp(layout, x, y, options) end
 ---@field mission_source? GameHandle Use this Character's current dialogue mission for placements. Mutually exclusive with mission.
 ---@field cancel_on_collision? boolean Native collision cancellation, enabled by default.
 
----@class CcbMapgenApi
 end
+
+---@class CcbMapgenApi
 local CcbMapgenApi = {}
 
 ---Create an OMT-local map patch for immediate application after world_ready.
@@ -13535,8 +13539,8 @@ function CcbMapgenApi.on_postprocess(handler_id, options) end
 ---@field complete boolean True when the unique resource list was exhausted.
 ---@field truncated boolean True when the page limit capped the list.
 
----@class CcbCampResourcesApi
 do
+---@class CcbCampResourcesApi
 local CcbCampResourcesApi = {}
 
 ---@param camp GameHandle Exact live camp handle.
@@ -14102,8 +14106,9 @@ function CcbCampsApi.recall_worker(camp, manager, worker) end
 ---@class CcbCharacterAdjustmentResult: CcbResult
 ---@field value? CcbCharacterAdjustmentValue Present on success.
 
----@class CcbCharactersApi
 end
+
+---@class CcbCharactersApi
 local CcbCharactersApi = {}
 
 ---@class CcbCharacterDamageOptions
@@ -14564,8 +14569,8 @@ function CcbSpellsApi.set_mana_raw(character, amount) end
 ---@field value? CcbAvatarTeleportValue Present when the request was well-formed and the exact Avatar handle resolved.
 ---@field error? CcbPlatformResultError Present for unsupported/invalid handles; malformed options or non-absolute coordinates raise a Lua error.
 
----@class CcbRelocationApi
 do
+---@class CcbRelocationApi
 local CcbRelocationApi = {}
 
 ---@class CcbCharacterTeleportOptions: CcbAvatarTeleportOptions
@@ -15327,6 +15332,8 @@ function CcbZonesApi.remove(token) end
 ---@field has_more boolean
 
 ---@class CcbHordesApi
+local CcbHordesApi = {}
+
 ---@return CcbHordeLimits
 function CcbHordesApi.limits() end
 
@@ -15408,6 +15415,8 @@ function CcbHordesApi.update_legacy_group(token, options) end
 ---@return CcbResult result `value` is a CcbHordeLegacyGroupRemoveResult; the token is stale after commit.
 function CcbHordesApi.remove_legacy_group(token) end
 
+end
+
 ---@class CcbPlatformServices
 ---@field lore CcbPlatformLoreApi
 ---@field native_events CcbPlatformNativeEventsApi
@@ -15472,8 +15481,10 @@ function CcbHordesApi.remove_legacy_group(token) end
 ---@field zones CcbZonesApi
 ---@field gameplay CcbPlatformGameplayApi
 ---@field equipment CcbEquipmentApi
-end
 local CcbPlatformServices = {}
+---@class CcbPlatformActivitiesApi
+local CcbPlatformActivitiesApi = {}
+
 ---@param handle GameHandle
 ---@param job string Native NPC job. find_mount returns no_match when no mount is available and restores the NPC if it was performing a player activity.
 ---@return CcbResult
@@ -15555,6 +15566,9 @@ function CcbMapgenApi.limits() end
 ---@param descriptor table
 ---@return any
 function CcbMapgenApi.register_palette(descriptor) end
+---@class CcbPlatformModQueries
+local CcbPlatformModQueries = {}
+
 ---@param id string
 ---@return any
 function CcbPlatformModQueries.load_order(id) end
@@ -15659,8 +15673,8 @@ function CcbPlatformPresentation.notice_top(message) end
 ---@class CcbVehiclePartServiceResult
 ---@field status "cancelled"|"no_vehicle"|"no_value"|"no_output"|"payment_cancelled"|"invalidated"|"repairing"|"removing"|"installing" Immediate outcome of the service UI; a started activity has not yet completed.
 
----@class CcbVehiclesApi
 do
+---@class CcbVehiclesApi
 local CcbVehiclesApi = {}
 
 ---@param options? CcbVehicleDefinitionQueryOptions
@@ -15968,8 +15982,9 @@ function CcbMissionsApi.abandon(owner, token) end
 ---@field returned integer
 ---@field has_more boolean
 
----@class CcbNeedsApi
 end
+
+---@class CcbNeedsApi
 local CcbNeedsApi = {}
 
 ---@param character GameHandle Exact live Character.
@@ -16052,8 +16067,8 @@ function CcbNeedsApi.vomit(character) end
 ---@return CcbResult
 function CcbNeedsApi.fall_asleep(character, duration) end
 
----@class CcbFactionsApi
 do
+---@class CcbFactionsApi
 local CcbFactionsApi = {}
 
 ---@param options? CcbFactionQueryOptions `offset`, `limit`, and bounded text `query`.
@@ -17535,9 +17550,6 @@ function CcbPlatformAchievementsApi.complete(id) end
 ---@class CcbPlatformActivityCancellation: CcbPlatformActivityMutation
 ---@field activity CcbPlatformCharacterActivitySnapshot Resulting current activity and backlog.
 
----@class CcbPlatformActivitiesApi
-local CcbPlatformActivitiesApi = {}
-
 ---Read a detached snapshot of one Character's current native activity.
 ---@param character GameHandle Character handle.
 ---@return CcbResult result `value` is a CcbPlatformCharacterActivitySnapshot.
@@ -18049,7 +18061,6 @@ function CcbEffectsApi.get(creature, effect, body_part) end
 function CcbEffectsApi.remove(creature, effect, body_part) end
 
 ---@class CcbProficienciesApi
-end
 local CcbProficienciesApi = {}
 
 ---@param id GameId GameId<proficiency>.
@@ -18077,7 +18088,6 @@ function CcbProficienciesApi.set_practiced_time(character, id, progress) end
 function CcbProficienciesApi.has_id_text(character, id_text) end
 
 ---@class CcbMutationsApi
-do
 local CcbMutationsApi = {}
 
 ---@class CcbMutationDefinitionQuery
@@ -18303,11 +18313,9 @@ local CcbCraftingApi = {}
 function CcbCraftingApi.start(character, recipe, batch, continue_while_possible) end
 
 ---@class CcbRequirementsApi
-end
 local CcbRequirementsApi = {}
 
 ---@class CcbPlatformRecipesApi: CcbRecipesApi
-do
 local CcbPlatformRecipesApi = {}
 
 ---All recipe availability queries require an exact Character handle; no avatar fallback.
@@ -18534,7 +18542,6 @@ function CcbPlatformMoraleApi.add(character, id, bonus, max_bonus, options) end
 function CcbPlatformMoraleApi.remove(character, id) end
 
 ---@class CcbPlatformRandomApi: CcbRandomApi
-end
 local CcbPlatformRandomApi = {}
 
 ---@alias CcbProgressionKind 'mutation'|'spell'|'recipe'|'bionic'
@@ -18545,7 +18552,6 @@ local CcbPlatformRandomApi = {}
 ---@field name? string Native display name for the selected candidate; present only when granted is true.
 
 ---@class CcbPlatformProgressionApi
-do
 local CcbPlatformProgressionApi = {}
 
 ---Select one missing progression entry with the native global game RNG and invoke its native setter.
@@ -18632,18 +18638,12 @@ function CcbPlatformStringPredicates.any_equal(values) end
 ---@return boolean all_match
 function CcbPlatformStringPredicates.all_equal(values) end
 
----@class CcbPlatformModQueries
-local CcbPlatformModQueries = {}
-
 ---@param mod_id string
 ---@return boolean loaded Includes active Lua-first Platform Mods and the world's active Mod order.
 function CcbPlatformModQueries.is_loaded(mod_id) end
 ---@param mod_id string Bounded non-empty native Mod id; `dda` is treated as the `ccb` core alias.
 ---@return boolean True only when the canonical ID appears in the world's active Mod order.
 function CcbPlatformModQueries.is_active_in_world(mod_id) end
-
----@class CcbPlatformEnvironmentQueries
-local CcbPlatformEnvironmentQueries = {}
 
 ---@return string dimension_id Stable id of the currently active dimension.
 function CcbPlatformEnvironmentQueries.dimension() end
@@ -20189,6 +20189,7 @@ function CcbNeedsApi.modify_pain(character, delta) end
 ---@param window? TimeDuration Defaults to 48 hours.
 ---@return CcbResult result value is the number of matching events.
 function CcbCharactersApi.consumption_count(character, item, window) end
+
 end
 
 ---@class CcbNativeHookDefineSpec

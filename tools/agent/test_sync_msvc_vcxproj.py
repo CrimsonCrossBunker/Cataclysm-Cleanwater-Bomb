@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Unit and contract tests for sync_msvc_vcxproj.py and MSVC 4-layer project layout."""
+"""Unit and contract tests for sync_msvc_vcxproj.py and MSVC 4-layer project
+layout."""
 
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 import sys
 import unittest
@@ -43,11 +45,15 @@ class SyncMsvcVcxprojTest(unittest.TestCase):
     def test_libal_and_libmz_are_synced(self):
         al_exp, mz_exp = sync_msvc_vcxproj.render_synced_vcxproj(REPO_ROOT)
         self.assertEqual(
-            (MSVC_DIR / "Cataclysm-libAL-vcpkg-static.vcxproj").read_bytes().decode("utf-8"),
+            (MSVC_DIR / "Cataclysm-libAL-vcpkg-static.vcxproj")
+            .read_bytes()
+            .decode("utf-8"),
             al_exp,
         )
         self.assertEqual(
-            (MSVC_DIR / "Cataclysm-libMZ-vcpkg-static.vcxproj").read_bytes().decode("utf-8"),
+            (MSVC_DIR / "Cataclysm-libMZ-vcpkg-static.vcxproj")
+            .read_bytes()
+            .decode("utf-8"),
             mz_exp,
         )
 
@@ -65,12 +71,26 @@ class SyncMsvcVcxprojTest(unittest.TestCase):
                     if "*" in inc:
                         continue
                     target = (MSVC_DIR / inc.replace("\\", "/")).resolve()
-                    self.assertTrue(target.exists(), f"{proj.name}: missing {inc}")
+                    self.assertTrue(
+                        target.exists(), f"{proj.name}: missing {inc}"
+                    )
 
     def test_no_duplicate_cpp_across_libal_libmz_and_exe(self):
-        al_cpp = set(_extract_items(MSVC_DIR / "Cataclysm-libAL-vcpkg-static.vcxproj", "ClCompile"))
-        mz_cpp = set(_extract_items(MSVC_DIR / "Cataclysm-libMZ-vcpkg-static.vcxproj", "ClCompile"))
-        exe_cpp = set(_extract_items(MSVC_DIR / "Cataclysm-vcpkg-static.vcxproj", "ClCompile"))
+        al_cpp = set(
+            _extract_items(
+                MSVC_DIR / "Cataclysm-libAL-vcpkg-static.vcxproj", "ClCompile"
+            )
+        )
+        mz_cpp = set(
+            _extract_items(
+                MSVC_DIR / "Cataclysm-libMZ-vcpkg-static.vcxproj", "ClCompile"
+            )
+        )
+        exe_cpp = set(
+            _extract_items(
+                MSVC_DIR / "Cataclysm-vcpkg-static.vcxproj", "ClCompile"
+            )
+        )
         self.assertEqual(al_cpp & mz_cpp, set())
         self.assertEqual(al_cpp & exe_cpp, set())
         self.assertEqual(mz_cpp & exe_cpp, set())
@@ -87,7 +107,42 @@ class SyncMsvcVcxprojTest(unittest.TestCase):
         ):
             text = (MSVC_DIR / fname).read_text(encoding="utf-8")
             for tok in FORBIDDEN_RETIRED_TOKENS:
-                self.assertNotIn(tok, text, f"{fname} still references retired {tok}")
+                self.assertNotIn(
+                    tok, text, f"{fname} still references retired {tok}"
+                )
+
+    def test_no_duplicate_obj_names_and_balanced_split(self):
+        counts: dict[str, int] = {}
+        for fname in (
+            "Cataclysm-libAL-vcpkg-static.vcxproj",
+            "Cataclysm-libMZ-vcpkg-static.vcxproj",
+        ):
+            tree = ET.parse(MSVC_DIR / fname)
+            obj_names: list[str] = []
+            for elem in tree.findall(".//msb:ClCompile", MSBUILD_NS):
+                inc = elem.attrib.get("Include")
+                if not inc:
+                    continue
+                obj_node = elem.find("msb:ObjectFileName", MSBUILD_NS)
+                if obj_node is not None and obj_node.text:
+                    obj_name = obj_node.text.strip().lower()
+                else:
+                    stem = Path(inc.replace("\\", "/")).stem.lower()
+                    obj_name = f"$(intdir){stem}.obj"
+                obj_names.append(obj_name)
+            dups = {k: v for k, v in Counter(obj_names).items() if v > 1}
+            self.assertEqual(dups, {}, f"{fname} has duplicate obj names")
+            counts[fname] = len(obj_names)
+        total = sum(counts.values())
+        self.assertGreater(total, 0)
+        for fname, count in counts.items():
+            share = count / total
+            self.assertGreaterEqual(
+                share, 0.35, f"{fname} share too small: {share:.2%}"
+            )
+            self.assertLessEqual(
+                share, 0.65, f"{fname} share too large: {share:.2%}"
+            )
 
 
 if __name__ == "__main__":

@@ -246,25 +246,16 @@ Buildings, roads, bridges, vehicle squares and existing grades are preserved.
 Only newly generated natural terrain is reshaped.
 
 Procedural local-road connections sample the intervening height profile, add
-a slope cost and reject new land edges steeper than 12%. Nearby mapped narrow
-rural routes use a bounded terrain-cost search within 24 overmap tiles of their
-source corridor, retaining their endpoints and mapped water crossings. The
-preferred grade is 8%, a soft gameplay target rather than a guarantee or a
-surveyed engineering design.
-The planner retains the original section if it cannot find a dry detour.
-Source wide-road alignments remain unchanged to preserve the shared
-viaduct/interchange registry. Distant continent-chart queries retain the
-generalized source lines. Queries are clipped to the relevant source interval
-before planning. Results are cached per source section, rather than planning
-an entire source segment on a local cache miss. Each section is at most 32
-overmap tiles long and expands at most 512 search nodes before retaining the
-original section. The source transport atlas is shared across query visitors;
-it is not parsed into separate copies for each visitor type. Flat sections
-skip the water raster and route search. Failed narrow-bridge searches are
-cached as well as successful ones.
-Wide-road-only visitors filter out narrow source roads before planning, and
-their arterial grid queries exclude those unused mapped narrow roads. Chart
-queries never run terrain detour searches.
+a slope cost and reject new land edges steeper than 12%. Mapped roads instead
+retain their source alignments for the overmap network, continental chart,
+local pavement and shared bridge registry. They do not run terrain detour
+searches or move aside for procedural buildings or vegetation. Narrow mapped
+polylines are painted through the complete land approach, using the same
+physical deck and ramp grades as the water crossing. The source transport
+atlas is shared across query visitors; it is not parsed into separate copies
+for each visitor type. Failed narrow-bridge searches are cached as well as
+successful ones. Wide-road-only visitors filter out narrow source roads, and
+their arterial grid queries exclude those unused mapped narrow roads.
 The generated city grid also omits land links steeper than 12%, so terrain can
 leave hillside streets ending at a cliff rather than running straight over it.
 Mapped narrow roads participate in the same straight crossing plan. Their

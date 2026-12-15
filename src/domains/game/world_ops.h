@@ -32,7 +32,7 @@ class item;
 class kill_statistics;
 class map;
 class monster;
-class mtype;
+struct mtype;
 class nc_color;
 class npc;
 class overmap;
@@ -318,8 +318,8 @@ std::vector<vehicle *> get_vehicles_if( ccb::sim::WorldRuntime &wr,
                                         const std::function<bool( const vehicle & )> &pred );
 const kill_statistics &get_kill_tracker( const ccb::sim::WorldRuntime &wr );
 #if defined(__ANDROID__)
-void load_shortcuts( ccb::sim::WorldRuntime &wr, const cata_path &path );
-void save_shortcuts( ccb::sim::WorldRuntime &wr, std::ostream &fout );
+    void load_shortcuts( ccb::sim::WorldRuntime &wr, const cata_path &path );
+    void save_shortcuts( ccb::sim::WorldRuntime &wr, std::ostream &fout );
 #endif
 vehicle *remoteveh( ccb::sim::WorldRuntime &wr );
 void setremoteveh( ccb::sim::WorldRuntime &wr, vehicle *veh );
@@ -376,7 +376,7 @@ bool is_game_over( ccb::sim::WorldRuntime &wr );
 void bury_screen( const ccb::sim::WorldRuntime &wr );
 std::string timestamp_now();
 
-template<typename T = Creature> T *critter_by_id( ccb::sim::WorldRuntime &wr,
+template<typename T = Creature> T * critter_by_id( ccb::sim::WorldRuntime &wr,
         const character_id &id );
 template<typename T = Creature> shared_ptr_fast<T> shared_from( ccb::sim::WorldRuntime &wr,
         const T &critter );
@@ -499,7 +499,7 @@ void finalize_avatar_quit( ccb::sim::WorldRuntime &wr, quit_status status,
                            bool use_local_memory );
 void consume_avatar_moves_for_mp_dispatch( Character &who );
 void post_avatar_walk_effects( ccb::sim::WorldRuntime &wr, int pre_walk_moves,
-                             int desired_move_mode_cost, const item_location &weapon );
+                               int desired_move_mode_cost, const item_location &weapon );
 bool finalize_avatar_action_turn( ccb::sim::WorldRuntime &wr, action_id act,
                                   int before_action_moves, int elapsed_timeout_moves );
 

@@ -16,6 +16,7 @@
 #include "domains/systems/color.h"
 #include "domains/systems/coordinates.h"
 #include "game.h"
+#include "imgui/imgui.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "domains/items/item_location.h"
 #include "legacy_frontends/frontend_lifecycle.h"
@@ -30,8 +31,8 @@
 #include "domains/systems/units.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-#include "legacy_frontends/menus/dialogue_ui_bridge.h"
-#include "legacy_frontends/menus/interaction_ui_bridge.h"
+    #include "legacy_frontends/menus/dialogue_ui_bridge.h"
+    #include "legacy_frontends/menus/interaction_ui_bridge.h"
 #endif
 
 namespace ccb::legacy_frontends::menus
@@ -85,7 +86,7 @@ class LegacyGameplayBridgePort final : public sp::IGameplayBridgePort
 {
     public:
         void show_gameplay_progress_popup( const std::string &wait_message ) override {
-            if( g != nullptr ) {
+            if( g != nullptr && ( !test_mode || ImGui::GetCurrentContext() != nullptr ) ) {
                 menus::show_gameplay_progress_popup( *g, wait_message );
             }
         }
@@ -95,7 +96,7 @@ class LegacyGameplayBridgePort final : public sp::IGameplayBridgePort
             }
         }
         void show_gameplay_wait_overlay( const std::string &wait_message ) override {
-            if( g != nullptr ) {
+            if( g != nullptr && ( !test_mode || ImGui::GetCurrentContext() != nullptr ) ) {
                 menus::show_gameplay_wait_overlay( *g, wait_message );
             }
         }
@@ -113,12 +114,18 @@ class LegacyGameplayBridgePort final : public sp::IGameplayBridgePort
             const std::string &formatted_report,
             const std::string &error_message,
             const std::string &instructions ) override {
+            if( test_mode ) {
+                return false;
+            }
             return menus::show_debug_error_prompt_ui(
                        formatted_report, error_message, instructions );
         }
         void show_blood_test_results(
             const std::vector<std::string> &effect_descriptions,
             const std::vector<sp::ColorAttrView> &colors ) override {
+            if( test_mode ) {
+                return;
+            }
             std::vector<nc_color> nc_colors;
             nc_colors.reserve( colors.size() );
             for( const sp::ColorAttrView &c : colors ) {
@@ -129,6 +136,9 @@ class LegacyGameplayBridgePort final : public sp::IGameplayBridgePort
         void show_auto_pickup_rule_matches_ui(
             const std::string &rule_str,
             const std::vector<std::string> &matching_items ) override {
+            if( test_mode ) {
+                return;
+            }
             menus::show_auto_pickup_rule_matches_ui( rule_str, matching_items );
         }
 };
@@ -282,13 +292,13 @@ class LegacyScriptingPromptPort final : public sp::IScriptingPromptPort
         std::optional<std::pair<world_coord, world_coord>> choose_scripting_area(
                     const world_coord &center,
                     const std::string &message,
-                    const bool allow_vertical ) override {
+        const bool allow_vertical ) override {
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
             if( cata::lua_platform::is_interaction_prompt_headless() ) {
                 return std::nullopt;
             }
             const std::optional<std::pair<tripoint_bub_ms, tripoint_bub_ms>> area =
-                cata::lua_platform::choose_area_ui( to_bub( center ), message, allow_vertical );
+                        cata::lua_platform::choose_area_ui( to_bub( center ), message, allow_vertical );
             if( !area ) {
                 return std::nullopt;
             }
@@ -729,9 +739,14 @@ LegacyScriptingPromptPort scripting_port_instance;
 
 } // namespace
 
-void register_legacy_prompt_ports_ext() noexcept
+void register_legacy_gameplay_bridge_port() noexcept
 {
     sp::register_gameplay_bridge_port( &gameplay_bridge_port_instance );
+}
+
+void register_legacy_prompt_ports_ext() noexcept
+{
+    register_legacy_gameplay_bridge_port();
     sp::register_camp_mission_prompt_port( &camp_mission_port_instance );
     sp::register_scripting_prompt_port( &scripting_port_instance );
 }

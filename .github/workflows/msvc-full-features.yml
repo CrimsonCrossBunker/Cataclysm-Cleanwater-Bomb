@@ -153,10 +153,11 @@ jobs:
     - name: Install ccache
       id: install-ccache
       run: |
-        unzip ccache-4.6.1-windows-x86_64.zip
-        cp ccache-4.6.1-windows-x86_64/ccache.exe ccache-4.6.1-windows-x86_64/cl.exe
-        cp ccache-4.6.1-windows-x86_64/ccache.exe ccache-4.6.1-windows-x86_64/clang-cl.exe
-        mv ccache-4.6.1-windows-x86_64 $env:CDDA_CCACHE_PATH
+        Expand-Archive -LiteralPath ccache-4.6.1-windows-x86_64.zip -DestinationPath . -Force
+        Copy-Item -LiteralPath ccache-4.6.1-windows-x86_64/ccache.exe -Destination ccache-4.6.1-windows-x86_64/cl.exe
+        Copy-Item -LiteralPath ccache-4.6.1-windows-x86_64/ccache.exe -Destination ccache-4.6.1-windows-x86_64/clang-cl.exe
+        $ccacheDest = $env:CDDA_CCACHE_PATH.TrimEnd('\', '/')
+        Move-Item -LiteralPath ccache-4.6.1-windows-x86_64 -Destination $ccacheDest
 
     - name: Get ccache vars
       id: get-vars

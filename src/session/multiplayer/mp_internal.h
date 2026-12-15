@@ -24,7 +24,7 @@ class JsonObject;
 class JsonOut;
 class activity_actor;
 class character_action_guard;
-class dialogue;
+struct dialogue;
 class item;
 class map;
 class npc;

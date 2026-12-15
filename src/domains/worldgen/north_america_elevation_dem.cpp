@@ -43,7 +43,6 @@ constexpr double radians = pi / 180.0;
 constexpr double bedford_latitude = 42.47 * radians;
 constexpr double bedford_longitude = -71.2894;
 constexpr double earth_radius = 6371000.0;
-constexpr int tile_metres = coords::map_squares_per( coords::scale::overmap_terrain );
 constexpr int grid_width = 5671;
 constexpr int grid_height = 2341;
 constexpr std::size_t grid_bytes = 2 * grid_width * grid_height;

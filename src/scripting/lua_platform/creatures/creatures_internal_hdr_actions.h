@@ -13,9 +13,13 @@
 
 class Creature;
 struct character_damage_options;
-struct game_handle;
-struct game_handle_runtime;
-struct script_game_id;
+
+namespace cata::lua_platform
+{
+class game_handle;
+class game_handle_runtime;
+class script_game_id;
+} // namespace cata::lua_platform
 
 namespace cata::lua_platform::creatures_service_detail
 {

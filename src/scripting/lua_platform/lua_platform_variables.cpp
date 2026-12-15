@@ -29,8 +29,6 @@
 namespace cata::lua_platform
 {
 
-struct script_null_value;
-
 using namespace variables_detail;
 
 namespace
@@ -159,7 +157,7 @@ void install_actor_variable_reads(
     variables.set_function(
         "get",
         [current_runtime_generation, current_world_generation,
-         require_read](
+                                     require_read](
             sol::this_state lua_state, const game_handle & handle,
     const std::string & key ) {
         require_read();
@@ -171,7 +169,7 @@ void install_actor_variable_reads(
     variables.set_function(
         "get_string",
         [current_runtime_generation, current_world_generation,
-         require_read]( sol::this_state lua_state, const game_handle & handle,
+                                     require_read]( sol::this_state lua_state, const game_handle & handle,
     const std::string & key ) {
         require_read();
         return get_variable_string(
@@ -182,7 +180,7 @@ void install_actor_variable_reads(
     variables.set_function(
         "get_number",
         [current_runtime_generation, current_world_generation,
-         require_read]( sol::this_state lua_state, const game_handle & handle,
+                                     require_read]( sol::this_state lua_state, const game_handle & handle,
     const std::string & key, const sol::optional<sol::table> &options ) {
         require_read();
         const bool strict = read_variable_number_strict( options );
@@ -194,7 +192,7 @@ void install_actor_variable_reads(
     variables.set_function(
         "get_tripoint",
         [current_runtime_generation, current_world_generation,
-         require_read]( sol::this_state lua_state, const game_handle & handle,
+                                     require_read]( sol::this_state lua_state, const game_handle & handle,
     const std::string & key ) {
         require_read();
         return get_variable_tripoint( lua_state, handle, key,
@@ -224,7 +222,7 @@ void install_actor_variable_writes(
     variables.set_function(
         "copy",
         [current_runtime_generation, current_world_generation,
-         require_read, require_write, has_active_callback](
+                                     require_read, require_write, has_active_callback](
             sol::this_state lua_state, const sol::optional<game_handle> &source_owner,
             const std::string & source_key, const sol::optional<game_handle> &target_owner,
     const std::string & target_key ) {
@@ -237,7 +235,7 @@ void install_actor_variable_writes(
     variables.set_function(
         "set",
         [current_runtime_generation, current_world_generation,
-         require_write, has_active_callback](
+                                     require_write, has_active_callback](
             sol::this_state lua_state, const game_handle & handle,
             const std::string & key, const sol::object & value,
     const sol::optional<sol::table> &options ) {
@@ -268,7 +266,7 @@ void install_actor_variable_writes(
     variables.set_function(
         "remove",
         [current_runtime_generation, current_world_generation,
-         require_write, has_active_callback](
+                                     require_write, has_active_callback](
             sol::this_state lua_state, const game_handle & handle,
     const std::string & key, const sol::optional<sol::table> &options ) {
         require_write();
@@ -284,7 +282,7 @@ void install_actor_variable_writes(
     variables.set_function(
         "set_resolved",
         [current_runtime_generation, current_world_generation,
-         require_write, has_active_callback](
+                                     require_write, has_active_callback](
             sol::this_state lua_state, const sol::optional<sol::table> &context,
             const sol::optional<game_handle> &actor, const std::string & scope,
             const std::string & key, const sol::object & value,
@@ -293,7 +291,7 @@ void install_actor_variable_writes(
         require_write();
         require_active_callback( has_active_callback, "services.variables.set_resolved" );
         const sol::optional<sol::table> participants = read_optional_table(
-                requested_participants, "services.variables.set_resolved participants" );
+                    requested_participants, "services.variables.set_resolved participants" );
         const variable_mutation_options mutation_options =
             read_variable_mutation_options( options );
         return set_resolved_variable(

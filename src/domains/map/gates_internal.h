@@ -9,7 +9,7 @@ class Character;
 class Creature;
 class map;
 class vehicle;
-class vehicle_part;
+struct vehicle_part;
 class vpart_position;
 
 namespace ccb::internal::gates_subtile

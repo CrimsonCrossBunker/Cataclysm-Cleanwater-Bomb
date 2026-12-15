@@ -35,9 +35,6 @@ constexpr int maximum_definition_limit = 256;
 constexpr int maximum_definition_offset = 1000000;
 constexpr std::size_t maximum_query_bytes = 128;
 constexpr std::size_t maximum_nested_ids = 256;
-constexpr int default_state_limit = 64;
-constexpr int maximum_state_limit = 256;
-constexpr int maximum_state_offset = 1000000;
 
 struct definition_options {
     int offset = 0;

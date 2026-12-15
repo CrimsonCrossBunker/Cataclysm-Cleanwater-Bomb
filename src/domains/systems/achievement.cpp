@@ -58,6 +58,13 @@ generic_factory<achievement> achievement_factory( "achievement" );
 
 } // namespace
 
+achievement::achievement() = default;
+achievement::~achievement() = default;
+achievement::achievement( const achievement & ) = default;
+achievement::achievement( achievement && ) noexcept = default;
+achievement &achievement::operator=( const achievement & ) = default;
+achievement &achievement::operator=( achievement && ) noexcept = default;
+
 generic_factory<achievement> &ccb::domains::registries::achievement_registry()
 {
     return achievement_factory;

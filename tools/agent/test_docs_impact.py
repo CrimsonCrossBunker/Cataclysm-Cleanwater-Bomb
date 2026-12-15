@@ -195,9 +195,7 @@ entries:
             ["tools/json_api/generate_contracts.py"], load_rules()
         )
         required = {
-            item["id"]
-            for item in result
-            if item["enforcement"] == "required"
+            item["id"] for item in result if item["enforcement"] == "required"
         }
         self.assertEqual(required, {"json-public-contract"})
 
@@ -210,21 +208,25 @@ class InventoryMetadataImpactTest(unittest.TestCase):
                 "source_fingerprint": "sha256:" + "a" * 64,
                 "project": "CCB",
             },
-            "entries": [{
-                "type": "MONSTER",
-                "instance_evidence": {
-                    "occurrences": 2,
-                    "examples": [{
-                        "path": "data/json/monsters.json",
-                        "pointer": "/1",
-                    }],
-                },
-                "documentation": {
-                    "status": "not_found",
-                    "evidence": [],
-                    "confidence": "lexical_only",
-                },
-            }],
+            "entries": [
+                {
+                    "type": "MONSTER",
+                    "instance_evidence": {
+                        "occurrences": 2,
+                        "examples": [
+                            {
+                                "path": "data/json/monsters.json",
+                                "pointer": "/1",
+                            }
+                        ],
+                    },
+                    "documentation": {
+                        "status": "not_found",
+                        "evidence": [],
+                        "confidence": "lexical_only",
+                    },
+                }
+            ],
             "summary": {
                 "tracked_json_files": 10,
                 "top_level_objects": 40,
@@ -250,14 +252,27 @@ class InventoryMetadataImpactTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue(self.compare(self.after, path))
         with mock.patch("check_docs_impact.subprocess.run") as git:
-            self.assertFalse(inventory_metadata_only_change(
-                "src/domains/game/init.cpp", "base", "head"
-            ))
+            self.assertFalse(
+                inventory_metadata_only_change(
+                    "src/domains/game/init.cpp", "base", "head"
+                )
+            )
             git.assert_not_called()
 
     def test_contract_changes_are_not_exempt(self) -> None:
         for field, value in (
-            ("entries", [{"type": "ITEM", "instance_evidence": {"occurrences": 1, "examples": []}}]),
+            (
+                "entries",
+                [
+                    {
+                        "type": "ITEM",
+                        "instance_evidence": {
+                            "occurrences": 1,
+                            "examples": [],
+                        },
+                    }
+                ],
+            ),
             ("summary", {"tracked_json_files": 99}),
             ("schema_version", 2),
         ):
@@ -269,21 +284,28 @@ class InventoryMetadataImpactTest(unittest.TestCase):
 
     def test_corpus_counter_refreshes_are_exempt(self) -> None:
         for field in (
-            "tracked_json_files", "top_level_objects", "occurrences"
+            "tracked_json_files",
+            "top_level_objects",
+            "occurrences",
         ):
             after = copy.deepcopy(self.before)
             target = (
                 after["entries"][0]["instance_evidence"]
-                if field == "occurrences" else after["summary"]
+                if field == "occurrences"
+                else after["summary"]
             )
             target[field] += 1
             with self.subTest(field=field):
                 self.assertTrue(self.compare(after))
 
-    def test_instance_evidence_array_position_refreshes_are_exempt(self) -> None:
+    def test_instance_evidence_array_position_refreshes_are_exempt(
+        self,
+    ) -> None:
         after = copy.deepcopy(self.before)
         after["entries"][0]["instance_evidence"]["occurrences"] = 3
-        after["entries"][0]["instance_evidence"]["examples"][0]["pointer"] = "/42"
+        after["entries"][0]["instance_evidence"]["examples"][0]["pointer"] = (
+            "/42"
+        )
         self.assertTrue(self.compare(after))
         after["entries"][0]["type"] = "ITEM"
         self.assertFalse(self.compare(after))
@@ -296,7 +318,11 @@ class InventoryMetadataImpactTest(unittest.TestCase):
             {"path": "data/json/monsters.json", "pointer": "/~2"},
             {"path": "data/json/monsters.json", "pointer": 1},
             {"path": "data/json/monsters.json"},
-            {"path": "data/json/monsters.json", "pointer": "/1", "extra": True},
+            {
+                "path": "data/json/monsters.json",
+                "pointer": "/1",
+                "extra": True,
+            },
         ):
             after = copy.deepcopy(self.before)
             after["entries"][0]["instance_evidence"]["examples"] = [reference]
@@ -332,16 +358,16 @@ class InventoryMetadataImpactTest(unittest.TestCase):
             "check_docs_impact.subprocess.run",
             side_effect=subprocess.CalledProcessError(128, ["git", "show"]),
         ):
-            self.assertFalse(inventory_metadata_only_change(
-                self.path, "base", "head"
-            ))
+            self.assertFalse(
+                inventory_metadata_only_change(self.path, "base", "head")
+            )
         with mock.patch(
             "check_docs_impact.subprocess.run",
             return_value=subprocess.CompletedProcess([], 0, stdout="invalid"),
         ):
-            self.assertFalse(inventory_metadata_only_change(
-                self.path, "base", "head"
-            ))
+            self.assertFalse(
+                inventory_metadata_only_change(self.path, "base", "head")
+            )
 
     def cli_result(self, files: list[str], revisions: bool = True) -> int:
         argv = ["check_docs_impact.py", "--check-pr-body"]
@@ -357,10 +383,13 @@ class InventoryMetadataImpactTest(unittest.TestCase):
                 "check_docs_impact.inventory_metadata_only_change",
                 side_effect=lambda path, base, head: path == self.path,
             ),
-            mock.patch.dict(os.environ, {
-                "PR_BODY": "#### Responsible human\n@maintainer\n",
-                "GITHUB_STEP_SUMMARY": "",
-            }),
+            mock.patch.dict(
+                os.environ,
+                {
+                    "PR_BODY": "#### Responsible human\n@maintainer\n",
+                    "GITHUB_STEP_SUMMARY": "",
+                },
+            ),
             redirect_stdout(io.StringIO()),
             redirect_stderr(io.StringIO()),
         ):
@@ -368,7 +397,9 @@ class InventoryMetadataImpactTest(unittest.TestCase):
 
     def test_refresh_does_not_hide_a_source_contract_change(self) -> None:
         self.assertEqual(self.cli_result([self.path]), 0)
-        self.assertEqual(self.cli_result([self.path, "src/domains/game/init.cpp"]), 1)
+        self.assertEqual(
+            self.cli_result([self.path, "src/domains/game/init.cpp"]), 1
+        )
 
     def test_without_revision_evidence_inventory_stays_required(self) -> None:
         self.assertEqual(self.cli_result([self.path], revisions=False), 1)

@@ -7,7 +7,7 @@
 
 #include "scripting/lua_platform/lua_platform_dialogue.h" // IWYU pragma: export
 
-class dialogue;
+struct dialogue;
 
 namespace cata::lua_platform::dialogue
 {

@@ -8,7 +8,6 @@ import fnmatch
 import json
 import re
 import subprocess
-from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 

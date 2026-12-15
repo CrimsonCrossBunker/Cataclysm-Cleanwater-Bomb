@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Unit tests for tools/dev_mcp/scenario_regression.py using a mocked MCP client."""
+"""Unit tests for tools/dev_mcp/scenario_regression.py using a mocked MCP
+client."""
 
 from __future__ import annotations
 
@@ -30,7 +31,9 @@ class FakeMcpClient:
     def close(self) -> None:
         return None
 
-    def rpc(self, method: str, params: dict[str, object] | None = None) -> dict[str, object]:
+    def rpc(
+        self, method: str, params: dict[str, object] | None = None
+    ) -> dict[str, object]:
         if method == "initialize":
             return {"protocolVersion": "2024-11-05"}
         if method == "tools/list":
@@ -57,7 +60,9 @@ class FakeMcpClient:
             return {"tools": [{"name": n} for n in names]}
         raise AssertionError(f"Unexpected RPC method: {method}")
 
-    def notify(self, method: str, params: dict[str, object] | None = None) -> None:
+    def notify(
+        self, method: str, params: dict[str, object] | None = None
+    ) -> None:
         return None
 
     def _snapshot(self) -> dict[str, object]:
@@ -86,7 +91,9 @@ class FakeMcpClient:
             "mods": ["ccb"],
         }
 
-    def call_tool(self, name: str, arguments: dict[str, object] | None = None) -> dict[str, object]:
+    def call_tool(
+        self, name: str, arguments: dict[str, object] | None = None
+    ) -> dict[str, object]:
         args = arguments or {}
         self.calls.append((name, dict(args)))
 
@@ -105,7 +112,12 @@ class FakeMcpClient:
                 self.in_world = True
             return {"ok": True, "settled": True}
         if name == "ccb_status":
-            return {"ok": True, "in_world": self.in_world, "world_name": "TestWorld", "turn": self.turn}
+            return {
+                "ok": True,
+                "in_world": self.in_world,
+                "world_name": "TestWorld",
+                "turn": self.turn,
+            }
         if name == "ccb_prompt_control":
             return {"ok": True}
         if name == "ccb_snapshot":
@@ -113,12 +125,18 @@ class FakeMcpClient:
         if name == "ccb_debug_action":
             action = args["action"]
             if action == "give_item":
-                self.inventory.append({"id": args["item_id"], "charges": args.get("count", 1)})
+                self.inventory.append(
+                    {"id": args["item_id"], "charges": args.get("count", 1)}
+                )
                 return {"ok": True}
             if action == "spawn_monster":
                 return {
                     "ok": True,
-                    "pos_bub": {"x": self.pos["x"] + 1, "y": self.pos["y"], "z": self.pos["z"]},
+                    "pos_bub": {
+                        "x": self.pos["x"] + 1,
+                        "y": self.pos["y"],
+                        "z": self.pos["z"],
+                    },
                 }
             if action == "clear_monsters":
                 return {"ok": True, "removed": 1}
@@ -144,7 +162,9 @@ class FakeMcpClient:
             if action == "melee_attack":
                 return {"ok": True, "events": [{"kind": "melee_strike"}]}
             if action == "craft_recipe":
-                self.inventory.append({"id": "bandages_makeshift", "charges": 1})
+                self.inventory.append(
+                    {"id": "bandages_makeshift", "charges": 1}
+                )
                 return {"ok": True, "events": []}
             if action == "dialogue_reply":
                 sid = int(args.get("session_id", 0))
@@ -155,7 +175,9 @@ class FakeMcpClient:
                             "session_id": 7,
                             "speaker_name": "Chef",
                             "body_text": "Hello",
-                            "responses": [{"index": 0, "text": "Talk", "enabled": True}],
+                            "responses": [
+                                {"index": 0, "text": "Talk", "enabled": True}
+                            ],
                         },
                     }
                 if args.get("response_index") == 0:
@@ -165,17 +187,27 @@ class FakeMcpClient:
                             "session_id": 7,
                             "speaker_name": "Chef",
                             "body_text": "Bye",
-                            "responses": [{"index": 1, "text": "Leave", "enabled": True}],
+                            "responses": [
+                                {"index": 1, "text": "Leave", "enabled": True}
+                            ],
                         },
                     }
-                return {"ok": True, "dialogue": {"session_id": 0, "responses": []}}
+                return {
+                    "ok": True,
+                    "dialogue": {"session_id": 0, "responses": []},
+                }
             if action == "interact_tile":
                 return {"ok": True, "events": []}
         if name == "ccb_step_turn":
             turns = int(args.get("turns", 1))
             before = self.turn
             self.turn += turns
-            return {"ok": True, "turns_stepped": turns, "turn_before": before, "turn_after": self.turn}
+            return {
+                "ok": True,
+                "turns_stepped": turns,
+                "turn_before": before,
+                "turn_after": self.turn,
+            }
         if name == "ccb_eval_lua":
             code = str(args.get("code", ""))
             if "vehicles.spawn" in code:
@@ -187,12 +219,19 @@ class FakeMcpClient:
         if name == "ccb_controller":
             action = args["action"]
             if action == "release_zeus":
-                return {"ok": True, "mode": "zeus_observer", "observer_pos": {"x": 62, "y": 60, "z": 0}}
+                return {
+                    "ok": True,
+                    "mode": "zeus_observer",
+                    "observer_pos": {"x": 62, "y": 60, "z": 0},
+                }
             if action == "restore_primary":
                 return {"ok": True, "mode": "attached_actor"}
             return {"ok": True}
         if name == "ccb_zeus_inspect":
-            return {"ok": True, "fields": [{"key": "terrain_id", "value": self.tile_terrain}]}
+            return {
+                "ok": True,
+                "fields": [{"key": "terrain_id", "value": self.tile_terrain}],
+            }
         if name == "ccb_zeus_command":
             action = args["action"]
             if action == "set_terrain_brush":
@@ -208,13 +247,21 @@ class FakeMcpClient:
                 "origin": dict(self.pos),
                 "tiles": [
                     {
-                        "pos": {"x": self.pos["x"] + 1, "y": self.pos["y"], "z": self.pos["z"]},
+                        "pos": {
+                            "x": self.pos["x"] + 1,
+                            "y": self.pos["y"],
+                            "z": self.pos["z"],
+                        },
                         "terrain_id": "t_grass",
                     }
                 ],
             }
         if name == "ccb_drain_errors":
-            return {"ok": True, "total_debugmsg_count": self.debugmsg_count, "count": self.debugmsg_count}
+            return {
+                "ok": True,
+                "total_debugmsg_count": self.debugmsg_count,
+                "count": self.debugmsg_count,
+            }
         raise AssertionError(f"Unhandled tool call: {name} {args}")
 
 
@@ -228,15 +275,25 @@ class ScenarioRegressionTests(unittest.TestCase):
             client_factory=lambda _s, _r: fake,
         )
         self.assertEqual(report.seed, 12345)
-        self.assertEqual(report.post_save_snapshot, report.post_reload_snapshot)
+        self.assertEqual(
+            report.post_save_snapshot, report.post_reload_snapshot
+        )
         self.assertEqual(report.zeus_tile_before, "t_grass")
         self.assertEqual(report.zeus_tile_edited, "t_floor")
         self.assertEqual(report.zeus_tile_undone, "t_grass")
         self.assertEqual(report.total_debugmsg_count, 0)
 
     def test_save_reload_mismatch_raises(self) -> None:
-        before = {"turn": 10, "world_name": "W", "player": {"name": "A", "inventory": []}}
-        after = {"turn": 11, "world_name": "W", "player": {"name": "A", "inventory": []}}
+        before = {
+            "turn": 10,
+            "world_name": "W",
+            "player": {"name": "A", "inventory": []},
+        }
+        after = {
+            "turn": 11,
+            "world_name": "W",
+            "player": {"name": "A", "inventory": []},
+        }
         with self.assertRaises(AssertionError):
             sr.assert_save_reload_equivalence(before, after)
 

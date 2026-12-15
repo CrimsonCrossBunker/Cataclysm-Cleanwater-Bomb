@@ -65,7 +65,12 @@ struct enum_traits<achievement_completion> {
 class achievement
 {
     public:
-        achievement() = default;
+        achievement();
+        ~achievement();
+        achievement( const achievement & );
+        achievement( achievement && ) noexcept;
+        achievement &operator=( const achievement & );
+        achievement &operator=( achievement && ) noexcept;
         friend class cata::lua_platform::content_transaction;
         friend void ccb::domains::registries::insert_platform_achievement(
             const ccb::domains::registries::PlatformAchievementData & );

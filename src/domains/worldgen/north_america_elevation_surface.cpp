@@ -28,8 +28,6 @@ namespace north_america
 namespace
 {
 
-constexpr int tile_metres = coords::map_squares_per( coords::scale::overmap_terrain );
-
 template<typename Key, typename Value, std::size_t Capacity>
 struct hash_ring_cache {
     struct entry {
@@ -117,7 +115,8 @@ terrain water_terrain_at( const ccb::sim::WorldRuntime *world, point_abs_omt til
     const std::shared_ptr<surface_world_cache> cache = get_surface_cache( world );
     if( const auto hit = locked_find( cache, [base, bucket, offset]( surface_world_cache & c )
     -> std::optional<terrain> {
-        for( int w = 0; w < way_count; ++w ) {
+    for( int w = 0; w < way_count; ++w )
+        {
             chunk_cache_slot &slot = c.water_chunks[base + w];
             if( slot.valid && slot.key == bucket ) {
                 slot.stamp = ++c.water_tick;
@@ -132,7 +131,8 @@ terrain water_terrain_at( const ccb::sim::WorldRuntime *world, point_abs_omt til
     const terrain result = tiles[offset.y * width + offset.x];
     locked_store( cache, [base, bucket, tiles = std::move( tiles )]( surface_world_cache & c ) mutable {
         chunk_cache_slot *target = &c.water_chunks[base];
-        for( int w = 0; w < way_count; ++w ) {
+        for( int w = 0; w < way_count; ++w )
+        {
             chunk_cache_slot &slot = c.water_chunks[base + w];
             if( !slot.valid || ( target->valid && slot.stamp < target->stamp ) ) {
                 target = &slot;
@@ -150,7 +150,7 @@ double surface_corner( const ccb::sim::WorldRuntime *world, point_abs_omt corner
 {
     const std::shared_ptr<surface_world_cache> cache = get_surface_cache( world );
     if( const auto cached = locked_find( cache, [corner]( const surface_world_cache & c ) {
-        return c.corners.find( corner );
+    return c.corners.find( corner );
     } ) ) {
         return *cached;
     }
@@ -204,15 +204,16 @@ double surface_elevation( const ccb::sim::WorldRuntime *world, point_abs_ms posi
     const point_abs_ms start = project_to<coords::ms>( tile );
     const std::shared_ptr<surface_world_cache> cache = get_surface_cache( world );
     std::optional<std::array<double, 4>> heights = locked_find(
-                cache, [tile]( const surface_world_cache & c ) {
+    cache, [tile]( const surface_world_cache & c ) {
         return c.cells.find( tile );
     } );
     if( !heights ) {
-        heights = std::array<double, 4>{{
-            surface_corner( world, tile ), surface_corner( world, tile + point::east ),
-            surface_corner( world, tile + point::south ),
-            surface_corner( world, tile + point::south_east )
-        }};
+        heights = std::array<double, 4> {{
+                surface_corner( world, tile ), surface_corner( world, tile + point::east ),
+                surface_corner( world, tile + point::south ),
+                surface_corner( world, tile + point::south_east )
+            }
+        };
         locked_store( cache, [tile, h = *heights]( surface_world_cache & c ) {
             c.cells.store( tile, h );
         } );
@@ -297,7 +298,8 @@ double altitude_at( const map &here, const tripoint_bub_ms &position )
     if( here.inbounds( surface ) &&
         ( here.has_flag_ter( ter_furn_flag::TFLAG_INDOORS, surface ) ||
           here.has_flag_ter( ter_furn_flag::TFLAG_WALL, surface ) ) ) {
-        return surface_elevation( here.world(), overmap_tile_center( project_to<coords::omt>( absolute.xy() ) ) ) +
+        return surface_elevation( here.world(),
+                                  overmap_tile_center( project_to<coords::omt>( absolute.xy() ) ) ) +
                height;
     }
     return surface_elevation( here.world(), absolute.xy() ) + height;
@@ -353,7 +355,7 @@ point surface_slope( const map &here, const tripoint_bub_ms &position )
     const point_abs_ms p = here.get_abs( position ).xy();
     const std::shared_ptr<surface_world_cache> cache = get_surface_cache( here.world() );
     if( const auto cached = locked_find( cache, [p]( const surface_world_cache & c ) {
-        return c.slopes.find( p );
+    return c.slopes.find( p );
     } ) ) {
         return *cached;
     }

@@ -8,7 +8,7 @@
 #include "domains/map/map.h" // IWYU pragma: export
 #include "domains/vehicles/vehicle.h" // IWYU pragma: export
 
-struct veh_menu;
+class veh_menu;
 class vpart_position;
 
 namespace ccb::internal::vehicle_use_split

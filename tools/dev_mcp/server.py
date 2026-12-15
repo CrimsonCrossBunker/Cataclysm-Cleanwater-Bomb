@@ -73,25 +73,37 @@ class DevBridgeManager:
             if candidate.is_file():
                 return candidate
         raise FileNotFoundError(
-            f"Could not find cataclysm-tiles under out/build/dev-fast/ or {REPO_ROOT}; pass binary_path or set CCB_BINARY"
+            "Could not find cataclysm-tiles under out/build/dev-fast/ or "
+            f"{REPO_ROOT}; pass binary_path or set CCB_BINARY"
         )
 
-    def _rpc(self, method: str, params: dict[str, Any] | None = None, timeout: float = 90.0) -> dict[str, Any]:
+    def _rpc(
+        self,
+        method: str,
+        params: dict[str, Any] | None = None,
+        timeout: float = 90.0,
+    ) -> dict[str, Any]:
         with self._lock:
             if not self.host or not self.port or not self.token:
-                raise BridgeRpcError("Not connected to any running CCB dev_bridge. Call ccb_launch or ccb_connect first.")
+                raise BridgeRpcError(
+                    "Not connected to any running CCB dev_bridge. Call "
+                    "ccb_launch or ccb_connect first."
+                )
             self._rpc_id += 1
             req_id = self._rpc_id
-            payload = json.dumps(
-                {
-                    "jsonrpc": "2.0",
-                    "id": req_id,
-                    "token": self.token,
-                    "method": method,
-                    "params": params or {},
-                },
-                separators=(",", ":"),
-            ).encode("utf-8") + b"\n"
+            payload = (
+                json.dumps(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": req_id,
+                        "token": self.token,
+                        "method": method,
+                        "params": params or {},
+                    },
+                    separators=(",", ":"),
+                ).encode("utf-8") +
+                b"\n"
+            )
             host, port = self.host, self.port
 
         with socket.create_connection((host, port), timeout=timeout) as sock:
@@ -113,7 +125,9 @@ class DevBridgeManager:
         resp = json.loads(raw)
         if "error" in resp and resp["error"] is not None:
             err = resp["error"]
-            raise BridgeRpcError(f"dev_bridge error ({err.get('code')}): {err.get('message')}")
+            raise BridgeRpcError(
+                f"dev_bridge error ({err.get('code')}): {err.get('message')}"
+            )
         return resp.get("result", {})
 
     def _start_pty_drain(self, master_fd: int) -> None:
@@ -129,7 +143,9 @@ class DevBridgeManager:
                 buf += data
                 while b"\n" in buf:
                     line, buf = buf.split(b"\n", 1)
-                    self.pty_log_tail.append(line.decode("utf-8", errors="replace")[-240:])
+                    self.pty_log_tail.append(
+                        line.decode("utf-8", errors="replace")[-240:]
+                    )
 
         self.pty_drain_thread = threading.Thread(target=_drain, daemon=True)
         self.pty_drain_thread.start()
@@ -196,7 +212,11 @@ class DevBridgeManager:
 
         repo_has_data = (REPO_ROOT / "data" / "fontdata.json").is_file()
         exe_has_data = (exe.parent / "data" / "fontdata.json").is_file()
-        launch_cwd = exe.parent if exe_has_data else (REPO_ROOT if repo_has_data else exe.parent)
+        launch_cwd = (
+            exe.parent
+            if exe_has_data
+            else (REPO_ROOT if repo_has_data else exe.parent)
+        )
         has_basepath = any(
             arg == "--basepath" or arg.startswith("--basepath=")
             for arg in (extra_args or [])
@@ -227,7 +247,11 @@ class DevBridgeManager:
         self.pty_log_tail.clear()
         if os.name != "nt":
             master_fd, slave_fd = pty.openpty()
-            fcntl.ioctl(slave_fd, termios.TIOCSWINSZ, struct.pack("HHHH", int(rows), int(cols), 0, 0))
+            fcntl.ioctl(
+                slave_fd,
+                termios.TIOCSWINSZ,
+                struct.pack("HHHH", int(rows), int(cols), 0, 0),
+            )
             env.setdefault("TERM", "xterm-256color")
             env.setdefault("LANG", "C.UTF-8")
             env.setdefault("LC_ALL", "C.UTF-8")
@@ -263,7 +287,9 @@ class DevBridgeManager:
                 tail = "\n".join(self.pty_log_tail)
                 rc = self.proc.returncode
                 self.stop()
-                raise BridgeRpcError(f"Game exited early (rc={rc}). Output tail:\n{tail}")
+                raise BridgeRpcError(
+                    f"Game exited early (rc={rc}). Output tail:\n{tail}"
+                )
             if info_file.is_file():
                 try:
                     info = json.loads(info_file.read_text(encoding="utf-8"))
@@ -286,7 +312,10 @@ class DevBridgeManager:
 
         tail = "\n".join(self.pty_log_tail)
         self.stop()
-        raise BridgeRpcError(f"Timed out waiting for dev_bridge ({last_err}). Output tail:\n{tail}")
+        raise BridgeRpcError(
+            f"Timed out waiting for dev_bridge ({last_err}). Output tail:"
+            f"\n{tail}"
+        )
 
     def stop(self) -> dict[str, Any]:
         rc: int | None = None
@@ -301,7 +330,9 @@ class DevBridgeManager:
                 except Exception:
                     try:
                         if os.name != "nt":
-                            os.killpg(os.getpgid(self.proc.pid), signal.SIGKILL)
+                            os.killpg(
+                                os.getpgid(self.proc.pid), signal.SIGKILL
+                            )
                         else:
                             self.proc.kill()
                         rc = self.proc.wait(timeout=3.0)
@@ -331,7 +362,9 @@ class DevBridgeManager:
         self.owns_info_path = False
         return {"ok": True, "exit_code": rc}
 
-    def call_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    def call_tool(
+        self, name: str, arguments: dict[str, Any]
+    ) -> dict[str, Any]:
         if name == "ccb_launch":
             return self.launch(**arguments)
         if name == "ccb_connect":
@@ -348,7 +381,11 @@ class DevBridgeManager:
             return self._rpc("reload_lua", arguments)
         if name == "ccb_send_keys":
             wait_ms = int(arguments.get("wait_ms", 5000))
-            return self._rpc("send_keys", arguments, timeout=max(30.0, wait_ms / 1000.0 + 15.0))
+            return self._rpc(
+                "send_keys",
+                arguments,
+                timeout=max(30.0, wait_ms / 1000.0 + 15.0),
+            )
         if name == "ccb_drain_errors":
             return self._rpc("drain_errors")
         if name == "ccb_screen_text":
@@ -372,7 +409,9 @@ class DevBridgeManager:
         raise KeyError(f"Unknown tool: {name}")
 
 
-def handle_mcp_request(manager: DevBridgeManager, msg: dict[str, Any]) -> dict[str, Any] | None:
+def handle_mcp_request(
+    manager: DevBridgeManager, msg: dict[str, Any]
+) -> dict[str, Any] | None:
     msg_id = msg.get("id")
     method = msg.get("method")
     params = msg.get("params") or {}
@@ -380,14 +419,19 @@ def handle_mcp_request(manager: DevBridgeManager, msg: dict[str, Any]) -> dict[s
     if method is None:
         return None
     if msg_id is None:
-        # JSON-RPC notifications (e.g. notifications/initialized) must not receive replies.
+        # JSON-RPC notifications (e.g. notifications/initialized) must not
+        # receive replies.
         return None
 
     def ok_reply(result: dict[str, Any]) -> dict[str, Any]:
         return {"jsonrpc": "2.0", "id": msg_id, "result": result}
 
     def err_reply(code: int, message: str) -> dict[str, Any]:
-        return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": code, "message": message}}
+        return {
+            "jsonrpc": "2.0",
+            "id": msg_id,
+            "error": {"code": code, "message": message},
+        }
 
     if method == "initialize":
         client_ver = params.get("protocolVersion") or MCP_PROTOCOL_VERSION
@@ -411,7 +455,14 @@ def handle_mcp_request(manager: DevBridgeManager, msg: dict[str, Any]) -> dict[s
             res = manager.call_tool(tool_name, arguments)
             return ok_reply(
                 {
-                    "content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False, indent=2)}],
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": json.dumps(
+                                res, ensure_ascii=False, indent=2
+                            ),
+                        }
+                    ],
                     "structuredContent": res,
                     "isError": False,
                 }
@@ -422,7 +473,14 @@ def handle_mcp_request(manager: DevBridgeManager, msg: dict[str, Any]) -> dict[s
             err_payload = {"ok": False, "error": str(exc)}
             return ok_reply(
                 {
-                    "content": [{"type": "text", "text": json.dumps(err_payload, ensure_ascii=False, indent=2)}],
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": json.dumps(
+                                err_payload, ensure_ascii=False, indent=2
+                            ),
+                        }
+                    ],
                     "structuredContent": err_payload,
                     "isError": True,
                 }
@@ -441,7 +499,11 @@ def run_stdio_server(manager: DevBridgeManager) -> int:
         try:
             msg = json.loads(raw)
         except json.JSONDecodeError as exc:
-            resp = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": f"Parse error: {exc}"}}
+            resp = {
+                "jsonrpc": "2.0",
+                "id": None,
+                "error": {"code": -32700, "message": f"Parse error: {exc}"},
+            }
             sys.stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
             sys.stdout.flush()
             continue
@@ -453,10 +515,18 @@ def run_stdio_server(manager: DevBridgeManager) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="CCB local AI Dev Bridge MCP server")
-    parser.add_argument("--call", help="Invoke a single tool directly from the CLI and exit.")
-    parser.add_argument("--args", default="{}", help="JSON arguments for --call.")
-    parser.add_argument("--info", help="Bridge info file path for CLI --call invocations.")
+    parser = argparse.ArgumentParser(
+        description="CCB local AI Dev Bridge MCP server"
+    )
+    parser.add_argument(
+        "--call", help="Invoke a single tool directly from the CLI and exit."
+    )
+    parser.add_argument(
+        "--args", default="{}", help="JSON arguments for --call."
+    )
+    parser.add_argument(
+        "--info", help="Bridge info file path for CLI --call invocations."
+    )
     args = parser.parse_args(argv)
 
     manager = DevBridgeManager()

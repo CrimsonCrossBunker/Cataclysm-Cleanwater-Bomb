@@ -428,7 +428,7 @@ void game::draw( ui_adaptor &ui )
 
 #if defined(__ANDROID__)
     if( android_ui_mode::is_new_ui_build() ) {
-        android_hud::publish_snapshot( u, static_cast<int>( safe_mode ) );
+        android_hud::publish_snapshot( sim_world().u, static_cast<int>( sim_world().safe_mode ) );
     } else {
         draw_panels( true );
     }

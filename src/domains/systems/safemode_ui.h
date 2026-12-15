@@ -103,6 +103,7 @@ class safemode
 #if defined(__ANDROID__)
         void show_imgui( const std::string &custom_name, bool is_safemode );
 #endif
+        friend struct safemode_ui_access;
 
     public:
         std::string lastmon_whitelist; // NOLINT(cata-serialize)

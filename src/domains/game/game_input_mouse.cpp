@@ -86,6 +86,8 @@
 #include "domains/character/char_movement_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
 #if defined(__ANDROID__)
+#include "core/android_ui_mode.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #endif
 
 namespace ccb::domains::game

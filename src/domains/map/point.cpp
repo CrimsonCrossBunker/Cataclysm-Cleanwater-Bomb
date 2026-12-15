@@ -2,15 +2,19 @@
 
 #include <algorithm>
 #include <cmath>
-#include <locale>
+#include <cstdint>
+#include <cstdlib>
 #include <limits>
+#include <locale>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
+#include "domains/map/map_scale_constants.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/debug.h"
-#include "domains/map/map_scale_constants.h"
 
 point point::from_string( const std::string &s )
 {

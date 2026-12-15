@@ -16,7 +16,7 @@
     #include "scripting/lua_platform/lua_platform_sol.h"
 #endif
 
-class requirement_data;
+struct requirement_data;
 
 namespace cata::lua_platform
 {

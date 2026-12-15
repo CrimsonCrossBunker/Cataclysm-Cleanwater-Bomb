@@ -12,6 +12,7 @@
 #include "domains/systems/rng.h"
 #include "domains/systems/translation.h"
 #include "legacy_frontends/menus/uilist.h"
+#include "legacy_frontends/ui_prompt_hook.h"
 #include <limits>
 #include <optional>
 #include <stdexcept>
@@ -131,7 +132,7 @@ TEST_CASE( "lua_platform_text_missing_participants_match_native_avatar_fallback"
             rng_set_engine_seed( seed );
             platform::detail::callback_scope callback( *runtime );
             const sol::protected_function_result result = assign(
-                    handle_for( pair.alpha ), handle_for( pair.beta ), data );
+                        handle_for( pair.alpha ), handle_for( pair.beta ), data );
             REQUIRE( result.valid() );
             CHECK( result.get<std::string>() == expected );
             CHECK( data["output"].get<std::string>() == expected );
@@ -143,7 +144,7 @@ TEST_CASE( "lua_platform_text_missing_participants_match_native_avatar_fallback"
     const sol::object stale_beta = handle_for( &local_beta );
     platform::retire_npc_handle_identity( local_beta );
     const sol::protected_function_result rejected = expand_for(
-            text, handle_for( &local_alpha ), stale_beta, sol::nil, sol::nil, true );
+                text, handle_for( &local_alpha ), stale_beta, sol::nil, sol::nil, true );
     REQUIRE( rejected.valid() );
     const sol::table error = rejected.get<sol::table>();
     CHECK_FALSE( error["ok"].get<bool>() );
@@ -196,7 +197,7 @@ TEST_CASE( "lua_platform_text_input_preparation_preserves_native_limits_and_prov
          } ) {
         INFO( malformed );
         const sol::protected_function_result result = lua.safe_script( malformed,
-            sol::script_pass_on_error );
+                sol::script_pass_on_error );
         REQUIRE( result.valid() );
         CHECK_THROWS( cata::lua_platform::prepare_game_text_input_popup(
                           sol::make_object( lua, "" ), result.get<sol::table>() ) );
@@ -225,6 +226,8 @@ TEST_CASE( "lua_platform_text_input_preparation_preserves_native_limits_and_prov
 TEST_CASE( "lua_platform_interaction_menu_preserves_native_rows_and_text",
            "[lua][platform][interaction]" )
 {
+    ccb::core::scripted_ui_prompt_handler prompt_handler;
+    const ccb::core::scoped_ui_prompt_hook prompt_hook( &prompt_handler );
     sol::state lua;
     lua.open_libraries( sol::lib::base );
     const std::string long_text = std::string( 5000, 'x' ) + std::string( "\0tail", 5 );
@@ -311,6 +314,8 @@ TEST_CASE( "lua_platform_interaction_menu_preserves_native_rows_and_text",
 TEST_CASE( "lua_platform_interaction_menu_rejects_invalid_shapes_before_query",
            "[lua][platform][interaction]" )
 {
+    ccb::core::scripted_ui_prompt_handler prompt_handler;
+    const ccb::core::scoped_ui_prompt_hook prompt_hook( &prompt_handler );
     sol::state lua;
     lua.open_libraries( sol::lib::base, sol::lib::string );
     const std::vector<std::string_view> invalid_entries = {
@@ -324,7 +329,7 @@ TEST_CASE( "lua_platform_interaction_menu_rejects_invalid_shapes_before_query",
     for( const std::string_view invalid : invalid_entries ) {
         INFO( invalid );
         const sol::protected_function_result result = lua.safe_script(
-                invalid, sol::script_pass_on_error );
+                    invalid, sol::script_pass_on_error );
         REQUIRE( result.valid() );
         const sol::table entries = result.get<sol::table>();
         uilist menu;
@@ -342,7 +347,7 @@ TEST_CASE( "lua_platform_interaction_menu_rejects_invalid_shapes_before_query",
     for( const std::string_view invalid : invalid_options ) {
         INFO( invalid );
         const sol::protected_function_result result = lua.safe_script(
-                invalid, sol::script_pass_on_error );
+                    invalid, sol::script_pass_on_error );
         REQUIRE( result.valid() );
         const sol::table options = result.get<sol::table>();
         uilist menu;

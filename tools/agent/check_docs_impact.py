@@ -25,9 +25,11 @@ DOCUMENTATION_PR_FIELDS = (
 )
 RESPONSIBLE_HUMAN_FIELD = "Responsible human"
 VALID_ENFORCEMENT = {"advisory", "required", "staged"}
-JSON_CONTRACT_INVENTORIES = frozenset({
-    "data/reference/json/ccb_json_object_types.json",
-})
+JSON_CONTRACT_INVENTORIES = frozenset(
+    {
+        "data/reference/json/ccb_json_object_types.json",
+    }
+)
 PLACEHOLDER_VALUES = {
     "-",
     "n/a",
@@ -96,9 +98,7 @@ def changed_files(base: str, head: str) -> list[str]:
     return [line.strip() for line in output.splitlines() if line.strip()]
 
 
-def inventory_metadata_only_change(
-    path: str, base: str, head: str
-) -> bool:
+def inventory_metadata_only_change(path: str, base: str, head: str) -> bool:
     """Prove that only provenance and corpus counters changed."""
     if path not in JSON_CONTRACT_INVENTORIES:
         return False
@@ -172,7 +172,10 @@ def inventory_metadata_only_change(
                 documentation = entry["documentation"]
                 if not isinstance(documentation, dict):
                     return False
-                if documentation.get("status") != "not_found" or documentation.get("evidence") != []:
+                if (
+                    documentation.get("status") != "not_found" or
+                    documentation.get("evidence") != []
+                ):
                     return False
             for container, field in counters:
                 if field not in container:
@@ -212,9 +215,7 @@ def field_value(body: str, heading: str) -> str | None:
     match = pattern.search(body)
     if not match:
         return None
-    return re.sub(
-        r"<!--.*?-->", "", match.group(1), flags=re.DOTALL
-    ).strip()
+    return re.sub(r"<!--.*?-->", "", match.group(1), flags=re.DOTALL).strip()
 
 
 def is_placeholder(value: str | None) -> bool:
@@ -302,9 +303,7 @@ def documentation_field_warnings(
     body: str, result: list[dict] | None = None
 ) -> list[str]:
     """Return warnings for fields that are not already required."""
-    if any(
-        item.get("enforcement") == "required" for item in (result or [])
-    ):
+    if any(item.get("enforcement") == "required" for item in (result or [])):
         return []
     warnings = []
     for heading in DOCUMENTATION_PR_FIELDS:
@@ -347,7 +346,8 @@ def main() -> int:
     metadata_only = []
     if args.base and args.head:
         metadata_only = [
-            path for path in files
+            path
+            for path in files
             if inventory_metadata_only_change(path, args.base, args.head)
         ]
     result = impacts(

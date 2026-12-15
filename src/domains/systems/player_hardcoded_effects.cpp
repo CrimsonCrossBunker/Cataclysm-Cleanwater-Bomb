@@ -137,7 +137,8 @@ void eff_fun_attention( Character &char_self, effect &it )
     }
     map &here = char_self.active_map();
     const tripoint_bub_ms pos = char_self.pos_bub( here );
-    creature_tracker *creatures = char_self.world() != nullptr ? char_self.world()->creatures() : nullptr;
+    creature_tracker *creatures = char_self.world() != nullptr ? char_self.world()->creatures() :
+                                  nullptr;
     if( creatures == nullptr ) {
         return;
     }
@@ -162,7 +163,8 @@ void eff_fun_attention( Character &char_self, effect &it )
             ccb::domains::game::cancel_activity_or_ignore_query( *char_self.world(),
                     distraction_type::hostile_spotted_far,
                     _( "A monster appears nearby!" ) );
-            char_self.add_msg_if_player( m_warning, _( "A portal opens nearby, and a monster crawls through!" ) );
+            char_self.add_msg_if_player( m_warning,
+                                         _( "A portal opens nearby, and a monster crawls through!" ) );
         }
         it.mult_duration( .25 );
     }
@@ -431,7 +433,8 @@ void eff_fun_alarm_clock( Character &char_self, effect &it )
             }
             const int volume = 20;
             if( !asleep ) {
-                char_self.add_msg_if_player( _( "Your internal chronometer went off and you haven't slept a wink." ) );
+                char_self.add_msg_if_player(
+                    _( "Your internal chronometer went off and you haven't slept a wink." ) );
                 char_self.mind().activity.set_to_null();
             } else if( ( !( char_self.has_trait( trait_HEAVYSLEEPER ) ||
                             char_self.has_trait( trait_HEAVYSLEEPER2 ) ||
@@ -495,7 +498,8 @@ void eff_fun_toxin_buildup( Character &char_self, effect &it )
     switch( it.get_intensity() ) {
         case 3:
             if( one_turn_in( char_self.world(),  3_days ) && !char_self.has_effect( effect_valium ) ) {
-                char_self.add_msg_if_player( m_bad, _( "You lose control of your body as it begins to convulse!" ) );
+                char_self.add_msg_if_player( m_bad,
+                                             _( "You lose control of your body as it begins to convulse!" ) );
                 const time_duration td = ccb::sim::random::range( char_self.world(),  30_seconds, 4_minutes );
                 char_self.schedule_effect( effect_motor_seizure, td );
                 if( !char_self.is_on_ground() ) {
@@ -564,52 +568,54 @@ const ccb::sim::effects::PeriodicEffectEngine &hardcoded_effect_engine()
     static const ccb::sim::effects::PeriodicEffectEngine engine = []() {
         using char_eff_fn = void ( * )( Character &, effect & );
         static constexpr std::array<std::pair<const char *, char_eff_fn>, 36> rows = {{
-            { "onfire", &ccb::internal::hardcoded_effects_split::eff_fun_onfire },
-            { "spores", &ccb::internal::hardcoded_effects_split::eff_fun_spores },
-            { "fungus", &ccb::internal::hardcoded_effects_split::eff_fun_fungus },
-            { "antifungal", &ccb::internal::hardcoded_effects_split::eff_fun_antifungal },
-            { "rat", &ccb::internal::hardcoded_effects_split::eff_fun_rat },
-            { "bleed", &ccb::internal::hardcoded_effects_split::eff_fun_bleed },
-            { "hallu", &ccb::internal::hardcoded_effects_split::eff_fun_hallu },
-            { "cold", &ccb::internal::hardcoded_effects_split::eff_fun_cold },
-            { "hot", &ccb::internal::hardcoded_effects_split::eff_fun_hot },
-            { "frostbite", &ccb::internal::hardcoded_effects_split::eff_fun_frostbite },
-            { "teleglow", &ccb::internal::hardcoded_effects_split::eff_fun_teleglow },
-            { "datura", &ccb::internal::hardcoded_effects_split::eff_fun_datura },
-            { "hypovolemia", &ccb::internal::hardcoded_effects_split::eff_fun_hypovolemia },
-            { "redcells_anemia", &ccb::internal::hardcoded_effects_split::eff_fun_redcells_anemia },
-            { "sleep", &ccb::internal::hardcoded_effects_split::eff_fun_sleep },
-            { "fake_common_cold", &ccb::internal::hardcoded_effects_split::eff_fun_fake_common_cold },
-            { "fake_flu", &ccb::internal::hardcoded_effects_split::eff_fun_fake_flu },
-            { "formication", &eff_fun_formication },
-            { "evil", &eff_fun_evil },
-            { "attention", &eff_fun_attention },
-            { "meth", &eff_fun_meth },
-            { "tindrift", &eff_fun_tindrift },
-            { "asthma", &eff_fun_asthma },
-            { "brainworms", &eff_fun_brainworms },
-            { "tapeworm", &eff_fun_tapeworm },
-            { "bloodworms", &eff_fun_bloodworms },
-            { "paincysts", &eff_fun_paincysts },
-            { "tetanus", &eff_fun_tetanus },
-            { "anemia", &eff_fun_anemia },
-            { "bite", &eff_fun_bite },
-            { "infected", &eff_fun_infected },
-            { "lying_down", &eff_fun_lying_down },
-            { "alarm_clock", &eff_fun_alarm_clock },
-            { "mending", &eff_fun_mending },
-            { "disabled", &eff_fun_disabled },
-            { "toxin_buildup", &eff_fun_toxin_buildup },
-        }};
+                { "onfire", &ccb::internal::hardcoded_effects_split::eff_fun_onfire },
+                { "spores", &ccb::internal::hardcoded_effects_split::eff_fun_spores },
+                { "fungus", &ccb::internal::hardcoded_effects_split::eff_fun_fungus },
+                { "antifungal", &ccb::internal::hardcoded_effects_split::eff_fun_antifungal },
+                { "rat", &ccb::internal::hardcoded_effects_split::eff_fun_rat },
+                { "bleed", &ccb::internal::hardcoded_effects_split::eff_fun_bleed },
+                { "hallu", &ccb::internal::hardcoded_effects_split::eff_fun_hallu },
+                { "cold", &ccb::internal::hardcoded_effects_split::eff_fun_cold },
+                { "hot", &ccb::internal::hardcoded_effects_split::eff_fun_hot },
+                { "frostbite", &ccb::internal::hardcoded_effects_split::eff_fun_frostbite },
+                { "teleglow", &ccb::internal::hardcoded_effects_split::eff_fun_teleglow },
+                { "datura", &ccb::internal::hardcoded_effects_split::eff_fun_datura },
+                { "hypovolemia", &ccb::internal::hardcoded_effects_split::eff_fun_hypovolemia },
+                { "redcells_anemia", &ccb::internal::hardcoded_effects_split::eff_fun_redcells_anemia },
+                { "sleep", &ccb::internal::hardcoded_effects_split::eff_fun_sleep },
+                { "fake_common_cold", &ccb::internal::hardcoded_effects_split::eff_fun_fake_common_cold },
+                { "fake_flu", &ccb::internal::hardcoded_effects_split::eff_fun_fake_flu },
+                { "formication", &eff_fun_formication },
+                { "evil", &eff_fun_evil },
+                { "attention", &eff_fun_attention },
+                { "meth", &eff_fun_meth },
+                { "tindrift", &eff_fun_tindrift },
+                { "asthma", &eff_fun_asthma },
+                { "brainworms", &eff_fun_brainworms },
+                { "tapeworm", &eff_fun_tapeworm },
+                { "bloodworms", &eff_fun_bloodworms },
+                { "paincysts", &eff_fun_paincysts },
+                { "tetanus", &eff_fun_tetanus },
+                { "anemia", &eff_fun_anemia },
+                { "bite", &eff_fun_bite },
+                { "infected", &eff_fun_infected },
+                { "lying_down", &eff_fun_lying_down },
+                { "alarm_clock", &eff_fun_alarm_clock },
+                { "mending", &eff_fun_mending },
+                { "disabled", &eff_fun_disabled },
+                { "toxin_buildup", &eff_fun_toxin_buildup },
+            }
+        };
         ccb::sim::effects::PeriodicEffectEngine e;
-        for( const auto &[id, fn] : rows ) {
-            e.register_rule( id, [fn]( void *raw ) {
+        for( const auto &row : rows ) {
+            e.register_rule( row.first, [fn = row.second]( void *raw ) {
                 auto &ctx = *static_cast<hardcoded_effect_ctx *>( raw );
                 fn( ctx.ch, ctx.it );
             } );
         }
         return e;
-    }();
+    }
+    ();
     return engine;
 }
 

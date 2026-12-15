@@ -15,7 +15,7 @@ std::map<npc_template_id, npc_template> &npc_template::get_npc_templates()
 static void load_npc_template_chatbin( const JsonObject &jsobj, dialogue_chatbin &chatbin )
 {
     chatbin.first_topic = jsobj.get_string( "chat" );
-    const auto read_topic = [&]( const char *key, std::string &dst ) {
+    const auto read_topic = [&]( const char *key, std::string & dst ) {
         if( jsobj.has_string( key ) ) {
             dst = jsobj.get_string( key );
         }
@@ -204,12 +204,12 @@ void npc::migrate_death_effects()
             { "EOC_DEATH_FORGE_LORD", "trigger_forge_lockdown_on_death" },
         }
     };
-    for( const auto &[legacy_id, handler] : migrated ) {
-        if( current.identity().lua_platform_death_handler != handler ) {
+    for( const auto &entry : migrated ) {
+        if( current.identity().lua_platform_death_handler != entry.second ) {
             continue;
         }
         const auto obsolete = std::remove_if( identity_.death_eocs.begin(), identity_.death_eocs.end(),
-        [legacy_id]( const std::string & effect ) {
+        [legacy_id = entry.first]( const std::string & effect ) {
             return effect == legacy_id;
         } );
         if( obsolete != identity_.death_eocs.end() ) {

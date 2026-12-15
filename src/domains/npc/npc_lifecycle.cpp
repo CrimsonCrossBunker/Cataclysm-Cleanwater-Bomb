@@ -203,7 +203,7 @@ standard_npc::standard_npc( ccb::sim::WorldRuntime *const rt,
 }
 
 npc::npc( npc && ) noexcept( map_is_noexcept ) = default;
-npc &npc::operator=( npc && ) noexcept( list_is_noexcept ) = default;
+npc &npc::operator=( npc && ) = default;
 
 
 npc::~npc() = default;

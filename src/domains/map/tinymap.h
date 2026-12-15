@@ -35,7 +35,7 @@ namespace ccb::sim
 class WorldRuntime;
 } // namespace ccb::sim
 enum class ter_furn_flag : int;
-struct editmap_ui;
+class editmap_ui;
 struct map_draw_ui;
 struct trap;
 template<typename Tripoint>

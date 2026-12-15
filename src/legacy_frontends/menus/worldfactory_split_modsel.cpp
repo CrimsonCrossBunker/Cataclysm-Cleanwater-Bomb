@@ -28,6 +28,7 @@
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/imgui/adaptive_imgui_dialog.h"
+#include "legacy_frontends/menus/input_popup.h"
 #include "legacy_frontends/menus/popup.h"
 #include "legacy_frontends/menus/string_input_popup.h"
 #include "legacy_frontends/menus/ui_manager.h"
@@ -38,7 +39,7 @@
 namespace
 {
 
-using ccb::legacy_frontends::menus::worldfactory_detail::make_mod_ui;
+using namespace ccb::legacy_frontends::menus::worldfactory_detail;
 
 struct mod_tab {
     std::string id;
