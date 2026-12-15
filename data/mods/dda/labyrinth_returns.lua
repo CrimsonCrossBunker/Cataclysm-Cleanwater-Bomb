@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local state = require("portal_storm_state")
 local id = services.types.id
@@ -18,20 +19,31 @@ local function travel(character, dimension, variable, success)
     state.checked(services.relocation.teleport_character(character, point, { force = true }))
 end
 
-ccb.runtime.handler("labyrinth_home_transport", function(character)
-    travel(character, "default", "player_location_home_before_labyrinth",
-        services.translate("Your surroundings warp and fold into the recesses of the world you know."))
-end)
+hooks.define {
+    id = "dda:labyrinth.home_transport",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        travel(p.actor, "default", "player_location_home_before_labyrinth",
+            services.translate("Your surroundings warp and fold into the recesses of the world you know."))
+    end,
+}
 
-ccb.runtime.handler("labyrinth_return_home", function(character)
-    if not can_leave(character) then
-        state.message(character, services.translate("You feel a prickle at the edge of your senses."))
-        return
-    end
-    state.message(character, services.translate("Zworunk."), "neutral", true)
-    ccb.runtime.call_character("labyrinth_home_transport", character)
-    services.gameplay.environment.clear_saved_dimension("netherum_labyrinth")
-end)
+hooks.define {
+    id = "dda:labyrinth.return_home",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not can_leave(character) then
+            state.message(character, services.translate("You feel a prickle at the edge of your senses."))
+            return
+        end
+        state.message(character, services.translate("Zworunk."), "neutral", true)
+        hooks.call("dda:labyrinth.home_transport", { actor = character })
+        services.gameplay.environment.clear_saved_dimension("netherum_labyrinth")
+    end,
+}
 
 local function return_elsewhere(character, dimension, variable, announcement)
     if not can_leave(character) then
@@ -48,12 +60,22 @@ local function return_elsewhere(character, dimension, variable, announcement)
     services.gameplay.environment.clear_saved_dimension("netherum_labyrinth")
 end
 
-ccb.runtime.handler("labyrinth_return_to_string", function(character)
-    return_elsewhere(character, "string_dimension", "player_location_string_dimension_before_labyrinth",
-        services.translate("Zworunk."))
-end)
+hooks.define {
+    id = "dda:labyrinth.return_to_string",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        return_elsewhere(p.actor, "string_dimension", "player_location_string_dimension_before_labyrinth",
+            services.translate("Zworunk."))
+    end,
+}
 
-ccb.runtime.handler("labyrinth_return_to_scarlet", function(character)
-    return_elsewhere(character, "scarlet", "player_location_scarlet_before_labyrinth",
-        services.translate("Pop."))
-end)
+hooks.define {
+    id = "dda:labyrinth.return_to_scarlet",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        return_elsewhere(p.actor, "scarlet", "player_location_scarlet_before_labyrinth",
+            services.translate("Pop."))
+    end,
+}

@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 
 local function track(key)
     ccb.runtime.handler("mark_" .. key, function(context)
@@ -189,29 +190,56 @@ local function abandon_active_mission(character, mission_id)
     until not page.has_more
 end
 
-local function check_faction_succession(character)
-    if character.subtype ~= "avatar" then return end
-    if not checked(ccb.services.missions.has_active(character, succession_mission_id)) then return end
-    local now = ccb.services.time.now().turn
-    local last = checked(variables.get_number(character, "timer_time_of_last_succession", { strict = true })).value or 0
-    local cooldown = checked(variables.get_global_number("time_between_succession", { strict = true })).value or 0
-    if now - last > cooldown then
-        abandon_active_mission(character, "MISSION_CAMP_LEADERSHIP_CHANGE")
-        checked(variables.remove(character, "time_of_last_succession", { include_before = false }))
-        return
+local function has_scheduled_hook(hook_id)
+    local page = ccb.tasks.list("__ccb_hook_task", nil, 1024)
+    for _, task in ipairs(page.items) do
+        if type(task.payload) == "table" and task.payload.hook_id == hook_id then
+            return true
+        end
     end
-    ccb.tasks.ensure_avatar_turn(ccb.services.random.native_int(5 * 60, 20 * 60), "check_faction_succession_cooldown")
+    return false
 end
 
-ccb.runtime.handler("start_faction_succession_cooldown", function(context)
-    local now = ccb.services.time.now().turn
-    local cooldown = checked(variables.get_global_number("time_between_succession", { strict = true })).value or 0
-    local deadline = cooldown ~= 0 and ccb.services.time.point(now + math.modf(cooldown)) or nil
-    checked(ccb.services.missions.set_deadline(context.mission, deadline))
-    checked(variables.set(context.character, "timer_time_of_last_succession", now, { include_before = false }))
-    check_faction_succession(context.character)
-end)
+hooks.define {
+    id = "dda:mission_progress.check_faction_succession_cooldown",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = p.actor or ccb.services.characters.avatar()
+        if not character or character.subtype ~= "avatar" then return end
+        if not checked(ccb.services.missions.has_active(character, succession_mission_id)) then return end
+        local now = ccb.services.time.now().turn
+        local last = checked(variables.get_number(character, "timer_time_of_last_succession", { strict = true })).value or 0
+        local cooldown = checked(variables.get_global_number("time_between_succession", { strict = true })).value or 0
+        if now - last > cooldown then
+            abandon_active_mission(character, "MISSION_CAMP_LEADERSHIP_CHANGE")
+            checked(variables.remove(character, "time_of_last_succession", { include_before = false }))
+            return
+        end
+        if not has_scheduled_hook("dda:mission_progress.check_faction_succession_cooldown") then
+            hooks.schedule(ccb.services.random.native_int(5 * 60, 20 * 60),
+                "dda:mission_progress.check_faction_succession_cooldown", { actor = character })
+        end
+    end,
+}
 
-ccb.runtime.handler("check_faction_succession_cooldown", function(context)
-    check_faction_succession(context.character)
+hooks.define {
+    id = "dda:mission_progress.start_faction_succession_cooldown",
+    kind = "action",
+    params = { actor = "character", mission = "any" },
+    run = function(p)
+        local now = ccb.services.time.now().turn
+        local cooldown = checked(variables.get_global_number("time_between_succession", { strict = true })).value or 0
+        local deadline = cooldown ~= 0 and ccb.services.time.point(now + math.modf(cooldown)) or nil
+        checked(ccb.services.missions.set_deadline(p.mission, deadline))
+        checked(variables.set(p.actor, "timer_time_of_last_succession", now, { include_before = false }))
+        hooks.call("dda:mission_progress.check_faction_succession_cooldown", { actor = p.actor })
+    end,
+}
+
+ccb.runtime.handler("start_faction_succession_cooldown", function(context)
+    hooks.call("dda:mission_progress.start_faction_succession_cooldown", {
+        actor = context.character,
+        mission = context.mission,
+    })
 end)

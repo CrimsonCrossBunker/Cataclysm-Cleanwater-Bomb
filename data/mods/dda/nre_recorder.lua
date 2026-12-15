@@ -1,10 +1,26 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local state = require("portal_storm_state")
 local travel = require("dimension_travel")
 local persistent = ccb.state.world
 local id = services.types.id
 local M = {}
+
+local function avatar_or_nil()
+    local ok, av = pcall(services.characters.avatar)
+    return ok and av or nil
+end
+
+local function has_scheduled_hook(hook_id)
+    local page = ccb.tasks.list("__ccb_hook_task", nil, 1024)
+    for _, task in ipairs(page.items) do
+        if type(task.payload) == "table" and task.payload.hook_id == hook_id then
+            return true
+        end
+    end
+    return false
+end
 
 for _, options in ipairs {
     {
@@ -59,10 +75,20 @@ function M.has_recorder(character)
         or has_recorder_item(character, "robofac_mobile_weather_station")
 end
 
+hooks.define {
+    id = "dda:nre_recorder.capture",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not M.has_recorder(character) then return end
+        travel.set(character, "generic_nre_anomaly", travel.number(character, "generic_nre_anomaly") + 1)
+        state.message(character, services.translate("The NRE recorder emits a sharp beep!"), "info")
+    end,
+}
+
 function M.capture(character)
-    if not M.has_recorder(character) then return end
-    travel.set(character, "generic_nre_anomaly", travel.number(character, "generic_nre_anomaly") + 1)
-    state.message(character, services.translate("The NRE recorder emits a sharp beep!"), "info")
+    hooks.call("dda:nre_recorder.capture", { actor = character })
 end
 
 local function printout(character, item, count)
@@ -70,30 +96,40 @@ local function printout(character, item, count)
     state.checked(services.inventory.receive_item(character, id("item", item), count))
 end
 
-function M.print(character)
-    if travel.number(character, "portal_storm_record") <= 0 and travel.number(character, "generic_nre_anomaly") <= 0 then
-        state.message(character, services.translate("The recorder prints: \"NO DATA\" in a short piece of paper"), "info")
-        return
-    end
-    for _, tier in ipairs {
-        { 25, "large_printout_portal_storm_data" },
-        { 3, "medium_printout_portal_storm_data" },
-        { 1, "small_printout_portal_storm_data" },
-    } do
-        if travel.number(character, "portal_storm_record") >= tier[1] then
-            printout(character, tier[2], 1)
-            travel.set(character, "portal_storm_record", 0)
+hooks.define {
+    id = "dda:nre_recorder.print_data",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if travel.number(character, "portal_storm_record") <= 0 and travel.number(character, "generic_nre_anomaly") <= 0 then
+            state.message(character, services.translate("The recorder prints: \"NO DATA\" in a short piece of paper"), "info")
+            return
         end
-    end
-    local anomalies = travel.number(character, "generic_nre_anomaly")
-    if anomalies >= 1 then
-        printout(character, "nre_anomaly_printout_data", math.modf(anomalies))
-        travel.set(character, "generic_nre_anomaly", 0)
-    end
+        for _, tier in ipairs {
+            { 25, "large_printout_portal_storm_data" },
+            { 3, "medium_printout_portal_storm_data" },
+            { 1, "small_printout_portal_storm_data" },
+        } do
+            if travel.number(character, "portal_storm_record") >= tier[1] then
+                printout(character, tier[2], 1)
+                travel.set(character, "portal_storm_record", 0)
+            end
+        end
+        local anomalies = travel.number(character, "generic_nre_anomaly")
+        if anomalies >= 1 then
+            printout(character, "nre_anomaly_printout_data", math.modf(anomalies))
+            travel.set(character, "generic_nre_anomaly", 0)
+        end
+    end,
+}
+
+function M.print(character)
+    hooks.call("dda:nre_recorder.print_data", { actor = character })
 end
 
 ccb.runtime.handler("nre_print_data", function(payload)
-    if payload.character then M.print(payload.character) end
+    if payload.character then hooks.call("dda:nre_recorder.print_data", { actor = payload.character }) end
     return 0
 end)
 local recorder = ccb.content.Item {
@@ -152,12 +188,24 @@ local significant = {
     mon_eigenspectre_3 = true, mon_eigenspectre_4 = true, mon_living_vector = true,
 }
 
+hooks.define {
+    id = "dda:nre_recorder.anomaly_kill",
+    kind = "action",
+    params = { actor = "character?", victim_type = "string?" },
+    run = function(p)
+        if not significant[p.victim_type] then return end
+        local character = p.actor
+        if not character or not M.has_recorder(character) then return end
+        travel.set(character, "generic_nre_anomaly", travel.number(character, "generic_nre_anomaly") + 1)
+        state.message(character, services.translate("The NRE recorder emits a sharp beep!"), "info")
+    end,
+}
+
 ccb.runtime.handler("nre_anomaly_kill", function(event)
-    if not significant[event.data.victim_type] then return end
-    local character = event.actors.killer
-    if not character or not M.has_recorder(character) then return end
-    travel.set(character, "generic_nre_anomaly", travel.number(character, "generic_nre_anomaly") + 1)
-    state.message(character, services.translate("The NRE recorder emits a sharp beep!"), "info")
+    hooks.call("dda:nre_recorder.anomaly_kill", {
+        actor = event.actors and event.actors.killer or nil,
+        victim_type = event.data and event.data.victim_type or nil,
+    })
 end)
 ccb.runtime.on("game:character_kills_monster", "nre_anomaly_kill")
 
@@ -170,52 +218,81 @@ local function awake()
     return current == "portal_storm" or current == "distant_portal_storm" or current == "close_portal_storm"
 end
 
-local function schedule()
-    ccb.tasks.after_avatar_turn(300, "nre_storm_record_due")
+local function schedule(character)
+    local target = character or avatar_or_nil()
+    hooks.schedule(300, "dda:nre_recorder.storm_record_due", {},
+        target and { scope = "character", actor = target } or { scope = "world" })
     persistent.set("nre_storm_record_timer", "scheduled")
 end
 
-local function wake()
-    if persistent.get("nre_storm_record_timer") == "dormant" and awake() then schedule() end
-end
+hooks.define {
+    id = "dda:nre_recorder.storm_record_wake",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        if persistent.get("nre_storm_record_timer") == "dormant" and awake() then schedule(p.actor) end
+    end,
+}
 
-ccb.runtime.handler("nre_storm_record_due", function(payload)
-    local character = payload.character
-    local current = weather()
-    local eligible = current == "portal_storm"
-        or (current == "distant_portal_storm" and services.random.native_int(0, 11) == 0)
-        or current == "close_portal_storm"
-    local recorded = eligible and M.has_recorder(character) and state.checked(services.creatures.snapshot(character)).outside
-    if recorded then
-        local count = travel.number(character, "portal_storm_record") + 1
-        travel.set(character, "portal_storm_record", count)
-        if count >= 25 then
-            state.message(character, services.translate("The NRE recorder emits a three beep sequence!"), "info")
-        elseif count >= 3 then
-            state.message(character, services.translate("The NRE recorder emits a two beep sequence!"), "info")
-        elseif count >= 1 then
-            state.message(character, services.translate("The NRE recorder emits a sharp beep!"), "info")
+hooks.define {
+    id = "dda:nre_recorder.storm_record_due",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = p.actor or avatar_or_nil()
+        if not character then return end
+        local current = weather()
+        local eligible = current == "portal_storm"
+            or (current == "distant_portal_storm" and services.random.native_int(0, 11) == 0)
+            or current == "close_portal_storm"
+        local recorded = eligible and M.has_recorder(character) and state.checked(services.creatures.snapshot(character)).outside
+        if recorded then
+            local count = travel.number(character, "portal_storm_record") + 1
+            travel.set(character, "portal_storm_record", count)
+            if count >= 25 then
+                state.message(character, services.translate("The NRE recorder emits a three beep sequence!"), "info")
+            elseif count >= 3 then
+                state.message(character, services.translate("The NRE recorder emits a two beep sequence!"), "info")
+            elseif count >= 1 then
+                state.message(character, services.translate("The NRE recorder emits a sharp beep!"), "info")
+            end
         end
-    end
-    if recorded or awake() then schedule() else persistent.set("nre_storm_record_timer", "dormant") end
-end)
+        if recorded or awake() then schedule(character) else persistent.set("nre_storm_record_timer", "dormant") end
+    end,
+}
+
+hooks.define {
+    id = "dda:nre_recorder.storm_record_ready",
+    kind = "action",
+    params = { actor = "character", new_character = "boolean?" },
+    run = function(p)
+        if p.actor.subtype ~= "avatar" then return end
+        if has_scheduled_hook("dda:nre_recorder.storm_record_due") then
+            persistent.set("nre_storm_record_timer", "scheduled")
+        elseif p.new_character then
+            schedule(p.actor)
+        else
+            persistent.set("nre_storm_record_timer", "dormant")
+            hooks.call("dda:nre_recorder.storm_record_wake", { actor = p.actor })
+        end
+    end,
+}
 
 ccb.runtime.handler("nre_storm_record_ready", function(event)
-    if event.actors.character.subtype ~= "avatar" then return end
-    if ccb.tasks.has_avatar_turn("nre_storm_record_due") then
-        persistent.set("nre_storm_record_timer", "scheduled")
-    elseif event.new_character then
-        schedule()
-    else
-        persistent.set("nre_storm_record_timer", "dormant")
-        wake()
-    end
+    hooks.call("dda:nre_recorder.storm_record_ready", {
+        actor = event.actors.character,
+        new_character = event.new_character,
+    })
 end)
 ccb.runtime.on("character_ready", "nre_storm_record_ready")
-ccb.runtime.handler("nre_storm_record_weather", wake)
+ccb.runtime.handler("nre_storm_record_weather", function()
+    hooks.call("dda:nre_recorder.storm_record_wake", {})
+end)
 ccb.runtime.hook("on_weather_changed", "nre_storm_record_weather")
 ccb.runtime.handler("nre_storm_record_conditions", function(event)
-    if event.actors.character.subtype == "avatar" then wake() end
+    if event.actors.character.subtype == "avatar" then
+        hooks.call("dda:nre_recorder.storm_record_wake", { actor = event.actors.character })
+    end
 end)
 ccb.runtime.on("character_conditions_changed", "nre_storm_record_conditions")
 

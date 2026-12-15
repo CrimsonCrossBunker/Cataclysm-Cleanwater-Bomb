@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local state = require("portal_storm_state")
 local id = services.types.id
@@ -53,7 +54,7 @@ ccb.dialogue.register_topic {
             on_action = function(context)
                 local character = context:speaker()
                 no_longer_stuck(character)
-                ccb.runtime.call_character("labyrinth_return_home", character)
+                hooks.call("dda:labyrinth.return_home", { actor = character })
             end,
         },
         {
@@ -74,7 +75,7 @@ ccb.dialogue.register_topic {
             on_action = function(context)
                 local character = context:speaker()
                 no_longer_stuck(character)
-                ccb.runtime.call_character("labyrinth_return_to_string", character)
+                hooks.call("dda:labyrinth.return_to_string", { actor = character })
             end,
         },
         {
@@ -125,7 +126,7 @@ ccb.dialogue.register_topic {
             condition = function(context) return yes(context, "traveled_home_to_labyrinth") and not yes(context, "stuck_in_labyrinth") end,
             on_action = function(context)
                 local character = context:speaker()
-                ccb.runtime.call_character("labyrinth_return_home", character)
+                hooks.call("dda:labyrinth.return_home", { actor = character })
             end,
         },
         {
@@ -144,7 +145,7 @@ ccb.dialogue.register_topic {
             condition = function(context) return yes(context, "traveled_string_dimension_to_labyrinth") and not yes(context, "stuck_in_labyrinth") end,
             on_action = function(context)
                 local character = context:speaker()
-                ccb.runtime.call_character("labyrinth_return_to_string", character)
+                hooks.call("dda:labyrinth.return_to_string", { actor = character })
             end,
         },
         {
@@ -158,7 +159,7 @@ ccb.dialogue.register_topic {
             condition = function(context) return yes(context, "traveled_scarlet_to_labyrinth") end,
             on_action = function(context)
                 local character = context:speaker()
-                ccb.runtime.call_character("labyrinth_return_to_scarlet", character)
+                hooks.call("dda:labyrinth.return_to_scarlet", { actor = character })
             end,
         },
         {

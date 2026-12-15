@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local characters = services.characters
 local needs = services.needs
@@ -67,8 +68,8 @@ local function event(character, name, item_type)
     services.native_events.emit(name, args)
 end
 
-local function after_consumption(character, task)
-    ccb.tasks.after_character_turn(character, 0, task)
+local function after_consumption(character, hook_id)
+    hooks.schedule(1, hook_id, { actor = character })
 end
 
 local function sleep(character, base, discount)
@@ -76,22 +77,42 @@ local function sleep(character, base, discount)
     checked(needs.fall_asleep(character, services.time.duration_from_turns(turns)))
 end
 
-ccb.runtime.handler("marloss_vomit_due", function(task)
-    checked(needs.vomit(task.character))
-end)
+hooks.define {
+    id = "dda:marloss_consumption.vomit_due",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        checked(needs.vomit(p.actor))
+    end,
+}
 
-ccb.runtime.handler("marloss_rejection_due", function(task)
-    checked(needs.vomit(task.character))
-    sleep(task.character, 36000, 60)
-end)
+hooks.define {
+    id = "dda:marloss_consumption.rejection_due",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        checked(needs.vomit(p.actor))
+        sleep(p.actor, 36000, 60)
+    end,
+}
 
-ccb.runtime.handler("marloss_gateway_sleep_due", function(task)
-    sleep(task.character, 2400, 30)
-end)
+hooks.define {
+    id = "dda:marloss_consumption.gateway_sleep_due",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        sleep(p.actor, 2400, 30)
+    end,
+}
 
-ccb.runtime.handler("mycus_assimilation_sleep_due", function(task)
-    sleep(task.character, 18000, 60)
-end)
+hooks.define {
+    id = "dda:marloss_consumption.mycus_assimilation_sleep_due",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        sleep(p.actor, 18000, 60)
+    end,
+}
 
 local function stomach_discomfort(character)
     checked(needs.modify_calories(character, -87))
@@ -123,7 +144,7 @@ local function reject_marloss(character)
         ccb.services.translate("Suffered Marloss Rejection.", "memorial_female")))
     checked(needs.modify_pain(character, 90))
     checked(characters.hurt_all(character, 40 + random.native_int(0, 25)))
-    after_consumption(character, "marloss_rejection_due")
+    after_consumption(character, "dda:marloss_consumption.rejection_due")
     clear_components(character)
     set_trait(character, "MARLOSS_AVOID")
 end
@@ -134,7 +155,7 @@ end
 
 local function open_gateway(character)
     message(ccb.services.translate("You feel a familiar warmth, but suddenly it surges into painful burning as you convulse and collapse to the ground…"), "bad")
-    after_consumption(character, "marloss_gateway_sleep_due")
+    after_consumption(character, "dda:marloss_consumption.gateway_sleep_due")
     clear_components(character)
     set_trait(character, marloss_threshold)
     environment.set_terrain(actor_position(character), "t_marloss", 0)
@@ -218,7 +239,7 @@ local outcomes = {
     end,
     function(character)
         message(ccb.services.translate("You take one bite, and immediately vomit!"), "bad")
-        after_consumption(character, "marloss_vomit_due")
+        after_consumption(character, "dda:marloss_consumption.vomit_due")
     end,
     gain_component,
 }
@@ -231,21 +252,31 @@ local function register_marloss(name, item_type, primary, other_first, other_sec
         other_first = component_addictions[other_first],
         other_second = component_addictions[other_second],
     }
-    local function consume(context, item)
-        local character = context.character
-        if character.subtype ~= "avatar" or has_trait(character, "MARLOSS_AVOID")
-            or has_trait(character, mycus_threshold) then
-            return
-        end
-        event(character, "consumes_marloss_item", item_type)
-        if has_trait(character, component.trait) or has_trait(character, marloss_threshold) then
-            repeat_marloss(character, component, item)
-        else
-            outcomes[random.weighted_index(outcome_weights)](character, component)
-        end
-    end
-    ccb.runtime.handler("eat_" .. name, function(context) consume(context, context.item) end)
-    ccb.runtime.handler("use_" .. name, function(context) consume(context) end)
+    local hook_id = "dda:marloss_consumption.consume_" .. name
+    hooks.define {
+        id = hook_id,
+        kind = "action",
+        params = { actor = "character", item = "item?" },
+        run = function(p)
+            local character = p.actor
+            if character.subtype ~= "avatar" or has_trait(character, "MARLOSS_AVOID")
+                or has_trait(character, mycus_threshold) then
+                return
+            end
+            event(character, "consumes_marloss_item", item_type)
+            if has_trait(character, component.trait) or has_trait(character, marloss_threshold) then
+                repeat_marloss(character, component, p.item)
+            else
+                outcomes[random.weighted_index(outcome_weights)](character, component)
+            end
+        end,
+    }
+    ccb.runtime.handler("eat_" .. name, function(context)
+        hooks.call(hook_id, { actor = context.character, item = context.item })
+    end)
+    ccb.runtime.handler("use_" .. name, function(context)
+        hooks.call(hook_id, { actor = context.character })
+    end)
 end
 
 register_marloss("marloss_berry", "marloss_berry", 1, 2, 3)
@@ -263,7 +294,7 @@ local function assimilate(character)
     message(ccb.services.translate("As it settles in, you feel ecstasy radiating through every part of your body…"), "good")
     checked(services.morale.add(character, marloss_morale, 1000, 1000))
     message(ccb.services.translate("Your eyes roll back in your head.  Everything dissolves into a blissful haze…"), "good")
-    after_consumption(character, "mycus_assimilation_sleep_due")
+    after_consumption(character, "dda:marloss_consumption.mycus_assimilation_sleep_due")
     checked(mutations.erase(character, id("mutation", marloss_threshold)))
     set_trait(character, mycus_threshold)
 
@@ -292,25 +323,34 @@ local function assimilate(character)
     clear_addictions(character)
 end
 
-ccb.runtime.handler("eat_mycus", function(context)
-    local character = context.character
-    if character.subtype ~= "avatar" then return end
-    if has_trait(character, marloss_threshold) then
-        assimilate(character)
-    elseif has_trait(character, mycus_threshold) then
-        if has_trait(character, "M_DEPENDENT") then
-            increase_painkiller(character, 5)
-            local stimulant = checked(needs.get(character)).stimulant
-            checked(needs.set(character, { stimulant = stimulant + 5 }))
-        elseif not random.one_in(3) then
-            checked(mutations.mutate_category(character, id("mutation_category", "MYCUS"), false, true))
-            stomach_discomfort(character)
-            checked(services.morale.add(character, marloss_morale, 25, 200))
+hooks.define {
+    id = "dda:marloss_consumption.eat_mycus",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if character.subtype ~= "avatar" then return end
+        if has_trait(character, marloss_threshold) then
+            assimilate(character)
+        elseif has_trait(character, mycus_threshold) then
+            if has_trait(character, "M_DEPENDENT") then
+                increase_painkiller(character, 5)
+                local stimulant = checked(needs.get(character)).stimulant
+                checked(needs.set(character, { stimulant = stimulant + 5 }))
+            elseif not random.one_in(3) then
+                checked(mutations.mutate_category(character, id("mutation_category", "MYCUS"), false, true))
+                stomach_discomfort(character)
+                checked(services.morale.add(character, marloss_morale, 25, 200))
+            end
+        else
+            message(ccb.services.translate("This tastes really weird!  You're not sure it's good for you…"))
+            mutate_and_upset_stomach(character)
+            after_consumption(character, "dda:marloss_consumption.vomit_due")
+            checked(needs.modify_health(character, { daily_health = -8, daily_health_cap = -50 }))
         end
-    else
-        message(ccb.services.translate("This tastes really weird!  You're not sure it's good for you…"))
-        mutate_and_upset_stomach(character)
-        after_consumption(character, "marloss_vomit_due")
-        checked(needs.modify_health(character, { daily_health = -8, daily_health_cap = -50 }))
-    end
+    end,
+}
+
+ccb.runtime.handler("eat_mycus", function(context)
+    hooks.call("dda:marloss_consumption.eat_mycus", { actor = context.character })
 end)

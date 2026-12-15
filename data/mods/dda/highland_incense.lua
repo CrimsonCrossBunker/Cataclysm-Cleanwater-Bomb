@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 local state = require("portal_storm_state")
@@ -34,88 +35,126 @@ local choices = {
     { color = "golden", label = function() return services.translate("Burn golden incense.") end },
 }
 
-local function burn(character, color)
-    state.message(character, services.translate("You swing the censer in a wide arc."))
-    state.checked(services.characters.adjust(character, { moves = -200 }))
-    if color == "blue" then
-        state.add_effect(character, "invisibility", resonance(character) / 150)
-    end
-    state.checked(services.inventory.consume_by_type(character,
-        id("item", "highland_" .. color .. "_incense"), 1, 0))
-    if color == "purple" then
-        field(character, "fd_purple_incense")
-        return
-    end
-    if resonance(character) <= 2500 then
-        field(character, "fd_incense")
-        return
-    end
-    if color == "yellow" then
-        spell(character, "AO_BOOK_SNAP")
-        for _, effect in ipairs({ "purple_incense_effect", "red_incense_effect",
-            "green_incense_effect", "black_incense_effect", "golden_incense_effect" }) do
-            state.checked(services.effects.remove(character, id("effect", effect)))
+hooks.define {
+    id = "dda:highland_incense.burn",
+    kind = "action",
+    params = { actor = "character", color = "string" },
+    run = function(p)
+        local character, color = p.actor, p.color
+        state.message(character, services.translate("You swing the censer in a wide arc."))
+        state.checked(services.characters.adjust(character, { moves = -200 }))
+        if color == "blue" then
+            state.add_effect(character, "invisibility", resonance(character) / 150)
         end
-        field(character, "fd_yellow_incense")
-    elseif color == "black" then
-        state.message(character, services.translate("The smoke coalesces into a thick, black ring."))
-        spell(character, "spell_black_incense")
-        state.checked(services.world.transform_radius(state.position(character), 4,
-            id("terrain_furniture_transform", "remove_black_incense")))
-    elseif color == "white" then
-        ccb.runtime.call_character("portal_storm_cycle", character)
-        if services.gameplay.environment.dimension() == "default" then
-            state.set("ps_str", state.number("ps_base_str") - 1)
+        state.checked(services.inventory.consume_by_type(character,
+            id("item", "highland_" .. color .. "_incense"), 1, 0))
+        if color == "purple" then
+            field(character, "fd_purple_incense")
+            return
         end
-        field(character, "fd_incense")
-    elseif color == "golden" then
-        spell(character, "spell_golden_incense")
-        field(character, "fd_incense")
-    else
-        field(character, "fd_" .. color .. "_incense")
-    end
-end
+        if resonance(character) <= 2500 then
+            field(character, "fd_incense")
+            return
+        end
+        if color == "yellow" then
+            spell(character, "AO_BOOK_SNAP")
+            for _, effect in ipairs({ "purple_incense_effect", "red_incense_effect",
+                "green_incense_effect", "black_incense_effect", "golden_incense_effect" }) do
+                state.checked(services.effects.remove(character, id("effect", effect)))
+            end
+            field(character, "fd_yellow_incense")
+        elseif color == "black" then
+            state.message(character, services.translate("The smoke coalesces into a thick, black ring."))
+            spell(character, "spell_black_incense")
+            state.checked(services.world.transform_radius(state.position(character), 4,
+                id("terrain_furniture_transform", "remove_black_incense")))
+        elseif color == "white" then
+            hooks.call("dda:portal_storm.cycle", { actor = character })
+            if services.gameplay.environment.dimension() == "default" then
+                state.set("ps_str", state.number("ps_base_str") - 1)
+            end
+            field(character, "fd_incense")
+        elseif color == "golden" then
+            spell(character, "spell_golden_incense")
+            field(character, "fd_incense")
+        else
+            field(character, "fd_" .. color .. "_incense")
+        end
+    end,
+}
+
+hooks.define {
+    id = "dda:highland_incense.censer_use",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local entries = {}
+        for _, choice in ipairs(choices) do
+            if has(character, choice.color) then
+                entries[#entries + 1] = { id = choice.color, label = choice.label() }
+            end
+        end
+        entries[#entries + 1] = { id = "cancel", label = services.translate("Cancel.") }
+        local selected = ccb.presentation.choose(services.translate("Use what incense?"), entries)
+        if selected and selected ~= "cancel" and has(character, selected) then
+            hooks.call("dda:highland_incense.burn", { actor = character, color = selected })
+        end
+    end,
+}
 
 ccb.runtime.handler("highland_censer_use", function(context)
-    local character = context.character
-    if not character then return nil end
-    local entries = {}
-    for _, choice in ipairs(choices) do
-        if has(character, choice.color) then
-            entries[#entries + 1] = { id = choice.color, label = choice.label() }
-        end
-    end
-    entries[#entries + 1] = { id = "cancel", label = services.translate("Cancel.") }
-    local selected = ccb.presentation.choose(services.translate("Use what incense?"), entries)
-    if selected and selected ~= "cancel" and has(character, selected) then
-        burn(character, selected)
-    end
+    if not context.character then return nil end
+    hooks.call("dda:highland_incense.censer_use", { actor = context.character })
     return 0
 end)
 
+hooks.define {
+    id = "dda:highland_incense.red_incense_wake",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = p.actor or services.characters.avatar()
+        if not character or not state.checked(services.effects.has(character, id("effect", "red_incense_effect"))) then return end
+        -- The native ALL assignment writes the same aggregate value to every body part.
+        local hp = state.checked(services.characters.hp_group(character, "ALL"))
+        hp = hp + 5 * (3 + services.random.native_int(0, 5))
+        state.checked(services.characters.set_hp_group(character, "ALL", hp))
+        state.message(character, services.translate("You feel great today."))
+        state.checked(services.effects.remove(character, id("effect", "red_incense_effect")))
+    end,
+}
+
 ccb.runtime.handler("highland_red_incense_wake", function(event)
-    local character = event.actors.character or services.characters.avatar()
-    if not state.checked(services.effects.has(character, id("effect", "red_incense_effect"))) then return end
-    -- The native ALL assignment writes the same aggregate value to every body part.
-    local hp = state.checked(services.characters.hp_group(character, "ALL"))
-    hp = hp + 5 * (3 + services.random.native_int(0, 5))
-    state.checked(services.characters.set_hp_group(character, "ALL", hp))
-    state.message(character, services.translate("You feel great today."))
-    state.checked(services.effects.remove(character, id("effect", "red_incense_effect")))
+    hooks.call("dda:highland_incense.red_incense_wake", {
+        actor = event.actors and event.actors.character or services.characters.avatar(),
+    })
 end)
 ccb.runtime.on("game:character_wakes_up", "highland_red_incense_wake")
 
+hooks.define {
+    id = "dda:highland_incense.tindalos_retaliation",
+    kind = "action",
+    params = { attacker = "creature?", victim = "any?" },
+    run = function(p)
+        local attacker = p.attacker
+        local victim = p.victim
+        if not attacker or not victim or type(victim.species) ~= "table" then return end
+        local tindalos = false
+        for _, species in ipairs(victim.species) do
+            if species == "TINDALOS" then tindalos = true; break end
+        end
+        if tindalos and state.checked(services.effects.has(attacker, id("effect", "golden_incense_effect"))) then
+            state.add_effect(attacker, "effect_tindalos_ignore_cancel", 45)
+        end
+    end,
+}
+
 ccb.runtime.handler("highland_tindalos_retaliation", function(event)
-    local attacker = event.actors.interlocutor
-    local victim = event.participants.speaker
-    if not attacker or not victim then return end
-    local tindalos = false
-    for _, species in ipairs(victim.species) do
-        if species == "TINDALOS" then tindalos = true; break end
-    end
-    if tindalos and state.checked(services.effects.has(attacker, id("effect", "golden_incense_effect"))) then
-        state.add_effect(attacker, "effect_tindalos_ignore_cancel", 45)
-    end
+    hooks.call("dda:highland_incense.tindalos_retaliation", {
+        attacker = event.actors and event.actors.interlocutor or nil,
+        victim = event.participants and event.participants.speaker or nil,
+    })
 end)
 ccb.runtime.on("game:monster_takes_damage", "highland_tindalos_retaliation")
 

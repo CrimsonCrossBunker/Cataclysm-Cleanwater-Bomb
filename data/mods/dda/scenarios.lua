@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 local id = services.types.id
@@ -66,10 +67,27 @@ local function set_global(key, value)
     checked(services.variables.set_global(key, value, { include_before = false }))
 end
 
-local function bind_scenario(scenario_id, start_handler, due_handler, callback)
-    ccb.runtime.handler(due_handler, callback)
+local function bind_scenario(scenario_id, start_handler, hook_name, callback)
+    local due_hook = "dda:scenarios." .. hook_name .. "_due"
+    local start_hook = "dda:scenarios." .. hook_name .. "_start"
+    hooks.define {
+        id = due_hook,
+        kind = "action",
+        params = { actor = "character" },
+        run = function(p)
+            callback(p.actor)
+        end,
+    }
+    hooks.define {
+        id = start_hook,
+        kind = "action",
+        params = { actor = "character" },
+        run = function(p)
+            hooks.schedule(1, due_hook, { actor = p.actor })
+        end,
+    }
     ccb.runtime.handler(start_handler, function(payload)
-        ccb.tasks.after_character_turn(payload.character, 0, due_handler)
+        hooks.call(start_hook, { actor = payload.character })
     end)
     content.replace(content.Scenario {
         id = scenario_id,
@@ -83,35 +101,33 @@ local function start_infected(actor)
     assign_mission(actor, "MISSION_INFECTED_START_FIND_ANTIBIOTICS")
 end
 
-bind_scenario("infected", "scenario_infected_start", "scenario_infected_due", function(payload)
-    start_infected(payload.character)
+bind_scenario("infected", "scenario_infected_start", "infected", function(actor)
+    start_infected(actor)
 end)
 
-bind_scenario("fungal_start", "scenario_fungal_start", "scenario_fungal_due", function(payload)
-    add_permanent_random_part_effect(payload.character, "fungus")
+bind_scenario("fungal_start", "scenario_fungal_start", "fungal", function(actor)
+    add_permanent_random_part_effect(actor, "fungus")
 end)
 
-bind_scenario("fire", "scenario_fire_start", "scenario_fire_due", function(payload)
-    local actor_omt = checked(services.creatures.snapshot(payload.character)).position:project_to("omt")
+bind_scenario("fire", "scenario_fire_start", "fire", function(actor)
+    local actor_omt = checked(services.creatures.snapshot(actor)).position:project_to("omt")
     run_mapgen_update_at(actor_omt, "SCENARIO_FIRE")
     run_mapgen_update_at(actor_omt, "SCENARIO_SMOKE")
 end)
 
-bind_scenario("bad_day", "scenario_bad_day_start", "scenario_bad_day_due", function(payload)
-    local actor = payload.character
+bind_scenario("bad_day", "scenario_bad_day_start", "bad_day", function(actor)
     start_infected(actor)
     add_effect(actor, "flu", minutes(1000), { intensity = 1 })
     add_effect(actor, "drunk", minutes(270), { intensity = 1 })
     add_morale(actor, -100, -100, 50, 50)
 end)
 
-bind_scenario("faction_camp_start", "scenario_faction_camp_start", "scenario_faction_camp_due", function(payload)
-    local actor_omt = checked(services.creatures.snapshot(payload.character)).position:project_to("omt")
+bind_scenario("faction_camp_start", "scenario_faction_camp_start", "faction_camp", function(actor)
+    local actor_omt = checked(services.creatures.snapshot(actor)).position:project_to("omt")
     run_mapgen_update_at(actor_omt, "faction_start_add")
 end)
 
-bind_scenario("trapped_in_labyrinth", "scenario_trapped_in_labyrinth_start", "scenario_trapped_in_labyrinth_due", function(payload)
-    local actor = payload.character
+bind_scenario("trapped_in_labyrinth", "scenario_trapped_in_labyrinth_start", "trapped_in_labyrinth", function(actor)
     checked(services.variables.set_string_notifying(actor, "scenario_trapped_in_labyrinth", "yes"))
     local travel = checked(services.relocation.travel_to_dimension("scarlet", {
         npc_travel_radius = 0,
@@ -163,38 +179,39 @@ bind_scenario("trapped_in_labyrinth", "scenario_trapped_in_labyrinth_start", "sc
         "During the worst of the portal storms you found yourself exposed, and existence as you knew it folded in upon itself.  It's hard to know how long you were floating through a clawing nothingness.  But you've now come to your senses… somewhere else.\n\nAll around you is a shallow sea, expanding endlessly under a harsh air and a scarlet sky.\n\nAfter regaining your footing, you notice something in the distance: a tall, jagged spire, and a green light atop it.\n\nCould this be your salvation?")
 end)
 
-bind_scenario("lone_survivor_start", "scenario_lone_survivor_start", "scenario_lone_survivor_due", function(payload)
-    local actor = payload.character
+bind_scenario("lone_survivor_start", "scenario_lone_survivor_start", "lone_survivor", function(actor)
     popup_message(actor,
         "They are all dead.  The group you were surviving with has been annihilated.  Their bodies are still nearby.  You are the last one left alive and their screams will haunt you.",
         "warning")
     add_morale(actor, -100, -100, 1440, 180)
 end)
 
-bind_scenario("low_profile_start", "scenario_low_profile_start", "scenario_low_profile_due", function(payload)
-    local actor = payload.character
+bind_scenario("low_profile_start", "scenario_low_profile_start", "low_profile", function(actor)
     add_effect(actor, "drunk", minutes(270), { intensity = 1 })
     add_morale(actor, -50, -50, 50, 50)
 end)
 
-ccb.runtime.handler("scenario_moonlit_deactivate_due", function()
-    set_global("is_moonlit_scenario", 0)
-    checked(services.weather.refresh())
-end)
+hooks.define {
+    id = "dda:scenarios.moonlit_deactivate_due",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function()
+        set_global("is_moonlit_scenario", 0)
+        checked(services.weather.refresh())
+    end,
+}
 
-bind_scenario("a_moonlit_night_start", "scenario_a_moonlit_night_start", "scenario_a_moonlit_night_due", function(payload)
-    local actor = payload.character
+bind_scenario("a_moonlit_night_start", "scenario_a_moonlit_night_start", "a_moonlit_night", function(actor)
     if actor.subtype == "avatar" then
         services.messages.add(services.translate("The moon shines brightly."))
     end
     set_global("is_moonlit_scenario", 1)
     checked(services.weather.refresh())
-    ccb.tasks.after_character_turn(actor, services.time.duration(4, "hour").turns,
-        "scenario_moonlit_deactivate_due")
+    hooks.schedule(services.time.duration(4, "hour").turns,
+        "dda:scenarios.moonlit_deactivate_due", { actor = actor })
 end)
 
-bind_scenario("friend_liam", "scenario_friend_liam_start", "scenario_friend_liam_due", function(payload)
-    local actor = payload.character
+bind_scenario("friend_liam", "scenario_friend_liam_start", "friend_liam", function(actor)
     checked(services.characters.open_topic(actor, "TALK_Liam_Introdialogue"))
     local origin_omt = checked(services.creatures.snapshot(actor)).position:project_to("omt")
     local target_omt = services.overmap.find_target(origin_omt, "cabin_liam")
@@ -202,17 +219,14 @@ bind_scenario("friend_liam", "scenario_friend_liam_start", "scenario_friend_liam
 end)
 
 -- WAVE16B_START
-local hooks = require("ccb_hooks")
-
-local function dispatch_scenario(payload, hook_ids)
-    local actor = payload and payload.character or nil
+local function dispatch_scenario(actor, hook_ids)
     for i = 1, #hook_ids do
         hooks.call(hook_ids[i], { actor = actor })
     end
 end
 
-bind_scenario("lab_cargo_mutant", "w16b_scen_lab_cargo_mutant_start", "w16b_scen_lab_cargo_mutant_due", function(payload)
-    dispatch_scenario(payload, {
+bind_scenario("lab_cargo_mutant", "w16b_scen_lab_cargo_mutant_start", "lab_cargo_mutant", function(actor)
+    dispatch_scenario(actor, {
         "dda:labs_dungeons.lab_mutant_friends",
         "dda:labs_dungeons.lab_mutant_no_mutagens",
         "dda:bionics_mutations.mute_bird_start",
@@ -221,29 +235,29 @@ bind_scenario("lab_cargo_mutant", "w16b_scen_lab_cargo_mutant_start", "w16b_scen
     })
 end)
 
-bind_scenario("Mansion", "w16b_scen_mansion_start", "w16b_scen_mansion_due", function(payload)
-    dispatch_scenario(payload, {
+bind_scenario("Mansion", "w16b_scen_mansion_start", "mansion", function(actor)
+    dispatch_scenario(actor, {
         "dda:character_needs.scenario_paralyzepoison",
         "dda:random_encounters.scenario_mansion_pursuit",
     })
 end)
 
-bind_scenario("close_encounter_start", "w16b_scen_close_encounter_start_start", "w16b_scen_close_encounter_start_due", function(payload)
-    dispatch_scenario(payload, {
+bind_scenario("close_encounter_start", "w16b_scen_close_encounter_start_start", "close_encounter_start", function(actor)
+    dispatch_scenario(actor, {
         "dda:random_encounters.scenario_surrounded_zombie",
         "dda:labs_dungeons.scenario_fire",
         "dda:labs_dungeons.scenario_smoke",
     })
 end)
 
-bind_scenario("camp_attack_start", "w16b_scen_camp_attack_start_start", "w16b_scen_camp_attack_start_due", function(payload)
-    dispatch_scenario(payload, {
+bind_scenario("camp_attack_start", "w16b_scen_camp_attack_start_start", "camp_attack_start", function(actor)
+    dispatch_scenario(actor, {
         "dda:random_encounters.scenario_surrounded_zombie_heavy",
     })
 end)
 
-bind_scenario("rock_hard_place_start", "w16b_scen_rock_hard_place_start_start", "w16b_scen_rock_hard_place_start_due", function(payload)
-    dispatch_scenario(payload, {
+bind_scenario("rock_hard_place_start", "w16b_scen_rock_hard_place_start_start", "rock_hard_place_start", function(actor)
+    dispatch_scenario(actor, {
         "dda:random_encounters.scenario_surrounded_zombie",
     })
 end)

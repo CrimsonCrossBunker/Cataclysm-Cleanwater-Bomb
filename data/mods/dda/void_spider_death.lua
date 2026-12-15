@@ -1,41 +1,77 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local state = require("portal_storm_state")
 
+local function avatar_or_nil()
+    local ok, av = pcall(services.characters.avatar)
+    return ok and av or nil
+end
+
+hooks.define {
+    id = "dda:void_spider.death",
+    kind = "action",
+    params = {},
+    run = function()
+        local avatar = avatar_or_nil()
+        local opts = avatar and { scope = "character", actor = avatar } or { scope = "world" }
+        hooks.schedule(1, "dda:void_spider.killed_due", {}, opts)
+        hooks.schedule(1200, "dda:void_spider.lair_exit_due", {}, opts)
+    end,
+}
+
 ccb.runtime.handler("void_spider_death", function()
-    ccb.tasks.after_avatar_turn(0, "void_spider_killed_due")
-    ccb.tasks.after_avatar_turn(1200, "void_spider_lair_exit_due")
+    hooks.call("dda:void_spider.death", {})
 end)
 
-ccb.runtime.handler("void_spider_killed_due", function(payload)
-    state.set("void_spider_killed", 1)
-    services.random.native_int(0, 0)
-    state.checked(services.variables.set(payload.character, "general_talk_killed_a_void_spider", "yes",
-        { include_before = false }))
-    services.native_events.emit("u_var_changed", { "general_talk_killed_a_void_spider", "yes" })
-end)
+hooks.define {
+    id = "dda:void_spider.killed_due",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = p.actor or avatar_or_nil()
+        if not character then return end
+        state.set("void_spider_killed", 1)
+        services.random.native_int(0, 0)
+        state.checked(services.variables.set(character, "general_talk_killed_a_void_spider", "yes",
+            { include_before = false }))
+        services.native_events.emit("u_var_changed", { "general_talk_killed_a_void_spider", "yes" })
+    end,
+}
 
-ccb.runtime.handler("void_spider_lair_exit_transport", function(character)
-    local result = state.checked(services.relocation.travel_to_dimension("default",
-        { npc_travel_radius = 0, npc_travel_filter = "none", item_travel_radius = -1 }))
-    state.message(character, result.accepted
-        and services.translate("The emptiness seems to expand into endlessness.")
-        or services.translate("Nothing seems to change."))
-    local destination = services.overmap.find_target(state.position(character):project_to("omt"),
-        "nether_glass_deep", { z = -10, min_distance = 1 }):project_to("ms")
-    local location = services.world.find_location(destination, nil)
-    state.set("nether_glass", location.position)
-    state.checked(services.relocation.teleport_character(character, location.position, { force = true }))
-    local elevator = services.overmap.find_target(state.position(character):project_to("omt"),
-        "microlab_portal_elevator_physics_glass")
-    state.update_map(elevator:project_to("ms"), "microlab_portal_elevator_physics_shift")
-end)
+hooks.define {
+    id = "dda:void_spider.lair_exit_transport",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local result = state.checked(services.relocation.travel_to_dimension("default",
+            { npc_travel_radius = 0, npc_travel_filter = "none", item_travel_radius = -1 }))
+        state.message(character, result.accepted
+            and services.translate("The emptiness seems to expand into endlessness.")
+            or services.translate("Nothing seems to change."))
+        local destination = services.overmap.find_target(state.position(character):project_to("omt"),
+            "nether_glass_deep", { z = -10, min_distance = 1 }):project_to("ms")
+        local location = services.world.find_location(destination, nil)
+        state.set("nether_glass", location.position)
+        state.checked(services.relocation.teleport_character(character, location.position, { force = true }))
+        local elevator = services.overmap.find_target(state.position(character):project_to("omt"),
+            "microlab_portal_elevator_physics_glass")
+        state.update_map(elevator:project_to("ms"), "microlab_portal_elevator_physics_shift")
+    end,
+}
 
-ccb.runtime.handler("void_spider_lair_exit_due", function(payload)
-    local character = payload.character
-    state.message(character, services.translate("The cavern folds itself beyond perception."), "neutral", true)
-    ccb.runtime.call_character("void_spider_lair_exit_transport", character)
-end)
+hooks.define {
+    id = "dda:void_spider.lair_exit_due",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = p.actor or avatar_or_nil()
+        if not character then return end
+        state.message(character, services.translate("The cavern folds itself beyond perception."), "neutral", true)
+        hooks.call("dda:void_spider.lair_exit_transport", { actor = character })
+    end,
+}
 
 local monster = ccb.content.Monster {
     id = "mon_void_spider",

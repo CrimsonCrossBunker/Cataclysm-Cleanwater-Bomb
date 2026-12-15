@@ -1,10 +1,26 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local state = require("portal_storm_state")
 local travel = require("dimension_travel")
 local environment = services.gameplay.environment
 local persistent = ccb.state.world
 local id = services.types.id
+
+local function avatar_or_nil()
+    local ok, av = pcall(services.characters.avatar)
+    return ok and av or nil
+end
+
+local function has_scheduled_hook(hook_id)
+    local page = ccb.tasks.list("__ccb_hook_task", nil, 1024)
+    for _, task in ipairs(page.items) do
+        if type(task.payload) == "table" and task.payload.hook_id == hook_id then
+            return true
+        end
+    end
+    return false
+end
 
 local function snippet(character, category)
     if character.subtype ~= "avatar" then return end
@@ -129,7 +145,7 @@ local effects = {
 
 local timers = {
     {
-        handler = "portal_center_dialogue_due", key = "portal_center_dialogue_timer", minimum = 45, maximum = 60,
+        hook_id = "dda:portal_storm.center_dialogue_due", key = "portal_center_dialogue_timer", minimum = 45, maximum = 60,
         awake = function() return weather() == "portal_storm" end,
         eligible = function(character)
             return weather() == "portal_storm" and state.number("portal_dungeon_level") == 0
@@ -143,7 +159,7 @@ local timers = {
         end,
     },
     {
-        handler = "portal_passive_effects_due", key = "portal_passive_effects_timer", minimum = 20, maximum = 55,
+        hook_id = "dda:portal_storm.passive_effects_due", key = "portal_passive_effects_timer", minimum = 20, maximum = 55,
         awake = function() return weather() == "portal_storm" end,
         eligible = function() return occurrence(5, 8) end,
         effect = function(character)
@@ -151,7 +167,7 @@ local timers = {
         end,
     },
     {
-        handler = "portal_ire_due", key = "portal_ire_timer", minimum = 5, maximum = 20,
+        hook_id = "dda:portal_storm.ire_due", key = "portal_ire_timer", minimum = 5, maximum = 20,
         awake = function() return storm(weather()) end,
         eligible = function(character)
             return occurrence(3, 7) and state.checked(services.creatures.snapshot(character)).outside
@@ -163,7 +179,7 @@ local timers = {
         end,
     },
     {
-        handler = "portal_early_messages_due", key = "portal_early_messages_timer", minimum = 60, maximum = 1800,
+        hook_id = "dda:portal_storm.early_messages_due", key = "portal_early_messages_timer", minimum = 60, maximum = 1800,
         awake = function() return weather() == "early_portal_storm" end,
         eligible = function(character)
             return weather() == "early_portal_storm"
@@ -182,42 +198,72 @@ local timers = {
     },
 }
 
-local function schedule(timer)
-    ccb.tasks.after_avatar_turn(services.random.native_int(timer.minimum, timer.maximum), timer.handler)
+local function schedule(timer, character)
+    local target = character or avatar_or_nil()
+    hooks.schedule(services.random.native_int(timer.minimum, timer.maximum), timer.hook_id, {},
+        target and { scope = "character", actor = target } or { scope = "world" })
     persistent.set(timer.key, "scheduled")
 end
 
-local function wake()
-    for _, timer in ipairs(timers) do
-        if persistent.get(timer.key) == "dormant" and timer.awake() then schedule(timer) end
-    end
-end
+hooks.define {
+    id = "dda:portal_storm.passive_effects_wake",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        for _, timer in ipairs(timers) do
+            if persistent.get(timer.key) == "dormant" and timer.awake() then schedule(timer, p.actor) end
+        end
+    end,
+}
 
 for _, timer in ipairs(timers) do
-    ccb.runtime.handler(timer.handler, function(payload)
-        local activated = timer.eligible(payload.character)
-        if activated then timer.effect(payload.character) end
-        if activated or timer.awake() then schedule(timer) else persistent.set(timer.key, "dormant") end
-    end)
+    hooks.define {
+        id = timer.hook_id,
+        kind = "action",
+        params = { actor = "character?" },
+        run = function(p)
+            local character = p.actor or avatar_or_nil()
+            if not character then return end
+            local activated = timer.eligible(character)
+            if activated then timer.effect(character) end
+            if activated or timer.awake() then schedule(timer, character) else persistent.set(timer.key, "dormant") end
+        end,
+    }
 end
 
-ccb.runtime.handler("portal_passive_effects_ready", function(event)
-    if event.actors.character.subtype ~= "avatar" then return end
-    for _, timer in ipairs(timers) do
-        if ccb.tasks.has_avatar_turn(timer.handler) then
-            persistent.set(timer.key, "scheduled")
-        elseif event.new_character then
-            schedule(timer)
-        else
-            persistent.set(timer.key, "dormant")
+hooks.define {
+    id = "dda:portal_storm.passive_effects_ready",
+    kind = "action",
+    params = { actor = "character", new_character = "boolean?" },
+    run = function(p)
+        if p.actor.subtype ~= "avatar" then return end
+        for _, timer in ipairs(timers) do
+            if has_scheduled_hook(timer.hook_id) then
+                persistent.set(timer.key, "scheduled")
+            elseif p.new_character then
+                schedule(timer, p.actor)
+            else
+                persistent.set(timer.key, "dormant")
+            end
         end
-    end
-    wake()
+        hooks.call("dda:portal_storm.passive_effects_wake", { actor = p.actor })
+    end,
+}
+
+ccb.runtime.handler("portal_passive_effects_ready", function(event)
+    hooks.call("dda:portal_storm.passive_effects_ready", {
+        actor = event.actors.character,
+        new_character = event.new_character,
+    })
 end)
 ccb.runtime.on("character_ready", "portal_passive_effects_ready")
-ccb.runtime.handler("portal_passive_effects_weather", wake)
+ccb.runtime.handler("portal_passive_effects_weather", function()
+    hooks.call("dda:portal_storm.passive_effects_wake", {})
+end)
 ccb.runtime.hook("on_weather_changed", "portal_passive_effects_weather")
 ccb.runtime.handler("portal_passive_effects_conditions", function(event)
-    if event.actors.character.subtype == "avatar" then wake() end
+    if event.actors.character.subtype == "avatar" then
+        hooks.call("dda:portal_storm.passive_effects_wake", { actor = event.actors.character })
+    end
 end)
 ccb.runtime.on("character_conditions_changed", "portal_passive_effects_conditions")

@@ -1,10 +1,26 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local state = require("portal_storm_state")
 local travel = require("dimension_travel")
 local environment = services.gameplay.environment
 local persistent = ccb.state.world
 local id = services.types.id
+
+local function avatar_or_nil()
+    local ok, av = pcall(services.characters.avatar)
+    return ok and av or nil
+end
+
+local function has_scheduled_hook(hook_id)
+    local page = ccb.tasks.list("__ccb_hook_task", nil, 1024)
+    for _, task in ipairs(page.items) do
+        if type(task.payload) == "table" and task.payload.hook_id == hook_id then
+            return true
+        end
+    end
+    return false
+end
 
 local function portal_proof(character)
     return not state.checked(services.inventory.has_worn_flag(character, id("json_flag", "PORTAL_PROOF")))
@@ -62,19 +78,24 @@ local function stuck(character)
     if result.accepted then
         state.message(character, services.translate("You feel an intense sense of deja vu."))
     end
-    ccb.tasks.after_character_turn(character, services.random.native_int(3, 5), "portal_stuck_loop_due")
+    hooks.schedule(services.random.native_int(3, 5), "dda:portal_storm.stuck_loop_due", { actor = character })
 end
 
-ccb.runtime.handler("portal_stuck_loop_due", function(payload)
-    local character = payload.character
-    if services.random.native_probability(3, 4) and not driving(character) then
-        stuck(character)
-    else
-        local point = state.checked(services.variables.get_tripoint(character, "stuck_teleport")).value
-            or services.coords.tripoint_abs_ms(0, 0, 0)
-        sound(point, 80, "alert", "a loud tearing sound.")
-    end
-end)
+hooks.define {
+    id = "dda:portal_storm.stuck_loop_due",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if services.random.native_probability(3, 4) and not driving(character) then
+            stuck(character)
+        else
+            local point = state.checked(services.variables.get_tripoint(character, "stuck_teleport")).value
+                or services.coords.tripoint_abs_ms(0, 0, 0)
+            sound(point, 80, "alert", "a loud tearing sound.")
+        end
+    end,
+}
 
 local function population(character, monster, options, singular, plural)
     local result = state.checked(services.spawns.population(id("monster", monster), state.position(character), options))
@@ -195,61 +216,106 @@ function actions.artifact(character)
     }, singular, plural)
 end
 
-for name, action in pairs(actions) do ccb.runtime.handler("portal_active_" .. name, action) end
+for name, action in pairs(actions) do
+    hooks.define {
+        id = "dda:portal_storm.active_" .. name,
+        kind = "action",
+        params = { actor = "character" },
+        run = function(p)
+            action(p.actor)
+        end,
+    }
+end
 
-ccb.runtime.handler("portal_active_choose", function(character)
-    local names = { "stuck_start", "pain", "dimension", "hallucinator", "smoke", "yrax", "swarm", "taunt", "shifting_mass", "artifact" }
-    local choice = services.random.weighted_index({ 2, 2, 1, 2, 2, 1, 2, 1, 1, 1 })
-    actions[names[choice]](character)
-end)
+hooks.define {
+    id = "dda:portal_storm.active_choose",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local names = { "stuck_start", "pain", "dimension", "hallucinator", "smoke", "yrax", "swarm", "taunt", "shifting_mass", "artifact" }
+        local choice = services.random.weighted_index({ 2, 2, 1, 2, 2, 1, 2, 1, 1, 1 })
+        hooks.call("dda:portal_storm.active_" .. names[choice], { actor = p.actor })
+    end,
+}
 
 local function weather()
     return services.weather.current().weather.value
 end
 
-local function schedule()
-    ccb.tasks.after_avatar_turn(services.random.native_int(20, 50), "portal_active_effects_due")
+local function schedule(character)
+    local target = character or avatar_or_nil()
+    hooks.schedule(services.random.native_int(20, 50), "dda:portal_storm.active_effects_due", {},
+        target and { scope = "character", actor = target } or { scope = "world" })
     persistent.set("portal_active_effects_timer", "scheduled")
 end
 
-local function wake()
-    if persistent.get("portal_active_effects_timer") == "dormant" and weather() == "portal_storm" then schedule() end
-end
+hooks.define {
+    id = "dda:portal_storm.active_effects_wake",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        if persistent.get("portal_active_effects_timer") == "dormant" and weather() == "portal_storm" then
+            schedule(p.actor)
+        end
+    end,
+}
 
-ccb.runtime.handler("portal_active_effects_due", function(payload)
-    local character = payload.character
-    local current = weather()
-    local eligible = (current == "distant_portal_storm" and services.random.native_probability(5, 10))
-        or (current == "near_portal_storm" and services.random.native_probability(7, 10))
-        or current == "portal_storm"
-    local activated = eligible and state.number("portal_dungeon_level") == 0 and travel.number(character, "ire") > 0
-    if activated then
-        message(character)
-        ccb.runtime.call_character("portal_active_choose", character)
-    end
-    if activated or weather() == "portal_storm" then
-        schedule()
-    else
-        persistent.set("portal_active_effects_timer", "dormant")
-    end
-end)
+hooks.define {
+    id = "dda:portal_storm.active_effects_due",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = p.actor or avatar_or_nil()
+        if not character then return end
+        local current = weather()
+        local eligible = (current == "distant_portal_storm" and services.random.native_probability(5, 10))
+            or (current == "near_portal_storm" and services.random.native_probability(7, 10))
+            or current == "portal_storm"
+        local activated = eligible and state.number("portal_dungeon_level") == 0 and travel.number(character, "ire") > 0
+        if activated then
+            message(character)
+            hooks.call("dda:portal_storm.active_choose", { actor = character })
+        end
+        if activated or weather() == "portal_storm" then
+            schedule(character)
+        else
+            persistent.set("portal_active_effects_timer", "dormant")
+        end
+    end,
+}
+
+hooks.define {
+    id = "dda:portal_storm.active_effects_ready",
+    kind = "action",
+    params = { actor = "character", new_character = "boolean?" },
+    run = function(p)
+        if p.actor.subtype ~= "avatar" then return end
+        if has_scheduled_hook("dda:portal_storm.active_effects_due") then
+            persistent.set("portal_active_effects_timer", "scheduled")
+        elseif p.new_character then
+            schedule(p.actor)
+        else
+            persistent.set("portal_active_effects_timer", "dormant")
+            hooks.call("dda:portal_storm.active_effects_wake", { actor = p.actor })
+        end
+    end,
+}
 
 ccb.runtime.handler("portal_active_effects_ready", function(event)
-    if event.actors.character.subtype ~= "avatar" then return end
-    if ccb.tasks.has_avatar_turn("portal_active_effects_due") then
-        persistent.set("portal_active_effects_timer", "scheduled")
-    elseif event.new_character then
-        schedule()
-    else
-        persistent.set("portal_active_effects_timer", "dormant")
-        wake()
-    end
+    hooks.call("dda:portal_storm.active_effects_ready", {
+        actor = event.actors.character,
+        new_character = event.new_character,
+    })
 end)
 ccb.runtime.on("character_ready", "portal_active_effects_ready")
 
-ccb.runtime.handler("portal_active_effects_weather", wake)
+ccb.runtime.handler("portal_active_effects_weather", function()
+    hooks.call("dda:portal_storm.active_effects_wake", {})
+end)
 ccb.runtime.hook("on_weather_changed", "portal_active_effects_weather")
 ccb.runtime.handler("portal_active_effects_conditions", function(event)
-    if event.actors.character.subtype == "avatar" then wake() end
+    if event.actors.character.subtype == "avatar" then
+        hooks.call("dda:portal_storm.active_effects_wake", { actor = event.actors.character })
+    end
 end)
 ccb.runtime.on("character_conditions_changed", "portal_active_effects_conditions")

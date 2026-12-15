@@ -107,3 +107,125 @@ for i = 1, #WORLD_RECURRING_TASKS do
     local spec = WORLD_RECURRING_TASKS[i]
     task_migrations.migrate_world_every("ccb", spec[1], spec[2])
 end
+
+-- L5 standalone procedural scheduled task migrations (owner `"ccb"`).
+local L5_SIMPLE_TASKS = {
+    { "portal_storm_start_due", "dda:portal_storm.start_due" },
+    { "portal_storm_end_due", "dda:portal_storm.end_due" },
+    { "portal_storm_cycle_due", "dda:portal_storm.cycle_due" },
+    { "portal_weather_check_due", "dda:portal_storm.weather_check_due" },
+    { "portal_weather_move_due", "dda:portal_storm.weather_move_due" },
+    { "portal_scenario_strong_due", "dda:portal_storm.scenario_strong_due" },
+    { "portal_scenario_strength_due", "dda:portal_storm.scenario_strength_due" },
+    { "portal_scenario_frequency_due", "dda:portal_storm.scenario_frequency_due" },
+    { "portal_scenario_dependent_due", "dda:portal_storm.scenario_dependent_due" },
+    { "portal_stuck_loop_due", "dda:portal_storm.stuck_loop_due" },
+    { "portal_active_effects_due", "dda:portal_storm.active_effects_due" },
+    { "portal_center_dialogue_due", "dda:portal_storm.center_dialogue_due" },
+    { "portal_passive_effects_due", "dda:portal_storm.passive_effects_due" },
+    { "portal_ire_due", "dda:portal_storm.ire_due" },
+    { "portal_early_messages_due", "dda:portal_storm.early_messages_due" },
+    { "portal_dungeon_crawl_due", "dda:portal_storm.dungeon_crawl_due" },
+    { "portal_dungeon_shift_due", "dda:portal_storm.dungeon_shift_due" },
+    { "portal_dungeon_reward_item_due", "dda:portal_storm.dungeon_reward_item" },
+    { "portal_cabin_light_due", "dda:dimension_travel.cabin_light_due" },
+    { "portal_reverberation_enter_due", "dda:dimension_travel.reverberation" },
+    { "portal_highlands_return_due", "dda:dimension_travel.highlands_return_due" },
+    { "portal_radiosphere_return_due", "dda:dimension_travel.radiosphere_return_due" },
+    { "portal_cabins_return_due", "dda:dimension_travel.cabins_return_due" },
+    { "portal_string_dimension_return_due", "dda:dimension_travel.string_dimension_return_due" },
+    { "portal_scarlet_return_due", "dda:dimension_travel.scarlet_return_due" },
+    { "nre_storm_record_due", "dda:nre_recorder.storm_record_due" },
+    { "maintain_imperial_road_gate", "dda:imperial_road.maintain_gate" },
+    { "lixa_leave_goodbye_cards", "dda:lixa_hallway.leave_goodbye_cards" },
+    { "alien_berries_poisoning_due", "dda:food_side_effects.alien_berries_poisoning_due" },
+    { "serum_regen_pain", "dda:injection_serums.regen_pain" },
+    { "serum_regen_rejection", "dda:injection_serums.regen_rejection" },
+    { "serum_resilience_side_effects", "dda:injection_serums.resilience_side_effects" },
+    { "serum_resilience_paralysis", "dda:injection_serums.resilience_paralysis" },
+    { "serum_learning_hallucinations", "dda:injection_serums.learning_hallucinations" },
+    { "serum_speed_side_effects", "dda:injection_serums.speed_side_effects" },
+    { "serum_night_ops_phobia", "dda:injection_serums.night_ops_phobia" },
+    { "serum_regen_crash", "dda:injection_serums.regen_crash" },
+    { "serum_super_soldier_crash", "dda:injection_serums.super_soldier_crash" },
+    { "serum_resilience_crash", "dda:injection_serums.resilience_crash" },
+    { "serum_learning_crash", "dda:injection_serums.learning_crash" },
+    { "serum_speed_crash", "dda:injection_serums.speed_crash" },
+    { "serum_night_ops_crash", "dda:injection_serums.night_ops_crash" },
+    { "marloss_vomit_due", "dda:marloss_consumption.vomit_due" },
+    { "marloss_rejection_due", "dda:marloss_consumption.rejection_due" },
+    { "marloss_gateway_sleep_due", "dda:marloss_consumption.gateway_sleep_due" },
+    { "mycus_assimilation_sleep_due", "dda:marloss_consumption.mycus_assimilation_sleep_due" },
+    { "finish_isherwood_wall", "dda:mission_construction.finish_isherwood_wall" },
+    { "collect_isherwood_truck", "dda:mission_construction.collect_isherwood_truck" },
+    { "place_robofac_hq_ancilla_autodoc", "dda:mission_construction.place_robofac_hq_ancilla_autodoc" },
+    { "place_robofac_hq_ancilla_bionic_garage", "dda:mission_construction.place_robofac_hq_ancilla_bionic_garage" },
+    { "check_faction_succession_cooldown", "dda:mission_progress.check_faction_succession_cooldown" },
+    { "isherwood_barry_death_followup", "dda:npc_deaths.isherwood_barry_death_followup" },
+    { "scenario_infected_due", "dda:scenarios.infected_due" },
+    { "scenario_fungal_due", "dda:scenarios.fungal_due" },
+    { "scenario_fire_due", "dda:scenarios.fire_due" },
+    { "scenario_bad_day_due", "dda:scenarios.bad_day_due" },
+    { "scenario_faction_camp_due", "dda:scenarios.faction_camp_due" },
+    { "scenario_trapped_in_labyrinth_due", "dda:scenarios.trapped_in_labyrinth_due" },
+    { "scenario_lone_survivor_due", "dda:scenarios.lone_survivor_due" },
+    { "scenario_low_profile_due", "dda:scenarios.low_profile_due" },
+    { "scenario_a_moonlit_night_due", "dda:scenarios.a_moonlit_night_due" },
+    { "scenario_moonlit_deactivate_due", "dda:scenarios.moonlit_deactivate_due" },
+    { "scenario_friend_liam_due", "dda:scenarios.friend_liam_due" },
+    { "w16b_scen_lab_cargo_mutant_due", "dda:scenarios.lab_cargo_mutant_due" },
+    { "w16b_scen_mansion_due", "dda:scenarios.mansion_due" },
+    { "w16b_scen_close_encounter_start_due", "dda:scenarios.close_encounter_start_due" },
+    { "w16b_scen_camp_attack_start_due", "dda:scenarios.camp_attack_start_due" },
+    { "w16b_scen_rock_hard_place_start_due", "dda:scenarios.rock_hard_place_start_due" },
+    { "void_spider_nest_due", "dda:void_spider.nest_due" },
+    { "void_spider_killed_due", "dda:void_spider.killed_due" },
+    { "void_spider_lair_exit_due", "dda:void_spider.lair_exit_due" },
+    { "void_spider_lair_tick", "dda:void_spider.lair_tick" },
+}
+
+for i = 1, #L5_SIMPLE_TASKS do
+    local spec = L5_SIMPLE_TASKS[i]
+    task_migrations.migrate_task("ccb", spec[1], spec[2])
+end
+
+local function map_target_tripoint(args)
+    local raw = args.target ~= nil and args.target
+        or (type(args.data) == "table" and args.data.target or nil)
+    return {
+        target = raw ~= nil and task_migrations.parse_tripoint_if_string(raw) or nil,
+    }
+end
+
+task_migrations.migrate_task("ccb", "portal_yrax_visit_due", "dda:dimension_travel.yrax_visit_due", {
+    map_args = map_target_tripoint,
+})
+
+task_migrations.migrate_task("ccb", "lixa_unfold_hallway", "dda:lixa_hallway.unfold_hallway", {
+    map_args = function(args)
+        local raw = args.stage ~= nil and args.stage
+            or (type(args.data) == "table" and args.data.stage or nil)
+        local parsed = tonumber(raw)
+        return {
+            stage = parsed and math.tointeger(math.floor(parsed)) or 0,
+        }
+    end,
+})
+
+task_migrations.migrate_task("ccb", "return_from_vitrification_due", "dda:vitrification.return_due", {
+    map_args = function(args)
+        local raw = args.item_id ~= nil and args.item_id
+            or (type(args.data) == "table" and args.data.item_id or nil)
+        return {
+            item_id = type(raw) == "string" and raw or nil,
+        }
+    end,
+})
+
+for _, name in ipairs { "coop", "garden", "wall", "warehouse" } do
+    task_migrations.migrate_task("ccb", "finish_godco_" .. name, "dda:mission_construction.finish_godco_" .. name, {
+        map_args = map_target_tripoint,
+    })
+end
+
+task_migrations.migrate_world_every("ccb", "w16b_daily_map_weights", "dda:map_weights.set_dynamic")

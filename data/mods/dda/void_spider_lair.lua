@@ -1,19 +1,28 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local id = services.types.id
 local state = require("portal_storm_state")
 local portals = require("trap_portals")
 
-local function enter(actor)
-    if state.number("void_spider_killed") == 1 then return end
-    portals.travel(actor, "spider_dimension", ccb.services.translate("The abyss opens up around you."), ccb.services.translate("Nothing happens."))
-    local floor = portals.destination(actor, "void_spider_lair", { z = -1 }, "terrain", "t_nether_glass_floor_basalt", 26)
-    actor = portals.teleport(actor, floor)
-    if actor.subtype == "avatar" or actor.subtype == "npc" then
-        ccb.tasks.after_character_turn(actor, 1, "void_spider_lair_tick")
-    end
-end
-portals.trap("enter_void_spider_lair", enter)
+hooks.define {
+    id = "dda:void_spider.lair_enter",
+    kind = "action",
+    params = { actor = "creature" },
+    run = function(p)
+        local actor = p.actor
+        if state.number("void_spider_killed") == 1 then return end
+        portals.travel(actor, "spider_dimension", ccb.services.translate("The abyss opens up around you."), ccb.services.translate("Nothing happens."))
+        local floor = portals.destination(actor, "void_spider_lair", { z = -1 }, "terrain", "t_nether_glass_floor_basalt", 26)
+        actor = portals.teleport(actor, floor)
+        if actor.subtype == "avatar" or actor.subtype == "npc" then
+            hooks.schedule(1, "dda:void_spider.lair_tick", { actor = actor })
+        end
+    end,
+}
+portals.trap("enter_void_spider_lair", function(actor)
+    hooks.call("dda:void_spider.lair_enter", { actor = actor })
+end)
 
 local function count(actor, monster)
     return state.checked(services.monsters.count_nearby(state.position(actor), { id("monster", monster) }))
@@ -31,26 +40,40 @@ local function try_summon(actor, chance)
     end
 end
 
-ccb.runtime.handler("void_spider_lair_tick", function(payload)
-    local actor = payload.character
-    if not services.overmap.matches_location(state.position(actor):project_to("omt"), "void_spider_lair") then return end
-    ccb.tasks.after_character_turn(actor, 1, "void_spider_lair_tick")
-    if has_effect(actor, "webbed") then try_summon(actor, 6) end
-    try_summon(actor, 120)
-    if (has_effect(actor, "webbed") or has_effect(actor, "grabbed")) and count(actor, "mon_void_spider") == 1
-        and count(actor, "mon_void_spider_maw") < 4 then
-        state.checked(services.spawns.population(id("monster", "mon_void_spider_maw"), state.position(actor), {
-            min_radius = 2, max_radius = 4,
-            lifespan = { minimum = services.time.duration(15, "second"), maximum = services.time.duration(25, "second") },
-        }))
-    end
-end)
+hooks.define {
+    id = "dda:void_spider.lair_tick",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local actor = p.actor
+        if not services.overmap.matches_location(state.position(actor):project_to("omt"), "void_spider_lair") then return end
+        hooks.schedule(1, "dda:void_spider.lair_tick", { actor = actor })
+        if has_effect(actor, "webbed") then try_summon(actor, 6) end
+        try_summon(actor, 120)
+        if (has_effect(actor, "webbed") or has_effect(actor, "grabbed")) and count(actor, "mon_void_spider") == 1
+            and count(actor, "mon_void_spider_maw") < 4 then
+            state.checked(services.spawns.population(id("monster", "mon_void_spider_maw"), state.position(actor), {
+                min_radius = 2, max_radius = 4,
+                lifespan = { minimum = services.time.duration(15, "second"), maximum = services.time.duration(25, "second") },
+            }))
+        end
+    end,
+}
+
+hooks.define {
+    id = "dda:void_spider.touch_effigy",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        state.set("void_spider_killed", 0)
+        state.set("void_spider_nest_eggs_spawned", 0)
+        state.set("void_spider_nest_corpses_spawned", 0)
+        if p.actor then hooks.call("dda:void_spider.lair_enter", { actor = p.actor }) end
+    end,
+}
 
 ccb.runtime.handler("touch_void_weaver_effigy", function(ctx)
-    state.set("void_spider_killed", 0)
-    state.set("void_spider_nest_eggs_spawned", 0)
-    state.set("void_spider_nest_corpses_spawned", 0)
-    if ctx.character then enter(ctx.character) end
+    hooks.call("dda:void_spider.touch_effigy", { actor = ctx.character })
     return 0
 end)
 local effigy = ccb.content.Item {

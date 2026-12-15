@@ -1,46 +1,103 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local state = require("portal_storm_state")
-local storm = require("portal_storm")
+require("portal_storm")
 local dependent = require("portal_dependent")
 
-ccb.runtime.handler("portal_scenario_strong_due", function(payload)
-    state.set("ps_base_str", 15)
-    storm.start(payload.character)
-    state.set("ps_base_str", 1)
-end)
+hooks.define {
+    id = "dda:portal_storm.scenario_strong_due",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        state.set("ps_base_str", 15)
+        hooks.call("dda:portal_storm.start", { actor = p.actor })
+        state.set("ps_base_str", 1)
+    end,
+}
 
-ccb.runtime.handler("portal_scenario_strength_due", function()
-    state.set("ps_base_str", 10)
-end)
+hooks.define {
+    id = "dda:portal_storm.scenario_strength_due",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function()
+        state.set("ps_base_str", 10)
+    end,
+}
 
-ccb.runtime.handler("portal_scenario_frequency_due", function()
-    state.set("ps_min_woc", 24 * 3600)
-    state.set("ps_max_woc", 48 * 3600)
-end)
+hooks.define {
+    id = "dda:portal_storm.scenario_frequency_due",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function()
+        state.set("ps_min_woc", 24 * 3600)
+        state.set("ps_max_woc", 48 * 3600)
+    end,
+}
 
-ccb.runtime.handler("portal_scenario_dependent_due", function(payload)
-    local character = payload.character
-    dependent.messages_bad(character)
-    dependent.focus_bad(character)
-    dependent.damage_constant(character)
-end)
+hooks.define {
+    id = "dda:portal_storm.scenario_dependent_due",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        dependent.messages_bad(character)
+        dependent.focus_bad(character)
+        dependent.damage_constant(character)
+    end,
+}
+
+hooks.define {
+    id = "dda:portal_storm.scenario_strong_start",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        hooks.schedule(1, "dda:portal_storm.scenario_strong_due", { actor = p.actor })
+    end,
+}
+
+hooks.define {
+    id = "dda:portal_storm.scenario_strength_start",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        hooks.schedule(1, "dda:portal_storm.scenario_strength_due", { actor = p.actor })
+    end,
+}
+
+hooks.define {
+    id = "dda:portal_storm.scenario_frequency_start",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        hooks.schedule(1, "dda:portal_storm.scenario_frequency_due", { actor = p.actor })
+    end,
+}
+
+hooks.define {
+    id = "dda:portal_storm.scenario_dependent_start",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        hooks.schedule(1, "dda:portal_storm.scenario_strong_due", { actor = p.actor })
+        hooks.schedule(1, "dda:portal_storm.scenario_dependent_due", { actor = p.actor })
+    end,
+}
 
 ccb.runtime.handler("portal_scenario_strong_start", function(payload)
-    ccb.tasks.after_character_turn(payload.character, 0, "portal_scenario_strong_due")
+    hooks.call("dda:portal_storm.scenario_strong_start", { actor = payload.character })
 end)
 
 ccb.runtime.handler("portal_scenario_strength_start", function(payload)
-    ccb.tasks.after_character_turn(payload.character, 0, "portal_scenario_strength_due")
+    hooks.call("dda:portal_storm.scenario_strength_start", { actor = payload.character })
 end)
 
 ccb.runtime.handler("portal_scenario_frequency_start", function(payload)
-    ccb.tasks.after_character_turn(payload.character, 0, "portal_scenario_frequency_due")
+    hooks.call("dda:portal_storm.scenario_frequency_start", { actor = payload.character })
 end)
 
 ccb.runtime.handler("portal_scenario_dependent_start", function(payload)
-    ccb.tasks.after_character_turn(payload.character, 0, "portal_scenario_strong_due")
-    ccb.tasks.after_character_turn(payload.character, 0, "portal_scenario_dependent_due")
+    hooks.call("dda:portal_storm.scenario_dependent_start", { actor = payload.character })
 end)
 
 content.upsert(content.Scenario {
