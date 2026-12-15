@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 local variables = services.variables
@@ -46,6 +47,7 @@ local function register_control(species, description, zombie)
     local body_uid = prefix .. "_uid"
     local assigned_leg_key = zombie and body_uid or body_id
     local update_due = "sauropod_update_" .. species
+    local update_hook = "dinomod:sauropod_control.update_" .. species
     local control = species .. "_control"
 
     local function update(center)
@@ -53,17 +55,29 @@ local function register_control(species, description, zombie)
         -- follow-up loop selects all matching monsters on the same z-level.
         if checked(monsters.count_nearby(center, body_types, { radius = 3 })) == 0 then
             checked(variables.set_global(updating, 0, write_options))
-            return
+            return false
         end
         checked(variables.set_global(updating, 1, write_options))
-        ccb.tasks.after_avatar_turn(1, update_due)
+        hooks.schedule(1, update_hook, { actor = services.characters.avatar() })
         for _, body in ipairs(checked(monsters.nearby(center, 3, body_types))) do
             update_legs(body, legs, body_id, zombie)
         end
+        return true
     end
 
+    hooks.define {
+        id = update_hook,
+        kind = "action",
+        params = { actor = "character?" },
+        run = function(p)
+            local actor = (p and p.actor) or services.characters.avatar()
+            if not actor or not actor:is_valid() then return false end
+            return update(position(actor))
+        end,
+    }
+
     ccb.runtime.handler(update_due, function(task)
-        update(position(task.character))
+        return hooks.call(update_hook, { actor = (task and task.character) or services.characters.avatar() })
     end, 1)
 
     ccb.runtime.handler(control, function(impact)

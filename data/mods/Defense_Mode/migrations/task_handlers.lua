@@ -18,3 +18,8 @@ task_migrations.migrate_task("defense_mode", "eoc_glob:DEFENSE_MODE_WAVE_CONTROL
 task_migrations.migrate_task("defense_mode", "eoc_glob:defense_mode_caravan_spawn", "defense_mode:defense_waves.caravan_spawn", {
     map_args = with_every_tick,
 })
+task_migrations.migrate_task(
+    "defense_mode",
+    "scenario_defense_mode_due",
+    "defense_mode:scenarios.defense_mode_due"
+)

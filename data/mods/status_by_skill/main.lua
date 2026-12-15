@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 
@@ -51,15 +52,23 @@ local effect = content.EffectType { id = "skill_status_buff" }
 effect:enchantment(bonus.id)
 content.add(effect)
 
-local function apply_skill_bonus()
-    local result = services.effects.add(services.characters.avatar(),
-        services.types.id("effect", "skill_status_buff"),
-        services.time.duration(1, "turn"), { permanent = true })
-    if not result.ok then
-        error(result.error.message)
-    end
-end
+hooks.define {
+    id = "status_by_skill:core.apply_skill_bonus",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local result = services.effects.add((p and p.actor) or services.characters.avatar(),
+            services.types.id("effect", "skill_status_buff"),
+            services.time.duration(1, "turn"), { permanent = true })
+        if not result.ok then
+            error(result.error.message)
+        end
+        return true
+    end,
+}
 
-ccb.runtime.handler("apply_skill_bonus", apply_skill_bonus, 1)
+ccb.runtime.handler("apply_skill_bonus", function()
+    return hooks.call("status_by_skill:core.apply_skill_bonus", { actor = services.characters.avatar() })
+end, 1)
 ccb.runtime.on("game:game_start", "apply_skill_bonus")
 ccb.runtime.on("game:game_begin", "apply_skill_bonus")

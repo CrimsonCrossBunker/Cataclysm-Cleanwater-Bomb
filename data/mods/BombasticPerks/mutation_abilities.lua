@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local id = services.types.id
 
@@ -117,52 +118,85 @@ local grit_pain_key = "grit_your_teeth_pain_value"
 local grit_removed_key = "grit_your_teeth_pain_value_removed"
 local grit_cooldown = "effect_perk_grit_your_teeth_cooldown"
 
+hooks.define {
+    id = "bombastic_perks:mutation_abilities.grit_your_teeth_deactivate",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local c = p.actor
+        if not has_effect(c, grit_cooldown) then
+            return false
+        end
+        local removed = value(services.variables.get_number(c, grit_removed_key)).value or 0
+        local pain = value(services.characters.snapshot(c)).pain
+        local target_pain = math.modf(pain + removed)
+        if target_pain ~= pain then
+            value(services.needs.modify_raw_pain(c, target_pain - pain))
+        end
+        return true
+    end,
+}
+
 ccb.runtime.handler("perk_grit_your_teeth_deactivate", function(task)
-    local c = task.character
-    if not has_effect(c, grit_cooldown) then
-        return
-    end
-    local removed = value(services.variables.get_number(c, grit_removed_key)).value or 0
-    local pain = value(services.characters.snapshot(c)).pain
-    local target_pain = math.modf(pain + removed)
-    if target_pain ~= pain then
-        value(services.needs.modify_raw_pain(c, target_pain - pain))
-    end
+    return hooks.call("bombastic_perks:mutation_abilities.grit_your_teeth_deactivate", { actor = task.character })
 end)
 
+hooks.define {
+    id = "bombastic_perks:mutation_abilities.grit_your_teeth_backup_remove",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local c = p and p.actor or nil
+        if c and has_effect(c, grit_cooldown) then
+            value(services.effects.remove(c, id("effect", grit_cooldown)))
+            return true
+        end
+        return false
+    end,
+}
+
 ccb.runtime.handler("perk_grit_your_teeth_backup_remove", function(event)
-    local c = event.actors.character
-    if c and has_effect(c, grit_cooldown) then
-        value(services.effects.remove(c, id("effect", grit_cooldown)))
-    end
+    return hooks.call("bombastic_perks:mutation_abilities.grit_your_teeth_backup_remove", {
+        actor = event.actors.character,
+    })
 end)
 ccb.runtime.on("game:character_wakes_up", "perk_grit_your_teeth_backup_remove")
 
+hooks.define {
+    id = "bombastic_perks:mutation_abilities.grit_your_teeth",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local c = p.actor
+        if has_effect(c, grit_cooldown) then
+            say(c, "You need more time to collect yourself before you can grit your teeth again.", "mixed")
+            return false
+        end
+        local pain = value(services.characters.snapshot(c)).pain
+        value(services.variables.set(c, grit_pain_key, pain, { include_before = false }))
+        if pain > 0 then
+            add_effect(c, grit_cooldown, pain * 60)
+        end
+        local removed
+        if pain >= 62 then
+            removed = pain / 2
+        elseif pain >= 30 then
+            removed = 30
+        else
+            removed = pain
+        end
+        value(services.variables.set(c, grit_removed_key, removed, { include_before = false }))
+        local target_pain = (pain >= 30) and math.modf(pain - removed) or 0
+        if target_pain ~= pain then
+            value(services.needs.modify_raw_pain(c, target_pain - pain))
+        end
+        hooks.schedule(180, "bombastic_perks:mutation_abilities.grit_your_teeth_deactivate", { actor = c })
+        return true
+    end,
+}
+
 ccb.runtime.handler("perk_grit_your_teeth", function(context)
-    local c = context.character
-    if has_effect(c, grit_cooldown) then
-        say(c, "You need more time to collect yourself before you can grit your teeth again.", "mixed")
-        return
-    end
-    local pain = value(services.characters.snapshot(c)).pain
-    value(services.variables.set(c, grit_pain_key, pain, { include_before = false }))
-    if pain > 0 then
-        add_effect(c, grit_cooldown, pain * 60)
-    end
-    local removed
-    if pain >= 62 then
-        removed = pain / 2
-    elseif pain >= 30 then
-        removed = 30
-    else
-        removed = pain
-    end
-    value(services.variables.set(c, grit_removed_key, removed, { include_before = false }))
-    local target_pain = (pain >= 30) and math.modf(pain - removed) or 0
-    if target_pain ~= pain then
-        value(services.needs.modify_raw_pain(c, target_pain - pain))
-    end
-    ccb.tasks.after_character_turn(c, 180, "perk_grit_your_teeth_deactivate")
+    return hooks.call("bombastic_perks:mutation_abilities.grit_your_teeth", { actor = context.character })
 end)
 
 ccb.runtime.handler("perk_slippery_escape", function(context)

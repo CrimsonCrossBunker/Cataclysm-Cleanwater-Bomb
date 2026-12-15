@@ -12,3 +12,9 @@ task_migrations.migrate_task(
     "eoc:EOC_bombastic_perks_try_configure",
     "bombastic_perks:perk_combat.try_configure"
 )
+
+task_migrations.migrate_task(
+    "bombastic_perks",
+    "perk_grit_your_teeth_deactivate",
+    "bombastic_perks:mutation_abilities.grit_your_teeth_deactivate"
+)

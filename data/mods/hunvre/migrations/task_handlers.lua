@@ -6,3 +6,7 @@ task_migrations.migrate_task("hunvre", "eoc:EOC_elevator_controls", "hunvre:elev
 task_migrations.migrate_task("hunvre", "eoc:EOC_elevator_controls_call", "hunvre:elevator.controls_call")
 task_migrations.migrate_task("hunvre", "eoc:EOC_elevator_decontamination", "hunvre:elevator.decontamination")
 task_migrations.migrate_task("hunvre", "eoc:EOC_elevator_state_check", "hunvre:elevator.state_check")
+task_migrations.migrate_task("hunvre", "hunvre_blackout_due", "hunvre:ship_systems.blackout_due")
+task_migrations.migrate_task("hunvre", "hunvre_weather_due", "hunvre:ship_systems.weather_due")
+task_migrations.migrate_task("hunvre", "hunvre_oneirosis_due", "hunvre:ship_systems.oneirosis_due")
+task_migrations.migrate_task("hunvre", "hunvre_oneirosis_hallucinations_due", "hunvre:ship_systems.oneirosis_hallucinations_due")

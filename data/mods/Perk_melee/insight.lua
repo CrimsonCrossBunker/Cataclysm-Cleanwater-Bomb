@@ -1,9 +1,32 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local effects = services.effects
 local tasks = ccb.tasks
 local id = services.types.id
 local saved = ccb.state.character
+
+local function has_scheduled_hook(character, hook_id)
+    local page = tasks.list("__ccb_hook_task", "character", 1024)
+    local items = type(page) == "table" and page.items or nil
+    if type(items) ~= "table" then
+        return false
+    end
+    local loc = character and character.locator
+    if type(loc) == "function" then
+        loc = character:locator()
+    end
+    local want_id = type(loc) == "table" and loc.stable_id or nil
+    for i = 1, #items do
+        local entry = items[i]
+        local payload = entry and entry.payload
+        if type(payload) == "table" and payload.hook_id == hook_id
+            and (want_id == nil or entry.actor_character_id == want_id) then
+            return true
+        end
+    end
+    return false
+end
 
 local insight = id("effect", "perk_insight")
 local blind_check = id("effect", "perk_blind_check")
@@ -72,15 +95,37 @@ end
 
 local due = "martial_perks_insight_due"
 
+hooks.define {
+    id = "perk_melee:insight.insight_due",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local actor = p.actor
+        consider_gain(actor)
+        hooks.schedule(1, "perk_melee:insight.insight_due", { actor = actor })
+        return true
+    end,
+}
+
 ccb.runtime.handler(due, function(payload)
-    local actor = payload.character
-    consider_gain(actor)
-    tasks.after_character_turn(actor, 1, due)
+    return hooks.call("perk_melee:insight.insight_due", { actor = payload.character })
 end, 1)
 
+hooks.define {
+    id = "perk_melee:insight.insight_ready",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local actor = p.actor
+        if not has_scheduled_hook(actor, "perk_melee:insight.insight_due") and not tasks.has_character_turn(actor, due) then
+            hooks.schedule(1, "perk_melee:insight.insight_due", { actor = actor })
+        end
+        return true
+    end,
+}
+
 ccb.runtime.handler("martial_perks_insight_ready", function(event)
-    local actor = event.actors.character
-    if not tasks.has_character_turn(actor, due) then tasks.after_character_turn(actor, 1, due) end
+    return hooks.call("perk_melee:insight.insight_ready", { actor = event.actors.character })
 end)
 ccb.runtime.on("character_ready", "martial_perks_insight_ready")
 
@@ -91,12 +136,24 @@ local function spend_insight(actor)
     end
 end
 
+hooks.define {
+    id = "perk_melee:insight.ranged_attack",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local actor = (p and p.actor) or services.characters.avatar()
+        if not actor or not actor:is_valid() or not checked(services.creatures.has_flag_text(actor, "MELEE_PERK_MYSTIC_SHOT")) then
+            return false
+        end
+        spend_insight(actor)
+        return true
+    end,
+}
+
 ccb.runtime.handler("perk_insight_ranged_attack", function(event)
-    local actor = event.actors.speaker or event.actors.attacker or services.characters.avatar()
-    if not actor:is_valid() or not checked(services.creatures.has_flag_text(actor, "MELEE_PERK_MYSTIC_SHOT")) then
-        return
-    end
-    spend_insight(actor)
+    return hooks.call("perk_melee:insight.ranged_attack", {
+        actor = event.actors.speaker or event.actors.attacker or services.characters.avatar(),
+    })
 end)
 ccb.runtime.on("game:character_ranged_attacks_character", "perk_insight_ranged_attack")
 ccb.runtime.on("game:character_ranged_attacks_monster", "perk_insight_ranged_attack")
@@ -111,7 +168,7 @@ local function restore_after_kill(actor)
 end
 
 local function schedule_clear_insight(actor)
-    tasks.after_character_turn(actor, 20, clear_due)
+    hooks.schedule(20, "perk_melee:insight.clear_insight_due", { actor = actor })
     if saved.get(clear_timer) ~= "scheduled" then
         saved.set(clear_timer, "scheduled")
     end
@@ -123,35 +180,67 @@ local function wake_clear_insight(actor)
     end
 end
 
+hooks.define {
+    id = "perk_melee:insight.clear_insight_due",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local actor = p.actor
+        local position = checked(services.creatures.snapshot(actor)).position
+        if checked(services.monsters.count_nearby(position, nil, { radius = 20 })) == 0 then
+            checked(effects.remove(actor, insight))
+            schedule_clear_insight(actor)
+            return true
+        elseif checked(services.characters.has_flag(actor, insight_flag)) then
+            schedule_clear_insight(actor)
+            return true
+        else
+            saved.set(clear_timer, "dormant")
+            return false
+        end
+    end,
+}
+
 ccb.runtime.handler(clear_due, function(payload)
-    local actor = payload.character
-    local position = checked(services.creatures.snapshot(actor)).position
-    if checked(services.monsters.count_nearby(position, nil, { radius = 20 })) == 0 then
-        checked(effects.remove(actor, insight))
-        schedule_clear_insight(actor)
-    elseif checked(services.characters.has_flag(actor, insight_flag)) then
-        schedule_clear_insight(actor)
-    else
-        saved.set(clear_timer, "dormant")
-    end
+    return hooks.call("perk_melee:insight.clear_insight_due", { actor = payload.character })
 end, 1)
 
-ccb.runtime.handler("martial_perks_clear_insight_ready", function(event)
-    local actor = event.actors.character
-    if tasks.has_character_turn(actor, clear_due) then
-        if saved.get(clear_timer) ~= "scheduled" then
-            saved.set(clear_timer, "scheduled")
+hooks.define {
+    id = "perk_melee:insight.clear_insight_ready",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local actor = p.actor
+        if has_scheduled_hook(actor, "perk_melee:insight.clear_insight_due") or tasks.has_character_turn(actor, clear_due) then
+            if saved.get(clear_timer) ~= "scheduled" then
+                saved.set(clear_timer, "scheduled")
+            end
+        elseif saved.get(clear_timer) == "dormant" then
+            wake_clear_insight(actor)
+        else
+            schedule_clear_insight(actor)
         end
-    elseif saved.get(clear_timer) == "dormant" then
-        wake_clear_insight(actor)
-    else
-        schedule_clear_insight(actor)
-    end
+        return true
+    end,
+}
+
+ccb.runtime.handler("martial_perks_clear_insight_ready", function(event)
+    return hooks.call("perk_melee:insight.clear_insight_ready", { actor = event.actors.character })
 end, 1)
 ccb.runtime.on("character_ready", "martial_perks_clear_insight_ready")
 
+hooks.define {
+    id = "perk_melee:insight.clear_insight_wake",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        wake_clear_insight(p.actor)
+        return true
+    end,
+}
+
 ccb.runtime.handler("martial_perks_clear_insight_conditions", function(event)
-    wake_clear_insight(event.actors.character)
+    return hooks.call("perk_melee:insight.clear_insight_wake", { actor = event.actors.character })
 end, 1)
 ccb.runtime.on("character_conditions_changed", "martial_perks_clear_insight_conditions")
 

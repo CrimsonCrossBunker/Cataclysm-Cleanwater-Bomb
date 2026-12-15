@@ -41,3 +41,18 @@ task_migrations.migrate_task(
 task_migrations.migrate_task("Isolation_Protocol", "eoc_glob:ISO_REGEN_CLOCK", "isolation_protocol:isolation.iso_regen_clock", {
     map_args = with_every_tick,
 })
+task_migrations.migrate_task(
+    "Isolation_Protocol",
+    "iso_last_scion_return_staff",
+    "isolation_protocol:elevator.last_scion_return_staff"
+)
+task_migrations.migrate_task(
+    "Isolation_Protocol",
+    "iso_bossfight_poll",
+    "isolation_protocol:elevator.bossfight_poll"
+)
+task_migrations.migrate_task(
+    "Isolation_Protocol",
+    "scenario_fractal_facility_due",
+    "isolation_protocol:scenarios.fractal_facility_due"
+)

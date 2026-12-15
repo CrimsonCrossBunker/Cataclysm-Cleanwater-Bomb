@@ -1,6 +1,29 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local mutations = services.mutations
+
+local function has_scheduled_hook(character, hook_id)
+    local page = ccb.tasks.list("__ccb_hook_task", "character", 1024)
+    local items = type(page) == "table" and page.items or nil
+    if type(items) ~= "table" then
+        return false
+    end
+    local loc = character and character.locator
+    if type(loc) == "function" then
+        loc = character:locator()
+    end
+    local want_id = type(loc) == "table" and loc.stable_id or nil
+    for i = 1, #items do
+        local entry = items[i]
+        local payload = entry and entry.payload
+        if type(payload) == "table" and payload.hook_id == hook_id
+            and (want_id == nil or entry.actor_character_id == want_id) then
+            return true
+        end
+    end
+    return false
+end
 
 local function checked(result)
     if not result.ok then error(result.error.message) end
@@ -47,18 +70,47 @@ local function has_any(character, traits)
     return false
 end
 
-local function initialize(event, limbs)
-    local character = event.actors.speaker or services.characters.avatar()
+local function initialize(character, limbs)
+    local actor = character or services.characters.avatar()
     for _, part in ipairs(limbs) do
-        if not checked(mutations.has(character, part.missing)) and not has_any(character, part.prosthetics) then
-            checked(mutations.replace(character, part.present))
+        if not checked(mutations.has(actor, part.missing)) and not has_any(actor, part.prosthetics) then
+            checked(mutations.replace(actor, part.present))
         end
     end
 end
 
-ccb.runtime.handler("initialize_arm_traits", function(event) initialize(event, arms) end)
+hooks.define {
+    id = "limb_wip:limb_traits.initialize_arms",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        initialize(p and p.actor or nil, arms)
+        return true
+    end,
+}
+
+ccb.runtime.handler("initialize_arm_traits", function(event)
+    return hooks.call("limb_wip:limb_traits.initialize_arms", {
+        actor = event.actors.speaker or services.characters.avatar(),
+    })
+end)
 ccb.runtime.on("game:game_begin", "initialize_arm_traits")
-ccb.runtime.handler("initialize_leg_traits", function(event) initialize(event, legs) end)
+
+hooks.define {
+    id = "limb_wip:limb_traits.initialize_legs",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        initialize(p and p.actor or nil, legs)
+        return true
+    end,
+}
+
+ccb.runtime.handler("initialize_leg_traits", function(event)
+    return hooks.call("limb_wip:limb_traits.initialize_legs", {
+        actor = event.actors.speaker or services.characters.avatar(),
+    })
+end)
 ccb.runtime.on("game:game_start", "initialize_leg_traits")
 
 local arm_mutations = {
@@ -78,10 +130,22 @@ local function restore(character, limbs, triggers)
     end
 end
 
+hooks.define {
+    id = "limb_wip:limb_traits.restore_mutated_limbs",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = (p and p.actor) or services.characters.avatar()
+        restore(character, arms, arm_mutations)
+        restore(character, legs, leg_mutations)
+        return true
+    end,
+}
+
 ccb.runtime.handler("restore_mutated_limbs", function(event)
-    local character = event.actors.speaker or event.actors.character or services.characters.avatar()
-    restore(character, arms, arm_mutations)
-    restore(character, legs, leg_mutations)
+    return hooks.call("limb_wip:limb_traits.restore_mutated_limbs", {
+        actor = event.actors.speaker or event.actors.character or services.characters.avatar(),
+    })
 end)
 ccb.runtime.on("game:gains_mutation", "restore_mutated_limbs")
 ccb.runtime.on("game:evolves_mutation", "restore_mutated_limbs")
@@ -112,23 +176,44 @@ for _, part in ipairs(blocker_order) do
     end)
 
     local due = "check_missing_" .. part.name
+    local due_hook = "limb_wip:limb_traits.check_missing_" .. part.name
+    hooks.define {
+        id = due_hook,
+        kind = "action",
+        params = { actor = "character" },
+        run = function(p)
+            local character = p.actor
+            if not has_any(character, part.prosthetics)
+                and checked(services.variables.get_string(character, part.marker)).value == "yes" then
+                checked(mutations.replace(character, part.missing))
+            end
+            hooks.schedule(5, due_hook, { actor = character })
+            return true
+        end,
+    }
     ccb.runtime.handler(due, function(context)
-        local character = context.character
-        if not has_any(character, part.prosthetics)
-            and checked(services.variables.get_string(character, part.marker)).value == "yes" then
-            checked(mutations.replace(character, part.missing))
-        end
-        ccb.tasks.after_character_turn(character, 5, due)
+        return hooks.call(due_hook, { actor = context.character })
     end)
 end
 
-ccb.runtime.handler("schedule_missing_limbs", function(event)
-    local character = event.actors.character
-    for _, part in ipairs(blocker_order) do
-        local due = "check_missing_" .. part.name
-        if not ccb.tasks.has_character_turn(character, due) then
-            ccb.tasks.after_character_turn(character, 5, due)
+hooks.define {
+    id = "limb_wip:limb_traits.schedule_missing_limbs",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        for _, part in ipairs(blocker_order) do
+            local due = "check_missing_" .. part.name
+            local due_hook = "limb_wip:limb_traits.check_missing_" .. part.name
+            if not has_scheduled_hook(character, due_hook) and not ccb.tasks.has_character_turn(character, due) then
+                hooks.schedule(5, due_hook, { actor = character })
+            end
         end
-    end
+        return true
+    end,
+}
+
+ccb.runtime.handler("schedule_missing_limbs", function(event)
+    return hooks.call("limb_wip:limb_traits.schedule_missing_limbs", { actor = event.actors.character })
 end)
 ccb.runtime.on("character_ready", "schedule_missing_limbs")

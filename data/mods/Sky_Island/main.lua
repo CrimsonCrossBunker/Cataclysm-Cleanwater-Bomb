@@ -91,3 +91,5 @@ require("island_upgrades")
 require("expedition_missions")
 
 require("island_climate")
+
+require("migrations.task_handlers")

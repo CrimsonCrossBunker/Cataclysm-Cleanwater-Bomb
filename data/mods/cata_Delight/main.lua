@@ -12,3 +12,5 @@ require("effect_types")
 require("food_buffs")
 
 require("first_taste")
+
+require("migrations.task_handlers")

@@ -1,27 +1,38 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local content = ccb.content
 local state = require("raid_state")
 local sickness = require("raid_sickness")
 local id = services.types.id
 
+hooks.define {
+    id = "skyisland:raid_rewards.warp_shard_reward",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local won = state.checked(services.variables.get_number(character, "missionswon")).value or 0
+        state.checked(services.variables.set(character, "missionswon", won + 1, { include_before = false }))
+        state.set("totalbonus", services.random.native_int(0, 5) + 1)
+        if state.number("challenge_mode_active") == 1 then
+            state.set("totalbonus", state.number("totalbonus") * state.number("challenge_mode_reward_multiplier"))
+        end
+        state.message(character, ccb.services.translate("You retrieved the warp shards from the statue."), "mixed")
+        sickness.bonus(character)
+        local count = math.tointeger(math.modf(state.number("totalbonus", 1)))
+        state.checked(services.inventory.receive_item(character, id("item", "warptoken"), count))
+        if services.gameplay.mods.is_loaded("innawood") then
+            hooks.call("innawood:xp_progression.shard_reward", { actor = character }, { optional = true })
+        end
+        state.checked(services.world.transform_radius(state.position(character), 3,
+            id("terrain_furniture_transform", "sky_island_shard_statue")))
+        return true
+    end,
+}
+
 ccb.runtime.handler("sky_warp_shard_reward", function(payload)
-    local character = payload.character
-    local won = state.checked(services.variables.get_number(character, "missionswon")).value or 0
-    state.checked(services.variables.set(character, "missionswon", won + 1, { include_before = false }))
-    state.set("totalbonus", services.random.native_int(0, 5) + 1)
-    if state.number("challenge_mode_active") == 1 then
-        state.set("totalbonus", state.number("totalbonus") * state.number("challenge_mode_reward_multiplier"))
-    end
-    state.message(character, ccb.services.translate("You retrieved the warp shards from the statue."), "mixed")
-    sickness.bonus(character)
-    local count = math.tointeger(math.modf(state.number("totalbonus", 1)))
-    state.checked(services.inventory.receive_item(character, id("item", "warptoken"), count))
-    if services.gameplay.mods.is_loaded("innawood") then
-        ccb.runtime.call_character("innawood_shard_reward", character)
-    end
-    state.checked(services.world.transform_radius(state.position(character), 3,
-        id("terrain_furniture_transform", "sky_island_shard_statue")))
+    return hooks.call("skyisland:raid_rewards.warp_shard_reward", { actor = payload.character })
 end)
 
 local statue_flags = { "NOCOLLIDE", "NO_PICKUP_ON_EXAMINE", "TRANSPARENT" }

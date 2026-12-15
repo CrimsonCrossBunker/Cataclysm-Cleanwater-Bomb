@@ -1,10 +1,33 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local effects = services.effects
 local time = services.time
 local variables = services.variables
 local tasks = ccb.tasks
 local id = services.types.id
+
+local function has_scheduled_hook(character, hook_id)
+    local page = tasks.list("__ccb_hook_task", "character", 1024)
+    local items = type(page) == "table" and page.items or nil
+    if type(items) ~= "table" then
+        return false
+    end
+    local loc = character and character.locator
+    if type(loc) == "function" then
+        loc = character:locator()
+    end
+    local want_id = type(loc) == "table" and loc.stable_id or nil
+    for i = 1, #items do
+        local entry = items[i]
+        local payload = entry and entry.payload
+        if type(payload) == "table" and payload.hook_id == hook_id
+            and (want_id == nil or entry.actor_character_id == want_id) then
+            return true
+        end
+    end
+    return false
+end
 
 local function checked(result)
     if not result.ok then error(result.error.message) end
@@ -127,20 +150,40 @@ for _, buff in ipairs(buffs) do
     buff.end_key = key .. "_end"
     buff.stacks_key = key .. "_stacks"
     buff.handler = "tick_" .. buff.name
+    buff.hook_id = "cata_delight:food_buffs.tick_" .. buff.name
+    hooks.define {
+        id = buff.hook_id,
+        kind = "action",
+        params = { actor = "character" },
+        run = function(p)
+            local character = p.actor
+            tick(character, buff)
+            hooks.schedule(buff.period, buff.hook_id, { actor = character })
+            return true
+        end,
+    }
     ccb.runtime.handler(buff.handler, function(payload)
-        local character = payload.character
-        tick(character, buff)
-        tasks.after_character_turn(character, buff.period, buff.handler)
+        return hooks.call(buff.hook_id, { actor = payload.character })
     end)
 end
 
-ccb.runtime.handler("start_food_buff_timers", function(event)
-    local character = event.actors.character
-    for _, buff in ipairs(buffs) do
-        if not tasks.has_character_turn(character, buff.handler) then
-            tasks.after_character_turn(character, buff.period, buff.handler)
+hooks.define {
+    id = "cata_delight:food_buffs.start_timers",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        for _, buff in ipairs(buffs) do
+            if not has_scheduled_hook(character, buff.hook_id) and not tasks.has_character_turn(character, buff.handler) then
+                hooks.schedule(buff.period, buff.hook_id, { actor = character })
+            end
         end
-    end
+        return true
+    end,
+}
+
+ccb.runtime.handler("start_food_buff_timers", function(event)
+    return hooks.call("cata_delight:food_buffs.start_timers", { actor = event.actors.character })
 end)
 ccb.runtime.on("character_ready", "start_food_buff_timers")
 

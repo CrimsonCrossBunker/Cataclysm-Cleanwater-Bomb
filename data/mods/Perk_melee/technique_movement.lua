@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local effects = services.effects
 local inventory = services.inventory
@@ -199,46 +200,83 @@ ccb.runtime.handler("perk_style_killed", function(style)
     end
 end)
 
+hooks.define {
+    id = "perk_melee:technique_movement.momentum_ended",
+    kind = "action",
+    params = { actor = "character?", effect = "string?" },
+    run = function(p)
+        if not p or p.effect ~= "mabuff:buff_perk_momentum" then return false end
+        local character = p.actor or services.characters.avatar()
+        if character and character:is_valid() then
+            remove_duelist_reach(character, id("json_flag", "REACH_ATTACK"))
+            return true
+        end
+        return false
+    end,
+}
+
 ccb.runtime.handler("perk_momentum_ended", function(event)
-    if event.data.effect ~= "mabuff:buff_perk_momentum" then return end
-    local character = event.actors.character or services.characters.avatar()
-    if character:is_valid() then
-        remove_duelist_reach(character, id("json_flag", "REACH_ATTACK"))
-    end
+    return hooks.call("perk_melee:technique_movement.momentum_ended", {
+        actor = event.actors.character or services.characters.avatar(),
+        effect = event.data and event.data.effect or nil,
+    })
 end)
 ccb.runtime.on("game:character_loses_effect", "perk_momentum_ended")
 
-ccb.runtime.handler("perk_tempo_assault", function(event)
-    local attacker = event.actors.speaker
-    local victim = event.participants.interlocutor
-    if not attacker or not victim or not attacker:is_valid() then return end
-    if event.type == "character_melee_attacks_character" and (not event.data.hits or not victim.dead) then
-        return
-    end
-    if not has_flag(attacker, "MELEE_PERK_TEMPO_ASSAULT")
-        or position(attacker):game_distance(victim.position) > 1 then
-        return
-    end
+hooks.define {
+    id = "perk_melee:technique_movement.tempo_assault",
+    kind = "action",
+    params = {
+        actor = "character?",
+        victim_dead = "boolean?",
+        victim_position = "tripoint?",
+        event_type = "string?",
+        hits = "boolean?",
+    },
+    run = function(p)
+        local attacker = p and p.actor or nil
+        local victim_pos = p and p.victim_position or nil
+        if not attacker or not victim_pos or not attacker:is_valid() then return false end
+        if p.event_type == "character_melee_attacks_character" and (not p.hits or not p.victim_dead) then
+            return false
+        end
+        if not has_flag(attacker, "MELEE_PERK_TEMPO_ASSAULT")
+            or position(attacker):game_distance(victim_pos) > 1 then
+            return false
+        end
 
-    attacker = teleport(attacker, victim.position)
-    after_automatic_movement(attacker)
-    local mark = "assault_attacked"
-    for _, monster in ipairs(services.monsters.seeing_position(position(attacker), 1)) do
-        if monster:is_valid() and number(monster, mark) ~= 1 then
-            -- The follow-up is an Avatar attack, even when another character triggered the event.
-            local avatar = services.characters.avatar()
-            if avatar:is_valid() then
-                local choice = checked(services.characters.choose_technique(avatar, monster))
-                checked(services.characters.attack(avatar, monster, choice.technique.value))
-            end
-            if monster:is_valid() then
-                set_number(monster, mark, 1)
+        attacker = teleport(attacker, victim_pos)
+        after_automatic_movement(attacker)
+        local mark = "assault_attacked"
+        for _, monster in ipairs(services.monsters.seeing_position(position(attacker), 1)) do
+            if monster:is_valid() and number(monster, mark) ~= 1 then
+                -- The follow-up is an Avatar attack, even when another character triggered the event.
+                local avatar = services.characters.avatar()
+                if avatar:is_valid() then
+                    local choice = checked(services.characters.choose_technique(avatar, monster))
+                    checked(services.characters.attack(avatar, monster, choice.technique.value))
+                end
+                if monster:is_valid() then
+                    set_number(monster, mark, 1)
+                end
             end
         end
-    end
-    if attacker:is_valid() then
-        set_number(attacker, mark, 0)
-    end
+        if attacker:is_valid() then
+            set_number(attacker, mark, 0)
+        end
+        return true
+    end,
+}
+
+ccb.runtime.handler("perk_tempo_assault", function(event)
+    local victim = event.participants and event.participants.interlocutor or nil
+    return hooks.call("perk_melee:technique_movement.tempo_assault", {
+        actor = event.actors and event.actors.speaker or nil,
+        victim_dead = victim and victim.dead == true or false,
+        victim_position = victim and victim.position or nil,
+        event_type = event.type,
+        hits = event.data and event.data.hits == true or false,
+    })
 end)
 ccb.runtime.on("game:character_kills_monster", "perk_tempo_assault")
 ccb.runtime.on("game:character_melee_attacks_character", "perk_tempo_assault")

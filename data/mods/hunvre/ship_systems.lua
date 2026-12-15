@@ -1,8 +1,31 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 local variables = services.variables
 local id = services.types.id
+
+local function has_scheduled_hook(character, hook_id)
+    local page = ccb.tasks.list("__ccb_hook_task", "character", 1024)
+    local items = type(page) == "table" and page.items or nil
+    if type(items) ~= "table" then
+        return false
+    end
+    local loc = character and character.locator
+    if type(loc) == "function" then
+        loc = character:locator()
+    end
+    local want_id = type(loc) == "table" and loc.stable_id or nil
+    for i = 1, #items do
+        local entry = items[i]
+        local payload = entry and entry.payload
+        if type(payload) == "table" and payload.hook_id == hook_id
+            and (want_id == nil or entry.actor_character_id == want_id) then
+            return true
+        end
+    end
+    return false
+end
 
 local contraband_flag = id("json_flag", "CONTRABAND")
 local oneirosis_vit = id("vitamin", "oneirosis_vitamin")
@@ -86,86 +109,161 @@ local smartphone = content.Item {
 smartphone:on_use("hunvre_toggle_blackout_use", content.text("Switch the lights"))
 content.upsert(smartphone)
 
+hooks.define {
+    id = "hunvre:ship_systems.blackout_due",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not character or not character:is_valid() then return false end
+        toggle_blackout(character)
+        hooks.schedule(services.random.native_int(12 * 3600, 48 * 3600), "hunvre:ship_systems.blackout_due", { actor = character })
+        return true
+    end,
+}
+
 ccb.runtime.handler("hunvre_blackout_due", function(payload)
-    local character = payload.character
-    if not character or not character:is_valid() then return end
-    toggle_blackout(character)
-    ccb.tasks.after_character_turn(character, services.random.native_int(12 * 3600, 48 * 3600), "hunvre_blackout_due")
+    return hooks.call("hunvre:ship_systems.blackout_due", { actor = payload.character })
 end)
 
-ccb.runtime.handler("hunvre_weather_due", function(payload)
-    local character = payload.character
-    if not character or not character:is_valid() then return end
-    local prev = global_number("current_temperature")
-    local step = (services.random.native_int(0, 1) == 0) and 10 or -10
-    local next_temp = math.max(-20, math.min(30, prev + step))
-    set_global("current_temperature", next_temp)
-    if prev ~= next_temp then
-        if character.subtype == "avatar" then
-            if prev > next_temp then
-                services.messages.add(services.translate("<color_light_blue>*ding* \"Attention, residents of the local sector: Due to active thermal balancing you may experience a temporary DECLINE in the ambient temperature, we apologize for any inconvenience, and thank you for your understanding.\"</color>"))
-            else
-                services.messages.add(services.translate("<color_light_blue>*ding* \"Attention, residents of the local sector: Due to active thermal balancing you may experience a temporary RISE in the ambient temperature, we apologize for any inconvenience, and thank you for your understanding.\"</color>"))
+hooks.define {
+    id = "hunvre:ship_systems.weather_due",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not character or not character:is_valid() then return false end
+        local prev = global_number("current_temperature")
+        local step = (services.random.native_int(0, 1) == 0) and 10 or -10
+        local next_temp = math.max(-20, math.min(30, prev + step))
+        set_global("current_temperature", next_temp)
+        if prev ~= next_temp then
+            if character.subtype == "avatar" then
+                if prev > next_temp then
+                    services.messages.add(services.translate("<color_light_blue>*ding* \"Attention, residents of the local sector: Due to active thermal balancing you may experience a temporary DECLINE in the ambient temperature, we apologize for any inconvenience, and thank you for your understanding.\"</color>"))
+                else
+                    services.messages.add(services.translate("<color_light_blue>*ding* \"Attention, residents of the local sector: Due to active thermal balancing you may experience a temporary RISE in the ambient temperature, we apologize for any inconvenience, and thank you for your understanding.\"</color>"))
+                end
             end
+            checked(services.weather.refresh())
         end
-        checked(services.weather.refresh())
-    end
-    ccb.tasks.after_character_turn(character, services.random.native_int(12 * 3600, 48 * 3600), "hunvre_weather_due")
+        hooks.schedule(services.random.native_int(12 * 3600, 48 * 3600), "hunvre:ship_systems.weather_due", { actor = character })
+        return true
+    end,
+}
+
+ccb.runtime.handler("hunvre_weather_due", function(payload)
+    return hooks.call("hunvre:ship_systems.weather_due", { actor = payload.character })
 end)
 
 ccb.runtime.handler("hunvre_announcements_due", function() end)
 
+hooks.define {
+    id = "hunvre:ship_systems.storyteller_begin",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        set_global("blackout", 0)
+        set_global("current_temperature", 10)
+        run_oneirosis_tick((p and p.actor) or services.characters.avatar())
+        return true
+    end,
+}
+
 ccb.runtime.handler("hunvre_storyteller_begin", function()
-    set_global("blackout", 0)
-    set_global("current_temperature", 10)
-    run_oneirosis_tick(services.characters.avatar())
+    return hooks.call("hunvre:ship_systems.storyteller_begin", { actor = services.characters.avatar() })
 end)
 ccb.runtime.on("game:game_begin", "hunvre_storyteller_begin")
 
+hooks.define {
+    id = "hunvre:ship_systems.oneirosis_due",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not character or not character:is_valid() then return false end
+        run_oneirosis_tick(character)
+        hooks.schedule(services.random.native_int(3600, 7200), "hunvre:ship_systems.oneirosis_due", { actor = character })
+        return true
+    end,
+}
+
 ccb.runtime.handler("hunvre_oneirosis_due", function(payload)
-    local character = payload.character
-    if not character or not character:is_valid() then return end
-    run_oneirosis_tick(character)
-    ccb.tasks.after_character_turn(character, services.random.native_int(3600, 7200), "hunvre_oneirosis_due")
+    return hooks.call("hunvre:ship_systems.oneirosis_due", { actor = payload.character })
 end)
+
+hooks.define {
+    id = "hunvre:ship_systems.oneirosis_hallucinations_due",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not character or not character:is_valid() then return false end
+        emit_hallucination_if_active(character)
+        if not has_effect_safe(character, eff_oneirosis, 1) then
+            hooks.schedule(services.random.native_int(300, 3600), "hunvre:ship_systems.oneirosis_hallucinations_due", { actor = character })
+        end
+        return true
+    end,
+}
 
 ccb.runtime.handler("hunvre_oneirosis_hallucinations_due", function(payload)
-    local character = payload.character
-    if not character or not character:is_valid() then return end
-    emit_hallucination_if_active(character)
-    if not has_effect_safe(character, eff_oneirosis, 1) then
-        ccb.tasks.after_character_turn(character, services.random.native_int(300, 3600), "hunvre_oneirosis_hallucinations_due")
-    end
+    return hooks.call("hunvre:ship_systems.oneirosis_hallucinations_due", { actor = payload.character })
 end)
 
-ccb.runtime.handler("hunvre_oneirosis_sleep", function(event)
-    local character = event.actors.character
-    if not character or not character:is_valid() then return end
-    if has_effect_safe(character, eff_oneirosis, 4) and not has_effect_safe(character, eff_depressants, 20) then
-        if character.subtype == "avatar" then
-            services.messages.add(services.translate("As sleep comes you feel yourself falling faster and faster, as you fall you feel a gentle warmth enveloping you, an intense feeling of happiness, your senses start to get blurrier, it goes on for infinity, then, you can't feel anything anymore."))
+hooks.define {
+    id = "hunvre:ship_systems.oneirosis_sleep",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = p and p.actor or nil
+        if not character or not character:is_valid() then return false end
+        if has_effect_safe(character, eff_oneirosis, 4) and not has_effect_safe(character, eff_depressants, 20) then
+            if character.subtype == "avatar" then
+                services.messages.add(services.translate("As sleep comes you feel yourself falling faster and faster, as you fall you feel a gentle warmth enveloping you, an intense feeling of happiness, your senses start to get blurrier, it goes on for infinity, then, you can't feel anything anymore."))
+            end
+            checked(services.characters.die(character))
+            return true
         end
-        checked(services.characters.die(character))
-    end
+        return false
+    end,
+}
+
+ccb.runtime.handler("hunvre_oneirosis_sleep", function(event)
+    return hooks.call("hunvre:ship_systems.oneirosis_sleep", { actor = event.actors.character })
 end)
 ccb.runtime.on("game:character_falls_asleep", "hunvre_oneirosis_sleep")
 
+hooks.define {
+    id = "hunvre:ship_systems.ship_ready",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not character or not character:is_valid() or character.subtype == "monster" then return false end
+        if not has_scheduled_hook(character, "hunvre:ship_systems.blackout_due")
+            and not ccb.tasks.has_character_turn(character, "hunvre_blackout_due") then
+            hooks.schedule(services.random.native_int(12 * 3600, 48 * 3600), "hunvre:ship_systems.blackout_due", { actor = character })
+        end
+        if not has_scheduled_hook(character, "hunvre:ship_systems.weather_due")
+            and not ccb.tasks.has_character_turn(character, "hunvre_weather_due") then
+            hooks.schedule(services.random.native_int(12 * 3600, 48 * 3600), "hunvre:ship_systems.weather_due", { actor = character })
+        end
+        if not has_scheduled_hook(character, "hunvre:ship_systems.oneirosis_due")
+            and not ccb.tasks.has_character_turn(character, "hunvre_oneirosis_due") then
+            hooks.schedule(services.random.native_int(3600, 7200), "hunvre:ship_systems.oneirosis_due", { actor = character })
+        end
+        if not has_effect_safe(character, eff_oneirosis, 1)
+            and not has_scheduled_hook(character, "hunvre:ship_systems.oneirosis_hallucinations_due")
+            and not ccb.tasks.has_character_turn(character, "hunvre_oneirosis_hallucinations_due") then
+            hooks.schedule(services.random.native_int(300, 3600), "hunvre:ship_systems.oneirosis_hallucinations_due", { actor = character })
+        end
+        return true
+    end,
+}
+
 ccb.runtime.handler("hunvre_ship_ready", function(event)
-    local character = event.actors.character
-    if not character or not character:is_valid() or character.subtype == "monster" then return end
-    if not ccb.tasks.has_character_turn(character, "hunvre_blackout_due") then
-        ccb.tasks.after_character_turn(character, services.random.native_int(12 * 3600, 48 * 3600), "hunvre_blackout_due")
-    end
-    if not ccb.tasks.has_character_turn(character, "hunvre_weather_due") then
-        ccb.tasks.after_character_turn(character, services.random.native_int(12 * 3600, 48 * 3600), "hunvre_weather_due")
-    end
-    if not ccb.tasks.has_character_turn(character, "hunvre_oneirosis_due") then
-        ccb.tasks.after_character_turn(character, services.random.native_int(3600, 7200), "hunvre_oneirosis_due")
-    end
-    if not has_effect_safe(character, eff_oneirosis, 1)
-        and not ccb.tasks.has_character_turn(character, "hunvre_oneirosis_hallucinations_due") then
-        ccb.tasks.after_character_turn(character, services.random.native_int(300, 3600), "hunvre_oneirosis_hallucinations_due")
-    end
+    return hooks.call("hunvre:ship_systems.ship_ready", { actor = event.actors.character })
 end)
 ccb.runtime.on("character_ready", "hunvre_ship_ready")
 

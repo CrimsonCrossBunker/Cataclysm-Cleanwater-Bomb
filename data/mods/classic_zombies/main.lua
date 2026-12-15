@@ -3,6 +3,7 @@ require("item_blacklists")
 require("region_settings")
 
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 
@@ -50,19 +51,31 @@ add_blacklists {
 }
 
 -- The native dialogue still reads this key from the character's save.
-ccb.runtime.handler("initialize_dialogue_flag", function()
-    local character = services.characters.avatar()
-    local current = services.variables.get_string(character, "flag_modded")
-    if not current.ok or current.value.value == "ddotd" then
-        return
-    end
+hooks.define {
+    id = "classic_zombies:core.initialize_dialogue_flag",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = (p and p.actor) or services.characters.avatar()
+        local current = services.variables.get_string(character, "flag_modded")
+        if not current.ok or current.value.value == "ddotd" then
+            return false
+        end
 
-    -- The old variable action always drew from the shared RNG, even for one value.
-    services.random.native_int(0, 0)
-    local write = services.variables.set(character, "flag_modded", "ddotd", { include_before = false })
-    if write.ok then
-        services.native_events.emit("u_var_changed", { "flag_modded", "ddotd" })
-    end
+        -- The old variable action always drew from the shared RNG, even for one value.
+        services.random.native_int(0, 0)
+        local write = services.variables.set(character, "flag_modded", "ddotd", { include_before = false })
+        if write.ok then
+            services.native_events.emit("u_var_changed", { "flag_modded", "ddotd" })
+        end
+        return true
+    end,
+}
+
+ccb.runtime.handler("initialize_dialogue_flag", function()
+    return hooks.call("classic_zombies:core.initialize_dialogue_flag", {
+        actor = services.characters.avatar(),
+    })
 end, 1)
 
 ccb.runtime.on("game:game_begin", "initialize_dialogue_flag")

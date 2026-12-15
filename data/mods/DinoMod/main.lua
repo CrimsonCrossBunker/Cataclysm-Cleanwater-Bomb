@@ -45,3 +45,4 @@ require("mission_progress")
 
 require("attack_conditions")
 require("tileset")
+require("migrations.task_handlers")

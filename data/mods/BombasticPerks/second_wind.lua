@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local id = services.types.id
 
@@ -25,21 +26,43 @@ ccb.runtime.handler("second_wind_turn", function(activity)
     end
 end, 1)
 
+hooks.define {
+    id = "bombastic_perks:second_wind.interrupt",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = p and p.actor or nil
+        if character and checked(services.mutations.has_id_text(character, "perk_second_wind")) and active(character) then
+            checked(services.effects.remove(character, id("effect", "effect_perk_second_wind_currently_active")))
+            checked(services.activities.cancel(character))
+            return true
+        end
+        return false
+    end,
+}
+
 ccb.runtime.handler("interrupt_second_wind", function(event)
-    local character = event.actors.character
-    if character and checked(services.mutations.has_id_text(character, "perk_second_wind")) and active(character) then
-        checked(services.effects.remove(character, id("effect", "effect_perk_second_wind_currently_active")))
-        checked(services.activities.cancel(character))
-    end
+    return hooks.call("bombastic_perks:second_wind.interrupt", { actor = event.actors.character })
 end, 1)
 ccb.runtime.on("game:character_takes_damage", "interrupt_second_wind")
 
+hooks.define {
+    id = "bombastic_perks:second_wind.record_stamina",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = p and p.actor or nil
+        if character and checked(services.mutations.has_id_text(character, "perk_second_wind")) then
+            local stamina = checked(services.needs.get(character)).stamina
+            checked(services.variables.set(character, stamina_key, stamina, { include_before = false }))
+            return true
+        end
+        return false
+    end,
+}
+
 ccb.runtime.handler("record_second_wind_stamina", function(event)
-    local character = event.actors.character
-    if character and checked(services.mutations.has_id_text(character, "perk_second_wind")) then
-        local stamina = checked(services.needs.get(character)).stamina
-        checked(services.variables.set(character, stamina_key, stamina, { include_before = false }))
-    end
+    return hooks.call("bombastic_perks:second_wind.record_stamina", { actor = event.actors.character })
 end, 1)
 ccb.runtime.on("game:character_wakes_up", "record_second_wind_stamina")
 
