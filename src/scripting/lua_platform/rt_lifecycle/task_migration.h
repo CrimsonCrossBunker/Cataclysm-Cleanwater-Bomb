@@ -20,7 +20,7 @@ namespace cata::lua_platform
 
 class game_handle;
 struct persistent_task;
-struct runtime;
+class runtime;
 
 namespace rt_lifecycle_detail
 {

@@ -447,7 +447,7 @@ void content_transaction::impl::apply_constructions()
         native.time = static_cast<int>( source.time_moves );
         native.activity_level = static_cast<float>( source.activity_level );
         if( !source.pre_note.empty() ) {
-            native.pre_note = no_translation( source.pre_note );
+            native.pre_note = to_translation( source.pre_note );
         }
         native.post_terrain = source.post_terrain;
         native.post_is_furniture = native.post_terrain.rfind( "f_", 0 ) == 0;

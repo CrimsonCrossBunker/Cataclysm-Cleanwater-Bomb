@@ -192,9 +192,9 @@ void character_content_transaction::impl::apply_widget()
         for( const std::string &flag : source.flags ) {
             native._flags.emplace( flag );
         }
-        native._string = no_translation( source.text );
+        native._string = source.text.empty() ? translation() : to_translation( source.text );
         const auto make_clause = [this, &source](
-        const widget_clause_definition_data & value ) {
+                                     const widget_clause_definition_data & value ) {
             widget_clause result;
             result.id = value.id;
             result.sym = value.symbol;
@@ -213,7 +213,7 @@ void character_content_transaction::impl::apply_widget()
                 const std::string clause_name = value.id;
                 const std::string handler = value.condition_handler;
                 result.condition = [owner, widget_name, clause_name, handler](
-                const const_dialogue & d ) {
+                                       const const_dialogue & d ) {
                     return invoke_widget_condition_handler(
                                owner, widget_name, clause_name, handler, d.reason ).value_or( false );
                 };
@@ -271,29 +271,34 @@ void apply_enchantment_modifiers(
     for( const enchantment_modifier_definition_data &modifier : source.modifiers ) {
         using numeric_callback = std::function<double( const const_dialogue & )>;
         const auto callback = [&]( const std::string & handler,
-        const char *operation ) -> numeric_callback {
-            if( handler.empty() ) {
+                                   const char *operation ) -> numeric_callback {
+            if( handler.empty() )
+            {
                 return {};
             }
             return [owner, enchantment = source.id, scope = modifier.kind + operation,
                     target = modifier.target, part = modifier.part, handler,
                     load_skills = modifier.load_skills, load_spell_levels = modifier.load_spell_levels,
-                    load_character_inputs = source.load_character_inputs]( const const_dialogue & dialogue ) {
+                    load_character_inputs = source.load_character_inputs]( const const_dialogue & dialogue )
+            {
                 return invoke_enchantment_number_handler( owner, enchantment, scope, target, part,
-                        handler, dialogue, load_skills, load_spell_levels, load_character_inputs ).value_or( 0.0 );
+                    handler, dialogue, load_skills, load_spell_levels, load_character_inputs ).value_or( 0.0 );
             };
         };
         numeric_callback add = callback( modifier.add_handler, ":add" );
         numeric_callback multiply = callback( modifier.multiply_handler, ":multiply" );
         const auto native_value = [&]( const std::optional<double> number,
-        const numeric_callback & evaluate ) -> std::optional<dbl_or_var> {
-            if( source.item_instance && number && *number == 0.0 ) {
+                                       const numeric_callback & evaluate ) -> std::optional<dbl_or_var> {
+            if( source.item_instance && number && *number == 0.0 )
+            {
                 return std::nullopt;
             }
-            if( source.native_modifier_order && evaluate ) {
+            if( source.native_modifier_order && evaluate )
+            {
                 dbl_or_var value;
                 value.min.val = runtime_dbl_provider{
-                    [evaluate, number]( const const_dialogue & dialogue ) {
+                    [evaluate, number]( const const_dialogue & dialogue )
+                    {
                         return number.value_or( 0.0 ) + evaluate( dialogue );
                     }
                 };
@@ -369,7 +374,7 @@ void apply_enchantment_visions(
             const std::string handler = vision.condition_handler;
             value.condition = [owner, enchantment_name, handler, target_inputs = vision.target_inputs,
                                load_character_inputs = source.load_character_inputs](
-            const const_dialogue & dialogue ) {
+                const const_dialogue & dialogue ) {
                 return invoke_enchantment_condition_handler(
                            owner, enchantment_name, "vision", std::string_view(),
                            handler, dialogue, load_character_inputs, target_inputs ).value_or( false );
@@ -379,7 +384,7 @@ void apply_enchantment_visions(
             const std::string handler = vision.distance_handler;
             value.platform_range = [owner, enchantment_name, handler,
                                     load_character_inputs = source.load_character_inputs](
-            const const_dialogue & dialogue ) {
+                const const_dialogue & dialogue ) {
                 return std::max( 0.0, invoke_enchantment_number_handler(
                                      owner, enchantment_name, "vision_range",
                                      std::string_view(), std::string_view(), handler,
@@ -405,7 +410,7 @@ void apply_enchantment_visions(
                 result.condition = [owner, enchantment_name, handler, description_id,
                                     target_inputs = description.target_inputs ? description.target_inputs : vision.target_inputs,
                                     load_character_inputs = source.load_character_inputs](
-                const const_dialogue & dialogue ) {
+                    const const_dialogue & dialogue ) {
                     return invoke_enchantment_condition_handler(
                                owner, enchantment_name, "vision_description",
                                description_id, handler, dialogue, load_character_inputs, target_inputs ).value_or( false );
@@ -520,7 +525,7 @@ void character_content_transaction::impl::apply_enchantment()
             const std::string handler = source.condition_handler;
             native.dialog_condition = [owner, enchantment_name, handler,
                                        load_character_inputs = source.load_character_inputs](
-            const const_dialogue & dialogue ) {
+                const const_dialogue & dialogue ) {
                 return invoke_enchantment_condition_handler(
                            owner, enchantment_name, "activation", std::string_view(),
                            handler, dialogue, load_character_inputs ).value_or( false );

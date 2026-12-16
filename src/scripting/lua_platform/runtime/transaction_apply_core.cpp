@@ -118,7 +118,7 @@ void content_transaction::impl::apply_damage_metadata()
                               damage_info_order::info_disp::BASIC :
                               damage_info_order::info_disp::DETAILED;
         const auto assign_section = []( damage_info_order::damage_info_order_entry & target,
-        const damage_info_order_section_definition_data & value ) {
+                                        const damage_info_order_section_definition_data & value ) {
             target.order = static_cast<int>( value.order );
             target.show_type = value.show_type;
         };
@@ -177,8 +177,8 @@ void content_transaction::impl::apply_construction_and_vehicle_parts()
         vpart_location native;
         native.id = id;
         native.was_loaded = true;
-        native.name = no_translation( entry.definition->name );
-        native.description = no_translation( entry.definition->description );
+        native.name = to_translation( entry.definition->name );
+        native.description = to_translation( entry.definition->description );
         native.z_order = static_cast<int>( entry.definition->z_order );
         native.list_order = static_cast<int>( entry.definition->list_order );
         detail::vehicle_part_location_registry().restore( native );
@@ -220,7 +220,7 @@ void content_transaction::impl::apply_visual_and_combat_metadata()
             native.values_.push_back( std::move( value ) );
         }
         std::sort( native.values_.begin(), native.values_.end(),
-        []( const mood_face_value & left, const mood_face_value & right ) {
+                   []( const mood_face_value & left, const mood_face_value & right ) {
             return left.value() > right.value();
         } );
         detail::mood_face_registry().restore( native );
@@ -266,7 +266,7 @@ void content_transaction::impl::apply_visual_and_combat_metadata()
         limb_score native;
         native.id = id;
         native.src.emplace_back( id, mod_id( owner ) );
-        native._name = no_translation( entry.definition->name );
+        native._name = to_translation( entry.definition->name );
         native.wound_affect = entry.definition->affected_by_wounds;
         native.encumb_affect = entry.definition->affected_by_encumbrance;
         native.was_loaded = true;
@@ -299,8 +299,8 @@ void content_transaction::impl::apply_overmap_metadata()
         native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
         native.land_use_code = static_cast<int>( source.code );
-        native.name = no_translation( source.name );
-        native.detailed_definition = no_translation( source.description );
+        native.name = to_translation( source.name );
+        native.detailed_definition = to_translation( source.description );
         native.symbol = source.symbol;
         native.color = color_from_string( source.color, report_color_error::no );
         detail::overmap_land_use_code_registry().restore( native );
@@ -319,7 +319,7 @@ void content_transaction::impl::apply_overmap_metadata()
             oter_vision::level level;
             level.blends_adjacent = source.blends_adjacent;
             if( !source.blends_adjacent ) {
-                level.name = no_translation( source.name );
+                level.name = to_translation( source.name );
                 level.symbol = source.symbol;
                 level.color = color_from_string( source.color, report_color_error::no );
                 level.looks_like = source.looks_like;
@@ -503,9 +503,9 @@ void content_transaction::impl::apply_addictions_and_modifiers()
         add_type native;
         native.id = id;
         native.was_loaded = true;
-        native._name = no_translation( source.name );
-        native._type_name = no_translation( source.type_name );
-        native._desc = no_translation( source.description );
+        native._name = to_translation( source.name );
+        native._type_name = to_translation( source.type_name );
+        native._desc = to_translation( source.description );
         native._craving_morale = source.craving_morale.empty() ?
                                  morale_type::NULL_ID() : morale_type( source.craving_morale );
         native._builtin.clear();
@@ -533,7 +533,7 @@ void content_transaction::impl::apply_addictions_and_modifiers()
         native.id = id;
         native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
-        native.desc = no_translation( source.description );
+        native.desc = to_translation( source.description );
         native.modtype = source.operation == "add" ? character_modifier::ADD :
                          source.operation == "multiply" ? character_modifier::MULT :
                          character_modifier::NONE;

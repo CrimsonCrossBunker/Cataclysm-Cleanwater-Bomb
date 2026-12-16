@@ -147,7 +147,10 @@ function M.notice(text, speaker, interlocutor, vars, item_id)
 end
 
 function M.emit_sound_at(pos, volume, kind, message, ambient)
-    if pos then services.sound.emit(pos, volume, kind, message, ambient) end
+    if pos then
+        local msg = type(message) == "string" and services.translate(message) or message
+        services.sound.emit(pos, volume, kind, msg, ambient)
+    end
 end
 
 function M.var_num_opt(actor, key)
