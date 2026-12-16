@@ -23,7 +23,7 @@ ccb.content.define_terrain {
         destroyed_field = { "fd_splinters", 1 },
     },
     deconstruct = {
-        terrain = "t_open_air_rooved",
+        terrain = "t_floor",
         drops = { { item = "nail", charges = { 4, 8 } }, { item = "2x4", count = { 0, 4 } } },
     },
 }
@@ -126,6 +126,14 @@ ccb.content.define_terrain {
     roof = "t_flat_roof",
     connect_groups = "INDOORFLOOR",
     flags = { "TRANSPARENT", "GOES_DOWN", "INDOORS", "PLACE_ITEM", "SUPPORTS_ROOF" },
+    deconstruct = {
+        terrain = "t_floor",
+        drops = {
+            { item = "2x4", count = { 8, 12 } },
+            { item = "wood_beam", count = { 1, 2 } },
+            { item = "nail", charges = { 30, 50 } },
+        },
+    },
 }
 
 ccb.content.define_terrain {
@@ -137,6 +145,14 @@ ccb.content.define_terrain {
     color = "yellow",
     move_cost = 2,
     flags = { "TRANSPARENT", "GOES_DOWN", "PLACE_ITEM" },
+    deconstruct = {
+        terrain = "t_dirt",
+        drops = {
+            { item = "2x4", count = { 8, 12 } },
+            { item = "wood_beam", count = { 1, 2 } },
+            { item = "nail", charges = { 30, 50 } },
+        },
+    },
 }
 
 ccb.content.define_terrain {
@@ -148,6 +164,14 @@ ccb.content.define_terrain {
     move_cost = 2,
     connect_groups = "INDOORFLOOR",
     flags = { "SUPPORTS_ROOF", "TRANSPARENT", "GOES_UP", "INDOORS", "PLACE_ITEM" },
+    deconstruct = {
+        terrain = "t_floor",
+        drops = {
+            { item = "2x4", count = { 8, 12 } },
+            { item = "wood_beam", count = { 1, 2 } },
+            { item = "nail", charges = { 30, 50 } },
+        },
+    },
 }
 
 ccb.content.define_terrain {
@@ -194,6 +218,10 @@ ccb.content.define_terrain {
     color = "dark_gray",
     move_cost = 2,
     flags = { "TRANSPARENT", "GOES_UP", "PLACE_ITEM", "DIFFICULT_Z" },
+    deconstruct = {
+        terrain = "t_floor",
+        drops = { { item = "mc_steel_chunk", count = { 1, 4 } }, { item = "scrap", count = { 4, 10 } } },
+    },
     bash = {
         minimum_strength = 20,
         maximum_strength = 150,
@@ -213,6 +241,10 @@ ccb.content.define_terrain {
     color = "dark_gray",
     move_cost = 2,
     flags = { "TRANSPARENT", "GOES_DOWN", "PLACE_ITEM", "DIFFICULT_Z" },
+    deconstruct = {
+        terrain = "t_floor",
+        drops = { { item = "mc_steel_chunk", count = { 1, 4 } }, { item = "scrap", count = { 4, 10 } } },
+    },
     bash = {
         minimum_strength = 20,
         maximum_strength = 150,
@@ -231,6 +263,10 @@ ccb.content.define_terrain {
     color = "dark_gray",
     move_cost = 2,
     flags = { "TRANSPARENT", "GOES_UP", "GOES_DOWN", "PLACE_ITEM", "DIFFICULT_Z" },
+    deconstruct = {
+        terrain = "t_ladder_down",
+        drops = { { item = "mc_steel_chunk", count = { 1, 4 } }, { item = "scrap", count = { 4, 10 } } },
+    },
     bash = {
         minimum_strength = 20,
         maximum_strength = 150,
@@ -328,6 +364,10 @@ ccb.content.define_terrain {
     color = "dark_gray",
     move_cost = 2,
     flags = { "TRANSPARENT", "ROAD", "TRANSPARENT_FLOOR", "Z_TRANSPARENT" },
+    deconstruct = {
+        terrain = "t_open_air",
+        drops = { { item = "rock", count = { 6, 12 } }, { item = "pebble", count = { 20, 60 } } },
+    },
 }
 
 ccb.content.define_terrain {
@@ -340,6 +380,10 @@ ccb.content.define_terrain {
     color = "dark_gray",
     move_cost = 2,
     flags = { "TRANSPARENT", "ROAD", "RAMP_DOWN", "TRANSPARENT_FLOOR", "Z_TRANSPARENT" },
+    deconstruct = {
+        terrain = "t_open_air",
+        drops = { { item = "rock", count = { 6, 12 } }, { item = "pebble", count = { 20, 60 } } },
+    },
 }
 
 ccb.content.define_terrain {
@@ -352,6 +396,10 @@ ccb.content.define_terrain {
     color = "dark_gray",
     move_cost = 2,
     flags = { "ROAD", "RAMP_UP" },
+    deconstruct = {
+        terrain = "t_dirt",
+        drops = { { item = "rock", count = { 6, 12 } }, { item = "pebble", count = { 20, 60 } } },
+    },
 }
 
 ccb.content.define_terrain {
@@ -364,6 +412,10 @@ ccb.content.define_terrain {
     color = "dark_gray",
     move_cost = 2,
     flags = { "TRANSPARENT", "ROAD" },
+    deconstruct = {
+        terrain = "t_dirt",
+        drops = { { item = "rock", count = { 6, 12 } }, { item = "pebble", count = { 20, 60 } } },
+    },
 }
 
 ccb.content.define_terrain {
@@ -374,6 +426,10 @@ ccb.content.define_terrain {
     color = "brown",
     move_cost = 2,
     flags = { "TRANSPARENT", "TRANSPARENT_FLOOR", "Z_TRANSPARENT" },
+    deconstruct = {
+        terrain = "t_open_air",
+        drops = { { item = "material_soil", count = { 20, 40 } }, { item = "2x4", count = { 2, 6 } }, { item = "rock", count = { 8, 15 } } },
+    },
 }
 
 ccb.content.define_terrain {
@@ -386,6 +442,10 @@ ccb.content.define_terrain {
     color = "brown",
     move_cost = 2,
     flags = { "TRANSPARENT", "RAMP_DOWN", "TRANSPARENT_FLOOR", "Z_TRANSPARENT" },
+    deconstruct = {
+        terrain = "t_open_air",
+        drops = { { item = "material_soil", count = { 20, 40 } }, { item = "2x4", count = { 2, 6 } }, { item = "rock", count = { 8, 15 } } },
+    },
 }
 
 ccb.content.define_terrain {
@@ -398,6 +458,10 @@ ccb.content.define_terrain {
     color = "brown",
     move_cost = 2,
     flags = { "RAMP_UP" },
+    deconstruct = {
+        terrain = "t_dirt",
+        drops = { { item = "material_soil", count = { 20, 40 } }, { item = "2x4", count = { 2, 6 } }, { item = "rock", count = { 8, 15 } } },
+    },
 }
 
 ccb.content.define_terrain {
@@ -408,6 +472,10 @@ ccb.content.define_terrain {
     color = "brown",
     move_cost = 2,
     flags = { "TRANSPARENT" },
+    deconstruct = {
+        terrain = "t_dirt",
+        drops = { { item = "material_soil", count = { 20, 40 } }, { item = "2x4", count = { 2, 6 } }, { item = "rock", count = { 8, 15 } } },
+    },
 }
 
 ccb.content.define_terrain {
@@ -420,6 +488,10 @@ ccb.content.define_terrain {
     color = "light_gray",
     move_cost = 2,
     flags = { "TRANSPARENT", "ROAD", "TRANSPARENT_FLOOR", "Z_TRANSPARENT" },
+    deconstruct = {
+        terrain = "t_open_air",
+        drops = { { item = "rock", count = { 6, 12 } }, { item = "pebble", count = { 20, 60 } } },
+    },
 }
 
 ccb.content.define_terrain {
@@ -432,6 +504,10 @@ ccb.content.define_terrain {
     color = "light_gray",
     move_cost = 2,
     flags = { "TRANSPARENT", "ROAD", "RAMP_DOWN", "TRANSPARENT_FLOOR", "Z_TRANSPARENT" },
+    deconstruct = {
+        terrain = "t_open_air",
+        drops = { { item = "rock", count = { 6, 12 } }, { item = "pebble", count = { 20, 60 } } },
+    },
 }
 
 ccb.content.define_terrain {
@@ -444,6 +520,10 @@ ccb.content.define_terrain {
     color = "light_gray",
     move_cost = 2,
     flags = { "ROAD", "RAMP_UP" },
+    deconstruct = {
+        terrain = "t_dirt",
+        drops = { { item = "rock", count = { 6, 12 } }, { item = "pebble", count = { 20, 60 } } },
+    },
 }
 
 ccb.content.define_terrain {
@@ -454,6 +534,10 @@ ccb.content.define_terrain {
     color = "light_gray",
     move_cost = 2,
     flags = { "TRANSPARENT", "ROAD" },
+    deconstruct = {
+        terrain = "t_dirt",
+        drops = { { item = "rock", count = { 6, 12 } }, { item = "pebble", count = { 20, 60 } } },
+    },
 }
 
 ccb.content.define_terrain {
@@ -466,6 +550,10 @@ ccb.content.define_terrain {
     color = "brown",
     move_cost = 2,
     flags = { "TRANSPARENT", "GOES_DOWN", "PLACE_ITEM" },
+    deconstruct = {
+        terrain = "t_dirt",
+        drops = { { item = "rock", count = { 6, 12 } }, { item = "material_soil", count = { 10, 25 } } },
+    },
 }
 
 ccb.content.define_terrain {
@@ -478,6 +566,10 @@ ccb.content.define_terrain {
     color = "brown",
     move_cost = 2,
     flags = { "TRANSPARENT", "GOES_UP", "PLACE_ITEM" },
+    deconstruct = {
+        terrain = "t_dirt",
+        drops = { { item = "rock", count = { 6, 12 } }, { item = "material_soil", count = { 10, 25 } } },
+    },
 }
 
 ccb.content.define_terrain {
@@ -548,6 +640,10 @@ ccb.content.define_terrain {
     color = "dark_gray",
     move_cost = 2,
     flags = { "TRANSPARENT", "RAIL", "TRANSPARENT_FLOOR", "Z_TRANSPARENT" },
+    deconstruct = {
+        terrain = "t_open_air",
+        drops = { { item = "rock", count = { 6, 12 } }, { item = "material_gravel", count = { 4, 8 } }, { item = "scrap", count = { 2, 6 } } },
+    },
 }
 
 ccb.content.define_terrain {
@@ -560,6 +656,10 @@ ccb.content.define_terrain {
     color = "dark_gray",
     move_cost = 2,
     flags = { "TRANSPARENT", "RAIL", "RAMP_DOWN", "TRANSPARENT_FLOOR", "Z_TRANSPARENT" },
+    deconstruct = {
+        terrain = "t_open_air",
+        drops = { { item = "rock", count = { 6, 12 } }, { item = "material_gravel", count = { 4, 8 } }, { item = "scrap", count = { 2, 6 } } },
+    },
 }
 
 ccb.content.define_terrain {
@@ -572,6 +672,10 @@ ccb.content.define_terrain {
     color = "dark_gray",
     move_cost = 2,
     flags = { "RAIL", "RAMP_UP" },
+    deconstruct = {
+        terrain = "t_dirt",
+        drops = { { item = "rock", count = { 6, 12 } }, { item = "material_gravel", count = { 4, 8 } }, { item = "scrap", count = { 2, 6 } } },
+    },
 }
 
 ccb.content.define_terrain {
@@ -584,6 +688,10 @@ ccb.content.define_terrain {
     color = "dark_gray",
     move_cost = 2,
     flags = { "TRANSPARENT", "RAIL" },
+    deconstruct = {
+        terrain = "t_dirt",
+        drops = { { item = "rock", count = { 6, 12 } }, { item = "material_gravel", count = { 4, 8 } }, { item = "scrap", count = { 2, 6 } } },
+    },
 }
 
 ccb.content.define_terrain {
@@ -596,6 +704,10 @@ ccb.content.define_terrain {
     color = "light_gray",
     move_cost = 2,
     flags = { "TRANSPARENT", "ROAD", "TRANSPARENT_FLOOR", "Z_TRANSPARENT" },
+    deconstruct = {
+        terrain = "t_open_air",
+        drops = { { item = "rock", count = { 5, 10 } }, { item = "scrap", count = { 3, 6 } }, { item = "material_sand", count = { 25, 60 } } },
+    },
 }
 
 ccb.content.define_terrain {
@@ -608,6 +720,10 @@ ccb.content.define_terrain {
     color = "light_gray",
     move_cost = 2,
     flags = { "TRANSPARENT", "ROAD", "RAMP_DOWN", "TRANSPARENT_FLOOR", "Z_TRANSPARENT" },
+    deconstruct = {
+        terrain = "t_open_air",
+        drops = { { item = "rock", count = { 5, 10 } }, { item = "scrap", count = { 3, 6 } }, { item = "material_sand", count = { 25, 60 } } },
+    },
 }
 
 ccb.content.define_terrain {
@@ -620,6 +736,10 @@ ccb.content.define_terrain {
     color = "light_gray",
     move_cost = 2,
     flags = { "ROAD", "RAMP_UP" },
+    deconstruct = {
+        terrain = "t_dirt",
+        drops = { { item = "rock", count = { 5, 10 } }, { item = "scrap", count = { 3, 6 } }, { item = "material_sand", count = { 25, 60 } } },
+    },
 }
 
 ccb.content.define_terrain {
@@ -630,4 +750,8 @@ ccb.content.define_terrain {
     color = "light_gray",
     move_cost = 2,
     flags = { "TRANSPARENT", "ROAD" },
+    deconstruct = {
+        terrain = "t_dirt",
+        drops = { { item = "rock", count = { 5, 10 } }, { item = "scrap", count = { 3, 6 } }, { item = "material_sand", count = { 25, 60 } } },
+    },
 }
