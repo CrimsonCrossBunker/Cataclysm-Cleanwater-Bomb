@@ -69,24 +69,9 @@ double uncalibrated_liquid_fuel_input_w( const vpart_info &data, double shaft_w,
     return ( shaft_w + loss ) / efficiency;
 }
 
-std::set<int> collect_local_engine_axles( const vehicle &veh, const std::set<int> &axles )
+std::set<int> collect_local_engine_axles( const vehicle &veh, const std::set<int> &/*axles*/ )
 {
-    std::set<int> local_axles;
-    for( const int p : veh.engines ) {
-        const vehicle_part &source = veh.parts[p];
-        if( source.has_flag( vp_flag::carried_flag ) || !source.is_available() ||
-            ( veh.engine_on && !ccb::domains::vehicles::fuel::is_engine_on( veh, source ) ) ) {
-            continue;
-        }
-        int local_axle = *axles.begin();
-        for( const int axle : axles ) {
-            if( std::abs( axle - source.mount.x() ) < std::abs( local_axle - source.mount.x() ) ) {
-                local_axle = axle;
-            }
-        }
-        local_axles.insert( local_axle );
-    }
-    return local_axles;
+    return ccb::domains::vehicles::drivetrain::diagnose_driveline( veh ).local_axles;
 }
 
 struct exhaust_graph_inputs {
@@ -417,92 +402,12 @@ void vehicle::configure_exhaust( map &here )
 
 std::vector<int> vehicle::driven_wheels() const
 {
-    std::vector<int> healthy;
-    std::set<int> axles;
-    for( const int p : wheelcache ) {
-        const vehicle_part &wheel = parts[p];
-        if( wheel.removed || wheel.is_fake || wheel.has_flag( vp_flag::carried_flag ) ) {
-            continue;
-        }
-        axles.insert( wheel.mount.x() );
-        if( wheel.is_available() ) {
-            healthy.push_back( p );
-        }
-    }
-    if( !tags.count( "DRIVELINE_REQUIRED" ) || axles.empty() ) {
-        return healthy;
-    }
-    const vehicle_part *engine = nullptr;
-    for( const int p : engines ) {
-        const vehicle_part &candidate = parts[p];
-        if( !candidate.has_flag( vp_flag::carried_flag ) && candidate.is_available() &&
-            ( !engine || candidate.info().power > engine->info().power ) ) {
-            engine = &candidate;
-        }
-    }
-    if( !engine ) {
-        return {};
-    }
-    const std::set<int> local_axles = collect_local_engine_axles( *this, axles );
-    std::set<int> differentials;
-    std::set<int> live_differentials;
-    bool shaft = false;
-    bool transfer = false;
-    bool transfer_present = false;
-    for( const vehicle_part &p : parts ) {
-        if( p.removed || p.is_fake || p.has_flag( vp_flag::carried_flag ) || p.mount_level != 0 ) {
-            continue;
-        }
-        if( p.info().has_flag( "DRIVE_DIFFERENTIAL" ) && axles.count( p.mount.x() ) ) {
-            differentials.insert( p.mount.x() );
-            if( p.is_available() ) {
-                live_differentials.insert( p.mount.x() );
-            }
-        }
-        shaft = shaft || ( p.is_available() && p.info().has_flag( "DRIVE_SHAFT" ) );
-        if( p.info().has_flag( "TRANSFER_CASE" ) ) {
-            transfer_present = true;
-            transfer = transfer || p.is_available();
-        }
-    }
-    const bool transverse = engine->info().has_flag( "SELECTABLE_ORIENTATION" ) &&
-                            std::abs( units::sin( engine->direction ) ) > 0.5;
-    const bool local_driven_axle = std::any_of( differentials.begin(), differentials.end(),
-    [&]( int axle ) {
-        return local_axles.count( axle ) != 0;
-    } );
-    const bool remote_drive = shaft && ( transfer ||
-                                         ( !local_driven_axle && !transverse && !transfer_present ) );
-    std::vector<int> result;
-    for( const int p : healthy ) {
-        const int axle = parts[p].mount.x();
-        if( live_differentials.count( axle ) && ( local_axles.count( axle ) || remote_drive ) ) {
-            result.push_back( p );
-        }
-    }
-    return result;
+    return ccb::domains::vehicles::drivetrain::diagnose_driveline( *this ).driven_wheels;
 }
 
 std::string vehicle::drive_layout() const
 {
-    const std::vector<int> driven = driven_wheels();
-    if( driven.empty() ) {
-        return "disconnected";
-    }
-    int front = std::numeric_limits<int>::min();
-    int rear = std::numeric_limits<int>::max();
-    for( const int p : wheelcache ) {
-        front = std::max( front, parts[p].mount.x() );
-        rear = std::min( rear, parts[p].mount.x() );
-    }
-    const double middle = ( static_cast<double>( front ) + rear ) / 2;
-    bool front_drive = false;
-    bool rear_drive = false;
-    for( const int p : driven ) {
-        front_drive = front_drive || parts[p].mount.x() > middle;
-        rear_drive = rear_drive || parts[p].mount.x() <= middle;
-    }
-    return front_drive && rear_drive ? "AWD" : front_drive ? "FWD" : "RWD";
+    return ccb::domains::vehicles::drivetrain::diagnose_driveline( *this ).layout;
 }
 
 double vehicle::driveline_efficiency() const

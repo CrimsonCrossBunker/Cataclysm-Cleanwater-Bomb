@@ -14,6 +14,8 @@
 #include "domains/systems/hash_utils.h"
 #include "domains/map/line.h"
 #include "sim/map/map_world_access.h"
+#include "domains/worldgen/mapgen_functions.h"
+#include "domains/worldgen/mapgen_parameter.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/map/point.h"
@@ -119,8 +121,11 @@ mapgendata::mapgendata( const tripoint_abs_omt &over, map &mp, const float densi
                 }
                 mapgen_args_ = **maybe_args;
             } else {
-                debugmsg( "mapgen params expected but no overmap special found for terrain %s",
-                          terrain_type_.id().str() );
+                const mapgen_parameters expected = get_map_special_params( terrain_type_->get_mapgen_id() );
+                if( !expected.map.empty() ) {
+                    debugmsg( "mapgen params expected but no overmap special found for terrain %s",
+                              terrain_type_.id().str() );
+                }
             }
         }
     }

@@ -624,5 +624,6 @@ void overmap::unserialize( const JsonObject &jsobj )
             om_member.read( riot_damage );
         }
     }
+    release_orphaned_special_metadata();
     migrate_camps( camps_to_place );
 }

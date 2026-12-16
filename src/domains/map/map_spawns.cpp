@@ -186,6 +186,7 @@ void ccb::domains::maps::spawn_monsters_submap( map &map_self,  const tripoint_r
     }
     const tripoint_bub_ms gp_ms = rebase_bub( coords::project_to<coords::ms>( gp ) );
 
+    std::vector<spawn_point> remaining_spawns;
     // The list of spawns on the submap might be updated while we are iterating it.
     // For example, `monster::on_load` -> `monster::try_reproduce` calls `map::add_spawn`.
     // Therefore, this intentionally uses old-school indexed for-loop with re-check against `.size()` each step.
@@ -194,6 +195,7 @@ void ccb::domains::maps::spawn_monsters_submap( map &map_self,  const tripoint_r
         const spawn_point i = current_submap->spawns[sp_i]; // intentional copy
         const tripoint_bub_ms center = gp_ms + rebase_rel( i.pos );
         const tripoint_range<tripoint_bub_ms> points = map_self.points_in_radius( center, 3 );
+        int unplaced = 0;
 
         for( int j = 0; j < i.count; j++ ) {
             monster tmp( i.mission_id > 0 ? i.type : north_america::regional_monster(
@@ -212,13 +214,11 @@ void ccb::domains::maps::spawn_monsters_submap( map &map_self,  const tripoint_r
                 }
             }
 
-            if( i.mission_id > 0 && rt != nullptr && rt->missions() != nullptr ) {
-                mission *found_mission = rt->missions()->find( i.mission_id );
+            mission *found_mission = ( i.mission_id > 0 && rt != nullptr && rt->missions() != nullptr ) ?
+                                     rt->missions()->find( i.mission_id ) : nullptr;
+            if( i.mission_id > 0 ) {
                 if( found_mission != nullptr ) {
                     tmp.mission_ids = { i.mission_id };
-                    if( found_mission->get_type().goal == MGOAL_KILL_MONSTERS ) {
-                        found_mission->register_kill_needed();
-                    }
                 }
             }
             if( i.name.has_value() ) {
@@ -235,11 +235,17 @@ void ccb::domains::maps::spawn_monsters_submap( map &map_self,  const tripoint_r
                 tmp.ammo = tmp.type->starting_ammo;
             }
 
-            // This can fail, but there isn't much we can do about it if it does. We could output some
-            // kind of info message, but, again, it's unlikely to result in anything that can be acted on.
-            monster *const placed = rt != nullptr ?
-                ccb::domains::game::place_critter_at_or_within( *rt, make_shared_fast<monster>( tmp ),
-                        &map_self, center, points ) : nullptr;
+            monster *placed = rt != nullptr ?
+                              ccb::domains::game::place_critter_at_or_within(
+                                  *rt, make_shared_fast<monster>( tmp ),
+                                  &map_self, center, points ) : nullptr;
+            if( placed == nullptr && i.mission_id > 0 && rt != nullptr ) {
+                const tripoint_range<tripoint_bub_ms> wide_points =
+                    map_self.points_in_radius( center, 10 );
+                placed = ccb::domains::game::place_critter_at_or_within(
+                             *rt, make_shared_fast<monster>( tmp ),
+                             &map_self, center, wide_points );
+            }
             // CCB: mapgen spawns must catch up with world time, as 0.G/0.H did by calling on_load()
             // right here. The 0.I spawn-placement rework dropped that call, so in a world started
             // long after the Cataclysm freshly generated monsters stayed unevolved until the
@@ -247,14 +253,25 @@ void ccb::domains::maps::spawn_monsters_submap( map &map_self,  const tripoint_r
             // on_load()) and leave mission targets alone so MGOAL_KILL_MONSTERS still sees its
             // original target type.
             if( placed != nullptr ) {
+                if( i.mission_id > 0 && found_mission != nullptr &&
+                    found_mission->get_type().goal == MGOAL_KILL_MONSTERS ) {
+                    found_mission->register_kill_needed();
+                }
                 if( i.mission_id <= 0 ) {
                     placed->try_upgrade( false );
                 }
                 placed->initialize_weather_exposure();
+            } else if( i.mission_id > 0 ) {
+                ++unplaced;
             }
         }
+        if( unplaced > 0 ) {
+            spawn_point pending = i;
+            pending.count = unplaced;
+            remaining_spawns.push_back( std::move( pending ) );
+        }
     }
-    current_submap->spawns.clear();
+    current_submap->spawns = std::move( remaining_spawns );
 }
 
 

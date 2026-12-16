@@ -42,7 +42,9 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/submap.h"
 #include "sim/world/world_runtime.h"
 
 
@@ -60,6 +62,50 @@ static monster *find_mission_monster( const ccb::sim::WorldRuntime *const wr, co
         }
     }
     return nullptr;
+}
+
+static bool missing_kill_monster_target_cleared( const mission &miss,
+        const Character &player_character )
+{
+    const ccb::sim::WorldRuntime *const wr =
+        miss.world() != nullptr ? miss.world() : player_character.world();
+    const tripoint_abs_omt target_omt = miss.get_target();
+    if( wr == nullptr || wr->primary_map() == nullptr || wr->creatures() == nullptr ||
+        target_omt.is_invalid() ||
+        rl_dist( player_character.pos_abs_omt().xy(), target_omt.xy() ) > 5 ) {
+        return false;
+    }
+    const map &primary = *wr->primary_map();
+    const tripoint_abs_sm base_sm = project_to<coords::sm>( target_omt );
+    const point_rel_sm base_rel = base_sm.xy() - primary.get_abs_sub().xy();
+    for( int dy = 0; dy < 2; ++dy ) {
+        for( int dx = 0; dx < 2; ++dx ) {
+            const tripoint_rel_sm gp( base_rel.x() + dx, base_rel.y() + dy, target_omt.z() );
+            if( !primary.grid_view().inbounds_grid( gp.x(), gp.y(), gp.z() ) ) {
+                return false;
+            }
+            const submap *const sm = primary.get_submap_at_grid( gp );
+            if( sm == nullptr || sm->last_touched == calendar::turn_zero ) {
+                return false;
+            }
+            for( const spawn_point &sp : sm->spawns ) {
+                if( sp.mission_id == miss.get_id() ) {
+                    return false;
+                }
+            }
+        }
+    }
+    for( Creature &critter : wr->creatures()->all_creatures() ) {
+        const monster *const mon = critter.as_monster();
+        if( mon == nullptr || mon->is_dead() ) {
+            continue;
+        }
+        if( mon->mission_ids.count( miss.get_id() ) ||
+            ( mon->friendly == 0 && mon->pos_abs_omt() == target_omt ) ) {
+            return false;
+        }
+    }
+    return true;
 }
 
 void mission::step_complete( const int _step )
@@ -449,11 +495,14 @@ bool mission::is_complete( const character_id &_npc_id,
 
         case MGOAL_TALK_TO_NPC:
         case MGOAL_ASSASSINATE:
-        case MGOAL_KILL_MONSTER:
         case MGOAL_KILL_MONSTERS:
         case MGOAL_KILL_NEMESIS:
         case MGOAL_COMPUTER_TOGGLE:
             return step >= 1;
+
+        case MGOAL_KILL_MONSTER:
+            return step >= 1 ||
+                   missing_kill_monster_target_cleared( *this, player_character );
 
         case MGOAL_KILL_MONSTER_TYPE:
             return ccb::domains::character::get_kill_statistics( player_character ).kill_count( monster_type ) >=

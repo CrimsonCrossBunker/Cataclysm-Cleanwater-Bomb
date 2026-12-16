@@ -244,6 +244,7 @@
     <ClInclude Include="..\src\domains\worldgen\mapgen_primitives.h" />
     <ClInclude Include="..\src\domains\worldgen\mod_tileset.h" />
     <ClInclude Include="..\src\domains\worldgen\north_america.h" />
+    <ClInclude Include="..\src\domains\worldgen\north_america_agriculture_internal.h" />
     <ClInclude Include="..\src\domains\worldgen\north_america_ecology.h" />
     <ClInclude Include="..\src\domains\worldgen\north_america_ecology_internal.h" />
     <ClInclude Include="..\src\domains\worldgen\north_america_elevation.h" />
@@ -700,6 +701,7 @@
     <ClCompile Include="..\src\domains\vehicles\vehicle_control_shift.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_damage_repair.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_decks.cpp" />
+    <ClCompile Include="..\src\domains\vehicles\vehicle_driveline_diag.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_drivetrain.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_electronics.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_engines_fuel.cpp" />
@@ -787,6 +789,7 @@
     <ClCompile Include="..\src\domains\worldgen\mod_tileset.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_agriculture.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\north_america_agriculture_cover.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_ecology.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_elevation_dem.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_elevation_grading.cpp" />
@@ -845,6 +848,7 @@
     <ClCompile Include="..\src\domains\worldgen\overmap_special_mutable_data.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_specials_place.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_specials_place_batch.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\overmap_specials_placement_helpers.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_terrain.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_terrain_match.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_terrain_types.cpp" />
@@ -852,6 +856,7 @@
     <ClCompile Include="..\src\domains\worldgen\overmap_water_rivers.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_worldgen.cpp" />
     <ClCompile Include="..\src\domains\worldgen\plant_climate.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\plant_climate_crops.cpp" />
     <ClCompile Include="..\src\domains\worldgen\plant_climate_phenology.cpp" />
     <ClCompile Include="..\src\domains\worldgen\regional_climate.cpp" />
     <ClCompile Include="..\src\domains\worldgen\regional_settings.cpp" />
@@ -1149,6 +1154,7 @@
     <ClCompile Include="..\src\legacy_frontends\sdl\cata_tiles_sprite_resolve.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\cata_tiles_static_layers.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\cata_tiles_subtile.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\sdl\cata_tiles_subtile_preview.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\cata_tiles_zlevel_rows.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\dynamic_tile_capture.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\font_loader.cpp" />

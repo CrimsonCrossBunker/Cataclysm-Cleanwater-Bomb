@@ -36,6 +36,7 @@ extern "C" {
 #endif
 
 #include "domains/systems/achievement.h"
+#include "domains/systems/achievement_internal.h"
 #include "domains/character/addiction.h"
 #include "domains/worldgen/ascii_art.h"
 #include "domains/character/bionics.h"

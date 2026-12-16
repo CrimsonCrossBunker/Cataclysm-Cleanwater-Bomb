@@ -63,6 +63,7 @@ namespace
 
 struct regional_site_style {
     ter_str_id siding;
+    ter_str_id barn_siding;
     ter_str_id diner_floor;
     furn_str_id farm_storage;
     furn_str_id diner_table;
@@ -71,30 +72,34 @@ struct regional_site_style {
 const regional_site_style &site_style_at( point_abs_ms pos )
 {
     static const regional_site_style northern = {
-        ter_str_id( "t_wood_wall_gray" ), ter_str_id( "t_linoleum_white" ),
-        furn_str_id( "f_rack_wood" ), furn_str_id( "f_table" )
+        ter_str_id( "t_wood_wall_gray" ), ter_str_id( "t_wood_wall_gray" ),
+        ter_str_id( "t_linoleum_white" ), furn_str_id( "f_rack_wood" ),
+        furn_str_id( "f_table" )
     };
     static const regional_site_style pacific = {
-        ter_str_id( "t_wood_wall_brown" ), ter_str_id( "t_linoleum_gray" ),
-        furn_str_id( "f_rack_wood" ),
+        ter_str_id( "t_wood_wall_brown" ), ter_str_id( "t_wood_wall_brown" ),
+        ter_str_id( "t_linoleum_gray" ), furn_str_id( "f_rack_wood" ),
         furn_str_id( "f_table_fancy" )
     };
     static const regional_site_style prairie = {
-        ter_str_id( "t_wood_wall_r" ), ter_str_id( "t_linoleum_gray" ),
-        furn_str_id( "f_rack" ), furn_str_id( "f_table" )
+        ter_str_id( "t_wood_wall_r" ), ter_str_id( "t_wood_wall_r" ),
+        ter_str_id( "t_linoleum_gray" ), furn_str_id( "f_rack" ),
+        furn_str_id( "f_table" )
     };
     static const regional_site_style southern = {
-        ter_str_id( "t_wood_wall_w" ), ter_str_id( "t_linoleum_white" ),
-        furn_str_id( "f_rack_wood" ),
+        ter_str_id( "t_wood_wall_w" ), ter_str_id( "t_wood_wall_w" ),
+        ter_str_id( "t_linoleum_white" ), furn_str_id( "f_rack_wood" ),
         furn_str_id( "f_table_fancy" )
     };
     static const regional_site_style southwest = {
-        ter_str_id( "t_adobe_brick_wall" ), ter_str_id( "t_linoleum_gray" ),
-        furn_str_id( "f_rack_wood" ), furn_str_id( "f_table" )
+        ter_str_id( "t_adobe_brick_wall" ), ter_str_id( "t_adobe_brick_wall" ),
+        ter_str_id( "t_linoleum_gray" ), furn_str_id( "f_rack_wood" ),
+        furn_str_id( "f_table" )
     };
     static const regional_site_style eastern = {
-        ter_str_id( "t_brick_wall" ), ter_str_id( "t_linoleum_white" ),
-        furn_str_id( "f_rack" ), furn_str_id( "f_table_fancy" )
+        ter_str_id( "t_brick_wall" ), ter_str_id( "t_wood_wall_r" ),
+        ter_str_id( "t_linoleum_white" ), furn_str_id( "f_rack" ),
+        furn_str_id( "f_table_fancy" )
     };
     const std::string_view region = north_america::jurisdiction_at( pos );
     const overmap_special_id house = north_america::regional_house_for( region );
@@ -244,11 +249,12 @@ std::optional<tripoint_bub_ms> install_atlas_hvac( mapgendata &dat, double econo
 }
 
 void apply_regional_site_style( map &here, const point_bub_ms &p,
-                                const regional_site_style &style, bool diner, bool farm )
+                                const regional_site_style &style, bool diner, bool farm,
+                                bool barn )
 {
     const ter_id ground = here.ter( p );
     if( ground == ter_t_wall_wood ) {
-        here.ter_set( p, style.siding.id() );
+        here.ter_set( p, ( barn ? style.barn_siding : style.siding ).id() );
     } else if( diner && ( ground == ter_t_linoleum_white || ground == ter_t_linoleum_gray ) ) {
         here.ter_set( p, style.diner_floor.id() );
     }
@@ -257,6 +263,31 @@ void apply_regional_site_style( map &here, const point_bub_ms &p,
     } else if( diner && here.furn( p ) == furn_f_table ) {
         here.furn_set( p, style.diner_table.id() );
     }
+}
+
+bool is_rural_farm_site( std::string_view id )
+{
+    const auto starts = [id]( std::string_view prefix ) {
+        return id.rfind( prefix, 0 ) == 0;
+    };
+    return starts( "2farm_" ) || starts( "farm_" ) || starts( "dairy_farm_" ) ||
+           starts( "house_farm" ) || starts( "rural_house" ) || starts( "desolatebarn" ) ||
+           starts( "barn_aban" ) || starts( "cabin_aban" ) || starts( "orchard_processing" ) ||
+           starts( "orchard_stall" ) || starts( "rural_church" ) || starts( "sugar_house" ) ||
+           starts( "2silos" ) || starts( "coop_chicken" );
+}
+
+bool is_rural_barn_structure( std::string_view id )
+{
+    const auto starts = [id]( std::string_view prefix ) {
+        return id.rfind( prefix, 0 ) == 0;
+    };
+    return starts( "2farm_3" ) || starts( "2farm_4" ) || starts( "2farm_6" ) ||
+           starts( "2farm_7" ) || starts( "2farm_8" ) || starts( "2farm_roof_3" ) ||
+           starts( "2farm_roof_4" ) || starts( "farm_3" ) || starts( "farm_horse_stable" ) ||
+           starts( "farm_horse_carriage" ) || starts( "dairy_farm_" ) ||
+           starts( "farm_dairy_twd_" ) || starts( "desolatebarn" ) || starts( "barn_aban" ) ||
+           starts( "coop_chicken" );
 }
 
 bool try_plant_atlas_street_tree( map &here, const mapgendata &dat, const point_abs_ms &origin,
@@ -354,7 +385,8 @@ void place_atlas_hvac( mapgendata &dat, std::string_view id )
     const bool modest = starts( "trailer_residential" ) || starts( "mobile_home" ) ||
                         starts( "trailer_hub" );
     if( !upscale && !modest && !starts( "house" ) && !starts( "bungalow" ) &&
-        !starts( "rural_house" ) && !starts( "duplex" ) && !starts( "apart" ) &&
+        !starts( "rural_house" ) && !starts( "house_farm" ) && !starts( "farm_2" ) &&
+        !starts( "duplex" ) && !starts( "apart" ) &&
         !starts( "office" ) && !starts( "atlas_campus_dorm" ) ) {
         return;
     }
@@ -396,10 +428,8 @@ void dress_atlas_site( mapgendata &dat, std::string_view id )
         return;
     }
     const bool diner = id == "s_restaurant" || id == "s_restaurant_3";
-    const bool farm = id.rfind( "2farm_", 0 ) == 0 ||
-                      ( id.rfind( "farm_", 0 ) == 0 && id.size() == 6 ) ||
-                      id.rfind( "farm_horse_", 0 ) == 0 || id.rfind( "dairy_farm_", 0 ) == 0 ||
-                      id.rfind( "farm_dairy_twd_", 0 ) == 0;
+    const bool farm = is_rural_farm_site( id );
+    const bool barn = farm && is_rural_barn_structure( id );
     const oter_id &terrain = dat.terrain_type();
     const bool street = terrain->is_road() || terrain->is_highway() ||
                         north_america::is_avenue_flank( terrain ) || terrain->is_highway_reserved();
@@ -417,7 +447,7 @@ void dress_atlas_site( mapgendata &dat, std::string_view id )
         for( int x = 0; x < width; ++x ) {
             const point_bub_ms p( x, y );
             if( style != nullptr ) {
-                apply_regional_site_style( here, p, *style, diner, farm );
+                apply_regional_site_style( here, p, *style, diner, farm, barn );
             } else if( !try_plant_atlas_street_tree( here, dat, origin, p, width, height,
                        street_tree ) ) {
                 return;

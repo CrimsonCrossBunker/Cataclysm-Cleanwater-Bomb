@@ -16,6 +16,8 @@
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
 #include "domains/worldgen/mapgen_functions.h"
+#include "domains/worldgen/north_america.h"
+#include "domains/worldgen/north_america_ecology.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/map/trap.h"
@@ -350,8 +352,7 @@ void process_utf8_mapgen_row(
     const point_rel_ms &total_size, bool fallback_terrain_exists,
     const mapgen_palette &palette, jmapgen_objects &objects )
 {
-    static std::vector<std::string_view> row_keys;
-    row_keys.clear();
+    std::vector<std::string_view> row_keys;
     row_keys.reserve( total_size.x() );
     utf8_display_split_into( row, row_keys );
     if( row_keys.size() < static_cast<size_t>( expected_dim.x() ) ) {
@@ -531,7 +532,7 @@ void mapgen_function_json::generate( mapgendata &md )
         const std::optional<ter_str_id> uniform_ter = predecessor_md.terrain_type()->get_uniform_terrain();
         if( uniform_ter ) {
             ccb::domains::maps::draw_fill_background( *(m),  *uniform_ter );
-        } else {
+        } else if( !north_america::draw_native_habitat( predecessor_md ) ) {
             const std::string function_key = predecessor_md.terrain_type()->get_mapgen_id();
             bool success = run_mapgen_func( function_key, predecessor_md );
 
@@ -542,7 +543,11 @@ void mapgen_function_json::generate( mapgendata &md )
     };
 
     if( predecessor_mapgen != oter_str_id::NULL_ID() ) {
-        mapgendata predecessor_md( md, predecessor_mapgen );
+        const oter_id adapted_predecessor = north_america::active( md.m.world() ) ?
+                                            north_america::native_habitat_terrain(
+                                                md.pos().xy(), predecessor_mapgen ) :
+                                            predecessor_mapgen;
+        mapgendata predecessor_md( md, adapted_predecessor );
         do_predecessor_mapgen( predecessor_md );
     } else if( expects_predecessor() ) {
         if( md.has_predecessor() ) {

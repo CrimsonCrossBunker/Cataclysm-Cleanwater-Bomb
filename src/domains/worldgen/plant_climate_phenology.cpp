@@ -43,19 +43,11 @@
 
 namespace
 {
-struct weighted_crop {
-    field_crop crop;
-    unsigned weight;
-};
-
 struct photoperiod_reference_point {
     regional_climate::coordinates location;
     std::pair<double, double> temperatures;
     double sensitivity = 0.0;
 };
-
-const itype_id itype_seed_wheat( "seed_wheat" );
-const itype_id itype_seed_red_winter_wheat( "seed_red_winter_wheat" );
 
 const options_manager *resolve_options( const ccb::sim::WorldRuntime *world )
 {
@@ -63,101 +55,6 @@ const options_manager *resolve_options( const ccb::sim::WorldRuntime *world )
         return world->options();
     }
     return DynamicDataLoader::get_instance().options();
-}
-
-int crop_calendar_day( const JsonValue &value )
-{
-    constexpr std::array<int, 12> month_lengths{{
-            31, 28, 31, 30, 31, 30,
-            31, 31, 30, 31, 30, 31
-        }};
-    const int encoded = value.get_int();
-    const int month = encoded / 100;
-    const int day = encoded % 100;
-    if( month < 1 || month > 12 || day < 1 || day > month_lengths[month - 1] ) {
-        value.throw_error( "Expected a planting or harvest date in MMDD form" );
-    }
-    const int quarter = ( month - 1 ) / 3;
-    const int within_quarter = ( month - 1 ) % 3;
-    constexpr std::array<int, 3> month_start = { 0, 31, 61 };
-    return quarter * 91 + month_start[within_quarter] +
-           std::min( day, within_quarter == 0 ? 31 : 30 ) - 1;
-}
-
-weighted_crop parse_weighted_crop( const JsonValue &row )
-{
-    const JsonArray values = row.get_array();
-    const int weight = values.get_int( 1 );
-    if( weight <= 0 || weight > 100 ) {
-        row.throw_error( "Field crop weights must be between 1 and 100" );
-    }
-    const int planting = crop_calendar_day( values[2] );
-    const int harvest = crop_calendar_day( values[3] );
-    const int default_offset = planting > harvest ? -1 : 0;
-    int year_offset = default_offset;
-    std::optional<double> photoperiod;
-    if( values.size() > 4 ) {
-        const JsonObject cultivar = values.get_object( 4 );
-        year_offset = cultivar.get_int( "planting_year_offset", default_offset );
-        if( cultivar.has_member( "photoperiod_sensitivity" ) ) {
-            photoperiod = cultivar.get_float( "photoperiod_sensitivity" );
-            if( *photoperiod < 0 || *photoperiod > 1 ) {
-                row.throw_error( "Photoperiod sensitivity must be between 0 and 1" );
-            }
-        }
-    }
-    if( year_offset != default_offset ) {
-        row.throw_error( "Field planting year must match the planting and harvest dates" );
-    }
-    return {
-        { itype_id( values.get_string( 0 ) ), planting, harvest, year_offset, photoperiod },
-        static_cast<unsigned>( weight )
-    };
-}
-
-const std::vector<weighted_crop> &regional_field_options( point_abs_omt field )
-{
-    static const auto profiles = [] {
-        std::unordered_map<std::string, std::vector<weighted_crop>> result;
-        read_from_file_json( PATH_INFO::datadir_path() / "raw" / "north_america_field_crops.json",
-                             [&]( const JsonValue & data )
-        {
-            const JsonObject root = data.get_object();
-            root.allow_omitted_members();
-            for( const JsonMember entry : root.get_object( "regions" ) ) {
-                std::vector<weighted_crop> &options = result[entry.name()];
-                for( const JsonValue row : entry.get_array() ) {
-                    options.push_back( parse_weighted_crop( row ) );
-                }
-            }
-        } );
-        return result;
-    }();
-    static const std::vector<weighted_crop> empty;
-    const point_abs_ms center = project_to<coords::ms>( field ) + point( SEEX, SEEY );
-    const auto options = profiles.find( std::string( north_america::jurisdiction_at( center ) ) );
-    return options == profiles.end() ? empty : options->second;
-}
-
-std::optional<field_crop> weighted_field_crop( const ccb::sim::WorldRuntime *world,
-        const std::vector<weighted_crop> &options, point_abs_omt field )
-{
-    const unsigned total = std::accumulate( options.begin(), options.end(), 0u,
-    []( unsigned sum, const weighted_crop &choice ) {
-        return sum + choice.weight;
-    } );
-    if( total == 0 ) {
-        return std::nullopt;
-    }
-    unsigned roll = static_cast<unsigned>(
-                        ccb::internal::plant_climate_split::field_hash( world, field ) % total );
-    for( const weighted_crop &choice : options ) {
-        if( roll < choice.weight ) {
-            return choice.crop;
-        }
-        roll -= choice.weight;
-    }
-    return std::nullopt;
 }
 
 double crop_solar_angle( const ccb::sim::WorldRuntime *world, time_point date )
@@ -282,76 +179,6 @@ ccb::internal::plant_climate_split::crop_day build_crop_day(
     return result;
 }
 
-std::optional<time_point> field_sowing_at( const ccb::sim::WorldRuntime *world,
-        const field_crop &crop, point_abs_omt field, time_point when )
-{
-    field_crop local = crop;
-    // Stagger adjacent fields within the local planting window without varying within a field.
-    const int planting_delay = static_cast<int>(
-                                   ( ccb::internal::plant_climate_split::field_hash( world, field ) >> 8 ) % 10 );
-    if( crop.seed.is_valid() && crop.seed->seed && crop.seed->seed->climate &&
-        crop.planting_year_offset == 0 && crop.planting_day < crop.harvest_day ) {
-        if( world == nullptr || world->weather() == nullptr ) {
-            return std::nullopt;
-        }
-        const crop_climate_profile &growth = *crop.seed->seed->climate;
-        const auto *cell = ccb::internal::plant_climate_split::cell_at(
-                               world, snow_climate_cell( tripoint_abs_omt( field, 0 ) ),
-                               world->weather()->get_cur_weather_gen() );
-        const int latest = std::min( crop.harvest_day - 1, crop.planting_day + 35 );
-        local.planting_day = std::min( latest, crop.planting_day + planting_delay );
-        if( cell != nullptr && cell->normals ) {
-            const double minimum = std::max( 5.0, growth.base_c + 2.0 );
-            for( int day = crop.planting_day; day <= latest; ++day ) {
-                const auto temperature = regional_climate::temperature_for_day( *cell->normals, day );
-                if( temperature.mean_c >= minimum && temperature.mean_c - temperature.daily_range_c >=
-                    std::max( growth.min_c, growth.base_c - 5 ) ) {
-                    local.planting_day = std::min( latest, day + planting_delay );
-                    return local.sowing_date( world, when );
-                }
-            }
-            return std::nullopt;
-        }
-    } else if( crop.planting_year_offset < 0 ) {
-        local.planting_day = std::min( crop.planting_day + planting_delay,
-                                       regional_climate::model_year_days - 1 );
-    }
-    return local.sowing_date( world, when );
-}
-
-std::optional<field_crop> match_existing_field_crop( const ccb::sim::WorldRuntime *world,
-        const std::vector<weighted_crop> &options, point_abs_omt origin,
-        const itype_id &existing_seed )
-{
-    const weighted_crop *matching = nullptr;
-    const weighted_crop *winter_wheat = nullptr;
-    for( const weighted_crop &choice : options ) {
-        if( choice.crop.seed == existing_seed ) {
-            matching = &choice;
-        }
-        if( choice.crop.seed == itype_seed_red_winter_wheat ) {
-            winter_wheat = &choice;
-        }
-    }
-    if( existing_seed == itype_seed_wheat && winter_wheat != nullptr ) {
-        const std::size_t h = ccb::internal::plant_climate_split::field_hash( world, origin );
-        if( !matching || h % ( matching->weight + winter_wheat->weight ) < winter_wheat->weight ) {
-            return winter_wheat->crop;
-        }
-    }
-    if( matching != nullptr ) {
-        return matching->crop;
-    }
-    if( existing_seed.is_valid() && existing_seed->seed && existing_seed->seed->climate ) {
-        const crop_climate_profile &climate = *existing_seed->seed->climate;
-        if( climate.vernalization_days > 0 ) {
-            return field_crop{ existing_seed, 273, 211, -1 };
-        }
-        return field_crop{ existing_seed, climate.base_c >= 8 ? 125 : 105, 303, 0 };
-    }
-    return std::nullopt;
-}
-
 std::optional<int> compute_fruit_ripe_day( const fruit_climate_profile &fruit,
         const regional_climate::normals &normals )
 {
@@ -371,8 +198,10 @@ std::optional<int> compute_fruit_ripe_day( const fruit_climate_profile &fruit,
     for( int elapsed = 1; elapsed < ccb::internal::plant_climate_split::model_days; ++elapsed ) {
         const int day = ( elapsed + coldest ) % ccb::internal::plant_climate_split::model_days;
         const auto &sample = means[day];
-        const double rain = normals.months[sample.month].precipitation_mm /
-                            ( sample.month % 3 == 0 ? 31 : 30 );
+        constexpr int quarter_days = ccb::internal::plant_climate_split::model_days / 4;
+        const int base_month = quarter_days / 3;
+        const int month_days = base_month + ( sample.month % 3 < quarter_days % 3 ? 1 : 0 );
+        const double rain = normals.months[sample.month].precipitation_mm / month_days;
         stored_rain = std::min( stored_rain + rain, need * 14 );
         const double heat = growth.heat_units( sample.mean_c - sample.daily_range_c,
                                                sample.mean_c + sample.daily_range_c );
@@ -566,6 +395,43 @@ double estimated_photoperiod_sensitivity( const ccb::sim::WorldRuntime *world,
     return cell->photoperiod.emplace( seed, sensitivity ).first->second;
 }
 
+std::optional<time_point> field_sowing_at( const ccb::sim::WorldRuntime *world,
+        const field_crop &crop, point_abs_omt field, time_point when )
+{
+    field_crop local = crop;
+    // Stagger adjacent fields within the local planting window without varying within a field.
+    const int planting_delay = static_cast<int>(
+                                   ( field_hash( world, field ) >> 8 ) % 10 );
+    if( crop.seed.is_valid() && crop.seed->seed && crop.seed->seed->climate &&
+        crop.planting_year_offset == 0 && crop.planting_day < crop.harvest_day ) {
+        if( world == nullptr || world->weather() == nullptr ) {
+            return std::nullopt;
+        }
+        const crop_climate_profile &growth = *crop.seed->seed->climate;
+        const auto *cell = cell_at( world, snow_climate_cell( tripoint_abs_omt( field, 0 ) ),
+                                    world->weather()->get_cur_weather_gen() );
+        const int sowing_window = std::max( 1, ccb::internal::plant_climate_split::model_days / 10 );
+        const int latest = std::min( crop.harvest_day - 1, crop.planting_day + sowing_window );
+        local.planting_day = std::min( latest, crop.planting_day + planting_delay );
+        if( cell != nullptr && cell->normals ) {
+            const double minimum = std::max( 5.0, growth.base_c + 2.0 );
+            for( int day = crop.planting_day; day <= latest; ++day ) {
+                const auto temperature = regional_climate::temperature_for_day( *cell->normals, day );
+                if( temperature.mean_c >= minimum && temperature.mean_c - temperature.daily_range_c >=
+                    std::max( growth.min_c, growth.base_c - 5 ) ) {
+                    local.planting_day = std::min( latest, day + planting_delay );
+                    return local.sowing_date( world, when );
+                }
+            }
+            return std::nullopt;
+        }
+    } else if( crop.planting_year_offset < 0 ) {
+        local.planting_day = std::min( crop.planting_day + planting_delay,
+                                       regional_climate::model_year_days - 1 );
+    }
+    return local.sowing_date( world, when );
+}
+
 } // namespace ccb::internal::plant_climate_split
 
 crop_climate_profile crop_climate_profile::load( const JsonObject &jo )
@@ -628,46 +494,6 @@ std::optional<time_point> field_crop::sowing_date( const ccb::sim::WorldRuntime 
     }
     const time_point planted = harvest_year + year * planting_year_offset + day_offset( planting_day );
     return planted <= when ? std::optional<time_point>( planted ) : std::nullopt;
-}
-
-std::optional<field_crop> regional_field_crop( const ccb::sim::WorldRuntime *world,
-        point_abs_omt field, const itype_id &existing_seed )
-{
-    const point_abs_omt origin = existing_seed.is_null() ?
-                                 ccb::internal::plant_climate_split::field_origin( world, field ) : field;
-    const auto &options = regional_field_options( origin );
-    if( !existing_seed.is_null() ) {
-        return match_existing_field_crop( world, options, origin, existing_seed );
-    }
-    auto *const state = ccb::internal::plant_climate_split::try_slot_state( world );
-    if( state == nullptr ) {
-        return std::nullopt;
-    }
-    if( const auto known = state->field_crops.find( origin ); known != state->field_crops.end() ) {
-        return known->second;
-    }
-    const time_point cataclysm_start = calendar::start_of_cataclysm_for( world );
-    std::vector<weighted_crop> in_season;
-    std::copy_if( options.begin(), options.end(), std::back_inserter( in_season ),
-    [&]( const weighted_crop &choice ) {
-        return choice.crop.seed.is_valid() && choice.crop.seed->seed &&
-               regional_field_sowing( world, choice.crop, origin, cataclysm_start );
-    } );
-    if( options.empty() && ccb::internal::plant_climate_split::is_crop_field( world, field ) ) {
-        const auto wheat = regional_field_crop( world, origin, itype_seed_wheat );
-        if( wheat && regional_field_sowing( world, *wheat, origin, cataclysm_start ) ) {
-            in_season.push_back( { *wheat, 1 } );
-        }
-    }
-    return state->field_crops.emplace( origin,
-                                       weighted_field_crop( world, in_season, origin ) ).first->second;
-}
-
-std::optional<time_point> regional_field_sowing( const ccb::sim::WorldRuntime *world,
-        const field_crop &crop, point_abs_omt field, time_point when )
-{
-    return field_sowing_at( world, crop,
-                            ccb::internal::plant_climate_split::field_origin( world, field ), when );
 }
 
 int fruit_model_day( const ccb::sim::WorldRuntime *const world, time_point when )

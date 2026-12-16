@@ -337,6 +337,8 @@ class vehicle
         int avail_part_with_feature( int p, vpart_bitflags f ) const;
         int avail_linkable_part( const point_rel_ms &pt, bool to_ports ) const;
         int avail_linkable_part( const tripoint_rel_ms &pt, bool to_ports ) const;
+        int avail_linkable_part_at( const tripoint_rel_ms &mount, const tripoint_rel_ms &precalc_pos,
+                                    bool to_ports, int64_t preferred_part_uid = 0 ) const;
         bool has_part( const std::string &flag, bool enabled = false ) const;
         bool has_part( map *here, const tripoint_bub_ms &pos, const std::string &flag,
                        bool enabled = false ) const;

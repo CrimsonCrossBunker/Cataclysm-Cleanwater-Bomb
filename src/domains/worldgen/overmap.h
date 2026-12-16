@@ -154,6 +154,8 @@ class overmap
 
         void clear_mon_groups();
         void clear_overmap_special_placements();
+        void release_special_tile( const tripoint_om_omt &p );
+        void release_orphaned_special_metadata();
         void clear_cities();
         void clear_connections_out();
         void place_special_forced( const overmap_special_id &special_id, const tripoint_om_omt &p,
@@ -482,6 +484,8 @@ class overmap
 
         static bool is_amongst_locations( const oter_id &oter,
                                           const cata::flat_set<string_id<overmap_location>> &locations );
+        bool is_amongst_locations_at( const tripoint_om_omt &p,
+                                      const cata::flat_set<string_id<overmap_location>> &locations ) const;
 
         bool can_place_special( const overmap_special &special, const tripoint_om_omt &p,
                                 om_direction::type dir, bool must_be_unexplored, int margin = 1 ) const;
@@ -512,14 +516,19 @@ class overmap
                                    const std::vector<north_america::terrain> &coast );
         void place_atlas_roads( const std::vector<north_america::road_cell> &network,
                                 const std::vector<north_america::terrain> &coast );
-        void place_atlas_field_access();
         void place_atlas_intercity_roads( const std::vector<north_america::road_cell> &atlas_streets );
         bool build_atlas_rural_special_connection( const tripoint_om_omt &entrance,
                 const overmap_connection &connection, bool must_be_unexplored,
                 cube_direction initial_dir );
         void connect_atlas_closest_points( const std::vector<point_om_omt> &points, int z,
                                            const overmap_connection &connection );
-        // Walk sectors to attempt placing specials (optionally including optional specials).
+        void place_atlas_field_access();
+        /**
+         * Walk over the overmap and attempt to place specials.
+         * @param enabled_specials vector of objects that track specials being placed.
+         * @param sectors sectors in which to attempt placement.
+         * @param place_optional restricts attempting to place specials that have met their minimum count in the first pass.
+         */
         void place_specials_pass( overmap_special_batch &enabled_specials,
                                   om_special_sectors &sectors, bool place_optional, bool must_be_unexplored );
         // Attempt to place specials within one sector.

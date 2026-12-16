@@ -158,17 +158,32 @@ std::optional<item_location> try_form_loc( Character &you, map *here,
     if( you.has_item( it ) ) {
         return form_loc_recursive( you, it );
     }
-    if( here ) {
-        map_cursor mc( here, p );
-        if( mc.has_item( it ) ) {
-            return form_loc_recursive( mc, it );
+    if( !here ) {
+        return std::nullopt;
+    }
+    map_cursor mc( here, p );
+    if( mc.has_item( it ) ) {
+        return form_loc_recursive( mc, it );
+    }
+    const optional_vpart_position vp = here->veh_at( p );
+    if( !vp ) {
+        return std::nullopt;
+    }
+    vehicle &veh = vp->vehicle();
+    vehicle_cursor vc( veh, vp->part_index() );
+    if( vc.has_item( it ) ) {
+        return form_loc_recursive( vc, it );
+    }
+    if( !veh.is_subtile() ) {
+        return std::nullopt;
+    }
+    for( const int part_idx : veh.parts_at_world_tile( veh.part( vp->part_index() ).precalc[0] ) ) {
+        if( part_idx == static_cast<int>( vp->part_index() ) ) {
+            continue;
         }
-        const optional_vpart_position vp = here->veh_at( p );
-        if( vp ) {
-            vehicle_cursor vc( vp->vehicle(), vp->part_index() );
-            if( vc.has_item( it ) ) {
-                return form_loc_recursive( vc, it );
-            }
+        vehicle_cursor sub_vc( veh, part_idx );
+        if( sub_vc.has_item( it ) ) {
+            return form_loc_recursive( sub_vc, it );
         }
     }
     return std::nullopt;

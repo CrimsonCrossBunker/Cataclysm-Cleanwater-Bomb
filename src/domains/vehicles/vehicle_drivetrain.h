@@ -3,6 +3,7 @@
 #define CATA_SRC_DOMAINS_VEHICLES_VEHICLE_DRIVETRAIN_H
 
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -12,11 +13,52 @@
 class Character;
 class map;
 class vehicle;
+class vpart_info;
 struct vehicle_part;
 struct vpslot_transmission;
 
 namespace ccb::domains::vehicles::drivetrain
 {
+
+enum class driveline_issue {
+    none,
+    no_driveline_required,
+    no_wheels,
+    no_working_engine,
+    no_differential,
+    misaligned_differential,
+    broken_differential,
+    missing_propeller_shaft,
+    broken_propeller_shaft,
+    transfer_case_broken,
+    transverse_needs_transfer_case,
+    remote_axle_needs_transfer_case,
+};
+
+struct driveline_status {
+    std::vector<int> driven_wheels;
+    std::set<int> wheel_axles;
+    std::set<int> local_axles;
+    std::set<int> live_differential_axles;
+    std::set<int> broken_differential_axles;
+    bool requires_driveline = false;
+    bool has_working_engine = false;
+    bool engine_transverse = false;
+    bool has_shaft = false;
+    bool shaft_present = false;
+    bool has_transfer = false;
+    bool transfer_present = false;
+    bool misaligned_differential = false;
+    std::string layout;
+    driveline_issue issue = driveline_issue::none;
+    std::string disconnect_reason;
+};
+
+driveline_status diagnose_driveline( const vehicle &veh );
+std::string format_driveline_status_line( const vehicle &veh );
+std::string format_driveline_detail_hint( const vehicle &veh );
+std::string format_driveline_install_hint( const vehicle &veh, const vpart_info &part,
+        const point_rel_ms &mount_xy );
 
 inline constexpr double floor_height_m = 4.0;
 

@@ -106,6 +106,8 @@ double estimated_photoperiod_sensitivity( const ccb::sim::WorldRuntime *world,
 std::size_t field_hash( const ccb::sim::WorldRuntime *world, point_abs_omt field );
 bool is_crop_field( const ccb::sim::WorldRuntime *world, point_abs_omt field );
 point_abs_omt field_origin( const ccb::sim::WorldRuntime *world, point_abs_omt field );
+std::optional<time_point> field_sowing_at( const ccb::sim::WorldRuntime *world,
+        const field_crop &crop, point_abs_omt field, time_point when );
 
 } // namespace ccb::internal::plant_climate_split
 

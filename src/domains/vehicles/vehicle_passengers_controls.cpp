@@ -63,6 +63,9 @@
 
 using namespace ccb::internal::vehicle_split;
 
+static const efftype_id effect_pet( "pet" );
+static const efftype_id effect_tied( "tied" );
+
 static const proficiency_id proficiency_prof_athlete_basic( "prof_athlete_basic" );
 static const proficiency_id proficiency_prof_athlete_expert( "prof_athlete_expert" );
 static const proficiency_id proficiency_prof_athlete_master( "prof_athlete_master" );
@@ -151,12 +154,21 @@ std::vector<rider_data> vehicle::get_riders() const
     }
     for( const vpart_reference &vp : get_avail_parts( VPFLAG_BOARDABLE ) ) {
         Creature *rider = creatures->creature_at( vp.pos_abs() );
-        if( rider != nullptr && seen_riders.insert( rider ).second ) {
-            rider_data r;
-            r.prt = vp.part_index();
-            r.psg = rider;
-            res.emplace_back( r );
+        if( rider == nullptr || !seen_riders.insert( rider ).second ) {
+            continue;
         }
+        if( monster *const mon = rider->as_monster() ) {
+            const bool allied_rider = mon->friendly != 0 || mon->has_effect( effect_pet ) ||
+                                      mon->has_effect( effect_harnessed ) ||
+                                      mon->has_effect( effect_tied );
+            if( !allied_rider ) {
+                continue;
+            }
+        }
+        rider_data r;
+        r.prt = vp.part_index();
+        r.psg = rider;
+        res.emplace_back( r );
     }
     return res;
 }

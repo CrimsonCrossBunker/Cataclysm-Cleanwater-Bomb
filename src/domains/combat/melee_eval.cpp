@@ -1,5 +1,6 @@
 #include "domains/combat/melee.h"
 #include "sim/world/choice_session.h"
+#include "sim/world/world_runtime.h"
 
 #include "combat_internal.h"
 
@@ -178,17 +179,25 @@ double ccb::domains::character::evaluate_weapon_internal( const Character &char_
             return cached_value->second;
         }
     }
-    // Needed because evaluation includes electricity via linked cables.
-    const map &here = target_map( char_self );
-
-    bool allowed = can_use_gun && maybe_weapon.is_gun() && ( !use_silent || ccb::domains::items::is_silent( maybe_weapon ) );
+    // Needed because evaluation includes electricity via linked cables when on an active map.
+    const bool has_map = char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr;
+    const bool allowed = can_use_gun && maybe_weapon.is_gun() && ( !use_silent || ccb::domains::items::is_silent( maybe_weapon ) );
+    int shots = pretend_ammo;
+    if( allowed ) {
+        if( has_map ) {
+            shots = std::max( ccb::domains::items::shots_remaining( maybe_weapon, target_map( char_self ), &char_self ),
+                              pretend_ammo );
+        } else {
+            const int req = ccb::domains::items::ammo_required( maybe_weapon );
+            const int local_shots = req > 0 ? maybe_weapon.ammo_remaining( &char_self ) / req : 0;
+            shots = std::max( local_shots, pretend_ammo );
+        }
+    }
     // According to unmodified evaluation score, NPCs almost always prioritize wielding guns if they have one.
     // This is relatively reasonable, as players can issue commands to NPCs when we do not want them to use ranged weapons.
     // Conversely, we cannot directly issue commands when we want NPCs to prioritize ranged weapons.
     // Note that the scoring method here is different from the 'weapon_value' used elsewhere.
-    double val_gun = allowed ? ccb::domains::character::gun_value( char_self,  maybe_weapon,
-                                          std::max( ccb::domains::items::shots_remaining( maybe_weapon,  here, (&char_self) ), pretend_ammo )
-                                        ) : 0;
+    double val_gun = allowed ? ccb::domains::character::gun_value( char_self, maybe_weapon, shots ) : 0;
     add_msg_debug( debugmode::DF_NPC_ITEMAI,
                    "%s %s valued at <color_light_cyan>%1.2f as a ranged weapon to wield</color>.",
                    char_self.disp_name( true ), maybe_weapon.type->get_id().str(), val_gun );

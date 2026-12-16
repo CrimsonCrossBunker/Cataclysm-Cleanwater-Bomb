@@ -18,6 +18,7 @@
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
+#include "domains/creatures/monster.h"
 #include "domains/systems/debug.h"
 #include "domains/character/effect_source.h"
 #include "domains/systems/enums.h"
@@ -51,7 +52,10 @@ static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cut( "cut" );
 
 static const efftype_id effect_bleed( "bleed" );
+static const efftype_id effect_harnessed( "harnessed" );
+static const efftype_id effect_pet( "pet" );
 static const efftype_id effect_stunned( "stunned" );
+static const efftype_id effect_tied( "tied" );
 
 static const flag_id json_flag_CANNOT_TAKE_DAMAGE( "CANNOT_TAKE_DAMAGE" );
 
@@ -644,9 +648,15 @@ veh_collision vehicle::part_collision( map &here, int part, const tripoint_abs_m
     }
 
     if( is_body_collision ) {
-        // critters on a BOARDABLE part in this vehicle aren't colliding
-        if( ovp && ( &ovp->vehicle() == this ) && get_monster( here, ovp->part_index() ) ) {
-            return ret;
+        // Legitimate allied critters riding on a BOARDABLE part in this vehicle aren't colliding
+        if( ovp && ( &ovp->vehicle() == this ) ) {
+            if( const monster *const rider_mon = get_monster( here, ovp->part_index() ) ) {
+                if( rider_mon->friendly != 0 || rider_mon->has_effect( effect_pet ) ||
+                    rider_mon->has_effect( effect_harnessed ) ||
+                    rider_mon->has_effect( effect_tied ) ) {
+                    return ret;
+                }
+            }
         }
         // we just ran into a fish, so move it out of the way
         if( here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, critter->pos_bub() ) ) {

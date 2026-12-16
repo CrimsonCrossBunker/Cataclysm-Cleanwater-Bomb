@@ -13,6 +13,7 @@
 #include "domains/systems/debug.h"
 #include "domains/character/player_session_state.h"
 #include "domains/map/field_type.h"
+#include "domains/map/map.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/worldgen/mapgen_functions.h"
 #include "domains/missions/mission.h"
@@ -24,6 +25,7 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/weighted_dbl_or_var_list.h"
 #include "domains/game/world_ops.h"
+#include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
 
 static const std::string missing_update_operation =
@@ -194,6 +196,19 @@ ret_val<void> update_mapgen_function_json::update_map_internal(
         p_update_smap.reset();
         if( rt->primary_avatar() != nullptr ) {
             ccb::domains::game::place_player( *rt, rt->primary_avatar()->pos_bub(), true );
+        }
+        primary->invalidate_map_cache( omt_pos.z() );
+        ccb::domains::maps::build_map_cache( *primary, omt_pos.z() );
+        const tripoint_abs_sm base_sm = project_to<coords::sm>( omt_pos );
+        const point_rel_sm base_rel = base_sm.xy() - primary->get_abs_sub().xy();
+        for( int dy = 0; dy < 2; ++dy ) {
+            for( int dx = 0; dx < 2; ++dx ) {
+                const tripoint_rel_sm gp( base_rel.x() + dx, base_rel.y() + dy, omt_pos.z() );
+                if( primary->grid_view().inbounds_grid( gp.x(), gp.y(), gp.z() ) &&
+                    primary->get_submap_at_grid( gp ) != nullptr ) {
+                    ccb::domains::maps::spawn_monsters_submap( *primary, gp, true, false );
+                }
+            }
         }
     }
 

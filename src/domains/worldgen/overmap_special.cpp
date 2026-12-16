@@ -10,6 +10,8 @@
 #include "domains/worldgen/mapgen_parameter.h"
 #include "domains/systems/mapgendata.h"
 #include "domains/systems/memory_fast.h"
+#include "domains/worldgen/north_america.h"
+#include "domains/worldgen/north_america_ecology.h"
 #include "domains/worldgen/overmap_location.h"
 #include "domains/map/point.h"
 #include "domains/systems/translation.h"
@@ -40,6 +42,20 @@ bool overmap::is_amongst_locations( const oter_id &oter,
     [&oter]( const string_id<overmap_location> &loc ) {
         return loc->test( oter );
     } );
+}
+
+bool overmap::is_amongst_locations_at( const tripoint_om_omt &p,
+                                       const cata::flat_set<string_id<overmap_location>> &locations ) const
+{
+    const oter_id &tid = ter( p );
+    if( is_amongst_locations( tid, locations ) ) {
+        return true;
+    }
+    if( p.z() == 0 && north_america::active( world() ) && !overmap_special_placements.count( p ) ) {
+        const oter_id base = north_america::canonical_wilderness_terrain( tid );
+        return base != tid && base.is_valid() && is_amongst_locations( base, locations );
+    }
+    return false;
 }
 
 namespace
