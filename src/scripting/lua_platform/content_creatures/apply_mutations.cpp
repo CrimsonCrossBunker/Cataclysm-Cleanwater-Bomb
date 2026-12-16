@@ -98,21 +98,21 @@ void apply_mutation_scalars_and_handlers(
     if( source.personality ) {
         native.personality_score = cata::make_value<mut_personality_score>();
         native.personality_score->min_aggression = static_cast<int>(
-                source.personality->min_aggression );
+                    source.personality->min_aggression );
         native.personality_score->max_aggression = static_cast<int>(
-                source.personality->max_aggression );
+                    source.personality->max_aggression );
         native.personality_score->min_bravery = static_cast<int>(
                 source.personality->min_bravery );
         native.personality_score->max_bravery = static_cast<int>(
                 source.personality->max_bravery );
         native.personality_score->min_collector = static_cast<int>(
-                source.personality->min_collector );
+                    source.personality->min_collector );
         native.personality_score->max_collector = static_cast<int>(
-                source.personality->max_collector );
+                    source.personality->max_collector );
         native.personality_score->min_altruism = static_cast<int>(
-                source.personality->min_altruism );
+                    source.personality->min_altruism );
         native.personality_score->max_altruism = static_cast<int>(
-                source.personality->max_altruism );
+                    source.personality->max_altruism );
     }
 }
 
@@ -276,6 +276,8 @@ void apply_mutation_body_and_gear(
         native.set_platform_bionic_slot_bonus(
             bodypart_str_id( bodypart ), static_cast<int>( amount ) );
     }
+    native.set_platform_universal_bionic_slots(
+        static_cast<int>( source.universal_bionic_slots ) );
 }
 
 void apply_mutation_attacks_and_triggers(

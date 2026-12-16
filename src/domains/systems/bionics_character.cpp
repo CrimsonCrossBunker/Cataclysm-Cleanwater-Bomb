@@ -180,7 +180,8 @@ bool ccb::domains::character::has_active_bionic( const Character &char_self,  co
     for( const bionic &i : *char_self.body_state().my_bionics ) {
         if( i.id == b ) {
             if( i.is_safe_fuel_on() &&
-                char_self.get_power_level() + 1_kJ > char_self.get_max_power_level() * std::min( 1.0f, i.get_safe_fuel_thresh() ) ) {
+                char_self.get_power_level() + 1_kJ > char_self.get_max_power_level() * std::min( 1.0f,
+                        i.get_safe_fuel_thresh() ) ) {
                 // Inactive due to fuel treshold
                 return false;
             }
@@ -196,7 +197,8 @@ bool ccb::domains::character::has_any_bionic( const Character &char_self )
     return !ccb::domains::character::get_bionics( char_self ).empty();
 }
 
-int ccb::domains::character::get_used_bionics_slots( const Character &char_self,  const bodypart_id &bp )
+int ccb::domains::character::get_used_bionics_slots( const Character &char_self,
+        const bodypart_id &bp )
 {
     int used_slots = 0;
     for( const bionic_id &bid : ccb::domains::character::get_bionics( char_self ) ) {
@@ -209,7 +211,8 @@ int ccb::domains::character::get_used_bionics_slots( const Character &char_self,
     return used_slots;
 }
 
-std::map<bodypart_id, int> ccb::domains::character::bionic_installation_issues( const Character &char_self,  const bionic_id &bioid )
+std::map<bodypart_id, int> ccb::domains::character::bionic_installation_issues(
+    const Character &char_self,  const bionic_id &bioid )
 {
     std::map<bodypart_id, int> issues;
     if( !options_manager::get_option<bool>(
@@ -217,8 +220,17 @@ std::map<bodypart_id, int> ccb::domains::character::bionic_installation_issues( 
             "CBM_SLOTS_ENABLED" ) ) {
         return issues;
     }
+    int available = ccb::domains::character::get_free_universal_bionic_slots( char_self );
     for( const std::pair<const string_id<body_part_type>, size_t> &elem : bioid->occupied_bodyparts ) {
-        const int lacked_slots = elem.second - ccb::domains::character::get_free_bionics_slots( char_self,  elem.first );
+        int lacked_slots = static_cast<int>( elem.second ) -
+                           ccb::domains::character::get_free_bionics_slots( char_self, elem.first );
+        if( lacked_slots <= 0 ) {
+            continue;
+        }
+        // Universal slots answer the shortfall before any body part is reported.
+        const int covered = std::min( available, lacked_slots );
+        available -= covered;
+        lacked_slots -= covered;
         if( lacked_slots > 0 ) {
             issues.emplace( elem.first, lacked_slots );
         }
@@ -226,7 +238,38 @@ std::map<bodypart_id, int> ccb::domains::character::bionic_installation_issues( 
     return issues;
 }
 
-int ccb::domains::character::get_total_bionics_slots( const Character &char_self,  const bodypart_id &bp )
+int ccb::domains::character::get_universal_bionic_slots( const Character &char_self )
+{
+    int slots = 0;
+    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( char_self ) ) {
+        slots += mut->universal_bionic_slot_bonus();
+    }
+    return slots;
+}
+
+int ccb::domains::character::get_used_universal_bionic_slots( const Character &char_self )
+{
+    int used = 0;
+    // A body part only dips into the universal pool once its own capacity is exceeded.
+    for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
+        const int overflow = ccb::domains::character::get_used_bionics_slots( char_self, bp ) -
+                             ccb::domains::character::get_total_bionics_slots( char_self, bp );
+        if( overflow > 0 ) {
+            used += overflow;
+        }
+    }
+    return used;
+}
+
+int ccb::domains::character::get_free_universal_bionic_slots( const Character &char_self )
+{
+    const int free_slots = ccb::domains::character::get_universal_bionic_slots( char_self ) -
+                           ccb::domains::character::get_used_universal_bionic_slots( char_self );
+    return std::max( 0, free_slots );
+}
+
+int ccb::domains::character::get_total_bionics_slots( const Character &char_self,
+        const bodypart_id &bp )
 {
     const bodypart_str_id &id = bp.id();
     int mut_bio_slots = 0;
@@ -236,9 +279,11 @@ int ccb::domains::character::get_total_bionics_slots( const Character &char_self
     return bp->bionic_slots() + mut_bio_slots;
 }
 
-int ccb::domains::character::get_free_bionics_slots( const Character &char_self,  const bodypart_id &bp )
+int ccb::domains::character::get_free_bionics_slots( const Character &char_self,
+        const bodypart_id &bp )
 {
-    return ccb::domains::character::get_total_bionics_slots( char_self,  bp ) - ccb::domains::character::get_used_bionics_slots( char_self,  bp );
+    return ccb::domains::character::get_total_bionics_slots( char_self,
+            bp ) - ccb::domains::character::get_used_bionics_slots( char_self,  bp );
 }
 
 bionic_uid Character::add_bionic( const bionic_id &b, bionic_uid parent_uid,
@@ -702,9 +747,11 @@ void ccb::domains::character::update_last_bionic_uid( const Character &char_self
 {
     // Activities and callbacks retain installed-instance identities. Removing
     // an implant must not let a later installation reuse its identity.
-    char_self.body_state().next_bionic_uid = std::max( char_self.body_state().next_bionic_uid, bionic_uid( 1 ) );
+    char_self.body_state().next_bionic_uid = std::max( char_self.body_state().next_bionic_uid,
+            bionic_uid( 1 ) );
     for( const bionic &bio : *char_self.body_state().my_bionics ) {
-        char_self.body_state().next_bionic_uid = std::max( char_self.body_state().next_bionic_uid, bio.get_uid() + 1 );
+        char_self.body_state().next_bionic_uid = std::max( char_self.body_state().next_bionic_uid,
+                bio.get_uid() + 1 );
     }
 }
 

@@ -893,7 +893,7 @@
         "namespace": "ccb",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-          "line": 133
+          "line": 142
         },
         "direct_roots": [
           "BehaviorDefinition",
@@ -1351,7 +1351,7 @@
         "callee": "platform_v1.creatures_content_transaction.install_creatures_usertypes_monsters_mutations",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-          "line": 232
+          "line": 241
         },
         "surfaces": [
           "platform_v1"
@@ -2822,7 +2822,7 @@
       "registration_name": "BehaviorDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-        "line": 136,
+        "line": 145,
         "installer": "platform_v1.creatures_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -2864,7 +2864,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 139
+                "line": 148
               }
             ]
           },
@@ -2881,7 +2881,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 138
+                "line": 147
               }
             ]
           },
@@ -2932,7 +2932,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 142
+                "line": 151
               }
             ]
           },
@@ -2949,7 +2949,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 143
+                "line": 152
               }
             ]
           },
@@ -2966,7 +2966,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 140
+                "line": 149
               }
             ]
           },
@@ -2983,7 +2983,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 141
+                "line": 150
               }
             ]
           }
@@ -3694,7 +3694,7 @@
       "registration_name": "BodyPartDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-        "line": 210,
+        "line": 219,
         "installer": "platform_v1.creatures_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -3736,7 +3736,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 215
+                "line": 224
               }
             ]
           },
@@ -3753,7 +3753,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 223
+                "line": 232
               }
             ]
           },
@@ -3770,7 +3770,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 226
+                "line": 235
               }
             ]
           },
@@ -3787,7 +3787,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 219
+                "line": 228
               }
             ]
           },
@@ -3804,7 +3804,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 225
+                "line": 234
               }
             ]
           },
@@ -3821,7 +3821,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 217
+                "line": 226
               }
             ]
           },
@@ -3838,7 +3838,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 229
+                "line": 238
               }
             ]
           },
@@ -3855,7 +3855,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 220
+                "line": 229
               }
             ]
           },
@@ -3872,7 +3872,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 212
+                "line": 221
               }
             ]
           },
@@ -3889,7 +3889,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 230
+                "line": 239
               }
             ]
           },
@@ -3906,7 +3906,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 222
+                "line": 231
               }
             ]
           },
@@ -3923,7 +3923,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 213
+                "line": 222
               }
             ]
           },
@@ -3974,7 +3974,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 216
+                "line": 225
               }
             ]
           },
@@ -3991,7 +3991,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 218
+                "line": 227
               }
             ]
           },
@@ -4008,7 +4008,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 214
+                "line": 223
               }
             ]
           },
@@ -4025,7 +4025,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 231
+                "line": 240
               }
             ]
           },
@@ -4042,7 +4042,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 221
+                "line": 230
               }
             ]
           },
@@ -4059,7 +4059,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 227
+                "line": 236
               }
             ]
           },
@@ -4076,7 +4076,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 224
+                "line": 233
               }
             ]
           },
@@ -4093,7 +4093,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 228
+                "line": 237
               }
             ]
           }
@@ -6637,7 +6637,7 @@
       "registration_name": "EffectTypeDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-        "line": 144,
+        "line": 153,
         "installer": "platform_v1.creatures_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -6679,7 +6679,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 150
+                "line": 159
               }
             ]
           },
@@ -6696,7 +6696,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 161
+                "line": 170
               }
             ]
           },
@@ -6713,7 +6713,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 162
+                "line": 171
               }
             ]
           },
@@ -6730,7 +6730,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 163
+                "line": 172
               }
             ]
           },
@@ -6747,7 +6747,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 151
+                "line": 160
               }
             ]
           },
@@ -6764,7 +6764,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 148
+                "line": 157
               }
             ]
           },
@@ -6781,7 +6781,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 169
+                "line": 178
               }
             ]
           },
@@ -6798,7 +6798,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 153
+                "line": 162
               }
             ]
           },
@@ -6815,7 +6815,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 146
+                "line": 155
               }
             ]
           },
@@ -6832,7 +6832,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 155
+                "line": 164
               }
             ]
           },
@@ -6849,7 +6849,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 154
+                "line": 163
               }
             ]
           },
@@ -6866,7 +6866,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 167
+                "line": 176
               }
             ]
           },
@@ -6883,7 +6883,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 152
+                "line": 161
               }
             ]
           },
@@ -6900,7 +6900,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 165
+                "line": 174
               }
             ]
           },
@@ -6917,7 +6917,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 164
+                "line": 173
               }
             ]
           },
@@ -6934,7 +6934,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 147
+                "line": 156
               }
             ]
           },
@@ -6985,7 +6985,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 168
+                "line": 177
               }
             ]
           },
@@ -7002,7 +7002,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 149
+                "line": 158
               }
             ]
           },
@@ -7019,7 +7019,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 159
+                "line": 168
               }
             ]
           },
@@ -7036,7 +7036,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 160
+                "line": 169
               }
             ]
           },
@@ -7053,7 +7053,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 157
+                "line": 166
               }
             ]
           },
@@ -7070,7 +7070,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 158
+                "line": 167
               }
             ]
           },
@@ -7087,7 +7087,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 156
+                "line": 165
               }
             ]
           },
@@ -7104,7 +7104,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 166
+                "line": 175
               }
             ]
           }
@@ -9059,7 +9059,7 @@
       "registration_name": "FieldTypeDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-        "line": 185,
+        "line": 194,
         "installer": "platform_v1.creatures_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -9101,7 +9101,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 191
+                "line": 200
               }
             ]
           },
@@ -9118,7 +9118,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 189
+                "line": 198
               }
             ]
           },
@@ -9135,7 +9135,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 187
+                "line": 196
               }
             ]
           },
@@ -9152,7 +9152,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 190
+                "line": 199
               }
             ]
           },
@@ -9169,7 +9169,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 188
+                "line": 197
               }
             ]
           },
@@ -16045,7 +16045,7 @@
       "registration_name": "MonsterAttackDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-        "line": 170,
+        "line": 179,
         "installer": "platform_v1.creatures_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -16087,7 +16087,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 172
+                "line": 181
               }
             ]
           },
@@ -16104,7 +16104,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 174
+                "line": 183
               }
             ]
           },
@@ -16155,7 +16155,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 175
+                "line": 184
               }
             ]
           },
@@ -16172,7 +16172,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 173
+                "line": 182
               }
             ]
           }
@@ -17497,7 +17497,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 125
+                "line": 134
               }
             ]
           },
@@ -17514,7 +17514,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 126
+                "line": 135
               }
             ]
           },
@@ -17531,7 +17531,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 128
+                "line": 137
               }
             ]
           },
@@ -17548,7 +17548,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 122
+                "line": 131
               }
             ]
           },
@@ -17684,7 +17684,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 127
+                "line": 136
               }
             ]
           },
@@ -17752,7 +17752,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 123
+                "line": 132
               }
             ]
           },
@@ -17769,7 +17769,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 124
+                "line": 133
               }
             ]
           }
@@ -29701,7 +29701,7 @@
       "registration_name": "SubBodyPartDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-        "line": 192,
+        "line": 201,
         "installer": "platform_v1.creatures_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -29743,7 +29743,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 194
+                "line": 203
               }
             ]
           },
@@ -29760,7 +29760,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 197
+                "line": 206
               }
             ]
           },
@@ -29777,7 +29777,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 195
+                "line": 204
               }
             ]
           },
@@ -29828,7 +29828,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 196
+                "line": 205
               }
             ]
           },
@@ -29845,7 +29845,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 198
+                "line": 207
               }
             ]
           }
@@ -33598,7 +33598,7 @@
       "registration_name": "WeakpointSetDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-        "line": 176,
+        "line": 185,
         "installer": "platform_v1.creatures_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -33640,7 +33640,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 180
+                "line": 189
               }
             ]
           },
@@ -33657,7 +33657,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 181
+                "line": 190
               }
             ]
           },
@@ -33674,7 +33674,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 183
+                "line": 192
               }
             ]
           },
@@ -33691,7 +33691,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 182
+                "line": 191
               }
             ]
           },
@@ -33708,7 +33708,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 184
+                "line": 193
               }
             ]
           },
@@ -33725,7 +33725,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 178
+                "line": 187
               }
             ]
           },
@@ -33776,7 +33776,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 179
+                "line": 188
               }
             ]
           }
@@ -34490,7 +34490,7 @@
       "registration_name": "WoundDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-        "line": 199,
+        "line": 208,
         "installer": "platform_v1.creatures_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -34532,7 +34532,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 205
+                "line": 214
               }
             ]
           },
@@ -34549,7 +34549,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 204
+                "line": 213
               }
             ]
           },
@@ -34566,7 +34566,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 209
+                "line": 218
               }
             ]
           },
@@ -34583,7 +34583,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 201
+                "line": 210
               }
             ]
           },
@@ -34600,7 +34600,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 206
+                "line": 215
               }
             ]
           },
@@ -34617,7 +34617,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 202
+                "line": 211
               }
             ]
           },
@@ -34668,7 +34668,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 203
+                "line": 212
               }
             ]
           },
@@ -34685,7 +34685,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 207
+                "line": 216
               }
             ]
           },
@@ -34702,7 +34702,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
-                "line": 208
+                "line": 217
               }
             ]
           }

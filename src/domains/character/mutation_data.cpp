@@ -477,6 +477,7 @@ void mutation_branch::load( const JsonObject &jo, std::string_view src )
 
     load_mutation_relations_and_effects( *this, jo, src );
     load_mutation_body_and_combat_modifiers( *this, jo, bionic_slot_bonuses );
+    optional( jo, was_loaded, "universal_bionic_slots", universal_bionic_slots, 0 );
 }
 
 

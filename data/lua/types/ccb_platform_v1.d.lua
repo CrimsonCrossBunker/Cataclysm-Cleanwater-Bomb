@@ -10694,6 +10694,7 @@ function CcbPlatformContent.define_dialogue_topic(options) end
 ---@field covered_encumbrance? table<string, integer>
 ---@field encumbrance_multipliers? table<string, number>
 ---@field bionic_slots? table<string, integer>
+---@field universal_bionic_slots? integer
 ---@field activation_message? string|LocalizedText
 ---@field cooldown? integer|string Turns or a duration with units.
 ---@field spawn_item? StaticMutationItemAction

@@ -16,6 +16,7 @@
 #include "item.h"
 #include "domains/items/item_location.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "options_helpers.h"
 #include "domains/character/pimpl.h"
 #include "player_helpers.h"
 #include "domains/items/pocket_type.h"
@@ -157,10 +158,12 @@ TEST_CASE( "bionic_weapons", "[bionics] [weapon] [item]" )
 
     GIVEN( "character has two weapon CBM" ) {
         dummy.add_bionic( bio_surgical_razor );
-        bionic &bio2 = ccb::domains::character::bionic_at_index( dummy,  ccb::domains::character::get_bionics( dummy ).size() - 1 );
+        bionic &bio2 = ccb::domains::character::bionic_at_index( dummy,
+                       ccb::domains::character::get_bionics( dummy ).size() - 1 );
         dummy.add_bionic( bio_power_storage );
         dummy.add_bionic( bio_blade );
-        bionic &bio = ccb::domains::character::bionic_at_index( dummy,  ccb::domains::character::get_bionics( dummy ).size() - 1 );
+        bionic &bio = ccb::domains::character::bionic_at_index( dummy,
+                      ccb::domains::character::get_bionics( dummy ).size() - 1 );
         REQUIRE_FALSE( ccb::domains::character::get_bionics( dummy ).empty() );
         REQUIRE_FALSE( dummy.has_weapon() );
 
@@ -222,7 +225,8 @@ TEST_CASE( "bionic_weapons", "[bionics] [weapon] [item]" )
     GIVEN( "character has a customizable weapon CBM" ) {
         bionic_id customizable_weapon_bionic_id( "bio_blade" );
         dummy.add_bionic( customizable_weapon_bionic_id );
-        bionic &customizable_bionic = ccb::domains::character::bionic_at_index( dummy,  dummy.body_state().my_bionics->size() - 1 );
+        bionic &customizable_bionic = ccb::domains::character::bionic_at_index( dummy,
+                                      dummy.body_state().my_bionics->size() - 1 );
         REQUIRE_FALSE( ccb::domains::character::get_bionics( dummy ).empty() );
         REQUIRE_FALSE( dummy.has_weapon() );
         std::set<json_character_flag> *allowed_flags = const_cast<std::set<json_character_flag> *>
@@ -322,7 +326,8 @@ TEST_CASE( "bionic_weapons", "[bionics] [weapon] [item]" )
 
     GIVEN( "character has an activated weapon CBM with a breakable weapon" ) {
         dummy.add_bionic( bio_surgical_razor );
-        bionic &bio = ccb::domains::character::bionic_at_index( dummy,  ccb::domains::character::get_bionics( dummy ).size() - 1 );
+        bionic &bio = ccb::domains::character::bionic_at_index( dummy,
+                      ccb::domains::character::get_bionics( dummy ).size() - 1 );
         bio.set_weapon( item( itype_test_backpack ) );
         REQUIRE_FALSE( ccb::domains::character::get_bionics( dummy ).empty() );
         REQUIRE_FALSE( dummy.has_weapon() );
@@ -411,7 +416,7 @@ TEST_CASE( "fueled_bionics", "[bionics] [item]" )
         // Add fuel. Now it turns on and generates power.
         item gasoline = item( fuel_type_gasoline );
         gasoline.charges = 2;
-        CHECK( ccb::domains::items::can_reload_with( *(gasoline_tank),  gasoline, true ) );
+        CHECK( ccb::domains::items::can_reload_with( *( gasoline_tank ),  gasoline, true ) );
         gasoline_tank->put_in( gasoline, pocket_type::CONTAINER );
         REQUIRE( gasoline_tank->only_item().charges == 2 );
         CHECK( dummy.activate_bionic( bio ) );
@@ -422,7 +427,7 @@ TEST_CASE( "fueled_bionics", "[bionics] [item]" )
 
         ccb::domains::character::suffer( dummy );
         CHECK( units::to_joule( dummy.get_power_level() ) == 17100 );
-        CHECK( ccb::domains::items::empty_container( *(gasoline_tank) ) );
+        CHECK( ccb::domains::items::empty_container( *( gasoline_tank ) ) );
 
         // Run out of fuel
         ccb::domains::character::suffer( dummy );
@@ -445,7 +450,7 @@ TEST_CASE( "fueled_bionics", "[bionics] [item]" )
 
         // Add empty battery. Still won't work
         item battery = item( itype_light_battery_cell );
-        CHECK( ccb::domains::items::can_reload_with( *(bat_compartment),  battery, true ) );
+        CHECK( ccb::domains::items::can_reload_with( *( bat_compartment ),  battery, true ) );
         bat_compartment->put_in( battery, pocket_type::MAGAZINE_WELL );
         REQUIRE( bat_compartment->ammo_remaining( ) == 0 );
         CHECK( ccb::domains::character::get_bionic_fuels( dummy,  bio.id ).empty() );
@@ -457,7 +462,8 @@ TEST_CASE( "fueled_bionics", "[bionics] [item]" )
         REQUIRE( !ccb::domains::character::has_power( dummy ) );
 
         // Add fuel. Now it turns on and generates power.
-        ccb::domains::items::magazine_current( *(bat_compartment) )->ammo_set( battery.ammo_default(), 2 );
+        ccb::domains::items::magazine_current( *( bat_compartment ) )->ammo_set( battery.ammo_default(),
+                2 );
         REQUIRE( bat_compartment->ammo_remaining( ) == 2 );
         CHECK( dummy.activate_bionic( bio ) );
         CHECK_FALSE( ccb::domains::character::get_bionic_fuels( dummy,  bio.id ).empty() );
@@ -490,8 +496,8 @@ TEST_CASE( "fueled_bionics", "[bionics] [item]" )
         dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
         item_location ups = dummy.i_add( item( itype_UPS_ON ) );
         item_location cable = dummy.i_add( item( itype_jumper_cable ) );
-        ccb::domains::items::link( *(cable) ).source = link_state::ups;
-        ccb::domains::items::link( *(cable) ).target = link_state::bio_cable;
+        ccb::domains::items::link( *( cable ) ).source = link_state::ups;
+        ccb::domains::items::link( *( cable ) ).target = link_state::bio_cable;
         ups->set_var( "cable", "plugged_in" );
         cable->active = true;
 
@@ -505,7 +511,7 @@ TEST_CASE( "fueled_bionics", "[bionics] [item]" )
         REQUIRE( !ccb::domains::character::has_power( dummy ) );
 
         // Put empty battery into ups. Still does not work.
-        item ups_mag( ccb::domains::items::magazine_default( *(ups) ) );
+        item ups_mag( ccb::domains::items::magazine_default( *( ups ) ) );
         ups->put_in( ups_mag, pocket_type::MAGAZINE_WELL );
         REQUIRE( ups->ammo_remaining( ) == 0 );
         CHECK( ccb::domains::character::get_bionic_fuels( dummy,  bio.id ).empty() );
@@ -514,7 +520,7 @@ TEST_CASE( "fueled_bionics", "[bionics] [item]" )
         REQUIRE( !ccb::domains::character::has_power( dummy ) );
 
         // Fill the battery. Works now.
-        ccb::domains::items::magazine_current( *(ups) )->ammo_set( ups_mag.ammo_default(), 2 );
+        ccb::domains::items::magazine_current( *( ups ) )->ammo_set( ups_mag.ammo_default(), 2 );
         REQUIRE( ups->ammo_remaining( ) == 2 );
         CHECK( dummy.activate_bionic( bio ) );
         CHECK_FALSE( ccb::domains::character::get_cable_ups( dummy ).empty() );
@@ -559,7 +565,7 @@ TEST_CASE( "fueled_bionics", "[bionics] [item]" )
 
         ccb::domains::character::suffer( dummy );
         CHECK( units::to_joule( dummy.get_power_level() ) == 125000 );
-        CHECK( ccb::domains::items::empty_container( *(woodshed) ) );
+        CHECK( ccb::domains::items::empty_container( *( woodshed ) ) );
 
         // Run out of fuel
         ccb::domains::character::suffer( dummy );
@@ -623,7 +629,7 @@ TEST_CASE( "fueled_bionics", "[bionics] [item]" )
         // Add fuel. Now it turns on and generates power.
         item gasoline = item( fuel_type_gasoline );
         gasoline.charges = 2;
-        CHECK( ccb::domains::items::can_reload_with( *(gasoline_tank),  gasoline, true ) );
+        CHECK( ccb::domains::items::can_reload_with( *( gasoline_tank ),  gasoline, true ) );
         gasoline_tank->put_in( gasoline, pocket_type::CONTAINER );
         REQUIRE( gasoline_tank->only_item().charges == 2 );
         CHECK( dummy.activate_bionic( bio ) );
@@ -634,11 +640,33 @@ TEST_CASE( "fueled_bionics", "[bionics] [item]" )
 
         ccb::domains::character::suffer( dummy );
         CHECK( units::to_joule( dummy.get_power_level() ) == 17100 );
-        CHECK( ccb::domains::items::empty_container( *(gasoline_tank) ) );
+        CHECK( ccb::domains::items::empty_container( *( gasoline_tank ) ) );
 
         // Run out of fuel. Bionic stays on and can be deactivated manually.
         ccb::domains::character::suffer( dummy );
         CHECK( units::to_joule( dummy.get_power_level() ) == 17100 );
         CHECK( dummy.deactivate_bionic( bio ) );
     }
+}
+
+TEST_CASE( "universal_bionic_slots_cover_installation_shortfall", "[bionics][mutations]" )
+{
+    const override_option cbm_slots( "CBM_SLOTS_ENABLED", "true" );
+    clear_avatar();
+    avatar &dummy = get_avatar();
+    const bionic_id probe( "test_bio_universal_probe" );
+    const bodypart_id torso( "torso" );
+    const int probe_slots = static_cast<int>( probe->occupied_bodyparts.at( torso.id() ) );
+    const int needed = probe_slots - ccb::domains::character::get_free_bionics_slots( dummy, torso );
+    REQUIRE( needed > 3 );
+
+    CHECK( ccb::domains::character::get_universal_bionic_slots( dummy ) == 0 );
+    CHECK( ccb::domains::character::bionic_installation_issues( dummy, probe ).at( torso ) == needed );
+
+    dummy.toggle_trait( trait_id( "TEST_UNIVERSAL_BIONIC_SLOTS" ) );
+    CHECK( ccb::domains::character::get_universal_bionic_slots( dummy ) == 3 );
+    CHECK( ccb::domains::character::get_used_universal_bionic_slots( dummy ) == 0 );
+    CHECK( ccb::domains::character::get_free_universal_bionic_slots( dummy ) == 3 );
+    CHECK( ccb::domains::character::bionic_installation_issues( dummy, probe ).at( torso ) ==
+           needed - 3 );
 }

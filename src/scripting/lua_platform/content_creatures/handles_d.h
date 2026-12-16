@@ -303,6 +303,16 @@ struct mutation_definition_handle {
         return *this;
     }
 
+    mutation_definition_handle &integer_value( const std::string &kind,
+            const std::int64_t amount ) {
+        require_building_handle( token, *definition, "mutation" );
+        if( kind == "universal_bionic_slots" ) {
+            definition->universal_bionic_slots = amount;
+            return *this;
+        }
+        throw std::runtime_error( "unknown scalar mutation integer-value kind '" + kind + "'" );
+    }
+
     mutation_definition_handle &decimal_value( const std::string &kind,
             const std::string &id, const double amount ) {
         require_building_handle( token, *definition, "mutation" );
@@ -351,10 +361,10 @@ struct mutation_definition_handle {
         damage.damage_multiplier = options.get_or(
                                        "damage_multiplier", options.get_or( "damage_mult", 1.0 ) );
         damage.unconditional_armor_penetration_multiplier = options.get_or(
-                "unconditional_armor_penetration_multiplier",
-                options.get_or( "unc_arpen_mult", 1.0 ) );
+                    "unconditional_armor_penetration_multiplier",
+                    options.get_or( "unc_arpen_mult", 1.0 ) );
         damage.unconditional_damage_multiplier = options.get_or(
-                "unconditional_damage_multiplier", options.get_or( "unc_damage_mult", 1.0 ) );
+                    "unconditional_damage_multiplier", options.get_or( "unc_damage_mult", 1.0 ) );
         return damage;
     }
 
@@ -362,9 +372,9 @@ struct mutation_definition_handle {
         require_building_handle( token, *definition, "mutation" );
         mutation_attack_definition_data attack;
         attack.player_message = read_text_option_with_alias( options, "player_message",
-            "attack_text_u", {}, "mutation attack player message" );
+                                "attack_text_u", {}, "mutation attack player message" );
         attack.npc_message = read_text_option_with_alias( options, "npc_message",
-            "attack_text_npc", {}, "mutation attack NPC message" );
+                             "attack_text_npc", {}, "mutation attack NPC message" );
         attack.bodypart = options.get_or(
                               "bodypart", options.get_or( "body_part", std::string() ) );
         attack.chance = options.get_or<std::int64_t>( "chance", 0 );
@@ -430,11 +440,11 @@ struct mutation_definition_handle {
             condition.handler = entry.get_or(
                                     "handler", entry.get_or( "condition", std::string() ) );
             condition.message_on = read_text_option_with_alias( entry, "message_on", "msg_on", {},
-                "mutation reflex activation message" );
+                                   "mutation reflex activation message" );
             condition.message_on_type = entry.get_or(
                                             "message_on_type", entry.get_or( "msg_on_type", std::string( "neutral" ) ) );
             condition.message_off = read_text_option_with_alias( entry, "message_off", "msg_off", {},
-                "mutation reflex deactivation message" );
+                                    "mutation reflex deactivation message" );
             condition.message_off_type = entry.get_or(
                                              "message_off_type", entry.get_or( "msg_off_type", std::string( "neutral" ) ) );
             group.push_back( std::move( condition ) );

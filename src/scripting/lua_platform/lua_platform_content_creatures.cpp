@@ -118,14 +118,23 @@ void install_creatures_usertypes_monsters_mutations( sol::table &ccb )
         "transform", &mutation_definition_handle::transform,
         "personality", &mutation_definition_handle::personality,
         "relationship", &mutation_definition_handle::relationship,
-        "integer_value", &mutation_definition_handle::integer_value,
-        "decimal_value", &mutation_definition_handle::decimal_value,
-        "vitamin_absorption", &mutation_definition_handle::vitamin_absorption,
-        "wet_protection", &mutation_definition_handle::wet_protection,
-        "armor", &mutation_definition_handle::armor,
-        "attack", &mutation_definition_handle::attack,
-        "reflex", &mutation_definition_handle::reflex,
-        "comfort", &mutation_definition_handle::comfort );
+        "integer_value", sol::overload(
+            []( mutation_definition_handle & self, const std::string & kind,
+                const std::string & id,
+    const std::int64_t amount ) -> mutation_definition_handle & {
+        return self.integer_value( kind, id, amount );
+    },
+    []( mutation_definition_handle & self, const std::string & kind,
+        const std::int64_t amount ) -> mutation_definition_handle & {
+        return self.integer_value( kind, amount );
+    } ),
+    "decimal_value", &mutation_definition_handle::decimal_value,
+    "vitamin_absorption", &mutation_definition_handle::vitamin_absorption,
+    "wet_protection", &mutation_definition_handle::wet_protection,
+    "armor", &mutation_definition_handle::armor,
+    "attack", &mutation_definition_handle::attack,
+    "reflex", &mutation_definition_handle::reflex,
+    "comfort", &mutation_definition_handle::comfort );
 }
 
 } // namespace
@@ -249,7 +258,7 @@ bool creatures_content_transaction::register_definition( const sol::object &valu
     const auto register_catalog = [this, operation]( auto handle, auto & registrations,
     const char *kind ) {
         content_detail::register_catalog_handle( handle, registrations, pimpl_->token,
-            operation, kind );
+                operation, kind );
     };
 
 #define CATA_CREATURES_REGISTER( handle_type, member, kind ) \
