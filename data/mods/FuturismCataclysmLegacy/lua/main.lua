@@ -9,8 +9,6 @@ require("lua.nested_recipes")
 
 require("lua.requirements")
 
-require("construction_groups")
-
 require("lua.disassembly")
 
 require("lua.weapon_recipes")
