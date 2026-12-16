@@ -30,7 +30,9 @@
 #include "domains/systems/translations.h"
 #include "domains/crafting/construction.h"
 #include "domains/creatures/creature_tracker.h"
+#include "domains/character/effect.h"
 #include "domains/map/field.h"
+#include "domains/systems/json.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/creatures/monster.h"
 #include "domains/map/trap.h"
@@ -190,6 +192,30 @@ std::string build_tile_changes( const ccb::sim::WorldRuntime &rt,
     return out;
 }
 
+namespace
+{
+// A mount marker is not a transferable mount relationship.
+const efftype_id effect_ridden( "ridden" );
+
+std::string monster_effects_json( const monster &subject )
+{
+    const std::vector<std::reference_wrapper<const effect>> effects = subject.get_effects();
+    if( effects.empty() ) {
+        return "[]";
+    }
+    std::ostringstream stream;
+    JsonOut out( stream );
+    out.start_array();
+    for( const effect &entry : effects ) {
+        if( entry.get_id() != effect_ridden ) {
+            out.write( entry );
+        }
+    }
+    out.end_array();
+    return stream.str();
+}
+} // namespace
+
 std::string build_monster_list( const ccb::sim::WorldRuntime &rt,
                                 remote_player_session &recipient,
                                 const tripoint_abs_ms &center, int radius )
@@ -256,10 +282,14 @@ std::string build_monster_list( const ccb::sim::WorldRuntime &rt,
             mon_facing,
             mon_ptr->nickname
         };
-        const std::string rec = ccb::sim::encode_mp_monster_snapshot_json( snap );
+        std::string rec = ccb::sim::encode_mp_monster_snapshot_json( snap );
+        if( !rec.empty() && rec.back() == '}' ) {
+            rec.pop_back();
+            rec += ",\"friendly\":" + std::to_string( mon_ptr->friendly )
+                   + ",\"effects\":" + monster_effects_json( *mon_ptr ) + "}";
+        }
         // Delta gate: emit only if new or changed since last broadcast. nid + id
-        // are stable, so an identical record string means x/y/z/hp/facing are all
-        // unchanged → the client already holds this exact state, omit it.
+        // are sent with the full observed state. An identical record can be omitted.
         auto cached = recipient.replication.server_mon_last_sent.find( nid );
         if( cached != recipient.replication.server_mon_last_sent.end() && cached->second == rec ) {
             ++n_skipped;

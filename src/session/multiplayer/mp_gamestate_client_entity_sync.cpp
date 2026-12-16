@@ -137,7 +137,7 @@ static void spawn_client_host_npc( ccb::sim::WorldRuntime &rt, world_session &se
 }
 
 static void move_client_host_npc_to_bubble( ccb::sim::WorldRuntime &rt, map &m, npc &host_npc,
-                                            const tripoint_bub_ms &bub, bool host_in_vehicle )
+        const tripoint_bub_ms &bub, bool host_in_vehicle )
 {
     // Mirror SP avatar_action::move boarding semantics for the host proxy:
     // unboard from current tile before setpos, board at the new tile if
@@ -418,7 +418,8 @@ ccb::sim::mp_monster_snapshot_record decode_mp_monster_snapshot( const JsonObjec
     ccb::sim::mp_monster_snapshot_record rec;
     const auto &schema = ccb::sim::mp_monster_snapshot_schema();
     schema.apply_defaults( rec );
-    for( const ccb::protocol::field_descriptor<ccb::sim::mp_monster_snapshot_record> &f : schema.fields ) {
+    for( const ccb::protocol::field_descriptor<ccb::sim::mp_monster_snapshot_record> &f :
+         schema.fields ) {
         const std::string key( f.name );
         if( !mo.has_member( key ) || !f.setter ) {
             continue;
@@ -441,6 +442,32 @@ ccb::sim::mp_monster_snapshot_record decode_mp_monster_snapshot( const JsonObjec
         }
     }
     return rec;
+}
+
+// A mount marker is not a transferable mount relationship.
+const efftype_id effect_ridden( "ridden" );
+
+void restore_monster_effects( monster &subject, const JsonObject &record )
+{
+    if( !record.has_array( "effects" ) ) {
+        return;
+    }
+    std::vector<effect> snapshot;
+    for( JsonObject data : record.get_array( "effects" ) ) {
+        const efftype_id id( data.get_string( "eff_type" ) );
+        const bodypart_str_id body_part( data.get_string( "bp" ) );
+        if( !id.is_valid() || id == effect_ridden ||
+            ( !body_part.is_null() && !body_part.is_valid() ) ) {
+            return;
+        }
+        effect entry;
+        entry.deserialize( data );
+        snapshot.push_back( entry );
+    }
+    if( subject.has_effect( effect_ridden ) ) {
+        snapshot.push_back( subject.get_effect( effect_ridden ) );
+    }
+    subject.restore_effects_snapshot( snapshot );
 }
 
 void sync_host_monster_entries( ccb::sim::WorldRuntime &rt, JsonObject &jo, creature_tracker &ct,
@@ -484,9 +511,15 @@ void sync_host_monster_entries( ccb::sim::WorldRuntime &rt, JsonObject &jo, crea
                 best->setpos( target, false );
             }
         }
+        const mtype_id mtype( snap.id );
+        if( mtype.is_valid() && best->type->id != mtype ) {
+            best->restore_replica_type( mtype );
+        }
         if( server_hp > 0 ) {
             best->set_hp( server_hp );
         }
+        best->friendly = mo.get_int( "friendly", best->friendly );
+        restore_monster_effects( *best, mo );
         if( mo.has_member( "nickname" ) ) {
             best->nickname = snap.nickname;
         }
@@ -555,7 +588,7 @@ void cull_out_of_region_phantom_monsters( ccb::sim::WorldRuntime &rt,
         seen_now[key] = strikes;
         phantom_log += mon->type->id.str() + "@dAvatar" +
                        std::to_string( std::max( std::abs( mp.x() - av.x() ),
-                           std::abs( mp.y() - av.y() ) ) ) +
+                                       std::abs( mp.y() - av.y() ) ) ) +
                        "(s" + std::to_string( strikes ) + ") ";
         if( strikes >= PHANTOM_CULL_SYNCS ) {
             phantom_cull.push_back( mon );

@@ -99,10 +99,18 @@ class monster : public Creature
         ccb::sim::ActorCapabilities capabilities() const override;
         std::unique_ptr<talker> make_talker() override;
         std::unique_ptr<const_talker> make_const_talker() const override;
-        bool is_monster() const override { return true; }
-        monster *as_monster() override { return this; }
-        const monster *as_monster() const override { return this; }
-        std::string_view script_actor_kind() const override { return "monster"; }
+        bool is_monster() const override {
+            return true;
+        }
+        monster *as_monster() override {
+            return this;
+        }
+        const monster *as_monster() const override {
+            return this;
+        }
+        std::string_view script_actor_kind() const override {
+            return "monster";
+        }
         std::optional<mtype_id> monster_type_id() const override;
         std::optional<uint64_t> ensure_monster_uid() override;
         std::string_view creature_bodytype() const override;
@@ -110,23 +118,39 @@ class monster : public Creature
         void bind_monster_as_ally( monster &victim ) const override;
         void make_friendly_to_player( int duration = -1 ) override;
         void process_in_field( map &here ) override;
-        void emit_ranged_attack_event( const Character &attacker, const itype_id &weapon_id, const itype_id &ammo_id, bool is_thrown ) const override;
+        void emit_ranged_attack_event( const Character &attacker, const itype_id &weapon_id,
+                                       const itype_id &ammo_id, bool is_thrown ) const override;
         void populate_render_view( creature_render_view &view, FacingDirection facing ) const override;
         bool can_converse_with_player() const override;
         std::string stack_display_name() const override;
-        bool is_friendly_monster() const override { return friendly != 0; }
+        bool is_friendly_monster() const override {
+            return friendly != 0;
+        }
         bool is_hostile_monster_to( const Character &ch ) const override;
-        bool yields_stairs_passage() const override { return friendly == -1; }
-        bool matches_gun_targeting_mask( bool, bool, bool monsters ) const override { return monsters; }
-        bool counts_for_kill_morale() const override { return true; }
+        bool yields_stairs_passage() const override {
+            return friendly == -1;
+        }
+        bool matches_gun_targeting_mask( bool, bool, bool monsters ) const override {
+            return monsters;
+        }
+        bool counts_for_kill_morale() const override {
+            return true;
+        }
         void mark_ranged_hit_by_player() override;
         bool is_monster_of_species( const species_id &spec ) const override;
-        bool can_be_recursively_pushed() const override { return true; }
-        bool uses_hostile_monster_target_power_bonus() const override { return true; }
-        bool can_embed_projectile() const override { return true; }
+        bool can_be_recursively_pushed() const override {
+            return true;
+        }
+        bool uses_hostile_monster_target_power_bonus() const override {
+            return true;
+        }
+        bool can_embed_projectile() const override {
+            return true;
+        }
         bool ignores_projectile_attacker( const Creature &attacker ) const override;
         float threat_difficulty_rating() const override;
-        void report_multi_projectile_hit( int count, const std::string &proj_name, const std::string &dam_desc ) const override;
+        void report_multi_projectile_hit( int count, const std::string &proj_name,
+                                          const std::string &dam_desc ) const override;
         std::string describe_stairs_blocker() const override;
         std::string blocking_gate_message() const override;
         Attitude attitude_perceived_by( const Character &observer ) const override;
@@ -134,7 +158,9 @@ class monster : public Creature
         float weakpoint_family_proficiency( const Creature &attacker ) const override;
         void suppress_corpse_and_death_message() override;
 
-        const monster_uid &uid() const { return uid_; }
+        const monster_uid &uid() const {
+            return uid_;
+        }
         void ensure_uid();
         void initialize_weather_exposure();
         bool is_weather_frozen() const;
@@ -150,10 +176,13 @@ class monster : public Creature
         // Transfer between active and overmap storage without creating a new entity.
         monster copy_for_persistence() const;
 
-        mfaction_id get_monster_faction() const override { return faction.id(); }
+        mfaction_id get_monster_faction() const override {
+            return faction.id();
+        }
         void gravity_check() override;
         void gravity_check( map *here ) override;
         void poly( const mtype_id &id );
+        void restore_replica_type( const mtype_id &id );
         bool can_upgrade() const;
         void hasten_upgrade();
         int get_upgrade_time() const;
@@ -643,6 +672,7 @@ class monster : public Creature
         int anger = 0;
         int morale = 2;
     private:
+        void change_type( const mtype_id &id, bool simulate );
         float rate_target_impl( Creature &c, float best, bool smart, bool already_visible ) const;
         monster_uid uid_;
         double weather_body_temperature_c = 20.0;
@@ -726,21 +756,27 @@ class monster : public Creature
                     std::vector<std::optional<color_grading_mask>> *masks = nullptr ) const;
         void on_knockdown_dismount() override;
         bool has_effect_removed_lua_hook() const override;
-        void dispatch_effect_removed_lua_hook( const efftype_id &eff_id, const std::string &body_part ) const override;
+        void dispatch_effect_removed_lua_hook( const efftype_id &eff_id,
+                                               const std::string &body_part ) const override;
         bool effect_kill_roll( const effect &e, bool reduced ) const override;
         double electric_status_chance_multiplier() const override;
         int get_longpull_strength() const override;
         int attack_air_move_cost() override;
         void on_tangle_projectile_hit( Creature *source, const item &drop_item ) override;
-        void select_projectile_hit_target( const weakpoint_attack &attack, bool magic, double missed_by, float crit_multiplier, projectile_attack_results &ret, bool &crit_roll, float &crit_mod, bool &fatal_hit ) const override;
+        void select_projectile_hit_target( const weakpoint_attack &attack, bool magic, double missed_by,
+                                           float crit_multiplier, projectile_attack_results &ret, bool &crit_roll, float &crit_mod,
+                                           bool &fatal_hit ) const override;
         std::string reflected_hit_surface_name( const bodypart_id &bp ) const override;
         bool is_ranged_attacker() const override;
         int all_seeing_vision_range() const override;
         bool is_turret_hostile_target( const Character &owner ) const override;
-        int emit_character_melee_attack_event( Character &attacker, const itype_id &weapon, bool hits ) override;
+        int emit_character_melee_attack_event( Character &attacker, const itype_id &weapon,
+                                               bool hits ) override;
         void apply_character_venom( bool strong ) override;
         void emit_melee_hit_sfx( const item &weapon, const tripoint_bub_ms &attacker_pos ) const override;
-        void on_monster_melee_outcome( const monster &attacker, const Character &observer, bool u_see_me, bool u_see_spot, bool u_see_target, bool missed, bool monster_missed, bool dealt_any, int total_dealt, const bodypart_id &bp_hit ) override;
+        void on_monster_melee_outcome( const monster &attacker, const Character &observer, bool u_see_me,
+                                       bool u_see_spot, bool u_see_target, bool missed, bool monster_missed, bool dealt_any,
+                                       int total_dealt, const bodypart_id &bp_hit ) override;
         bool is_alive_in_range() const override;
         bool grab_effect_matches_grabber( const monster &mon, const effect &eff ) const override;
         bool rejects_additional_grab() const override;
