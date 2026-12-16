@@ -812,6 +812,11 @@
     <ClInclude Include="..\src\domains\systems\shop_cons_rate.h" />
     <ClInclude Include="..\src\domains\systems\sounds.h" />
     <ClInclude Include="..\src\domains\systems\sounds_internal.h" />
+    <ClInclude Include="..\src\domains\systems\space_earth_moon_model.h" />
+    <ClInclude Include="..\src\domains\systems\space_lunar_transfer_model.h" />
+    <ClInclude Include="..\src\domains\systems\space_observation_model.h" />
+    <ClInclude Include="..\src\domains\systems\space_orbit_model.h" />
+    <ClInclude Include="..\src\domains\systems\space_radiation_model.h" />
     <ClInclude Include="..\src\domains\systems\speed_description.h" />
     <ClInclude Include="..\src\domains\systems\spell_casting_choice.h" />
     <ClInclude Include="..\src\domains\systems\spell_impact.h" />
@@ -2180,6 +2185,11 @@
     <ClCompile Include="..\src\domains\systems\sounds_gameplay.cpp" />
     <ClCompile Include="..\src\domains\systems\sounds_sfx.cpp" />
     <ClCompile Include="..\src\domains\systems\sounds_vehicle_engine.cpp" />
+    <ClCompile Include="..\src\domains\systems\space_earth_moon_model.cpp" />
+    <ClCompile Include="..\src\domains\systems\space_lunar_transfer_model.cpp" />
+    <ClCompile Include="..\src\domains\systems\space_observation_model.cpp" />
+    <ClCompile Include="..\src\domains\systems\space_orbit_model.cpp" />
+    <ClCompile Include="..\src\domains\systems\space_radiation_model.cpp" />
     <ClCompile Include="..\src\domains\systems\speed_description.cpp" />
     <ClCompile Include="..\src\domains\systems\spell_casting_choice.cpp" />
     <ClCompile Include="..\src\domains\systems\stats_tracker.cpp" />
