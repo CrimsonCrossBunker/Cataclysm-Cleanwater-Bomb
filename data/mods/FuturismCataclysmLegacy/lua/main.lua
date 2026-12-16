@@ -44,7 +44,6 @@ require("active_items")
 require("monster_groups")
 
 require("lua.migrations")
-require("lua.damage_types")
 require("lua.bionics")
 require("lua.comestibles")
 require("lua.dialogue_handlers")
