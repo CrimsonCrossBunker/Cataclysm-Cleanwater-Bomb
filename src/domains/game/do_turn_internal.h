@@ -16,6 +16,8 @@ namespace do_turn_detail
 {
 bool update_character_environment( Character &u, const ccb::sim::WorldRuntime &wr );
 void monmove( ccb::sim::WorldRuntime &wr, Character &u );
+void process_single_npc_turn( ccb::sim::WorldRuntime &wr, map &m, npc &guy, bool regional,
+                              bool has_creature_do_turn, bool has_npc_do_turn );
 void overmap_npc_move( ccb::sim::WorldRuntime &wr, const Character &u );
 } // namespace do_turn_detail
 

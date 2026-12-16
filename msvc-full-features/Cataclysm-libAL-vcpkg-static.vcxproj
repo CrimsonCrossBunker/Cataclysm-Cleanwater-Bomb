@@ -1654,6 +1654,7 @@
     <ClCompile Include="..\src\domains\game\action_world_queries.cpp" />
     <ClCompile Include="..\src\domains\game\do_turn.cpp" />
     <ClCompile Include="..\src\domains\game\do_turn_actors.cpp" />
+    <ClCompile Include="..\src\domains\game\do_turn_actors_npc.cpp" />
     <ClCompile Include="..\src\domains\game\do_turn_simulation.cpp" />
     <ClCompile Include="..\src\domains\game\game_butcher_examine.cpp" />
     <ClCompile Include="..\src\domains\game\game_contextual_action.cpp" />
