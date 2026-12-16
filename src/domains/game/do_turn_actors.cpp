@@ -296,6 +296,9 @@ void relocate_stuck_monster( ccb::sim::WorldRuntime &wr, map &m, monster &critte
         }
     }
     // die of "natural" cause (overpopulation is natural)
+    // Suppress corpse/loot so emergency stuck-monster cleanup cannot be farmed.
+    critter.death_drops = false;
+    critter.no_corpse_quiet = true;
     critter.die( &m, nullptr );
 }
 

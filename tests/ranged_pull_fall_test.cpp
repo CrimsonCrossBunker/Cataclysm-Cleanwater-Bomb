@@ -4,6 +4,7 @@
 #include "domains/character/character.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature_tracker.h"
+#include "domains/systems/debug.h"
 #include "domains/game/do_turn_internal.h"
 #include "game.h"
 #include "item.h"
@@ -153,5 +154,30 @@ TEST_CASE( "falling_onto_impassable_shelf_slides_or_avoids_embedding", "[map][zl
 
         do_turn_detail::monmove( g->runtime(), you );
         CHECK( here.i_at( pit_bottom ).empty() );
+    }
+}
+
+TEST_CASE( "relocate_stuck_monster_drops_no_corpse_or_loot", "[monster][zlevel]" )
+{
+    clear_map( -2, 1 );
+    clear_avatar();
+    map &here = get_map();
+    Character &you = get_player_character();
+    you.setpos( here, tripoint_bub_ms( 55, 55, 0 ), false );
+
+    const tripoint_bub_ms trapped( 65, 65, -1 );
+    for( const tripoint_bub_ms &pt : here.points_in_radius( trapped, 3 ) ) {
+        here.ter_set( pt, ter_id( "t_rock" ) );
+    }
+
+    monster &mon = spawn_test_monster( "mon_zombie", tripoint_bub_ms( 58, 58, 0 ) );
+    mon.setpos( here, trapped );
+    REQUIRE_FALSE( debug_has_error_been_observed() );
+    do_turn_detail::monmove( g->runtime(), you );
+    CHECK_FALSE( debug_has_error_been_observed() );
+
+    CHECK( mon.is_dead() );
+    for( const tripoint_bub_ms &pt : here.points_in_radius( trapped, 3 ) ) {
+        CHECK( here.i_at( pt ).empty() );
     }
 }
