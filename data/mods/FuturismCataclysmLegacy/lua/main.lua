@@ -5,9 +5,7 @@ require("lua.bionic_effects.fcl_bio_railgun_install")
 
 
 
-require("item_groups")
 
-require("item_group_changes")
 
 require("book_items")
 
