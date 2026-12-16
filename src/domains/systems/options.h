@@ -95,6 +95,8 @@ class options_manager
                  * @return true if option should be hidden, false if not.
                  */
                 bool is_hidden() const;
+                /// Whether this option is currently visible in the options UI.
+                bool is_visible() const;
 
                 std::string getName() const;
                 std::string getPage() const;
@@ -148,6 +150,9 @@ class options_manager
                 void setPrerequisite( const std::string &sOption, const std::string &sAllowedValue = "true" ) {
                     setPrerequisites( sOption, { sAllowedValue } );
                 }
+                void setHiddenWhenPrerequisiteUnmet( bool hidden = true ) {
+                    hide_when_prerequisite_unmet = hidden;
+                }
                 std::string getPrerequisite() const;
                 bool hasPrerequisite() const;
                 bool checkPrerequisite() const;
@@ -175,6 +180,7 @@ class options_manager
 
                 std::string sPrerequisite;
                 std::vector<std::string> sPrerequisiteAllowedValues;
+                bool hide_when_prerequisite_unmet = false;
 
                 copt_hide_t hide;
 
@@ -356,6 +362,7 @@ class options_manager
 
     private:
         options_container options;
+        cOpt fallback_null_option_; // NOLINT(cata-serialize)
         std::map<std::string, std::optional<cOpt>> mod_world_option_undo;
         std::optional<options_container *> world_options; // NOLINT(cata-serialize)
 

@@ -122,6 +122,17 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
                                        const std::string &variant = "",
                                        const std::optional<color_grading_mask> &mask = std::nullopt,
                                        bool frozen_fallback = false );
+
+        // 3D-only: the same HSV recolor 2D applies to a painted vehicle part
+        // (draw_sprite_at -> tileset::get_tinted_tile), as a standalone texture
+        // the 3D decal stream can bind. Returns nullopt when the recolor is
+        // unavailable, in which case the caller keeps the untinted sprite.
+        // The 2D draw path never calls this, so 2D rendering is unaffected.
+        std::optional<texture_draw_data> resolve_tinted_sprite_3d( int sprite_index,
+                const RGBColor &tint, std::shared_ptr<SDL_Texture> &owner );
+
+        // 3D-only: the paper-doll overlay lookup 2D's draw_entity_with_overlays
+        // performs through find_overlay_looks_like.
         bool find_overlay_looks_like_3d( bool male, const std::string &overlay,
                                          const std::string &variant, std::string &draw_id );
 

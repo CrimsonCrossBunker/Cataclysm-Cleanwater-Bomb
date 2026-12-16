@@ -133,6 +133,11 @@ bool options_manager::cOpt::is_hidden() const
     return false;
 }
 
+bool options_manager::cOpt::is_visible() const
+{
+    return !is_hidden() && ( !hide_when_prerequisite_unmet || checkPrerequisite() );
+}
+
 std::string options_manager::cOpt::getName() const
 {
     return sName;
@@ -488,8 +493,8 @@ options_manager::cOpt &options_manager::get_option( const std::string &name )
     std::unordered_map<std::string, cOpt>::iterator opt = options.find( name );
     if( opt == options.end() ) {
         debugmsg( "requested non-existing option %s", name );
-        static cOpt nullopt;
-        return nullopt;
+        fallback_null_option_ = cOpt();
+        return fallback_null_option_;
     }
     if( !world_options.has_value() ) {
         // Global options contains the default for new worlds, which is good enough here.
@@ -567,7 +572,8 @@ option_slider ccb::domains::registries::make_option_slider_native(
             to_translation( source_level.description ),
             static_cast<int>( source_level.level ) );
         option_slider::option_slider_level &native_level = result._levels.back();
-        for( const ccb::domains::registries::OptionSliderNativeOption &source_option : source_level.options ) {
+        for( const ccb::domains::registries::OptionSliderNativeOption &source_option :
+             source_level.options ) {
             native_level.add( source_option.option, source_option.type, source_option.value );
         }
     }

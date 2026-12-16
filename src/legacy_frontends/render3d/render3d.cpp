@@ -1,2022 +1,177 @@
 #include "legacy_frontends/render3d/render3d.h"
-#include "domains/character/char_progression_social_ops.h"
-#include "domains/character/player_session_state.h"
-#include "domains/creatures/creature_render_view.h"
-#include "domains/items/item_combat_ops.h"
-#include "domains/items/itype.h"
-#include "domains/map/map_vision_ops.h"
-#include "domains/map/map_world_ops.h"
-#include "domains/systems/color_grading_mask.h"
-#include "domains/vehicles/vehicle_interaction_ops.h"
-#include "legacy_frontends/render3d/render3d_distant_terrain.h"
-#include "legacy_frontends/render3d/render3d_entity_tint.h"
-#include "legacy_frontends/render3d/render3d_internal.h"
-#include "legacy_frontends/render3d/render3d_postprocess.h"
-#include "legacy_frontends/render3d/render3d_subtile_picking.h"
 
 #if defined(TILES)
 
 #include <algorithm>
 #include <array>
 #include <bitset>
+#include <climits>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <exception>
 #include <filesystem>
 #include <fstream>
+#include <functional>
+#include <initializer_list>
+#include <iterator>
 #include <limits>
+#include <list>
+#include <map>
 #include <memory>
 #include <sstream>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_gpu.h>
+#include <SDL3/SDL_properties.h>
 #include <SDL3_ttf/SDL_ttf.h>
 #include <imgui/imgui.h>
 
 #include "avatar.h"
-#include "domains/systems/cached_options.h"
-#include "domains/systems/calendar.h"
-#include "legacy_frontends/sdl/cata_tiles.h"
+#include "domains/character/char_progression_social_ops.h"
 #include "domains/character/character.h"
-#include "domains/systems/coordinates.h"
+#include "domains/character/mutation.h"
+#include "domains/character/player_session_state.h"
 #include "domains/creatures/creature.h"
+#include "domains/creatures/creature_render_view.h"
 #include "domains/creatures/creature_tracker.h"
-#include "domains/systems/debug.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/mtype.h"
+#include "domains/game/worldfactory.h"
+#include "domains/iexamine/iexamine.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_thermal_ops.h"
+#include "domains/items/itype.h"
+#include "domains/map/current_map.h"
 #include "domains/map/field.h"
 #include "domains/map/field_type.h"
-#include "legacy_frontends/sdl/font_loader.h"
-#include "game.h"
-#include "domains/systems/game_constants.h"
-#include "item.h"
 #include "domains/map/level_cache.h"
 #include "domains/map/lightmap.h"
-#include "legacy_frontends/legacy_world_globals.h"
 #include "domains/map/line.h"
 #include "domains/map/map.h"
 #include "domains/map/map_memory.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
+#include "domains/map/mapbuffer.h"
 #include "domains/map/mapdata.h"
-#include "domains/creatures/monster.h"
-#include "domains/creatures/mtype.h"
-#include "domains/character/mutation.h"
-#include "domains/npc/npc.h"
-#include "domains/systems/path_info.h"
+#include "domains/map/maptile_fwd.h"
 #include "domains/map/point.h"
-#include "domains/map/shadowcasting.h"
-#include "legacy_frontends/sdl/smooth_lighting.h"
 #include "domains/map/submap.h"
+#include "domains/map/tileray.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_path.h"
+#include "domains/systems/color.h"
+#include "domains/systems/color_grading_mask.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/filesystem.h"
+#include "domains/systems/game_constants.h"
+#include "domains/systems/hsv_color.h"
+#include "domains/systems/mdarray.h"
+#include "domains/systems/options.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/systems/path_info.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 #include "domains/systems/units_utility.h"
-#include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_part_sprite.h"
+#include "domains/vehicles/vpart_position.h"
+#include "domains/worldgen/north_america_elevation.h"
+#include "domains/worldgen/omdata.h"
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_type.h"
+#include "game.h"
+#include "item.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/render3d/render3d_context.h"
+#include "legacy_frontends/render3d/render3d_distant_terrain.h"
+#include "legacy_frontends/render3d/render3d_far_blocks.h"
+#include "legacy_frontends/render3d/render3d_far_sidecar.h"
+#include "legacy_frontends/render3d/render3d_instances.h"
+#include "legacy_frontends/render3d/render3d_internal.h"
+#include "legacy_frontends/render3d/render3d_math_geometry.h"
+#include "legacy_frontends/render3d/render3d_pipelines.h"
+#include "legacy_frontends/render3d/render3d_scene_uploads.h"
+#include "legacy_frontends/render3d/render3d_subtile_picking.h"
+#include "legacy_frontends/render3d/render3d_targets.h"
+#include "legacy_frontends/render3d/render3d_terrain_height.h"
+#include "legacy_frontends/render3d/render3d_terrain_traits.h"
+#include "legacy_frontends/sdl/cata_shader.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
+#include "legacy_frontends/sdl/font_loader.h"
+#include "legacy_frontends/sdl/sdltiles.h"
+#include "legacy_frontends/sdl/smooth_lighting.h"
+#include "legacy_frontends/sdl/tile_category.h"
+#include "session/multiplayer/mp_gamestate.h"
 
+static const ter_str_id ter_t_soil( "t_soil" );
 static const vpart_location_id vpart_location_on_roof( "on_roof" );
 
 namespace render3d
 {
 
+namespace detail
+{
+
+terrain_height_state g_terrain_height;
+terrain_grid_gather g_terrain_grid;
+uint64_t g_water_instances = 0;
+std::vector<smooth_lighting::lightmap_texel> g_light_pixels;
+std::array<uint64_t, OVERMAP_LAYERS> g_light_generations{};
+bool g_light_tint = true;
+float g_light_vision_threshold = -1.0f;
+weather_mask_state g_weather_mask;
+context g_ctx;
+frame_slot *g_recording_slot = nullptr;
+bool g_available = false;
+SDL_Renderer *g_probed_renderer = nullptr;
+float g_yaw = 0.78539816f;
+float g_pitch = -0.96f;
+float g_cam_dist = 14.0f;
+bool g_mouse_captured = false;
+bool g_same_level_only = false;
+uint64_t g_creature_caster_hash = 0;
+bool g_cursor_dither_enabled = true;
+SDL_FRect g_dest = { 0.0f, 0.0f, 0.0f, 0.0f };
+vec3 g_eye{ 0.0f, 0.0f, 0.0f };
+vec3 g_basis_r{ 1.0f, 0.0f, 0.0f };
+vec3 g_basis_u{ 0.0f, 1.0f, 0.0f };
+vec3 g_basis_f{ 0.0f, 0.0f, 1.0f };
+float g_fov_y = 40.0f * 3.14159265f / 180.0f;
+float g_aspect = 1.0f;
+tripoint_bub_ms g_center;
+bool g_cam_valid = false;
+point g_last_mouse = point::north_west;
+std::vector<game_cursor_entry> g_game_cursors;
+pointer_redraw_state g_pointer_redraw;
+float g_emit_logical_z = std::numeric_limits<float>::quiet_NaN();
+bool g_shadow_only_gather = false;
+frame_profile g_profile;
+sprite_info g_cliff_sprite;
+std::array<float, 3> g_cliff_color = { 1.0f, 1.0f, 1.0f };
+uint64_t g_structure_traits_generation = 0;
+std::vector<subtile_skin_instance> g_subtile_skins;
+uint64_t g_far_memory_epoch = 0;
+
+} // namespace detail
+
 using namespace detail;
 
 namespace
 {
-
-// the whole rendered z range must be inside map memory's prepared region; the
-// prepare call below anchors that region at the loaded map's Z origin
-static_assert( fov_3d_z_range >= OVERMAP_DEPTH &&fov_3d_z_range >= OVERMAP_HEIGHT,
-               "map memory region must cover every rendered z-level" );
-
-// Unit cube, corner at origin, spanning [0,1]^3; 36 verts, pos(3f) + normal(3f).
-const std::array<float, 36 * 6> &cube_vertices()
-{
-    static const std::array<float, 36 * 6> verts = [] {
-        std::array<float, 36 * 6> v{};
-        struct face_definition {
-            vec3 origin;
-            vec3 edge_1_end;
-            vec3 edge_2_end;
-            vec3 normal;
-        };
-        // face: origin corner, two edge endpoints, normal
-        const std::array<face_definition, 6> faces = {{
-                { {0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, -1} }, // bottom (z-)
-                { {0, 0, 1}, {1, 0, 1}, {0, 1, 1}, {0, 0, 1} },  // top (z+)
-                { {0, 0, 0}, {1, 0, 0}, {0, 0, 1}, {0, -1, 0} }, // south (y-)
-                { {0, 1, 0}, {1, 1, 0}, {0, 1, 1}, {0, 1, 0} },  // north (y+)
-                { {0, 0, 0}, {0, 1, 0}, {0, 0, 1}, { -1, 0, 0} }, // west (x-)
-                { {1, 0, 0}, {1, 1, 0}, {1, 0, 1}, {1, 0, 0} },  // east (x+)
-            }
-        };
-        int i = 0;
-        for( const face_definition &f : faces )
-        {
-            const vec3 o = f.origin;
-            const vec3 e1{ f.edge_1_end.x - o.x, f.edge_1_end.y - o.y, f.edge_1_end.z - o.z };
-            const vec3 e2{ f.edge_2_end.x - o.x, f.edge_2_end.y - o.y, f.edge_2_end.z - o.z };
-            const vec3 n = f.normal;
-            // two triangles: (o, o+e1, o+e1+e2) and (o, o+e1+e2, o+e2)
-            const vec3 quad[6] = {
-                o,
-                { o.x + e1.x, o.y + e1.y, o.z + e1.z },
-                { o.x + e1.x + e2.x, o.y + e1.y + e2.y, o.z + e1.z + e2.z },
-                o,
-                { o.x + e1.x + e2.x, o.y + e1.y + e2.y, o.z + e1.z + e2.z },
-                { o.x + e2.x, o.y + e2.y, o.z + e2.z },
-            };
-            for( const vec3 &p : quad ) {
-                v[i++] = p.x;
-                v[i++] = p.y;
-                v[i++] = p.z;
-                v[i++] = n.x;
-                v[i++] = n.y;
-                v[i++] = n.z;
-            }
-        }
-        return v;
-    }();
-    return verts;
-}
-
-// Two quads crossing the tile diagonally (X shape), for cutout sprites (trees,
-// furniture). 12 verts, pos(3f) + uv(2f in a_aux.xy, third unused).
-const std::array<float, 12 * 6> &xquad_vertices()
-{
-    static const std::array<float, 12 * 6> verts = {
-        // quad A: diagonal (0,0)-(1,1); z=1 top has v=0 (sprite top)
-        0, 0, 1,  0, 0, 0,
-        1, 1, 1,  1, 0, 0,
-        1, 1, 0,  1, 1, 0,
-        0, 0, 1,  0, 0, 0,
-        1, 1, 0,  1, 1, 0,
-        0, 0, 0,  0, 1, 0,
-        // quad B: diagonal (0,1)-(1,0)
-        0, 1, 1,  0, 0, 0,
-        1, 0, 1,  1, 0, 0,
-        1, 0, 0,  1, 1, 0,
-        0, 1, 1,  0, 0, 0,
-        1, 0, 0,  1, 1, 0,
-        0, 1, 0,  0, 1, 0,
-    };
-    return verts;
-}
-
-// Bottom-centered unit quad for yaw billboards (creatures, items):
-// x in [-0.5, 0.5], y (up along cam_up) in [0, 1]. 6 verts, pos(3f) + uv(2f).
-const std::array<float, 6 * 6> &quad_vertices()
-{
-    static const std::array<float, 6 * 6> verts = {
-        -0.5f, 1, 0,  0, 0, 0,
-            0.5f, 1, 0,  1, 0, 0,
-            0.5f, 0, 0,  1, 1, 0,
-            -0.5f, 1, 0,  0, 0, 0,
-            0.5f, 0, 0,  1, 1, 0,
-            -0.5f, 0, 0,  0, 1, 0,
-        };
-    return verts;
-}
-
-// Flat horizontal quad covering one tile (floor overlays and cutout floor
-// tiles): x/y in [0,1] at z=0, uv = xy so sprite v+ runs south like 2D.
-// No thickness and no side faces — a box overlay's sides sample the sprite's
-// transparent rows and leave dark seams along every tile edge.
-const std::array<float, 6 * 6> &flatquad_vertices()
-{
-    static const std::array<float, 6 * 6> verts = {
-        0, 0, 0,  0, 0, 0,
-        1, 0, 0,  1, 0, 0,
-        1, 1, 0,  1, 1, 0,
-        0, 0, 0,  0, 0, 0,
-        1, 1, 0,  1, 1, 0,
-        0, 1, 0,  0, 1, 0,
-    };
-    return verts;
-}
-
-struct shader_format_artifact {
-    SDL_GPUShaderFormat sdl_flag;
-    const char *suffix;
-};
-
-constexpr std::array<shader_format_artifact, 3> SUPPORTED_FORMATS = {{
-        { SDL_GPU_SHADERFORMAT_SPIRV, ".spv" },
-        { SDL_GPU_SHADERFORMAT_DXIL, ".dxil" },
-        { SDL_GPU_SHADERFORMAT_MSL, ".msl" },
-    }
-};
-
-std::vector<unsigned char> read_file_bytes( const std::string &path )
-{
-    std::ifstream in( path, std::ios::binary );
-    if( !in.is_open() ) {
-        return {};
-    }
-    return { std::istreambuf_iterator<char>( in ), std::istreambuf_iterator<char>() };
-}
-
-SDL_GPUShader *load_shader( SDL_GPUDevice *device, const std::string &basename,
-                            const SDL_GPUShaderStage stage, const unsigned int num_uniform_buffers,
-                            const unsigned int num_samplers = 0 )
-{
-    const SDL_GPUShaderFormat available = SDL_GetGPUShaderFormats( device );
-    if( available == SDL_GPU_SHADERFORMAT_INVALID ) {
-        DebugLog( D_INFO, DC_ALL ) << "render3d: GPU device reports no shader formats";
-        return nullptr;
-    }
-    for( const shader_format_artifact &candidate : SUPPORTED_FORMATS ) {
-        if( ( available & candidate.sdl_flag ) == 0 ) {
-            continue;
-        }
-        const std::string path = ( PATH_INFO::datadir() + "shaders/" + basename ) + candidate.suffix;
-        const std::vector<unsigned char> bytes = read_file_bytes( path );
-        if( bytes.empty() ) {
-            continue;
-        }
-        SDL_GPUShaderCreateInfo info{};
-        info.code_size = bytes.size();
-        info.code = bytes.data();
-        info.entrypoint = nullptr;
-        info.format = candidate.sdl_flag;
-        info.stage = stage;
-        info.num_samplers = num_samplers;
-        info.num_storage_textures = 0;
-        info.num_storage_buffers = 0;
-        info.num_uniform_buffers = num_uniform_buffers;
-        SDL_GPUShader *raw = SDL_CreateGPUShader( device, &info );
-        if( !raw ) {
-            DebugLog( D_ERROR, DC_ALL ) << "render3d: SDL_CreateGPUShader failed for " << path <<
-                                        ": " << SDL_GetError();
-        }
-        return raw;
-    }
-    DebugLog( D_INFO, DC_ALL ) << "render3d: no shipped artifact for " << basename <<
-                               " matches device formats";
-    return nullptr;
-}
-
-bool g_available = false;
-SDL_Renderer *g_probed_renderer = nullptr;
-
-void publish_profile( const frame_profile &frame )
-{
-    if( !profiling_enabled() ) {
-        return;
-    }
-    static frame_profile total;
-    static int frames = 0;
-    total.add( frame );
-    ++frames;
-    if( frames < 120 ) {
-        return;
-    }
-    const int sample_count = frames;
-    const auto avg = [sample_count]( const auto value ) {
-        return static_cast<double>( value ) / sample_count;
-    };
-    std::ostringstream out;
-    out.precision( 3 );
-    out << std::fixed
-        << "profile 120f: total=" << avg( total.total_ms )
-        << "ms memory=" << avg( total.memory_ms )
-        << " gather=" << avg( total.gather_ms )
-        << " assembly=" << avg( total.assembly_ms )
-        << " upload=" << avg( total.upload_ms )
-        << " record=" << avg( total.record_ms )
-        << " wait=" << avg( total.wait_ms )
-        << " composite=" << avg( total.composite_ms )
-        << " | tiles=" << avg( total.main_tiles )
-        << " coarse_skip=" << avg( total.coarse_tiles )
-        << " frustum_skip=" << avg( total.frustum_tiles )
-        << " skipped_sm=" << avg( total.skipped_submaps )
-        << " skipped_z=" << avg( total.skipped_levels )
-        << " creatures=" << avg( total.creature_positions )
-        << " skipped_submit=" << avg( total.skipped_submissions )
-        << " sprite_hits=" << avg( total.sprite_cache_hits )
-        << " orientation_hits=" << avg( total.orientation_cache_hits )
-        << " instances=" << avg( total.instances )
-        << " segments=" << avg( total.segments )
-        << " upload_KiB=" << avg( total.upload_bytes ) / 1024.0
-        << " | far=" << avg( total.far_ms )
-        << "ms far_cols=" << avg( total.far_columns )
-        << " far_sm=" << avg( total.far_submaps )
-        << " far_tiles=" << avg( total.far_tiles )
-        << " far_los=" << avg( total.far_los_calls )
-        << " far_los_hits=" << avg( total.far_los_hits )
-        << " far_instances=" << avg( total.far_instances )
-        << " far_source=" << avg( total.far_source_ms )
-        << "ms far_queue=" << avg( total.far_pending )
-        << " far_cache=" << avg( total.far_cache_size );
-    write_status( out.str() );
-    total = frame_profile{};
-    frames = 0;
-}
-
-void reset_frame_tracking()
-{
-    for( frame_slot &slot : g_ctx.slots ) {
-        slot.state = frame_slot_state::empty;
-        slot.serial = 0;
-    }
-    g_ctx.latest_ready = -1;
-    g_ctx.latest_ready_serial = 0;
-    // Keep serials monotonic across target reallocations: cached sprite lookups
-    // use them to retain texture owners once per recording frame.
-}
-
-void poll_frame_slots()
-{
-    for( int i = 0; i < static_cast<int>( g_ctx.slots.size() ); ++i ) {
-        frame_slot &slot = g_ctx.slots[i];
-        if( slot.state != frame_slot_state::in_flight || !slot.fence ) {
-            continue;
-        }
-        if( !SDL_QueryGPUFence( g_ctx.device, slot.fence ) ) {
-            continue;
-        }
-        SDL_ReleaseGPUFence( g_ctx.device, slot.fence );
-        slot.fence = nullptr;
-        slot.texture_owners.clear();
-        slot.state = frame_slot_state::ready;
-        if( slot.serial >= g_ctx.latest_ready_serial ) {
-            g_ctx.latest_ready = i;
-            g_ctx.latest_ready_serial = slot.serial;
-        }
-    }
-}
-
-int begin_frame_slot()
-{
-    // Prefer a never-used/already-discarded slot, then an older completed one.
-    // The newest completed slot stays intact for this frame's composite.
-    for( int pass = 0; pass < 2; ++pass ) {
-        for( int i = 0; i < static_cast<int>( g_ctx.slots.size() ); ++i ) {
-            if( i == g_ctx.latest_ready ) {
-                continue;
-            }
-            frame_slot &slot = g_ctx.slots[i];
-            const bool available = pass == 0 ? slot.state == frame_slot_state::empty
-                                   : slot.state == frame_slot_state::ready;
-            if( available ) {
-                slot.state = frame_slot_state::recording;
-                slot.serial = g_ctx.next_serial++;
-                return i;
-            }
-        }
-    }
-    return -1;
-}
-
-bool wait_for_frame_slot( const int index )
-{
-    if( index < 0 ) {
-        return false;
-    }
-    frame_slot &slot = g_ctx.slots[index];
-    if( slot.state != frame_slot_state::in_flight || !slot.fence ) {
-        return slot.state == frame_slot_state::ready;
-    }
-    if( !SDL_WaitForGPUFences( g_ctx.device, true, &slot.fence, 1 ) ) {
-        return false;
-    }
-    poll_frame_slots();
-    return slot.state == frame_slot_state::ready;
-}
-
-void drain_frame_slots()
-{
-    if( g_ctx.device && !SDL_WaitForGPUIdle( g_ctx.device ) ) {
-        write_status( "GPU idle wait failed during frame-slot drain: " +
-                      std::string( SDL_GetError() ) );
-    }
-    for( frame_slot &slot : g_ctx.slots ) {
-        slot.texture_owners.clear();
-        if( slot.fence ) {
-            SDL_ReleaseGPUFence( g_ctx.device, slot.fence );
-            slot.fence = nullptr;
-        }
-    }
-    g_recording_slot = nullptr;
-    reset_frame_tracking();
-}
-
-bool composite_latest_frame( SDL_Renderer *renderer, const SDL_FRect &dest )
-{
-    if( g_ctx.latest_ready < 0 ) {
-        return false;
-    }
-    frame_slot &slot = g_ctx.slots[g_ctx.latest_ready];
-    if( slot.state != frame_slot_state::ready || !slot.color_tex_sdl ) {
-        return false;
-    }
-    return composite_postprocess_texture( renderer, slot.color_tex_sdl, dest );
-}
-
-} // namespace
-
-namespace detail
-{
-
-context g_ctx;
-frame_slot *g_recording_slot = nullptr;
-frame_profile g_profile;
-
-void write_status( const std::string &msg )
-{
-    std::ofstream out( PATH_INFO::config_dir() + "render3d_status.txt", std::ios::app );
-    out << msg << '\n';
-}
-
-bool profiling_enabled()
-{
-    return get_option<bool>( "RENDER3D_PROFILE" );
-}
-
-Uint64 profile_ticks( const bool enabled )
-{
-    return enabled ? SDL_GetPerformanceCounter() : 0;
-}
-
-double profile_ms( const Uint64 begin, const Uint64 end )
-{
-    return static_cast<double>( end - begin ) * 1000.0 /
-           static_cast<double>( SDL_GetPerformanceFrequency() );
-}
-
-void context::teardown()
-{
-    teardown_postprocess();
-    if( device ) {
-        drain_frame_slots();
-        for( frame_slot &slot : slots ) {
-            if( slot.color_tex_sdl ) {
-                // The wrapper does not own the wrapped GPU texture.
-                SDL_DestroyTexture( slot.color_tex_sdl );
-                slot.color_tex_sdl = nullptr;
-            }
-            if( slot.color_tex ) {
-                SDL_ReleaseGPUTexture( device, slot.color_tex );
-                slot.color_tex = nullptr;
-            }
-            if( slot.depth_tex ) {
-                SDL_ReleaseGPUTexture( device, slot.depth_tex );
-                slot.depth_tex = nullptr;
-            }
-            if( slot.instance_tb ) {
-                SDL_ReleaseGPUTransferBuffer( device, slot.instance_tb );
-                slot.instance_tb = nullptr;
-                slot.instance_tb_size = 0;
-            }
-            if( slot.instance_vb ) {
-                SDL_ReleaseGPUBuffer( device, slot.instance_vb );
-                slot.instance_vb = nullptr;
-                slot.instance_vb_size = 0;
-            }
-        }
-        if( glyph_tex ) {
-            SDL_DestroyTexture( glyph_tex );
-            glyph_tex = nullptr;
-        }
-        if( compass_tex ) {
-            SDL_DestroyTexture( compass_tex );
-            compass_tex = nullptr;
-        }
-        if( fallback_tex ) {
-            SDL_ReleaseGPUTexture( device, fallback_tex );
-            fallback_tex = nullptr;
-        }
-        if( sampler ) {
-            SDL_ReleaseGPUSampler( device, sampler );
-            sampler = nullptr;
-        }
-        if( cube_vb ) {
-            SDL_ReleaseGPUBuffer( device, cube_vb );
-            cube_vb = nullptr;
-        }
-        if( xquad_vb ) {
-            SDL_ReleaseGPUBuffer( device, xquad_vb );
-            xquad_vb = nullptr;
-        }
-        if( quad_vb ) {
-            SDL_ReleaseGPUBuffer( device, quad_vb );
-            quad_vb = nullptr;
-        }
-        if( flatquad_vb ) {
-            SDL_ReleaseGPUBuffer( device, flatquad_vb );
-            flatquad_vb = nullptr;
-        }
-        if( pipeline ) {
-            SDL_ReleaseGPUGraphicsPipeline( device, pipeline );
-            pipeline = nullptr;
-        }
-        if( pipeline_decal ) {
-            SDL_ReleaseGPUGraphicsPipeline( device, pipeline_decal );
-            pipeline_decal = nullptr;
-        }
-        if( pipeline_translucent ) {
-            SDL_ReleaseGPUGraphicsPipeline( device, pipeline_translucent );
-            pipeline_translucent = nullptr;
-        }
-        if( sky_pipeline ) {
-            SDL_ReleaseGPUGraphicsPipeline( device, sky_pipeline );
-            sky_pipeline = nullptr;
-        }
-    } else {
-        reset_frame_tracking();
-    }
-    tex_w = 0;
-    tex_h = 0;
-    device = nullptr;
-}
-
-} // namespace detail
-
-namespace
-{
-
-bool ensure_targets( SDL_Renderer *renderer, const int w, const int h )
-{
-    bool ready = g_ctx.tex_w == w && g_ctx.tex_h == h;
-    if( ready ) {
-        for( const frame_slot &slot : g_ctx.slots ) {
-            ready = ready && slot.color_tex && slot.depth_tex && slot.color_tex_sdl;
-        }
-    }
-    if( ready ) {
-        return true;
-    }
-
-    // Resizing is rare and must not destroy a texture the renderer still reads.
-    SDL_FlushRenderer( renderer );
-    drain_frame_slots();
-    for( frame_slot &slot : g_ctx.slots ) {
-        if( slot.color_tex_sdl ) {
-            SDL_DestroyTexture( slot.color_tex_sdl );
-            slot.color_tex_sdl = nullptr;
-        }
-        if( slot.color_tex ) {
-            SDL_ReleaseGPUTexture( g_ctx.device, slot.color_tex );
-            slot.color_tex = nullptr;
-        }
-        if( slot.depth_tex ) {
-            SDL_ReleaseGPUTexture( g_ctx.device, slot.depth_tex );
-            slot.depth_tex = nullptr;
-        }
-    }
-
-    for( frame_slot &slot : g_ctx.slots ) {
-        SDL_GPUTextureCreateInfo ci{};
-        ci.type = SDL_GPU_TEXTURETYPE_2D;
-        ci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-        ci.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
-        ci.width = static_cast<Uint32>( w );
-        ci.height = static_cast<Uint32>( h );
-        ci.layer_count_or_depth = 1;
-        ci.num_levels = 1;
-        ci.sample_count = SDL_GPU_SAMPLECOUNT_1;
-        slot.color_tex = SDL_CreateGPUTexture( g_ctx.device, &ci );
-        if( !slot.color_tex ) {
-            write_status( "ensure_targets failed: color target: " + std::string( SDL_GetError() ) );
-            DebugLog( D_ERROR, DC_ALL ) << "render3d: color target creation failed: " << SDL_GetError();
-            return false;
-        }
-
-        ci.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
-        ci.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
-        slot.depth_tex = SDL_CreateGPUTexture( g_ctx.device, &ci );
-        if( !slot.depth_tex ) {
-            write_status( "ensure_targets failed: depth target: " + std::string( SDL_GetError() ) );
-            DebugLog( D_ERROR, DC_ALL ) << "render3d: depth target creation failed: " << SDL_GetError();
-            return false;
-        }
-
-        SDL_PropertiesID props = SDL_CreateProperties();
-        SDL_SetPointerProperty( props, SDL_PROP_TEXTURE_CREATE_GPU_TEXTURE_POINTER, slot.color_tex );
-        SDL_SetNumberProperty( props, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_ABGR8888 );
-        SDL_SetNumberProperty( props, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, w );
-        SDL_SetNumberProperty( props, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, h );
-        SDL_SetNumberProperty( props, SDL_PROP_TEXTURE_CREATE_ACCESS_NUMBER,
-                               SDL_TEXTUREACCESS_STATIC );
-        slot.color_tex_sdl = SDL_CreateTextureWithProperties( renderer, props );
-        SDL_DestroyProperties( props );
-        if( !slot.color_tex_sdl ) {
-            write_status( "ensure_targets failed: texture wrap: " + std::string( SDL_GetError() ) );
-            DebugLog( D_ERROR, DC_ALL ) << "render3d: wrapping GPU texture failed: " << SDL_GetError();
-            return false;
-        }
-        SDL_SetTextureScaleMode( slot.color_tex_sdl, SDL_SCALEMODE_LINEAR );
-        // Offscreen alpha carries the LOD mask until the composite restores
-        // opacity. The normal-composite fallback must ignore that mask too.
-        SDL_SetTextureBlendMode( slot.color_tex_sdl, SDL_BLENDMODE_NONE );
-    }
-
-    g_ctx.tex_w = w;
-    g_ctx.tex_h = h;
-    return true;
-}
-
-// build the ASCII glyph atlas used for sprite-less items: printable 32..126 in
-// a 16-column grid, white glyphs on transparent so the instance color tints them
-bool build_glyph_atlas( SDL_Renderer *renderer )
-{
-    font_loader fl;
-    try {
-        fl.load();
-    } catch( const std::exception &e ) {
-        write_status( "glyph atlas: font config load failed: " + std::string( e.what() ) );
-        return false;
-    }
-    if( fl.typeface.empty() ) {
-        write_status( "glyph atlas: no typeface configured" );
-        return false;
-    }
-    const float ptsize = static_cast<float>( std::max( 16, fl.fontsize * 3 ) );
-    TTF_Font *font = TTF_OpenFont( fl.typeface.front().path.c_str(), ptsize );
-    if( !font ) {
-        write_status( "glyph atlas: TTF_OpenFont failed: " + std::string( SDL_GetError() ) );
-        return false;
-    }
-    const int cell_h = TTF_GetFontHeight( font );
-    const int cell_w = std::max( 1, cell_h * fl.fontwidth / std::max( 1, fl.fontheight ) );
-    constexpr int cols = 16;
-    constexpr int rows = 6;
-    const int atlas_w = cols * cell_w;
-    const int atlas_h = rows * cell_h;
-    SDL_Surface *atlas = SDL_CreateSurface( atlas_w, atlas_h, SDL_PIXELFORMAT_RGBA32 );
-    if( !atlas ) {
-        write_status( "glyph atlas: surface creation failed" );
-        TTF_CloseFont( font );
-        return false;
-    }
-    SDL_FillSurfaceRect( atlas, nullptr, 0 );
-    const SDL_Color white{ 255, 255, 255, 255 };
-    const int ascent = TTF_GetFontAscent( font );
-    for( int c = 32; c <= 126; ++c ) {
-        int minx = 0;
-        int maxx = 0;
-        int miny = 0;
-        int maxy = 0;
-        int advance = 0;
-        TTF_GetGlyphMetrics( font, c, &minx, &maxx, &miny, &maxy, &advance );
-        SDL_Surface *g = TTF_RenderGlyph_Blended( font, c, white );
-        if( !g ) {
-            continue;
-        }
-        SDL_Rect dst{ ( c - 32 ) % cols *cell_w + ( cell_w - advance ) / 2 + minx,
-                      ( c - 32 ) / cols *cell_h + ascent - maxy, g->w, g->h };
-        SDL_BlitSurface( g, nullptr, atlas, &dst );
-        SDL_DestroySurface( g );
-    }
-    TTF_CloseFont( font );
-    g_ctx.glyph_tex = SDL_CreateTextureFromSurface( renderer, atlas );
-    SDL_DestroySurface( atlas );
-    if( !g_ctx.glyph_tex ) {
-        write_status( "glyph atlas: texture creation failed: " + std::string( SDL_GetError() ) );
-        return false;
-    }
-    g_ctx.glyph_cell_w = cell_w;
-    g_ctx.glyph_cell_h = cell_h;
-    g_ctx.glyph_atlas_w = atlas_w;
-    g_ctx.glyph_atlas_h = atlas_h;
-    write_status( "glyph atlas: built " + std::to_string( atlas_w ) + "x" +
-                  std::to_string( atlas_h ) );
-    return true;
-}
-
-bool probe( SDL_Renderer *renderer )
-{
-    g_ctx.teardown();
-    g_available = false;
-    if( std::getenv( "CATA_DISABLE_RENDER3D" ) ) {
-        DebugLog( D_INFO, DC_ALL ) << "render3d: CATA_DISABLE_RENDER3D set; disabled";
-        write_status( "disabled by CATA_DISABLE_RENDER3D" );
-        return false;
-    }
-    SDL_GPUDevice *device = SDL_GetGPURendererDevice( renderer );
-    if( !device ) {
-        DebugLog( D_INFO, DC_ALL ) << "render3d: renderer is not GPU-backed; disabled";
-        write_status( "unavailable: renderer is not GPU-backed" );
-        return false;
-    }
-    g_ctx.device = device;
-
-    SDL_GPUShader *vs = load_shader( device, "terrain3d.vert", SDL_GPU_SHADERSTAGE_VERTEX, 1 );
-    SDL_GPUShader *fs = load_shader( device, "terrain3d.frag", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1 );
-    if( !vs || !fs ) {
-        if( vs ) {
-            SDL_ReleaseGPUShader( device, vs );
-        }
-        if( fs ) {
-            SDL_ReleaseGPUShader( device, fs );
-        }
-        write_status( "unavailable: shader load failed" );
-        g_ctx.teardown();
-        return false;
-    }
-
-    SDL_GPUVertexBufferDescription vb_descs[2] {};
-    vb_descs[0].slot = 0;
-    vb_descs[0].pitch = 6 * sizeof( float );
-    vb_descs[0].input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
-    vb_descs[1].slot = 1;
-    vb_descs[1].pitch = INSTANCE_STRIDE;
-    vb_descs[1].input_rate = SDL_GPU_VERTEXINPUTRATE_INSTANCE;
-
-    SDL_GPUVertexAttribute attrs[9] {};
-    attrs[0].location = 0;
-    attrs[0].buffer_slot = 0;
-    attrs[0].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3;
-    attrs[0].offset = 0;
-    attrs[1].location = 1;
-    attrs[1].buffer_slot = 0;
-    attrs[1].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3;
-    attrs[1].offset = 3 * sizeof( float );
-    attrs[2].location = 2;
-    attrs[2].buffer_slot = 1;
-    attrs[2].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3;
-    attrs[2].offset = 0;
-    attrs[3].location = 3;
-    attrs[3].buffer_slot = 1;
-    attrs[3].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3;
-    attrs[3].offset = 3 * sizeof( float );
-    attrs[4].location = 4;
-    attrs[4].buffer_slot = 1;
-    attrs[4].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2;
-    attrs[4].offset = 6 * sizeof( float );
-    attrs[5].location = 5;
-    attrs[5].buffer_slot = 1;
-    attrs[5].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2;
-    attrs[5].offset = 8 * sizeof( float );
-    attrs[6].location = 6;
-    attrs[6].buffer_slot = 1;
-    attrs[6].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4;
-    attrs[6].offset = 10 * sizeof( float );
-    attrs[7].location = 7;
-    attrs[7].buffer_slot = 1;
-    attrs[7].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT;
-    attrs[7].offset = 14 * sizeof( float );
-    attrs[8].location = 8;
-    attrs[8].buffer_slot = 1;
-    attrs[8].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT;
-    attrs[8].offset = 15 * sizeof( float );
-
-    SDL_GPUGraphicsPipelineCreateInfo pi{};
-    pi.vertex_shader = vs;
-    pi.fragment_shader = fs;
-    pi.vertex_input_state.vertex_buffer_descriptions = vb_descs;
-    pi.vertex_input_state.num_vertex_buffers = 2;
-    pi.vertex_input_state.vertex_attributes = attrs;
-    pi.vertex_input_state.num_vertex_attributes = 9;
-    pi.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
-    pi.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
-    // P0: no culling so a winding/y-flip mismatch can never blank the scene
-    pi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
-    pi.depth_stencil_state.enable_depth_test = true;
-    pi.depth_stencil_state.enable_depth_write = true;
-    pi.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS;
-    pi.target_info.num_color_targets = 1;
-    SDL_GPUColorTargetDescription color_desc{};
-    color_desc.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-    pi.target_info.color_target_descriptions = &color_desc;
-    pi.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
-    pi.target_info.has_depth_stencil_target = true;
-
-    g_ctx.pipeline = SDL_CreateGPUGraphicsPipeline( device, &pi );
-    // the decal pipeline shares shaders/vertex layout and differs only in
-    // depth write: decals never write depth, so coplanar decals (a vehicle's
-    // oversized part sprites spilling onto the neighbour tile) resolve by
-    // draw order — painter's algorithm, exactly what 2D does
-    pi.depth_stencil_state.enable_depth_write = false;
-    g_ctx.pipeline_decal = SDL_CreateGPUGraphicsPipeline( device, &pi );
-    g_ctx.pipeline_translucent = create_translucent_pipeline( device, pi, color_desc );
-    SDL_ReleaseGPUShader( device, vs );
-    SDL_ReleaseGPUShader( device, fs );
-    if( !g_ctx.pipeline || !g_ctx.pipeline_decal || !g_ctx.pipeline_translucent ) {
-        DebugLog( D_ERROR, DC_ALL ) << "render3d: pipeline creation failed: " << SDL_GetError();
-        write_status( "unavailable: pipeline creation failed: " + std::string( SDL_GetError() ) );
-        g_ctx.teardown();
-        return false;
-    }
-
-    // sky pass pipeline: a fullscreen triangle at far depth, drawn after the
-    // world pass so only uncovered pixels evaluate the procedural sky.
-    // optional — if the shaders are missing the world pass just clears to a
-    // plain sky color like before
-    SDL_GPUShader *sky_vs = load_shader( device, "sky.vert", SDL_GPU_SHADERSTAGE_VERTEX, 0 );
-    SDL_GPUShader *sky_fs = load_shader( device, "sky.frag", SDL_GPU_SHADERSTAGE_FRAGMENT, 1 );
-    if( sky_vs && sky_fs ) {
-        SDL_GPUGraphicsPipelineCreateInfo spi{};
-        spi.vertex_shader = sky_vs;
-        spi.fragment_shader = sky_fs;
-        spi.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
-        spi.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
-        spi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
-        // sky.vert writes depth 1. After the world pass, LESS_OR_EQUAL leaves
-        // only pixels whose depth is still the clear value (also 1).
-        spi.depth_stencil_state.enable_depth_test = true;
-        spi.depth_stencil_state.enable_depth_write = false;
-        spi.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
-        spi.target_info.num_color_targets = 1;
-        SDL_GPUColorTargetDescription scolor_desc{};
-        scolor_desc.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-        spi.target_info.color_target_descriptions = &scolor_desc;
-        spi.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
-        spi.target_info.has_depth_stencil_target = true;
-        g_ctx.sky_pipeline = SDL_CreateGPUGraphicsPipeline( device, &spi );
-        if( !g_ctx.sky_pipeline ) {
-            write_status( "sky pipeline creation failed: " + std::string( SDL_GetError() ) );
-        }
-    } else {
-        write_status( "sky shaders missing; procedural sky disabled" );
-    }
-    if( sky_vs ) {
-        SDL_ReleaseGPUShader( device, sky_vs );
-    }
-    if( sky_fs ) {
-        SDL_ReleaseGPUShader( device, sky_fs );
-    }
-
-    init_postprocess( renderer, device );
-
-    SDL_GPUBufferCreateInfo bi{};
-    bi.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
-    bi.size = cube_vertices().size() * sizeof( float );
-    g_ctx.cube_vb = SDL_CreateGPUBuffer( device, &bi );
-    bi.size = xquad_vertices().size() * sizeof( float );
-    g_ctx.xquad_vb = SDL_CreateGPUBuffer( device, &bi );
-    bi.size = quad_vertices().size() * sizeof( float );
-    g_ctx.quad_vb = SDL_CreateGPUBuffer( device, &bi );
-    bi.size = flatquad_vertices().size() * sizeof( float );
-    g_ctx.flatquad_vb = SDL_CreateGPUBuffer( device, &bi );
-    // Slack past the initial cap: the cap is checked per tile, and one tile
-    // (a fence corner with furniture + items) can push several past it. Each
-    // slot owns its instance VB so a pending frame never shares it with a new one.
-    // Dense multi-level far terrain grows this buffer on demand instead of
-    // multiplying every renderer's initial allocation by OVERMAP_HEIGHT + 1.
-    bi.size = ( INITIAL_DRAW_INSTANCES + 64 ) * INSTANCE_STRIDE;
-    for( frame_slot &slot : g_ctx.slots ) {
-        slot.instance_vb = SDL_CreateGPUBuffer( device, &bi );
-        slot.instance_vb_size = slot.instance_vb ? bi.size : 0;
-    }
-    bool buffers_ok = g_ctx.cube_vb && g_ctx.xquad_vb && g_ctx.quad_vb && g_ctx.flatquad_vb;
-    for( const frame_slot &slot : g_ctx.slots ) {
-        buffers_ok = buffers_ok && slot.instance_vb;
-    }
-    if( !buffers_ok ) {
-        DebugLog( D_ERROR, DC_ALL ) << "render3d: buffer creation failed: " << SDL_GetError();
-        write_status( "unavailable: buffer creation failed" );
-        g_ctx.teardown();
-        return false;
-    }
-
-    // nearest-neighbor sampling for pixel-art sprites
-    SDL_GPUSamplerCreateInfo si{};
-    si.min_filter = SDL_GPU_FILTER_NEAREST;
-    si.mag_filter = SDL_GPU_FILTER_NEAREST;
-    si.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
-    si.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
-    si.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
-    si.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
-    g_ctx.sampler = SDL_CreateGPUSampler( device, &si );
-    if( !g_ctx.sampler ) {
-        DebugLog( D_ERROR, DC_ALL ) << "render3d: sampler creation failed: " << SDL_GetError();
-        write_status( "unavailable: sampler creation failed" );
-        g_ctx.teardown();
-        return false;
-    }
-
-    // 1x1 white texture bound for untextured batches (the fragment shader never
-    // samples it there, but the binding slot must hold a valid texture)
-    {
-        SDL_GPUTextureCreateInfo tci{};
-        tci.type = SDL_GPU_TEXTURETYPE_2D;
-        tci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-        tci.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
-        tci.width = 1;
-        tci.height = 1;
-        tci.layer_count_or_depth = 1;
-        tci.num_levels = 1;
-        tci.sample_count = SDL_GPU_SAMPLECOUNT_1;
-        g_ctx.fallback_tex = SDL_CreateGPUTexture( device, &tci );
-        if( !g_ctx.fallback_tex ) {
-            DebugLog( D_ERROR, DC_ALL ) << "render3d: fallback texture creation failed: " <<
-                                        SDL_GetError();
-            write_status( "unavailable: fallback texture creation failed" );
-            g_ctx.teardown();
-            return false;
-        }
-    }
-
-    // one-time upload of the static geometry + fallback texel
-    const uint32_t white_pixel = 0xFFFFFFFFu;
-    const size_t cube_bytes = cube_vertices().size() * sizeof( float );
-    const size_t xquad_bytes = xquad_vertices().size() * sizeof( float );
-    const size_t quad_bytes = quad_vertices().size() * sizeof( float );
-    const size_t flatquad_bytes = flatquad_vertices().size() * sizeof( float );
-    SDL_GPUTransferBufferCreateInfo ti{};
-    ti.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-    ti.size = cube_bytes + xquad_bytes + quad_bytes + flatquad_bytes + sizeof( white_pixel );
-    SDL_GPUTransferBuffer *tb = SDL_CreateGPUTransferBuffer( device, &ti );
-    if( !tb ) {
-        DebugLog( D_ERROR, DC_ALL ) << "render3d: transfer buffer creation failed: " << SDL_GetError();
-        write_status( "unavailable: transfer buffer creation failed" );
-        g_ctx.teardown();
-        return false;
-    }
-    {
-        char *mapped = static_cast<char *>( SDL_MapGPUTransferBuffer( device, tb, false ) );
-        std::memcpy( mapped, cube_vertices().data(), cube_bytes );
-        std::memcpy( mapped + cube_bytes, xquad_vertices().data(), xquad_bytes );
-        std::memcpy( mapped + cube_bytes + xquad_bytes, quad_vertices().data(), quad_bytes );
-        std::memcpy( mapped + cube_bytes + xquad_bytes + quad_bytes, flatquad_vertices().data(),
-                     flatquad_bytes );
-        std::memcpy( mapped + cube_bytes + xquad_bytes + quad_bytes + flatquad_bytes,
-                     &white_pixel, sizeof( white_pixel ) );
-        SDL_UnmapGPUTransferBuffer( device, tb );
-    }
-
-    {
-        SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer( device );
-        SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass( cmd );
-        SDL_GPUTransferBufferLocation src{};
-        src.transfer_buffer = tb;
-        SDL_GPUBufferRegion dst{};
-        const std::array<std::pair<SDL_GPUBuffer *, size_t>, 4> vb_uploads = {{
-                { g_ctx.cube_vb, cube_bytes },
-                { g_ctx.xquad_vb, xquad_bytes },
-                { g_ctx.quad_vb, quad_bytes },
-                { g_ctx.flatquad_vb, flatquad_bytes },
-            }
-        };
-        size_t src_offset = 0;
-        for( const auto &[buf, bytes] : vb_uploads ) {
-            src.offset = src_offset;
-            dst.buffer = buf;
-            dst.offset = 0;
-            dst.size = bytes;
-            SDL_UploadToGPUBuffer( copy, &src, &dst, false );
-            src_offset += bytes;
-        }
-        SDL_GPUTextureTransferInfo tex_src{};
-        tex_src.transfer_buffer = tb;
-        tex_src.offset = src_offset;
-        SDL_GPUTextureRegion tex_dst{};
-        tex_dst.texture = g_ctx.fallback_tex;
-        tex_dst.w = 1;
-        tex_dst.h = 1;
-        tex_dst.d = 1;
-        SDL_UploadToGPUTexture( copy, &tex_src, &tex_dst, false );
-        SDL_EndGPUCopyPass( copy );
-        if( !SDL_SubmitGPUCommandBuffer( cmd ) ) {
-            DebugLog( D_ERROR, DC_ALL ) << "render3d: static upload submit failed: " << SDL_GetError();
-            write_status( "unavailable: static upload submit failed" );
-            SDL_ReleaseGPUTransferBuffer( device, tb );
-            g_ctx.teardown();
-            return false;
-        }
-    }
-    SDL_ReleaseGPUTransferBuffer( device, tb );
-
-    build_glyph_atlas( renderer );
-    build_compass_atlas( renderer );
-
-    g_available = true;
-    DebugLog( D_INFO, DC_ALL ) << "render3d: probe OK";
-    write_status( "probe OK: device + pipeline + buffers created" );
-    return true;
-}
-
-// hash terrain id -> pleasant-ish pastel hue
-void terrain_color( const int id, float &r, float &g, float &b )
-{
-    const uint32_t h = static_cast<uint32_t>( id ) * 2654435761u;
-    const float hue = static_cast<float>( h % 360u ) / 60.0f;
-    const float x = 1.0f - std::fabs( std::fmod( hue, 2.0f ) - 1.0f );
-    float rr = 0.0f;
-    float gg = 0.0f;
-    float bb = 0.0f;
-    const int sector = static_cast<int>( hue );
-    switch( sector ) {
-        case 0:
-            rr = 1.0f;
-            gg = x;
-            break;
-        case 1:
-            rr = x;
-            gg = 1.0f;
-            break;
-        case 2:
-            gg = 1.0f;
-            bb = x;
-            break;
-        case 3:
-            gg = x;
-            bb = 1.0f;
-            break;
-        case 4:
-            rr = x;
-            bb = 1.0f;
-            break;
-        default:
-            rr = 1.0f;
-            bb = x;
-            break;
-    }
-    // desaturate toward gray so the scene does not look like candy
-    const float gray = ( rr + gg + bb ) / 3.0f;
-    r = gray + ( rr - gray ) * 0.55f;
-    g = gray + ( gg - gray ) * 0.55f;
-    b = gray + ( bb - gray ) * 0.55f;
-}
-
-} // namespace
-
-namespace detail
-{
-
-SDL_GPUTexture *gpu_texture_of( SDL_Texture *texture )
-{
-    return static_cast<SDL_GPUTexture *>( SDL_GetPointerProperty( SDL_GetTextureProperties( texture ),
-                                          SDL_PROP_TEXTURE_GPU_TEXTURE_POINTER, nullptr ) );
-}
-
-} // namespace detail
-
-namespace
-{
-
-bool fill_sprite_info( const texture_draw_data &d, sprite_info &out )
-{
-    if( !d.texture || !gpu_texture_of( d.texture ) ) {
-        return false;
-    }
-    out.atlas = d.texture;
-    out.u0 = d.uv0.first;
-    out.v0 = d.uv0.second;
-    out.u1 = d.uv1.first;
-    out.v1 = d.uv1.second;
-    out.aspect = d.dimensions.h > 0
-                 ? static_cast<float>( d.dimensions.w ) / static_cast<float>( d.dimensions.h )
-                 : 1.0f;
-    out.px_w = d.dimensions.w;
-    out.px_h = d.dimensions.h;
-    out.alpha_profile = d.alpha_profile;
-    if( d.opaque_rect.w > 0 && d.dimensions.w > 0 && d.dimensions.h > 0 ) {
-        const float dw = static_cast<float>( d.dimensions.w );
-        const float dh = static_cast<float>( d.dimensions.h );
-        out.gu0 = out.u0 + ( out.u1 - out.u0 ) *
-                  ( static_cast<float>( d.opaque_rect.x ) / dw );
-        out.gu1 = out.u0 + ( out.u1 - out.u0 ) *
-                  ( static_cast<float>( d.opaque_rect.x + d.opaque_rect.w ) / dw );
-        out.gv0 = out.v0 + ( out.v1 - out.v0 ) *
-                  ( static_cast<float>( d.opaque_rect.y ) / dh );
-        out.gv1 = out.v0 + ( out.v1 - out.v0 ) *
-                  ( static_cast<float>( d.opaque_rect.y + d.opaque_rect.h ) / dh );
-        out.base_drop = std::clamp( 1.0f - static_cast<float>( d.opaque_rect.y + d.opaque_rect.h ) /
-                                    dh, 0.0f, 1.0f );
-        // the opaque bbox of an L-shaped corner piece can still span the whole
-        // sprite, so compare areas: anything meaningfully hollow counts
-        out.has_transparency =
-            static_cast<long long>( d.opaque_rect.w ) * d.opaque_rect.h * 20 <
-            static_cast<long long>( d.dimensions.w ) * d.dimensions.h * 19;
-    } else {
-        out.gu0 = out.u0;
-        out.gv0 = out.v0;
-        out.gu1 = out.u1;
-        out.gv1 = out.v1;
-        out.base_drop = 0.0f;
-    }
-    return true;
-}
-
-// multitile subtile sprite keys, same order as MULTITILE_TYPE (enums.h)
-const std::array<const char *, 8> multitile_keys = {{
-        "center", "corner", "edge", "t_connection",
-        "end_piece", "unconnected", "open", "broken"
-    }
-};
-
-} // namespace
-
-namespace detail
-{
-
-bool door_or_window( const ter_t &t )
-{
-    if( t.has_flag( ter_furn_flag::TFLAG_DOOR ) ||
-        t.has_flag( ter_furn_flag::TFLAG_WINDOW ) || !t.open.is_null() ||
-        t.has_flag( ter_furn_flag::TFLAG_BARRICADABLE_DOOR ) ||
-        t.has_flag( ter_furn_flag::TFLAG_BARRICADABLE_DOOR_DAMAGED ) ||
-        t.has_flag( ter_furn_flag::TFLAG_BARRICADABLE_DOOR_REINFORCED ) ||
-        ( t.has_flag( ter_furn_flag::TFLAG_LOCKED ) &&
-          !t.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE ) ) ) {
-        return true;
-    }
-    static const std::string broken_reinforced( "BARRICADABLE_DOOR_REINFORCED_DAMAGED" );
-    return t.has_flag( broken_reinforced );
-}
-
-namespace
-{
-bool joins_wall_line_helper( const ter_t &t )
-{
-    static const int wall_group = get_connect_group( "WALL" ).index;
-    return t.connect_to_groups.test( wall_group );
-}
-} // namespace
-
-bool wall_opening( const ter_t &t )
-{
-    if( t.has_flag( ter_furn_flag::TFLAG_WINDOW ) ||
-        t.has_flag( ter_furn_flag::TFLAG_DOOR ) || t.movecost <= 0 ||
-        t.has_flag( ter_furn_flag::TFLAG_WALL ) ||
-        t.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE ) ||
-        !joins_wall_line_helper( t ) ) {
-        return false;
-    }
-    return !t.close.is_null() ||
-           ( t.has_flag( ter_furn_flag::TFLAG_FLAT ) &&
-             t.has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF ) );
-}
-
-bool upright_equipment_terrain( const ter_t &t )
-{
-    static constexpr std::array<std::string_view, 2> ids = {{ "t_monkey_bars", "t_slide" }};
-    return std::find( ids.begin(), ids.end(), std::string_view( t.id.str() ) ) != ids.end();
-}
-
-bool skip_untextured_terrain_surface( const ter_t &t )
-{
-    static constexpr std::array<std::string_view, 5> ids = {{
-            "t_canvas_roof", "t_treetop", "t_treetop_evergreen",
-            "t_treetop_dead", "t_treetop_giant_fern"
-        }
-    };
-    return std::find( ids.begin(), ids.end(), std::string_view( t.id.str() ) ) != ids.end();
-}
-
-} // namespace detail
-
-namespace
-{
-
-// a genuinely empty window/door frame: the opening is structural, with no
-// terrain sprite standing in it. open doors and closeable windows keep their
-// panels and their own fg/bg composition
-bool empty_frame_terrain( const ter_t &t )
-{
-    return t.movecost > 0 && t.open.is_null() && t.close.is_null() &&
-           ( t.has_flag( ter_furn_flag::TFLAG_WINDOW ) || wall_opening( t ) );
-}
-
-// a solid wall whose sprite can clamp a door/window panel (sill + lintel) or
-// back a doorway's lintel: WALL-flagged, impassable, never a panel or a fence
-bool wall_terrain( const ter_t &t )
-{
-    return t.movecost == 0 && t.has_flag( ter_furn_flag::TFLAG_WALL ) &&
-           !door_or_window( t ) &&
-           !t.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE );
-}
-
-// ground-level utility runs are horizontal surfaces, not standing barriers.
-// Match the terrain's own id, never looks_like: downspouts borrow the metal-post
-// sprite, and real posts must remain vertical.
-bool flat_utility_terrain( const ter_t &t, const int z )
-{
-    static constexpr std::array<std::string_view, 7> ground_ids = {{
-            "t_sewage_pipe", "t_nl_sewage_pipe", "t_nl_sewage_pipe_border",
-            "t_LIXA_tube", "t_LIXA_unfolded_tube", "t_LIXA_unfolded_tube_broken",
-            "t_gutter"
-        }
-    };
-    const std::string_view id( t.id.str() );
-    if( std::find( ground_ids.begin(), ground_ids.end(), id ) != ground_ids.end() ) {
-        return true;
-    }
-    if( z <= 0 ) {
-        return false;
-    }
-    static constexpr std::array<std::string_view, 4> roof_ids = {{
-            "t_gutter_drop", "t_gutter_downspout",
-            "t_vitrified_gutter_drop", "t_vitrified_downspout"
-        }
-    };
-    return std::find( roof_ids.begin(), roof_ids.end(), id ) != roof_ids.end();
-}
-
-// Furniture that is genuinely a ground covering or horizontal walking surface.
-// Do not infer this from FLAT_SURF or looks_like: tables and beds have height,
-// and cardboard roofs use the same FLAT flag as cardboard floors.
-bool flat_furniture( const furn_t &f )
-{
-    static constexpr std::array<std::string_view, 13> ids = {{
-            "f_tatami",
-            "f_groundsheet", "f_large_groundsheet", "f_center_groundsheet", "f_fema_groundsheet",
-            "f_skin_groundsheet", "f_large_skin_groundsheet", "f_skin_center_groundsheet",
-            "f_fiber_mat", "f_leather_tarp", "f_plastic_groundsheet",
-            "f_cardboard_floor", "f_scrap_bridge"
-        }
-    };
-    return std::find( ids.begin(), ids.end(), std::string_view( f.id.str() ) ) != ids.end();
-}
-
-// 2D composites a tile's bg under its fg. for a few locked/alarmed objects the
-// tileset splits the sprite into bg = the body and fg = a small indicator icon
-// (UC: key 1778, alarm 8855), so 3D must draw both layers or only the icon
-// shows. safes and electronic safes carry no LOCKED flag, only an examine
-// action. deliberately NOT "any sprite with a bg": some furniture uses the
-// ground texture as bg, which must not be stood up as a billboard
-bool wants_layered_face( const map_data_common_t &d )
-{
-    return d.has_flag( ter_furn_flag::TFLAG_LOCKED ) ||
-           d.has_flag( ter_furn_flag::TFLAG_ALARMED ) ||
-           d.has_flag( ter_furn_flag::TFLAG_PICKABLE ) ||
-           d.has_examine( iexamine::safe ) ||
-           d.has_examine( iexamine::gunsafe_el );
-}
-
-// one end of the door/window run a panel or doorway sits in. consecutive doors
-// and windows — open ones and empty frames included — are one unit, so the
-// scan walks over the whole run and returns the first true wall at that end. a
-// run that ends in open ground, a fence, the map edge or unknown memory
-// (get_ter returns nullptr) has no wall to inherit: nullptr.
-template<typename TerAt>
-const ter_t *panel_run_end( const tripoint_bub_ms &p, const point &step,
-                            const TerAt &get_ter, tripoint_bub_ms &wall_pos )
-{
-    tripoint_bub_ms q = p;
-    for( ;; ) {
-        q += step;
-        if( !get_map().inbounds( q ) ) {
-            return nullptr;
-        }
-        const ter_t *nt = get_ter( q );
-        if( nt == nullptr ) {
-            return nullptr;
-        }
-        if( door_or_window( *nt ) || wall_opening( *nt ) ) {
-            continue;
-        }
-        if( !wall_terrain( *nt ) ) {
-            return nullptr;
-        }
-        wall_pos = q;
-        return nt;
-    }
-}
-
-// the wall sprite's vertical slice between heights z0..z1, as if a full wall
-// were cut at those heights — not the whole sprite squashed into a small box
-sprite_info wall_slice( const sprite_info &s, const float z0, const float z1 )
-{
-    sprite_info r = s;
-    r.v0 = s.v1 - ( z1 / WALL_HEIGHT ) * ( s.v1 - s.v0 );
-    r.v1 = s.v1 - ( z0 / WALL_HEIGHT ) * ( s.v1 - s.v0 );
-    return r;
-}
-
-// connection mask (S=1, E=2, W=4, N=8) encoded by a memorized multitile
-// subtile/rotation pair. The table mirrors cata_tiles::get_rotation_and_subtile:
-// a map-memory tile only carries these two numbers, not its neighbors, so a
-// remembered fence's bend has to be reconstructed from them.
-uint8_t memory_conn_mask( const int subtile, const int rotation )
-{
-    const int rot = ( ( rotation % 4 ) + 4 ) % 4;
-    switch( subtile ) {
-        case 0: // center
-            return 15;
-        case 1: { // corner: 0 = S+E, 1 = S+W, 2 = W+N, 3 = E+N
-            static const uint8_t corners[4] = { 1 | 2, 1 | 4, 4 | 8, 2 | 8 };
-            return corners[rot];
-        }
-        case 2: // edge: even = N+S, odd = E+W
-            return ( rot % 2 ) ? ( 2 | 4 ) : ( 1 | 8 );
-        case 3: { // t_connection: the rotation names the missing arm
-            static const uint8_t tees[4] = { 15 & ~8, 15 & ~2, 15 & ~1, 15 & ~4 };
-            return tees[rot];
-        }
-        case 4: { // end_piece: 0 = toward S, 1 = W, 2 = N, 3 = E
-            static const uint8_t ends[4] = { 1, 4, 8, 2 };
-            return ends[rot];
-        }
-        default: // unconnected / open / broken
-            return 0;
-    }
-}
-
-// Sprite resolution repeats heavily for floors, walls, roads and remembered
-// terrain. Single-variant results are position-independent and can survive
-// across frames; multi-variant results still resolve per tile below.
-struct sprite_lookup_key {
-    std::string_view id;
-    std::string_view variant;
-    int category = 0;
-    int subtile = 0;
-    int rota = 0;
-    int force = 0;
-    int season = 0;
-    bool operator==( const sprite_lookup_key &o ) const {
-        return category == o.category && subtile == o.subtile && rota == o.rota &&
-               force == o.force && season == o.season && id == o.id && variant == o.variant;
-    }
-};
-
-struct sprite_lookup_hash {
-    size_t operator()( const sprite_lookup_key &k ) const {
-        size_t h = std::hash<std::string_view> {}( k.id );
-        h ^= std::hash<std::string_view> {}( k.variant ) + 0x9e3779b9u + ( h << 6 ) + ( h >> 2 );
-        h = h * 1000003u + static_cast<size_t>( k.category );
-        h = h * 1000003u + static_cast<size_t>( k.subtile );
-        h = h * 1000003u + static_cast<size_t>( k.rota );
-        h = h * 1000003u + static_cast<size_t>( k.force );
-        h = h * 1000003u + static_cast<size_t>( k.season );
-        return h;
-    }
-};
-
-struct cached_sprite_lookup_3d {
-    // The unordered_map's string_view keys point here. A shared_ptr keeps this
-    // entry (and therefore those strings) at a stable address across rehashes.
-    std::string id;
-    std::string variant;
-    sprite_lookup_3d value;
-    std::shared_ptr<SDL_Texture> fg_owner;
-    std::shared_ptr<SDL_Texture> bg_owner;
-    uint64_t retained_serial = 0;
-};
-
-using sprite_lookup_cache = std::unordered_map<sprite_lookup_key,
-      std::shared_ptr<cached_sprite_lookup_3d>, sprite_lookup_hash>;
-
-sprite_lookup_cache &sprite_cache()
-{
-    static sprite_lookup_cache cache;
-    return cache;
-}
-
-std::shared_ptr<const tileset> &sprite_cache_tileset()
-{
-    static std::shared_ptr<const tileset> cached;
-    return cached;
-}
-
-void clear_sprite_lookup_cache()
-{
-    sprite_cache().clear();
-    sprite_cache_tileset().reset();
-}
-
-void retain_frame_texture( const std::shared_ptr<SDL_Texture> &texture )
-{
-    if( !g_recording_slot || !texture ) {
-        return;
-    }
-    SDL_Texture *const raw = texture.get();
-    auto &owners = g_recording_slot->texture_owners;
-    if( owners.find( raw ) == owners.end() ) {
-        owners.emplace( raw, texture );
-    }
-}
-
-} // namespace
-
-namespace detail
-{
-
-bool lookup_sprite_layers_3d( cata_tiles *tiles, const std::string &id,
-                              const TILE_CATEGORY cat, const tripoint_bub_ms &p,
-                              const int subtile, const int rota, const bool force_rota,
-                              sprite_lookup_3d &out, const std::string &variant,
-                              const std::optional<color_grading_mask> &requested_mask,
-                              const bool frozen_fallback )
-{
-    out = sprite_lookup_3d{};
-    if( !tiles ) {
-        return false;
-    }
-    std::optional<color_grading_mask> mask = requested_mask;
-    if( cat == TILE_CATEGORY::TERRAIN ) {
-        const ter_str_id type( id );
-        mask = type.is_valid() ? type->color_grading : std::nullopt;
-    } else if( cat == TILE_CATEGORY::FURNITURE ) {
-        const furn_str_id type( id );
-        mask = type.is_valid() ? type->color_grading : std::nullopt;
-    }
-
-    const std::shared_ptr<const tileset> &current_tileset = tiles->get_tileset_3d();
-    if( sprite_cache_tileset() != current_tileset ) {
-        clear_sprite_lookup_cache();
-        sprite_cache_tileset() = current_tileset;
-    }
-    sprite_lookup_key key{ id, variant, static_cast<int>( cat ), subtile, rota,
-                           force_rota ? 1 : 0,
-                           static_cast<int>( season_of_year( calendar::turn ) ) +
-                           season_type::NUM_SEASONS *static_cast<int>( foliage_season_of_year( calendar::turn ) ) };
-    sprite_lookup_cache &cache = sprite_cache();
-    const bool graded = ( mask && mask->active() ) || frozen_fallback || variant == "frozen";
-    if( const auto it = cache.find( key ); !graded && it != cache.end() ) {
-        cached_sprite_lookup_3d &cached = *it->second;
-        out = cached.value;
-        if( g_recording_slot && cached.retained_serial != g_recording_slot->serial ) {
-            retain_frame_texture( cached.fg_owner );
-            retain_frame_texture( cached.bg_owner );
-            cached.retained_serial = g_recording_slot->serial;
-        }
-        ++g_profile.sprite_cache_hits;
-        return out.fg_tex;
-    }
-
-    sprite_layers_3d layers;
-    tiles->resolve_sprite_layers_3d( id, cat, p, subtile, rota, force_rota, layers,
-                                     variant, mask, frozen_fallback );
-    retain_frame_texture( layers.fg_owner );
-    retain_frame_texture( layers.bg_owner );
-    out.multitile = layers.multitile;
-    out.fg_count = layers.fg_count;
-    out.fg_index = layers.fg_index;
-    out.bg_count = layers.bg_count;
-    out.bg_index = layers.bg_index;
-    out.fg_rot4 = layers.rot4;
-    out.offset = layers.offset;
-    if( layers.resolved_id ) {
-        out.resolved_id = *layers.resolved_id;
-    }
-    if( layers.fg ) {
-        out.fg_tex = fill_sprite_info( *layers.fg, out.fg );
-    }
-    if( layers.bg ) {
-        out.bg_tex = fill_sprite_info( *layers.bg, out.bg );
-    }
-    out.fg.translucent = out.bg.translucent = mask && mask->opacity < 1.0f;
-    out.fg.frozen_fallback = out.bg.frozen_fallback = layers.frozen_fallback;
-    if( !graded && ( layers.fg_found || layers.bg_found ) && layers.fg_variant_count <= 1 &&
-        layers.bg_variant_count <= 1 ) {
-        constexpr size_t max_entries = 65536;
-        if( cache.size() >= max_entries ) {
-            cache.clear();
-        }
-        auto cached = std::make_shared<cached_sprite_lookup_3d>();
-        cached->id = id;
-        cached->variant = variant;
-        cached->value = out;
-        cached->fg_owner = layers.fg_owner;
-        cached->bg_owner = layers.bg_owner;
-        cached->retained_serial = g_recording_slot ? g_recording_slot->serial : 0;
-        const sprite_lookup_key stored_key{ cached->id, cached->variant, key.category,
-                                            key.subtile, key.rota, key.force, key.season };
-        cache.emplace( stored_key, std::move( cached ) );
-    }
-    return out.fg_tex;
-}
-
-} // namespace detail
-
-namespace
-{
-
-} // namespace
-
-namespace detail
-{
-
-// fg-only convenience: furniture, items, creatures, cursors, wall flanks
-bool lookup_sprite( cata_tiles *tiles, const std::string &id, const TILE_CATEGORY cat,
-                    const tripoint_bub_ms &p, sprite_info &out, const int rot,
-                    int *rot4_out, const std::string &variant,
-                    const std::optional<color_grading_mask> &mask,
-                    const bool frozen_fallback )
-{
-    sprite_lookup_3d l;
-    lookup_sprite_layers_3d( tiles, id, cat, p, -1, rot, true, l, variant, mask, frozen_fallback );
-    out = l.fg;
-    out.offset = l.offset;
-    if( rot4_out ) {
-        *rot4_out = l.fg_rot4;
-    }
-    return l.fg_tex;
-}
-
-std::vector<float> &bucket_collector::for_mode( const int mode, SDL_Texture *atlas )
-{
-    const bucket_key key{ mode, atlas };
-    if( last_index < bucket_count && last_key == key ) {
-        return buckets[last_index].data;
-    }
-    const auto it = bucket_index.find( key );
-    if( it != bucket_index.end() ) {
-        last_key = key;
-        last_index = it->second;
-        return buckets[it->second].data;
-    }
-    const size_t index = bucket_count++;
-    bucket_index[key] = index;
-    if( index < buckets.size() ) {
-        instance_bucket &bucket = buckets[index];
-        bucket.mode = mode;
-        bucket.atlas = atlas;
-        bucket.data.clear();
-    } else {
-        buckets.push_back( instance_bucket{ mode, atlas, {} } );
-    }
-    last_key = key;
-    last_index = index;
-    return buckets[index].data;
-}
-
-bool glyph_sprite( const char32_t cp, sprite_info &out )
-{
-    if( !g_ctx.glyph_tex ) {
-        return false;
-    }
-    const uint32_t c = static_cast<uint32_t>( cp );
-    const int gc = ( c > 32 && c <= 126 ) ? static_cast<int>( c ) - 32 : '?' - 32;
-    out = sprite_info{};
-    out.atlas = g_ctx.glyph_tex;
-    out.u0 = ( gc % 16 ) * g_ctx.glyph_cell_w / static_cast<float>( g_ctx.glyph_atlas_w );
-    const int glyph_row = gc / 16;
-    out.v0 = glyph_row * g_ctx.glyph_cell_h / static_cast<float>( g_ctx.glyph_atlas_h );
-    out.u1 = out.u0 + g_ctx.glyph_cell_w / static_cast<float>( g_ctx.glyph_atlas_w );
-    out.v1 = out.v0 + g_ctx.glyph_cell_h / static_cast<float>( g_ctx.glyph_atlas_h );
-    out.aspect = g_ctx.glyph_cell_h > 0
-                 ? static_cast<float>( g_ctx.glyph_cell_w ) / g_ctx.glyph_cell_h : 1.0f;
-    return true;
-}
-
-void push_instance( instance_sink out, const float dx, const float dy,
-                    const float z, const float sx, const float sy, const float sz,
-                    const sprite_info &spr, const float r, const float g, const float b,
-                    const bool no_discard, const int rota4,
-                    const bool side_strip, const float pad_value,
-                    const bool ghost, const float saturation,
-                    const bool memory, const bool soft_alpha,
-                    const bool edge_skirt, const int creature_relation )
-{
-    out.data[0] = dx;
-    out.data[1] = dy;
-    out.data[2] = z;
-    out.data[3] = sx;
-    out.data[4] = sy;
-    out.data[5] = sz;
-    out.data[6] = spr.u0;
-    out.data[7] = spr.v0;
-    out.data[8] = spr.u1;
-    out.data[9] = spr.v1;
-    out.data[10] = r;
-    out.data[11] = g;
-    out.data[12] = b;
-    out.data[13] = saturation;
-    out.data[14] = ( spr.atlas ? 1.0f : 0.0f ) + ( no_discard ? 2.0f : 0.0f ) +
-                   static_cast<float>( ( rota4 & 3 ) << 2 ) + ( side_strip ? 16.0f : 0.0f ) +
-                   ( ghost ? 32.0f : 0.0f ) + ( memory ? 64.0f : 0.0f ) +
-                   ( soft_alpha ? 128.0f : 0.0f ) + ( edge_skirt ? 256.0f : 0.0f ) +
-                   static_cast<float>( creature_relation ) +
-                   ( spr.translucent ? static_cast<float>( INST_FLAG_TRANSLUCENT ) : 0.0f ) +
-                   ( spr.vertex_color_is_source ? static_cast<float>( INST_FLAG_SOURCE_RGB ) : 0.0f );
-    out.data[15] = pad_value >= 0.0f ? pad_value : spr.translucent ? spr.opacity
-                   : ( side_strip ? spr.v1 - 0.02f * ( spr.v1 - spr.v0 ) : 0.0f );
-}
-
-void push_lod_instance( instance_sink out, const float dx, const float dy,
-                        const float z, const float sx, const float sy, const float sz,
-                        const sprite_info &spr, const float r, const float g, const float b,
-                        const bool no_discard )
-{
-    push_instance( out, dx, dy, z, sx, sy, sz, spr, r, g, b, no_discard );
-    out.data[14] += 512.0f;
-}
-
-} // namespace detail
-
-namespace
-{
-
-// A ground-level utility keeps its full horizontal sprite and extends the
-// actual alpha silhouette down to the floor. Runs with the same boundary are
-// merged so pixel-art detail does not turn into one instance per pixel.
-int push_utility_shell( std::vector<float> &top_out, std::vector<float> &side_out,
-                        const float dx, const float dy, const float wz,
-                        const sprite_info &spr, const float r, const float g, const float b,
-                        const int rota4, const bool ghost, const float saturation,
-                        const bool memory )
-{
-    push_instance( top_out, dx, dy, wz + FLAT_UTILITY_Z, 1.0f, 1.0f, 1.0f, spr,
-                   r, g, b, false, rota4, false, -1.0f, ghost, saturation, memory );
-    int emitted = 1;
-    const float side_base = wz - 0.001f;
-    const float side_height = FLAT_UTILITY_Z + 0.001f;
-    const int rot = rota4 & 3;
-
-    const auto inverse_point = [rot]( const float u, const float v, float & x, float & y ) {
-        if( rot == 1 ) {
-            x = 1.0f - v;
-            y = u;
-        } else if( rot == 2 ) {
-            x = 1.0f - u;
-            y = 1.0f - v;
-        } else if( rot == 3 ) {
-            x = v;
-            y = 1.0f - u;
-        } else {
-            x = u;
-            y = v;
-        }
-    };
-    const auto inverse_direction = [rot]( const float u, const float v, float & x, float & y ) {
-        if( rot == 1 ) {
-            x = -v;
-            y = u;
-        } else if( rot == 2 ) {
-            x = -u;
-            y = -v;
-        } else if( rot == 3 ) {
-            x = v;
-            y = -u;
-        } else {
-            x = u;
-            y = v;
-        }
-    };
-
-    const auto emit_edge = [&]( const float lo, const float hi, const float fixed,
-                                const float uv_lo, const float uv_hi, const float uv_fixed,
-    const bool along_x ) {
-        if( hi <= lo ) {
-            return;
-        }
-        sprite_info edge = spr;
-        const auto atlas_u = [&]( const float u ) {
-            return spr.u0 + u * ( spr.u1 - spr.u0 );
-        };
-        const auto atlas_v = [&]( const float v ) {
-            return spr.v0 + v * ( spr.v1 - spr.v0 );
-        };
-        if( along_x ) {
-            edge.u0 = atlas_u( uv_lo );
-            edge.u1 = atlas_u( uv_hi );
-            edge.v0 = edge.v1 = atlas_v( uv_fixed );
-        } else {
-            edge.u0 = edge.u1 = atlas_u( uv_fixed );
-            edge.v0 = atlas_v( uv_lo );
-            edge.v1 = atlas_v( uv_hi );
-        }
-
-        const float cx = along_x ? ( lo + hi ) * 0.5f : fixed;
-        const float cy = along_x ? fixed : ( lo + hi ) * 0.5f;
-        float wx;
-        float wy;
-        float dirx;
-        float diry;
-        inverse_point( cx, cy, wx, wy );
-        inverse_direction( along_x ? 1.0f : 0.0f, along_x ? 0.0f : 1.0f, dirx, diry );
-        const float run_pad = std::abs( diry ) > 0.5f ? 1.0f : 0.0f;
-        const bool reversed = run_pad == 0 ? dirx < 0.0f : diry < 0.0f;
-        if( reversed ) {
-            if( along_x ) {
-                std::swap( edge.u0, edge.u1 );
-            } else {
-                std::swap( edge.v0, edge.v1 );
-            }
-        }
-        push_instance( side_out, dx + wx, dy + wy, side_base, hi - lo, side_height, 1.0f,
-                       edge, r, g, b, false, 0, false, run_pad, ghost, saturation, memory,
-                       false, !along_x );
-        ++emitted;
-    };
-
-    const int w = std::max( spr.px_w, 1 );
-    const int h = std::max( spr.px_h, 1 );
-    sprite_alpha_profile fallback;
-    const sprite_alpha_profile *profile = spr.alpha_profile.get();
-    if( profile == nullptr || static_cast<int>( profile->top.size() ) < w ||
-        static_cast<int>( profile->bottom.size() ) < w ||
-        static_cast<int>( profile->left.size() ) < h ||
-        static_cast<int>( profile->right.size() ) < h ) {
-        fallback.top.assign( w, 0 );
-        fallback.bottom.assign( w, h - 1 );
-        fallback.left.assign( h, 0 );
-        fallback.right.assign( h, w - 1 );
-        profile = &fallback;
-    }
-
-    for( int x = 0; x < w; ) {
-        const int edge = profile->top[x];
-        if( edge < 0 ) {
-            ++x;
-            continue;
-        }
-        const int begin = x;
-        int end = begin + 1;
-        while( end < w && profile->top[end] == edge ) {
-            ++end;
-        }
-        emit_edge( begin / static_cast<float>( w ), end / static_cast<float>( w ),
-                   edge / static_cast<float>( h ), ( begin + 0.5f ) / w, ( end - 0.5f ) / w,
-                   ( edge + 0.5f ) / h, true );
-        x = end;
-    }
-    for( int x = 0; x < w; ) {
-        const int edge = profile->bottom[x];
-        if( edge < 0 ) {
-            ++x;
-            continue;
-        }
-        const int begin = x;
-        int end = begin + 1;
-        while( end < w && profile->bottom[end] == edge ) {
-            ++end;
-        }
-        emit_edge( begin / static_cast<float>( w ), end / static_cast<float>( w ),
-                   ( edge + 1.0f ) / h, ( begin + 0.5f ) / w, ( end - 0.5f ) / w,
-                   ( edge + 0.5f ) / h, true );
-        x = end;
-    }
-    for( int y = 0; y < h; ) {
-        const int edge = profile->left[y];
-        if( edge < 0 ) {
-            ++y;
-            continue;
-        }
-        const int begin = y;
-        int end = begin + 1;
-        while( end < h && profile->left[end] == edge ) {
-            ++end;
-        }
-        emit_edge( begin / static_cast<float>( h ), end / static_cast<float>( h ),
-                   edge / static_cast<float>( w ), ( begin + 0.5f ) / h, ( end - 0.5f ) / h,
-                   ( edge + 0.5f ) / w, false );
-        y = end;
-    }
-    for( int y = 0; y < h; ) {
-        const int edge = profile->right[y];
-        if( edge < 0 ) {
-            ++y;
-            continue;
-        }
-        const int begin = y;
-        int end = begin + 1;
-        while( end < h && profile->right[end] == edge ) {
-            ++end;
-        }
-        emit_edge( begin / static_cast<float>( h ), end / static_cast<float>( h ),
-                   ( edge + 1.0f ) / w, ( begin + 0.5f ) / h, ( end - 0.5f ) / h,
-                   ( edge + 0.5f ) / w, false );
-        y = end;
-    }
-    return emitted;
-}
-
-float creature_size_scale( const creature_size size )
-{
-    switch( size ) {
-        case creature_size::tiny:
-            return 0.4f;
-        case creature_size::small:
-            return 0.7f;
-        case creature_size::medium:
-            return 1.0f;
-        case creature_size::large:
-            return 1.4f;
-        case creature_size::huge:
-            return 2.0f;
-        default:
-            return 1.0f;
-    }
-}
-
-// 2D's nv_color_active: night vision devices worn and the green overlay not
-// switched off. the vision-range bonus (get_vision_threshold) already feeds
-// the 3D visibility cache, so only the color transform is missing here.
-bool nv_tint_active()
-{
-    return ccb::domains::character::get_vision_modes( get_avatar() )[NV_GOGGLES] &&
-           get_option<bool>( "NV_GREEN_TOGGLE" );
-}
-
-enum region_cell_state : uint8_t {
-    REGION_OUTSIDE = 0,
-    REGION_ACTIVE,
-    REGION_COARSE_SKIP,
-    REGION_FRUSTUM_SKIP
-};
-
-struct region_cull_mask {
-    std::array<uint8_t, MAPSIZE *MAPSIZE> state{};
-    bool any_submaps = false;
-    bool any_active = false;
-    int skipped_submaps = 0;
-};
-
-region_cull_mask build_region_cull_mask( map &here, const avatar &you,
-        const tripoint_bub_ms &center, const int zlev, const int lowest_vis_z,
-        const visibility_variables &vis_vars, const view_frustum &frustum )
-{
-    region_cull_mask result;
-    const int cz = center.z();
-    const int dz = zlev - cz;
-    const float wz = dz * LEVEL_HEIGHT;
-    const int radius = dz >= 0 ? VIEW_RADIUS : REGION_RADIUS;
-    const int min_x = std::max( 0, center.x() - radius );
-    const int max_x = std::min( MAPSIZE_X - 1, center.x() + radius );
-    const int min_y = std::max( 0, center.y() - radius );
-    const int max_y = std::min( MAPSIZE_Y - 1, center.y() + radius );
-    if( min_x > max_x || min_y > max_y ) {
-        return result;
-    }
-    const level_cache &cache = here.get_cache_ref( zlev );
-    const bool stale_lower = dz < 0 && zlev < lowest_vis_z;
-    const auto clear_light = []( const lit_level ll ) {
-        return ll == lit_level::LOW || ll == lit_level::LIT || ll == lit_level::BRIGHT;
-    };
-
-    for( int smy = min_y / SEEY; smy <= max_y / SEEY; ++smy ) {
-        for( int smx = min_x / SEEX; smx <= max_x / SEEX; ++smx ) {
-            result.any_submaps = true;
-            const int x0 = std::max( min_x, smx * SEEX );
-            const int x1 = std::min( max_x, smx * SEEX + SEEX - 1 );
-            const int y0 = std::max( min_y, smy * SEEY );
-            const int y1 = std::min( max_y, smy * SEEY + SEEY - 1 );
-            uint8_t &state = result.state[smx + smy * MAPSIZE];
-            if( !bounds_in_frustum( frustum, static_cast<float>( x0 - center.x() ),
-                                    static_cast<float>( y0 - center.y() ),
-                                    static_cast<float>( x1 + 1 - center.x() ),
-                                    static_cast<float>( y1 + 1 - center.y() ), wz ) ) {
-                state = REGION_FRUSTUM_SKIP;
-                ++result.skipped_submaps;
-                continue;
-            }
-            // The view level draws fog for invisible tiles without memory, so
-            // only camera culling is valid there. Other levels emit nothing for
-            // an invisible tile without memory and can use the coarse rules.
-            if( dz == 0 ) {
-                state = REGION_ACTIVE;
-                result.any_active = true;
-                continue;
-            }
-
-            bool potentially_visible = false;
-            if( !stale_lower ) {
-                if( dz > 0 && ( vis_vars.u_clairvoyance > 0 || vis_vars.clairvoyance_field ) ) {
-                    potentially_visible = true;
-                } else {
-                    for( int y = y0; y <= y1 && !potentially_visible; ++y ) {
-                        for( int x = x0; x <= x1; ++x ) {
-                            if( dz > 0 ) {
-                                potentially_visible = cache.seen_cache[x][y] > 0.0f ||
-                                                      cache.camera_cache[x][y] > 0.0f ||
-                                                      cache.floor_blocked_seen_cache[x][y] > 0.0f;
-                            } else {
-                                potentially_visible = clear_light( cache.visibility_cache[x][y] );
-                            }
-                            if( potentially_visible ) {
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
-
-            bool uniform_open_air = false;
-            if( potentially_visible ) {
-                const tripoint_bub_ms first( x0, y0, zlev );
-                const submap *sm = here.maptile_at( first ).wrapped_submap();
-                if( sm && sm->is_uniform() ) {
-                    const ter_id t = sm->get_ter( point_sm_ms::zero );
-                    uniform_open_air = t && t->has_flag( ter_furn_flag::TFLAG_NO_FLOOR );
-                }
-            }
-
-            bool vehicle_in_open_air = false;
-            if( uniform_open_air && cache.get_veh_in_active_range() ) {
-                for( int y = y0; y <= y1 && !vehicle_in_open_air; ++y ) {
-                    for( int x = x0; x <= x1; ++x ) {
-                        if( cache.get_veh_exists_at( tripoint_bub_ms( x, y, zlev ) ) ) {
-                            vehicle_in_open_air = true;
-                            break;
-                        }
-                    }
-                }
-            }
-
-            if( !potentially_visible || ( uniform_open_air && !vehicle_in_open_air ) ) {
-                const tripoint_bub_ms first( x0, y0, zlev );
-                const tripoint_bub_ms last( x1, y1, zlev );
-                if( !ccb::domains::character::has_map_memory_in_region( you, here.get_abs( first ), here.get_abs( last ) ) ) {
-                    state = REGION_COARSE_SKIP;
-                    ++result.skipped_submaps;
-                    continue;
-                }
-            }
-            state = REGION_ACTIVE;
-            result.any_active = true;
-        }
-    }
-    return result;
-}
-
-// Terrain orientation is mostly camera-independent, but known connections also
-// consult visibility, transparency and map memory. Validate all of those inputs
-// and clear the cache whenever the 3D memory sweep writes new remembered tiles.
-struct orientation_cache_key {
-    tripoint_abs_ms pos;
-    int query = 0;
-    bool operator==( const orientation_cache_key &other ) const {
-        return pos == other.pos && query == other.query;
-    }
-};
-
-struct orientation_cache_hash {
-    size_t operator()( const orientation_cache_key &key ) const {
-        size_t h = std::hash<int> {}( key.pos.x() );
-        h = h * 1000003u + static_cast<size_t>( key.pos.y() );
-        h = h * 1000003u + static_cast<size_t>( key.pos.z() );
-        h = h * 1000003u + static_cast<size_t>( key.query );
-        return h;
-    }
-};
-
-struct orientation_cache_entry {
-    uint64_t draw_cache_revision = 0;
-    uint64_t visibility_generation = 0;
-    bool memory_visible = false;
-    int rota = 0;
-    int subtile = 0;
-    uint8_t connections = 0;
-};
-
-using orientation_cache_map =
-    std::unordered_map<orientation_cache_key, orientation_cache_entry, orientation_cache_hash>;
-
-orientation_cache_map &orientation_cache()
-{
-    static orientation_cache_map cache;
-    return cache;
-}
-
-void clear_orientation_cache()
-{
-    orientation_cache().clear();
-}
-
-template<typename Compute>
-const orientation_cache_entry &cached_orientation( map &here, const avatar &you,
-        const tripoint_bub_ms &p, const int query, Compute &&compute )
-{
-    const orientation_cache_key key{ here.get_abs( p ), query };
-    const uint64_t draw_cache_revision = here.draw_cache_revision();
-    const level_cache &level = here.get_cache_ref( p.z() );
-    const bool memory_visible = ccb::domains::character::should_show_map_memory( you );
-    orientation_cache_map &cache = orientation_cache();
-    auto it = cache.find( key );
-    // Map revisions cover geometry and decoration changes; the per-level
-    // generation separately catches visibility rebuilds between invalidations.
-    if( it != cache.end() &&
-        draw_cache_revision != std::numeric_limits<uint64_t>::max() &&
-        it->second.draw_cache_revision == draw_cache_revision &&
-        it->second.visibility_generation == level.visibility_generation &&
-        it->second.memory_visible == memory_visible ) {
-        ++g_profile.orientation_cache_hits;
-        return it->second;
-    }
-    if( it == cache.end() ) {
-        constexpr size_t max_entries = 65536;
-        if( cache.size() >= max_entries ) {
-            cache.clear();
-        }
-        it = cache.emplace( key, orientation_cache_entry{} ).first;
-    }
-    it->second = orientation_cache_entry{};
-    it->second.draw_cache_revision = draw_cache_revision;
-    it->second.visibility_generation = level.visibility_generation;
-    it->second.memory_visible = memory_visible;
-    compute( it->second );
-    return it->second;
-}
-
-void terrain_rota_subtile_cached( cata_tiles *tiles, map &here, const avatar &you,
-                                  const tripoint_bub_ms &p, int &rota, int &subtile )
-{
-    const orientation_cache_entry &entry = cached_orientation( here, you, p, 0,
-    [&]( orientation_cache_entry & out ) {
-        tiles->get_terrain_rota_subtile( p, out.rota, out.subtile );
-    } );
-    rota = entry.rota;
-    subtile = entry.subtile;
-}
-
-uint8_t terrain_connections_cached( map &here, const avatar &you,
-                                    const tripoint_bub_ms &p,
-                                    const std::bitset<NUM_TERCONN> &connect_groups,
-                                    const bool include_wall_surfaces = false )
-{
-    return cached_orientation( here, you, p, include_wall_surfaces ? 2 : 1,
-    [&]( orientation_cache_entry & out ) {
-        out.connections = ccb::domains::maps::get_known_connections(
-                              here, p, connect_groups, {}, include_wall_surfaces );
-    } ).connections;
-}
 
 // The scene is gathered in one pass to preserve tile and layer ordering.
 // NOLINTNEXTLINE(readability-function-size)
@@ -2024,17 +179,77 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                       std::vector<instance_bucket> &buckets, size_t &bucket_count,
                       std::vector<decal_instance> &decals,
                       std::vector<decal_instance> &panels,
-                      const view_frustum &frustum )
+                      const view_frustum &frustum, const view_frustum *caster_frustum )
 {
     map &here = get_map();
+    g_shadow_only_gather = false;
+    g_water_instances = 0;
+    terrain_grid_begin_frame( here.get_abs( center ).xy() );
+    // The far LOD's per-shape data only depends on the tileset and the season.
+    {
+        uint64_t traits_generation = reinterpret_cast<uintptr_t>( sprite_cache_tileset().get() );
+        traits_generation = ( traits_generation ^
+                              static_cast<uint64_t>( season_of_year( calendar::turn ) ) ) *
+                            TERRAIN_GRID_HASH_PRIME;
+        traits_generation = ( traits_generation ^
+                              static_cast<uint64_t>( foliage_season_of_year( calendar::turn ) ) ) *
+                            TERRAIN_GRID_HASH_PRIME;
+        if( traits_generation != g_structure_traits_generation ) {
+            structure_traits_cache_store().clear();
+            g_structure_traits_generation = traits_generation;
+        }
+    }
+    sprite_lookup_3d cliff_layers;
+    lookup_sprite_layers_3d( tiles, "t_soil", TILE_CATEGORY::TERRAIN, center,
+                             SUBTILE_EDGE, 1, true, cliff_layers );
+    if( !cliff_layers.fg_tex ) {
+        lookup_sprite_layers_3d( tiles, "t_dirt", TILE_CATEGORY::TERRAIN, center,
+                                 SUBTILE_EDGE, 1, true, cliff_layers );
+    }
+    g_cliff_sprite = cliff_layers.fg;
+    if( cliff_layers.fg_tex ) {
+        g_cliff_color = { 1.0f, 1.0f, 1.0f };
+    } else {
+        g_cliff_sprite.atlas = nullptr;
+        terrain_color( ter_t_soil.is_valid() ? ter_id( ter_t_soil ).to_i() : 0,
+                       g_cliff_color[0], g_cliff_color[1], g_cliff_color[2] );
+    }
+    g_emit_logical_z = std::numeric_limits<float>::quiet_NaN();
     bucket_count = 0;
     decals.clear();
     panels.clear();
+    g_subtile_skins.clear();
     static bucket_index_map bucket_index;
     bucket_index.clear();
-    bucket_collector collector{ buckets, bucket_count, bucket_index };
+    bucket_key last_bucket_key{ -1, nullptr };
+    size_t last_bucket_index = 0;
     auto bucket_for = [&]( const int mode, SDL_Texture * atlas ) -> decltype( auto ) {
-        return ( collector.for_mode( mode, atlas ) ); // NOLINT(cata-redundant-parentheses)
+        const bucket_key key{ mode, atlas };
+        if( last_bucket_index < bucket_count && last_bucket_key == key ) {
+            // Parentheses preserve the reference return with decltype(auto).
+            return ( buckets[last_bucket_index].data ); // NOLINT(cata-redundant-parentheses)
+        }
+        const auto it = bucket_index.find( key );
+        if( it != bucket_index.end() ) {
+            last_bucket_key = key;
+            last_bucket_index = it->second;
+            // Parentheses preserve the reference return with decltype(auto).
+            return ( buckets[it->second].data ); // NOLINT(cata-redundant-parentheses)
+        }
+        const size_t index = bucket_count++;
+        bucket_index[key] = index;
+        if( index < buckets.size() ) {
+            instance_bucket &bucket = buckets[index];
+            bucket.mode = mode;
+            bucket.atlas = atlas;
+            bucket.data.clear();
+        } else {
+            buckets.push_back( instance_bucket{ mode, atlas, {} } );
+        }
+        last_bucket_key = key;
+        last_bucket_index = index;
+        // Parentheses preserve the reference return with decltype(auto).
+        return ( buckets[index].data ); // NOLINT(cata-redundant-parentheses)
     };
     // total instances pushed (all kinds), capped at the buffer capacity
     int count = 0;
@@ -2044,9 +259,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
     static std::unordered_map<const vehicle *, bool> veh_shell_hidden;
     veh_shell_hidden.clear();
     // camera forward on the ground plane, to stack the item highlight behind the item
-    const float yaw = camera_yaw();
-    const float fwd_x = std::cos( yaw );
-    const float fwd_y = std::sin( yaw );
+    const float fwd_x = std::cos( g_yaw );
+    const float fwd_y = std::sin( g_yaw );
 
     const int cz = center.z();
     avatar &you = get_avatar();
@@ -2064,18 +278,25 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         const lit_level ll = c.visibility_cache[q.x()][q.y()];
         return ll == lit_level::LOW || ll == lit_level::LIT || ll == lit_level::BRIGHT;
     };
-    // per-tile light tone, the same model 2D's smooth lighting uses
-    // (smooth_lighting::classify_light_cell + data/shaders/lit.frag): light is
-    // 0 at the vision threshold and 1 at LIGHT_AMBIENT_LIT; brightness bottoms
-    // out at shadow_shade and color drains to gray below full_color_light.
-    // every instance on a tile shares this tone.
+    // Night vision keeps the classic per-tile light value expected by its
+    // reference palette.  Ordinary 3D instances stay untone-mapped here: the
+    // fragment shader samples continuous map light per pixel instead, avoiding
+    // a second tile-quantized brightness multiply.
+    struct tile_tone {
+        float shade = 1.0f;   // brightness multiplier
+        // 1 = full color, 0 = grayscale; in a night vision frame this slot
+        // instead carries the tile light (0..1) the NV look dims by
+        float sat = 1.0f;
+    };
     const bool nv_tint = nv_tint_active();
     const auto tone_from_light = [nv_tint]( const float light ) {
-        const float t = std::clamp( light / smooth_lighting::full_color_light, 0.0f, 1.0f );
-        return tile_tone{
-            smooth_lighting::shadow_shade +
-            ( 1.0f - smooth_lighting::shadow_shade ) *light,
-            nv_tint ? std::clamp( light, 0.0f, 1.0f ) : t *t *( 3.0f - 2.0f * t ) };
+        const float shade = smooth_lighting::shadow_shade +
+                            ( 1.0f - smooth_lighting::shadow_shade ) * light;
+        // Ordinary 3D lighting reads the continuous per-pixel light texture.
+        // Keep the classic per-tile tone only for night vision, whose reference
+        // palette explicitly consumes the tile light through instance alpha.
+        return tile_tone{ nv_tint ? shade : 1.0f,
+                          nv_tint ? std::clamp( light, 0.0f, 1.0f ) : 1.0f };
     };
     const visibility_variables &vis_vars = here.get_visibility_variables_cache();
     // upper levels are not refreshed by update_visibility_cache (it stops at
@@ -2090,22 +311,295 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             vis_vars.u_clairvoyance <= 0 && !vis_vars.clairvoyance_field ) {
             return lit_level::BLANK;
         }
-        return ccb::domains::maps::apparent_light_at( here,  q, vis_vars );
+        return ccb::domains::maps::apparent_light_at( here, q, vis_vars );
     };
     // tile light tone from its lit level, the same model 2D's smooth lighting
     // uses (smooth_lighting::classify_light_cell + data/shaders/lit.frag)
     const auto tone_for = [&]( const level_cache & c, const tripoint_bub_ms & q,
     const lit_level ll, const bool wall_surface = false ) {
         const float apparent = smooth_lighting::needs_apparent_light( ll )
-                               ? ccb::domains::maps::apparent_light_helper( c, q, wall_surface ).apparent_light
-                               : 0.0f;
+                               ? ccb::domains::maps::apparent_light_helper( c, q, wall_surface ).apparent_light : 0.0f;
         return tone_from_light( smooth_lighting::classify_light_cell(
                                     ll, apparent, vis_vars.vision_threshold ).light );
+    };
+    const auto structure_traits_for = [&]( const ter_t & t, const tripoint_bub_ms & p,
+    const std::array<ter_id, 4> &neighborhood ) -> const structure_traits & {
+        const terrain_class &tc = terrain_class_of( t );
+        const ter_id id( t.id );
+        const bool no_floor = t.has_flag( ter_furn_flag::TFLAG_NO_FLOOR );
+        const bool draw_floor = !no_floor && !tc.skip_untextured;
+        const bool is_tree = tc.tree;
+        const bool is_shrub = tc.shrub;
+        const bool is_panel = tc.door_or_window || tc.wall_opening;
+        const bool is_fence = !is_panel && tc.thin_obstacle;
+        const bool is_upright = tc.upright_equipment;
+        const bool is_wall = !is_tree && !is_shrub && !is_panel && !is_fence &&
+        !is_upright && t.movecost == 0;
+        const bool plain_floor = draw_floor && !is_tree && !is_shrub && !is_panel && !is_fence &&
+        !is_upright && !is_wall;
+        int subtile = is_wall ? SUBTILE_EDGE : -1;
+        int rota = is_wall ? 1 : 0;
+        if( plain_floor )
+        {
+            char connections = 0;
+            char rotation_targets = CHAR_MAX;
+            if( t.rotate_to_groups.any() ) {
+                rotation_targets = 0;
+            }
+            for( int i = 0; i < 4; ++i ) {
+                const ter_id neighbor = neighborhood[i];
+                if( !neighbor ) {
+                    continue;
+                }
+                if( t.connect_to_groups.any() ) {
+                    if( neighbor->in_connect_groups( t.connect_to_groups ) ) {
+                        connections += 1 << i;
+                    }
+                } else if( neighbor == id ) {
+                    connections += 1 << i;
+                }
+                if( t.rotate_to_groups.any() &&
+                    neighbor->in_connect_groups( t.rotate_to_groups ) ) {
+                    rotation_targets += 1 << i;
+                }
+            }
+            ccb::domains::maps::get_rotation_and_subtile( connections, rotation_targets, rota, subtile );
+        }
+        // One cached variant per terrain shape. The low bytes cover the no-subtile
+        // sentinel, all MULTITILE_TYPE values and map's extended unconnected rotations.
+        const uint64_t cache_key = ( static_cast<uint64_t>( static_cast<uint32_t>( id.to_i() ) ) << 16 ) |
+                                   ( static_cast<uint64_t>( subtile + 1 ) << 8 ) |
+                                   static_cast<uint64_t>( rota & 0xFF );
+        structure_traits_cache &cache = structure_traits_cache_store();
+        if( const auto cached = cache.find( cache_key ); cached != cache.end() )
+        {
+            structure_traits &traits = cached->second;
+            if( g_recording_slot && traits.retained_serial != g_recording_slot->serial ) {
+                retain_frame_texture( traits.fg_owner );
+                retain_frame_texture( traits.bg_owner );
+                traits.retained_serial = g_recording_slot->serial;
+            }
+            return traits;
+        }
+        structure_traits traits;
+        traits.no_floor = no_floor;
+        traits.draw_floor = draw_floor;
+        traits.is_tree = is_tree;
+        traits.is_shrub = is_shrub;
+        traits.water_depth = tc.water_depth;
+        traits.is_water = traits.water_depth > 0.0f;
+        traits.is_wall = is_wall;
+        traits.sun_transparent = tc.sun_transparent( is_panel, traits.is_wall );
+        traits.sun_portal = traits.sun_transparent && is_panel;
+        sprite_lookup_3d layers;
+        lookup_sprite_layers_3d( tiles, id.id().str(), TILE_CATEGORY::TERRAIN, p,
+                                 subtile, rota, traits.is_wall, layers, "", std::nullopt, false,
+                                 &traits.fg_owner, &traits.bg_owner );
+        traits.ground_sprite = layers.bg_tex ? layers.bg : layers.fg;
+        traits.ground_background = layers.bg_tex;
+        traits.ground_rot4 = layers.bg_tex ? 0 : layers.fg_rot4;
+        traits.ground_sprite.u0 = traits.ground_sprite.gu0;
+        traits.ground_sprite.v0 = traits.ground_sprite.gv0;
+        traits.ground_sprite.u1 = traits.ground_sprite.gu1;
+        traits.ground_sprite.v1 = traits.ground_sprite.gv1;
+        traits.object_sprite = layers.fg;
+        const auto color_for = [&t]( const sprite_info & spr )
+        {
+            const float base = spr.atlas ? 1.0f : 0.45f;
+            std::array<float, 3> color{ base * 0.78f, base * 0.88f, base };
+            if( !spr.atlas ) {
+                grade_fallback_color( t.color_grading, color[0], color[1], color[2] );
+            }
+            return color;
+        };
+        traits.ground_color = color_for( traits.ground_sprite );
+        traits.object_color = color_for( traits.object_sprite );
+        traits.floor_overlay = plain_floor && layers.bg_tex && layers.fg_tex;
+        return cache.emplace( cache_key, std::move( traits ) ).first->second;
+    };
+    // Structural LOD uses the near renderer's bg/fg layering and connection
+    // shapes, but keeps one sprite variant per terrain shape.
+    const auto gather_structure_tile = [&]( const ter_t & t, const tripoint_bub_ms & p,
+                                            const point d, float wz, const graded_surface * grade,
+    const std::array<ter_id, 4> &neighborhood ) -> bool {
+        g_emit_logical_z = wz;
+        wz += terrain_height_offset( here.get_abs( p ), grade );
+        const bool deform_floor = terrain_height_enabled() && p.z() == 0;
+        const terrain_class &tc = terrain_class_of( t );
+        const structure_traits &traits = structure_traits_for( t, p, neighborhood );
+        if( traits.no_floor && !traits.is_tree && !traits.is_shrub )
+        {
+            return false;
+        }
+        bool drew = false;
+        if( traits.draw_floor && count < MAX_DRAW_INSTANCES )
+        {
+            const auto &color = traits.ground_color;
+            const bool separate_water_surface = deform_floor && traits.is_water && traits.floor_overlay;
+            if( deform_floor && traits.is_water ) {
+                sprite_info bed_sprite = traits.ground_background ? traits.ground_sprite :
+                g_cliff_sprite;
+                bed_sprite.u0 = bed_sprite.gu0;
+                bed_sprite.v0 = bed_sprite.gv0;
+                bed_sprite.u1 = bed_sprite.gu1;
+                bed_sprite.v1 = bed_sprite.gv1;
+                const auto &bed_color = traits.ground_background ? color : g_cliff_color;
+                push_grid_ground( d.x, d.y, bed_sprite, bed_color[0], bed_color[1], bed_color[2],
+                0, false, 1.0f, false, true, {}, false, grade, false, traits.water_depth );
+            }
+            if( separate_water_surface ) {
+                // The foreground below is the sole surface. The old background
+                // plane would occlude every wave trough just 0.005 units down.
+            } else if( deform_floor && !traits.is_water ) {
+                push_grid_ground( d.x, d.y, traits.ground_sprite, color[0], color[1], color[2],
+                                  traits.ground_rot4, false, 1.0f, false, true, {}, false, grade,
+                                  grade != nullptr && terrain_transport_surface( t ) );
+            } else if( deform_floor ) {
+                std::vector<float> &v = bucket_for( MODE_FLATQUAD, traits.ground_sprite.atlas );
+                push_lod_instance( v, static_cast<float>( d.x ), static_cast<float>( d.y ),
+                                   wz - 0.001f, 1.0f, 1.0f, 1.0f, traits.ground_sprite,
+                                   color[0], color[1], color[2], true, traits.ground_rot4 );
+                if( traits.is_water ) {
+                    mark_water_surface( v );
+                }
+                mark_terrain_height( v );
+            } else {
+                std::vector<float> &v = bucket_for( MODE_BOX, traits.ground_sprite.atlas );
+                push_lod_instance( v, static_cast<float>( d.x ), static_cast<float>( d.y ),
+                                   wz - FLOOR_THICK - 0.001f, 1.0f, 1.0f, FLOOR_THICK,
+                                   traits.ground_sprite, color[0], color[1], color[2], true,
+                                   traits.ground_rot4 );
+            }
+            if( !separate_water_surface ) {
+                ++count;
+            }
+            drew = true;
+        }
+        if( traits.floor_overlay && count < MAX_DRAW_INSTANCES )
+        {
+            const auto &color = traits.object_color;
+            std::vector<float> &v = bucket_for( MODE_FLATQUAD, traits.object_sprite.atlas );
+            push_lod_instance( v, static_cast<float>( d.x ), static_cast<float>( d.y ),
+                               wz + 0.004f, 1.0f, 1.0f, 1.0f, traits.object_sprite,
+                               color[0], color[1], color[2] );
+            if( deform_floor ) {
+                if( traits.is_water ) {
+                    mark_water_surface( v );
+                }
+                mark_terrain_height( v );
+            }
+            ++count;
+            drew = true;
+        }
+        if( traits.is_wall && count < MAX_DRAW_INSTANCES )
+        {
+            const auto &color = traits.object_color;
+            std::vector<float> &v = bucket_for( MODE_BOX, traits.object_sprite.atlas );
+            push_lod_instance( v, static_cast<float>( d.x ), static_cast<float>( d.y ), wz,
+                               1.0f, 1.0f, WALL_HEIGHT, traits.object_sprite,
+                               color[0], color[1], color[2], true );
+            mark_sun_transparent( v, traits.sun_transparent, traits.sun_portal );
+            mark_same_level_wall( v, g_emit_logical_z == 0.0f, tc );
+            ++count;
+            drew = true;
+        }
+        if( ( traits.is_tree || traits.is_shrub ) && count < MAX_DRAW_INSTANCES )
+        {
+            const float height = traits.is_shrub ? SHRUB_HEIGHT : TREE_HEIGHT;
+            const auto &color = traits.object_color;
+            std::vector<float> &v = bucket_for( MODE_XQUAD, traits.object_sprite.atlas );
+            push_lod_instance( v, static_cast<float>( d.x ), static_cast<float>( d.y ),
+                               wz - height * traits.object_sprite.base_drop, 1.0f, 1.0f, height,
+                               traits.object_sprite, color[0], color[1], color[2],
+                               traits.object_sprite.atlas == nullptr );
+            ++count;
+            drew = true;
+        }
+        return drew;
+    };
+    const uint64_t seen_generation = here.seen_generation();
+    static const WORLD *los_world = nullptr;
+    static std::string los_dimension;
+    static std::optional<tripoint_abs_ms> los_origin;
+    static uint64_t los_generation = 0;
+    static std::unordered_map<tripoint_abs_ms, bool> los_cache;
+    const WORLD *current_world = world_generator ? world_generator->current_world : nullptr;
+    const std::string current_dimension = g ? g->get_dimension_prefix().str() : std::string();
+    const tripoint_abs_ms current_origin = here.get_abs( observer_pos );
+    if( los_world != current_world || los_dimension != current_dimension ||
+        los_origin != current_origin || los_generation != seen_generation ) {
+        los_world = current_world;
+        los_dimension = current_dimension;
+        los_origin = current_origin;
+        los_generation = seen_generation;
+        los_cache.clear();
+    }
+    const bool has_sight_range = you.sight_range( here.ambient_light_at( observer_pos ) ) >=
+                                 MAX_VIEW_DISTANCE;
+    const auto gray_los_visible = [&]( const tripoint_abs_ms & target ) {
+        if( !has_sight_range ) {
+            return false;
+        }
+        const auto cached = los_cache.find( target );
+        if( cached != los_cache.end() ) {
+            ++g_profile.far_los_hits;
+            return cached->second;
+        }
+        ++g_profile.far_los_calls;
+        const auto cache_result = [&]( const bool visible ) {
+            los_cache.emplace( target, visible );
+            return visible;
+        };
+        const tripoint_bub_ms target_bub = here.get_bub( target );
+        const point d( target_bub.x() - observer_pos.x(), target_bub.y() - observer_pos.y() );
+        const int steps = std::max( std::abs( d.x ), std::abs( d.y ) );
+        if( steps == 0 ) {
+            return cache_result( true );
+        }
+        const level_cache &sight_cache = here.get_cache_ref( observer_pos.z() );
+        for( int i = 1; i <= steps; ++i ) {
+            const point xy( observer_pos.x() + static_cast<int>( std::lround(
+                                static_cast<double>( d.x ) * i / steps ) ),
+                            observer_pos.y() + static_cast<int>( std::lround(
+                                        static_cast<double>( d.y ) * i / steps ) ) );
+            const point relative = xy - point( observer_pos.x(), observer_pos.y() );
+            if( relative.x * relative.x + relative.y * relative.y > VIEW_RADIUS * VIEW_RADIUS ) {
+                break;
+            }
+            const tripoint_bub_ms p( xy.x, xy.y, observer_pos.z() );
+            if( !here.inbounds( p ) ||
+                ( sight_cache.seen_cache[xy.x][xy.y] <= 0.0f &&
+                  sight_cache.camera_cache[xy.x][xy.y] <= 0.0f ) ) {
+                return cache_result( false );
+            }
+        }
+        return cache_result( true );
+    };
+    // sprite-less tiles (fields) fall back to the tileset's ASCII symbol, drawn
+    // from the shared TTF glyph atlas and tinted with the entity color (the
+    // same curses-style fallback 2D uses)
+    const auto glyph_sprite = [&]( const char32_t cp, sprite_info & out ) -> bool {
+        if( !g_ctx.glyph_tex )
+        {
+            return false;
+        }
+        const uint32_t c = static_cast<uint32_t>( cp );
+        const int gc = ( c > 32 && c <= 126 ) ? static_cast<int>( c ) - 32 : '?' - 32;
+        out = sprite_info{};
+        out.atlas = g_ctx.glyph_tex;
+        out.u0 = ( gc % 16 ) * g_ctx.glyph_cell_w / static_cast<float>( g_ctx.glyph_atlas_w );
+        const int glyph_row = gc / 16;
+        out.v0 = glyph_row * g_ctx.glyph_cell_h / static_cast<float>( g_ctx.glyph_atlas_h );
+        out.u1 = out.u0 + g_ctx.glyph_cell_w / static_cast<float>( g_ctx.glyph_atlas_w );
+        out.v1 = out.v0 + g_ctx.glyph_cell_h / static_cast<float>( g_ctx.glyph_atlas_h );
+        out.aspect = g_ctx.glyph_cell_h > 0
+                     ? static_cast<float>( g_ctx.glyph_cell_w ) / g_ctx.glyph_cell_h : 1.0f;
+        return true;
     };
     // render every z-level: per-level rules (seen-only below, roof mode above,
     // open air skipped) keep the cost proportional to what actually exists
     const int zmin = here.min_z();
-    const int zmax = g_same_level_only ? cz : here.max_z();
+    const int zmax = here.max_z();
 
     // dollhouse cutout: a column whose view-level tile is seen, indoors and
     // walkable gets a translucent roof, so interiors show from inside. limited
@@ -2117,7 +611,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         for( int dy = -REGION_RADIUS; dy <= REGION_RADIUS; ++dy ) {
             for( int dx = -REGION_RADIUS; dx <= REGION_RADIUS; ++dx ) {
                 const tripoint_bub_ms p = center + tripoint( dx, dy, 0 );
-                if( !here.inbounds( p ) || !tile_in_frustum( frustum, point( dx, dy ), 0.0f ) ) {
+                if( !here.inbounds( p ) || !tile_in_frusta( frustum, caster_frustum, point( dx, dy ), 0.0f ) ) {
                     continue;
                 }
                 const point r = point( dx, dy ) - pd;
@@ -2159,10 +653,15 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
     // read as structure there, while remembered furniture would only clutter
     // the cross-level view.
     const auto gather_memory_tile = [&]( const tripoint_bub_ms & p, const point d,
-    const float wz, const bool with_furniture ) -> bool {
+    float wz, const bool with_furniture, const graded_surface *grade = nullptr ) -> bool {
+        g_emit_logical_z = wz;
+        wz += grade ? terrain_height_offset( here.get_abs( p ), grade ) :
+        terrain_height_offset( here, p );
+        const graded_surface *active_grade = grade ? grade : terrain_grade_at( here, p );
+        const bool deform_floor = terrain_height_enabled() && p.z() == 0;
         const int &dx = d.x;
         const int &dy = d.y;
-        const memorized_tile &mt = ccb::domains::character::get_memorized_tile( get_avatar(), here.get_abs( p ) );
+        const memorized_tile &mt = ccb::domains::character::get_memorized_tile( get_avatar(),  here.get_abs( p ) );
         const std::string &mem_ter = mt.get_ter_id();
         const std::string &dec_id = mt.get_dec_id();
         if( mem_ter.empty() && dec_id.empty() )
@@ -2196,6 +695,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             float fb = 1.0f;
             if( !ftex ) {
                 terrain_color( furn_id( fid ).to_i() * 31 + 7, fr, fg, fb );
+                grade_fallback_color( fid->color_grading, fr, fg, fb );
             }
             const float fw = FURN_QUAD_HEIGHT * std::clamp( fspr.aspect, 0.5f, 2.0f );
             const bool flat = flat_furniture( fid.obj() );
@@ -2239,6 +739,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             return !furn_ok;
         }
         const ter_t &t = *tid;
+        const terrain_class &tc = terrain_class_of( t );
         const int ter_int = ter_id( tid ).to_i();
         if( t.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) )
         {
@@ -2251,19 +752,20 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             return true;
         }
 
-        const bool is_tree = t.has_flag( "TREE" );
-        const bool is_shrub = t.has_flag( "SHRUB" );
+        const bool is_tree = tc.tree;
+        const bool is_shrub = tc.shrub;
         // doorways (open doors, empty frames) render exactly like closed
         // panels: the fg sprite stands on a thin slab over the bg (or t_floor
         // fallback) ground, and the inherited lintel caps the wall line
-        const bool is_opening = wall_opening( t );
-        const bool is_panel = door_or_window( t ) || is_opening;
-        const bool is_empty_frame = is_panel && empty_frame_terrain( t );
-        const bool is_fence = !is_panel && t.has_flag( "THIN_OBSTACLE" );
-        const bool is_flat_utility = is_fence && flat_utility_terrain( t, p.z() );
-        const bool is_upright_equipment = upright_equipment_terrain( t );
+        const bool is_opening = tc.wall_opening;
+        const bool is_panel = tc.door_or_window || is_opening;
+        const bool is_empty_frame = is_panel && tc.empty_frame;
+        const bool is_fence = !is_panel && tc.thin_obstacle;
+        const bool is_flat_utility = is_fence && tc.flat_utility( p.z() );
+        const bool is_upright_equipment = tc.upright_equipment;
         const bool is_wall = !is_tree && !is_shrub && !is_panel && !is_fence &&
                              !is_upright_equipment && t.movecost == 0;
+        const bool sun_transparent = tc.sun_transparent( is_panel, is_wall );
         const bool plain_floor = !is_tree && !is_shrub && !is_panel && !is_fence &&
                                  !is_wall && !is_upright_equipment;
         // an edge segment's stored rotation is 0 for a N-S wall line and 1 for
@@ -2302,11 +804,11 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         // layers: bg is the board/glass and fg only an indicator (key / alarm
         // icon); both layers stand on the panel and the floor falls back to
         // t_floor
-        const bool is_window_panel = t.has_flag( "WINDOW" ) && !t.has_flag( "DOOR" );
+        const bool is_window_panel = tc.str_window && !tc.str_door;
         const bool layered_face = is_panel && !is_empty_frame && btex && !is_opening &&
                                   wants_layered_face( t );
         // diagnostic: remembered door-family classification trace, once per id
-        if( is_panel || t.has_flag( "LOCKED" ) )
+        if( is_panel || tc.str_locked )
         {
             static std::unordered_set<std::string> logged_mem_doors;
             if( logged_mem_doors.size() < 300 && logged_mem_doors.insert( mem_ter ).second ) {
@@ -2315,7 +817,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                               " opening=" + std::to_string( wall_opening( t ) ? 1 : 0 ) +
                               " layered=" + std::to_string( layered_face ? 1 : 0 ) +
                               " wall=" + std::to_string( is_wall ? 1 : 0 ) +
-                              " strlock=" + std::to_string( t.has_flag( "LOCKED" ) ? 1 : 0 ) +
+                              " strlock=" + std::to_string( tc.str_locked ? 1 : 0 ) +
                               " ftex=" + std::to_string( tl.fg_tex ? 1 : 0 ) +
                               " bg=" + std::to_string( btex ? 1 : 0 ) +
                               " ew=" + std::to_string( ew_line ? 1 : 0 ) );
@@ -2354,9 +856,12 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             push_instance( v, static_cast<float>( dx ), static_cast<float>( dy ),
                            wz - 0.001f, 1.0f, 1.0f, 1.0f, ground_spr, gr, gg, gb,
                            false, ground_rot4, false, -1.0f, false, 1.0f, true );
+            if( deform_floor ) {
+                mark_terrain_height( v );
+            }
             ++count;
         } else if( !is_empty_frame && ( !is_flat_utility || ground_tex ) &&
-                   ( ground_tex || !skip_untextured_terrain_surface( t ) ) )
+                   ( ground_tex || !tc.skip_untextured ) )
         {
             // Horizontal objects without a bg must not acquire an unrelated
             // hash-colored floor box beneath their textured top and silhouette.
@@ -2365,10 +870,19 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             gspr.v0 = ground_spr.gv0;
             gspr.u1 = ground_spr.gu1;
             gspr.v1 = ground_spr.gv1;
-            std::vector<float> &v = bucket_for( MODE_BOX, ground_tex ? gspr.atlas : nullptr );
-            push_instance( v, static_cast<float>( dx ), static_cast<float>( dy ),
-                           wz - FLOOR_THICK - 0.001f, 1.0f, 1.0f, FLOOR_THICK, gspr,
-                           gr, gg, gb, true, ground_rot4, false, -1.0f, false, 1.0f, true );
+            if( !ground_tex ) {
+                gspr.atlas = nullptr;
+            }
+            if( deform_floor ) {
+                push_grid_ground( dx, dy, gspr, gr, gg, gb, ground_rot4, false, 1.0f, true,
+                                  false, {}, false, active_grade,
+                                  active_grade != nullptr && terrain_transport_surface( t ) );
+            } else {
+                std::vector<float> &v = bucket_for( MODE_BOX, ground_tex ? gspr.atlas : nullptr );
+                push_instance( v, static_cast<float>( dx ), static_cast<float>( dy ),
+                               wz - FLOOR_THICK - 0.001f, 1.0f, 1.0f, FLOOR_THICK, gspr,
+                               gr, gg, gb, true, ground_rot4, false, -1.0f, false, 1.0f, true );
+            }
             ++count;
         }
 
@@ -2388,7 +902,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         const auto mem_clamp_wall = [&]( sprite_info & out )
         {
             const auto mem_ter_at = [&]( const tripoint_bub_ms & q ) -> const ter_t * {
-                const std::string &nid = ccb::domains::character::get_memorized_tile( get_avatar(), here.get_abs( q ) ).get_ter_id();
+                const std::string &nid =
+                ccb::domains::character::get_memorized_tile( get_avatar(),  here.get_abs( q ) ).get_ter_id();
                 if( nid.empty() )
                 {
                     return nullptr;
@@ -2455,7 +970,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 if( !is_empty_frame ) {
                     push_instance( v, px, py, wz + SILL_H, psx, psy, SILL_H, facespr,
                                    pr, pg, pb, false, 0, false, -1.0f, false, 1.0f, true );
-                    mark_same_level_wall( v, wz == 0.0f );
+                    mark_sun_transparent( v, sun_transparent, is_panel );
+                    mark_same_level_wall( v, g_emit_logical_z == 0.0f, tc );
                     ++count;
                 }
                 if( layered_face && ftex && count < MAX_DRAW_INSTANCES ) {
@@ -2472,7 +988,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     push_instance( vo, opx, opy, wz + SILL_H, osx, osy, SILL_H, fspr,
                                    1.0f, 1.0f, 1.0f,
                                    false, 0, false, -1.0f, false, 1.0f, true );
-                    mark_same_level_wall( vo, wz == 0.0f );
+                    mark_same_level_wall( vo, g_emit_logical_z == 0.0f, tc );
                     ++count;
                 }
                 if( wok && count + 2 <= MAX_DRAW_INSTANCES ) {
@@ -2485,19 +1001,20 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                    wz, 1.0f, 1.0f, SILL_H, sill,
                                    1.0f, 1.0f, 1.0f,
                                    false, 0, false, -1.0f, false, 1.0f, true );
-                    mark_same_level_wall( vb, wz == 0.0f );
+                    mark_same_level_wall( vb, g_emit_logical_z == 0.0f, tc );
                     push_instance( vb, static_cast<float>( dx ), static_cast<float>( dy ),
                                    wz + SILL_H * 2.0f, 1.0f, 1.0f, WALL_HEIGHT - SILL_H * 2.0f,
                                    lintel, 1.0f, 1.0f, 1.0f,
                                    false, 0, false, -1.0f, false, 1.0f, true );
-                    mark_same_level_wall( vb, wz == 0.0f );
+                    mark_same_level_wall( vb, g_emit_logical_z == 0.0f, tc );
                     count += 2;
                 }
             } else {
                 if( !is_empty_frame ) {
                     push_instance( v, px, py, wz, psx, psy, PANEL_HEIGHT, facespr,
                                    pr, pg, pb, false, 0, false, -1.0f, false, 1.0f, true );
-                    mark_same_level_wall( v, wz == 0.0f );
+                    mark_sun_transparent( v, sun_transparent, is_panel );
+                    mark_same_level_wall( v, g_emit_logical_z == 0.0f, tc );
                     ++count;
                 }
                 if( layered_face && ftex && count < MAX_DRAW_INSTANCES ) {
@@ -2514,7 +1031,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     const float opy = ew_line ? py - grow * 0.5f : py;
                     push_instance( vo, opx, opy, wz, osx, osy, PANEL_HEIGHT, fspr,
                                    1.0f, 1.0f, 1.0f, false, 0, false, -1.0f, false, 1.0f, true );
-                    mark_same_level_wall( vo, wz == 0.0f );
+                    mark_same_level_wall( vo, g_emit_logical_z == 0.0f, tc );
                     ++count;
                 }
                 if( wok && count + 1 <= MAX_DRAW_INSTANCES ) {
@@ -2524,7 +1041,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                    wz + PANEL_HEIGHT, 1.0f, 1.0f, WALL_HEIGHT - PANEL_HEIGHT,
                                    lintel, 1.0f, 1.0f, 1.0f,
                                    false, 0, false, -1.0f, false, 1.0f, true );
-                    mark_same_level_wall( vb, wz == 0.0f );
+                    mark_same_level_wall( vb, g_emit_logical_z == 0.0f, tc );
                     ++count;
                 }
             }
@@ -2543,7 +1060,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                          false, 1.0f, true );
         } else if( is_fence )
         {
-            const float fh = t.has_flag( "TINY" ) ? 0.35f : FENCE_HEIGHT;
+            const float fh = tc.tiny ? 0.35f : FENCE_HEIGHT;
             std::vector<float> &v = bucket_for( MODE_LINEQUAD, ftex ? fspr.atlas : nullptr );
             // the stored subtile/rotation encode the fence run; a memory tile
             // has no neighbors to consult
@@ -2560,7 +1077,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 push_instance( v, dx + 0.5f, dy + 0.5f, wz, 1.0f, fh, 1.0f,
                                fspr, or_, og, ob, false, 0, false, run_ns ? 1.0f : 0.0f,
                                false, 1.0f, true );
-                mark_same_level_wall( v, wz == 0.0f );
+                mark_same_level_wall( v, g_emit_logical_z == 0.0f, tc );
                 ++count;
             } else {
                 sprite_info hspr = fspr;
@@ -2570,25 +1087,25 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 if( cn ) {
                     push_instance( v, fcx, fcy - 0.25f, wz, 0.5f, fh, 1.0f, hspr,
                                    or_, og, ob, false, 0, false, 1.0f, false, 1.0f, true );
-                    mark_same_level_wall( v, wz == 0.0f );
+                    mark_same_level_wall( v, g_emit_logical_z == 0.0f, tc );
                     ++count;
                 }
                 if( cs ) {
                     push_instance( v, fcx, fcy + 0.25f, wz, 0.5f, fh, 1.0f, hspr,
                                    or_, og, ob, false, 0, false, 1.0f, false, 1.0f, true );
-                    mark_same_level_wall( v, wz == 0.0f );
+                    mark_same_level_wall( v, g_emit_logical_z == 0.0f, tc );
                     ++count;
                 }
                 if( ce ) {
                     push_instance( v, fcx + 0.25f, fcy, wz, 0.5f, fh, 1.0f, hspr,
                                    or_, og, ob, false, 0, false, 0.0f, false, 1.0f, true );
-                    mark_same_level_wall( v, wz == 0.0f );
+                    mark_same_level_wall( v, g_emit_logical_z == 0.0f, tc );
                     ++count;
                 }
                 if( cw ) {
                     push_instance( v, fcx - 0.25f, fcy, wz, 0.5f, fh, 1.0f, hspr,
                                    or_, og, ob, false, 0, false, 0.0f, false, 1.0f, true );
-                    mark_same_level_wall( v, wz == 0.0f );
+                    mark_same_level_wall( v, g_emit_logical_z == 0.0f, tc );
                     ++count;
                 }
             }
@@ -2598,7 +1115,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             push_instance( v, static_cast<float>( dx ), static_cast<float>( dy ), wz,
                            1.0f, 1.0f, WALL_HEIGHT, fspr, or_, og, ob,
                            false, 0, false, -1.0f, false, 1.0f, true );
-            mark_same_level_wall( v, wz == 0.0f );
+            mark_sun_transparent( v, sun_transparent, is_panel );
+            mark_same_level_wall( v, g_emit_logical_z == 0.0f, tc );
             ++count;
         }
 
@@ -2609,6 +1127,9 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             push_instance( v, static_cast<float>( dx ), static_cast<float>( dy ),
                            wz + 0.004f, 1.0f, 1.0f, 1.0f, fspr, or_, og, ob,
                            false, 0, false, -1.0f, false, 1.0f, true );
+            if( deform_floor ) {
+                mark_terrain_height( v );
+            }
             ++count;
         }
 
@@ -2617,11 +1138,12 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
     };
 
     for( int zlev = zmin; zlev <= zmax; ++zlev ) {
+        g_shadow_only_gather = g_same_level_only && zlev > cz;
         const int dz = zlev - cz;
-        const float wz = dz * LEVEL_HEIGHT;
+        float wz = dz * LEVEL_HEIGHT;
         const level_cache &cache = here.get_cache_ref( zlev );
         const region_cull_mask cull_mask = build_region_cull_mask( here, you, center, zlev,
-                                           lowest_vis_z, vis_vars, frustum );
+                                           lowest_vis_z, vis_vars, frustum, caster_frustum );
         g_profile.skipped_submaps += cull_mask.skipped_submaps;
         if( cull_mask.any_submaps && !cull_mask.any_active ) {
             ++g_profile.skipped_levels;
@@ -2630,6 +1152,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
 
         for( int dy = -VIEW_RADIUS; dy <= VIEW_RADIUS; ++dy ) {
             for( int dx = -VIEW_RADIUS; dx <= VIEW_RADIUS; ++dx ) {
+                wz = dz * LEVEL_HEIGHT;
                 if( count >= MAX_DRAW_INSTANCES ) {
                     return count;
                 }
@@ -2639,7 +1162,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     continue;
                 }
                 // Other levels keep their original detailed region. Above the
-                // view level, only wall faces may extend into the 60-tile ring.
+                // view level, the 60-tile ring includes every structure that can
+                // cast into the sun shadow map, not just player-visible walls.
                 const bool outside_region = dz != 0 &&
                                             ( std::abs( dx ) > REGION_RADIUS || std::abs( dy ) > REGION_RADIUS );
                 if( ( dz < 0 && outside_region ) ||
@@ -2653,7 +1177,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 const bool wall_extension = dz > 0 && outside_region;
                 const bool wall_candidate = dz > 0 &&
                                             cache.floor_blocked_seen_cache[p.x()][p.y()] > 0.0f;
-                if( wall_extension && !wall_candidate ) {
+                if( wall_extension && !wall_candidate && caster_frustum == nullptr ) {
                     continue;
                 }
                 const uint8_t cull_state = cull_mask.state[p.x() / SEEX + p.y() / SEEY * MAPSIZE];
@@ -2665,11 +1189,12 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     ++g_profile.coarse_tiles;
                     continue;
                 }
-                if( !tile_in_frustum( frustum, point( dx, dy ), wz ) ) {
+                if( !tile_in_frusta( frustum, caster_frustum, point( dx, dy ), wz ) ) {
                     ++g_profile.frustum_tiles;
                     continue;
                 }
                 ++g_profile.main_tiles;
+                g_emit_logical_z = wz;
                 // per-tile lit level, the same one 2D draws from: fresh
                 // visibility_cache for the view level and below within the
                 // refreshed range; upper levels have no fresh cache
@@ -2689,17 +1214,24 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 // its detail is drawn (roof mode) when a camera or clairvoyance
                 // made it visible
                 const bool seen = cache.seen_cache[p.x()][p.y()] > 0.0f;
+                // An unseen upper tile still has a physical roof and walls.
+                // Gather those from the live map for the sun pass only; neither
+                // its colour nor camera depth may expose what the player cannot see.
+                const bool unseen_shadow_caster = dz > 0 && caster_frustum != nullptr && !visible;
+                const bool shadow_only_tile = dz > 0 &&
+                                              ( g_same_level_only || unseen_shadow_caster );
+                g_shadow_only_gather = shadow_only_tile;
                 // do not reveal what the player cannot see (visual = mechanics):
                 // an invisible tile draws the avatar's memory of it, on every
                 // level, so previously explored floors stay readable across
                 // z-levels. the view level keeps a featureless near-black
                 // ground slab (fog of war) where nothing was ever seen; other
                 // levels draw memory only, nothing where there is none.
-                if( !visible && !wall_candidate ) {
+                if( !visible && !wall_candidate && !unseen_shadow_caster ) {
                     if( dz == 0 ) {
                         if( !gather_memory_tile( p, point( dx, dy ), wz, true ) &&
                             std::max( std::abs( dx ), std::abs( dy ) ) <= REGION_RADIUS ) {
-                            push_fog_slab( point( dx, dy ), wz );
+                            push_fog_slab( point( dx, dy ), wz + terrain_height_offset( here, p ) );
                         }
                     } else if( !( dz > 0 && !wall_extension &&
                                   dollhouse[( dy + REGION_RADIUS ) * REGION_SIZE + ( dx + REGION_RADIUS )] ) ) {
@@ -2714,7 +1246,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 // levels above an indoor column the player can see into are drawn
                 // translucent (ghost) instead of being cut out entirely, so the
                 // roof stays perceptible from inside
-                bool ghost = dz > 0 && !wall_extension &&
+                bool ghost = !shadow_only_tile && dz > 0 && !wall_extension &&
                              dollhouse[( dy + REGION_RADIUS ) * REGION_SIZE + ( dx + REGION_RADIUS )];
                 // roof mode: an upper tile made visible by a camera or
                 // clairvoyance but not by direct line of sight draws only its
@@ -2726,11 +1258,19 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 if( t == t_null ) {
                     continue;
                 }
+                const terrain_class &tc = terrain_class_of( *t );
+                wz += terrain_height_offset( here, p );
+                const graded_surface *active_grade = terrain_grade_at( here, p );
+                const bool deform_floor = terrain_height_enabled() && p.z() == 0;
+                const std::array<float, 4> terrain_emission = emission_from_light(
+                            t->light_emitted, t->light_color );
+                const float water_depth = tc.water_depth;
+                const bool is_water = water_depth > 0.0f;
                 // A floor-blocked cell exposes only its wall face. The shared
                 // classifier and wall-specific light query must both pass;
                 // nothing else in this cell becomes visible through this path.
-                bool wall_only = wall_candidate && ( !visible || wall_extension ) &&
-                                 here.has_wall_surface( p );
+                bool wall_only = !shadow_only_tile && wall_candidate &&
+                                 ( !visible || wall_extension ) && here.has_wall_surface( p );
                 if( wall_only ) {
                     ll = here.apparent_light_on_wall_at( p, vis_vars );
                     wall_only = ll == lit_level::LOW || ll == lit_level::LIT ||
@@ -2739,10 +1279,10 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                         ghost = false;
                     }
                 }
-                if( wall_extension && !wall_only ) {
+                if( wall_extension && !wall_only && !shadow_only_tile ) {
                     continue;
                 }
-                if( !visible && !wall_only ) {
+                if( !visible && !wall_only && !unseen_shadow_caster ) {
                     if( !( dz > 0 && !wall_extension &&
                            dollhouse[( dy + REGION_RADIUS ) * REGION_SIZE + ( dx + REGION_RADIUS )] ) ) {
                         gather_memory_tile( p, point( dx, dy ), wz, dz < 0 );
@@ -2758,9 +1298,9 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 if( open_air && !ovp ) {
                     continue;
                 }
-                // the whole tile shares one light tone, from the same light
-                // level classification 2D uses: bright tiles stay full color,
-                // dim ones darken and drain toward grayscale
+                // Visibility still comes from the game's classification.  Only
+                // night vision carries its classic tile tone into the instance;
+                // ordinary lighting is sampled continuously in the fragment.
                 const tile_tone tone = tone_for( cache, p, ll, wall_only );
 
                 const snow_cover snow = get_weather_const().get_surface_snow_cover( here, p );
@@ -2779,20 +1319,21 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     ++count;
                 }
 
-                const bool is_tree = t->has_flag( "TREE" );
-                const bool is_shrub = t->has_flag( "SHRUB" );
+                const bool is_tree = tc.tree;
+                const bool is_shrub = tc.shrub;
                 // door/window classification: closed doors/windows (DOOR/WINDOW
                 // flags or an "open" transform, plus the locked/broken families)
                 // and passable doorways (open doors, empty frames) all draw as
                 // standing slabs on the bg/t_floor ground
-                const bool is_opening = wall_opening( *t );
-                const bool is_panel = door_or_window( *t ) || is_opening;
-                const bool is_empty_frame = is_panel && empty_frame_terrain( *t );
-                const bool is_fence = !is_panel && t->has_flag( "THIN_OBSTACLE" );
-                const bool is_flat_utility = is_fence && flat_utility_terrain( *t, p.z() );
-                const bool is_upright_equipment = upright_equipment_terrain( *t );
+                const bool is_opening = tc.wall_opening;
+                const bool is_panel = tc.door_or_window || is_opening;
+                const bool is_empty_frame = is_panel && tc.empty_frame;
+                const bool is_fence = !is_panel && tc.thin_obstacle;
+                const bool is_flat_utility = is_fence && tc.flat_utility( p.z() );
+                const bool is_upright_equipment = tc.upright_equipment;
                 const bool is_wall = !is_tree && !is_shrub && !is_panel && !is_fence &&
                                      !is_upright_equipment && t->movecost == 0;
+                const bool sun_transparent = tc.sun_transparent( is_panel, is_wall );
                 // wall-line connections orient door/window panels and fence slabs
                 // (bit order S=1, E=2, W=4, N=8)
                 const uint8_t wall_conn = ( is_panel || ( is_fence && !is_flat_utility ) )
@@ -2848,22 +1389,21 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 // face into layers: bg is the board/glass and fg only an
                 // indicator (key / alarm icon); both layers stand on the
                 // panel, floor falls back to t_floor
-                const bool is_window_panel = t->has_flag( "WINDOW" ) &&
-                                             !t->has_flag( "DOOR" );
+                const bool is_window_panel = tc.str_window && !tc.str_door;
                 const bool layered_face = is_panel && !is_empty_frame && btex && !is_opening &&
                                           wants_layered_face( *t );
                 // diagnostic: door-family classification trace, once per
                 // terrain id (strlock = raw flag string, doorenum = bitflag),
                 // so a missing slab can be traced from render3d_status.txt
-                if( door_or_window( *t ) || wall_opening( *t ) || t->has_flag( "LOCKED" ) ) {
+                if( tc.door_or_window || tc.wall_opening || tc.str_locked ) {
                     static std::unordered_set<std::string> logged_doors;
                     if( logged_doors.size() < 300 && logged_doors.insert( t->id.str() ).second ) {
                         write_status( std::string( "door: " ) + t->id.str() +
                                       " panel=" + std::to_string( is_panel ? 1 : 0 ) +
-                                      " opening=" + std::to_string( wall_opening( *t ) ? 1 : 0 ) +
+                                      " opening=" + std::to_string( tc.wall_opening ? 1 : 0 ) +
                                       " layered=" + std::to_string( layered_face ? 1 : 0 ) +
                                       " wall=" + std::to_string( is_wall ? 1 : 0 ) +
-                                      " strlock=" + std::to_string( t->has_flag( "LOCKED" ) ? 1 : 0 ) +
+                                      " strlock=" + std::to_string( tc.str_locked ? 1 : 0 ) +
                                       " doorenum=" + std::to_string(
                                           t->has_flag( ter_furn_flag::TFLAG_DOOR ) ? 1 : 0 ) +
                                       " ftex=" + std::to_string( ftex ? 1 : 0 ) +
@@ -2942,12 +1482,29 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 // hash-colored floor in the sky. Horizontal utilities likewise
                 // get no hash-colored base when their tile has no real bg.
                 if( !wall_only && !open_air && !is_empty_frame &&
-                    ( ( dz <= 0 && !is_flat_utility ) || ground_tex ) &&
-                    ( ground_tex || !skip_untextured_terrain_surface( *t ) ) ) {
+                    ( ( !is_flat_utility && ( dz <= 0 || shadow_only_tile ) ) || ground_tex ) &&
+                    ( ground_tex || !tc.skip_untextured ) ) {
                     // the base-id / wood-floor fallbacks have no connection
                     // rotation: only a shaped fg sprite carries one
                     const int ground_rot4 = ( !btex && !dtex ) ? frot4 : 0;
-                    if( plain_floor && !btex && !dtex && ground_spr.has_transparency ) {
+                    const bool separate_water_surface = deform_floor && is_water && plain_floor &&
+                                                        ftex && btex && !roof_unseen && !ghost;
+                    if( deform_floor && is_water ) {
+                        sprite_info bed_sprite = btex ? ground_spr : g_cliff_sprite;
+                        bed_sprite.u0 = bed_sprite.gu0;
+                        bed_sprite.v0 = bed_sprite.gv0;
+                        bed_sprite.u1 = bed_sprite.gu1;
+                        bed_sprite.v1 = bed_sprite.gv1;
+                        const float br = btex ? gr : g_cliff_color[0];
+                        const float bg = btex ? gg : g_cliff_color[1];
+                        const float bb = btex ? gb : g_cliff_color[2];
+                        push_grid_ground( dx, dy, bed_sprite, br, bg, bb, 0, ghost, tone.sat,
+                                          false, false, {}, false, active_grade, false, water_depth );
+                    }
+                    if( separate_water_surface ) {
+                        // The foreground below is the sole surface. Keeping the
+                        // old opaque background here cuts every wave trough into stripes.
+                    } else if( plain_floor && !btex && !dtex && ground_spr.has_transparency ) {
                         // transparent floor sprite with no bg (roof corner trim):
                         // a flat cutout quad — a box's side faces would sample the
                         // sprite's transparent rows and leave dark seams
@@ -2956,7 +1513,11 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                         push_instance( v, static_cast<float>( dx ), static_cast<float>( dy ),
                                        wz - 0.001f, 1.0f, 1.0f, 1.0f, ground_spr,
                                        gr, gg, gb, false, ground_rot4, false, -1.0f, ghost,
-                                       tone.sat );
+                                       tone.sat, false, false, false, 0, terrain_emission,
+                                       is_water );
+                        if( deform_floor ) {
+                            mark_terrain_height( v );
+                        }
                         ++count;
                     } else {
                         sprite_info gspr = ground_spr;
@@ -2964,11 +1525,30 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                         gspr.v0 = ground_spr.gv0;
                         gspr.u1 = ground_spr.gu1;
                         gspr.v1 = ground_spr.gv1;
-                        std::vector<float> &v = bucket_for( MODE_BOX, ground_tex ? gspr.atlas : nullptr );
-                        push_instance( v, static_cast<float>( dx ), static_cast<float>( dy ),
-                                       wz - FLOOR_THICK - 0.001f, 1.0f, 1.0f, FLOOR_THICK, gspr,
-                                       gr, gg, gb, true, ground_rot4, false, -1.0f, ghost,
-                                       tone.sat );
+                        if( !ground_tex ) {
+                            gspr.atlas = nullptr;
+                        }
+                        if( deform_floor && !is_water ) {
+                            push_grid_ground( dx, dy, gspr, gr, gg, gb, ground_rot4, ghost, tone.sat,
+                                              false, false, terrain_emission, false, active_grade,
+                                              active_grade != nullptr && terrain_transport_surface( *t ) );
+                        } else if( deform_floor ) {
+                            std::vector<float> &v = bucket_for( MODE_FLATQUAD,
+                                                                ground_tex ? gspr.atlas : nullptr );
+                            push_instance( v, static_cast<float>( dx ), static_cast<float>( dy ),
+                                           wz - 0.001f, 1.0f, 1.0f, 1.0f, gspr,
+                                           gr, gg, gb, true, ground_rot4, false, -1.0f, ghost,
+                                           tone.sat, false, false, false, 0, terrain_emission,
+                                           is_water );
+                            mark_terrain_height( v );
+                        } else {
+                            std::vector<float> &v = bucket_for( MODE_BOX, ground_tex ? gspr.atlas : nullptr );
+                            push_instance( v, static_cast<float>( dx ), static_cast<float>( dy ),
+                                           wz - FLOOR_THICK - 0.001f, 1.0f, 1.0f, FLOOR_THICK, gspr,
+                                           gr, gg, gb, true, ground_rot4, false, -1.0f, ghost,
+                                           tone.sat, false, false, false, 0, terrain_emission,
+                                           is_water && !btex && !dtex );
+                        }
                         ++count;
                     }
                 }
@@ -2982,7 +1562,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                         std::vector<float> &top = bucket_for( MODE_FLATQUAD, ftex ? fspr.atlas : nullptr );
                         std::vector<float> &sides = bucket_for( MODE_LINEQUAD, ftex ? fspr.atlas : nullptr );
                         count += push_utility_shell( top, sides, dx, dy, wz, fspr, or_, og, ob, frot4,
-                                                     ghost, tone.sat, false );
+                                                     ghost, tone.sat, false, terrain_emission );
                     }
                     continue;
                 }
@@ -2998,7 +1578,11 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     std::vector<float> &v = bucket_for( MODE_FLATQUAD, fspr.atlas );
                     push_instance( v, static_cast<float>( dx ), static_cast<float>( dy ),
                                    wz + 0.004f, 1.0f, 1.0f, 1.0f, fspr, or_, og, ob,
-                                   false, 0, false, -1.0f, ghost, tone.sat );
+                                   false, 0, false, -1.0f, ghost, tone.sat,
+                                   false, false, false, 0, terrain_emission, is_water );
+                    if( deform_floor ) {
+                        mark_terrain_height( v );
+                    }
                     ++count;
                 }
 
@@ -3039,7 +1623,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     push_instance( v, static_cast<float>( dx ), static_cast<float>( dy ),
                                    wz - TREE_HEIGHT * fspr.base_drop,
                                    1.0f, 1.0f, TREE_HEIGHT, fspr, or_, og, ob,
-                                   false, 0, false, -1.0f, ghost, tone.sat );
+                                   false, 0, false, -1.0f, ghost, tone.sat,
+                                   false, false, false, 0, terrain_emission );
                     ++count;
                 } else if( is_shrub && !roof_unseen ) {
                     // same crossed quads, but shrub-sized
@@ -3047,7 +1632,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     push_instance( v, static_cast<float>( dx ), static_cast<float>( dy ),
                                    wz - SHRUB_HEIGHT * fspr.base_drop,
                                    0.9f, 0.9f, SHRUB_HEIGHT, fspr, or_, og, ob,
-                                   false, 0, false, -1.0f, ghost, tone.sat );
+                                   false, 0, false, -1.0f, ghost, tone.sat,
+                                   false, false, false, 0, terrain_emission );
                     ++count;
                 } else if( is_panel ) {
                     // doors and windows are planar: a thin cutout panel standing in
@@ -3078,8 +1664,10 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                         constexpr float SILL_H = 0.85f;
                         if( !is_empty_frame ) {
                             push_instance( v, px, py, wz + SILL_H, psx, psy, SILL_H, facespr,
-                                           pr, pg, pb, false, 0, false, -1.0f, ghost, tone.sat );
-                            mark_same_level_wall( v, dz == 0 );
+                                           pr, pg, pb, false, 0, false, -1.0f, ghost, tone.sat,
+                                           false, false, false, 0, terrain_emission );
+                            mark_sun_transparent( v, sun_transparent, is_panel );
+                            mark_same_level_wall( v, dz == 0, tc );
                             ++count;
                         }
                         if( layered_face && ftex && count < MAX_DRAW_INSTANCES ) {
@@ -3097,7 +1685,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                             push_instance( vo, opx, opy, wz + SILL_H, osx, osy, SILL_H, fspr,
                                            tone.shade, tone.shade, tone.shade,
                                            false, 0, false, -1.0f, ghost, tone.sat );
-                            mark_same_level_wall( vo, dz == 0 );
+                            mark_same_level_wall( vo, dz == 0, tc );
                             ++count;
                         }
                         if( wok && count + 2 <= MAX_DRAW_INSTANCES ) {
@@ -3108,20 +1696,22 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                            wz, 1.0f, 1.0f, SILL_H, sill,
                                            tone.shade, tone.shade, tone.shade,
                                            false, 0, false, -1.0f, ghost, tone.sat );
-                            mark_same_level_wall( vb, dz == 0 );
+                            mark_same_level_wall( vb, dz == 0, tc );
                             push_instance( vb, static_cast<float>( dx ), static_cast<float>( dy ),
                                            wz + SILL_H * 2.0f, 1.0f, 1.0f, WALL_HEIGHT - SILL_H * 2.0f,
                                            lintel, tone.shade, tone.shade, tone.shade,
                                            false, 0, false, -1.0f, ghost, tone.sat );
-                            mark_same_level_wall( vb, dz == 0 );
+                            mark_same_level_wall( vb, dz == 0, tc );
                             count += 2;
                         }
                     } else {
                         // door = grounded panel + a lintel voxel up to the wall top
                         if( !is_empty_frame ) {
                             push_instance( v, px, py, wz, psx, psy, PANEL_HEIGHT, facespr,
-                                           pr, pg, pb, false, 0, false, -1.0f, ghost, tone.sat );
-                            mark_same_level_wall( v, dz == 0 );
+                                           pr, pg, pb, false, 0, false, -1.0f, ghost, tone.sat,
+                                           false, false, false, 0, terrain_emission );
+                            mark_sun_transparent( v, sun_transparent, is_panel );
+                            mark_same_level_wall( v, dz == 0, tc );
                             ++count;
                         }
                         if( layered_face && ftex && count < MAX_DRAW_INSTANCES ) {
@@ -3139,7 +1729,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                             push_instance( vo, opx, opy, wz, osx, osy, PANEL_HEIGHT, fspr,
                                            tone.shade, tone.shade, tone.shade,
                                            false, 0, false, -1.0f, ghost, tone.sat );
-                            mark_same_level_wall( vo, dz == 0 );
+                            mark_same_level_wall( vo, dz == 0, tc );
                             ++count;
                         }
                         if( wok && count + 1 <= MAX_DRAW_INSTANCES ) {
@@ -3149,7 +1739,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                            wz + PANEL_HEIGHT, 1.0f, 1.0f, WALL_HEIGHT - PANEL_HEIGHT,
                                            lintel, tone.shade, tone.shade, tone.shade,
                                            false, 0, false, -1.0f, ghost, tone.sat );
-                            mark_same_level_wall( vb, dz == 0 );
+                            mark_same_level_wall( vb, dz == 0, tc );
                             ++count;
                         }
                     }
@@ -3157,20 +1747,21 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     std::vector<float> &v = bucket_for( MODE_BILLBOARD_SNAP, ftex ? fspr.atlas : nullptr );
                     push_instance( v, dx + 0.5f, dy + 0.5f, wz - FENCE_HEIGHT * fspr.base_drop,
                                    1.0f, FENCE_HEIGHT, 1.0f, fspr, or_, og, ob,
-                                   false, 0, false, -1.0f, ghost, tone.sat );
+                                   false, 0, false, -1.0f, ghost, tone.sat,
+                                   false, false, false, 0, terrain_emission );
                     ++count;
                 } else if( is_flat_utility ) {
                     std::vector<float> &top = bucket_for( MODE_FLATQUAD, ftex ? fspr.atlas : nullptr );
                     std::vector<float> &sides = bucket_for( MODE_LINEQUAD, ftex ? fspr.atlas : nullptr );
                     count += push_utility_shell( top, sides, dx, dy, wz, fspr, or_, og, ob, frot4,
-                                                 ghost, tone.sat, false );
+                                                 ghost, tone.sat, false, terrain_emission );
                 } else if( is_fence ) {
                     // fences are flat vertical quads standing on the fence line — a
                     // box would smear the sprite's transparent margins over its end
                     // and top faces. pad encodes the run direction for the shader.
                     // Remaining TINY thin obstacles (dock rails) are low strips,
                     // not full-height fences
-                    const float fh = t->has_flag( "TINY" ) ? 0.35f : FENCE_HEIGHT;
+                    const float fh = tc.tiny ? 0.35f : FENCE_HEIGHT;
                     std::vector<float> &v = bucket_for( MODE_LINEQUAD, ftex ? fspr.atlas : nullptr );
                     // connection mask (S=1, E=2, W=4, N=8): straight runs stay one
                     // quad; corners, T-junctions, crossings and dead ends bend —
@@ -3185,8 +1776,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     if( straight || ( !cn && !cs && !ce && !cw ) ) {
                         push_instance( v, dx + 0.5f, dy + 0.5f, wz, 1.0f, fh, 1.0f,
                                        fspr, or_, og, ob, false, 0, false, ew_line ? 0.0f : 1.0f,
-                                       ghost, tone.sat );
-                        mark_same_level_wall( v, dz == 0 );
+                                       ghost, tone.sat, false, false, false, 0, terrain_emission );
+                        mark_same_level_wall( v, dz == 0, tc );
                         ++count;
                     } else {
                         // half quads sample half the sprite width so the texel
@@ -3197,26 +1788,30 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                         const float fcy = dy + 0.5f;
                         if( cn ) {
                             push_instance( v, fcx, fcy - 0.25f, wz, 0.5f, fh, 1.0f, hspr,
-                                           or_, og, ob, false, 0, false, 1.0f, ghost, tone.sat );
-                            mark_same_level_wall( v, dz == 0 );
+                                           or_, og, ob, false, 0, false, 1.0f, ghost, tone.sat,
+                                           false, false, false, 0, terrain_emission );
+                            mark_same_level_wall( v, dz == 0, tc );
                             ++count;
                         }
                         if( cs ) {
                             push_instance( v, fcx, fcy + 0.25f, wz, 0.5f, fh, 1.0f, hspr,
-                                           or_, og, ob, false, 0, false, 1.0f, ghost, tone.sat );
-                            mark_same_level_wall( v, dz == 0 );
+                                           or_, og, ob, false, 0, false, 1.0f, ghost, tone.sat,
+                                           false, false, false, 0, terrain_emission );
+                            mark_same_level_wall( v, dz == 0, tc );
                             ++count;
                         }
                         if( ce ) {
                             push_instance( v, fcx + 0.25f, fcy, wz, 0.5f, fh, 1.0f, hspr,
-                                           or_, og, ob, false, 0, false, 0.0f, ghost, tone.sat );
-                            mark_same_level_wall( v, dz == 0 );
+                                           or_, og, ob, false, 0, false, 0.0f, ghost, tone.sat,
+                                           false, false, false, 0, terrain_emission );
+                            mark_same_level_wall( v, dz == 0, tc );
                             ++count;
                         }
                         if( cw ) {
                             push_instance( v, fcx - 0.25f, fcy, wz, 0.5f, fh, 1.0f, hspr,
-                                           or_, og, ob, false, 0, false, 0.0f, ghost, tone.sat );
-                            mark_same_level_wall( v, dz == 0 );
+                                           or_, og, ob, false, 0, false, 0.0f, ghost, tone.sat,
+                                           false, false, false, 0, terrain_emission );
+                            mark_same_level_wall( v, dz == 0, tc );
                             ++count;
                         }
                     }
@@ -3225,12 +1820,19 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     std::vector<float> &v = bucket_for( MODE_BOX, ftex ? fspr.atlas : nullptr );
                     push_instance( v, static_cast<float>( dx ), static_cast<float>( dy ), wz,
                                    1.0f, 1.0f, WALL_HEIGHT, fspr, or_, og, ob,
-                                   false, 0, false, -1.0f, ghost, tone.sat );
-                    mark_same_level_wall( v, dz == 0 );
+                                   false, 0, false, -1.0f, ghost, tone.sat,
+                                   false, false, false, 0, terrain_emission );
+                    mark_sun_transparent( v, sun_transparent, is_panel );
+                    mark_same_level_wall( v, dz == 0, tc );
                     ++count;
                 }
 
                 if( wall_only ) {
+                    continue;
+                }
+                if( unseen_shadow_caster ) {
+                    // The complete structural silhouette is enough. Fields,
+                    // furniture and items cannot add useful building occlusion.
                     continue;
                 }
 
@@ -3306,6 +1908,10 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                 break;
                             }
                             const int intensity = fd_pr.second.get_field_intensity();
+                            const field_intensity_level &light_level =
+                                fd_pr.second.get_intensity_level();
+                            const std::array<float, 4> field_emission = emission_from_light(
+                                        light_level.light_emitted, light_level.light_color );
                             const std::array<int, 4> nb = {{
                                     neighbor_same_field( fid, p + point::south ),
                                     neighbor_same_field( fid, p + point::east ),
@@ -3378,7 +1984,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                                static_cast<float>( dy ) + 0.5f - fwd_y * off,
                                                wz + 0.01f, w, FIELD_RISER_HEIGHT, 1.0f, s,
                                                fr, fgn, fb, false, 0, false, -1.0f, ghost,
-                                               tone.sat, false, spr != nullptr );
+                                               tone.sat, false, spr != nullptr, false, 0,
+                                               field_emission );
                                 ++count;
                             } else {
                                 // thin ground decal; later fields (map order)
@@ -3394,7 +2001,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                                FIELD_DECAL_STAGGER * ( ordinal % 8 ),
                                                sx, sy, 1.0f, s, fr, fgn, fb,
                                                false, 0, false, -1.0f, ghost, tone.sat,
-                                               false, spr != nullptr );
+                                               false, spr != nullptr, false, 0, field_emission );
                                 ++count;
                             }
                             ++ordinal;
@@ -3403,6 +2010,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 }
 
                 if( !roof_unseen && f != furn_str_id::NULL_ID() && count < MAX_DRAW_INSTANCES ) {
+                    const std::array<float, 4> furniture_emission = emission_from_light(
+                                f->light_emitted, f->light_color );
                     sprite_lookup_3d fl;
                     lookup_sprite_layers_3d( tiles, f->id.str(), TILE_CATEGORY::FURNITURE, p,
                                              -1, 0, true, fl );
@@ -3431,14 +2040,16 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                                             ftex ? fspr.atlas : nullptr );
                         push_instance( v, static_cast<float>( dx ), static_cast<float>( dy ),
                                        wz + 0.004f, 1.0f, 1.0f, 1.0f, fspr, fr, fg, fb,
-                                       false, fl.fg_rot4, false, -1.0f, ghost, tone.sat );
+                                       false, fl.fg_rot4, false, -1.0f, ghost, tone.sat,
+                                       false, false, false, 0, furniture_emission );
                     } else {
                         std::vector<float> &v = bucket_for( MODE_BILLBOARD_SNAP,
                                                             ftex ? fspr.atlas : nullptr );
                         push_instance( v, dx + 0.5f, dy + 0.5f,
                                        wz - FURN_QUAD_HEIGHT * fspr.base_drop,
                                        fw, FURN_QUAD_HEIGHT, 1.0f, fspr, fr, fg, fb,
-                                       false, 0, false, -1.0f, ghost, tone.sat );
+                                       false, 0, false, -1.0f, ghost, tone.sat,
+                                       false, false, false, 0, furniture_emission );
                     }
                     ++count;
                     if( !flat && layered && fl.fg_tex && count < MAX_DRAW_INSTANCES ) {
@@ -3469,8 +2080,46 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                         float ig = tone.shade;
                         float ib = tone.shade;
                         if( !itex ) {
-                            populate_item_fallback_sprite( itm, mask, tone, nv_tint, ispr, itex,
-                                                           ir, ig, ib );
+                            ispr.opacity = mask ? mask->opacity : 1.0f;
+                            ispr.translucent = ispr.opacity < 1.0f;
+                            ispr.vertex_color_is_source = true;
+                            ImVec4 ic( 1.0f, 1.0f, 1.0f, 1.0f );
+                            if( g_ctx.glyph_tex ) {
+                                const std::string &sym = itm.symbol();
+                                const uint32_t cp = sym.empty() ? '?'
+                                                    : static_cast<unsigned char>( sym[0] );
+                                const int gc = ( cp > 32 && cp <= 126 ) ? static_cast<int>( cp ) - 32
+                                               : '?' - 32;
+                                ispr.atlas = g_ctx.glyph_tex;
+                                ispr.u0 = ( gc % 16 ) * g_ctx.glyph_cell_w /
+                                          static_cast<float>( g_ctx.glyph_atlas_w );
+                                const int glyph_row = gc / 16;
+                                ispr.v0 = glyph_row * g_ctx.glyph_cell_h /
+                                          static_cast<float>( g_ctx.glyph_atlas_h );
+                                ispr.u1 = ispr.u0 + g_ctx.glyph_cell_w /
+                                          static_cast<float>( g_ctx.glyph_atlas_w );
+                                ispr.v1 = ispr.v0 + g_ctx.glyph_cell_h /
+                                          static_cast<float>( g_ctx.glyph_atlas_h );
+                                ispr.aspect = g_ctx.glyph_cell_h > 0
+                                              ? static_cast<float>( g_ctx.glyph_cell_w ) / g_ctx.glyph_cell_h
+                                              : 1.0f;
+                                ispr.base_drop = 0.0f;
+                                itex = true;
+                                ic = itm.color();
+                            }
+                            if( mask ) {
+                                const RGBColor source{ static_cast<uint8_t>( std::lround( ic.x * 255.0f ) ),
+                                                       static_cast<uint8_t>( std::lround( ic.y * 255.0f ) ),
+                                                       static_cast<uint8_t>( std::lround( ic.z * 255.0f ) ), 255 };
+                                const RGBColor graded = mask->apply( source );
+                                ic.x = graded.r / 255.0f;
+                                ic.y = graded.g / 255.0f;
+                                ic.z = graded.b / 255.0f;
+                            }
+                            const float shade = nv_tint ? 1.0f : tone.shade;
+                            ir = ic.x * shade;
+                            ig = ic.y * shade;
+                            ib = ic.z * shade;
                         }
                         const float iw = ITEM_HEIGHT * std::clamp( ispr.aspect, 0.5f, 2.0f );
                         // separate co-tile quads along the camera axis so items,
@@ -3491,8 +2140,15 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                             ++count;
                         }
                         std::vector<float> &v = bucket_for( MODE_BILLBOARD, itex ? ispr.atlas : nullptr );
+                        float item_luminance = 0.0f;
+                        units::angle item_light_width = 0_degrees;
+                        units::angle item_light_direction = 0_degrees;
+                        const std::array<float, 4> item_emission =
+                            ccb::domains::items::getlight( itm, item_luminance, item_light_width, item_light_direction )
+                            ? emission_from_light( item_luminance ) : std::array<float, 4> {};
                         push_instance( v, cx, cy, iz, iw, ITEM_HEIGHT, 1.0f, ispr,
-                                       ir, ig, ib, false, 0, false, -1.0f, ghost, tone.sat );
+                                       ir, ig, ib, false, 0, false, -1.0f, ghost, tone.sat,
+                                       false, false, false, 0, item_emission );
                         ++count;
                     }
                 }
@@ -3515,12 +2171,54 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 if( !roof_unseen && count < MAX_DRAW_INSTANCES ) {
                     if( ovp ) {
                         const vehicle &veh = ovp->vehicle();
+                        if( veh.is_subtile() ) {
+                            // Sub-tile vehicles carry many parts per tile with
+                            // their own offsets, scales and continuous facings;
+                            // the one-part-per-tile shell below cannot express
+                            // them, so they draw their 2D sprite set instead.
+                            const std::optional<sprite_info> skin = gather_subtile_vehicle_skin(
+                                    tiles, veh, ovp, p, dx, dy, wz, ghost, tone.shade, tone.sat, count );
+                            if( skin && count < MAX_DRAW_INSTANCES ) {
+                                // Compact shadow proxy, the same stand-in the
+                                // classic shell's near-field skin uses: keeps a
+                                // directional vehicle shadow without adding
+                                // visible geometry or camera-depth occluders.
+                                std::vector<float> &v = bucket_for( MODE_BOX, skin->atlas );
+                                push_instance( v, static_cast<float>( dx ), static_cast<float>( dy ),
+                                               wz + VEH_BODY_BASE, 1.0f, 1.0f,
+                                               VEH_ROOF_Z - VEH_BODY_BASE, *skin,
+                                               1.0f, 1.0f, 1.0f, true, 0, false, -1.0f,
+                                               false, 1.0f, false, false, false, 0,
+                                               {}, false, true );
+                                ++count;
+                            }
+                        }
                         const point_rel_ms mount = ovp->mount_pos();
                         // the identical call 2D makes: part stacking, hidden
                         // parts, fake parts and the passenger roof rule all
-                        // live inside it
-                        const vpart_display vd = ccb::domains::vehicles::interaction::get_display_of_tile( veh,  mount );
+                        // live inside it. A sub-tile vehicle gets a null
+                        // display instead, skipping the whole classic shell.
+                        const vpart_display vd = veh.is_subtile() ? vpart_display()
+                                                 : ccb::domains::vehicles::interaction::get_display_of_tile( veh, mount );
                         if( !vd.id.is_null() ) {
+                            std::array<float, 4> vehicle_emission{};
+                            const bool odd_turn = calendar::once_every( 2_turns );
+                            for( const int pi : veh.parts_at_relative( mount, true, false ) ) {
+                                const vehicle_part &part = veh.part( pi );
+                                if( !part.enabled || !part.is_available() || !part.is_light() ) {
+                                    continue;
+                                }
+                                const vpart_info &info = part.info();
+                                if( info.has_flag( VPFLAG_CIRCLE_LIGHT ) &&
+                                    ( ( odd_turn && !info.has_flag( VPFLAG_ODDTURN ) &&
+                                        info.has_flag( VPFLAG_EVENTURN ) ) ||
+                                      ( !odd_turn && !info.has_flag( VPFLAG_EVENTURN ) &&
+                                        info.has_flag( VPFLAG_ODDTURN ) ) ) ) {
+                                    continue;
+                                }
+                                vehicle_emission = emission_from_light( info.bonus, info.light_color );
+                                break;
+                            }
                             const int vsub = vd.is_open ? open_ : vd.is_broken ? broken : 0;
                             const int vrota = angle_to_dir4( veh.face.dir() - 270_degrees );
                             sprite_lookup_3d vl;
@@ -3651,11 +2349,12 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                                          const float ddy, const float dz,
                                                          const float sx, const float sy,
                                                          const sprite_info & dspr, const float dr, const float dg,
-                            const float db, const int drot4 ) {
+                            const float db, const int drot4, const std::array<float, 4> &demission = {} ) {
                                 decal_instance di;
                                 di.atlas = datlas;
                                 push_instance( di.f, ddx, ddy, dz, sx, sy, 1.0f, dspr, dr, dg, db,
-                                               false, drot4, false, -1.0f, ghost, tone.sat );
+                                               false, drot4, false, -1.0f, ghost, tone.sat,
+                                               false, false, false, 0, demission );
                                 decals.push_back( di );
                                 ++count;
                             };
@@ -3663,7 +2362,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                 push_decal( vspr.atlas, static_cast<float>( dx ) + ox,
                                             static_cast<float>( dy ) + oy, wz + VEH_DECAL_Z,
                                             vspr.px_w / 32.0f, vspr.px_h / 32.0f, vspr,
-                                            tone.shade, tone.shade, tone.shade, rot4 );
+                                            tone.shade, tone.shade, tone.shade, rot4,
+                                            vehicle_emission );
                             };
                             // upright panel on a tile's edge plane whose outward
                             // normal is the world delta d. swap_u mirrors the
@@ -3767,7 +2467,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                 push_instance( di.f, pcx, pcy, base_z, plen, ph, 1.0f, uspr,
                                                tone.shade, tone.shade, tone.shade,
                                                false, 0, false, run_ns ? 1.0f : 0.0f,
-                                               ghost, tone.sat );
+                                               ghost, tone.sat, false, false, false, 0,
+                                               vehicle_emission );
                                 di.sort_key = pcx * fwd_x + pcy * fwd_y;
                                 panels.push_back( di );
                                 ++count;
@@ -3798,6 +2499,22 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                 }
                                 vdrew = true;
                             }
+                            // The near-field skin replaces the shell on screen,
+                            // not in the light.  A compact voxel proxy preserves
+                            // the vehicle's directional shadow without adding
+                            // hidden shell pixels or camera-depth occluders.
+                            if( near_hide && count < MAX_DRAW_INSTANCES ) {
+                                const sprite_info &shadow_spr = vl.fg_tex ? vl.fg : vl.bg;
+                                std::vector<float> &v = bucket_for( MODE_BOX,
+                                                                    shadow_spr.atlas );
+                                push_instance( v, static_cast<float>( dx ), static_cast<float>( dy ),
+                                               wz + VEH_BODY_BASE, 1.0f, 1.0f,
+                                               VEH_ROOF_Z - VEH_BODY_BASE, shadow_spr,
+                                               1.0f, 1.0f, 1.0f, true, 0, false, -1.0f,
+                                               false, 1.0f, false, false, false, 0,
+                                               vehicle_emission, false, true );
+                                ++count;
+                            }
                             if( !vl.fg_tex && !vl.bg_tex ) {
                                 // no sprite: the ASCII fallback
                                 // draw_from_id_string_internal uses — the variant's
@@ -3817,7 +2534,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                                         static_cast<float>( dy ), wz + VEH_DECAL_Z,
                                                         1.0f, 1.0f, vspr,
                                                         vc.x * tone.shade, vc.y * tone.shade,
-                                                        vc.z * tone.shade, 0 );
+                                                        vc.z * tone.shade, 0, vehicle_emission );
                                         }
                                         vdrew = true;
                                     }
@@ -3935,7 +2652,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                 const point_rel_ms behind_mount = mount +
                                                                   point_rel_ms( -1, 0 );
                                 const vpart_display vd_behind =
-                                    ccb::domains::vehicles::interaction::get_display_of_tile( veh,  behind_mount );
+                                    ccb::domains::vehicles::interaction::get_display_of_tile( veh, behind_mount );
                                 const bool hood_two_rows =
                                     vd_behind.id.is_valid() &&
                                     vd_behind.id->has_flag( VPFLAG_WINDOW ) &&
@@ -4112,7 +2829,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                                 static_cast<float>( dy ),
                                                 wz + box_top + 0.005f,
                                                 1.0f, 1.0f, crop_spill( vl.bg, vl.offset ),
-                                                tone.shade, tone.shade, tone.shade, 0 );
+                                                tone.shade, tone.shade, tone.shade, 0,
+                                                vehicle_emission );
                                 }
                                 if( vl.fg_tex ) {
                                     push_decal( vl.fg.atlas, static_cast<float>( dx ),
@@ -4120,7 +2838,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                                 wz + box_top + 0.005f,
                                                 1.0f, 1.0f, crop_spill( vl.fg, vl.offset ),
                                                 tone.shade, tone.shade, tone.shade,
-                                                vl.fg_rot4 );
+                                                vl.fg_rot4, vehicle_emission );
                                 }
                             }
                             // wing mirror (TP-26): a protrusion mounted
@@ -4197,7 +2915,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                                1.0f, 1.0f, box_top - VEH_PANEL_BASE_Z - 0.30f, rspr,
                                                0.6f * tone.shade, 0.6f * tone.shade,
                                                0.6f * tone.shade,
-                                               false, 0, false, -1.0f, ghost, tone.sat );
+                                               false, 0, false, -1.0f, ghost, tone.sat,
+                                               false, false, false, 0, vehicle_emission );
                                 ++count;
                             }
                             // roof-mounted equipment (TP-16): police lights,
@@ -4233,7 +2952,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                                 wz + VEH_ROOF_Z + 0.005f,
                                                 vl.bg.px_w / 32.0f, vl.bg.px_h / 32.0f,
                                                 vl.bg,
-                                                tone.shade, tone.shade, tone.shade, 0 );
+                                                tone.shade, tone.shade, tone.shade, 0,
+                                                vehicle_emission );
                                 }
                                 if( vl.fg_tex && count < MAX_DRAW_INSTANCES ) {
                                     push_decal( vl.fg.atlas, static_cast<float>( dx ) + ox,
@@ -4242,7 +2962,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                                 vl.fg.px_w / 32.0f, vl.fg.px_h / 32.0f,
                                                 vl.fg,
                                                 tone.shade, tone.shade, tone.shade,
-                                                vl.fg_rot4 );
+                                                vl.fg_rot4, vehicle_emission );
                                 }
                             }
                             if( vdrew && vd.has_cargo && count < MAX_DRAW_INSTANCES ) {
@@ -4293,6 +3013,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
     auto push_entity = [&]( const Creature & critter, const tripoint_bub_ms & p,
                             const float dx, const float dy, const float wz,
     const tile_tone & tone ) {
+        g_emit_logical_z = wz;
         std::string sprite_id;
         TILE_CATEGORY cat = TILE_CATEGORY::NONE;
         float size_scale = 1.0f;
@@ -4317,7 +3038,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         } else if( const Character *ch = critter.as_character() ) {
             size_scale = CHARACTER_SIZE_SCALE;
             male = ch->get_gender();
-            const std::vector<trait_id> look_muts = ccb::domains::character::get_functioning_mutations( *(ch),  true, false,
+            const std::vector<trait_id> look_muts = ccb::domains::character::get_functioning_mutations( *ch,
+                                                    true, false,
             []( const mutation_branch & mut ) {
                 return mut.override_look.has_value();
             } );
@@ -4343,7 +3065,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         const float ch = CREATURE_BASE_HEIGHT * size_scale;
         const float cw = ch * std::clamp( cspr.aspect, 0.4f, 2.5f );
         // canvas bottom of the body sprite, as the single-billboard path placed it
-        const float zbase = wz - ch * cspr.base_drop;
+        const float zbase = wz + terrain_height_offset( here, p ) - ch * cspr.base_drop;
         int creature_relation = CREATURE_NEUTRAL_FLAG;
         switch( critter.attitude_to( you ) ) {
             case Creature::Attitude::HOSTILE:
@@ -4370,8 +3092,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         // shares, so an overlay canvas lands exactly where 2D draws it
         const float px_scale = ch / static_cast<float>( cspr.px_h );
         const float base_center_px = cspr.offset.x + cspr.px_w * 0.5f;
-        const float rgt_x = std::sin( yaw );
-        const float rgt_y = -std::cos( yaw );
+        const float rgt_x = std::sin( g_yaw );
+        const float rgt_y = -std::cos( g_yaw );
         int layer = 0;
         int resolved = 0;
         std::string resolved_ids;
@@ -4428,6 +3150,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                           std::to_string( resolved ) + " ids=" + resolved_ids );
         }
     };
+    g_shadow_only_gather = false;
 
     // Creatures live in the tracker, not the map. Visit their actual occupied
     // positions instead of scanning every tile (and every active NPC per empty
@@ -4456,7 +3179,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         if( dz > 0 && dollhouse[( d.y + REGION_RADIUS ) * REGION_SIZE + ( d.x + REGION_RADIUS )] ) {
             continue;
         }
-        if( !tile_in_frustum( frustum, d, dz * LEVEL_HEIGHT ) ) {
+        if( !tile_in_frusta( frustum, caster_frustum, d, dz * LEVEL_HEIGHT ) ) {
             continue;
         }
         occupied.insert( p );
@@ -4474,7 +3197,15 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         return a.x() < b.x();
     } );
     g_profile.creature_positions += creature_positions.size();
+    uint64_t creature_hash = TERRAIN_GRID_HASH_BASIS;
     for( const tripoint_bub_ms &p : creature_positions ) {
+        creature_hash = ( creature_hash ^ static_cast<uint64_t>( p.x() ) ) * TERRAIN_GRID_HASH_PRIME;
+        creature_hash = ( creature_hash ^ static_cast<uint64_t>( p.y() ) ) * TERRAIN_GRID_HASH_PRIME;
+        creature_hash = ( creature_hash ^ static_cast<uint64_t>( p.z() ) ) * TERRAIN_GRID_HASH_PRIME;
+    }
+    g_creature_caster_hash = creature_hash;
+    for( const tripoint_bub_ms &p : creature_positions ) {
+        g_shadow_only_gather = g_same_level_only && p.z() > cz;
         if( count >= MAX_DRAW_INSTANCES ) {
             return count;
         }
@@ -4504,14 +3235,139 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         push_entity( *critter, p, static_cast<float>( p.x() - center.x() ),
                      static_cast<float>( p.y() - center.y() ), wz, tone );
     }
+    g_shadow_only_gather = false;
 
-    gather_distant_terrain( tiles, here, you, center, observer_pos, upos, frustum, collector,
-    [&]( const tripoint_bub_ms & mp, const point & md, const float mwz, const bool with_furn ) {
-        return gather_memory_tile( mp, md, mwz, with_furn );
-    }, count );
 
-    push_world_compass( collector, upos, center, count );
-    push_cursor_slabs( tiles, center, here, you, upos, collector, count );
+    if( distant_terrain_enabled() ) {
+        const far_gather_callbacks far_cb{
+            [&]( const int mode, SDL_Texture * atlas ) -> std::vector<float>& {
+                return bucket_for( mode, atlas );
+            },
+            gray_los_visible,
+            gather_memory_tile,
+            gather_structure_tile,
+        };
+        if( !gather_distant_terrain( here, you, center, upos, current_world, current_dimension,
+                                     buckets, count, frustum, caster_frustum, far_cb ) ) {
+            return count;
+        }
+    }
+
+
+    // World-space north compass: a waist-height northern arc and a camera-facing
+    // N at negative map y. Orbiting the camera never changes their orientation.
+    g_shadow_only_gather = false;
+    g_emit_logical_z = std::numeric_limits<float>::quiet_NaN();
+    if( upos.z() == center.z() && g_ctx.compass_tex && count + 2 <= MAX_DRAW_INSTANCES ) {
+        const float pcx = static_cast<float>( upos.x() - center.x() ) + 0.5f;
+        const float pcy = static_cast<float>( upos.y() - center.y() ) + 0.5f;
+        const float compass_z = ( upos.z() - cz ) * LEVEL_HEIGHT +
+                                terrain_height_offset( here, upos ) + COMPASS_WAIST_Z;
+        sprite_info arc;
+        arc.atlas = g_ctx.compass_tex;
+        arc.u1 = 1.0f;
+        arc.v1 = 1.0f;
+        std::vector<float> &av = bucket_for( MODE_FLATQUAD_DECAL, arc.atlas );
+        push_instance( av, pcx - COMPASS_QUAD_SIZE * 0.5f, pcy - COMPASS_QUAD_SIZE * 0.5f,
+                       compass_z, COMPASS_QUAD_SIZE, COMPASS_QUAD_SIZE, 1.0f, arc,
+                       1.0f, 1.0f, 1.0f, false, 0, false, -1.0f, false, 1.0f, false, true );
+        ++count;
+        sprite_info north;
+        if( glyph_sprite( U'N', north ) ) {
+            const float height = 0.45f;
+            const float width = height * std::clamp( north.aspect, 0.5f, 2.0f );
+            const float radius = COMPASS_QUAD_SIZE * 0.5f * COMPASS_ARC_RADIUS_UV;
+            std::vector<float> &nv = bucket_for( MODE_BILLBOARD, north.atlas );
+            push_instance( nv, pcx, pcy - radius, compass_z, width, height, 1.0f, north,
+                           1.0f, 1.0f, 1.0f, false, 0, false, -1.0f, false, 1.0f, false, true );
+            ++count;
+        }
+    }
+
+    // hover preselection box + game-driven cursors (targeting, construction...):
+    // a thin slab carrying the tileset's highlight/cursor sprite
+    auto push_cursor_slab = [&]( const tripoint_bub_ms & tp, const char *sprite,
+    const std::optional<point> &subtile ) {
+        if( count >= MAX_DRAW_INSTANCES || tp.z() != center.z() ) {
+            return;
+        }
+        const tripoint_rel_ms rel = tp - center;
+        g_emit_logical_z = ( tp.z() - cz ) * LEVEL_HEIGHT;
+        const float cursor_z = g_emit_logical_z + terrain_height_offset( here, tp ) + 0.002f;
+        sprite_info cspr;
+        const bool ctex = lookup_sprite( tiles, sprite, TILE_CATEGORY::NONE, tp, cspr );
+        std::vector<float> &v = bucket_for( MODE_BOX, ctex ? cspr.atlas : nullptr );
+        const float ox = subtile ? static_cast<float>( rel.x() ) + subtile->x * 0.125f :
+                         static_cast<float>( rel.x() );
+        const float oy = subtile ? static_cast<float>( rel.y() ) + subtile->y * 0.125f :
+                         static_cast<float>( rel.y() );
+        const float sz = subtile ? 0.125f : 1.0f;
+        push_instance( v, ox, oy, cursor_z, sz, sz, 0.05f, cspr, 1.0f, 1.0f, 1.0f );
+        mark_cursor( v );
+        if( terrain_height_enabled() && tp.z() == 0 ) {
+            mark_terrain_height( v );
+        }
+        ++count;
+    };
+    // Match the native tiles vehicle indicator: the next facing, ten tiles
+    // ahead, using the same game option, map-level anchor and cursor sprite.
+    if( you.body_state().controlling_vehicle ) {
+        const std::optional<tripoint_rel_ms> indicator_offset =
+            g->get_veh_dir_indicator_location( true );
+        if( indicator_offset ) {
+            push_cursor_slab( tripoint_bub_ms( upos.xy(), center.z() ) + indicator_offset->xy(),
+                              "cursor", std::nullopt );
+        }
+    }
+    // forward movement marker: the tile the "up" key steps to, i.e. screen
+    // forward. the tileset's line_target brackets (yellow in UC) mark it as a
+    // destination, visibly distinct from the white mouse hover below; its
+    // position next to the player shows whether the step is orthogonal or
+    // diagonal. while controlling a vehicle the direction keys steer, so the
+    // marker would lie.
+    const auto has_game_cursor = [&]( const tripoint_bub_ms & tp ) {
+        for( const auto &c : g_game_cursors ) {
+            if( c.pos == tp ) {
+                return true;
+            }
+        }
+        return false;
+    };
+    std::optional<tripoint_bub_ms> move_marker;
+    if( !get_avatar().body_state().controlling_vehicle && upos.z() == center.z() ) {
+        const point_rel_ms w = compass8[camera_forward_octant()];
+        const tripoint_bub_ms tp = upos + tripoint( w.x(), w.y(), 0 );
+        if( here.inbounds( tp ) && !has_game_cursor( tp ) ) {
+            push_cursor_slab( tp, "line_target", std::nullopt );
+            move_marker = tp;
+        }
+    }
+    // a game-driven cursor is the authoritative marker (look-around, targeting,
+    // the V menu's selected tile); the raw mouse hover would duplicate it, and
+    // while a menu pans the view to a distant focus the stale mouse pixel would
+    // sweep across the map, so skip hover whenever one is present. the hover is
+    // also skipped where the movement marker already sits: two slabs at the same
+    // spot would z-fight, and the movement meaning wins there.
+    if( !g_mouse_captured && g_game_cursors.empty() ) {
+        if( const std::optional<std::pair<tripoint_bub_ms, point>> hov = subtile_at_pixel(
+                    g_last_mouse ) ) {
+            if( !move_marker || *move_marker != hov->first ) {
+                std::optional<point> hov_sub;
+                const optional_vpart_position vp = here.veh_at( hov->first );
+                if( vp && vp->vehicle().is_subtile() ) {
+                    hov_sub = hov->second;
+                }
+                push_cursor_slab( hov->first, "highlight", hov_sub );
+            }
+        }
+    }
+    for( const game_cursor_entry &gc : g_game_cursors ) {
+        const char *sprite = gc.highlight ? "highlight" : "cursor";
+        if( gc.subtile ) {
+            push_cursor_slab( gc.pos, sprite, std::nullopt );
+        }
+        push_cursor_slab( gc.pos, sprite, gc.subtile );
+    }
     return count;
 }
 
@@ -4544,7 +3400,7 @@ void note_mouse_position( const point &logical_pixel )
 
 bool mouse_captured()
 {
-    return camera_mouse_captured();
+    return mouse_captured_impl();
 }
 
 std::optional<tripoint_bub_ms> screen_to_tile( const point &logical_pixel )
@@ -4560,17 +3416,17 @@ std::optional<std::pair<tripoint_bub_ms, point>> screen_to_subtile( const point 
 void push_cursor( const tripoint_bub_ms &p, const bool highlight,
                   const std::optional<point> subtile )
 {
-    push_cursor_impl( g_available, p, highlight, subtile );
+    push_cursor_impl( p, highlight, subtile );
 }
 
 bool camera_screen_to_map_delta( int &dx, int &dy )
 {
-    return camera_screen_to_map_delta_impl( g_available, dx, dy );
+    return camera_screen_to_map_delta_impl( dx, dy );
 }
 
 bool camera_map_to_screen_delta( int &dx, int &dy )
 {
-    return camera_map_to_screen_delta_impl( g_available, dx, dy );
+    return camera_map_to_screen_delta_impl( dx, dy );
 }
 
 void sync_mouse_capture( SDL_Renderer *renderer, const bool want )
@@ -4580,23 +3436,25 @@ void sync_mouse_capture( SDL_Renderer *renderer, const bool want )
 
 void on_renderer_created( SDL_Renderer *renderer )
 {
-    g_ctx.teardown();
-    clear_sprite_lookup_cache();
-    clear_orientation_cache();
     g_probed_renderer = renderer;
-    if( renderer ) {
-        probe( renderer );
+    g_pointer_redraw.valid = false;
+    if( !get_option<bool>( "RENDER3D_EXPERIMENTAL" ) ) {
+        g_ctx.teardown();
+        g_available = false;
+        return;
     }
+    probe( renderer );
 }
 
 void on_renderer_destroyed()
 {
-    g_ctx.teardown();
     clear_sprite_lookup_cache();
     clear_orientation_cache();
-    g_probed_renderer = nullptr;
+    g_ctx.teardown();
     g_available = false;
-    clear_mouse_captured();
+    g_probed_renderer = nullptr;
+    g_mouse_captured = false;
+    g_pointer_redraw.valid = false;
 }
 
 bool available()
@@ -4606,12 +3464,39 @@ bool available()
 
 bool ensure_available( SDL_Renderer *renderer )
 {
-    if( renderer && renderer != g_probed_renderer ) {
+    if( renderer != g_probed_renderer || !g_available ) {
         on_renderer_created( renderer );
     }
     return g_available;
 }
 
+// The fragment samplers that stay the same for every draw of one pass. Slot 0
+// is the per-segment atlas and is left for the caller to bind.
+static std::array<SDL_GPUTextureSamplerBinding, 8> frame_shared_samplers(
+    const frame_slot &slot, const bool shadows_ready, const bool scene_light_ready,
+    const bool weather_mask_ready, const bool ao_ready, const bool cloud_bake_ready )
+{
+    std::array<SDL_GPUTextureSamplerBinding, 8> samplers{};
+    samplers[1].texture = shadows_ready ? slot.shadow_tex : g_ctx.fallback_tex;
+    samplers[1].sampler = shadows_ready ? g_ctx.shadow_sampler : g_ctx.sampler;
+    samplers[2].texture = scene_light_ready ? slot.light_tex : g_ctx.fallback_tex;
+    samplers[2].sampler = g_ctx.sampler;
+    samplers[3].texture = ao_ready ? slot.ao_tex : g_ctx.fallback_tex;
+    samplers[3].sampler = ao_ready ? g_ctx.linear_sampler : g_ctx.sampler;
+    samplers[4].texture = weather_mask_ready ? slot.weather_mask_tex : g_ctx.fallback_tex;
+    samplers[4].sampler = g_ctx.sampler;
+    samplers[5].texture = slot.terrain_grid_material_tex ? slot.terrain_grid_material_tex :
+                          g_ctx.fallback_tex;
+    samplers[5].sampler = g_ctx.sampler;
+    samplers[6].texture = g_cliff_sprite.atlas ? gpu_texture_of( g_cliff_sprite.atlas ) :
+                          g_ctx.fallback_tex;
+    samplers[6].sampler = g_ctx.sampler;
+    samplers[7].texture = cloud_bake_ready ? slot.cloud_tex : g_ctx.fallback_tex;
+    samplers[7].sampler = g_ctx.linear_sampler;
+    return samplers;
+}
+
+// NOLINTNEXTLINE(readability-function-size)
 void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
                           const tripoint_bub_ms &center, cata_tiles *tiles )
 {
@@ -4650,7 +3535,22 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     if( tiles ) {
         avatar &you = get_avatar();
         const tripoint_bub_ms upos = you.pos_bub();
-        prepare_distant_memory_window( here, you, center );
+        // Center each read window on the loaded Z origin to cover every rendered level.
+        if( distant_terrain_enabled() ) {
+            const tripoint_abs_ms center_abs = here.get_abs( center );
+            const tripoint_abs_ms player_abs = here.get_abs( upos );
+            const point min_xy( std::min( center_abs.x(), player_abs.x() ) - FAR_MEMORY_RADIUS,
+                                std::min( center_abs.y(), player_abs.y() ) - FAR_MEMORY_RADIUS );
+            const point max_xy( std::max( center_abs.x(), player_abs.x() ) + FAR_MEMORY_RADIUS,
+                                std::max( center_abs.y(), player_abs.y() ) + FAR_MEMORY_RADIUS );
+            ccb::domains::character::prepare_map_memory_region( you,  tripoint_abs_ms( min_xy.x, min_xy.y,
+                    here.z_origin() ),
+                    tripoint_abs_ms( max_xy.x, max_xy.y, here.z_origin() ) );
+        } else {
+            ccb::domains::character::prepare_map_memory_region( you,
+                    here.get_abs( tripoint_bub_ms( 0, 0, here.z_origin() ) ),
+                    here.get_abs( tripoint_bub_ms( MAPSIZE_X - 1, MAPSIZE_Y - 1, here.z_origin() ) ) );
+        }
         const level_cache &mem_level = here.get_cache_ref( upos.z() );
         static tripoint_bub_ms last_sweep_pos = tripoint_bub_ms( -1, -1, -1 );
         static time_point last_sweep_turn = calendar::turn_zero;
@@ -4663,6 +3563,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
             draw_cache_revision != last_draw_cache_revision ||
             mem_level.visibility_generation != last_visibility_generation ) {
             clear_orientation_cache();
+            ++g_far_memory_epoch;
             last_sweep_pos = upos;
             last_sweep_turn = calendar::turn;
             last_draw_cache_revision = draw_cache_revision;
@@ -4670,16 +3571,133 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         }
     }
 
+    {
+        const tripoint_abs_ms pointer_center = here.get_abs( center );
+        const level_cache &pointer_level = here.get_cache_ref( center.z() );
+        pointer_redraw_state &state = g_pointer_redraw;
+        const bool same_scene = state.valid && state.center == pointer_center.xy() &&
+                                state.center_z == center.z() && state.width == w && state.height == h &&
+                                state.yaw == g_yaw && state.pitch == g_pitch &&
+                                state.dist == g_cam_dist && state.turn == calendar::turn &&
+                                state.map_revision == here.draw_cache_revision() &&
+                                state.visibility == pointer_level.visibility_generation &&
+                                state.height_serial == g_terrain_height.serial &&
+                                state.memory_epoch == g_far_memory_epoch &&
+                                state.captured == g_mouse_captured &&
+                                state.same_level_only == g_same_level_only;
+        const Uint64 pointer_now = SDL_GetTicks();
+        if( same_scene && state.mouse != g_last_mouse && g_ctx.latest_ready >= 0 &&
+            pointer_now - state.tick < POINTER_REDRAW_INTERVAL_MS ) {
+            // Only the pointer moved, and the last real frame is recent: show
+            // that frame again. It is not profiled, so the averages keep
+            // describing real frames.
+            g_game_cursors.clear();
+            poll_frame_slots();
+            composite_latest_frame( renderer, dest );
+            return;
+        }
+        state.valid = true;
+        state.center = pointer_center.xy();
+        state.center_z = center.z();
+        state.width = w;
+        state.height = h;
+        state.yaw = g_yaw;
+        state.pitch = g_pitch;
+        state.dist = g_cam_dist;
+        state.turn = calendar::turn;
+        state.map_revision = here.draw_cache_revision();
+        state.visibility = pointer_level.visibility_generation;
+        state.height_serial = g_terrain_height.serial;
+        state.memory_epoch = g_far_memory_epoch;
+        state.captured = g_mouse_captured;
+        state.same_level_only = g_same_level_only;
+        state.mouse = g_last_mouse;
+    }
+
     if( profile ) {
         g_profile.memory_ms = profile_ms( memory_begin, profile_ticks( true ) );
     }
+    prepare_terrain_height( here, center );
 
     // The camera is needed by the gather as well as the draw. Building it here
     // lets invisible/offscreen tiles avoid map and sprite work entirely.
-    vec3 eye{};
-    mat4 mvp{};
-    build_camera_and_cache( dest, w, h, center, eye, mvp );
+    const vec3 target{ 0.5f, 0.5f, 1.0f };
+    const vec3 dir{
+        std::cos( g_pitch ) *std::cos( g_yaw ),
+        std::cos( g_pitch ) *std::sin( g_yaw ),
+        std::sin( g_pitch )
+    };
+    const vec3 eye{ target.x - dir.x * g_cam_dist,
+                    target.y - dir.y * g_cam_dist,
+                    target.z - dir.z * g_cam_dist };
+    const mat4 view = mat4_lookat( eye, target, { 0.0f, 0.0f, 1.0f } );
+    // The orbit camera stays at least 6 units away; near=0.5 preserves far-depth
+    // precision for ground decals viewed from upper levels.
+    constexpr float camera_near = 0.5f;
+    const float height_relief = terrain_height_enabled() ?
+                                std::max( std::abs( g_terrain_height.min_z ), std::abs( g_terrain_height.max_z ) ) : 0.0f;
+    const float camera_far = std::max( 300.0f,
+                                       static_cast<float>( FAR_SUBMAP_RADIUS + 64 ) + 2.0f * height_relief );
+    const mat4 proj = mat4_perspective( 40.0f * 3.14159265f / 180.0f,
+                                        static_cast<float>( w ) / static_cast<float>( h ),
+                                        camera_near, camera_far );
+    const mat4 mvp = mat4_mul( proj, view );
     const view_frustum frustum = make_view_frustum( mvp );
+
+    // daylight + sun position from the game calendar. azimuth is measured FROM
+    // the south, positive toward the west (calendar.cpp); scene coords are
+    // x = east, y = south, z = up
+    const level_cache &cache = here.get_cache_ref( center.z() );
+    const float daylight = std::clamp( cache.natural_light_level_cache / LIGHT_AMBIENT_LIT,
+                                       0.0f, 1.0f );
+    const auto sun_aa = sun_azimuth_altitude( calendar::turn );
+    const float sun_az = static_cast<float>( units::to_degrees( sun_aa.first ) ) *
+                         3.14159265f / 180.0f;
+    const float sun_alt = static_cast<float>( units::to_degrees( sun_aa.second ) ) *
+                          3.14159265f / 180.0f;
+    const bool sun_up = sun_alt > 0.0f && daylight > 0.05f;
+    // One art-directed key rig feeds terrain, sky and water.  Preserve the
+    // calendar's azimuth and day/night phase, but avoid flat noon top-light and
+    // below-horizon normals at night.  This changes display only.
+    const float visual_sun_alt = sun_up ? std::clamp( sun_alt, 0.38f, 0.82f ) : 0.48f;
+    const float visual_sun_az = sun_up ? sun_az : sun_az + 3.14159265f;
+    const vec3 sun_dir{ -std::sin( visual_sun_az ) *std::cos( visual_sun_alt ),
+                        std::cos( visual_sun_az ) *std::cos( visual_sun_alt ),
+                        std::sin( visual_sun_alt ) };
+    const float shadow_extent = std::clamp( g_cam_dist * 2.2f, 32.0f, 72.0f );
+    const float light_distance = 80.0f + 2.0f * height_relief;
+    const float shadow_depth = 180.0f + 4.0f * height_relief;
+    const vec3 light_eye{ target.x + sun_dir.x * light_distance,
+                          target.y + sun_dir.y * light_distance,
+                          target.z + sun_dir.z * light_distance };
+    const vec3 light_up = std::abs( sun_dir.z ) > 0.95f ? vec3{ 0.0f, 1.0f, 0.0f } :
+                          vec3{ 0.0f, 0.0f, 1.0f };
+    const mat4 light_view = mat4_lookat( light_eye, target, light_up );
+    const std::array<float, 4> light_center = mat4_transform( light_view, target );
+    const float shadow_texel = 2.0f * shadow_extent / SHADOW_MAP_SIZE;
+    const float light_cx = std::round( light_center[0] / shadow_texel ) * shadow_texel;
+    const float light_cy = std::round( light_center[1] / shadow_texel ) * shadow_texel;
+    const mat4 light_proj = mat4_ortho( light_cx - shadow_extent, light_cx + shadow_extent,
+                                        light_cy - shadow_extent, light_cy + shadow_extent, 0.5f, shadow_depth );
+    const mat4 light_vp = mat4_mul( light_proj, light_view );
+    const view_frustum shadow_frustum = make_view_frustum( light_vp );
+    const view_frustum *caster_frustum = visual_effect_enabled( "RENDER3D_SHADOWS" ) && sun_up &&
+                                         g_ctx.shadow_pipeline && g_ctx.shadow_sampler
+                                         ? &shadow_frustum : nullptr;
+
+    // cache the camera for screen_to_tile + the hover preselection box
+    {
+        g_dest = dest;
+        g_eye = eye;
+        // physical screen-right in the left-handed map frame: up x forward
+        const vec3 rgt = vec3_normalize( vec3_cross( { 0.0f, 0.0f, 1.0f }, dir ) );
+        g_basis_r = rgt;
+        g_basis_u = vec3_cross( dir, rgt );
+        g_basis_f = dir;
+        g_aspect = static_cast<float>( w ) / static_cast<float>( h );
+        g_center = center;
+        g_cam_valid = true;
+    }
 
     // top-down: anchor the scene to the view center (ter_view_p follows the
     // player; look-around mode pans it for free)
@@ -4690,8 +3708,8 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         // Both slots are still needed. Do not gather or queue unbounded work;
         // show the newest completed image and try again next frame.
         ++g_profile.skipped_submissions;
-        clear_game_cursors();
-        if( g_ctx.latest_ready < 0 || !camera_mouse_captured() ) {
+        g_game_cursors.clear();
+        if( g_ctx.latest_ready < 0 || !g_mouse_captured ) {
             // On a final/non-captured presentation, wait for the NEWEST
             // in-flight submission, not merely the first slot in the array.
             int wait_index = -1;
@@ -4715,6 +3733,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
             const Uint64 frame_end = profile_ticks( true );
             g_profile.composite_ms = profile_ms( composite_begin, frame_end );
             g_profile.total_ms = profile_ms( total_begin, frame_end );
+            g_profile.total_max_ms = g_profile.total_ms;
         }
         publish_profile( g_profile );
         return;
@@ -4725,6 +3744,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         tiles->get_tileset_3d()->trim_tinted_tiles();
     }
     g_recording_slot = &slot;
+    g_pointer_redraw.tick = SDL_GetTicks();
 
     // Main-thread frame workspace: clear logical contents but retain capacity.
     static std::vector<instance_bucket> buckets;
@@ -4733,11 +3753,11 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     size_t bucket_count = 0;
     const Uint64 gather_begin = profile_ticks( profile );
     const int count = gather_instances( tiles, center, buckets, bucket_count, decals, panels,
-                                        frustum );
+                                        frustum, caster_frustum );
     if( profile ) {
         g_profile.gather_ms = profile_ms( gather_begin, profile_ticks( true ) );
     }
-    clear_game_cursors();
+    g_game_cursors.clear();
     static bool gather_logged = false;
     if( !gather_logged ) {
         gather_logged = true;
@@ -4748,6 +3768,13 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
 
     // flatten the buckets into one contiguous instance upload; record segments
     const Uint64 assembly_begin = profile_ticks( profile );
+    struct draw_segment {
+        int mode;
+        SDL_Texture *atlas;
+        int first_instance;
+        int num_instances;
+        bool translucent = false;
+    };
     static std::vector<draw_segment> segments;
     static std::vector<decal_instance> translucent;
     static std::vector<float> inst;
@@ -4755,11 +3782,60 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     translucent.clear();
     inst.clear();
     inst.reserve( count * INSTANCE_STRIDE / sizeof( float ) );
-    assemble_bucket_instances( buckets, bucket_count, eye, segments, translucent, inst );
+    for( size_t bucket_index = 0; bucket_index < bucket_count; ++bucket_index ) {
+        const instance_bucket &b = buckets[bucket_index];
+        if( b.data.empty() ) {
+            continue;
+        }
+        const int first = static_cast<int>( inst.size() / ( INSTANCE_STRIDE / sizeof( float ) ) );
+        constexpr size_t stride = INSTANCE_STRIDE / sizeof( float );
+        for( size_t offset = 0; offset < b.data.size(); offset += stride ) {
+            const float *const entry = b.data.data() + offset;
+            if( ( static_cast<int>( entry[14] ) & INST_FLAG_TRANSLUCENT ) != 0 ) {
+                decal_instance sprite;
+                sprite.mode = b.mode;
+                sprite.atlas = b.atlas;
+                std::copy_n( entry, stride, sprite.f );
+                sprite.sort_key = ( entry[0] - eye.x ) * g_basis_f.x +
+                                  ( entry[1] - eye.y ) * g_basis_f.y;
+                translucent.push_back( sprite );
+            } else {
+                inst.insert( inst.end(), entry, entry + stride );
+            }
+        }
+        const int size = static_cast<int>( inst.size() / stride ) - first;
+        if( size > 0 ) {
+            segments.push_back( draw_segment{ b.mode, b.atlas, first, size } );
+        }
+    }
     // decals draw after every bucket segment, as one segment per run of
     // consecutive same-(mode, atlas) instances — the stream's push order is the
     // gather's row order, so cross-atlas overlaps resolve in exactly 2D's
     // painter order (rows north->south, west->east)
+    // Sub-tile vehicle skins join the stream in 2D's deferred-pass order
+    // (cata_tiles::draw): non-roof parts, then roof parts; z_order groups drawn
+    // as a background pass then a foreground pass, sort_y inside a group. They
+    // append after the row-ordered decals so co-tile parts overdraw the ground,
+    // exactly like 2D's post-row flush. 2D interleaves critters between the
+    // non-roof and roof layers; creatures are separate batches here, so that
+    // one interleaving is not reproduced.
+    std::stable_sort( g_subtile_skins.begin(), g_subtile_skins.end(),
+    []( const subtile_skin_instance & a, const subtile_skin_instance & b ) {
+        if( a.roof != b.roof ) {
+            return !a.roof;
+        }
+        if( a.z_order != b.z_order ) {
+            return a.z_order < b.z_order;
+        }
+        if( a.background != b.background ) {
+            return a.background;
+        }
+        return a.sort_y < b.sort_y;
+    } );
+    decals.reserve( decals.size() + g_subtile_skins.size() );
+    for( const subtile_skin_instance &skin : g_subtile_skins ) {
+        decals.push_back( skin.decal );
+    }
     constexpr size_t stride_floats = INSTANCE_STRIDE / sizeof( float );
     for( size_t i = 0; i < decals.size(); ) {
         size_t j = i + 1;
@@ -4798,7 +3874,53 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         i = j;
     }
 
-    append_translucent_segments( translucent, segments, inst );
+    struct terrain_grid_segment {
+        SDL_Texture *atlas;
+        Uint32 first_index;
+        Uint32 num_indices;
+    };
+    static std::vector<terrain_grid_segment> grid_segments;
+    static std::vector<Uint32> grid_indices;
+    grid_segments.clear();
+    grid_indices.clear();
+    build_terrain_cliffs();
+    for( size_t i = 0; i < g_terrain_grid.bucket_count; ++i ) {
+        const terrain_grid_bucket &bucket = g_terrain_grid.buckets[i];
+        if( bucket.indices.empty() ) {
+            continue;
+        }
+        grid_segments.push_back( { bucket.atlas, static_cast<Uint32>( grid_indices.size() ),
+                                   static_cast<Uint32>( bucket.indices.size() ) } );
+        grid_indices.insert( grid_indices.end(), bucket.indices.begin(), bucket.indices.end() );
+    }
+    if( !g_terrain_grid.cliff_indices.empty() ) {
+        grid_segments.push_back( { g_cliff_sprite.atlas, static_cast<Uint32>( grid_indices.size() ),
+                                   static_cast<Uint32>( g_terrain_grid.cliff_indices.size() ) } );
+        grid_indices.insert( grid_indices.end(), g_terrain_grid.cliff_indices.begin(),
+                             g_terrain_grid.cliff_indices.end() );
+    }
+    g_profile.grid_indices = grid_indices.size();
+
+    // translucent sprites draw last, sorted far->near along the camera's ground
+    // forward so nearer sprites blend over farther ones
+    std::stable_sort( translucent.begin(), translucent.end(),
+    []( const decal_instance & a, const decal_instance & b ) {
+        return a.sort_key > b.sort_key;
+    } );
+    for( size_t i = 0; i < translucent.size(); ) {
+        size_t j = i + 1;
+        while( j < translucent.size() && translucent[j].atlas == translucent[i].atlas &&
+               translucent[j].mode == translucent[i].mode ) {
+            ++j;
+        }
+        segments.push_back( draw_segment{ translucent[i].mode, translucent[i].atlas,
+                                          static_cast<int>( inst.size() / stride_floats ),
+                                          static_cast<int>( j - i ), true } );
+        for( size_t k = i; k < j; ++k ) {
+            inst.insert( inst.end(), translucent[k].f, translucent[k].f + stride_floats );
+        }
+        i = j;
+    }
 
     if( profile ) {
         g_profile.assembly_ms = profile_ms( assembly_begin, profile_ticks( true ) );
@@ -4806,40 +3928,446 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     g_profile.segments = segments.size();
     g_profile.upload_bytes = inst.size() * sizeof( float );
 
-    // daylight + sun position from the game calendar. azimuth is measured FROM
-    // the south, positive toward the west (calendar.cpp); scene coords are
-    // x = east, y = south, z = up
-    const level_cache &cache = here.get_cache_ref( center.z() );
-    const float daylight = std::clamp( cache.natural_light_level_cache / LIGHT_AMBIENT_LIT,
-                                       0.0f, 1.0f );
-    const auto sun_aa = sun_azimuth_altitude( calendar::turn );
-    const float sun_az = static_cast<float>( units::to_degrees( sun_aa.first ) ) *
-                         3.14159265f / 180.0f;
-    const float sun_alt = static_cast<float>( units::to_degrees( sun_aa.second ) ) *
-                          3.14159265f / 180.0f;
-    const vec3 sun_dir{ -std::sin( sun_az ) *std::cos( sun_alt ),
-                        std::cos( sun_az ) *std::cos( sun_alt ),
-                        std::sin( sun_alt ) };
-    const bool sun_up = sun_alt > 0.0f && daylight > 0.05f;
-
-    // weather-driven cloud cover: how much of the clear-sky sunlight the
-    // current weather blocks. at night the ratio is meaningless; the sky is
-    // dark either way, so any mid value is fine
     const weather_manager &weather = get_weather_const();
-    const float clear_sun = incident_sunlight( WEATHER_CLEAR, calendar::turn );
-    const float cur_sun = incident_sunlight( weather.weather_id, calendar::turn );
-    const float cloudiness = clear_sun > 1e-3f
-                             ? std::clamp( 1.0f - cur_sun / clear_sun, 0.0f, 1.0f ) : 0.5f;
+    const float solar_occlusion = std::clamp( 1.0f - weather.weather_id->sun_multiplier,
+                                  0.0f, 1.0f );
+    const float ambient_occlusion = std::clamp( 1.0f - weather.weather_id->light_multiplier,
+                                    0.0f, 1.0f );
+    const float precipitation = std::clamp(
+                                    static_cast<float>( static_cast<int>( weather.weather_id->precip ) ) / 3.0f,
+                                    0.0f, 1.0f );
+    float precipitation_cover = 0.0f;
+    switch( weather.weather_id->precip ) {
+        case precip_class::very_light:
+            precipitation_cover = 0.45f;
+            break;
+        case precip_class::light:
+            precipitation_cover = 0.68f;
+            break;
+        case precip_class::heavy:
+            precipitation_cover = 0.88f;
+            break;
+        default:
+            break;
+    }
+    const float target_cover = std::clamp(
+                                   std::max( { solar_occlusion, ambient_occlusion * 0.85f, precipitation_cover } ),
+                                   0.0f, 1.0f );
+    const float target_storm = std::clamp( ( target_cover - 0.5f ) * 0.9f +
+                                           precipitation * 0.45f, 0.0f, 1.0f );
+    const bool precipitation_animation = center.z() >= 0 && get_option<bool>( "ANIMATIONS" ) &&
+                                         get_option<bool>( "ANIMATION_RAIN" );
+    const float animated_precipitation = precipitation_animation ? precipitation : 0.0f;
+    const float target_rain = weather.weather_id->rains ? animated_precipitation : 0.0f;
+    const float target_snow = weather.weather_id->rains ? 0.0f : animated_precipitation;
+    const float sight_penalty = weather.weather_id->sight_penalty;
+    const float visibility_loss = sight_penalty > 1.0f
+                                  ? std::clamp( 1.0f - 1.0f / sight_penalty, 0.0f, 1.0f )
+                                  : 0.0f;
+    const float target_fog = center.z() < 0 ? 0.0f
+                             : std::clamp( 0.20f + 0.12f * target_cover + 0.10f * precipitation +
+                                           0.62f * visibility_loss, 0.0f, 0.88f );
+    struct weather_visual_state {
+        float cover = 0.0f;
+        float storm = 0.0f;
+        float rain = 0.0f;
+        float snow = 0.0f;
+        float fog = 0.0f;
+        Uint64 last_ticks = 0;
+        bool initialized = false;
+    };
+    static weather_visual_state weather_state;
+    const Uint64 now_ticks = SDL_GetTicks();
+    const float now_seconds = static_cast<float>( now_ticks / 1000.0 );
+    if( !weather_state.initialized ) {
+        weather_state.cover = target_cover;
+        weather_state.storm = target_storm;
+        weather_state.rain = target_rain;
+        weather_state.snow = target_snow;
+        weather_state.fog = target_fog;
+        weather_state.initialized = true;
+    } else {
+        const float dt = std::clamp( static_cast<float>( now_ticks - weather_state.last_ticks ) / 1000.0f,
+                                     0.0f, 0.25f );
+        const float blend = 1.0f - std::exp( -dt * 2.4f );
+        weather_state.cover += ( target_cover - weather_state.cover ) * blend;
+        weather_state.storm += ( target_storm - weather_state.storm ) * blend;
+        weather_state.rain += ( target_rain - weather_state.rain ) * blend;
+        weather_state.snow += ( target_snow - weather_state.snow ) * blend;
+        weather_state.fog += ( target_fog - weather_state.fog ) * blend;
+    }
+    weather_state.last_ticks = now_ticks;
+    const float cloudiness = visual_effect_enabled( "RENDER3D_CLOUDS" ) ? weather_state.cover : 0.0f;
+    const float storminess = visual_effect_enabled( "RENDER3D_CLOUDS" ) ? weather_state.storm : 0.0f;
+    const float fog_strength = visual_effect_enabled( "RENDER3D_FOG" ) ? weather_state.fog : 0.0f;
     // cloud drift in noise space, following the wind
     const rl_vec2d wind_dir = convert_wind_to_coord( weather.winddirection );
-    const float drift_scale = weather.windspeed * 0.01f * ( SDL_GetTicks() / 1000.0f );
+    const float drift_scale = weather.windspeed * 0.01f * now_seconds;
+    constexpr float cloud_height = 160.0f;
+    constexpr float cloud_scale = 0.035f;
+    const float fog_severity = std::clamp( ( fog_strength - 0.20f ) / 0.68f, 0.0f, 1.0f );
+    const float fog_start = 70.0f + ( 18.0f - 70.0f ) * fog_severity;
+    const float fog_end = std::max( fog_start + 10.0f,
+                                    ( camera_far * 0.9f ) * ( 1.0f - fog_severity ) + 55.0f * fog_severity );
 
-    // vertex/sky/fragment uniforms from camera + lighting + cursor state
+    // vertex-shader uniforms: mvp + billboard basis + geometry mode + sun
+    struct vert_uniforms {
+        mat4 mvp;
+        std::array<float, 4> cam_right;
+        std::array<float, 4> cam_up;
+        std::array<float, 4> params; // x = draw_mode
+        std::array<float, 4> sun_dir; // xyz = toward sun, w = sun is up
+        std::array<float, 4> water_vertex; // xy = map origin, z = seconds, w = height amplitude
+        std::array<float, 4> water_flow; // xy = world wind direction, z = normalized speed
+        std::array<float, 4> height_mapping; // xy = scene origin, z = reserved, w = enabled
+    };
+    static_assert( sizeof( vert_uniforms ) == 11 * 16, "terrain3d vertex UBO must match std140" );
     vert_uniforms uniforms{};
+    uniforms.mvp = mvp;
+    // physical camera right on the ground plane: cross( up, forward ) with
+    // up = +z (the map frame is left-handed, see mat4_lookat)
+    uniforms.cam_right = { -std::sin( g_yaw ), std::cos( g_yaw ), 0.0f, 0.0f };
+    uniforms.cam_up = { 0.0f, 0.0f, 1.0f, 0.0f };
+    uniforms.sun_dir = { sun_dir.x, sun_dir.y, sun_dir.z, sun_up ? 1.0f : 0.0f };
+    uniforms.water_vertex = { static_cast<float>( center.x() ), static_cast<float>( center.y() ),
+                              now_seconds, 0.0f
+                            };
+    uniforms.water_flow = { wind_dir.x, wind_dir.y,
+                            std::clamp( weather.windspeed / 20.0f, 0.0f, 1.0f ), 0.0f
+                          };
+    uniforms.height_mapping = { static_cast<float>( TERRAIN_HEIGHT_ORIGIN ),
+                                static_cast<float>( TERRAIN_HEIGHT_ORIGIN ), -center.z() *LEVEL_HEIGHT,
+                                terrain_height_enabled() ? 1.0f : 0.0f
+                              };
+    vert_uniforms shadow_uniforms = uniforms;
+    shadow_uniforms.mvp = light_vp;
+
+    // sky pass uniforms: the camera basis reconstructs a world-space view ray
+    // per pixel; the fragment shader paints gradient + sun + clouds
+    struct sky_uniforms {
+        std::array<float, 4> cam_right;
+        std::array<float, 4> cam_up;
+        std::array<float, 4> cam_forward;
+        std::array<float, 4> sun_dir; // xyz = toward sun, w = daylight
+        std::array<float, 4> params;  // x = tan(fov/2), y = aspect, z = cloudiness,
+        // w = 1 in a night vision frame
+        std::array<float, 4> wind;    // xy = cloud drift offset, z = storminess, w = fog strength
+        std::array<float, 4> eye_pos;
+        std::array<float, 4> cloud_mapping; // xy = map origin, z = height, w = XY scale
+    };
+    static_assert( sizeof( sky_uniforms ) == 8 * 16, "sky fragment UBO must match std140" );
+    const bool nv_tint = nv_tint_active();
     sky_uniforms sky_ub{};
+    sky_ub.cam_right = { g_basis_r.x, g_basis_r.y, g_basis_r.z, 0.0f };
+    sky_ub.cam_up = { g_basis_u.x, g_basis_u.y, g_basis_u.z, 0.0f };
+    sky_ub.cam_forward = { g_basis_f.x, g_basis_f.y, g_basis_f.z, 0.0f };
+    sky_ub.sun_dir = { sun_dir.x, sun_dir.y, sun_dir.z, daylight };
+    sky_ub.params = { std::tan( g_fov_y * 0.5f ), g_aspect, cloudiness,
+                      nv_tint ? 1.0f : 0.0f
+                    };
+    sky_ub.wind = { wind_dir.x * drift_scale, wind_dir.y * drift_scale, storminess, fog_strength };
+    sky_ub.eye_pos = { eye.x, eye.y, eye.z, 0.0f };
+    sky_ub.cloud_mapping = { static_cast<float>( center.x() ), static_cast<float>( center.y() ),
+                             cloud_height, cloud_scale
+                           };
+
+    struct water_uniforms {
+        mat4 view_proj;
+        std::array<float, 4> eye_pos;
+        std::array<float, 4> cam_right;
+        std::array<float, 4> cam_up;
+        std::array<float, 4> cam_forward;
+        std::array<float, 4> sun_dir;
+        std::array<float, 4> ray_params;
+        std::array<float, 4> wind;
+        std::array<float, 4> cloud_mapping;
+        std::array<float, 4> water_params;
+        std::array<float, 4> weather_params;
+        std::array<float, 4> flow;
+        std::array<float, 4> sunlight_color;
+        std::array<float, 4> height_mapping;
+    };
+    static_assert( sizeof( water_uniforms ) == 17 * 16, "water fragment UBO must match std140" );
+    water_uniforms water_ub{};
+    water_ub.view_proj = mvp;
+    water_ub.eye_pos = sky_ub.eye_pos;
+    water_ub.cam_right = sky_ub.cam_right;
+    water_ub.cam_up = sky_ub.cam_up;
+    water_ub.cam_forward = sky_ub.cam_forward;
+    water_ub.sun_dir = sky_ub.sun_dir;
+    water_ub.sun_dir[3] = center.z() < 0 ? -1.0f : daylight;
+    water_ub.ray_params = { std::tan( g_fov_y * 0.5f ), g_aspect, camera_near, camera_far };
+    water_ub.wind = { sky_ub.wind[0], sky_ub.wind[1], cloudiness, storminess };
+    water_ub.cloud_mapping = sky_ub.cloud_mapping;
+    water_ub.water_params = {
+        now_seconds,
+        std::clamp( 0.16f + weather.windspeed * 0.006f, 0.16f, 0.32f ),
+        36.0f, 0.12f
+    };
+    water_ub.weather_params = { fog_strength, weather_state.rain, 0.0f, 0.0f };
+    water_ub.flow = uniforms.water_flow;
+    water_ub.height_mapping = uniforms.height_mapping;
+
+    // fragment-shader uniforms: the camera->player occlusion mask. walls and
+    // roofs on the eye-to-player segment fade out with a soft dithered edge so
+    // they never block the player; only box instances (terrain geometry) mask
+    struct frag_uniforms {
+        std::array<float, 4> eye_pos;
+        std::array<float, 4> player_pos;
+        std::array<float, 4> cam_right;
+        std::array<float, 4> cam_up;
+        std::array<float, 4> mask_params; // r_x, r_y, ground_z, enabled
+        // memory-map look (2D's MEMORY_MAP_MODE): x = named preset 0..3,
+        // y = 1 for the custom mixer; dark rgb + gamma, light rgb
+        std::array<float, 4> memory_params;
+        std::array<float, 4> memory_dark;
+        std::array<float, 4> memory_light;
+        // night vision look: x = 1 in an NV frame (v_color.a then carries the
+        // tile light), y = night floor brightness, z = overexpose start
+        std::array<float, 4> nv_params;
+        std::array<float, 4> cursor_params;
+        std::array<float, 4> effect_params;
+        mat4 light_vp;
+        std::array<float, 4> shadow_params;
+        std::array<float, 4> shadow_pcss;
+        std::array<float, 4> light_params;
+        std::array<float, 4> light_origin;
+        std::array<float, 4> atmosphere_sun;
+        std::array<float, 4> atmosphere_wind;
+        std::array<float, 4> atmosphere_params;
+        std::array<float, 4> atmosphere_origin;
+        std::array<float, 4> ao_params;
+        std::array<float, 4> sunlight_color;
+        std::array<float, 4> ambient_color;
+        std::array<float, 4> ground_color;
+        std::array<float, 4> lighting_params;
+        std::array<float, 4> mask_mapping;
+        std::array<float, 4> bounce_params;
+        std::array<float, 4> grid_mapping;
+        std::array<float, 4> cliff_uv;
+        std::array<float, 4> cliff_tint;
+        std::array<float, 4> cliff_params;
+        std::array<float, 4> cloud_mapping; // xy = baked cloud region centre, zw = 1 / region size
+    };
+    static_assert( sizeof( frag_uniforms ) == 35 * 16, "terrain3d fragment UBO must match std140" );
     frag_uniforms frag_ub{};
-    build_frame_uniforms( mvp, eye, center, sun_dir, sun_up, daylight, cloudiness,
-                          wind_dir, drift_scale, nv_tint_active(), uniforms, sky_ub, frag_ub );
+    const tripoint_bub_ms upos = get_avatar().pos_bub();
+    const float player_logical_z = ( upos.z() - center.z() ) * LEVEL_HEIGHT;
+    const float player_gz = player_logical_z + terrain_height_offset( here, upos );
+    frag_ub.eye_pos = { eye.x, eye.y, eye.z, 0.0f };
+    frag_ub.player_pos = { ( upos.x() - center.x() ) + 0.5f,
+                           ( upos.y() - center.y() ) + 0.5f,
+                           player_gz + 1.0f, player_logical_z
+                         };
+    frag_ub.cam_right = { g_basis_r.x, g_basis_r.y, g_basis_r.z, 0.0f };
+    frag_ub.cam_up = { g_basis_u.x, g_basis_u.y, g_basis_u.z, 0.0f };
+    frag_ub.mask_params = { 3.2f, 2.2f, player_gz, 1.0f };
+    // same memory look 2D's lit shader uses: a named preset, else the custom
+    // MEMORY_RGB_* / MEMORY_GAMMA mixer
+    const cata_shader::memory_look mem_look = cata_tiles::memory_look_from_options(
+                cata_shader::memory_preset_from_option_value(
+                    get_option<std::string>( "MEMORY_MAP_MODE" ) ) );
+    frag_ub.memory_params = { mem_look.preset ? static_cast<float>( *mem_look.preset ) : 0.0f,
+                              mem_look.preset ? 0.0f : 1.0f, 0.0f, 0.0f
+                            };
+    frag_ub.memory_dark = { mem_look.custom_dark[0], mem_look.custom_dark[1],
+                            mem_look.custom_dark[2], mem_look.custom_gamma
+                          };
+    frag_ub.memory_light = { mem_look.custom_light[0], mem_look.custom_light[1],
+                             mem_look.custom_light[2], 0.0f
+                           };
+    // 2D's reference_night_rgb constants travel to the shader so the two
+    // implementations cannot drift apart (nv_tint was resolved with the sky)
+    frag_ub.nv_params = { nv_tint ? 1.0f : 0.0f, smooth_lighting::night_floor,
+                          smooth_lighting::overexpose_start, 0.0f
+                        };
+    const float cursor_x = g_dest.w > 0.0f ? ( g_last_mouse.x - g_dest.x ) / g_dest.w : -1.0f;
+    const float cursor_y = g_dest.h > 0.0f ? ( g_last_mouse.y - g_dest.y ) / g_dest.h : -1.0f;
+    const bool cursor_active = g_cursor_dither_enabled && g_cam_valid && !g_mouse_captured &&
+                               cursor_x >= 0.0f && cursor_x <= 1.0f &&
+                               cursor_y >= 0.0f && cursor_y <= 1.0f;
+    frag_ub.cursor_params = { cursor_x, cursor_y, cursor_active ? 1.0f : 0.0f, 0.0f };
+    frag_ub.effect_params = { 0.075f, 0.10f, 1.0f / WALL_HEIGHT, 0.0f };
+    frag_ub.light_vp = light_vp;
+    frag_ub.shadow_params = { 0.0f, 1.0f / SHADOW_MAP_SIZE, 0.00035f, 0.0f };
+    frag_ub.shadow_pcss = { 2.0f * shadow_extent, shadow_depth - 0.5f, 0.0093f, 8.0f };
+    frag_ub.light_params = { 0.0f, static_cast<float>( MAPSIZE_Y ),
+                             static_cast<float>( center.z() + OVERMAP_DEPTH ), LEVEL_HEIGHT
+                           };
+    frag_ub.light_origin = { static_cast<float>( center.x() ), static_cast<float>( center.y() ), 0.0f, 0.0f };
+    frag_ub.atmosphere_sun = { sun_dir.x, sun_dir.y, sun_dir.z, center.z() < 0 ? 0.0f : daylight };
+    frag_ub.atmosphere_wind = { wind_dir.x * drift_scale, wind_dir.y * drift_scale,
+                                cloudiness, fog_strength
+                              };
+    frag_ub.atmosphere_params = { cloud_height, cloud_scale, fog_start, fog_end };
+    frag_ub.atmosphere_origin = { static_cast<float>( center.x() ), static_cast<float>( center.y() ),
+                                  storminess, 0.0f
+                                };
+    frag_ub.ao_params = { 0.0f, 0.58f, 60.0f, 140.0f };
+    const bool above_ground = center.z() >= 0;
+    const bool day_key = sun_up && above_ground;
+    const float low_sun = day_key ? std::clamp( 1.0f - sun_alt / 0.65f, 0.0f, 1.0f ) : 0.0f;
+    const float night_amount = day_key ? std::clamp( 1.0f - daylight * 2.0f, 0.0f, 1.0f ) : 1.0f;
+    const float cloud_key_loss = 1.0f - 0.48f * cloudiness;
+    frag_ub.sunlight_color = day_key
+                             ? std::array<float, 4> { 1.0f, 0.92f - 0.27f * low_sun,
+                                     0.78f - 0.40f * low_sun,
+                                     ( 1.10f + 1.15f * daylight ) *cloud_key_loss
+                                                    }
+                             :
+                             std::array<float, 4> { 0.42f, 0.54f, 0.86f, 0.22f };
+    frag_ub.ambient_color = day_key
+                            ? std::array<float, 4> { 0.48f, 0.62f, 0.88f,
+                                    0.68f + 0.10f * cloudiness
+                                                   }
+                            :
+                            std::array<float, 4> { 0.20f, 0.28f, 0.46f, 0.78f };
+    frag_ub.ground_color = day_key
+                           ? std::array<float, 4> { 0.28f, 0.24f, 0.18f, 0.0f }
+                           :
+                           std::array<float, 4> { 0.065f, 0.075f, 0.12f, 0.0f };
+    frag_ub.lighting_params = { night_amount, 0.85f, 45.0f, 95.0f };
+    frag_ub.mask_mapping = { static_cast<float>( center.x() ), static_cast<float>( center.y() ),
+                             LEVEL_HEIGHT, static_cast<float>( WEATHER_MASK_LAYERS )
+                           };
+    frag_ub.bounce_params = { 0.0f, 2.75f, 2.2f, 0.0f };
+    frag_ub.grid_mapping = { static_cast<float>( TERRAIN_HEIGHT_ORIGIN ),
+                             static_cast<float>( TERRAIN_HEIGHT_ORIGIN ),
+                             static_cast<float>( TERRAIN_HEIGHT_SIZE ),
+                             g_terrain_grid.empty() ? 0.0f : 1.0f
+                           };
+    frag_ub.cliff_uv = { g_cliff_sprite.u0, g_cliff_sprite.v0, g_cliff_sprite.u1, g_cliff_sprite.v1 };
+    frag_ub.cliff_tint = { g_cliff_color[0], g_cliff_color[1], g_cliff_color[2], 1.0f };
+    frag_ub.cliff_params = { g_cliff_sprite.atlas ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f };
+    // Cloud coverage bake: the region is centred where the sun ray through the
+    // view target meets the low cloud layer, so ground fragments at z = 0 land
+    // in the middle of the texture. cloud_mapping stays zero (sampling off)
+    // until the bake pass below confirms it can run.
+    struct cloud_bake_uniforms {
+        std::array<float, 4> region;
+        std::array<float, 4> mapping;
+        std::array<float, 4> wind;
+    };
+    static_assert( sizeof( cloud_bake_uniforms ) == 3 * 16, "cloud bake UBO must match std140" );
+    const float cloud_region_inv = 1.0f / ( 2.0f * CLOUD_BAKE_REGION_HALF );
+    const float cloud_ground_t = cloud_height / std::max( sun_dir.z, 0.05f );
+    cloud_bake_uniforms cloud_bake_ub{};
+    cloud_bake_ub.region = {
+        0.5f + sun_dir.x * cloud_ground_t, 0.5f + sun_dir.y * cloud_ground_t,
+        cloud_region_inv, cloud_region_inv
+    };
+    cloud_bake_ub.mapping = {
+        static_cast<float>( center.x() ), static_cast<float>( center.y() ), cloud_scale, storminess
+    };
+    cloud_bake_ub.wind = { wind_dir.x * drift_scale, wind_dir.y * drift_scale, cloudiness, 0.0f };
+    frag_ub.cloud_mapping = { 0.0f, 0.0f, 0.0f, 0.0f };
+    water_ub.sunlight_color = frag_ub.sunlight_color;
+
+    struct post_uniforms {
+        std::array<float, 4> look;
+        std::array<float, 4> shadow_color;
+        std::array<float, 4> highlight_color;
+        std::array<float, 4> presentation;
+    };
+    static_assert( sizeof( post_uniforms ) == 4 * 16, "post fragment UBO must match std140" );
+    post_uniforms post_ub{};
+    post_ub.look = { day_key ? 0.95f + 0.05f * cloudiness : 1.12f,
+                     1.07f, 1.035f, nv_tint ? 1.0f : 0.0f
+                   };
+    post_ub.shadow_color = { 0.92f, 0.97f, 1.08f, 0.42f };
+    post_ub.highlight_color = { 1.04f, 1.00f, 0.94f, 0.32f };
+    post_ub.presentation = { 0.07f, 0.65f, 0.0f, 0.0f };
+    if( !visual_effect_enabled( "RENDER3D_COLOR_GRADING" ) ) {
+        post_ub.look[0] = 1.0f;
+        post_ub.look[1] = 1.0f;
+        post_ub.look[2] = 1.0f;
+        post_ub.shadow_color[3] = 0.0f;
+        post_ub.highlight_color[3] = 0.0f;
+    }
+    if( !visual_effect_enabled( "RENDER3D_VIGNETTE" ) ) {
+        post_ub.presentation[0] = 0.0f;
+    }
+
+    struct gtao_uniforms {
+        std::array<float, 4> cam_right;
+        std::array<float, 4> cam_up;
+        std::array<float, 4> cam_forward;
+        std::array<float, 4> proj_params;
+        std::array<float, 4> screen_params;
+        std::array<float, 4> ao_params;
+    };
+    static_assert( sizeof( gtao_uniforms ) == 6 * 16, "GTAO fragment UBO must match std140" );
+    gtao_uniforms gtao_ub{};
+    gtao_ub.cam_right = sky_ub.cam_right;
+    gtao_ub.cam_up = sky_ub.cam_up;
+    gtao_ub.cam_forward = sky_ub.cam_forward;
+    gtao_ub.proj_params = { std::tan( g_fov_y * 0.5f ), g_aspect, camera_near, camera_far };
+    gtao_ub.screen_params = { static_cast<float>( w ), static_cast<float>( h ), 0.0f, 0.0f };
+    gtao_ub.ao_params = { 1.65f, 2.5f, 1.12f, 0.0f };
+
+    struct bounce_extract_uniforms {
+        std::array<float, 4> eye_pos;
+        std::array<float, 4> cam_right;
+        std::array<float, 4> cam_up;
+        std::array<float, 4> cam_forward;
+        mat4 light_vp;
+        std::array<float, 4> ray_params;
+        std::array<float, 4> sun_dir;
+        std::array<float, 4> shadow_params;
+        std::array<float, 4> bounce_params;
+    };
+    static_assert( sizeof( bounce_extract_uniforms ) == 12 * 16,
+                   "sun-bounce extract UBO must match std140" );
+    bounce_extract_uniforms bounce_extract_ub{};
+    bounce_extract_ub.eye_pos = sky_ub.eye_pos;
+    bounce_extract_ub.cam_right = sky_ub.cam_right;
+    bounce_extract_ub.cam_up = sky_ub.cam_up;
+    bounce_extract_ub.cam_forward = sky_ub.cam_forward;
+    bounce_extract_ub.light_vp = light_vp;
+    bounce_extract_ub.ray_params = water_ub.ray_params;
+    bounce_extract_ub.sun_dir = sky_ub.sun_dir;
+    bounce_extract_ub.shadow_params = frag_ub.shadow_params;
+    bounce_extract_ub.bounce_params = { 0.0f, 45.0f, 95.0f, 0.0f };
+
+    struct bounce_apply_uniforms {
+        std::array<float, 4> ray_params;
+        std::array<float, 4> bounce_params;
+    };
+    static_assert( sizeof( bounce_apply_uniforms ) == 2 * 16,
+                   "sun-bounce apply UBO must match std140" );
+    bounce_apply_uniforms bounce_apply_ub{};
+    bounce_apply_ub.ray_params = water_ub.ray_params;
+    bounce_apply_ub.bounce_params = { 0.55f, 45.0f, 95.0f, 0.0f };
+
+    struct precipitation_uniforms {
+        mat4 view_proj;
+        std::array<float, 4> eye_pos;
+        std::array<float, 4> volume_center;
+        std::array<float, 4> volume_params;
+        std::array<float, 4> wind;
+        std::array<float, 4> precipitation;
+        std::array<float, 4> mask_mapping;
+        std::array<float, 4> cam_right;
+        std::array<float, 4> cam_up;
+        std::array<float, 4> height_mapping;
+    };
+    static_assert( sizeof( precipitation_uniforms ) == 13 * 16,
+                   "precipitation UBO must match std140" );
+    precipitation_uniforms precipitation_ub{};
+    precipitation_ub.view_proj = mvp;
+    precipitation_ub.eye_pos = { eye.x, eye.y, eye.z, 0.0f };
+    precipitation_ub.volume_center = { 0.5f, 0.5f, player_gz, 18.0f };
+    precipitation_ub.volume_params = { -2.0f, 4.4f, g_aspect, 0.0f };
+    precipitation_ub.wind = { wind_dir.x, wind_dir.y,
+                              std::clamp( weather.windspeed / 20.0f, 0.0f, 1.0f ), now_seconds
+                            };
+    precipitation_ub.precipitation = { weather_state.rain, weather_state.snow, 0.0f, daylight };
+    precipitation_ub.mask_mapping = { static_cast<float>( center.x() ), static_cast<float>( center.y() ),
+                                      LEVEL_HEIGHT, static_cast<float>( WEATHER_MASK_LAYERS )
+                                    };
+    precipitation_ub.cam_right = sky_ub.cam_right;
+    precipitation_ub.cam_up = sky_ub.cam_up;
+    precipitation_ub.height_mapping = uniforms.height_mapping;
 
     // fallback clear color when the sky pass is unavailable
     const SDL_FColor sky{ 0.02f + 0.35f * daylight, 0.02f + 0.45f * daylight,
@@ -4865,10 +4393,96 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         composite_latest_frame( renderer, dest );
         if( profile ) {
             g_profile.total_ms = profile_ms( total_begin, profile_ticks( true ) );
+            g_profile.total_max_ms = g_profile.total_ms;
         }
         publish_profile( g_profile );
         return;
     }
+
+    const bool terrain_height_ready = upload_terrain_height( cmd, slot );
+    if( !terrain_height_ready ) {
+        uniforms.height_mapping[3] = 0.0f;
+        shadow_uniforms.height_mapping[3] = 0.0f;
+        static bool height_upload_logged = false;
+        if( !height_upload_logged ) {
+            height_upload_logged = true;
+            write_status( "terrain-height upload failed; using tile-center heights" );
+        }
+    }
+    const Uint64 grid_begin = profile_ticks( profile );
+    const bool terrain_grid_ready = upload_terrain_grid( cmd, slot, grid_indices );
+    if( profile ) {
+        g_profile.grid_ms = profile_ms( grid_begin, profile_ticks( true ) );
+    }
+    if( !terrain_grid_ready ) {
+        grid_segments.clear();
+        static bool grid_upload_logged = false;
+        if( !grid_upload_logged ) {
+            grid_upload_logged = true;
+            write_status( "terrain grid upload failed; grid ground skipped" );
+        }
+    }
+    const bool sky_ready = visual_effect_enabled( "RENDER3D_SKY" ) && g_ctx.sky_pipeline;
+    const bool scene_light_ready = visual_effect_enabled( "RENDER3D_LOCAL_LIGHTING" ) &&
+                                   upload_scene_light( cmd, slot, here );
+    frag_ub.light_params[0] = scene_light_ready ? 1.0f : 0.0f;
+    const float precipitation_strength = weather_state.rain + weather_state.snow;
+    const bool precipitation_requested = visual_effect_enabled( "RENDER3D_PRECIPITATION" ) &&
+                                         !nv_tint && center.z() >= 0 &&
+                                         precipitation_strength > 0.001f &&
+                                         slot.depth_tex && g_ctx.precipitation_pipeline;
+    const bool shadows_ready = caster_frustum && slot.shadow_tex && g_ctx.shadow_pipeline &&
+                               g_ctx.shadow_sampler;
+    frag_ub.shadow_params[0] = shadows_ready ? 1.0f : 0.0f;
+    // The depth prepass runs whenever its pipeline exists: it costs one cheap
+    // depth-only pass and saves the world pass from shading overdraw. GTAO
+    // still needs its own targets and pipelines.
+    const bool prepass_ready = slot.depth_tex && g_ctx.prepass_pipeline;
+    const bool ao_ready = visual_effect_enabled( "RENDER3D_GTAO" ) && prepass_ready &&
+                          slot.ao_raw_tex && slot.ao_tex && g_ctx.gtao_pipeline &&
+                          g_ctx.ao_blur_pipeline && g_ctx.linear_sampler;
+    frag_ub.ao_params[0] = ao_ready ? 1.0f : 0.0f;
+    const bool mrt_ready = slot.emissive_tex && g_ctx.pipeline_mrt &&
+                           g_ctx.pipeline_decal_mrt &&
+                           ( !sky_ready || g_ctx.sky_mrt_pipeline );
+    const bool bounce_resources_ready = visual_effect_enabled( "RENDER3D_BOUNCE" ) && day_key &&
+                                        !nv_tint && mrt_ready && shadows_ready &&
+                                        slot.depth_tex && slot.bounce_raw_tex && slot.bounce_blur_tex[0] &&
+                                        slot.bounce_blur_tex[1] && g_ctx.bounce_extract_pipeline &&
+                                        g_ctx.bounce_blur_pipeline && g_ctx.bounce_apply_pipeline &&
+                                        g_ctx.linear_sampler;
+    const bool weather_mask_requested = precipitation_requested || bounce_resources_ready;
+    const bool weather_mask_ready = weather_mask_requested &&
+                                    upload_weather_mask( cmd, slot, here, center.z(), now_ticks );
+    const bool precipitation_ready = precipitation_requested && weather_mask_ready;
+    const bool bounce_ready = bounce_resources_ready && weather_mask_ready;
+    frag_ub.bounce_params[0] = bounce_ready ? 1.0f : 0.0f;
+    bool bloom_targets_ready = true;
+    for( const auto &level : slot.bloom_tex ) {
+        bloom_targets_ready = bloom_targets_ready && level[0] && level[1];
+    }
+    const bool bloom_ready = visual_effect_enabled( "RENDER3D_BLOOM" ) && !nv_tint_active() &&
+                             mrt_ready && bloom_targets_ready &&
+                             g_ctx.bloom_extract_pipeline && g_ctx.bloom_blur_pipeline &&
+                             g_ctx.post_bloom_pipeline && g_ctx.linear_sampler;
+    const bool water_present = g_water_instances > 0;
+    const bool water_resources_ready = visual_effect_enabled( "RENDER3D_WATER" ) &&
+                                       !nv_tint_active() && mrt_ready && slot.water_tex &&
+                                       slot.depth_tex && g_ctx.water_pipeline &&
+                                       g_ctx.sampler && g_ctx.linear_sampler;
+    const bool water_ready = water_present && water_resources_ready;
+    const bool mrt_active = bloom_ready || water_ready || bounce_ready;
+    // Same gate as cloud_sun_visibility() in terrain3d.frag: clouds on, above
+    // ground and the daylight term above its floor.
+    const bool cloud_bake_ready = cloudiness > 0.001f && above_ground && daylight > 0.05f &&
+                                  slot.cloud_tex && g_ctx.cloud_bake_pipeline && g_ctx.linear_sampler;
+    if( cloud_bake_ready ) {
+        frag_ub.cloud_mapping = cloud_bake_ub.region;
+    }
+    uniforms.water_vertex[3] = water_present && visual_effect_enabled( "RENDER3D_WATER" )
+                               ? std::clamp( 0.035f + weather.windspeed * 0.0015f, 0.035f, 0.065f )
+                               : 0.0f;
+    shadow_uniforms.water_vertex = uniforms.water_vertex;
 
     // upload instance data. A fully culled scene still renders the sky/clear,
     // but must not create a zero-sized transfer buffer or upload.
@@ -4923,7 +4537,6 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
             void *mapped = SDL_MapGPUTransferBuffer( device, tb, false );
             if( mapped ) {
                 std::memcpy( mapped, inst.data(), inst.size() * sizeof( float ) );
-                SDL_UnmapGPUTransferBuffer( device, tb );
                 if( upload_ok ) {
                     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass( cmd );
                     SDL_GPUTransferBufferLocation src{};
@@ -4936,6 +4549,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
                     SDL_UploadToGPUBuffer( copy, &src, &dst, false );
                     SDL_EndGPUCopyPass( copy );
                 }
+                SDL_UnmapGPUTransferBuffer( device, tb );
             } else {
                 upload_ok = false;
             }
@@ -4956,25 +4570,298 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         }
     }
 
-    // pass 1: the world clears color/depth and writes all scene geometry.
+    if( cloud_bake_ready ) {
+        SDL_GPUColorTargetInfo cloud_target{};
+        cloud_target.texture = slot.cloud_tex;
+        cloud_target.load_op = SDL_GPU_LOADOP_CLEAR;
+        cloud_target.store_op = SDL_GPU_STOREOP_STORE;
+        cloud_target.clear_color = { 0.0f, 0.0f, 0.0f, 1.0f };
+        SDL_GPURenderPass *cloud_pass = SDL_BeginGPURenderPass( cmd, &cloud_target, 1, nullptr );
+        SDL_BindGPUGraphicsPipeline( cloud_pass, g_ctx.cloud_bake_pipeline );
+        SDL_PushGPUFragmentUniformData( cmd, 0, &cloud_bake_ub, sizeof( cloud_bake_ub ) );
+        SDL_DrawGPUPrimitives( cloud_pass, 3, 1, 0, 0 );
+        SDL_EndGPURenderPass( cloud_pass );
+    }
+
+    // The shadow map only depends on the light setup and the casters. Key both
+    // so a slot can keep the map it rendered last time: while the camera turns
+    // inside the sun's shadow extent the caster layout does not change.
+    uint64_t shadow_key = 0;
+    if( shadows_ready ) {
+        shadow_key = TERRAIN_GRID_HASH_BASIS;
+        const auto mix = [&shadow_key]( const uint64_t value ) {
+            shadow_key = ( shadow_key ^ value ) * TERRAIN_GRID_HASH_PRIME;
+        };
+        const auto mix_float = [&mix]( const float value ) {
+            uint32_t bits = 0;
+            std::memcpy( &bits, &value, sizeof( bits ) );
+            mix( bits );
+        };
+        const point_abs_ms center_abs = here.get_abs( center ).xy();
+        mix( static_cast<uint64_t>( center_abs.x() ) );
+        mix( static_cast<uint64_t>( center_abs.y() ) );
+        mix( g_terrain_height.serial );
+        mix( static_cast<uint64_t>( to_turn<int>( calendar::turn ) ) );
+        mix( here.draw_cache_revision() );
+        mix( g_creature_caster_hash );
+        mix( g_same_level_only ? 1 : 0 );
+        for( const float value : light_vp.c ) {
+            mix_float( value );
+        }
+        mix_float( shadow_uniforms.water_vertex[3] );
+        const bool grid_casters = terrain_grid_ready && !grid_segments.empty() &&
+                                  g_ctx.terrain_grid_shadow_pipeline;
+        mix( grid_casters ? 1 : 0 );
+        if( grid_casters ) {
+            for( const terrain_grid_segment &seg : grid_segments ) {
+                mix( seg.first_index );
+                mix( seg.num_indices );
+                mix( reinterpret_cast<uintptr_t>( seg.atlas ) );
+            }
+        }
+        for( const draw_segment &seg : segments ) {
+            if( seg.mode == MODE_FLATQUAD_DECAL ) {
+                continue;
+            }
+            mix( static_cast<uint64_t>( seg.mode ) );
+            mix( static_cast<uint64_t>( seg.first_instance ) );
+            mix( static_cast<uint64_t>( seg.num_instances ) );
+            mix( reinterpret_cast<uintptr_t>( seg.atlas ) );
+        }
+    } else {
+        slot.shadow_valid = false;
+    }
+    const bool shadow_cached = shadows_ready && slot.shadow_valid && slot.shadow_key == shadow_key;
+
+    if( shadows_ready && !shadow_cached ) {
+        SDL_GPUDepthStencilTargetInfo shadow_depth{};
+        shadow_depth.texture = slot.shadow_tex;
+        shadow_depth.load_op = SDL_GPU_LOADOP_CLEAR;
+        shadow_depth.store_op = SDL_GPU_STOREOP_STORE;
+        shadow_depth.clear_depth = 1.0f;
+        SDL_GPURenderPass *shadow_pass = SDL_BeginGPURenderPass( cmd, nullptr, 0, &shadow_depth );
+        if( terrain_grid_ready && !grid_segments.empty() && g_ctx.terrain_grid_shadow_pipeline ) {
+            SDL_BindGPUGraphicsPipeline( shadow_pass, g_ctx.terrain_grid_shadow_pipeline );
+            bind_terrain_height_vertex( shadow_pass, slot );
+            SDL_GPUBufferBinding index_bind{};
+            index_bind.buffer = slot.terrain_grid_ib;
+            SDL_BindGPUIndexBuffer( shadow_pass, &index_bind, SDL_GPU_INDEXELEMENTSIZE_32BIT );
+            shadow_uniforms.params = { 0.0f, LEVEL_HEIGHT, 0.0f, 0.0f };
+            SDL_PushGPUVertexUniformData( cmd, 0, &shadow_uniforms, sizeof( shadow_uniforms ) );
+            for( const terrain_grid_segment &seg : grid_segments ) {
+                SDL_DrawGPUIndexedPrimitives( shadow_pass, seg.num_indices, 1, seg.first_index, 0, 0 );
+            }
+        }
+        SDL_BindGPUGraphicsPipeline( shadow_pass, g_ctx.shadow_pipeline );
+        bind_terrain_height_vertex( shadow_pass, slot );
+        SDL_GPUBufferBinding shadow_inst_bind{};
+        shadow_inst_bind.buffer = slot.instance_vb;
+        for( const draw_segment &seg : segments ) {
+            // Zero-height ground decals have no useful silhouette.  Vertical
+            // vehicle panels remain casters and use their base linequad mode.
+            if( seg.mode == MODE_FLATQUAD_DECAL ) {
+                continue;
+            }
+            SDL_GPUBufferBinding geom_bind{};
+            int verts_per_instance = 36;
+            if( seg.mode == MODE_XQUAD ) {
+                geom_bind.buffer = g_ctx.xquad_vb;
+                verts_per_instance = 12;
+            } else if( seg.mode == MODE_FLATQUAD ) {
+                geom_bind.buffer = g_ctx.flatquad_vb;
+                verts_per_instance = 6;
+            } else if( seg.mode == MODE_BILLBOARD || seg.mode == MODE_BILLBOARD_SNAP ||
+                       seg.mode == MODE_LINEQUAD || seg.mode == MODE_LINEQUAD_DECAL ) {
+                geom_bind.buffer = g_ctx.quad_vb;
+                verts_per_instance = 6;
+            } else {
+                geom_bind.buffer = g_ctx.cube_vb;
+            }
+            const SDL_GPUBufferBinding vbs[2] = { geom_bind, shadow_inst_bind };
+            SDL_BindGPUVertexBuffers( shadow_pass, 0, vbs, 2 );
+            SDL_GPUTexture *atlas_gpu = seg.atlas ? gpu_texture_of( seg.atlas ) : g_ctx.fallback_tex;
+            SDL_GPUTextureSamplerBinding sampler_bind{};
+            sampler_bind.texture = atlas_gpu ? atlas_gpu : g_ctx.fallback_tex;
+            sampler_bind.sampler = g_ctx.sampler;
+            SDL_BindGPUFragmentSamplers( shadow_pass, 0, &sampler_bind, 1 );
+            const int shadow_mode = seg.mode == MODE_FLATQUAD_DECAL ? MODE_FLATQUAD :
+                                    seg.mode == MODE_LINEQUAD_DECAL ? MODE_LINEQUAD : seg.mode;
+            shadow_uniforms.params = { static_cast<float>( shadow_mode ), 0.0f, 0.0f, 0.0f };
+            SDL_PushGPUVertexUniformData( cmd, 0, &shadow_uniforms, sizeof( shadow_uniforms ) );
+            SDL_DrawGPUPrimitives( shadow_pass, verts_per_instance, seg.num_instances, 0, seg.first_instance );
+        }
+        SDL_EndGPURenderPass( shadow_pass );
+        slot.shadow_key = shadow_key;
+        slot.shadow_valid = true;
+    }
+
+    if( prepass_ready ) {
+        SDL_GPUDepthStencilTargetInfo prepass_depth{};
+        prepass_depth.texture = slot.depth_tex;
+        prepass_depth.load_op = SDL_GPU_LOADOP_CLEAR;
+        prepass_depth.store_op = SDL_GPU_STOREOP_STORE;
+        prepass_depth.clear_depth = 1.0f;
+        SDL_GPURenderPass *prepass = SDL_BeginGPURenderPass( cmd, nullptr, 0, &prepass_depth );
+        SDL_GPUBufferBinding inst_bind{};
+        inst_bind.buffer = slot.instance_vb;
+        frag_ub.effect_params[3] = 1.0f;
+        // Samplers 1..7 and the frame UBO are the same for every segment of
+        // this pass; only the atlas (slot 0) and the mask switch change per draw.
+        const std::array<SDL_GPUTextureSamplerBinding, 8> shared_samplers =
+            frame_shared_samplers( slot, shadows_ready, scene_light_ready, weather_mask_ready,
+                                   false, cloud_bake_ready );
+        SDL_BindGPUFragmentSamplers( prepass, 1, &shared_samplers[1], 7 );
+        SDL_PushGPUFragmentUniformData( cmd, 0, &frag_ub, sizeof( frag_ub ) );
+        std::array<float, 4> segment_params{ 1.0f, 0.0f, 0.0f, 0.0f };
+        if( terrain_grid_ready && !grid_segments.empty() && g_ctx.terrain_grid_prepass_pipeline ) {
+            SDL_BindGPUGraphicsPipeline( prepass, g_ctx.terrain_grid_prepass_pipeline );
+            bind_terrain_height_vertex( prepass, slot );
+            SDL_GPUBufferBinding index_bind{};
+            index_bind.buffer = slot.terrain_grid_ib;
+            SDL_BindGPUIndexBuffer( prepass, &index_bind, SDL_GPU_INDEXELEMENTSIZE_32BIT );
+            for( const terrain_grid_segment &seg : grid_segments ) {
+                SDL_GPUTexture *atlas_gpu = seg.atlas ? gpu_texture_of( seg.atlas ) : g_ctx.fallback_tex;
+                SDL_GPUTextureSamplerBinding atlas_bind{};
+                atlas_bind.texture = atlas_gpu ? atlas_gpu : g_ctx.fallback_tex;
+                atlas_bind.sampler = g_ctx.sampler;
+                SDL_BindGPUFragmentSamplers( prepass, 0, &atlas_bind, 1 );
+                uniforms.params = { 0.0f, LEVEL_HEIGHT, 0.0f, 0.0f };
+                SDL_PushGPUVertexUniformData( cmd, 0, &uniforms, sizeof( uniforms ) );
+                SDL_PushGPUFragmentUniformData( cmd, 1, segment_params.data(), sizeof( segment_params ) );
+                SDL_DrawGPUIndexedPrimitives( prepass, seg.num_indices, 1, seg.first_index, 0, 0 );
+            }
+        }
+        SDL_BindGPUGraphicsPipeline( prepass, g_ctx.prepass_pipeline );
+        bind_terrain_height_vertex( prepass, slot );
+        for( const draw_segment &seg : segments ) {
+            // Translucent sprites must not write depth here: the world pass
+            // would then skip everything behind them and they would have
+            // nothing to blend with.
+            if( seg.mode == MODE_FLATQUAD_DECAL || seg.mode == MODE_LINEQUAD_DECAL ||
+                seg.translucent ) {
+                continue;
+            }
+            SDL_GPUBufferBinding geom_bind{};
+            int verts_per_instance = 36;
+            if( seg.mode == MODE_XQUAD ) {
+                geom_bind.buffer = g_ctx.xquad_vb;
+                verts_per_instance = 12;
+            } else if( seg.mode == MODE_FLATQUAD ) {
+                geom_bind.buffer = g_ctx.flatquad_vb;
+                verts_per_instance = 6;
+            } else if( seg.mode == MODE_BILLBOARD || seg.mode == MODE_BILLBOARD_SNAP ||
+                       seg.mode == MODE_LINEQUAD ) {
+                geom_bind.buffer = g_ctx.quad_vb;
+                verts_per_instance = 6;
+            } else {
+                geom_bind.buffer = g_ctx.cube_vb;
+            }
+            const SDL_GPUBufferBinding vbs[2] = { geom_bind, inst_bind };
+            SDL_BindGPUVertexBuffers( prepass, 0, vbs, 2 );
+            SDL_GPUTexture *atlas_gpu = seg.atlas ? gpu_texture_of( seg.atlas ) : g_ctx.fallback_tex;
+            SDL_GPUTextureSamplerBinding atlas_bind{};
+            atlas_bind.texture = atlas_gpu ? atlas_gpu : g_ctx.fallback_tex;
+            atlas_bind.sampler = g_ctx.sampler;
+            SDL_BindGPUFragmentSamplers( prepass, 0, &atlas_bind, 1 );
+            uniforms.params = { static_cast<float>( seg.mode ), 0.0f, 0.0f, 0.0f };
+            SDL_PushGPUVertexUniformData( cmd, 0, &uniforms, sizeof( uniforms ) );
+            segment_params[0] = ( seg.mode == MODE_BOX || seg.mode == MODE_LINEQUAD ||
+                                  seg.mode == MODE_FLATQUAD ) ? 1.0f : 0.0f;
+            SDL_PushGPUFragmentUniformData( cmd, 1, segment_params.data(), sizeof( segment_params ) );
+            SDL_DrawGPUPrimitives( prepass, verts_per_instance, seg.num_instances, 0, seg.first_instance );
+        }
+        SDL_EndGPURenderPass( prepass );
+        frag_ub.effect_params[3] = 0.0f;
+
+        if( ao_ready ) {
+            SDL_GPUColorTargetInfo ao_raw_target{};
+            ao_raw_target.texture = slot.ao_raw_tex;
+            ao_raw_target.load_op = SDL_GPU_LOADOP_CLEAR;
+            ao_raw_target.store_op = SDL_GPU_STOREOP_STORE;
+            ao_raw_target.clear_color = { 1.0f, camera_far, 0.0f, 1.0f };
+            SDL_GPURenderPass *gtao_pass = SDL_BeginGPURenderPass( cmd, &ao_raw_target, 1, nullptr );
+            SDL_BindGPUGraphicsPipeline( gtao_pass, g_ctx.gtao_pipeline );
+            SDL_GPUTextureSamplerBinding depth_sampler{};
+            depth_sampler.texture = slot.depth_tex;
+            depth_sampler.sampler = g_ctx.sampler;
+            SDL_BindGPUFragmentSamplers( gtao_pass, 0, &depth_sampler, 1 );
+            SDL_PushGPUFragmentUniformData( cmd, 0, &gtao_ub, sizeof( gtao_ub ) );
+            SDL_DrawGPUPrimitives( gtao_pass, 3, 1, 0, 0 );
+            SDL_EndGPURenderPass( gtao_pass );
+
+            SDL_GPUColorTargetInfo ao_target{};
+            ao_target.texture = slot.ao_tex;
+            ao_target.load_op = SDL_GPU_LOADOP_CLEAR;
+            ao_target.store_op = SDL_GPU_STOREOP_STORE;
+            ao_target.clear_color = { 1.0f, 0.0f, 0.0f, 1.0f };
+            SDL_GPURenderPass *ao_blur_pass = SDL_BeginGPURenderPass( cmd, &ao_target, 1, nullptr );
+            SDL_BindGPUGraphicsPipeline( ao_blur_pass, g_ctx.ao_blur_pipeline );
+            SDL_GPUTextureSamplerBinding ao_raw_sampler{};
+            ao_raw_sampler.texture = slot.ao_raw_tex;
+            ao_raw_sampler.sampler = g_ctx.sampler;
+            SDL_BindGPUFragmentSamplers( ao_blur_pass, 0, &ao_raw_sampler, 1 );
+            SDL_DrawGPUPrimitives( ao_blur_pass, 3, 1, 0, 0 );
+            SDL_EndGPURenderPass( ao_blur_pass );
+        }
+    }
+
+    // pass 1: the world clears color, loads the AO prepass depth when present,
+    // and writes all scene geometry.
     SDL_GPUColorTargetInfo color_target{};
-    color_target.texture = slot.color_tex;
+    color_target.texture = slot.hdr_tex;
     color_target.load_op = SDL_GPU_LOADOP_CLEAR;
     color_target.store_op = SDL_GPU_STOREOP_STORE;
     color_target.clear_color = sky;
+    SDL_GPUColorTargetInfo emissive_target{};
+    emissive_target.texture = slot.emissive_tex;
+    emissive_target.load_op = SDL_GPU_LOADOP_CLEAR;
+    emissive_target.store_op = SDL_GPU_STOREOP_STORE;
+    emissive_target.clear_color = { 0.0f, 0.0f, 0.0f, 0.0f };
+    const SDL_GPUColorTargetInfo world_targets[2] = { color_target, emissive_target };
     SDL_GPUDepthStencilTargetInfo depth_target{};
     depth_target.texture = slot.depth_tex;
-    depth_target.load_op = SDL_GPU_LOADOP_CLEAR;
-    depth_target.store_op = g_ctx.sky_pipeline || !translucent.empty() ?
+    depth_target.load_op = prepass_ready ? SDL_GPU_LOADOP_LOAD : SDL_GPU_LOADOP_CLEAR;
+    depth_target.store_op = sky_ready || water_ready || precipitation_ready || bounce_ready ||
+                            !translucent.empty() ?
                             SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE;
     depth_target.clear_depth = 1.0f;
 
-    SDL_GPURenderPass *pass = SDL_BeginGPURenderPass( cmd, &color_target, 1, &depth_target );
-    SDL_BindGPUGraphicsPipeline( pass, g_ctx.pipeline );
+    SDL_GPURenderPass *pass = SDL_BeginGPURenderPass( cmd, world_targets,
+                              mrt_active ? 2 : 1, &depth_target );
+    // Samplers 1..7 and the frame UBO are the same for every segment of this
+    // pass; only the atlas (slot 0) and the mask switch change per draw.
+    const std::array<SDL_GPUTextureSamplerBinding, 8> shared_samplers =
+        frame_shared_samplers( slot, shadows_ready, scene_light_ready, weather_mask_ready,
+                               ao_ready, cloud_bake_ready );
+    SDL_BindGPUFragmentSamplers( pass, 1, &shared_samplers[1], 7 );
+    SDL_PushGPUFragmentUniformData( cmd, 0, &frag_ub, sizeof( frag_ub ) );
+    std::array<float, 4> segment_params{ 1.0f, 0.0f, 0.0f, 0.0f };
+    if( terrain_grid_ready && !grid_segments.empty() &&
+        ( mrt_active ? g_ctx.terrain_grid_pipeline_mrt : g_ctx.terrain_grid_pipeline ) ) {
+        SDL_BindGPUGraphicsPipeline( pass, mrt_active ? g_ctx.terrain_grid_pipeline_mrt :
+                                     g_ctx.terrain_grid_pipeline );
+        bind_terrain_height_vertex( pass, slot );
+        SDL_GPUBufferBinding index_bind{};
+        index_bind.buffer = slot.terrain_grid_ib;
+        SDL_BindGPUIndexBuffer( pass, &index_bind, SDL_GPU_INDEXELEMENTSIZE_32BIT );
+        for( const terrain_grid_segment &seg : grid_segments ) {
+            SDL_GPUTexture *atlas_gpu = seg.atlas ? gpu_texture_of( seg.atlas ) : g_ctx.fallback_tex;
+            SDL_GPUTextureSamplerBinding atlas_bind{};
+            atlas_bind.texture = atlas_gpu ? atlas_gpu : g_ctx.fallback_tex;
+            atlas_bind.sampler = g_ctx.sampler;
+            SDL_BindGPUFragmentSamplers( pass, 0, &atlas_bind, 1 );
+            uniforms.params = { 0.0f, LEVEL_HEIGHT, 0.0f, 0.0f };
+            SDL_PushGPUVertexUniformData( cmd, 0, &uniforms, sizeof( uniforms ) );
+            SDL_PushGPUFragmentUniformData( cmd, 1, segment_params.data(), sizeof( segment_params ) );
+            SDL_DrawGPUIndexedPrimitives( pass, seg.num_indices, 1, seg.first_index, 0, 0 );
+        }
+    }
+    SDL_BindGPUGraphicsPipeline( pass, mrt_active ? g_ctx.pipeline_mrt : g_ctx.pipeline );
+    bind_terrain_height_vertex( pass, slot );
     SDL_GPUBufferBinding inst_bind{};
     inst_bind.buffer = slot.instance_vb;
     inst_bind.offset = 0;
-    SDL_GPUGraphicsPipeline *bound_pipeline = g_ctx.pipeline;
+    SDL_GPUGraphicsPipeline *bound_pipeline = mrt_active ? g_ctx.pipeline_mrt : g_ctx.pipeline;
     for( const draw_segment &seg : segments ) {
         if( seg.translucent ) {
             continue;
@@ -4984,7 +4871,9 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         // so coplanar vehicle part sprites can never z-fight
         const bool decal_seg = seg.mode == MODE_FLATQUAD_DECAL ||
                                seg.mode == MODE_LINEQUAD_DECAL;
-        SDL_GPUGraphicsPipeline *want = decal_seg ? g_ctx.pipeline_decal : g_ctx.pipeline;
+        SDL_GPUGraphicsPipeline *want = decal_seg
+                                        ? ( mrt_active ? g_ctx.pipeline_decal_mrt : g_ctx.pipeline_decal )
+                                        : ( mrt_active ? g_ctx.pipeline_mrt : g_ctx.pipeline );
         if( want != bound_pipeline ) {
             SDL_BindGPUGraphicsPipeline( pass, want );
             bound_pipeline = want;
@@ -5007,10 +4896,10 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         const SDL_GPUBufferBinding vbs[2] = { geom_bind, inst_bind };
         SDL_BindGPUVertexBuffers( pass, 0, vbs, 2 );
         SDL_GPUTexture *atlas_gpu = seg.atlas ? gpu_texture_of( seg.atlas ) : g_ctx.fallback_tex;
-        SDL_GPUTextureSamplerBinding sampler_bind{};
-        sampler_bind.texture = atlas_gpu ? atlas_gpu : g_ctx.fallback_tex;
-        sampler_bind.sampler = g_ctx.sampler;
-        SDL_BindGPUFragmentSamplers( pass, 0, &sampler_bind, 1 );
+        SDL_GPUTextureSamplerBinding atlas_bind{};
+        atlas_bind.texture = atlas_gpu ? atlas_gpu : g_ctx.fallback_tex;
+        atlas_bind.sampler = g_ctx.sampler;
+        SDL_BindGPUFragmentSamplers( pass, 0, &atlas_bind, 1 );
         // decal modes share their geometry path with the plain modes
         // (6 -> flatquad 5, 7 -> fence linequad 4); the shader never sees them
         const int shader_mode = seg.mode == MODE_FLATQUAD_DECAL ? MODE_FLATQUAD :
@@ -5021,37 +4910,294 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         // fence quads (incl. low thin obstacles like downspouts), vehicle side
         // panels (the mask cuts a soft hole so the rider stays visible) and the
         // flat floor quads (roof corner cutouts above the player)
-        frag_ub.mask_params[3] = ( seg.mode == MODE_BOX || seg.mode == MODE_LINEQUAD ||
-                                   seg.mode == MODE_FLATQUAD ||
-                                   seg.mode == MODE_LINEQUAD_DECAL )
-                                 ? 1.0f : 0.0f;
-        SDL_PushGPUFragmentUniformData( cmd, 0, &frag_ub, sizeof( frag_ub ) );
+        segment_params[0] = ( seg.mode == MODE_BOX || seg.mode == MODE_LINEQUAD ||
+                              seg.mode == MODE_FLATQUAD ||
+                              seg.mode == MODE_LINEQUAD_DECAL )
+                            ? 1.0f : 0.0f;
+        SDL_PushGPUFragmentUniformData( cmd, 1, segment_params.data(), sizeof( segment_params ) );
         SDL_DrawGPUPrimitives( pass, verts_per_instance, seg.num_instances, 0, seg.first_instance );
     }
     SDL_EndGPURenderPass( pass );
 
     // pass 2: sky only where the world left depth at 1. The color and depth
     // contents are loaded, and the far-depth sky shader never writes depth.
-    if( g_ctx.sky_pipeline ) {
+    if( sky_ready ) {
         SDL_GPUColorTargetInfo sky_target{};
-        sky_target.texture = slot.color_tex;
+        sky_target.texture = slot.hdr_tex;
         sky_target.load_op = SDL_GPU_LOADOP_LOAD;
         sky_target.store_op = SDL_GPU_STOREOP_STORE;
+        SDL_GPUColorTargetInfo sky_emissive_target{};
+        sky_emissive_target.texture = slot.emissive_tex;
+        sky_emissive_target.load_op = SDL_GPU_LOADOP_LOAD;
+        sky_emissive_target.store_op = SDL_GPU_STOREOP_STORE;
+        const SDL_GPUColorTargetInfo sky_targets[2] = { sky_target, sky_emissive_target };
         SDL_GPUDepthStencilTargetInfo sky_depth{};
         sky_depth.texture = slot.depth_tex;
         sky_depth.load_op = SDL_GPU_LOADOP_LOAD;
-        sky_depth.store_op = translucent.empty() ? SDL_GPU_STOREOP_DONT_CARE : SDL_GPU_STOREOP_STORE;
-        SDL_GPURenderPass *sky_pass = SDL_BeginGPURenderPass( cmd, &sky_target, 1, &sky_depth );
-        SDL_BindGPUGraphicsPipeline( sky_pass, g_ctx.sky_pipeline );
+        sky_depth.store_op = water_ready || precipitation_ready || bounce_ready ||
+                             !translucent.empty() ?
+                             SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE;
+        SDL_GPURenderPass *sky_pass = SDL_BeginGPURenderPass( cmd, sky_targets,
+                                      mrt_active ? 2 : 1, &sky_depth );
+        SDL_BindGPUGraphicsPipeline( sky_pass,
+                                     mrt_active ? g_ctx.sky_mrt_pipeline : g_ctx.sky_pipeline );
         SDL_PushGPUFragmentUniformData( cmd, 0, &sky_ub, sizeof( sky_ub ) );
         SDL_DrawGPUPrimitives( sky_pass, 3, 1, 0, 0 );
         SDL_EndGPURenderPass( sky_pass );
     }
 
-    if( !translucent.empty() && upload_ok ) {
-        render_translucent_pass( cmd, slot, color_target, depth_target, inst_bind, segments,
-                                 uniforms, frag_ub );
+    // Translucent sprites blend over the finished world and sky. They test the
+    // opaque depth without writing it, so what is behind them stays visible.
+    if( !translucent.empty() && upload_ok && g_ctx.pipeline_translucent ) {
+        SDL_GPUColorTargetInfo translucent_target{};
+        translucent_target.texture = slot.hdr_tex;
+        translucent_target.load_op = SDL_GPU_LOADOP_LOAD;
+        translucent_target.store_op = SDL_GPU_STOREOP_STORE;
+        SDL_GPUDepthStencilTargetInfo translucent_depth{};
+        translucent_depth.texture = slot.depth_tex;
+        translucent_depth.load_op = SDL_GPU_LOADOP_LOAD;
+        translucent_depth.store_op = SDL_GPU_STOREOP_DONT_CARE;
+        SDL_GPURenderPass *translucent_pass = SDL_BeginGPURenderPass( cmd, &translucent_target, 1,
+                                              &translucent_depth );
+        SDL_BindGPUGraphicsPipeline( translucent_pass, g_ctx.pipeline_translucent );
+        bind_terrain_height_vertex( translucent_pass, slot );
+        const SDL_GPUBufferBinding vbs[2] = { { g_ctx.quad_vb, 0 }, inst_bind };
+        SDL_BindGPUVertexBuffers( translucent_pass, 0, vbs, 2 );
+        // Every translucent instance is a billboard, so the pad slot holds its
+        // opacity rather than a strip coordinate or quad angle.
+        uniforms.params = { static_cast<float>( MODE_BILLBOARD ), 0.0f, 0.0f, 0.0f };
+        SDL_PushGPUVertexUniformData( cmd, 0, &uniforms, sizeof( uniforms ) );
+        SDL_PushGPUFragmentUniformData( cmd, 0, &frag_ub, sizeof( frag_ub ) );
+        SDL_BindGPUFragmentSamplers( translucent_pass, 1, &shared_samplers[1], 7 );
+        const std::array<float, 4> translucent_segment_params{ 0.0f, 0.0f, 0.0f, 0.0f };
+        for( const draw_segment &seg : segments ) {
+            if( !seg.translucent ) {
+                continue;
+            }
+            SDL_GPUTextureSamplerBinding binding{};
+            SDL_GPUTexture *const atlas_gpu = seg.atlas ? gpu_texture_of( seg.atlas ) : nullptr;
+            binding.texture = atlas_gpu ? atlas_gpu : g_ctx.fallback_tex;
+            binding.sampler = g_ctx.sampler;
+            SDL_BindGPUFragmentSamplers( translucent_pass, 0, &binding, 1 );
+            SDL_PushGPUFragmentUniformData( cmd, 1, translucent_segment_params.data(),
+                                            sizeof( translucent_segment_params ) );
+            SDL_DrawGPUPrimitives( translucent_pass, 6, seg.num_instances, 0, seg.first_instance );
+        }
+        SDL_EndGPURenderPass( translucent_pass );
     }
+
+    if( bounce_ready ) {
+        SDL_GPUColorTargetInfo extract_target{};
+        extract_target.texture = slot.bounce_raw_tex;
+        extract_target.load_op = SDL_GPU_LOADOP_CLEAR;
+        extract_target.store_op = SDL_GPU_STOREOP_STORE;
+        extract_target.clear_color = { 0.0f, 0.0f, 0.0f, camera_far };
+        SDL_GPURenderPass *extract_pass = SDL_BeginGPURenderPass( cmd, &extract_target, 1, nullptr );
+        SDL_BindGPUGraphicsPipeline( extract_pass, g_ctx.bounce_extract_pipeline );
+        SDL_GPUTextureSamplerBinding extract_samplers[4] {};
+        extract_samplers[0].texture = slot.hdr_tex;
+        extract_samplers[0].sampler = g_ctx.linear_sampler;
+        extract_samplers[1].texture = slot.depth_tex;
+        extract_samplers[1].sampler = g_ctx.sampler;
+        extract_samplers[2].texture = slot.shadow_tex;
+        extract_samplers[2].sampler = g_ctx.shadow_sampler;
+        extract_samplers[3].texture = slot.emissive_tex;
+        extract_samplers[3].sampler = g_ctx.sampler;
+        SDL_BindGPUFragmentSamplers( extract_pass, 0, extract_samplers, 4 );
+        SDL_PushGPUFragmentUniformData( cmd, 0, &bounce_extract_ub, sizeof( bounce_extract_ub ) );
+        SDL_DrawGPUPrimitives( extract_pass, 3, 1, 0, 0 );
+        SDL_EndGPURenderPass( extract_pass );
+
+        const float source_w = std::ceil( static_cast<float>( w ) / 2.0f );
+        const float source_h = std::ceil( static_cast<float>( h ) / 2.0f );
+        for( int axis = 0; axis < 2; ++axis ) {
+            SDL_GPUColorTargetInfo blur_target{};
+            blur_target.texture = axis == 0 ? slot.bounce_blur_tex[1] : slot.bounce_blur_tex[0];
+            blur_target.load_op = SDL_GPU_LOADOP_CLEAR;
+            blur_target.store_op = SDL_GPU_STOREOP_STORE;
+            blur_target.clear_color = { 0.0f, 0.0f, 0.0f, camera_far };
+            SDL_GPURenderPass *blur_pass = SDL_BeginGPURenderPass( cmd, &blur_target, 1, nullptr );
+            SDL_BindGPUGraphicsPipeline( blur_pass, g_ctx.bounce_blur_pipeline );
+            SDL_GPUTextureSamplerBinding blur_sampler{};
+            blur_sampler.texture = axis == 0 ? slot.bounce_raw_tex : slot.bounce_blur_tex[1];
+            blur_sampler.sampler = g_ctx.linear_sampler;
+            SDL_BindGPUFragmentSamplers( blur_pass, 0, &blur_sampler, 1 );
+            const std::array<float, 4> direction = {
+                axis == 0 ? 1.0f / source_w : 0.0f,
+                axis == 1 ? 1.0f / source_h : 0.0f, 0.025f, 3.2f
+            };
+            const std::array<float, 4> projection = {
+                static_cast<float>( h ), std::tan( g_fov_y * 0.5f ), 96.0f, 0.0f
+            };
+            // Two consecutive vec4 values form the std140 blur UBO.
+            std::array<float, 8> blur_ub{};
+            std::copy( direction.begin(), direction.end(), blur_ub.begin() );
+            std::copy( projection.begin(), projection.end(), blur_ub.begin() + 4 );
+            SDL_PushGPUFragmentUniformData( cmd, 0, blur_ub.data(), sizeof( blur_ub ) );
+            SDL_DrawGPUPrimitives( blur_pass, 3, 1, 0, 0 );
+            SDL_EndGPURenderPass( blur_pass );
+        }
+
+        SDL_GPUColorTargetInfo apply_target{};
+        apply_target.texture = slot.hdr_tex;
+        apply_target.load_op = SDL_GPU_LOADOP_LOAD;
+        apply_target.store_op = SDL_GPU_STOREOP_STORE;
+        SDL_GPURenderPass *apply_pass = SDL_BeginGPURenderPass( cmd, &apply_target, 1, nullptr );
+        SDL_BindGPUGraphicsPipeline( apply_pass, g_ctx.bounce_apply_pipeline );
+        // The emissive target's alpha carries the world pass's receiver weight.
+        SDL_GPUTextureSamplerBinding apply_samplers[4] {};
+        apply_samplers[0].texture = slot.bounce_raw_tex;
+        apply_samplers[0].sampler = g_ctx.linear_sampler;
+        apply_samplers[1].texture = slot.bounce_blur_tex[0];
+        apply_samplers[1].sampler = g_ctx.linear_sampler;
+        apply_samplers[2].texture = slot.depth_tex;
+        apply_samplers[2].sampler = g_ctx.sampler;
+        apply_samplers[3].texture = slot.emissive_tex;
+        apply_samplers[3].sampler = g_ctx.sampler;
+        SDL_BindGPUFragmentSamplers( apply_pass, 0, apply_samplers, 4 );
+        SDL_PushGPUFragmentUniformData( cmd, 0, &bounce_apply_ub, sizeof( bounce_apply_ub ) );
+        SDL_DrawGPUPrimitives( apply_pass, 3, 1, 0, 0 );
+        SDL_EndGPURenderPass( apply_pass );
+    }
+
+    if( precipitation_ready ) {
+        SDL_GPUColorTargetInfo precipitation_target{};
+        precipitation_target.texture = slot.hdr_tex;
+        precipitation_target.load_op = SDL_GPU_LOADOP_LOAD;
+        precipitation_target.store_op = SDL_GPU_STOREOP_STORE;
+        SDL_GPUDepthStencilTargetInfo precipitation_depth{};
+        precipitation_depth.texture = slot.depth_tex;
+        precipitation_depth.load_op = SDL_GPU_LOADOP_LOAD;
+        precipitation_depth.store_op = water_ready ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE;
+        SDL_GPURenderPass *precipitation_pass = SDL_BeginGPURenderPass( cmd, &precipitation_target, 1,
+                                                &precipitation_depth );
+        SDL_BindGPUGraphicsPipeline( precipitation_pass, g_ctx.precipitation_pipeline );
+        SDL_GPUTextureSamplerBinding mask_samplers[3] {};
+        mask_samplers[0].texture = slot.weather_mask_tex;
+        mask_samplers[0].sampler = g_ctx.sampler;
+        mask_samplers[1].texture = slot.terrain_height_tex ? slot.terrain_height_tex : g_ctx.fallback_tex;
+        mask_samplers[1].sampler = g_ctx.sampler;
+        mask_samplers[2].texture = slot.terrain_grid_material_tex ? slot.terrain_grid_material_tex :
+                                   g_ctx.fallback_tex;
+        mask_samplers[2].sampler = g_ctx.sampler;
+        SDL_BindGPUFragmentSamplers( precipitation_pass, 0, mask_samplers, 3 );
+        for( int mode = 0; mode < 2; ++mode ) {
+            const float strength = mode == 0 ? weather_state.rain : weather_state.snow;
+            if( strength <= 0.001f ) {
+                continue;
+            }
+            precipitation_ub.precipitation[2] = static_cast<float>( mode );
+            const int maximum = mode == 0 ? RAIN_PARTICLE_COUNT : SNOW_PARTICLE_COUNT;
+            const int particles = std::max( 1, static_cast<int>( std::ceil(
+                                                maximum * std::clamp( strength, 0.0f, 1.0f ) ) ) );
+            SDL_PushGPUVertexUniformData( cmd, 0, &precipitation_ub, sizeof( precipitation_ub ) );
+            SDL_PushGPUFragmentUniformData( cmd, 0, &precipitation_ub, sizeof( precipitation_ub ) );
+            SDL_DrawGPUPrimitives( precipitation_pass, 6, particles, 0, 0 );
+        }
+        SDL_EndGPURenderPass( precipitation_pass );
+    }
+
+    if( water_ready ) {
+        SDL_GPUColorTargetInfo water_target{};
+        water_target.texture = slot.water_tex;
+        water_target.load_op = SDL_GPU_LOADOP_CLEAR;
+        water_target.store_op = SDL_GPU_STOREOP_STORE;
+        water_target.clear_color = { 0.0f, 0.0f, 0.0f, 1.0f };
+        SDL_GPURenderPass *water_pass = SDL_BeginGPURenderPass( cmd, &water_target, 1, nullptr );
+        SDL_BindGPUGraphicsPipeline( water_pass, g_ctx.water_pipeline );
+        SDL_GPUTextureSamplerBinding water_samplers[5] {};
+        water_samplers[0].texture = slot.hdr_tex;
+        water_samplers[0].sampler = g_ctx.linear_sampler;
+        water_samplers[1].texture = slot.depth_tex;
+        water_samplers[1].sampler = g_ctx.sampler;
+        water_samplers[2].texture = slot.emissive_tex;
+        water_samplers[2].sampler = g_ctx.sampler;
+        water_samplers[3].texture = slot.terrain_height_tex ? slot.terrain_height_tex :
+                                    g_ctx.fallback_tex;
+        water_samplers[3].sampler = g_ctx.sampler;
+        water_samplers[4].texture = slot.terrain_grid_material_tex ? slot.terrain_grid_material_tex :
+                                    g_ctx.fallback_tex;
+        water_samplers[4].sampler = g_ctx.sampler;
+        SDL_BindGPUFragmentSamplers( water_pass, 0, water_samplers, 5 );
+        SDL_PushGPUFragmentUniformData( cmd, 0, &water_ub, sizeof( water_ub ) );
+        SDL_DrawGPUPrimitives( water_pass, 3, 1, 0, 0 );
+        SDL_EndGPURenderPass( water_pass );
+    }
+
+    if( bloom_ready ) {
+        SDL_GPUColorTargetInfo extract_target{};
+        extract_target.texture = slot.bloom_tex[0][0];
+        extract_target.load_op = SDL_GPU_LOADOP_CLEAR;
+        extract_target.store_op = SDL_GPU_STOREOP_STORE;
+        extract_target.clear_color = { 0.0f, 0.0f, 0.0f, 1.0f };
+        SDL_GPURenderPass *extract_pass = SDL_BeginGPURenderPass( cmd, &extract_target, 1, nullptr );
+        SDL_BindGPUGraphicsPipeline( extract_pass, g_ctx.bloom_extract_pipeline );
+        std::array<SDL_GPUTextureSamplerBinding, 2> extract_samplers{};
+        extract_samplers[0].texture = water_ready ? slot.water_tex : slot.hdr_tex;
+        extract_samplers[0].sampler = g_ctx.linear_sampler;
+        extract_samplers[1].texture = slot.emissive_tex;
+        extract_samplers[1].sampler = g_ctx.linear_sampler;
+        SDL_BindGPUFragmentSamplers( extract_pass, 0, extract_samplers.data(),
+                                     extract_samplers.size() );
+        SDL_DrawGPUPrimitives( extract_pass, 3, 1, 0, 0 );
+        SDL_EndGPURenderPass( extract_pass );
+
+        // Each level ends in slot [0].  The next level downsamples it with a
+        // separable Gaussian through slot [1], producing a compact bright core
+        // and a broad, faint halo without adding an upsample pipeline.
+        for( int level = 0; level < BLOOM_LEVEL_COUNT; ++level ) {
+            const int source_divisor = 1 << ( level + 1 );
+            const float source_w = static_cast<float>( std::max( 1, ( w + source_divisor - 1 ) /
+                                   source_divisor ) );
+            const float source_h = static_cast<float>( std::max( 1, ( h + source_divisor - 1 ) /
+                                   source_divisor ) );
+            for( int axis = 0; axis < 2; ++axis ) {
+                const int target_index = axis == 0 ? 1 : 0;
+                SDL_GPUColorTargetInfo blur_target{};
+                blur_target.texture = slot.bloom_tex[level][target_index];
+                blur_target.load_op = SDL_GPU_LOADOP_CLEAR;
+                blur_target.store_op = SDL_GPU_STOREOP_STORE;
+                blur_target.clear_color = { 0.0f, 0.0f, 0.0f, 1.0f };
+                SDL_GPURenderPass *blur_pass = SDL_BeginGPURenderPass( cmd, &blur_target, 1, nullptr );
+                SDL_BindGPUGraphicsPipeline( blur_pass, g_ctx.bloom_blur_pipeline );
+                SDL_GPUTextureSamplerBinding blur_sampler{};
+                blur_sampler.texture = axis == 0
+                                       ? ( level == 0 ? slot.bloom_tex[0][0] : slot.bloom_tex[level - 1][0] )
+                                       : slot.bloom_tex[level][1];
+                blur_sampler.sampler = g_ctx.linear_sampler;
+                SDL_BindGPUFragmentSamplers( blur_pass, 0, &blur_sampler, 1 );
+                const std::array<float, 4> blur_params = {
+                    axis == 0 ? 1.0f / source_w : 0.0f,
+                    axis == 1 ? 1.0f / source_h : 0.0f,
+                    1.0f, 0.0f
+                };
+                SDL_PushGPUFragmentUniformData( cmd, 0, blur_params.data(), sizeof( blur_params ) );
+                SDL_DrawGPUPrimitives( blur_pass, 3, 1, 0, 0 );
+                SDL_EndGPURenderPass( blur_pass );
+            }
+        }
+    }
+
+    SDL_GPUColorTargetInfo post_target{};
+    post_target.texture = slot.color_tex;
+    post_target.load_op = SDL_GPU_LOADOP_CLEAR;
+    post_target.store_op = SDL_GPU_STOREOP_STORE;
+    post_target.clear_color = { 0.0f, 0.0f, 0.0f, 1.0f };
+    SDL_GPURenderPass *post_pass = SDL_BeginGPURenderPass( cmd, &post_target, 1, nullptr );
+    SDL_BindGPUGraphicsPipeline( post_pass,
+                                 bloom_ready ? g_ctx.post_bloom_pipeline : g_ctx.post_pipeline );
+    std::array < SDL_GPUTextureSamplerBinding, 1 + BLOOM_LEVEL_COUNT > post_samplers{};
+    post_samplers[0].texture = water_ready ? slot.water_tex : slot.hdr_tex;
+    post_samplers[0].sampler = g_ctx.sampler;
+    for( int level = 0; level < BLOOM_LEVEL_COUNT; ++level ) {
+        post_samplers[level + 1].texture = slot.bloom_tex[level][0];
+        post_samplers[level + 1].sampler = g_ctx.linear_sampler;
+    }
+    SDL_BindGPUFragmentSamplers( post_pass, 0, post_samplers.data(),
+                                 bloom_ready ? 1 + BLOOM_LEVEL_COUNT : 1 );
+    SDL_PushGPUFragmentUniformData( cmd, 0, &post_ub, sizeof( post_ub ) );
+    SDL_DrawGPUPrimitives( post_pass, 3, 1, 0, 0 );
+    SDL_EndGPURenderPass( post_pass );
 
     if( profile ) {
         g_profile.record_ms = profile_ms( record_begin, profile_ticks( true ) );
@@ -5070,6 +5216,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         composite_latest_frame( renderer, dest );
         if( profile ) {
             g_profile.total_ms = profile_ms( total_begin, profile_ticks( true ) );
+            g_profile.total_max_ms = g_profile.total_ms;
         }
         publish_profile( g_profile );
         return;
@@ -5082,7 +5229,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     // mouse look) is a final presentation: wait for its own submission so
     // the view cannot stop one completed frame behind the requested angle.
     poll_frame_slots();
-    if( g_ctx.latest_ready < 0 || !camera_mouse_captured() ) {
+    if( g_ctx.latest_ready < 0 || !g_mouse_captured ) {
         const Uint64 wait_begin = profile_ticks( profile );
         wait_for_frame_slot( slot_index );
         if( profile ) {
@@ -5109,3 +5256,4 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
 } // namespace render3d
 
 #endif // TILES
+

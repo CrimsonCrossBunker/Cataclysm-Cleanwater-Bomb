@@ -107,7 +107,8 @@ void draw_borders_internal( const catacurses::window &w, const std::set<int> &ve
     wnoutrefresh( w );
 }
 
-options_manager::options_container &active_page_options( options_show_state &state, int current_page )
+options_manager::options_container &active_page_options( options_show_state &state,
+        int current_page )
 {
     return ( state.ingame || state.world_options_only ) && current_page == state.world_opt_page
            ? state.active_world_options : state.options;
@@ -254,7 +255,8 @@ void draw_options_frame( options_loop_ui &u )
         if( is_selected ) {
             mvwprintz( u.w_options, point( name_col, line_pos ), c_yellow, ">>" );
         }
-        const auto name_value = fmt_ui_name_value( u.state, cOPTIONS, page_items[visible_items[i]], is_selected );
+        const auto name_value = fmt_ui_name_value( u.state, cOPTIONS, page_items[visible_items[i]],
+                                is_selected );
         mvwprintz( u.w_options, point( name_col + 3, line_pos ), name_value.first.col,
                    utf8_truncate( name_value.first.s, name_width ) );
         trim_and_print( u.w_options, point( value_col, line_pos ), value_width,
@@ -510,7 +512,8 @@ void handle_options_action( options_loop_ui &u, const std::string &action,
         u.recalc_startpos = true;
     } else if( action == "UP" || action == "SCROLL_UP" ) {
         do {
-            u.iCurrentLine = u.iCurrentLine <= 0 ? static_cast<int>( page_items.size() ) - 1 : u.iCurrentLine - 1;
+            u.iCurrentLine = u.iCurrentLine <= 0 ? static_cast<int>( page_items.size() ) - 1 : u.iCurrentLine -
+                             1;
         } while( !is_ui_item_selectable( u.state, page_items[u.iCurrentLine] ) );
         u.recalc_startpos = true;
     } else if( action == "PAGE_DOWN" ) {
@@ -541,13 +544,15 @@ void handle_options_action( options_loop_ui &u, const std::string &action,
         u.iCurrentLine = 0;
         u.iStartPos = 0;
         u.recalc_startpos = true;
-        u.iCurrentPage = ( u.iCurrentPage + 1 ) >= static_cast<int>( u.state.pages.size() ) ? 0 : u.iCurrentPage + 1;
+        u.iCurrentPage = ( u.iCurrentPage + 1 ) >= static_cast<int>( u.state.pages.size() ) ? 0 :
+                         u.iCurrentPage + 1;
         sfx::play_variant_sound( "menu_move", "default", 100 );
     } else if( action == "PREV_TAB" ) {
         u.iCurrentLine = 0;
         u.iStartPos = 0;
         u.recalc_startpos = true;
-        u.iCurrentPage = u.iCurrentPage <= 0 ? static_cast<int>( u.state.pages.size() ) - 1 : u.iCurrentPage - 1;
+        u.iCurrentPage = u.iCurrentPage <= 0 ? static_cast<int>( u.state.pages.size() ) - 1 : u.iCurrentPage
+                         - 1;
         sfx::play_variant_sound( "menu_move", "default", 100 );
     } else if( action == "RIGHT" || action == "LEFT" || action == "CONFIRM" ) {
         const ui_page_item &curr_item = page_items[u.iCurrentLine];
@@ -650,7 +655,8 @@ std::string options_manager::show( bool ingame, const bool world_options_only, b
     } ) - pages_.begin();
 
     options_container &OPTIONS = options;
-    options_container &ACTIVE_WORLD_OPTIONS = world_options.has_value() ? *world_options.value() : OPTIONS;
+    options_container &ACTIVE_WORLD_OPTIONS = world_options.has_value() ? *world_options.value() :
+            OPTIONS;
     options_container OPTIONS_OLD = OPTIONS;
     options_container WOPTIONS_OLD = ACTIVE_WORLD_OPTIONS;
     if( world_generator->current_world == nullptr ) {
@@ -661,7 +667,7 @@ std::string options_manager::show( bool ingame, const bool world_options_only, b
         // The basic creation screen has its own selector; an existing world cannot change modes.
         return !( name == "WORLD_MAP_GENERATION" &&
                   ( ingame || ( world_options_only && !with_tabs ) ) ) &&
-               !get_options().get_option( name ).is_hidden();
+               get_options().get_option( name ).is_visible();
     };
 
     std::unordered_map<std::string, bool> groups_state;
