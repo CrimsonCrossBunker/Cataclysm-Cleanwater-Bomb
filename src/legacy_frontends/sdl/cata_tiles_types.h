@@ -354,6 +354,16 @@ struct sprite_layers_3d {
     int fg_index = -1;
     int bg_count = 0;
     int bg_index = -1;
+    // Picked tileset sprite indices (the list entries above point at), for
+    // accessors that need the sprite itself rather than its texture.
+    int fg_sprite = -1;
+    int bg_sprite = -1;
+    // tile_type::subtile_scale: sub-tile vehicle part scaling only applies when
+    // the resolved tile opts in (2D checks this in draw_sprite_at).
+    bool subtile_scale = true;
+    // tile_type::vehicle_z_order: 2D's subtile_vpart_z_order lets the tileset
+    // override a vehicle part's stacking order.
+    std::optional<int> vehicle_z_order;
     // Weighted-list sizes decide whether a position seed is used. They are not
     // the picked list sizes above (several weighted rows can each hold one id).
     int fg_variant_count = 0;

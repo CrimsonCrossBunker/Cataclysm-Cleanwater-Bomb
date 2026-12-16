@@ -280,12 +280,6 @@ void add_graphics_tileset_options( options_manager &mgr,
         mgr.add( "USE_CHARACTER_PREVIEW", page_id, to_translation( "Character creation preview" ),
                  to_translation( "If true, the character creation screen shows a graphical preview of your character's appearance, including mutations." ),
                  true, options_manager::COPT_CURSES_HIDE );
-        mgr.add( "RENDER3D_EXPERIMENTAL", page_id, to_translation( "Experimental 3D renderer" ),
-                 to_translation( "If true, renders the map with an experimental 3D backend instead of the 2D tileset.  Requires the GPU renderer and a restart; falls back to 2D tiles when unavailable." ),
-                 false, options_manager::COPT_CURSES_HIDE );
-        mgr.add( "RENDER3D_FAR_TERRAIN", page_id, to_translation( "3D distant terrain" ),
-                 to_translation( "Display already-generated terrain up to 256 tiles and map memory up to 128 tiles in the experimental 3D renderer.  Additional loading and rendering cost applies." ),
-                 false, options_manager::COPT_CURSES_HIDE );
         mgr.add( "SWAP_ZOOM", page_id, to_translation( "Zoom Threshold" ),
                  to_translation( "Choose when you should swap tileset (lower is more zoomed out)." ),
                  1, 4, 2, options_manager::COPT_CURSES_HIDE );
@@ -298,8 +292,6 @@ void add_graphics_tileset_options( options_manager &mgr,
         mgr.get_option( "VEHICLE_EDIT_TILES" ).setPrerequisite( "USE_TILES" );
         mgr.get_option( "VEHICLE_PART_COLOR" ).setPrerequisite( "USE_TILES" );
         mgr.get_option( "USE_CHARACTER_PREVIEW" ).setPrerequisite( "USE_TILES" );
-        mgr.get_option( "RENDER3D_EXPERIMENTAL" ).setPrerequisite( "USE_TILES" );
-        mgr.get_option( "RENDER3D_FAR_TERRAIN" ).setPrerequisite( "RENDER3D_EXPERIMENTAL" );
 
         mgr.add( "USE_OVERMAP_TILES", page_id, to_translation( "Use tiles to display overmap" ),
                  to_translation( "If true, replaces some TTF-rendered text with tiles for overmap display." ),
@@ -317,6 +309,66 @@ void add_graphics_tileset_options( options_manager &mgr,
                  to_translation( "Choose the overmap tileset you want to use." ),
                  om_tilesets, "Larwick Overmap", options_manager::COPT_CURSES_HIDE );
         mgr.get_option( "OVERMAP_TILES" ).setPrerequisite( "USE_OVERMAP_TILES" );
+    } );
+}
+
+void add_graphics_render3d_options( options_manager &mgr )
+{
+    mgr.add_option_group( "graphics", options_manager::Group( "render3d_opts",
+                          to_translation( "3D renderer options" ),
+                          to_translation( "Display options for the experimental 3D renderer.  Advanced visual effect toggles are shown only in 3D debug mode." ) ),
+    [&]( const std::string & page_id ) {
+        mgr.add( "RENDER3D_EXPERIMENTAL", page_id, to_translation( "Experimental 3D renderer" ),
+                 to_translation( "If true, renders the map with an experimental 3D backend instead of the 2D tileset.  Requires the GPU renderer and a restart; falls back to 2D tiles when unavailable." ),
+                 false, options_manager::COPT_CURSES_HIDE );
+        mgr.add( "RENDER3D_FAR_TERRAIN", page_id, to_translation( "3D distant terrain" ),
+                 to_translation( "Display already-generated terrain up to 256 tiles and map memory up to 128 tiles in the experimental 3D renderer.  Additional loading and rendering cost applies." ),
+                 false, options_manager::COPT_CURSES_HIDE );
+        mgr.add( "RENDER3D_TERRAIN_HEIGHT", page_id, to_translation( "3D terrain heightfield" ),
+                 to_translation( "Deform outdoor ground and its attachments using the North America elevation data in the experimental 3D renderer.  Display only; gameplay and 2D rendering are unchanged." ),
+                 false, options_manager::COPT_CURSES_HIDE );
+        mgr.add( "RENDER3D_DEBUG", page_id, to_translation( "3D visual effect debug controls" ),
+                 to_translation( "Show advanced 3D visual effect toggles and allow them to change the normal presentation.  If false, every advanced effect stays enabled and its saved value is ignored." ),
+                 false, options_manager::COPT_CURSES_HIDE );
+
+        mgr.get_option( "RENDER3D_EXPERIMENTAL" ).setPrerequisite( "USE_TILES" );
+        mgr.get_option( "RENDER3D_FAR_TERRAIN" ).setPrerequisite( "RENDER3D_EXPERIMENTAL" );
+        mgr.get_option( "RENDER3D_TERRAIN_HEIGHT" ).setPrerequisite( "RENDER3D_EXPERIMENTAL" );
+        mgr.get_option( "RENDER3D_DEBUG" ).setPrerequisite( "RENDER3D_EXPERIMENTAL" );
+
+        const auto add_effect = [&]( const std::string & id, const translation & name,
+        const translation & tooltip ) {
+            mgr.add( id, page_id, name, tooltip, true, options_manager::COPT_CURSES_HIDE );
+            mgr.get_option( id ).setPrerequisite( "RENDER3D_DEBUG" );
+            mgr.get_option( id ).setHiddenWhenPrerequisiteUnmet();
+        };
+
+        add_effect( "RENDER3D_SKY", to_translation( "3D procedural sky" ),
+                    to_translation( "Render the procedural sky background.  If false, use the simple daylight clear color." ) );
+        add_effect( "RENDER3D_CLOUDS", to_translation( "3D clouds and cloud shadows" ),
+                    to_translation( "Render clouds and apply their shadows and sunlight attenuation to terrain and water, independently of the sky background." ) );
+        add_effect( "RENDER3D_FOG", to_translation( "3D atmospheric fog" ),
+                    to_translation( "Apply distance fog to terrain and include fog in the sky and water shaders." ) );
+        add_effect( "RENDER3D_LOCAL_LIGHTING", to_translation( "3D local lighting" ),
+                    to_translation( "Use the continuous local light map and colored light sources for 3D terrain lighting." ) );
+        add_effect( "RENDER3D_SHADOWS", to_translation( "3D sun shadows" ),
+                    to_translation( "Render sun shadows with percentage-closer soft shadows.  Also required for indirect sunlight." ) );
+        add_effect( "RENDER3D_GTAO", to_translation( "3D ambient occlusion (GTAO)" ),
+                    to_translation( "Render ground-truth ambient occlusion using the depth prepass and a blurred occlusion texture." ) );
+        add_effect( "RENDER3D_BOUNCE", to_translation( "3D indirect sunlight" ),
+                    to_translation( "Diffuse sunlight indoors and around transmitting openings.  Requires daylight and working 3D sun shadows." ) );
+        add_effect( "RENDER3D_WATER", to_translation( "3D advanced water" ),
+                    to_translation( "Render animated waves, reflections and refraction.  If false, water remains visible as ordinary static terrain." ) );
+        add_effect( "RENDER3D_PRECIPITATION", to_translation( "3D precipitation" ),
+                    to_translation( "Render rain and snow particles in the 3D view.  The general Animations and Rain animation options must also be enabled." ) );
+        add_effect( "RENDER3D_BLOOM", to_translation( "3D Bloom" ),
+                    to_translation( "Extract and blur bright emissive surfaces for a Bloom halo.  Emissive materials themselves remain visible when this is disabled." ) );
+        add_effect( "RENDER3D_COLOR_GRADING", to_translation( "3D color grading" ),
+                    to_translation( "Apply exposure, saturation, contrast and shadow/highlight color grading.  Required HDR tone mapping and output conversion remain active." ) );
+        add_effect( "RENDER3D_VIGNETTE", to_translation( "3D vignette" ),
+                    to_translation( "Darken the edges of the final 3D image independently of other color grading." ) );
+        add_effect( "RENDER3D_TILT_SHIFT", to_translation( "3D distant tilt-shift blur" ),
+                    to_translation( "Softly blur distant structural terrain near the top and bottom of the view.  Creature outlines are unaffected." ) );
     } );
 }
 
@@ -359,7 +411,8 @@ void add_graphics_overlay_and_minimap_options( options_manager &mgr )
                  to_translation( "Custom dark color RGB overlay - GREEN" ),
                  to_translation( "Specify RGB value for color GREEN for dark color overlay." ),
                  0, 255, 23, options_manager::COPT_CURSES_HIDE );
-        mgr.get_option( "MEMORY_RGB_DARK_GREEN" ).setPrerequisite( "MEMORY_MAP_MODE", "color_pixel_custom" );
+        mgr.get_option( "MEMORY_RGB_DARK_GREEN" ).setPrerequisite( "MEMORY_MAP_MODE",
+                "color_pixel_custom" );
         mgr.add( "MEMORY_RGB_DARK_BLUE", page_id, to_translation( "Custom dark color RGB overlay - BLUE" ),
                  to_translation( "Specify RGB value for color BLUE for dark color overlay." ),
                  0, 255, 19, options_manager::COPT_CURSES_HIDE );
@@ -368,17 +421,20 @@ void add_graphics_overlay_and_minimap_options( options_manager &mgr )
                  to_translation( "Custom bright color RGB overlay - RED" ),
                  to_translation( "Specify RGB value for color RED for bright color overlay." ),
                  0, 255, 241, options_manager::COPT_CURSES_HIDE );
-        mgr.get_option( "MEMORY_RGB_BRIGHT_RED" ).setPrerequisite( "MEMORY_MAP_MODE", "color_pixel_custom" );
+        mgr.get_option( "MEMORY_RGB_BRIGHT_RED" ).setPrerequisite( "MEMORY_MAP_MODE",
+                "color_pixel_custom" );
         mgr.add( "MEMORY_RGB_BRIGHT_GREEN", page_id,
                  to_translation( "Custom bright color RGB overlay - GREEN" ),
                  to_translation( "Specify RGB value for color GREEN for bright color overlay." ),
                  0, 255, 220, options_manager::COPT_CURSES_HIDE );
-        mgr.get_option( "MEMORY_RGB_BRIGHT_GREEN" ).setPrerequisite( "MEMORY_MAP_MODE", "color_pixel_custom" );
+        mgr.get_option( "MEMORY_RGB_BRIGHT_GREEN" ).setPrerequisite( "MEMORY_MAP_MODE",
+                "color_pixel_custom" );
         mgr.add( "MEMORY_RGB_BRIGHT_BLUE", page_id,
                  to_translation( "Custom bright color RGB overlay - BLUE" ),
                  to_translation( "Specify RGB value for color BLUE for bright color overlay." ),
                  0, 255, 163, options_manager::COPT_CURSES_HIDE );
-        mgr.get_option( "MEMORY_RGB_BRIGHT_BLUE" ).setPrerequisite( "MEMORY_MAP_MODE", "color_pixel_custom" );
+        mgr.get_option( "MEMORY_RGB_BRIGHT_BLUE" ).setPrerequisite( "MEMORY_MAP_MODE",
+                "color_pixel_custom" );
         mgr.add( "MEMORY_GAMMA", page_id, to_translation( "Custom gamma for overlay" ),
                  to_translation( "Specify gamma value for overlay." ),
                  1.0f, 3.0f, 1.6f, 0.1f, options_manager::COPT_CURSES_HIDE );
@@ -506,7 +562,8 @@ void add_graphics_display_options( options_manager &mgr )
                  false, color_modulated_hide );
         mgr.add( "SCALING_MODE", page_id, to_translation( "Scaling mode" ),
                  to_translation( "Sets the scaling mode, 'none' (default) displays at the game's native resolution, 'nearest' uses low-quality but fast scaling, and 'linear' provides high-quality scaling." ),
-        {   { "none", to_translation( "No scaling" ) },
+        {
+            { "none", to_translation( "No scaling" ) },
             { "nearest", to_translation( "Nearest neighbor" ) },
             { "linear", to_translation( "Linear filtering" ) }
         }, "none", options_manager::COPT_CURSES_HIDE );
@@ -530,6 +587,8 @@ void options_manager::add_options_graphics()
     add_empty_line( "graphics" );
     add_graphics_font_options( *this );
     add_graphics_tileset_options( *this, build_tilesets_list() );
+    add_empty_line( "graphics" );
+    add_graphics_render3d_options( *this );
     add_empty_line( "graphics" );
     add_graphics_overlay_and_minimap_options( *this );
     add_empty_line( "graphics" );
