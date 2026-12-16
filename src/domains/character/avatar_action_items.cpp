@@ -62,6 +62,7 @@
 #include "domains/character/world_ui_session.h"
 #include "domains/movement/walking.h"
 #include "domains/character/char_combat_ops.h"
+#include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
@@ -136,7 +137,7 @@ void avatar_action::eat( Character &you, item_location &loc )
 
 void avatar_action::eat_or_use( Character &you, item_location loc )
 {
-    if( loc && ccb::domains::items::is_medical_tool( *(loc) ) ) {
+    if( loc && ccb::domains::items::is_medical_tool( *( loc ) ) ) {
         avatar_action::use_item( you, loc, "heal" );
     } else {
         avatar_action::eat( you, loc );
@@ -455,9 +456,9 @@ static bool resolve_gun_use_choice( Character &you, item_location &loc, const st
         options.push_back( { "manage", _( "Manage gun modifications" ), true } );
         options.push_back( { "activate", _( "Activate item" ), true } );
         const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                you.world(),
-            ccb::protocol::ChoiceSpec::select_one(
-                "item::use_gun_choice", loc->tname(), std::move( options ) ) );
+                    you.world(),
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "item::use_gun_choice", loc->tname(), std::move( options ) ) );
         if( ans == nullptr || ans->cancelled ||
             ( ans->selected_id != "manage" && ans->selected_id != "activate" ) ) {
             return false;
@@ -511,10 +512,10 @@ static bool confirm_and_short_wet_item( Character &you, item_location &loc )
         return true;
     }
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-            you.world(),
-        ccb::protocol::ChoiceSpec::confirm(
-            "item::use_wet",
-            _( "This item is still wet and it will break if you turn it on.  Proceed?" ) ) );
+                you.world(),
+                ccb::protocol::ChoiceSpec::confirm(
+                    "item::use_wet",
+                    _( "This item is still wet and it will break if you turn it on.  Proceed?" ) ) );
     if( ans != nullptr && ans->confirmed && !ans->cancelled ) {
         loc->deactivate();
         if( !ccb::domains::items::has_fault_of_type( *loc, "wet" ) ) {
@@ -609,6 +610,14 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
 
     // Submit the original source before obtain/overflow can mutate the replica.
     // Native medication use already follows the consumption activity path.
+    static const itype_id itype_disassembly( "disassembly" );
+    if( loc->typeId() == itype_disassembly &&
+        ( selected_method.empty() || selected_method == "DISASSEMBLE" ) ) {
+        if( !ccb::domains::character::cant_do_mounted( you ) ) {
+            ccb::domains::character::disassemble( you, loc, false );
+        }
+        return;
+    }
     if( try_dispatch_client_use_item( you, loc, method, selected_method ) ) {
         return;
     }

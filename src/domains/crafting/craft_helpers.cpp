@@ -245,7 +245,7 @@ std::optional<tripoint_bub_ms> craft_placement_target(
                 target = adj;
             }
         } else if( const std::optional<vpart_reference> vp = here.veh_at(
-                adj ).part_with_feature( "WORKBENCH", true ) ) {
+                       adj ).part_with_feature( "WORKBENCH", true ) ) {
             if( const std::optional<vpslot_workbench> &wb_info = vp->part().info().workbench_info ) {
                 if( wb_info->multiplier > best_bench_multi ) {
                     best_bench_multi = wb_info->multiplier;
@@ -270,7 +270,8 @@ bool step_has_env_requirements( const recipe_step &step )
 // that needs draining even if the step has no step-level env requirement.
 bool step_has_charged_alloc( const item &craft, int idx )
 {
-    const std::vector<std::vector<step_tool_alloc>> &allocs = ccb::domains::items::get_step_tool_allocs( craft );
+    const std::vector<std::vector<step_tool_alloc>> &allocs = ccb::domains::items::get_step_tool_allocs(
+                craft );
     if( idx < 0 || idx >= static_cast<int>( allocs.size() ) ) {
         return false;
     }
@@ -287,7 +288,8 @@ bool step_has_charged_alloc( const item &craft, int idx )
 bool step_wants_env_poll( const item &craft, const recipe_step &step, int idx )
 {
     return step_has_env_requirements( step ) || step_has_charged_alloc( craft, idx ) ||
-           !ccb::domains::items::get_reservations( craft ).empty() || ccb::domains::items::get_reserved_tile( craft ).has_value();
+           !ccb::domains::items::get_reservations( craft ).empty() ||
+           ccb::domains::items::get_reserved_tile( craft ).has_value();
 }
 
 Character *resolve_crafter( ccb::sim::WorldRuntime *rt, const character_id &cid )
@@ -588,8 +590,9 @@ void strip_disassembly_contents( item &value, std::vector < disassembly_extra > 
                                  const time_point &now )
 {
     auto removed = value.remove_items_with( []( const item & part ) {
-        return !ccb::domains::items::is_irremovable( part ) && ( part.is_gunmod() || ccb::domains::items::is_toolmod( part ) ||
-                                           ( part.is_magazine() && !part.is_tool() ) );
+        return !ccb::domains::items::is_irremovable( part ) && ( part.is_gunmod() ||
+                ccb::domains::items::is_toolmod( part ) ||
+                ( part.is_magazine() && !part.is_tool() ) );
     } );
     if( extras ) {
         for( item &part : removed ) {
@@ -638,13 +641,14 @@ item_location place_disassembly_result( Character &who, map &here, item_location
         return lifetime && context && who.mind().activity.identity_generation() == generation &&
                who.pos_abs() == origin;
     };
-    if( here.veh_at( position ).cargo() && ccb::domains::items::is_bucket_nonempty( *(source) ) ) {
+    if( here.veh_at( position ).cargo() && ccb::domains::items::is_bucket_nonempty( *( source ) ) ) {
         item emptied( *source );
         std::vector < disassembly_extra > contents;
         spill_disassembly_contents( emptied, &contents );
         std::vector < item_location > spilled;
         for( disassembly_extra &content : contents ) {
-            item &stored = ccb::domains::maps::add_item_unprocessed( here,  position, std::move( content.value ) );
+            item &stored = ccb::domains::maps::add_item_unprocessed( here,  position,
+                           std::move( content.value ) );
             if( !stored.is_null() ) {
                 spilled.emplace_back( map_cursor( here, position ), &stored );
             }
@@ -655,15 +659,16 @@ item_location place_disassembly_result( Character &who, map &here, item_location
         source.on_contents_changed();
         for( const item_location &liquid : spilled ) {
             if( !continuing() || !source ||
-                !source->stacks_with( emptied, true, false, false, 0, 999, true ) ) {
+                !ccb::domains::items::same_snapshot( *source, emptied ) ) {
                 return source;
             }
             if( liquid ) {
-                ccb::domains::maps::transfer_item_or_charges( here,  position, liquid, item( *liquid ), who, 1, true );
+                ccb::domains::maps::transfer_item_or_charges( here,  position, liquid, item( *liquid ), who, 1,
+                        true );
             }
         }
         if( !continuing() || !source ||
-            !source->stacks_with( emptied, true, false, false, 0, 999, true ) ) {
+            !ccb::domains::items::same_snapshot( *source, emptied ) ) {
             return source;
         }
     }
@@ -676,7 +681,8 @@ item_location place_disassembly_result( Character &who, map &here, item_location
         }
     }
     item_location result;
-    ccb::domains::maps::transfer_item_or_charges( here,  position, source, item( *source ), who, 1, true, &result );
+    ccb::domains::maps::transfer_item_or_charges( here,  position, source, item( *source ), who, 1,
+            true, &result );
     return result ? result : source;
 }
 

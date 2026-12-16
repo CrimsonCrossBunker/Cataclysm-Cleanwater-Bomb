@@ -160,6 +160,7 @@
 static const flag_id json_flag_CALORIES_INTAKE( "CALORIES_INTAKE" );
 static const flag_id json_flag_CALORIE_BURN( "CALORIE_BURN" );
 
+static const itype_id itype_disassembly( "disassembly" );
 static const itype_id itype_water_clean( "water_clean" );
 static const trait_id trait_SAPROPHAGE( "SAPROPHAGE" );
 static const trait_id trait_SAPROVORE( "SAPROVORE" );
@@ -186,8 +187,10 @@ class disassemble_inventory_preset : public inventory_selector_preset
                 if( req.is_empty() ) {
                     return std::string();
                 }
-                const item *i = loc.get_item();
-                std::vector<item_comp> components = ccb::domains::items::get_uncraft_components( *(i) );
+                std::vector<item_comp> components =
+                    loc->typeId() == itype_disassembly && !loc->components.empty() ?
+                    ccb::domains::items::get_uncraft_components( loc->components.only_item() ) :
+                    ccb::domains::items::get_uncraft_components( *loc );
                 std::sort( components.begin(), components.end() );
                 auto it = components.begin();
                 while( ( it = std::adjacent_find( it, components.end() ) ) != components.end() ) {
@@ -201,8 +204,12 @@ class disassemble_inventory_preset : public inventory_selector_preset
             }, _( "YIELD" ) );
 
             append_cell( [ this ]( const item_location & loc ) {
-                return to_string_clipped( get_recipe( loc ).time_to_craft( get_player_character(),
-                        {}, recipe_time_flag::ignore_proficiencies ) );
+                time_duration time = get_recipe( loc ).time_to_craft(
+                                         get_player_character(), {}, recipe_time_flag::ignore_proficiencies );
+                if( loc->typeId() == itype_disassembly ) {
+                    time = time * std::max( 0.0, ( 10000000 - loc->item_counter ) / 10000000.0 );
+                }
+                return to_string_clipped( time );
             }, _( "TIME" ) );
         }
 
@@ -220,7 +227,9 @@ class disassemble_inventory_preset : public inventory_selector_preset
 
     protected:
         const recipe &get_recipe( const item_location &loc ) const {
-            return recipe_dictionary::get_uncraft( loc->typeId() );
+            return loc->typeId() == itype_disassembly && loc->is_craft() ?
+                   ccb::domains::items::get_making( *loc ) :
+                   recipe_dictionary::get_uncraft( loc->typeId() );
         }
 
     private:
@@ -298,7 +307,7 @@ class comestible_inventory_preset : public inventory_selector_preset
                 int converted_volume_scale = 0;
                 const int charges = std::max( it.charges, 1 );
                 const double converted_volume = round_up( convert_volume( it.volume().value() / charges,
-                    &converted_volume_scale ), 2 );
+                                                &converted_volume_scale ), 2 );
 
                 //~ Eat menu Volume: <num><unit>
                 return string_format( _( "%.2f%s" ), converted_volume, volume_units_abbr() );
@@ -310,7 +319,8 @@ class comestible_inventory_preset : public inventory_selector_preset
                 if( !it.type->comestible ) {
                     return std::string();
                 }
-                const int calories_per_effective_volume = ccb::domains::character::compute_calories_per_effective_volume( you,  it );
+                const int calories_per_effective_volume =
+                    ccb::domains::character::compute_calories_per_effective_volume( you,  it );
                 // Show empty cell instead of 0.
                 if( calories_per_effective_volume == 0 ) {
                     return std::string();
@@ -348,7 +358,7 @@ class comestible_inventory_preset : public inventory_selector_preset
             append_cell( [ this, &player_character ]( const item_location & loc ) {
                 if( ccb::domains::character::can_estimate_rot( player_character ) ) {
                     if( loc->is_comestible() && loc->get_comestible()->spoils > 0_turns ) {
-                        if( !ccb::domains::items::rotten( *(loc) ) ) {
+                        if( !ccb::domains::items::rotten( *( loc ) ) ) {
                             return get_time_left_rounded( loc );
                         }
                     }
@@ -360,7 +370,8 @@ class comestible_inventory_preset : public inventory_selector_preset
         }
 
         bool is_shown( const item_location &loc ) const override {
-            return ( loc->is_comestible() && ccb::domains::character::can_consume_as_is( you,  *loc ) ) || ccb::domains::items::is_medical_tool( *(loc) );
+            return ( loc->is_comestible() && ccb::domains::character::can_consume_as_is( you,  *loc ) ) ||
+                   ccb::domains::items::is_medical_tool( *( loc ) );
         }
 
         std::string get_denial( const item_location &loc ) const override {
@@ -380,13 +391,15 @@ class comestible_inventory_preset : public inventory_selector_preset
                 return _( "Can't consume spilt gasses." );
             }
 
-            if( med.is_medication() && !ccb::domains::character::can_use_heal_item( you,  med ) && !med.is_craft() ) {
+            if( med.is_medication() && !ccb::domains::character::can_use_heal_item( you,  med ) &&
+                !med.is_craft() ) {
                 return _( "Your biology is not compatible with that item." );
             }
 
             const item &it = *loc;
             const ret_val<edible_rating> res =
-                ccb::domains::items::is_medical_tool( it ) ? ret_val<edible_rating>::make_success() : ccb::domains::character::can_eat( you,  it );
+                ccb::domains::items::is_medical_tool( it ) ? ret_val<edible_rating>::make_success() :
+                ccb::domains::character::can_eat( you,  it );
 
             if( !res.success() ) {
                 return res.str();
@@ -411,7 +424,7 @@ class comestible_inventory_preset : public inventory_selector_preset
         int get_order( const item_location &loc, const time_duration &time ) const {
             if( loc->typeId() == itype_water_clean ) {
                 return 0;
-            } else if( ccb::domains::items::rotten( *(loc) ) ) {
+            } else if( ccb::domains::items::rotten( *( loc ) ) ) {
                 if( you.has_trait( trait_SAPROPHAGE ) || you.has_trait( trait_SAPROVORE ) ) {
                     return 1;
                 } else {
@@ -571,7 +584,8 @@ static std::string get_consume_needs_hint( Character &you )
         }
 
         const int &guessed_daily_vit_quantity = you.get_daily_vitamin( v.id, false );
-        const int &vit_percent = ccb::domains::character::vitamin_RDA( you,  v.id, guessed_daily_vit_quantity );
+        const int &vit_percent = ccb::domains::character::vitamin_RDA( you,  v.id,
+                                 guessed_daily_vit_quantity );
 
         if( has_tracker ) {
             desc = std::make_pair( string_format( _( "%s: %d%%.  " ), v.name(), vit_percent ), c_white );
@@ -645,10 +659,10 @@ item_location game_menus::inv::consume( const std::string &comestible_type_filte
     std::string none_message = you.mind().activity.str_values.size() == 2 ?
                                _( "You have nothing else to consume." ) : _( "You have nothing to consume." );
     item_location returned_location = inv_internal( you, preset,
-        _( "Consume item" ), 1,
-        none_message,
-        get_consume_needs_hint( you ),
-        loc, false, true );
+                                      _( "Consume item" ), 1,
+                                      none_message,
+                                      get_consume_needs_hint( you ),
+                                      loc, false, true );
     if( returned_location == item_location::nowhere ) {
         uistate.consume_uistate.clear();
         if( you.world() != nullptr ) {

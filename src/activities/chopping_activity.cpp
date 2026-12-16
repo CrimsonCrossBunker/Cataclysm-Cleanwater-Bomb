@@ -64,7 +64,8 @@ map &target_map( const Creature &who )
 int chopping_work_moves( Character &who, const item &tool )
 {
     const int quality = ccb::domains::items::get_quality( tool,  quality_id( "AXE" ) );
-    const int attr = tool.has_flag( flag_POWERED ) ? who.get_dex() : ccb::domains::character::get_arm_str( who );
+    const int attr = tool.has_flag( flag_POWERED ) ? who.get_dex() :
+                     ccb::domains::character::get_arm_str( who );
     int moves = to_moves<int>( time_duration::from_minutes( 60 - attr ) / std::pow( 2, quality - 1 ) );
     moves *= 1.0f - ccb::domains::character::get_num_crafting_helpers( who,  3 ) / 10.0f;
     return moves;
@@ -94,7 +95,7 @@ bool start_chopping_work( Character &who, const item_location &tool,
     const bool tree = here.has_flag( ter_furn_flag::TFLAG_TREE, here.get_bub( position ) );
     const auto source = owned_tool_activity_source::capture( who, tool, position );
     if( !source.valid( who, tool, tree ? adjacent_tool_action::tree : adjacent_tool_action::logs ) ||
-        !ccb::domains::items::ammo_sufficient( *(tool),  &who, tree ? "CHOP_TREE" : "CHOP_LOGS" ) ) {
+        !ccb::domains::items::ammo_sufficient( *( tool ),  &who, tree ? "CHOP_TREE" : "CHOP_LOGS" ) ) {
         return false;
     }
     const int moves = chopping_work_moves( who, *tool );
@@ -104,16 +105,17 @@ bool start_chopping_work( Character &who, const item_location &tool,
             who.add_msg_if_player( m_info, _( "%s helps with this task…" ), helpers[i]->get_name() );
         }
     }
-    player_activity proposed = tree ? player_activity( chop_tree_activity_actor( moves, tool,
-        automatic ) ) :
-                               player_activity( chop_logs_activity_actor( moves, tool ) );
+    player_activity proposed =
+        tree ? player_activity( chop_tree_activity_actor( moves, tool, automatic, source ) ) :
+        player_activity( chop_logs_activity_actor( moves, tool, source ) );
     proposed.placement = position;
     proposed.set_execution( activity_execution::authoritative );
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
     const activity_id type = proposed.id();
     who.assign_activity( proposed );
-    return lifetime && context && who.mind().activity.id() == type && who.mind().activity.placement == position;
+    return lifetime && context && who.mind().activity.id() == type &&
+           who.mind().activity.placement == position;
 }
 
 namespace
@@ -181,6 +183,23 @@ bool chop_logs_activity_actor::continue_work( player_activity &act, Character &w
     return continue_chopping( act, who, tool, source, false );
 }
 
+bool chop_logs_activity_actor::can_resume_with_internal( const activity_actor &other,
+        const Character &who ) const
+{
+    const chop_logs_activity_actor &next = static_cast<const chop_logs_activity_actor &>( other );
+    return source && next.source && source->operator_id == who.getID() &&
+           source->target.position == next.source->target.position &&
+           source->target.matches( target_map( who ) ) && tool == next.tool;
+}
+
+void chop_logs_activity_actor::set_resume_values_internal( const activity_actor &other,
+        const Character & )
+{
+    const chop_logs_activity_actor &next = static_cast<const chop_logs_activity_actor &>( other );
+    tool = next.tool;
+    source = next.source;
+}
+
 void chop_logs_activity_actor::start( player_activity &act, Character &who )
 {
     act.moves_total = moves;
@@ -232,7 +251,8 @@ void chop_logs_activity_actor::finish( player_activity &act, Character &who )
             return;
         }
         if( result ) {
-            ccb::domains::maps::transfer_item_or_charges( here,  position, result, item( *result ), who, 1, true );
+            ccb::domains::maps::transfer_item_or_charges( here,  position, result, item( *result ), who, 1,
+                    true );
         }
     }
     if( lifetime && context ) {
@@ -262,6 +282,26 @@ std::unique_ptr<activity_actor> chop_logs_activity_actor::deserialize( JsonValue
 bool chop_tree_activity_actor::continue_work( player_activity &act, Character &who )
 {
     return continue_chopping( act, who, tool, source, true );
+}
+
+bool chop_tree_activity_actor::can_resume_with_internal( const activity_actor &other,
+        const Character &who ) const
+{
+    const chop_tree_activity_actor &next = static_cast<const chop_tree_activity_actor &>( other );
+    return automatic == next.automatic && source && next.source &&
+           source->operator_id == who.getID() &&
+           source->target.position == next.source->target.position &&
+           source->target.matches( target_map( who ) ) && tool == next.tool;
+}
+
+void chop_tree_activity_actor::set_resume_values_internal( const activity_actor &other,
+        const Character & )
+{
+    const chop_tree_activity_actor &next = static_cast<const chop_tree_activity_actor &>( other );
+    tool = next.tool;
+    source = next.source;
+    waiting_for_direction = false;
+    direction.reset();
 }
 
 void chop_tree_activity_actor::start( player_activity &act, Character &who )
@@ -397,7 +437,8 @@ bool available_plank_tool( Character &who, const item_location &tool, bool autom
 {
     return tool && !tool->is_broken() &&
            resolve_item_source( who, target_map( who ), capture_item_source( who, tool ) ) == tool &&
-           ( automatic ? ccb::domains::items::get_quality( *(tool),  quality_id( "AXE" ) ) >= 1 : tool->type->can_use( "LUMBER" ) );
+           ( automatic ? ccb::domains::items::get_quality( *( tool ),
+                   quality_id( "AXE" ) ) >= 1 : tool->type->can_use( "LUMBER" ) );
 }
 } // namespace
 
@@ -444,7 +485,7 @@ bool start_plank_work( Character &who, const item_location &tool, const lumber_s
     map &here = target_map( who );
     if( who.is_dead_state() || who.is_mounted() || who.has_effect( efftype_id( "incorporeal" ) ) ||
         ( who.mind().activity && !automatic ) || !available_plank_tool( who, tool, automatic ) ||
-        !ccb::domains::items::ammo_sufficient( *(tool),  &who, "LUMBER" ) ) {
+        !ccb::domains::items::ammo_sufficient( *( tool ),  &who, "LUMBER" ) ) {
         return false;
     }
     item_location log = resolve_item_source( who, here, selection.log );
@@ -464,7 +505,7 @@ bool start_plank_work( Character &who, const item_location &tool, const lumber_s
                who.pos_abs() == origin;
     };
     const int count = log->count();
-    ccb::domains::items::handle_pickup_ownership( *(log),  who );
+    ccb::domains::items::handle_pickup_ownership( *( log ),  who );
     if( !continuing() || !available_plank_tool( who, tool, automatic ) ||
         resolve_item_source( who, here, selection.log ) != log || !available_log( who, log ) ||
         log->count() != count ) {
@@ -571,7 +612,8 @@ void chop_planks_activity_actor::finish( player_activity &act, Character &who )
             return;
         }
         if( result ) {
-            ccb::domains::maps::transfer_item_or_charges( here,  position, result, item( *result ), who, 1, true );
+            ccb::domains::maps::transfer_item_or_charges( here,  position, result, item( *result ), who, 1,
+                    true );
         }
     }
     if( !lifetime || !context ) {
@@ -579,11 +621,11 @@ void chop_planks_activity_actor::finish( player_activity &act, Character &who )
     }
     if( planks > 0 ) {
         who.add_msg_if_player( m_good, n_gettext( "You produce %d plank.", "You produce %d planks.",
-                planks ), planks );
+                               planks ), planks );
     }
     if( scraps > 0 ) {
         who.add_msg_if_player( m_good, n_gettext( "You produce %d splinter.", "You produce %d splinters.",
-                scraps ), scraps );
+                               scraps ), scraps );
     }
     if( planks < max_planks / 2 ) {
         who.add_msg_if_player( m_bad, _( "You waste a lot of the wood." ) );

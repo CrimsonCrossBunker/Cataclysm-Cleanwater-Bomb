@@ -129,7 +129,8 @@ bool valid_adjacent_tool_target( adjacent_tool_action action, const Character &w
                    here.ter( pos )->prying->valid();
         case adjacent_tool_action::mine:
         case adjacent_tool_action::drill:
-            return !who.is_underwater() && !ccb::domains::maps::impassable_field_at( here,  pos ) && !here.veh_at( pos ) &&
+            return !who.is_underwater() && !ccb::domains::maps::impassable_field_at( here,  pos ) &&
+                   !here.veh_at( pos ) &&
                    here.has_flag( ter_furn_flag::TFLAG_MINEABLE, pos ) &&
                    ( action != adjacent_tool_action::drill ||
                      !here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_WALL, pos ) ||
@@ -139,7 +140,9 @@ bool valid_adjacent_tool_target( adjacent_tool_action action, const Character &w
                 return !here.furn( pos )->lockpick_result.is_null();
             }
             const auto part = here.veh_at( pos );
-            return ( part && ccb::domains::vehicles::interaction::next_part_to_unlock( part->vehicle(),  part->part_index() ) >= 0 ) ||
+            return ( part &&
+                     ccb::domains::vehicles::interaction::next_part_to_unlock( part->vehicle(),
+                             part->part_index() ) >= 0 ) ||
                    !here.ter( pos )->lockpick_result.is_null();
         }
         case adjacent_tool_action::none:
@@ -164,9 +167,11 @@ std::optional<tripoint_abs_ms> query_adjacent_tool_target( adjacent_tool_action 
     };
     const std::optional<ccb::protocol::world_coord> target_wc =
         ccb::sim::prompts::choose_adjacent_highlight_pred( here, prompt,
-            _( "There is no suitable target nearby." ),
-            [&valid]( const ccb::protocol::world_coord c ) { return valid( tripoint_bub_ms( c.x, c.y, c.z ) ); },
-            false );
+                _( "There is no suitable target nearby." ),
+    [&valid]( const ccb::protocol::world_coord c ) {
+        return valid( tripoint_bub_ms( c.x, c.y, c.z ) );
+    },
+    false );
     if( !target_wc ) {
         return std::nullopt;
     }
@@ -218,7 +223,8 @@ bool query_oxytorch_work( Character &who, const item &tool, const tripoint_abs_m
     owned.tool_source = capture_item_source( who, source );
     player_activity proposed( oxytorch_activity_actor( position, source, owned ) );
     proposed.set_execution( activity_execution::authoritative );
-    const bool resume = !who.mind().backlog.empty() && who.mind().backlog.front().can_resume_with( proposed, who );
+    const bool resume = !who.mind().backlog.empty() &&
+                        who.mind().backlog.front().can_resume_with( proposed, who );
     const int moves = resume ? who.mind().backlog.front().moves_left : to_moves<int>( duration );
     return ccb::domains::items::ammo_sufficient( tool,  &who, moves / 100 ) ||
            ccb::sim::prompts::confirm_actor_yn_or_decline(
@@ -237,8 +243,9 @@ bool start_metal_cutting_work( Character &who, const item_location &tool,
         resolve_item_source( who, here, capture_item_source( who, tool ) ) != tool ||
         !valid_adjacent_tool_target( action, who, here, *tool, target ) ||
         !tool->type->get_use( action == adjacent_tool_action::torch ? "OXYTORCH" : "BOLTCUTTERS" ) ||
-        !ccb::domains::items::ammo_sufficient( *(tool),  &who, action == adjacent_tool_action::torch ? "OXYTORCH" :
-                                "BOLTCUTTERS" ) ) {
+        !ccb::domains::items::ammo_sufficient( *( tool ),  &who,
+                action == adjacent_tool_action::torch ? "OXYTORCH" :
+                "BOLTCUTTERS" ) ) {
         return false;
     }
     if( action == adjacent_tool_action::torch &&
@@ -294,7 +301,8 @@ tool_activity_target tool_activity_target::capture( map &here, const tripoint_ab
     if( const auto part = here.veh_at( pos ) ) {
         part->vehicle().ensure_uid();
         result.vehicle = part->vehicle().uid().get_value();
-        const int locked = ccb::domains::vehicles::interaction::next_part_to_unlock( part->vehicle(),  part->part_index() );
+        const int locked = ccb::domains::vehicles::interaction::next_part_to_unlock( part->vehicle(),
+                           part->part_index() );
         if( locked >= 0 ) {
             result.locked_part = part->vehicle().part( locked ).get_base().uid().get_value();
         }
@@ -446,10 +454,11 @@ bool start_tilling_work( Character &who, const item_location &tool,
             return false;
         }
     } else if( !source.valid( who, tool, adjacent_tool_action::till ) ||
-               !tool->type->can_use( "MAKEMOUND" ) || !ccb::domains::items::ammo_sufficient( *(tool),  &who, "MAKEMOUND" ) ) {
+               !tool->type->can_use( "MAKEMOUND" ) ||
+               !ccb::domains::items::ammo_sufficient( *( tool ),  &who, "MAKEMOUND" ) ) {
         return false;
     }
-    player_activity proposed( churn_activity_actor( 18000, tool ) );
+    player_activity proposed( churn_activity_actor( 18000, tool, source ) );
     proposed.placement = position;
     proposed.set_execution( activity_execution::authoritative );
     const character_action_guard lifetime( who );

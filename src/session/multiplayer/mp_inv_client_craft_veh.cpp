@@ -115,9 +115,10 @@ void client_resume_craft( ccb::sim::WorldRuntime &rt, const item_location &sourc
     world_session &session = *rt.multiplayer_session();
     Character &who = rt.u();
     const auto *ops = rt.session_domain_ops();
-    if( !source || !source->is_craft() || !is_client_mode( session ) ||
-        is_client_waiting_for_ack( session ) || who.get_moves() <= 0 ||
-        ( ops != nullptr && ops->cant_do_mounted( who ) ) ) {
+    static const itype_id itype_disassembly( "disassembly" );
+    if( !source || !source->is_craft() || source->typeId() == itype_disassembly ||
+        !is_client_mode( session ) || is_client_waiting_for_ack( session ) ||
+        who.get_moves() <= 0 || ( ops != nullptr && ops->cant_do_mounted( who ) ) ) {
         return;
     }
     const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( &rt ) );
@@ -218,6 +219,60 @@ void client_start_item_move( ccb::sim::WorldRuntime &rt, const item_move_selecti
     }
 }
 
+namespace
+{
+
+template<typename CurrentFn>
+bool prompt_vehicle_install_options( ccb::sim::WorldRuntime &rt, const vehicle &target,
+                                     const vpart_info &info,
+                                     vehicle_work_selection &selection,
+                                     const CurrentFn &current )
+{
+    if( info.variants.size() > 1 ) {
+        std::vector<std::string> choices;
+        std::vector<ccb::protocol::ChoiceOption> options;
+        choices.reserve( info.variants.size() );
+        options.reserve( info.variants.size() );
+        for( const auto &[id, variant] : info.variants ) {
+            options.push_back( { id, variant.get_label(), true } );
+            choices.push_back( id );
+        }
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "mp::vehicle_part_variant", _( "Choose cosmetic variant:" ), std::move( options ) ) );
+        if( !current() ) {
+            return false;
+        }
+        if( ans != nullptr && !ans->cancelled && ans->selected_index &&
+            *ans->selected_index >= 0 &&
+            static_cast<size_t>( *ans->selected_index ) < choices.size() ) {
+            selection.variant = choices[*ans->selected_index];
+        }
+    }
+    if( info.has_flag( VPFLAG_CONE_LIGHT ) || info.has_flag( VPFLAG_WIDE_CONE_LIGHT ) ||
+        info.has_flag( VPFLAG_HALF_CIRCLE_LIGHT ) ) {
+        const int default_dir = static_cast<int>( units::to_degrees( target.face.dir() ) );
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
+                ccb::protocol::ChoiceSpec::integer_input(
+                    "mp::vehicle_part_direction_deg",
+                    _( "Choose direction in degrees (0-359):" ),
+                    true, default_dir ) );
+        if( ans == nullptr &&
+            ccb::sim::active_choice_session( &rt ) != nullptr &&
+            ccb::sim::active_choice_session( &rt )->has_pending_choice() ) {
+            return false;
+        }
+        if( ans != nullptr && !ans->cancelled && ans->int_value ) {
+            selection.direction = *ans->int_value;
+        } else {
+            selection.direction = default_dir;
+        }
+    }
+    return true;
+}
+
+} // namespace
+
 void client_start_vehicle_work( map &here, vehicle_action action, vehicle &target,
                                 const tripoint_rel_ms &mount, const vpart_info &info,
                                 const vehicle_part *part, const item_location &refill,
@@ -247,7 +302,8 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
         : ccb::protocol::world_coord{};
     selection.position = action == VEHICLE_INSTALL
                          ? tripoint_abs_ms{ abs_mount.x, abs_mount.y, abs_mount.z }
-                         : target.abs_part_pos( *part );
+                         :
+                         target.abs_part_pos( *part );
     selection.mount = mount;
     selection.vehicle_uid = target.uid().get_value();
     selection.part_uid = action == VEHICLE_INSTALL ? 0 : part->get_base().uid().get_value();
@@ -278,11 +334,11 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
     };
     if( target.has_owner() && !target.is_owned_by( who ) ) {
         const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
-            ccb::protocol::ChoiceSpec::confirm(
-                "mp::vehicle_work_theft",
-                string_format(
-                    _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
-                    target.get_owner_name() ) ) );
+                ccb::protocol::ChoiceSpec::confirm(
+                    "mp::vehicle_work_theft",
+                    string_format(
+                        _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
+                        target.get_owner_name() ) ) );
         const bool proceed = ans != nullptr && ans->confirmed && !ans->cancelled;
         if( !proceed || !current() ) {
             return;
@@ -296,47 +352,9 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
         selection.allow_refill_theft = true;
     }
 
-    if( action == VEHICLE_INSTALL ) {
-        if( info.variants.size() > 1 ) {
-            std::vector<std::string> choices;
-            std::vector<ccb::protocol::ChoiceOption> options;
-            choices.reserve( info.variants.size() );
-            options.reserve( info.variants.size() );
-            for( const auto &[id, variant] : info.variants ) {
-                options.push_back( { id, variant.get_label(), true } );
-                choices.push_back( id );
-            }
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
-                    ccb::protocol::ChoiceSpec::select_one(
-                        "mp::vehicle_part_variant", _( "Choose cosmetic variant:" ), std::move( options ) ) );
-            if( !current() ) {
-                return;
-            }
-            if( ans != nullptr && !ans->cancelled && ans->selected_index &&
-                *ans->selected_index >= 0 &&
-                static_cast<size_t>( *ans->selected_index ) < choices.size() ) {
-                selection.variant = choices[*ans->selected_index];
-            }
-        }
-        if( info.has_flag( VPFLAG_CONE_LIGHT ) || info.has_flag( VPFLAG_WIDE_CONE_LIGHT ) ||
-            info.has_flag( VPFLAG_HALF_CIRCLE_LIGHT ) ) {
-            const int default_dir = static_cast<int>( units::to_degrees( target.face.dir() ) );
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
-                    ccb::protocol::ChoiceSpec::integer_input(
-                        "mp::vehicle_part_direction_deg",
-                        _( "Choose direction in degrees (0-359):" ),
-                        true, default_dir ) );
-            if( ans == nullptr &&
-                ccb::sim::active_choice_session( &rt ) != nullptr &&
-                ccb::sim::active_choice_session( &rt )->has_pending_choice() ) {
-                return;
-            }
-            if( ans != nullptr && !ans->cancelled && ans->int_value ) {
-                selection.direction = *ans->int_value;
-            } else {
-                selection.direction = default_dir;
-            }
-        }
+    if( action == VEHICLE_INSTALL &&
+        !prompt_vehicle_install_options( rt, target, info, selection, current ) ) {
+        return;
     }
     if( !current() ) {
         return;
@@ -376,7 +394,7 @@ void client_start_smash( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &posi
                               !at->vehicle().is_owned_by( who ) ? at->vehicle().get_owner_name() : std::string();
     if( !warning.empty() ) {
         const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
-            ccb::protocol::ChoiceSpec::confirm( "mp::smash_faction_warning", warning ) );
+                ccb::protocol::ChoiceSpec::confirm( "mp::smash_faction_warning", warning ) );
         if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
             return;
         }
@@ -386,11 +404,11 @@ void client_start_smash( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &posi
     }
     if( !owner.empty() ) {
         const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
-            ccb::protocol::ChoiceSpec::confirm(
-                "mp::smash_vehicle_owner",
-                string_format(
-                    _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
-                    owner ) ) );
+                ccb::protocol::ChoiceSpec::confirm(
+                    "mp::smash_vehicle_owner",
+                    string_format(
+                        _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
+                        owner ) ) );
         if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
             return;
         }

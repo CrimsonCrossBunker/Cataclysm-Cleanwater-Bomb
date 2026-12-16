@@ -144,7 +144,8 @@ static std::list<item> obtain_activity_items( std::vector<drop_or_stash_item_inf
             consumed_moves = loc.obtain_cost( who, it->count() );
         } else {
             // Pure cost to handling item excluding overhead.
-            consumed_moves = std::max( ccb::domains::character::item_handling_cost( who,  *loc, true, 0, it->count(), true ), 1 );
+            consumed_moves = std::max( ccb::domains::character::item_handling_cost( who,  *loc, true, 0,
+                                       it->count(), true ), 1 );
         }
         if( ( who.world() != nullptr && who.world()->controls() != nullptr ?
               who.world()->controls()->controlled( who ) : who.has_native_player_control() ) &&
@@ -340,6 +341,20 @@ void harvest_activity_actor::start( player_activity &act, Character &who )
     act.moves_left = act.moves_total;
 }
 
+bool harvest_activity_actor::can_resume_with_internal( const activity_actor &other,
+        const Character &who ) const
+{
+    const harvest_activity_actor &actor = static_cast<const harvest_activity_actor &>( other );
+    return target == actor.target && auto_forage == actor.auto_forage &&
+           ( !operator_id.is_valid() || operator_id == who.getID() ) &&
+           ( !actor.operator_id.is_valid() || !operator_id.is_valid() ||
+             operator_id == actor.operator_id ) &&
+           ( !surface || surface->matches( target_map( who ) ) ) &&
+           ( actor.harvest.is_null() ||
+             ( harvest == actor.harvest && exam_furn == actor.exam_furn &&
+               nectar == actor.nectar ) );
+}
+
 void harvest_activity_actor::do_turn( player_activity &act, Character &who )
 {
     continue_work( act, who );
@@ -388,7 +403,7 @@ void harvest_activity_actor::finish( player_activity &act, Character &who )
                         who.world()->weather()->get_temperature( here.get_bub( origin ) ) );
             }
             item &stored = ccb::domains::maps::add_item_unprocessed( here,  here.get_bub( origin ),
-                std::move( value ) );
+                           std::move( value ) );
             if( !stored.is_null() ) {
                 products.emplace_back( map_cursor( here, origin ), &stored );
             }
@@ -515,7 +530,7 @@ void plant_seed_activity_actor::finish( player_activity &act, Character &who )
         return;
     }
     const item_source planted_source = capture_item_source( who,
-        item_location( map_cursor( here, expected.position ), &planted ) );
+                                       item_location( map_cursor( here, expected.position ), &planted ) );
     // Finish occupying the plot before notifying listeners.
     if( here.has_flag_furn( seed_id->seed->required_terrain_flag, examp ) &&
         here.furn( examp )->plant != nullptr ) {
@@ -534,7 +549,7 @@ void plant_seed_activity_actor::finish( player_activity &act, Character &who )
         here.furn_set( examp, furn_f_plant_seed );
     }
     const tool_activity_target planted_plot = tool_activity_target::capture( here,
-        here.get_abs( examp ) );
+            here.get_abs( examp ) );
     who.add_msg_player_or_npc( _( "You plant some %s." ), _( "<npcname> plants some %s." ),
                                item::nname( seed_id ) );
     if( who.world() != nullptr && who.world()->events() != nullptr ) {
@@ -552,7 +567,7 @@ void plant_seed_activity_actor::finish( player_activity &act, Character &who )
         seed_stage, seed_stage, {}, {
             {
                 "actor_is_npc",
-                !( who.world() != nullptr && who.world()->controls() != nullptr ?
+                !( who.world() != nullptr &&who.world()->controls() != nullptr ?
                    who.world()->controls()->controlled( who ) : who.has_native_player_control() ) ? 1.0 : 0.0
             }
         } );
@@ -585,7 +600,8 @@ std::unique_ptr<activity_actor> plant_seed_activity_actor::deserialize( JsonValu
 
 static void stash_on_pet( const std::list<item> &items, monster &pet, Character &who )
 {
-    units::volume remaining_volume = ccb::domains::items::get_volume_capacity( *(pet.storage_item) ) - pet.get_carried_volume();
+    units::volume remaining_volume = ccb::domains::items::get_volume_capacity( *
+                                     ( pet.storage_item ) ) - pet.get_carried_volume();
     units::mass remaining_weight = pet.weight_capacity() - pet.get_carried_weight();
     map &here = target_map( who );
 

@@ -115,7 +115,8 @@ bool accessible_disassembly( Character &who, const item_location &target )
     cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
     map &here = wr->current_map();
     return resolve_item_source( who, here, capture_item_source( who, target ) ) == target &&
-           ( target.held_by( who ) || ccb::domains::maps::clear_path( here, who.pos_bub(), target.pos_bub( here ), 1, 1, 100 ) );
+           ( target.held_by( who ) ||
+             ccb::domains::maps::clear_path( here, who.pos_bub(), target.pos_bub( here ), 1, 1, 100 ) );
 }
 
 disassembly_selection capture_disassembly( Character &who, const item_location &target,
@@ -125,7 +126,8 @@ disassembly_selection capture_disassembly( Character &who, const item_location &
     selected.source = capture_item_source( who, target );
     selected.type = target->typeId();
     selected.recipe = uncraft_recipe( *target ).ident();
-    selected.quantity = target->typeId() == itype_disassembly ? ccb::domains::items::get_making_batch_size( *(target) ) :
+    selected.quantity = target->typeId() == itype_disassembly ?
+                        ccb::domains::items::get_making_batch_size( *( target ) ) :
                         quantity;
     return selected;
 }
@@ -137,9 +139,11 @@ item_location resolve_disassembly( Character &who, const disassembly_selection &
     map &here = wr->current_map();
     item_location target = resolve_item_source( who, here, selected.source );
     if( !accessible_disassembly( who, target ) || target->typeId() != selected.type ||
-        !ccb::domains::items::is_disassemblable( *(target) ) || uncraft_recipe( *target ).ident() != selected.recipe ||
+        !ccb::domains::items::is_disassemblable( *( target ) ) ||
+        uncraft_recipe( *target ).ident() != selected.recipe ||
         selected.quantity <= 0 ||
-        ( target->typeId() == itype_disassembly ? selected.quantity != ccb::domains::items::get_making_batch_size( *(target) ) :
+        ( target->typeId() == itype_disassembly ? selected.quantity !=
+          ccb::domains::items::get_making_batch_size( *( target ) ) :
           selected.quantity > ( target->count_by_charges() ? target->charges : 1 ) ) ||
         ( target->is_favorite && !selected.allow_favorite ) ||
         ( who.is_worn( *target ) && !selected.allow_worn ) ||
@@ -156,13 +160,14 @@ std::optional<disassembly_selection> query_disassembly_selection( Character &who
     if( !accessible_disassembly( who, target ) ) {
         return std::nullopt;
     }
-    const auto can = ccb::domains::character::can_disassemble( who,  *target, who.crafting_inventory() );
+    const auto can = ccb::domains::character::can_disassemble( who,  *target,
+                     who.crafting_inventory() );
     if( !can.success() ) {
         who.add_msg_if_player( m_info, "%s", can.c_str() );
         return std::nullopt;
     }
     disassembly_selection selected = capture_disassembly( who, target,
-        target->count_by_charges() ? target->charges : 1 );
+                                     target->count_by_charges() ? target->charges : 1 );
     ccb::sim::WorldRuntime *const wr = who.world();
     const bool player = wr != nullptr && wr->primary_character() != nullptr && &who == &wr->player();
     if( target->is_favorite ) {
@@ -262,7 +267,10 @@ std::optional<disassembly_preparation> query_disassembly_preparation( Character 
     const item preview = preview_disassembly( *target, selected.quantity );
     ccb::sim::WorldRuntime *const wr = who.world();
     const bool player = wr != nullptr && wr->primary_character() != nullptr && &who == &wr->player();
-    if( player ) {
+    if( target == who.get_wielded_item() &&
+        can_place_selected_craft( who, preview, std::nullopt, false, craft_placement::wield ) ) {
+        choice.placement = craft_placement::wield;
+    } else if( player ) {
         const auto placement = query_craft_placement( who, preview, std::nullopt, false );
         if( !placement ) {
             return std::nullopt;
@@ -284,8 +292,8 @@ std::optional<disassembly_preparation> query_disassembly_preparation( Character 
     const requirement_data requirements = uncraft_recipe( *target ).disassembly_requirements();
     for( const auto &group : requirements.get_tools() ) {
         choice.tools.push_back( ccb::domains::character::select_tool_component( who,  group, 1, nearby,
-                true, true,
-                player ) );
+                                true, true,
+                                player ) );
     }
     return validate_disassembly_preparation( who, selected, choice ) ?
            std::make_optional( choice ) : std::nullopt;

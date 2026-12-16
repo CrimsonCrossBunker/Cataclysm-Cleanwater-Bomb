@@ -219,7 +219,7 @@ void shearing_activity_actor::start( player_activity &act, Character &who )
     }
 
     std::string pet_name_capitalized = mon->unique_name.empty() ? mon->disp_name( false,
-        true ) : mon->unique_name;
+                                       true ) : mon->unique_name;
 
     if( !mon->shearable() ) {
         ccb::sim::messages::push( who.world(),  _( "%1$s has nothing %2$s could shear." ),
@@ -254,7 +254,7 @@ void shearing_activity_actor::start( player_activity &act, Character &who )
 
     if( who.world() != nullptr && &who == who.world()->primary_character() ) {
         ccb::sim::messages::push( who.world(),  m_info,
-                 _( "%1$s start shearing %2$s." ), who.disp_name( false, true ), mon->disp_name() );
+                                  _( "%1$s start shearing %2$s." ), who.disp_name( false, true ), mon->disp_name() );
     } else { // who.is_npc
         // npcs can't shear monsters yet, this is for when they are able to
         add_msg_if_player_sees( who, _( "%1$s starts shearing %2$s." ), who.disp_name(),
@@ -399,6 +399,23 @@ void churn_activity_actor::start( player_activity &act, Character &who )
     act.moves_total = moves;
     act.moves_left = moves;
     continue_work( act, who );
+}
+
+bool churn_activity_actor::can_resume_with_internal( const activity_actor &other,
+        const Character &who ) const
+{
+    const churn_activity_actor &next = static_cast<const churn_activity_actor &>( other );
+    return source && next.source && source->operator_id == who.getID() &&
+           source->target.position == next.source->target.position &&
+           source->target.matches( target_map( who ) ) && tool == next.tool;
+}
+
+void churn_activity_actor::set_resume_values_internal( const activity_actor &other,
+        const Character & )
+{
+    const churn_activity_actor &next = static_cast<const churn_activity_actor &>( other );
+    tool = next.tool;
+    source = next.source;
 }
 
 void churn_activity_actor::do_turn( player_activity &act, Character &who )

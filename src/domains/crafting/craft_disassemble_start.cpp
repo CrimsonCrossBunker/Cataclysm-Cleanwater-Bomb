@@ -89,7 +89,8 @@ using ccb::internal::crafting_split::disassembly_extra;
 using ccb::internal::crafting_split::place_disassembly_result;
 using ccb::internal::crafting_split::strip_disassembly_contents;
 
-ret_val < void > ccb::domains::character::can_disassemble( const Character &char_self,  const item &obj,
+ret_val < void > ccb::domains::character::can_disassemble( const Character &char_self,
+        const item &obj,
         const temp_crafting_inventory &inv )
 {
     if( !ccb::domains::items::is_disassemblable( obj ) ) {
@@ -97,7 +98,7 @@ ret_val < void > ccb::domains::character::can_disassemble( const Character &char
     }
 
     const recipe &r = recipe_dictionary::get_uncraft( ( obj.typeId() == itype_disassembly ) ?
-        obj.components.only_item().typeId() : obj.typeId() );
+                      obj.components.only_item().typeId() : obj.typeId() );
 
     // check sufficient light
     if( ccb::domains::character::lighting_craft_speed_multiplier( char_self,  r ) == 0.0f ) {
@@ -136,7 +137,7 @@ ret_val < void > ccb::domains::character::can_disassemble( const Character &char
 
     for( const auto &opts : dis.get_qualities() ) {
         for( const quality_requirement &qual : opts ) {
-            if( !qual.has( (&char_self), inv, return_true < item > ) ) {
+            if( !qual.has( ( &char_self ), inv, return_true < item > ) ) {
                 // Here should be no dot at the end of the string as 'to_string()' provides it.
                 return ret_val < void >::make_failure( _( "You need %s" ), qual.to_string() );
             }
@@ -158,7 +159,7 @@ ret_val < void > ccb::domains::character::can_disassemble( const Character &char
             } else {
                 //~ %1$s: tool name, %2$d: needed charges
                 return ret_val < void >::make_failure( n_gettext( "You need a %1$s with %2$d charge.",
-                        "You need a %1$s with %2$d charges.", tool_required.count ),
+                                                       "You need a %1$s with %2$d charges.", tool_required.count ),
                                                        item::nname( tool_required.type ),
                                                        tool_required.count );
             }
@@ -168,10 +169,47 @@ ret_val < void > ccb::domains::character::can_disassemble( const Character &char
     return ret_val < void >::make_success();
 }
 
-item_location ccb::domains::character::create_in_progress_disassembly( Character &char_self,  item_location target,
+namespace
+{
+
+item_location place_disassembly_workpiece( Character &char_self, map &here,
+        item_location workpiece, craft_placement placement,
+        const std::optional<tripoint_bub_ms> &destination,
+        const tripoint_bub_ms &stage_position )
+{
+    if( !destination && ( placement == craft_placement::wield ||
+                          ( placement == craft_placement::automatic &&
+                            ccb::domains::character::has_two_arms_lifting( char_self ) &&
+                            !char_self.has_wield_conflicts( *workpiece ) &&
+                            char_self.can_wield( *workpiece ).success() ) ) ) {
+        if( !char_self.has_wield_conflicts( *workpiece ) ) {
+            item moving( *workpiece );
+            item_location wielded;
+            ccb::domains::character::wield_impl( char_self, moving, std::nullopt, false, &workpiece,
+                                                 &wielded );
+            if( wielded ) {
+                return wielded;
+            }
+        }
+        return workpiece;
+    }
+    if( !destination && placement == craft_placement::stash ) {
+        item_location stashed = ccb::domains::character::transfer_item_to_inventory(
+                                    char_self, workpiece, item( *workpiece ), false );
+        return stashed ? stashed : workpiece;
+    }
+    return place_disassembly_result( char_self, here, workpiece,
+                                     destination.value_or( stage_position ) );
+}
+
+} // namespace
+
+item_location ccb::domains::character::create_in_progress_disassembly( Character &char_self,
+        item_location target,
         const disassembly_preparation *preparation, std::vector < item_location > *liquids )
 {
-    if( !accessible_disassembly( char_self, target ) || !ccb::domains::items::is_disassemblable( *(target) ) ) {
+    if( !accessible_disassembly( char_self, target ) ||
+        !ccb::domains::items::is_disassemblable( *( target ) ) ) {
         return {};
     }
     if( char_self.world() == nullptr || char_self.world()->active_map_context() == nullptr ) {
@@ -218,8 +256,8 @@ item_location ccb::domains::character::create_in_progress_disassembly( Character
                                               craft_placement::automatic ) ?
                     craft_placement::automatic : craft_placement::work_on_ground;
     }
-    if( !placement || !continuing() || !target || target->count() != original.count() ||
-        !target->stacks_with( original, true, false, false, 0, 999, true ) ) {
+    if( !placement || !continuing() || !target ||
+        !ccb::domains::items::same_snapshot( *target, original ) ) {
         return {};
     }
     const auto destination = craft_placement_target( char_self, std::nullopt, false );
@@ -233,7 +271,8 @@ item_location ccb::domains::character::create_in_progress_disassembly( Character
     std::vector < item_location > pending_liquids;
     for( disassembly_extra &extra : extras ) {
         const bool liquid = extra.value.made_of( phase_id::LIQUID );
-        item &placed = ccb::domains::maps::add_item_unprocessed( here,  stage_position, std::move( extra.value ), liquid );
+        item &placed = ccb::domains::maps::add_item_unprocessed( here,  stage_position,
+                       std::move( extra.value ), liquid );
         if( !placed.is_null() ) {
             item_location location( map_cursor( here, origin ), &placed );
             if( liquid ) {
@@ -258,26 +297,8 @@ item_location ccb::domains::character::create_in_progress_disassembly( Character
     if( !continuing() ) {
         return workpiece;
     }
-    if( !destination && ( *placement == craft_placement::wield ||
-                          ( *placement == craft_placement::automatic && ccb::domains::character::has_two_arms_lifting( char_self ) &&
-                            !char_self.has_wield_conflicts( *workpiece ) && char_self.can_wield( *workpiece ).success() ) ) ) {
-        if( !char_self.has_wield_conflicts( *workpiece ) ) {
-            item moving( *workpiece );
-            item_location wielded;
-            ccb::domains::character::wield_impl( char_self,  moving, std::nullopt, false, &workpiece, &wielded );
-            if( wielded ) {
-                workpiece = wielded;
-            }
-        }
-    } else if( !destination && *placement == craft_placement::stash ) {
-        item_location stashed = ccb::domains::character::transfer_item_to_inventory( char_self,  workpiece, item( *workpiece ), false );
-        if( stashed ) {
-            workpiece = stashed;
-        }
-    } else {
-        workpiece = place_disassembly_result( char_self, here, workpiece,
-                                              destination.value_or( stage_position ) );
-    }
+    workpiece = place_disassembly_workpiece( char_self, here, workpiece, *placement,
+                destination, stage_position );
     for( auto &[location, inventory] : staged ) {
         if( !continuing() ) {
             return workpiece;
@@ -315,9 +336,9 @@ bool ccb::domains::character::disassemble( Character &char_self )
         opts.push_back( { std::to_string( i ), candidates[i]->display_name(), true } );
     }
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-        char_self.world(),
-        ccb::protocol::ChoiceSpec::select_one(
-            "crafting::disassemble_item", _( "Disassemble what?" ), std::move( opts ) ) );
+                char_self.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "crafting::disassemble_item", _( "Disassemble what?" ), std::move( opts ) ) );
     if( ans == nullptr || ans->cancelled || !ans->selected_index ||
         *ans->selected_index < 0 ||
         static_cast<size_t>( *ans->selected_index ) >= candidates.size() ) {
@@ -326,7 +347,8 @@ bool ccb::domains::character::disassemble( Character &char_self )
     return ccb::domains::character::disassemble( char_self, candidates[*ans->selected_index], false );
 }
 
-bool ccb::domains::character::disassemble( Character &char_self,  item_location target, bool interactive, bool all_charges )
+bool ccb::domains::character::disassemble( Character &char_self,  item_location target,
+        bool interactive, bool all_charges )
 {
     const auto selected = query_disassembly_selection( char_self, target, interactive, all_charges );
     if( !selected ) {

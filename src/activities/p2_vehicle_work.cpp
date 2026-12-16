@@ -164,13 +164,15 @@ bool vehicle_activity_actor::can_continue_owned_work( const Character &who, map 
     return target && !target->magic && std::abs( target->velocity ) <= 100 &&
            target->get_owner() == owned_work->owner &&
            ( sub_activity != VEHICLE_INSTALL ||
-             ccb::domains::vehicles::topology::mount_to_tripoint_abs( *(target),  owned_work->mount ) == vp_location );
+             ccb::domains::vehicles::topology::mount_to_tripoint_abs( *( target ),
+                     owned_work->mount ) == vp_location );
 }
 
 bool vehicle_activity_actor::start_owned_work( Character &who, map &here,
         vehicle_work_selection selection )
 {
-    if( who.mind().activity || who.is_dead_state() || who.get_moves() <= 0 || selection.vehicle_uid <= 0 ||
+    if( who.mind().activity || who.is_dead_state() || who.get_moves() <= 0 ||
+        selection.vehicle_uid <= 0 ||
         ( selection.action != VEHICLE_INSTALL && selection.part_uid <= 0 ) ) {
         return false;
     }
@@ -217,13 +219,13 @@ bool vehicle_activity_actor::start_owned_work( Character &who, map &here,
     if( actor.owned_work->allow_flight_loss ) {
         const vpart_info &info = actor.vp_id.obj();
         const bool loses_flight = actor.sub_activity == VEHICLE_INSTALL ?
-                                  ccb::domains::vehicles::kinematics::would_install_prevent_flyable( *(target),  info, who ) :
+                                  ccb::domains::vehicles::kinematics::would_install_prevent_flyable( *( target ),  info, who ) :
                                   actor.sub_activity == VEHICLE_REPAIR ?
-                                  ccb::domains::vehicles::kinematics::would_repair_prevent_flyable( *(target),  *part, who ) :
+                                  ccb::domains::vehicles::kinematics::would_repair_prevent_flyable( *( target ),  *part, who ) :
                                   ( actor.sub_activity == VEHICLE_REMOVE || actor.sub_activity == VEHICLE_REMOVE_APPLIANCE ) &&
-                                  ccb::domains::vehicles::kinematics::would_removal_prevent_flyable( *(target),  *part, who );
+                                  ccb::domains::vehicles::kinematics::would_removal_prevent_flyable( *( target ),  *part, who );
         if( loses_flight ) {
-            ccb::domains::vehicles::kinematics::set_flyable( *(target),  false );
+            ccb::domains::vehicles::kinematics::set_flyable( *( target ),  false );
         }
     }
     player_activity activity{ actor };
@@ -247,6 +249,48 @@ void vehicle_activity_actor::start( player_activity &act, Character &who )
     }
 }
 
+bool vehicle_activity_actor::can_resume_with_internal( const activity_actor &other,
+        const Character &who ) const
+{
+    const vehicle_activity_actor &next = static_cast<const vehicle_activity_actor &>( other );
+    if( sub_activity != next.sub_activity ||
+        ( operator_id.is_valid() && operator_id != who.getID() ) ||
+        ( next.operator_id.is_valid() && next.operator_id != who.getID() ) ||
+        vehicle_uid != next.vehicle_uid ||
+        vp_location != next.vp_location ||
+        vp_mount_location != next.vp_mount_location ||
+        vp_mount_location_opp != next.vp_mount_location_opp ||
+        vp_id != next.vp_id ||
+        owned_work.has_value() != next.owned_work.has_value() ) {
+        return false;
+    }
+    if( sub_activity != VEHICLE_INSTALL && sub_activity != VEHICLE_UNPLUG &&
+        part_uid != next.part_uid ) {
+        return false;
+    }
+    if( sub_activity == VEHICLE_REFILL && refill_location != next.refill_location ) {
+        return false;
+    }
+    if( owned_work &&
+        ( owned_work->mount != next.owned_work->mount ||
+          owned_work->variant != next.owned_work->variant ||
+          owned_work->direction != next.owned_work->direction ) ) {
+        return false;
+    }
+    return true;
+}
+
+void vehicle_activity_actor::set_resume_values_internal( const activity_actor &other,
+        const Character & )
+{
+    const vehicle_activity_actor &next = static_cast<const vehicle_activity_actor &>( other );
+    vp_index = next.vp_index;
+    refill_location = next.refill_location;
+    if( next.owned_work ) {
+        owned_work = next.owned_work;
+    }
+}
+
 void vehicle_activity_actor::finish( player_activity &act, Character &you )
 {
     map &here = target_map( you );
@@ -254,7 +298,7 @@ void vehicle_activity_actor::finish( player_activity &act, Character &you )
     const std::uint64_t identity = act.identity_generation();
     vehicle *target = resolve_target( here );
     const safe_reference<vehicle> target_ref = target ? target->get_safe_reference() :
-        safe_reference<vehicle>();
+            safe_reference<vehicle>();
     const point_rel_ms mount_loc = vp_mount_location.xy();
     const int deck = vp_mount_location_opp.z();
     complete_vehicle( act, you );

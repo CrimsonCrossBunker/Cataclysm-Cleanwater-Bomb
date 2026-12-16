@@ -62,16 +62,25 @@ bool burn( item &item_self, fire_data &frd, const time_point &now,
            const ccb::sim::WorldRuntime *world = nullptr );
 bool display_stacked_with( const item &item_self, const item &rhs, bool check_components = false );
 #ifndef CATA_ITEM_SAME_FOR_RLE_DECLARED
-#define CATA_ITEM_SAME_FOR_RLE_DECLARED
-bool same_for_rle( const item &item_self, const item &rhs );
+    #define CATA_ITEM_SAME_FOR_RLE_DECLARED
+    bool same_for_rle( const item &item_self, const item &rhs );
 #endif
+/**
+ * Compare item state against a saved snapshot without rejecting items
+ * that intentionally never stack (such as in-progress crafts or disassemblies).
+ */
+bool same_snapshot( const item &item_self, const item &rhs, int depth = 0, int maxdepth = 999 );
 bool can_combine( const item &item_self, const item &rhs );
 bool merge_charges( item &item_self, const item &rhs );
 float calc_hourly_rotpoints_at_temp( const item &item_self, const units::temperature &temp );
-void calc_rot( item &item_self, units::temperature temp, float spoil_modifier, const time_duration &time_delta );
-double get_relative_rot_after( const item &item_self, units::temperature temp, float spoil_modifier, const time_duration &time_delta );
+void calc_rot( item &item_self, units::temperature temp, float spoil_modifier,
+               const time_duration &time_delta );
+double get_relative_rot_after( const item &item_self, units::temperature temp, float spoil_modifier,
+                               const time_duration &time_delta );
 void calc_rot_while_processing( item &item_self, time_duration processing_duration );
-bool process_temperature_rot( item &item_self, float insulation, const tripoint_bub_ms &pos, map &here, Character *carrier, temperature_flag flag = temperature_flag::NORMAL, float spoil_modifier = 1.0f, bool watertight_container = false );
+bool process_temperature_rot( item &item_self, float insulation, const tripoint_bub_ms &pos,
+                              map &here, Character *carrier, temperature_flag flag = temperature_flag::NORMAL,
+                              float spoil_modifier = 1.0f, bool watertight_container = false );
 time_duration get_shelf_life( const item &item_self );
 double max_components_relative_rot( const item &item_self );
 void randomize_rot( item &item_self, const time_point &now,
@@ -89,7 +98,8 @@ std::vector<item_comp> get_uncraft_components( const item &item_self );
 bool flammable( const item &item_self, int threshold = 0 );
 void rand_degradation( item &item_self, const ccb::sim::WorldRuntime *world = nullptr );
 bool activation_success( const item &item_self, const ccb::sim::WorldRuntime *world = nullptr );
-float damage_adjusted_melee_weapon_damage( const item &item_self, float value, const damage_type_id &dt );
+float damage_adjusted_melee_weapon_damage( const item &item_self, float value,
+        const damage_type_id &dt );
 int repairable_levels( const item &item_self );
 bool mod_damage( item &item_self, int qty, const Character *holder = nullptr );
 bool inc_damage( item &item_self, const Character *holder = nullptr );
@@ -127,7 +137,8 @@ void mark_chapter_as_read( item &item_self, Character &u );
 std::set<recipe_id> get_saved_recipes( const item &item_self );
 void set_saved_recipes( item &item_self, const std::set<recipe_id> &recipes );
 void generate_recipes( item &item_self, const ccb::sim::WorldRuntime *world = nullptr );
-std::vector<std::pair<const recipe *, int>> get_available_recipes( const item &item_self, const Character &u );
+std::vector<std::pair<const recipe *, int>> get_available_recipes( const item &item_self,
+        const Character &u );
 std::vector<const item *> softwares( const item &item_self );
 std::vector<const item *> ebooks( const item &item_self );
 time_duration age( const item &item_self, const time_point &now );
@@ -148,7 +159,8 @@ void inherit_flags( item &item_self, const item &parent, const recipe &making );
 void inherit_flags( item &item_self, const item_components &parents, const recipe &making );
 void set_tools_to_continue( item &item_self, bool value );
 bool has_tools_to_continue( const item &item_self );
-void set_step_tool_allocs( item &item_self, const std::vector < std::vector < step_tool_alloc>> &allocs );
+void set_step_tool_allocs( item &item_self,
+                           const std::vector < std::vector < step_tool_alloc>> &allocs );
 const std::vector < std::vector < step_tool_alloc>> &get_step_tool_allocs( const item &item_self );
 int get_current_step( const item &item_self );
 void set_current_step( item &item_self, int step );
@@ -202,14 +214,16 @@ uint8_t get_reservation_pause_reason( const item &item_self );
 void set_reservation_pause_reason( item &item_self, uint8_t r );
 std::vector < enchant_cache > get_proc_enchantments( const item &item_self );
 std::vector < enchantment > get_defined_enchantments( const item &item_self );
-double calculate_by_enchantment_wield( const item &item_self, const Character &owner, double modify, enchant_vals::mod value, bool round_value = false );
+double calculate_by_enchantment_wield( const item &item_self, const Character &owner, double modify,
+                                       enchant_vals::mod value, bool round_value = false );
 int get_recursive_disassemble_moves( const item &item_self, const Character &guy );
 const use_function *get_use_internal( const item &item_self, const std::string &use_name );
 void update_inherited_flags( item &item_self );
 void update_prefix_suffix_flags( item &item_self );
 void update_prefix_suffix_flags( item &item_self, const flag_id &flag );
 void inherit_rot_from_components( item &item_self, item &it );
-bool process_decay_in_air( item &item_self, map &here, Character *carrier, const tripoint_bub_ms &pos, int max_air_exposure_hours, time_duration time_delta );
+bool process_decay_in_air( item &item_self, map &here, Character *carrier,
+                           const tripoint_bub_ms &pos, int max_air_exposure_hours, time_duration time_delta );
 } // namespace ccb::domains::items
 
 #endif // CATA_SRC_DOMAINS_ITEMS_ITEM_CRAFTING_OPS_H

@@ -93,6 +93,10 @@ class vehicle_activity_actor : public activity_actor
         //targets[0]
         item_location refill_location;
 
+        bool can_resume_with_internal( const activity_actor &other,
+                                       const Character &who ) const override;
+        void set_resume_values_internal( const activity_actor &other,
+                                         const Character &who ) override;
 };
 
 
@@ -205,7 +209,8 @@ class start_engines_activity_actor : public activity_actor
         void canceled( player_activity &act, Character &who ) override;
         void finish( player_activity &act, Character &who ) override;
 
-        void allow_remote_start( Character &who, const item_location &controller, int64_t target_id ) override;
+        void allow_remote_start( Character &who, const item_location &controller,
+                                 int64_t target_id ) override;
         void allow_bionic_remote_start( unsigned int uid, int64_t target_id ) override;
 
         std::unique_ptr<activity_actor> clone() const override {
