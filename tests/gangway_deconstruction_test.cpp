@@ -142,3 +142,178 @@ TEST_CASE( "roofed_constructions_add_above_roof_only_over_open_air", "[construct
     complete_at( "constr_wall_wood", p_top );
     CHECK( here.ter( p_top ) == ter_id( "t_wall_wood" ) );
 }
+
+TEST_CASE( "z_transition_stairs_and_ladders_can_be_deconstructed_with_paired_cleanup",
+           "[construction][zlevel][deconstruct]" )
+{
+    clear_avatar();
+    clear_map( -2, 2 );
+    map &here = get_map();
+    avatar &you = get_avatar();
+
+    auto complete_at = [&]( const std::string & cid, const tripoint_bub_ms & p ) {
+        const construction_str_id id( cid );
+        REQUIRE( id.is_valid() );
+        REQUIRE( can_construct( here, id.obj(), p ) );
+        partial_con partial;
+        partial.id = id.id();
+        ccb::domains::maps::partial_con_set( here, p, partial );
+        build_construction_activity_actor actor( here.get_abs( p ) );
+        player_activity activity;
+        actor.complete_construction( activity, you );
+    };
+
+    const construction_str_id deconstruct_id( "constr_deconstruct" );
+    REQUIRE( deconstruct_id.is_valid() );
+
+    SECTION( "outdoor_and_indoor_stairs_down_restore_ground_or_floor" ) {
+        const tripoint_bub_ms standing( 60, 62, 0 );
+        const tripoint_bub_ms out_top( 60, 60, 0 );
+        const tripoint_bub_ms out_bot( 60, 60, -1 );
+        const tripoint_bub_ms in_top( 62, 60, 0 );
+        const tripoint_bub_ms in_bot( 62, 60, -1 );
+
+        here.ter_set( standing, ter_id( "t_dirt" ) );
+        you.setpos( here, standing );
+
+        here.ter_set( out_top, ter_id( "t_stairs_down" ) );
+        here.ter_set( out_top + tripoint::above, ter_t_open_air );
+        here.ter_set( out_bot, ter_id( "t_stairs_up" ) );
+
+        here.ter_set( in_top, ter_id( "t_stairs_down" ) );
+        here.ter_set( in_top + tripoint::above, ter_id( "t_flat_roof" ) );
+        here.ter_set( in_bot, ter_id( "t_stairs_up" ) );
+
+        CHECK( can_construct( here, deconstruct_id.obj(), out_top ) );
+        complete_at( "constr_remove_stairs_down", out_top );
+        CHECK( here.ter( out_top ) == ter_id( "t_dirt" ) );
+        CHECK( here.ter( out_bot ) == ter_id( "t_rock_floor" ) );
+        CHECK_FALSE( here.i_at( standing ).empty() );
+
+        complete_at( "constr_deconstruct", in_top );
+        CHECK( here.ter( in_top ) == ter_t_floor );
+        CHECK( here.ter( in_bot ) == ter_id( "t_rock_floor" ) );
+        CHECK_FALSE( here.i_at( in_top ).empty() );
+    }
+
+    SECTION( "roofless_balcony_stairs_and_underground_mine_stairs" ) {
+        const tripoint_bub_ms upper_stand( 64, 61, 1 );
+        const tripoint_bub_ms upper_stair( 64, 60, 1 );
+        const tripoint_bub_ms lower_stair( 64, 60, 0 );
+        here.ter_set( upper_stand, ter_id( "t_floor_noroof" ) );
+        here.ter_set( upper_stair, ter_id( "t_stairs_down_no_roof" ) );
+        here.ter_set( upper_stair + tripoint::above, ter_t_open_air );
+        here.ter_set( lower_stair, ter_id( "t_stairs_up" ) );
+        you.setpos( here, upper_stand );
+
+        complete_at( "constr_remove_stairs_down", upper_stair );
+        CHECK( here.ter( upper_stair ) == ter_id( "t_floor_noroof" ) );
+        CHECK( here.ter( lower_stair ) == ter_t_floor );
+
+        const tripoint_bub_ms deep_stand( 66, 61, -2 );
+        const tripoint_bub_ms mine_bot( 66, 60, -2 );
+        const tripoint_bub_ms mine_top( 66, 60, -1 );
+        here.ter_set( deep_stand, ter_id( "t_rock_floor" ) );
+        here.ter_set( mine_bot, ter_id( "t_stairs_up" ) );
+        here.ter_set( mine_top, ter_id( "t_stairs_down" ) );
+        you.setpos( here, deep_stand );
+
+        complete_at( "constr_remove_stairs_up", mine_bot );
+        CHECK( here.ter( mine_bot ) == ter_id( "t_rock_floor" ) );
+        CHECK( here.ter( mine_top ) == ter_id( "t_rock_floor" ) );
+    }
+
+    SECTION( "bidirectional_mine_ladder_clears_selected_leg_cleanly" ) {
+        const tripoint_bub_ms mid_stand( 68, 61, -1 );
+        const tripoint_bub_ms lad_top( 68, 60, 0 );
+        const tripoint_bub_ms lad_mid( 68, 60, -1 );
+        const tripoint_bub_ms lad_bot( 68, 60, -2 );
+        here.ter_set( mid_stand, ter_id( "t_rock_floor" ) );
+        here.ter_set( lad_top + tripoint::above, ter_t_open_air );
+        here.ter_set( lad_top, ter_id( "t_ladder_down" ) );
+        here.ter_set( lad_mid, ter_id( "t_ladder_up_down" ) );
+        here.ter_set( lad_bot, ter_id( "t_ladder_up" ) );
+        you.setpos( here, mid_stand );
+
+        complete_at( "constr_remove_downward_ladder_updown", lad_mid );
+        CHECK( here.ter( lad_mid ) == ter_id( "t_ladder_up" ) );
+        CHECK( here.ter( lad_bot ) == ter_id( "t_rock_floor" ) );
+        CHECK( here.ter( lad_top ) == ter_id( "t_ladder_down" ) );
+
+        complete_at( "constr_remove_ladder_single", lad_mid );
+        CHECK( here.ter( lad_mid ) == ter_id( "t_rock_floor" ) );
+        CHECK( here.ter( lad_top ) == ter_id( "t_dirt" ) );
+    }
+}
+
+TEST_CASE( "z_transition_ramps_can_be_deconstructed_with_paired_cleanup",
+           "[construction][zlevel][deconstruct]" )
+{
+    clear_avatar();
+    clear_map( -2, 2 );
+    map &here = get_map();
+    avatar &you = get_avatar();
+
+    auto complete_at = [&]( const std::string & cid, const tripoint_bub_ms & p ) {
+        const construction_str_id id( cid );
+        REQUIRE( id.is_valid() );
+        REQUIRE( can_construct( here, id.obj(), p ) );
+        partial_con partial;
+        partial.id = id.id();
+        ccb::domains::maps::partial_con_set( here, p, partial );
+        build_construction_activity_actor actor( here.get_abs( p ) );
+        player_activity activity;
+        actor.complete_construction( activity, you );
+    };
+
+    const tripoint_bub_ms low_stand( 60, 62, 0 );
+    const tripoint_bub_ms earth_low( 60, 60, 0 );
+    const tripoint_bub_ms earth_low_top( 60, 60, 1 );
+    const tripoint_bub_ms earth_high( 61, 60, 0 );
+    const tripoint_bub_ms earth_high_top( 61, 60, 1 );
+    const tripoint_bub_ms high_stand( 62, 60, 1 );
+
+    here.ter_set( low_stand, ter_id( "t_dirt" ) );
+    here.ter_set( earth_low, ter_id( "t_earth_ramp_up_low" ) );
+    here.ter_set( earth_low_top, ter_id( "t_earth_ramp_down_low" ) );
+    here.ter_set( earth_high, ter_id( "t_earth_ramp_up_high" ) );
+    here.ter_set( earth_high_top, ter_id( "t_earth_ramp_down_high" ) );
+    here.ter_set( high_stand, ter_t_floor );
+
+    you.setpos( here, low_stand );
+    here.furn_set( earth_high_top, furn_id( "f_crate_c" ), false, false, true );
+    const construction_str_id earth_ramp_con( "constr_remove_earth_ramp" );
+    REQUIRE( earth_ramp_con.is_valid() );
+    CHECK_FALSE( can_construct( here, earth_ramp_con.obj(), earth_high ) );
+    here.furn_set( earth_high_top, furn_str_id::NULL_ID() );
+
+    complete_at( "constr_remove_earth_ramp", earth_low );
+    CHECK( here.ter( earth_low ) == ter_id( "t_dirt" ) );
+    CHECK( here.ter( earth_low_top ) == ter_t_open_air );
+
+    you.setpos( here, high_stand );
+    complete_at( "constr_deconstruct", earth_high_top );
+    CHECK( here.ter( earth_high_top ) == ter_t_open_air );
+    CHECK( here.ter( earth_high ) == ter_id( "t_dirt" ) );
+    CHECK( here.i_at( earth_high_top ).empty() );
+    CHECK_FALSE( here.i_at( high_stand ).empty() );
+
+    const tripoint_bub_ms conc_stand( 63, 60, 1 );
+    const tripoint_bub_ms conc_bot( 64, 60, 0 );
+    const tripoint_bub_ms conc_top( 64, 60, 1 );
+    here.ter_set( conc_stand, ter_t_floor );
+    here.ter_set( conc_bot, ter_id( "t_concrete_ramp_up_low" ) );
+    here.ter_set( conc_top, ter_id( "t_concrete_ramp_down_low" ) );
+    you.setpos( here, conc_stand );
+    complete_at( "constr_remove_concrete_ramp", conc_top );
+    CHECK( here.ter( conc_top ) == ter_t_open_air );
+    CHECK( here.ter( conc_bot ) == ter_id( "t_dirt" ) );
+
+    for( const std::string &cid : {
+        std::string( "constr_remove_road_ramp" ),
+        std::string( "constr_remove_railroad_ramp" ),
+        std::string( "constr_remove_slope" )
+    } ) {
+        CHECK( construction_str_id( cid ).is_valid() );
+    }
+}
