@@ -381,3 +381,28 @@ TEST_CASE( "compressed_file_reads_reject_truncation", "[utility][file_io][nogame
                             std::istreambuf_iterator<char>() ) == "complete contents" );
     }
 }
+
+TEST_CASE( "flexbuffer_parse_handles_exact_page_multiple_size", "[utility][file_io][nogame]" )
+{
+    const std::filesystem::path directory = file_io_directory();
+    on_out_of_scope cleanup( [&directory]() {
+        std::error_code error;
+        std::filesystem::remove_all( directory, error );
+    } );
+    const cata_path path( cata_path::root_path::unknown,
+                          directory / std::filesystem::u8path( "page_aligned.json" ) );
+    constexpr size_t page_size = 4096;
+    const std::string prefix = "{\"value\":42,\"pad\":\"";
+    const std::string suffix = "\"}";
+    const std::string payload = prefix + std::string( page_size - prefix.size() - suffix.size(),
+                                'a' ) + suffix;
+    REQUIRE( payload.size() == page_size );
+    write_to_file( path, [&]( std::ostream & output ) {
+        output.write( payload.data(), payload.size() );
+    } );
+    REQUIRE( std::filesystem::file_size( path.get_unrelative_path() ) == page_size );
+    JsonValue parsed = json_loader::from_path( path );
+    JsonObject obj = parsed.get_object();
+    CHECK( obj.get_int( "value" ) == 42 );
+    CHECK( obj.get_string( "pad" ).size() == page_size - prefix.size() - suffix.size() );
+}
