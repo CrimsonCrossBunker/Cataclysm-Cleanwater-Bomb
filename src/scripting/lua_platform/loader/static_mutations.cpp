@@ -99,6 +99,8 @@ void write_static_mutation_protection( native_flex_writer &json, const sol::tabl
     if( const auto bionic = options.get<sol::optional<sol::table>>( "bionic_slots" ) ) {
         write_item_keyed_values<int>( json, "bionic_slot_bonuses", *bionic );
     }
+    write_placement_member<int>( json, options, "universal_bionic_slots",
+                                 "universal_bionic_slots" );
 }
 
 void write_static_mutation_variants( native_flex_writer &json, const sol::table &options )

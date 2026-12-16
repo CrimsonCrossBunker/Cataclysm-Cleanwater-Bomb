@@ -92,6 +92,16 @@ void mutation_branch::set_platform_bionic_slot_bonus( const bodypart_str_id &par
     bionic_slot_bonuses[part] = amount;
 }
 
+int mutation_branch::universal_bionic_slot_bonus() const
+{
+    return universal_bionic_slots;
+}
+
+void mutation_branch::set_platform_universal_bionic_slots( const int amount )
+{
+    universal_bionic_slots = amount;
+}
+
 std::string mutation_branch::spawn_item_message() const
 {
     return raw_spawn_item_message.translated();

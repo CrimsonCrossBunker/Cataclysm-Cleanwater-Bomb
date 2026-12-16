@@ -452,6 +452,7 @@ struct mutation_definition_data {
     std::vector<mutation_armor_definition_data> armor;
     std::vector<std::string> integrated_armor;
     std::vector<std::pair<std::string, std::int64_t>> bionic_slot_bonuses;
+    std::int64_t universal_bionic_slots = 0;
     std::vector<mutation_attack_definition_data> attacks;
     std::vector<std::vector<mutation_reflex_definition_data>> reflex_triggers;
     std::vector<mutation_comfort_definition_data> comfort;

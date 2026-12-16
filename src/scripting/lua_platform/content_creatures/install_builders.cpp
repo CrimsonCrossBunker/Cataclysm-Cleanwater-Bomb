@@ -70,27 +70,27 @@ effect_type_definition_handle build_effect_type( const sol::table &options,
         definition->names.push_back( std::move( value ) );
     }
     if( authored_text value = read_text_option( options, "description", {},
-        "effect description" );
+                              "effect description" );
         options.get<sol::object>( "description" ).get_type() != sol::type::nil ) {
         definition->descriptions.push_back( std::move( value ) );
     }
     definition->remove_message = read_text_option( options, "remove_message", {},
-        "effect remove message" );
+                                 "effect remove message" );
     definition->apply_message = read_text_option( options, "apply_message", {},
-        "effect apply message" );
+                                "effect apply message" );
     definition->death_message = read_text_option( options, "death_message", {},
-        "effect death message" );
+                                "effect death message" );
     definition->rating = options.get_or( "rating", std::string( "neutral" ) );
     definition->death_event = options.get_or( "death_event", std::string() );
     definition->harmful_cough = options.get_or( "harmful_cough", false );
     definition->apply_memorial_log = options.get_or( "apply_memorial_log", std::string() );
     definition->remove_memorial_log = options.get_or( "remove_memorial_log", std::string() );
     definition->blood_analysis_description = read_text_option( options,
-        "blood_analysis_description", {}, "effect blood analysis description" );
+            "blood_analysis_description", {}, "effect blood analysis description" );
     definition->maximum_intensity = options.get_or<std::int64_t>(
                                         "maximum_intensity", 1 );
     definition->maximum_effective_intensity = options.get_or<std::int64_t>(
-            "maximum_effective_intensity", 0 );
+                "maximum_effective_intensity", 0 );
     definition->maximum_duration_turns = options.get_or<std::int64_t>(
             "maximum_duration_turns", 31536000 );
     definition->intensity_duration_turns = options.get_or<std::int64_t>(
@@ -121,7 +121,7 @@ field_type_definition_handle build_field_type( const sol::table &options,
     auto definition = std::make_shared<field_type_definition_data>();
     definition->id = options.get_or( "id", std::string() );
     definition->underwater_age_speedup_turns = options.get_or<std::int64_t>(
-            "underwater_age_speedup_turns", 0 );
+                "underwater_age_speedup_turns", 0 );
     definition->outdoor_age_speedup_turns = options.get_or<std::int64_t>(
             "outdoor_age_speedup_turns", 0 );
     definition->decay_amount_factor = options.get_or<std::int64_t>(
@@ -149,7 +149,7 @@ field_type_definition_handle build_field_type( const sol::table &options,
     definition->indestructible = options.get_or( "indestructible", false );
     definition->mopsafe = options.get_or( "mopsafe", false );
     definition->decrease_intensity_on_contact = options.get_or(
-            "decrease_intensity_on_contact", false );
+                "decrease_intensity_on_contact", false );
     return field_type_definition_handle{ std::move( definition ), token };
 }
 
@@ -160,7 +160,7 @@ sub_body_part_definition_handle build_sub_body_part( const sol::table &options,
     definition->id = options.get_or( "id", std::string() );
     definition->name = read_text_option( options, "name", {}, "sub-body-part name" );
     definition->plural_name = read_text_option( options, "plural_name", definition->name,
-        "sub-body-part plural name" );
+                              "sub-body-part plural name" );
     definition->parent = options.get_or( "parent", std::string() );
     definition->opposite = options.get_or( "opposite", definition->id );
     definition->side = options.get_or( "side", std::string( "both" ) );
@@ -173,7 +173,7 @@ sub_body_part_definition_handle build_sub_body_part( const sol::table &options,
     if( under.valid() && under.get_type() != sol::type::nil ) {
         const sol::table locations = under.as<sol::table>();
         const std::size_t count = require_dense_array( locations, "locations_under", 0,
-            std::numeric_limits<std::size_t>::max() );
+                                  std::numeric_limits<std::size_t>::max() );
         handle.definition->locations_under.emplace();
         for( std::size_t i = 1; i <= count; ++i ) {
             handle.location_under( locations.raw_get<std::string>( i ) );
@@ -191,7 +191,7 @@ wound_type_definition_handle build_wound( const sol::table &options,
     { definition->id, std::nullopt }, definition->id,
     definition->plural_name, "wound name" );
     definition->description = read_text_option( options, "description", {},
-        "wound description" );
+                              "wound description" );
     definition->pain_min = options.get_or<std::int64_t>( "pain_min", 0 );
     definition->pain_max = options.get_or<std::int64_t>( "pain_max", 0 );
     definition->healing_min_turns = options.get_or<std::int64_t>(
@@ -216,19 +216,19 @@ body_part_definition_handle build_body_part( const sol::table &options,
     definition->id = options.get_or( "id", std::string() );
     definition->name = read_text_option( options, "name", {}, "body-part name" );
     definition->plural_name = read_text_option( options, "plural_name", definition->name,
-        "body-part plural name" );
+                              "body-part plural name" );
     definition->accusative = read_text_option( options, "accusative", definition->name,
-        "body-part accusative" );
+                             "body-part accusative" );
     definition->plural_accusative = read_text_option( options, "plural_accusative",
-        definition->plural_name, "body-part plural accusative" );
+                                    definition->plural_name, "body-part plural accusative" );
     definition->heading = read_text_option( options, "heading", definition->name,
                                             "body-part heading" );
     definition->plural_heading = read_text_option( options, "plural_heading",
-        definition->plural_name, "body-part plural heading" );
+                                 definition->plural_name, "body-part plural heading" );
     definition->encumbrance_text = read_text_option( options, "encumbrance_text",
-        definition->name, "body-part encumbrance text" );
+                                   definition->name, "body-part encumbrance text" );
     definition->hp_bar_text = read_text_option( options, "hp_bar_text", definition->name,
-        "body-part HP bar text" );
+                              "body-part HP bar text" );
     definition->main_part = options.get_or( "main_part", definition->id );
     definition->connected_to = options.get_or(
                                    "connected_to", definition->main_part );
@@ -271,7 +271,7 @@ body_part_definition_handle build_body_part( const sol::table &options,
     definition->bmi_encumbrance_scalar = options.get_or( "bmi_encumbrance_scalar", 0.0 );
     definition->power_efficiency = options.get_or( "power_efficiency", 0 );
     definition->smash_message = read_text_option( options, "smash_message", {},
-        "body-part smash message" );
+                                "body-part smash message" );
     if( const auto scaling = options.get<sol::optional<sol::table>>( "health_scaling" ) ) {
         definition->health_scaling.str_mod = scaling->get_or( "strength", 3.0f );
         definition->health_scaling.dex_mod = scaling->get_or( "dexterity", 0.0f );
@@ -296,9 +296,9 @@ monster_definition_handle build_monster( const sol::table &options,
         }
     }
     definition->name = read_counted_name_option( options, "name", "plural_name",
-        {}, {}, definition->plural_name, "monster name" );
+                       {}, {}, definition->plural_name, "monster name" );
     definition->description = read_text_option( options, "description", {},
-        "monster description" );
+                              "monster description" );
     definition->symbol = options.get_or( "symbol", std::string( "?" ) );
     definition->color = options.get_or( "color", std::string( "white" ) );
     definition->color_grading = color_grading_mask_from_lua(
@@ -365,7 +365,7 @@ void populate_mutation_scalar_options( mutation_definition_data &definition,
     definition.id = options.get_or( "id", std::string() );
     definition.name = read_text_option( options, "name", {}, "mutation name" );
     definition.description = read_text_option( options, "description", {},
-        "mutation description" );
+                             "mutation description" );
     definition.points = options.get_or<std::int64_t>( "points", 0 );
     definition.vitamin_cost = options.get_or<std::int64_t>( "vitamin_cost", 100 );
     definition.visibility = options.get_or<std::int64_t>( "visibility", 0 );
@@ -374,6 +374,7 @@ void populate_mutation_scalar_options( mutation_definition_data &definition,
     definition.cooldown_turns = options.get_or<std::int64_t>( "cooldown_turns", 0 );
     definition.bodytemp_min = options.get_or<std::int64_t>( "bodytemp_min", 0 );
     definition.bodytemp_max = options.get_or<std::int64_t>( "bodytemp_max", 0 );
+    definition.universal_bionic_slots = options.get_or<std::int64_t>( "universal_bionic_slots", 0 );
     definition.starting_trait = options.get_or( "starting_trait", false );
     definition.chargen_allow_npc = options.get_or( "chargen_allow_npc", true );
     definition.random_start_allowed = options.get_or( "random_start_allowed", true );
@@ -391,29 +392,29 @@ void populate_mutation_scalar_options( mutation_definition_data &definition,
     definition.purifiable = options.get_or( "purifiable", true );
     definition.threshold = options.get_or( "threshold", false );
     definition.strict_threshold_requirement = options.get_or(
-            "strict_threshold_requirement", false );
+                "strict_threshold_requirement", false );
     definition.profession = options.get_or( "profession", false );
     definition.debug = options.get_or( "debug", false );
     definition.player_display = options.get_or( "player_display", true );
     definition.vanity = options.get_or( "vanity", false );
     definition.dummy = options.get_or( "dummy", false );
     definition.activation_message = read_text_option( options, "activation_message", {},
-        "mutation activation message" );
+                                    "mutation activation message" );
     definition.activation_handler = options.get_or( "on_activate", std::string() );
     definition.deactivation_handler = options.get_or( "on_deactivate", std::string() );
     definition.activation_stays_on = options.get_or( "activation_stays_on", false );
     definition.scent_type = options.get_or( "scent_type", std::string() );
     definition.spawn_item = options.get_or( "spawn_item", std::string() );
     definition.spawn_item_message = read_text_option( options, "spawn_item_message", {},
-        "mutation spawn item message" );
+                                    "mutation spawn item message" );
     definition.ranged_mutation = options.get_or( "ranged_mutation", std::string() );
     definition.ranged_mutation_message = read_text_option( options,
-        "ranged_mutation_message", {}, "mutation ranged message" );
+                                         "ranged_mutation_message", {}, "mutation ranged message" );
     definition.override_look_id = options.get_or( "override_look_id", std::string() );
     definition.override_look_category = options.get_or(
                                             "override_look_category", std::string() );
     if( const sol::optional<std::int64_t> value = options.get<sol::optional<std::int64_t>>(
-            "scent_intensity" ) ) {
+                "scent_intensity" ) ) {
         definition.scent_intensity = *value;
     }
     if( const sol::optional<bool> value = options.get<sol::optional<bool>>(
@@ -431,11 +432,11 @@ void populate_mutation_nested_options( mutation_definition_handle &handle,
                                        const sol::table &options )
 {
     if( const sol::optional<sol::table> value = options.get<sol::optional<sol::table>>(
-            "transform" ) ) {
+                "transform" ) ) {
         handle.transform( *value );
     }
     if( const sol::optional<sol::table> value = options.get<sol::optional<sol::table>>(
-            "personality" ) ) {
+                "personality" ) ) {
         handle.personality( *value );
     }
     for_each_string_option( token, options, "flags", "mutation flags",
@@ -512,17 +513,17 @@ void install_combat_and_body_builders( sol::table &content,
                                        const std::shared_ptr<owner_token> &token,
                                        std::vector<effect_type_registration> &effect_types )
 {
-    content.set_function( "Behavior", [&token]( const sol::table & options ) {
+    content.set_function( "Behavior", [token]( const sol::table & options ) {
         auto definition = std::make_shared<behavior_definition_data>();
         definition->id = options.get_or( "id", std::string() );
         definition->strategy = options.get_or( "strategy", std::string() );
         definition->goal = options.get_or( "goal", std::string() );
         return behavior_definition_handle{ std::move( definition ), token };
     } );
-    content.set_function( "EffectType", [&token]( const sol::table & options ) {
+    content.set_function( "EffectType", [token]( const sol::table & options ) {
         return build_effect_type( options, token );
     } );
-    content.set_function( "upsert_effect_type", [&token,
+    content.set_function( "upsert_effect_type", [token,
     &effect_types]( const effect_type_definition_handle & handle ) {
         if( handle.token != token ) {
             throw std::runtime_error( "cannot register an effect type definition owned by another Mod" );
@@ -531,49 +532,49 @@ void install_combat_and_body_builders( sol::table &content,
         handle.definition->registered = true;
         effect_types.push_back( { definition_operation::upsert, handle.definition } );
     } );
-    content.set_function( "MonsterAttack", [&token]( const sol::table & options ) {
+    content.set_function( "MonsterAttack", [token]( const sol::table & options ) {
         auto definition = std::make_shared<monster_attack_definition_data>();
         definition->id = options.get_or( "id", std::string() );
         definition->cooldown = options.get_or( "cooldown", 1.0 );
         definition->handler = options.get_or( "policy", std::string() );
         return monster_attack_definition_handle{ std::move( definition ), token };
     } );
-    content.set_function( "WeakpointSet", [&token]( const sol::table & options ) {
+    content.set_function( "WeakpointSet", [token]( const sol::table & options ) {
         auto definition = std::make_shared<weakpoint_set_definition_data>();
         definition->id = options.get_or( "id", std::string() );
         return weakpoint_set_definition_handle{ std::move( definition ), token };
     } );
-    content.set_function( "FieldType", [&token]( const sol::table & options ) {
+    content.set_function( "FieldType", [token]( const sol::table & options ) {
         return build_field_type( options, token );
     } );
-    content.set_function( "SubBodyPart", [&token]( const sol::table & options ) {
+    content.set_function( "SubBodyPart", [token]( const sol::table & options ) {
         return build_sub_body_part( options, token );
     } );
-    content.set_function( "Wound", [&token]( const sol::table & options ) {
+    content.set_function( "Wound", [token]( const sol::table & options ) {
         return build_wound( options, token );
     } );
-    content.set_function( "WoundFix", [&token]( const sol::table & options ) {
+    content.set_function( "WoundFix", [token]( const sol::table & options ) {
         auto definition = std::make_shared<wound_fix_definition_data>();
         definition->id = options.get_or( "id", std::string() );
         definition->name = read_text_option( options, "name", { definition->id, std::nullopt },
                                              "wound-fix name" );
         definition->description = read_text_option( options, "description", {},
-            "wound-fix description" );
+                                  "wound-fix description" );
         definition->success_message = read_text_option( options, "success_message", {},
-            "wound-fix success message" );
+                                      "wound-fix success message" );
         definition->duration_turns = options.get_or<std::int64_t>( "duration_turns", 0 );
         definition->health_delta = options.get_or<std::int64_t>( "health_delta", 0 );
         return wound_fix_definition_handle{ std::move( definition ), token };
     } );
-    content.set_function( "BodyPart", [&token]( const sol::table & options ) {
+    content.set_function( "BodyPart", [token]( const sol::table & options ) {
         return build_body_part( options, token );
     } );
-    content.set_function( "Anatomy", [&token]( const sol::table & options ) {
+    content.set_function( "Anatomy", [token]( const sol::table & options ) {
         auto definition = std::make_shared<anatomy_definition_data>();
         definition->id = options.get_or( "id", std::string() );
         return anatomy_definition_handle{ std::move( definition ), token };
     } );
-    content.set_function( "BodyGraph", [&token]( const sol::table & options ) {
+    content.set_function( "BodyGraph", [token]( const sol::table & options ) {
         auto definition = std::make_shared<body_graph_definition_data>();
         definition->id = options.get_or( "id", std::string() );
         definition->parent_body_part = options.get_or(
@@ -591,17 +592,17 @@ void install_creature_and_mutation_builders( sol::table &content,
         std::vector<emission_registration> &emissions,
         std::map<std::string, std::string> &monster_death_bindings )
 {
-    content.set_function( "Monster", [&token]( const sol::table & options ) {
+    content.set_function( "Monster", [token]( const sol::table & options ) {
         return build_monster( options, token );
     } );
-    content.set_function( "MoraleType", [&token]( const sol::table & options ) {
+    content.set_function( "MoraleType", [token]( const sol::table & options ) {
         auto definition = std::make_shared<morale_type_definition_data>();
         definition->id = options.get_or( "id", std::string() );
         definition->text = read_text_option( options, "text", {}, "morale type text" );
         definition->permanent = options.get_or( "permanent", false );
         return morale_type_definition_handle{ std::move( definition ), token };
     } );
-    content.set_function( "DiseaseType", [&token]( const sol::table & options ) {
+    content.set_function( "DiseaseType", [token]( const sol::table & options ) {
         auto definition = std::make_shared<disease_type_definition_data>();
         definition->id = options.get_or( "id", std::string() );
         definition->symptoms = options.get_or( "symptoms", std::string() );
@@ -614,27 +615,27 @@ void install_creature_and_mutation_builders( sol::table &content,
         definition->maximum_intensity = options.get_or<std::int64_t>(
                                             "maximum_intensity", definition->minimum_intensity );
         if( const sol::optional<std::int64_t> value = options.get<sol::optional<std::int64_t>>(
-                "health_threshold" ) ) {
+                    "health_threshold" ) ) {
             definition->health_threshold = *value;
         }
         return disease_type_definition_handle{ std::move( definition ), token };
     } );
-    content.set_function( "MonsterFlag", [&token]( const sol::table & options ) {
+    content.set_function( "MonsterFlag", [token]( const sol::table & options ) {
         auto definition = std::make_shared<monster_flag_definition_data>();
         definition->id = options.get_or( "id", std::string() );
         return monster_flag_definition_handle{ std::move( definition ), token };
     } );
-    content.set_function( "Species", [&token]( const sol::table & options ) {
+    content.set_function( "Species", [token]( const sol::table & options ) {
         auto definition = std::make_shared<species_definition_data>();
         definition->id = options.get_or( "id", std::string() );
         definition->description = read_text_option( options, "description", {},
-            "species description" );
+                                  "species description" );
         definition->footsteps = read_text_option( options, "footsteps",
         { "footsteps.", std::nullopt }, "species footsteps" );
         definition->bleeds = options.get_or( "bleeds", std::string( "fd_null" ) );
         return species_definition_handle{ std::move( definition ), token };
     } );
-    content.set_function( "upsert_emission", [&token,
+    content.set_function( "upsert_emission", [token,
     &emissions]( const emission_definition_handle & handle ) {
         if( handle.token != token ) {
             throw std::runtime_error( "cannot register an emission definition owned by another Mod" );
@@ -643,7 +644,7 @@ void install_creature_and_mutation_builders( sol::table &content,
         handle.definition->registered = true;
         emissions.push_back( { definition_operation::upsert, handle.definition } );
     } );
-    content.set_function( "Emission", [&token]( const sol::table & options ) {
+    content.set_function( "Emission", [token]( const sol::table & options ) {
         auto definition = std::make_shared<emission_definition_data>();
         definition->id = options.get_or( "id", std::string() );
         definition->field = options.get_or( "field", std::string() );
@@ -654,23 +655,23 @@ void install_creature_and_mutation_builders( sol::table &content,
                                           "profile", options.get_or( "profile_handler", std::string() ) );
         return emission_definition_handle{ std::move( definition ), token };
     } );
-    content.set_function( "MonsterFaction", [&token]( const sol::table & options ) {
+    content.set_function( "MonsterFaction", [token]( const sol::table & options ) {
         auto definition = std::make_shared<monster_faction_definition_data>();
         definition->id = options.get_or( "id", std::string() );
         definition->base = options.get_or( "base", std::string() );
         return monster_faction_definition_handle{ std::move( definition ), token };
     } );
-    content.set_function( "MutationType", [&token]( const sol::table & options ) {
+    content.set_function( "MutationType", [token]( const sol::table & options ) {
         auto definition = std::make_shared<mutation_type_definition_data>();
         definition->id = options.get_or( "id", std::string() );
         return mutation_type_definition_handle{ std::move( definition ), token };
     } );
-    content.set_function( "ConnectGroup", [&token]( const sol::table & options ) {
+    content.set_function( "ConnectGroup", [token]( const sol::table & options ) {
         auto definition = std::make_shared<connect_group_definition_data>();
         definition->id = options.get_or( "id", std::string() );
         return connect_group_definition_handle{ std::move( definition ), token };
     } );
-    content.set_function( "MutationCategory", [&token]( const sol::table & options ) {
+    content.set_function( "MutationCategory", [token]( const sol::table & options ) {
         auto definition = std::make_shared<mutation_category_definition_data>();
         definition->id = options.get_or( "id", std::string() );
         definition->name = read_text_option( options, "name", { definition->id, std::nullopt },
@@ -678,7 +679,7 @@ void install_creature_and_mutation_builders( sol::table &content,
         definition->threshold_mutation = options.get_or(
                                              "threshold_mutation", std::string() );
         definition->mutagen_message = read_text_option( options, "mutagen_message", {},
-            "mutation-category mutagen message" );
+                                      "mutation-category mutagen message" );
         definition->memorial_message = options.get_or(
                                            "memorial_message", std::string( "Crossed a threshold" ) );
         definition->vitamin = options.get_or( "vitamin", std::string( "null" ) );
@@ -687,16 +688,16 @@ void install_creature_and_mutation_builders( sol::table &content,
         definition->base_removal_chance = options.get_or<std::int64_t>(
                                               "base_removal_chance", 100 );
         definition->base_removal_cost_multiplier = options.get_or(
-                "base_removal_cost_multiplier", 3.0 );
+                    "base_removal_cost_multiplier", 3.0 );
         definition->work_in_progress = options.get_or( "work_in_progress", false );
         definition->skip_consistency_test = options.get_or(
                                                 "skip_consistency_test", false );
         return mutation_category_definition_handle{ std::move( definition ), token };
     } );
-    content.set_function( "Mutation", [&token]( const sol::table & options ) {
+    content.set_function( "Mutation", [token]( const sol::table & options ) {
         return build_mutation( options, token );
     } );
-    content.set_function( "bind_monster_death", [&token,
+    content.set_function( "bind_monster_death", [token,
     &monster_death_bindings]( const std::string & id, const std::string & handler ) {
         if( token->lifecycle != handle_lifecycle::building ) {
             throw std::runtime_error( "content transaction is no longer building" );

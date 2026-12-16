@@ -513,6 +513,7 @@ void append_mutation_fingerprint(
             hash_part( state, id );
             hash_number( state, amount );
         }
+        hash_number( state, value.universal_bionic_slots );
         for( const mutation_attack_definition_data &attack : value.attacks ) {
             hash_part( state, attack.player_message );
             hash_part( state, attack.npc_message );
