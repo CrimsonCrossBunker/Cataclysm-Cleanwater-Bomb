@@ -1913,6 +1913,7 @@
     <ClCompile Include="..\src\domains\map\map_extras.cpp" />
     <ClCompile Include="..\src\domains\map\map_extras_encounters.cpp" />
     <ClCompile Include="..\src\domains\map\map_extras_wilderness.cpp" />
+    <ClCompile Include="..\src\domains\map\map_falling_creatures.cpp" />
     <ClCompile Include="..\src\domains\map\map_falling_zlevels.cpp" />
     <ClCompile Include="..\src\domains\map\map_field.cpp" />
     <ClCompile Include="..\src\domains\map\map_field_contact.cpp" />
