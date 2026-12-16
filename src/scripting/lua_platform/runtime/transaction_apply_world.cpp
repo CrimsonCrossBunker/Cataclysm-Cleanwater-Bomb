@@ -366,12 +366,12 @@ void content_transaction::impl::apply_speed_descriptions()
             value.was_loaded = true;
             value.value_ = source_value.threshold;
             for( const std::string &description : source_value.descriptions ) {
-                value.descriptions_.push_back( no_translation( description ) );
+                value.descriptions_.push_back( to_translation( description ) );
             }
             native.values_.push_back( std::move( value ) );
         }
         std::sort( native.values_.begin(), native.values_.end(),
-        []( const speed_description_value & lhs, const speed_description_value & rhs ) {
+                   []( const speed_description_value & lhs, const speed_description_value & rhs ) {
             return lhs.value() > rhs.value();
         } );
         detail::speed_description_registry().restore( native );
@@ -416,7 +416,7 @@ void content_transaction::impl::apply_harvests()
         native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
         native.message_ = source.message.empty() ? translation() :
-                          no_translation( source.message );
+                          to_translation( source.message );
         native.leftovers = itype_id( source.leftovers );
         native.butchery_requirements_ = butchery_requirements_id(
                                             source.butchery_requirements );
@@ -495,8 +495,8 @@ void content_transaction::impl::apply_clothing_mods()
         native.was_loaded = true;
         native.flag = flag_id( source.flag );
         native.item_string = itype_id( source.material_item );
-        native.implement_prompt = no_translation( source.apply_prompt );
-        native.destroy_prompt = no_translation( source.remove_prompt );
+        native.implement_prompt = to_translation( source.apply_prompt );
+        native.destroy_prompt = to_translation( source.remove_prompt );
         native.restricted = source.restricted;
         for( const clothing_modifier_definition_data &source_modifier : source.modifiers ) {
             mod_value modifier;

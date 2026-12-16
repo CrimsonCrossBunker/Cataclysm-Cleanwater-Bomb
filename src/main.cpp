@@ -483,7 +483,8 @@ void append_first_pass_sharing_and_paths( cli_opts &result, std::vector<arg_hand
             {
                 "--basepath", "<path>", "Base path for all game data subdirectories",
                 section_default, 1,
-                []( int, const char **params ) {
+                []( int, const char **params )
+                {
                     PATH_INFO::init_base_path( params[0] );
                     PATH_INFO::set_standard_filenames();
                     return 1;
@@ -1231,9 +1232,9 @@ int main( int argc, const char *argv[] )
 #endif
 
     on_out_of_scope json_member_reporting_guard{ [] {
-            // Disable reporting unvisited members if stack unwinding leaves main early.
-            Json::globally_report_unvisited_members( false );
-        } };
+        // Disable reporting unvisited members if stack unwinding leaves main early.
+        Json::globally_report_unvisited_members( false );
+    } };
 
     initialize_platform_output();
     initialize_default_paths();
@@ -1248,7 +1249,7 @@ int main( int argc, const char *argv[] )
     if( cli.replay_play.empty() && !cli.verifyexit && !cli.check_mods && cli.mod_catalog.empty() &&
         cli.dev_bridge_bind.empty() ) {
         std::cerr <<
-        "HEADLESS requires --replay-play, --jsonverify, --check-mods, --mod-catalog or --dev-bridge\n";
+                  "HEADLESS requires --replay-play, --jsonverify, --check-mods, --mod-catalog or --dev-bridge\n";
         return EXIT_FAILURE;
     }
 #endif
@@ -1275,6 +1276,8 @@ int main( int argc, const char *argv[] )
         return debug_has_error_been_observed() ? EXIT_FAILURE : EXIT_SUCCESS;
     }
     log_sdl_versions();
+
+    DynamicDataLoader::get_instance().bind_options( &get_options() );
 
     if( !initialize_interface( cli ) ) {
         return 1;
@@ -1361,7 +1364,7 @@ int main( int argc, const char *argv[] )
     world_generator = std::make_unique<worldfactory>();
     world_generator->bind_options( &get_options() );
     std::unique_ptr<game> initial_game = std::make_unique<game>( &MAPBUFFER, &overmap_buffer,
-                                         world_generator.get(), &get_zone_manager(), &get_options() );
+        world_generator.get(), &get_zone_manager(), &get_options() );
     bind_legacy_world_clock( initial_game->runtime() );
     g = std::move( initial_game );
 

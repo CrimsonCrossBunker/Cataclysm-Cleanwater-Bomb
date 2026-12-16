@@ -24,7 +24,7 @@ class WorldRuntime;
 namespace cata::lua_platform
 {
 
-struct runtime;
+class runtime;
 
 inline constexpr std::size_t max_hook_depth = 64;
 

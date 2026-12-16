@@ -23,10 +23,13 @@ ccb.runtime.handler("dda_mutagen_addiction_tick", function(payload)
         if services.random.native_int(0, 600) <= addiction_rational(600, 50, intensity) then
             if avatar then
                 if services.random.native_int(0, 6) < intensity then
-                    services.messages.add("You so miss the exquisite rainbow of post-humanity.", "warning")
+                    services.messages.add(
+                        services.translate("You so miss the exquisite rainbow of post-humanity."),
+                        "warning"
+                    )
                 else
                     services.messages.add(
-                        "Your body is SOO booorrrring.  Just a little sip to liven things up?",
+                        services.translate("Your body is SOO booorrrring.  Just a little sip to liven things up?"),
                         "warning"
                     )
                 end
@@ -39,7 +42,7 @@ ccb.runtime.handler("dda_mutagen_addiction_tick", function(payload)
             value(services.needs.set(character, { focus = focus - intensity }))
             if avatar then
                 services.messages.add(
-                    "You daydream what it'd be like if you were *different*.  Different is good.",
+                    services.translate("You daydream what it'd be like if you were *different*.  Different is good."),
                     "warning"
                 )
             end
@@ -48,9 +51,9 @@ ccb.runtime.handler("dda_mutagen_addiction_tick", function(payload)
         if services.random.native_int(0, 500) <= addiction_rational(500, 15, intensity) then
             if avatar then
                 if services.random.native_int(0, 6) < intensity then
-                    services.messages.add("You haven't had any mutagen lately.", "warning")
+                    services.messages.add(services.translate("You haven't had any mutagen lately."), "warning")
                 else
-                    services.messages.add("You could use some new parts…", "warning")
+                    services.messages.add(services.translate("You could use some new parts…"), "warning")
                 end
             end
             value(services.morale.add(character, morale_mutagen, -5, -50))

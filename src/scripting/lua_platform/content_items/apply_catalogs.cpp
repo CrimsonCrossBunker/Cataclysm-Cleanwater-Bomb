@@ -69,10 +69,10 @@ void items_content_transaction::impl::apply_foundations_skills()
         SkillDisplayType::skillTypes.erase(
             std::remove_if( SkillDisplayType::skillTypes.begin(),
                             SkillDisplayType::skillTypes.end(),
-        [&id]( const SkillDisplayType & value ) {
+                            [&id]( const SkillDisplayType & value ) {
             return value.ident() == id;
         } ),
-        SkillDisplayType::skillTypes.end() );
+            SkillDisplayType::skillTypes.end() );
         SkillDisplayType::skillTypes.emplace_back(
             id, entry.definition->label.native() );
     }
@@ -82,7 +82,7 @@ void items_content_transaction::impl::apply_foundations_skills()
         skill_undo.emplace_back(
             id, id.is_valid() ? std::optional<Skill>( id.obj() ) : std::nullopt );
         Skill::skills.erase( std::remove_if( Skill::skills.begin(), Skill::skills.end(),
-        [&id]( const Skill & value ) {
+                                             [&id]( const Skill & value ) {
             return value.ident() == id;
         } ), Skill::skills.end() );
         Skill::contextual_skills.erase( id );
@@ -498,12 +498,12 @@ void items_content_transaction::impl::apply_materials()
     std::vector<std::size_t> order;
     std::string inheritance_error;
     if( !detail::resolve_platform_inheritance_order( materials,
-    []( const material_registration & entry ) {
-    return entry.definition->id;
-}, []( const material_registration & entry ) {
-    return entry.definition->copy_from;
-}, [&find_parent]( const std::string & id ) {
-    return find_parent( id ) != nullptr;
+            []( const material_registration & entry ) {
+        return entry.definition->id;
+    }, []( const material_registration & entry ) {
+        return entry.definition->copy_from;
+    }, [&find_parent]( const std::string & id ) {
+        return find_parent( id ) != nullptr;
     }, order, inheritance_error, "material" ) ) {
         throw std::runtime_error( inheritance_error );
     }
@@ -516,8 +516,8 @@ void items_content_transaction::impl::apply_materials()
         if( !source.copy_from.empty() ) {
             native = *find_parent( source.copy_from );
         } else {
-            native._bash_dmg_verb = no_translation( "damages" );
-            native._cut_dmg_verb = no_translation( "damages" );
+            native._bash_dmg_verb = to_translation( "damages" );
+            native._cut_dmg_verb = to_translation( "damages" );
         }
         native.id = id;
         mod_tracker::assign_src( native, owner );

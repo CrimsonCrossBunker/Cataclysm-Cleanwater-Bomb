@@ -24,7 +24,7 @@
 namespace cata::lua_platform
 {
 
-struct runtime;
+class runtime;
 
 inline constexpr int max_hook_marshal_depth = 16;
 inline constexpr std::size_t max_hook_marshal_nodes = 4096;

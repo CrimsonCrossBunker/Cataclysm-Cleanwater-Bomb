@@ -7,7 +7,8 @@
 #include "domains/systems/text_snippets.h"
 #include "domains/systems/translations.h"
 #if defined(LOCALIZE)
-#include "domains/systems/translation_manager.h"
+    #include "domains/systems/filesystem.h"
+    #include "domains/systems/translation_manager.h"
 #endif
 
 int detail::get_current_language_version()
@@ -31,7 +32,7 @@ std::string select_language( const options_manager &opts )
     auto languages = opts.get_option( "USE_LANG" ).getItems();
 
     languages.erase( std::remove_if( languages.begin(),
-    languages.end(), []( const options_manager::id_and_option & lang ) {
+                                     languages.end(), []( const options_manager::id_and_option & lang ) {
         return lang.first.empty() || lang.second.empty();
     } ), languages.end() );
 
@@ -69,7 +70,13 @@ std::string locale_dir()
 
 #if !defined(__ANDROID__) && ((defined(__linux__) || defined(CATA_IS_ON_BSD) || (defined(MACOSX) && !defined(TILES))))
     if( !PATH_INFO::base_path().get_logical_root_path().empty() ) {
-        loc_dir = ( PATH_INFO::base_path() / "share" / "locale" ).generic_u8string();
+        const std::string installed_loc_dir =
+            ( PATH_INFO::base_path() / "share" / "locale" ).generic_u8string();
+        if( dir_exist( installed_loc_dir ) ) {
+            loc_dir = installed_loc_dir;
+        } else {
+            loc_dir = PATH_INFO::langdir();
+        }
     } else {
         loc_dir = PATH_INFO::langdir();
     }
@@ -120,5 +127,6 @@ void set_language( const std::string &lang )
     // names.
     SNIPPET.reload_names( PATH_INFO::names() );
 
-    ccb::sim::session::set_window_title( string_format( _( "Cataclysm: Cleanwater Bomb - %s" ), getVersionString() ) );
+    ccb::sim::session::set_window_title( string_format( _( "Cataclysm: Cleanwater Bomb - %s" ),
+            getVersionString() ) );
 }

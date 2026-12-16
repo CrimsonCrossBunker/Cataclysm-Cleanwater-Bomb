@@ -55,21 +55,21 @@ void apply_mutation_scalars_and_handlers(
     native.hide_on_activated = source.hide_on_activated;
     native.hide_on_deactivated = source.hide_on_deactivated;
     native.activation_msg = source.activation_message.empty() ?
-                            no_translation( "You activate your %s." ) :
+                            to_translation( "You activate your %s." ) :
                             source.activation_message.native();
     if( !source.activation_handler.empty() ) {
         native.activated_is_setup = source.activation_stays_on;
         native.platform_on_activate = [owner,
-        handler = source.activation_handler]( Character & character, const trait_id & mutation ) {
+                                       handler = source.activation_handler]( Character & character, const trait_id & mutation ) {
             detail::invoke_mutation_lifecycle_handler( owner, mutation.str(), "activation", handler,
-                    character );
+                character );
         };
     }
     if( !source.deactivation_handler.empty() ) {
         native.platform_on_deactivate = [owner,
-        handler = source.deactivation_handler]( Character & character, const trait_id & mutation ) {
+                                         handler = source.deactivation_handler]( Character & character, const trait_id & mutation ) {
             detail::invoke_mutation_lifecycle_handler( owner, mutation.str(), "deactivation", handler,
-                    character );
+                character );
         };
     }
     if( !source.scent_type.empty() ) {
@@ -284,7 +284,7 @@ void apply_mutation_attacks_and_triggers(
     mutation_branch &native )
 {
     const auto add_damage = []( damage_instance & target,
-    const mutation_damage_definition_data & value ) {
+                                const mutation_damage_definition_data & value ) {
         target.add_damage(
             damage_type_id( value.damage_type ), static_cast<float>( value.amount ),
             static_cast<float>( value.armor_penetration ),
@@ -325,7 +325,7 @@ void apply_mutation_attacks_and_triggers(
             const std::string mutation_id = source.id;
             const std::string handler = value.handler;
             trigger.trigger = [owner, mutation_id, handler](
-            const const_dialogue & dialogue ) {
+                                  const const_dialogue & dialogue ) {
                 return detail::invoke_mutation_condition_handler(
                            owner, mutation_id, handler, dialogue ).value_or( false );
             };

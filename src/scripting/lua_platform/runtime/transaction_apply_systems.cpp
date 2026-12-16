@@ -78,7 +78,7 @@ void content_transaction::impl::apply_terrain_entries()
     std::vector<std::size_t> terrain_order;
     std::string terrain_error;
     if( !detail::resolve_platform_inheritance_order( terrain,
-    []( const terrain_registration & entry ) {
+            []( const terrain_registration & entry ) {
         return entry.definition->id;
     }, []( const terrain_registration & entry ) {
         return entry.definition->copy_from;
@@ -199,16 +199,16 @@ void content_transaction::impl::apply_gate_and_fault_entries()
             native.walls.emplace_back( wall );
         }
         if( !source.pull_message.empty() ) {
-            native.pull_message = no_translation( source.pull_message );
+            native.pull_message = to_translation( source.pull_message );
         }
         if( !source.open_message.empty() ) {
-            native.open_message = no_translation( source.open_message );
+            native.open_message = to_translation( source.open_message );
         }
         if( !source.close_message.empty() ) {
-            native.close_message = no_translation( source.close_message );
+            native.close_message = to_translation( source.close_message );
         }
         if( !source.fail_message.empty() ) {
-            native.fail_message = no_translation( source.fail_message );
+            native.fail_message = to_translation( source.fail_message );
         }
         native.moves = static_cast<int>( source.moves );
         native.bash_dmg = static_cast<int>( source.bashing_damage );
@@ -228,16 +228,16 @@ void content_transaction::impl::apply_gate_and_fault_entries()
         fault native;
         native.id = id;
         native.type_ = source.fault_type;
-        native.name_ = no_translation( source.name );
-        native.description_ = no_translation( source.description );
+        native.name_ = to_translation( source.name );
+        native.description_ = to_translation( source.description );
         if( !source.item_prefix.empty() ) {
-            native.item_prefix_ = no_translation( source.item_prefix );
+            native.item_prefix_ = to_translation( source.item_prefix );
         }
         if( !source.item_suffix.empty() ) {
-            native.item_suffix_ = no_translation( source.item_suffix );
+            native.item_suffix_ = to_translation( source.item_suffix );
         }
         if( !source.message.empty() ) {
-            native.message_ = no_translation( source.message );
+            native.message_ = to_translation( source.message );
         }
         native.color_ = source.color;
         native.price_modifier = source.price_modifier;
@@ -288,9 +288,9 @@ void content_transaction::impl::apply_fault_fix_dream_achievement_entries()
         const fault_fix_definition_data &source = *entry.definition;
         fault_fix native;
         native.id = id;
-        native.name = no_translation( source.name );
+        native.name = to_translation( source.name );
         if( !source.success_msg.empty() ) {
-            native.success_msg = no_translation( source.success_msg );
+            native.success_msg = to_translation( source.success_msg );
         }
         native.time = time_duration::from_seconds(
                           static_cast<int>( source.time_seconds ) );
@@ -330,7 +330,7 @@ void content_transaction::impl::apply_fault_fix_dream_achievement_entries()
         native.category = mutation_category_id( source.category );
         native.strength = static_cast<int>( source.strength );
         for( const std::string &message : source.messages ) {
-            native.raw_messages.emplace_back( no_translation( message ) );
+            native.raw_messages.emplace_back( to_translation( message ) );
         }
         detail::append_dream( native );
     }
@@ -491,8 +491,8 @@ void apply_shopkeeper_entry_fields(
         const std::string handler = entry_data.condition_handler;
         native_entry.platform_condition = [mod_id, owner_id, policy_kind, selector_kind,
                                            selector_id, handler](
-                                              const item * candidate,
-        const npc & shopkeeper, const Character & customer ) {
+            const item * candidate,
+            const npc & shopkeeper, const Character & customer ) {
             return invoke_shop_condition_handler(
                        mod_id, owner_id, policy_kind, selector_kind,
                        selector_id, handler, candidate, shopkeeper, customer ).value_or( false );

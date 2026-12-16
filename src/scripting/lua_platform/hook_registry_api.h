@@ -11,7 +11,7 @@
 namespace cata::lua_platform
 {
 
-struct runtime;
+class runtime;
 
 namespace detail
 {

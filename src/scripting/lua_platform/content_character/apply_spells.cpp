@@ -32,14 +32,14 @@ void apply_spell_identity_and_effect( const std::string &owner_id, const spell_i
     } else if( source.effect_per_impact ) {
         const std::string handler = source.effect_handler;
         native.effect = [owner = owner_id, handler]( const spell & cast_spell, Creature & caster,
-        const tripoint_bub_ms & target ) {
+            const tripoint_bub_ms & target ) {
             detail::invoke_spell_impact_handler( owner, handler, cast_spell, caster, target );
         };
     } else {
         const std::string spell_name = source.id;
         const std::string handler = source.effect_handler;
         native.effect = [owner = owner_id, spell_name, handler](
-        const spell & cast_spell, Creature & caster, const tripoint_bub_ms & target ) {
+                            const spell & cast_spell, Creature & caster, const tripoint_bub_ms & target ) {
             invoke_spell_effect_handler(
                 owner, spell_name, handler, cast_spell, caster, target );
         };
@@ -57,8 +57,8 @@ void apply_spell_identity_and_effect( const std::string &owner_id, const spell_i
         native.magic_type = magic_type_id( source.magic_type );
     }
     const std::optional<magic_energy_type> energy = source.energy_source.empty() ?
-            std::optional<magic_energy_type>() :
-            io::string_to_enum_optional<magic_energy_type>( source.energy_source );
+        std::optional<magic_energy_type>() :
+        io::string_to_enum_optional<magic_energy_type>( source.energy_source );
     native.set_platform_energy_source(
         energy,
         source.energy_vitamin.empty() ? std::optional<vitamin_id>() :
@@ -135,7 +135,7 @@ void apply_spell_conditions_and_stats( const std::string &owner_id,
         const std::string handler = source.caster_condition_handler;
         native.has_caster_condition = true;
         native.caster_condition = [owner = owner_id, spell_name, handler](
-        const const_dialogue & dialogue ) {
+                                      const const_dialogue & dialogue ) {
             return invoke_spell_condition_handler(
                        owner, spell_name, "caster", handler, dialogue ).value_or( false );
         };
@@ -146,7 +146,7 @@ void apply_spell_conditions_and_stats( const std::string &owner_id,
         const std::string handler = source.target_condition_handler;
         native.has_target_condition = true;
         native.target_condition = [owner = owner_id, spell_name, handler](
-        const const_dialogue & dialogue ) {
+                                      const const_dialogue & dialogue ) {
             return invoke_spell_condition_handler(
                        owner, spell_name, "target", handler, dialogue ).value_or( false );
         };
@@ -165,7 +165,7 @@ void apply_spell_conditions_and_stats( const std::string &owner_id,
             const double fallback = source.stats.at( name );
             runtime_dbl_provider provider;
             provider.callback = [owner = owner_id, spell_name, name, handler, fallback](
-            const const_dialogue & dialogue ) {
+                                    const const_dialogue & dialogue ) {
                 return invoke_spell_stat_handler(
                            owner, spell_name, name, handler, dialogue ).value_or( fallback );
             };
@@ -257,7 +257,7 @@ void bind_mission_handlers( const std::string &owner,
         const std::string handler = source.deadline_handler;
         runtime_duration_provider provider;
         provider.callback = [owner, mission_id, handler](
-        const const_dialogue & dialogue ) {
+                                const const_dialogue & dialogue ) {
             return time_duration::from_turns(
                        invoke_mission_deadline_handler(
                            owner, mission_id, handler, dialogue ).value_or( 0 ) );
@@ -270,7 +270,7 @@ void bind_mission_handlers( const std::string &owner,
         const std::string mission_id = source.id;
         const std::string handler = source.place_handler;
         native.place = [owner, mission_id, handler](
-        const tripoint_abs_omt & position, const ccb::sim::WorldRuntime * ) {
+                           const tripoint_abs_omt & position, const ccb::sim::WorldRuntime * ) {
             return invoke_mission_place_handler(
                        owner, mission_id, handler, position ).value_or( false );
         };
@@ -283,7 +283,7 @@ void bind_mission_handlers( const std::string &owner,
     }
     const auto make_phase = [&owner, &source](
                                 const std::string & phase,
-    const std::string & handler ) {
+                                const std::string & handler ) {
         const std::string mission_id = source.id;
         return [owner, mission_id, phase, handler]( mission * active_mission, Character & character ) {
             invoke_mission_phase_handler(
@@ -303,7 +303,7 @@ void bind_mission_handlers( const std::string &owner,
         const std::string mission_id = source.id;
         const std::string handler = source.goal_condition_handler;
         native.goal_condition = [owner, mission_id, handler](
-        const const_dialogue & dialogue ) {
+                                    const const_dialogue & dialogue ) {
             return invoke_mission_condition_handler(
                        owner, mission_id, "goal", handler, dialogue ).value_or( false );
         };
@@ -353,7 +353,7 @@ mission_type build_native_mission_definition( const std::string &owner,
     native.follow_up = source.followup.empty() ? mission_type_id::NULL_ID() :
                        mission_type_id( source.followup );
     for( const auto &[phase, text] : source.dialogue ) {
-        native.dialogue.emplace( phase, no_translation( text ) );
+        native.dialogue.emplace( phase, to_translation( text ) );
     }
     for( const auto &reward : source.likely_rewards ) {
         dbl_or_var quantity( reward.value );
