@@ -169,7 +169,7 @@ ccb.content.define_mapgen {
         rows = {
             "#",
         },
-        sealed_item_glyphs = { ["#"] = { item = { id = "seed_corn" }, furniture = "f_plant_seedling", chance = 70 } },
+        sealed_item_glyphs = { ["#"] = { item = { id = "seed_corn" }, furniture = "f_plant_seedling", chance = 70, regional_crop = true } },
     },
 }
 
@@ -181,6 +181,6 @@ ccb.content.define_mapgen {
         rows = {
             "#",
         },
-        sealed_item_glyphs = { ["#"] = { item = { id = "seed_wheat" }, furniture = "f_plant_seedling", chance = 70 } },
+        sealed_item_glyphs = { ["#"] = { item = { id = "seed_wheat" }, furniture = "f_plant_seedling", chance = 70, regional_crop = true } },
     },
 }

@@ -13,6 +13,11 @@
 
 class mapgendata;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace north_america
 {
 float forest_adjustment( point_abs_omt pos );
@@ -47,10 +52,18 @@ struct city_zone_center {
 const std::array<city_zone_center, 4> &city_zone_centers( std::size_t city_index );
 std::string ecoregion_code( point_abs_omt pos );
 ter_id street_tree_at( point_abs_omt pos );
-oter_id wilderness_terrain( point_abs_omt pos, const oter_id &original );
+oter_id native_habitat_terrain( point_abs_omt pos, const oter_id &original );
+oter_id wilderness_terrain( point_abs_omt pos, const oter_id &original,
+                            const ccb::sim::WorldRuntime *world = nullptr );
+oter_id canonical_wilderness_terrain( const oter_id &oter );
 oter_id habitat_base_terrain( const oter_id &terrain );
 bool farm_boundary_at( point_abs_omt pos );
+bool is_regionalizable_farm_field_type( std::string_view type_id );
+oter_id regional_rural_farm_terrain( const ccb::sim::WorldRuntime *world, point_abs_omt pos,
+                                     const oter_id &original, std::string_view special_id,
+                                     bool &release_special );
 bool draw_native_habitat( mapgendata &dat );
+bool draw_regional_farm_field( mapgendata &dat );
 void place_native_vegetation( mapgendata &dat );
 void place_native_farm_cover( mapgendata &dat );
 } // namespace north_america

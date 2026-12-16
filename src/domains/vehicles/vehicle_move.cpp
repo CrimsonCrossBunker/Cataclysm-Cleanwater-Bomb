@@ -222,8 +222,16 @@ bool check_road_drivetrain_for_thrust( vehicle &veh_self, map &here, Character *
     if( thrusting && veh_self.engine_on && veh_self.tags.count( "DRIVELINE_REQUIRED" ) &&
         veh_self.driven_wheels().empty() ) {
         if( operator_character ) {
-            operator_character->add_msg_if_player( m_warning,
-                                                   _( "The driveline is disconnected.  Check the axle differentials, propeller shaft and transfer case." ) );
+            const ccb::domains::vehicles::drivetrain::driveline_status st =
+                ccb::domains::vehicles::drivetrain::diagnose_driveline( veh_self );
+            if( !st.disconnect_reason.empty() ) {
+                operator_character->add_msg_if_player( m_warning,
+                                                       _( "The driveline is disconnected: %s." ),
+                                                       st.disconnect_reason );
+            } else {
+                operator_character->add_msg_if_player( m_warning,
+                                                       _( "The driveline is disconnected.  Check the axle differentials, propeller shaft and transfer case." ) );
+            }
         }
         veh_self.cruise_velocity = 0;
         return false;

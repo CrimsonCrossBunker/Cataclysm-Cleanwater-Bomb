@@ -26,9 +26,32 @@
 
 namespace
 {
+int find_linkable_part_in_list( const vehicle &veh, const std::vector<int> &indices,
+                                 const bool to_ports, const int64_t preferred_part_uid = 0 )
+{
+    const std::string link_flag = to_ports ? "CABLE_PORTS" : "BATTERY";
+    for( const int p : indices ) {
+        const vehicle_part &vp_here = veh.part( p );
+        if( vp_here.removed || vp_here.is_fake ) {
+            continue;
+        }
+        const vpart_info &info = vp_here.info();
+        if( vp_here.is_broken() || info.has_flag( "NO_POWER_CONNECTION" ) ||
+            ( !info.has_flag( "APPLIANCE" ) && !info.has_flag( link_flag ) ) ) {
+            continue;
+        }
+        if( preferred_part_uid > 0 && vp_here.get_base().uid().get_value() != preferred_part_uid ) {
+            continue;
+        }
+        return p;
+    }
+    return -1;
+}
+
 std::optional<vpart_reference> vehicle_cable_endpoint_at( map &here,
         const tripoint_abs_ms &position,
-        link_state kind = link_state::vehicle_port )
+        link_state kind = link_state::vehicle_port,
+        const int64_t preferred_part_uid = 0 )
 {
     if( !here.inbounds( position ) ) {
         return std::nullopt;
@@ -47,7 +70,8 @@ std::optional<vpart_reference> vehicle_cable_endpoint_at( map &here,
     const std::vector<int> tow_parts = towing ? veh.parts_at_relative( mount, true ) :
                                        std::vector<int>();
     const int port = towing ? ( tow_parts.empty() ? -1 : tow_parts.front() ) :
-                     veh.avail_linkable_part( mount, kind == link_state::vehicle_port );
+                     veh.avail_linkable_part_at( mount, veh.part( at->part_index() ).precalc[0],
+                             kind == link_state::vehicle_port, preferred_part_uid );
     if( port < 0 || veh.part( port ).removed || veh.part( port ).is_fake ||
         veh.abs_part_pos( port ) != position ||
         ( towing && ( veh.part( port ).is_broken() || !veh.part( port ).carried_stack.empty() ) ) ) {
@@ -79,7 +103,7 @@ std::optional<vpart_reference> resolve_vehicle_cable_endpoint( const Character &
     if( endpoint.vehicle_id <= 0 || endpoint.part_id <= 0 ) {
         return std::nullopt;
     }
-    const auto port = vehicle_cable_endpoint_at( here, endpoint.position, kind );
+    const auto port = vehicle_cable_endpoint_at( here, endpoint.position, kind, endpoint.part_id );
     if( !port ) {
         return std::nullopt;
     }
@@ -187,7 +211,7 @@ std::optional<vpart_reference> current_vehicle_cable_endpoint( map &here, const 
         return std::nullopt;
     }
     const auto port = vehicle_cable_endpoint_at( here, ccb::domains::vehicles::topology::mount_to_tripoint_abs( *(target),  state.t_mount ),
-                      kind );
+                      kind, state.t_part_uid );
     if( !port || &port->vehicle() != target ||
         ( state.t_part_uid > 0 && port->part().get_base().uid().get_value() != state.t_part_uid ) ||
         state.last_processed <= port->part().last_disconnected ) {
@@ -626,4 +650,23 @@ std::optional<int> execute_cable_link( Character &who, map &here, item_location 
         return link.attach_tow_cable( who, *cable_ref, here, *target, authorized.to_towing );
     }
     return link.attach_to_vehicle( who, *cable_ref, here, *target, authorized.to_ports );
+}
+
+int vehicle::avail_linkable_part( const tripoint_rel_ms &pt, bool to_ports ) const
+{
+    return find_linkable_part_in_list( *this, parts_at_relative( pt, /* use_cache = */ false ), to_ports );
+}
+
+int vehicle::avail_linkable_part_at( const tripoint_rel_ms &mount, const tripoint_rel_ms &precalc_pos,
+                                     const bool to_ports, const int64_t preferred_part_uid ) const
+{
+    const int direct = find_linkable_part_in_list(
+                           *this, parts_at_relative( mount, /* use_cache = */ false ),
+                           to_ports, preferred_part_uid );
+    if( direct >= 0 || !is_subtile() ) {
+        return direct;
+    }
+    // On sub-tile vehicles, veh_at() caches only the representative displayed part for the world tile
+    // while dashboards, controls, batteries, or appliances may sit on sibling sub-tile mounts.
+    return find_linkable_part_in_list( *this, parts_at_world_tile( precalc_pos ), to_ports, preferred_part_uid );
 }

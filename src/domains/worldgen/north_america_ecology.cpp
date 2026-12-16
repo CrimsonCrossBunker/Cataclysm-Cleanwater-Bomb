@@ -24,6 +24,7 @@
 #include "domains/systems/path_info.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/type_id.h"
+#include "domains/vehicles/vpart_position.h"
 #include "domains/systems/weighted_list.h"
 
 static const ter_str_id ter_t_dirt( "t_dirt" );
@@ -635,6 +636,16 @@ static void replace_rural_tile_vegetation( map &here, const point_bub_ms &pos,
         if( groundcover != null_terrain && ccb::sim::random::chance( here.world(), 2 ) ) {
             here.ter_set( pos, groundcover );
         }
+        return;
+    }
+    const bool rural_grass = rural_site && !here.has_furn( pos ) &&
+                             !here.veh_at( tripoint_bub_ms( pos, here.get_abs_sub().z() ) ) &&
+                             ( original == ter_t_grass.id() ||
+                               original == ter_t_grass_long.id() ||
+                               original == ter_t_grass_tall.id() );
+    if( rural_grass && groundcover != null_terrain && groundcover != ter_t_grass.id() &&
+        ccb::sim::random::chance( here.world(), 2 ) ) {
+        here.ter_set( pos, groundcover );
     }
 }
 

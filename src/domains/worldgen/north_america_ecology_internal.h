@@ -14,6 +14,11 @@
 class JsonObject;
 class mapgendata;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace regional_climate
 {
 struct coordinates;
@@ -49,7 +54,8 @@ bool contains_location( const std::array<double, 4> &bounds,
                         regional_climate::coordinates location );
 std::array<double, 4> habitat_bounds( const JsonObject &jo );
 bool is_habitat_terrain( const oter_id &terrain );
-std::optional<oter_id> wilderness_farm_terrain( point_abs_omt pos );
+std::optional<oter_id> cropland_terrain_at( const ccb::sim::WorldRuntime *world,
+                                            point_abs_omt pos, const oter_id &original );
 bool draw_habitat_margin_for_tile( mapgendata &dat, habitat_surface surface );
 void draw_profile_habitat_cover( mapgendata &dat, const ecology_profile &profile,
                                  habitat_surface surface );

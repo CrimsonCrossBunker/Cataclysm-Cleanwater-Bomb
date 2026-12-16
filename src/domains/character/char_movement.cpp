@@ -443,7 +443,7 @@ void apply_skate_run_cost( const Character &char_self, const flag_id &flag, bool
     }
 }
 
-void apply_footwear_run_cost_effects( const Character &char_self, map &here, bool on_road,
+void apply_footwear_run_cost_effects( const Character &char_self, map *here, bool on_road,
                                       float &movecost, std::vector<run_cost_effect> &effects )
 {
     if( char_self.worn_with_flag( flag_FIN ) ) {
@@ -458,7 +458,7 @@ void apply_footwear_run_cost_effects( const Character &char_self, map &here, boo
                           _( "Heelys" ), movecost, effects );
 
     // Additional move cost for moving barefoot only if we're not swimming
-    if( !here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, char_self.pos_bub() ) ) {
+    if( here == nullptr || !here->has_flag( ter_furn_flag::TFLAG_DEEP_WATER, char_self.pos_bub() ) ) {
         const bool mutfeet = char_self.has_flag( json_flag_TOUGH_FEET ) ||
                              char_self.worn_with_flag( flag_TOUGH_FEET );
         const bool no_left_shoe = !ccb::domains::character::is_wearing_shoes( char_self, side::LEFT ) &&
@@ -474,8 +474,8 @@ void apply_footwear_run_cost_effects( const Character &char_self, map &here, boo
         }
     }
 
-    if( ( char_self.has_trait( trait_ROOTS3 ) || char_self.has_trait( trait_CHLOROMORPH ) ) &&
-        here.has_flag( ter_furn_flag::TFLAG_DIGGABLE, char_self.pos_bub() ) &&
+    if( here != nullptr && ( char_self.has_trait( trait_ROOTS3 ) || char_self.has_trait( trait_CHLOROMORPH ) ) &&
+        here->has_flag( ter_furn_flag::TFLAG_DIGGABLE, char_self.pos_bub() ) &&
         ccb::domains::character::is_barefoot( char_self ) ) {
         add_run_cost_effect( movecost, effects, 10, _( "Roots" ) );
     }
@@ -488,11 +488,13 @@ std::vector<run_cost_effect> ccb::domains::character::run_cost_effects( const Ch
 {
     std::vector<run_cost_effect> effects;
     const bool flatground = movecost < 105;
-    map &here = char_self.active_map();
+    map *const here = ( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr )
+                      ? &char_self.active_map()
+                      : nullptr;
     // The "FLAT" tag includes soft surfaces, so not a good fit.
-    const bool on_road = flatground && here.has_flag( ter_furn_flag::TFLAG_ROAD, char_self.pos_bub() );
-    const bool on_fungus = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FUNGUS, char_self.pos_bub() );
-    const bool water_walking = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_SWIMMABLE,
+    const bool on_road = flatground && here != nullptr && here->has_flag( ter_furn_flag::TFLAG_ROAD, char_self.pos_bub() );
+    const bool on_fungus = here != nullptr && here->has_flag_ter_or_furn( ter_furn_flag::TFLAG_FUNGUS, char_self.pos_bub() );
+    const bool water_walking = here != nullptr && here->has_flag_ter_or_furn( ter_furn_flag::TFLAG_SWIMMABLE,
                                char_self.pos_bub() ) && char_self.has_flag( json_flag_WATERWALKING );
 
     if( char_self.is_mounted() ) {
@@ -550,12 +552,13 @@ std::vector<run_cost_effect> ccb::domains::character::run_cost_effects( const Ch
 
     apply_footwear_run_cost_effects( char_self, here, on_road, movecost, effects );
 
-    if( !char_self.has_flag( json_flag_LEVITATION ) && !char_self.has_flag( json_flag_SNOWWALKING ) &&
+    if( here != nullptr && !char_self.has_flag( json_flag_LEVITATION ) &&
+        !char_self.has_flag( json_flag_SNOWWALKING ) &&
         !( char_self.is_mounted() && char_self.body_state().mounted_creature &&
            char_self.body_state().mounted_creature->flies() ) ) {
         const int penalty = ( char_self.world() != nullptr && char_self.world()->weather() != nullptr ) ?
                             snow_move_penalty( char_self.world()->weather()->get_snow_cover(
-                                    here, destination.value_or( char_self.pos_bub() ) ) ) : 0;
+                                    *here, destination.value_or( char_self.pos_bub() ) ) ) : 0;
         if( penalty > 0 ) {
             add_run_cost_effect( movecost, effects, penalty, _( "Snow" ) );
         }

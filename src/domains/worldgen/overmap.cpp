@@ -1,4 +1,5 @@
 #include "domains/map/cube_direction.h" // IWYU pragma: associated
+#include "domains/systems/all_enum_values.h"
 #include "domains/worldgen/omdata.h" // IWYU pragma: associated
 #include "domains/worldgen/overmap.h" // IWYU pragma: associated
 #include "domains/game/world_ops.h"
@@ -265,7 +266,7 @@ bool overmap::passable( const tripoint_om_ms &p )
         return false;
     }
     std::shared_ptr<map_data_summary> &ptr = layer[index.z() +
-            OVERMAP_DEPTH].map_cache[omt_origin];
+        OVERMAP_DEPTH].map_cache[omt_origin];
     if( !ptr ) {
         // Oh no we aren't populated???
         // Promote to error later.
@@ -283,7 +284,7 @@ std::shared_ptr<map_data_summary> overmap::get_omt_summary( const tripoint_om_om
         return nullptr;
     }
     std::shared_ptr<map_data_summary> &ptr = layer[p.z() +
-            OVERMAP_DEPTH].map_cache[p.xy()];
+        OVERMAP_DEPTH].map_cache[p.xy()];
     if( !ptr ) {
         // Oh no we aren't populated???
         // Promote to error later.
@@ -301,7 +302,7 @@ void overmap::set_passable( const tripoint_om_ms &p, bool new_passable )
         return;
     }
     std::shared_ptr<map_data_summary> &ptr = layer[index.z() +
-            OVERMAP_DEPTH].map_cache[omt_origin];
+        OVERMAP_DEPTH].map_cache[omt_origin];
     if( !ptr ) {
         // Oh no we aren't populated???
         // Promote to error later.
@@ -337,12 +338,12 @@ void overmap::set_passable( const tripoint_abs_omt &p,
         return;
     }
     std::shared_ptr<map_data_summary> &ptr = layer[omt_coord.z() +
-            OVERMAP_DEPTH].map_cache[omt_coord.xy()];
+        OVERMAP_DEPTH].map_cache[omt_coord.xy()];
     // overmap pinky promises to never write to this map_data_summary.
     // This is enforced by all writes to map_cache[] checking for placeholder == true.
     // If so, we CoW to a new map_data_summary then edit that.
     ptr = std::const_pointer_cast<map_data_summary>( map_data_placeholders::get_ptr(
-                new_passable ) );
+            new_passable ) );
 }
 
 void overmap::set_passable( const tripoint_abs_omt &p, const std::bitset<24 * 24> &new_passable )
@@ -354,7 +355,7 @@ void overmap::set_passable( const tripoint_abs_omt &p, const std::bitset<24 * 24
         return;
     }
     std::shared_ptr<map_data_summary> &ptr = layer[omt_coord.z() +
-            OVERMAP_DEPTH].map_cache[omt_coord.xy()];
+        OVERMAP_DEPTH].map_cache[omt_coord.xy()];
     if( !ptr ) {
         // Oh no we aren't populated???
         // Promote to error later.
@@ -450,7 +451,7 @@ tripoint_om_omt overmap::find_random_omt( const std::pair<std::string, ot_match_
         for( int j = 0; j < OMAPY; j++ ) {
             for( int k = -OVERMAP_DEPTH; k <= OVERMAP_HEIGHT; k++ ) {
                 const tripoint_om_omt p( i, j, k );
-                if( is_ot_match( target.first, ter( p ), target.second ) &&
+                if( check_ot( target.first, target.second, p ) &&
                     ( !check_nearest_city || get_nearest_city( p ) == *target_city ) ) {
                     valid.push_back( p );
                 }
@@ -463,6 +464,56 @@ tripoint_om_omt overmap::find_random_omt( const std::pair<std::string, ot_match_
 void overmap::clear_overmap_special_placements()
 {
     overmap_special_placements.clear();
+    safe_at_worldgen.clear();
+    mapgen_args_index.clear();
+    mapgen_arg_storage.clear();
+    omt_stack_arguments_map.clear();
+    pp_decisions_index.clear();
+    pp_decision_storage.clear();
+    joins_used.clear();
+}
+
+void overmap::release_special_tile( const tripoint_om_omt &p )
+{
+    overmap_special_placements.erase( p );
+    mapgen_args_index.erase( p );
+    pp_decisions_index.erase( p );
+    safe_at_worldgen.erase( p );
+    for( const cube_direction dir : all_enum_values<cube_direction>() ) {
+        joins_used.erase( om_pos_dir{ p, dir } );
+    }
+}
+
+void overmap::release_orphaned_special_metadata()
+{
+    for( auto it = mapgen_args_index.begin(); it != mapgen_args_index.end(); ) {
+        if( !overmap_special_placements.count( it->first ) ) {
+            it = mapgen_args_index.erase( it );
+        } else {
+            ++it;
+        }
+    }
+    for( auto it = pp_decisions_index.begin(); it != pp_decisions_index.end(); ) {
+        if( !overmap_special_placements.count( it->first ) ) {
+            it = pp_decisions_index.erase( it );
+        } else {
+            ++it;
+        }
+    }
+    for( auto it = safe_at_worldgen.begin(); it != safe_at_worldgen.end(); ) {
+        if( !overmap_special_placements.count( *it ) ) {
+            it = safe_at_worldgen.erase( it );
+        } else {
+            ++it;
+        }
+    }
+    for( auto it = joins_used.begin(); it != joins_used.end(); ) {
+        if( !overmap_special_placements.count( it->first.p ) ) {
+            it = joins_used.erase( it );
+        } else {
+            ++it;
+        }
+    }
 }
 
 void overmap::clear_connections_out()
@@ -478,7 +529,15 @@ bool overmap::check_ot( const std::string &otype, ot_match_type match_type,
         return false;
     }
     const oter_id &oter = ter( p );
-    return is_ot_match( otype, oter, match_type );
+    if( is_ot_match( otype, oter, match_type ) ) {
+        return true;
+    }
+    if( p.z() == 0 && match_type != ot_match_type::exact &&
+        north_america::active( world() ) && !overmap_special_placements.count( p ) ) {
+        const oter_id base = north_america::canonical_wilderness_terrain( oter );
+        return base != oter && base.is_valid() && is_ot_match( otype, base, match_type );
+    }
+    return false;
 }
 
 bool overmap::check_overmap_special_type( const overmap_special_id &id,
@@ -505,12 +564,6 @@ std::optional<overmap_special_id> overmap::overmap_special_at( const tripoint_om
     }
 
     return it->second;
-}
-
-bool overmap::is_atlas_road_reserved( const tripoint_om_omt &p ) const
-{
-    return p.z() == 0 && inbounds( p ) && !atlas_road_reservations.empty() &&
-           atlas_road_reservations[p.y() * OMAPX + p.x()];
 }
 
 bool overmap::is_river_node( const point_om_omt &p ) const

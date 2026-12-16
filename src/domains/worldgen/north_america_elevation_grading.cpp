@@ -52,8 +52,11 @@ std::optional<point_abs_ms> special_foundation_center( overmapbuffer &omb,
     }
     std::vector<tripoint_om_omt> pending{ owner.local };
     std::set<tripoint_om_omt> seen{ owner.local };
-    const bool building = owner.om->ter( owner.local )->get_travel_cost_type() ==
-                          oter_travel_cost_type::structure;
+    const oter_travel_cost_type origin_cost = owner.om->ter( owner.local )->get_travel_cost_type();
+    if( origin_cost == oter_travel_cost_type::crop_field ) {
+        return std::nullopt;
+    }
+    const bool building = origin_cost == oter_travel_cost_type::structure;
     point lo = owner.local.xy().raw();
     point hi = lo;
     for( std::size_t i = 0; i < pending.size(); ++i ) {
@@ -64,9 +67,11 @@ std::optional<point_abs_ms> special_foundation_center( overmapbuffer &omb,
         hi.y = std::max( hi.y, p.y() );
         for( const point &step : four_cardinal_directions ) {
             const tripoint_om_omt next = p + step;
+            const oter_travel_cost_type next_cost = owner.om->ter( next )->get_travel_cost_type();
             if( owner.om->mapgen_args( next ) == instance &&
-                ( !building || owner.om->ter( next )->get_travel_cost_type() ==
-                  oter_travel_cost_type::structure ) && seen.insert( next ).second ) {
+                next_cost != oter_travel_cost_type::crop_field &&
+                ( !building || next_cost == oter_travel_cost_type::structure ) &&
+                seen.insert( next ).second ) {
                 pending.push_back( next );
             }
         }

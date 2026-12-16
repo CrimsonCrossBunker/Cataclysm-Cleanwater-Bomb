@@ -109,8 +109,10 @@ units::angle query_vehicle_part_direction( map &here, const tripoint_bub_ms &pos
     if( info.has_flag( "SELECTABLE_ORIENTATION" ) ) {
         uilist orientation;
         orientation.text = _( "Select installation orientation" );
-        orientation.addentry( 0, true, 'l', _( "Longitudinal (front to rear)" ) );
-        orientation.addentry( 1, true, 't', _( "Transverse (side to side)" ) );
+        orientation.addentry( 0, true, 'l',
+                              _( "Longitudinal (front to rear; drives remote axle via propeller shaft)" ) );
+        orientation.addentry( 1, true, 't',
+                              _( "Transverse (side to side; drives nearest axle, remote needs transfer case)" ) );
         do {
             orientation.query();
         } while( orientation.ret < 0 );

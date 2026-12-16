@@ -1,9 +1,11 @@
+#include "domains/worldgen/north_america_agriculture_internal.h"
 #include "domains/worldgen/north_america_ecology.h"
 #include "domains/worldgen/north_america_ecology_internal.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <iterator>
 #include <map>
 #include <optional>
@@ -12,10 +14,12 @@
 #include <utility>
 #include <vector>
 
+#include "domains/items/item_stack.h"
 #include "domains/map/map.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
 #include "domains/map/point.h"
+#include "domains/systems/cata_path.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/flexbuffer_json.h"
@@ -34,41 +38,93 @@
 #include "item.h"
 #include "sim/world/world_runtime.h"
 
-static const ter_str_id ter_t_dirt( "t_dirt" );
-static const ter_str_id ter_t_dirtmound( "t_dirtmound" );
-static const ter_str_id ter_t_grass( "t_grass" );
-static const ter_str_id ter_t_grass_long( "t_grass_long" );
-static const ter_str_id ter_t_grass_tall( "t_grass_tall" );
+static const oter_str_id oter_farmland_straight_east( "farmland_straight_east" );
+static const oter_str_id oter_farmland_straight_north( "farmland_straight_north" );
+static const oter_str_id oter_field( "field" );
+static const oter_str_id oter_hayfield_straight_east( "hayfield_straight_east" );
+static const oter_str_id oter_hayfield_straight_north( "hayfield_straight_north" );
 
+namespace
+{
+
+unsigned long long splitmix64_mix( unsigned long long x )
+{
+    x += 0x9E3779B97F4A7C15ULL;
+    x = ( x ^ ( x >> 30 ) ) * 0xBF58476D1CE4E5B9ULL;
+    x = ( x ^ ( x >> 27 ) ) * 0x94D049BB133111EBULL;
+    return x ^ ( x >> 31 );
+}
+
+double smooth_value_noise( double x, double y, unsigned long long seed )
+{
+    const int ix = static_cast<int>( std::floor( x ) );
+    const int iy = static_cast<int>( std::floor( y ) );
+    const double fx = x - ix;
+    const double fy = y - iy;
+    const double ux = fx * fx * ( 3.0 - 2.0 * fx );
+    const double uy = fy * fy * ( 3.0 - 2.0 * fy );
+    const double a = north_america::detail::hash2d_unit( ix, iy, seed ) * 2.0 - 1.0;
+    const double b = north_america::detail::hash2d_unit( ix + 1, iy, seed ) * 2.0 - 1.0;
+    const double c = north_america::detail::hash2d_unit( ix, iy + 1, seed ) * 2.0 - 1.0;
+    const double d = north_america::detail::hash2d_unit( ix + 1, iy + 1, seed ) * 2.0 - 1.0;
+    return ( a * ( 1.0 - ux ) + b * ux ) * ( 1.0 - uy ) +
+           ( c * ( 1.0 - ux ) + d * ux ) * uy;
+}
+
+double calibrated_clearing_score( double ocx, double ocy, point key )
+{
+    static constexpr std::array<double, 19> knots_p = {
+        0.0, 0.01, 0.03, 0.06, 0.10, 0.15, 0.22, 0.30, 0.40, 0.50,
+        0.60, 0.70, 0.78, 0.85, 0.90, 0.94, 0.97, 0.99, 1.0
+    };
+    static constexpr std::array<double, 19> knots_z = {
+        -0.98819, -0.69782, -0.60234, -0.51774, -0.44029, -0.36640, -0.27751, -0.19161,
+        -0.09356, -0.00318, 0.09070, 0.18996, 0.27806, 0.36661, 0.43964, 0.51661,
+        0.60152, 0.70267, 0.96993
+    };
+    const double wx = smooth_value_noise( ocx / 32.0, ocy / 32.0, 0x5741525031ULL ) * 8.0;
+    const double wy = smooth_value_noise( ocx / 32.0, ocy / 32.0, 0x5741525032ULL ) * 8.0;
+    const double sx = ocx + wx;
+    const double sy = ocy + wy;
+    const double n1 = smooth_value_noise( sx / 68.0, sy / 68.0, 0x4D4143524FULL );
+    const double n2 = smooth_value_noise( sx / 26.0, sy / 26.0, 0x4D45534F31ULL );
+    const double up = north_america::detail::hash2d_unit( key.x, key.y, 0x5041524345ULL ) * 2.0 - 1.0;
+    const double z = 0.72 * n1 + 0.24 * n2 + 0.10 * up;
+    if( z <= knots_z.front() ) {
+        return 0.0;
+    }
+    if( z >= knots_z.back() ) {
+        return 1.0;
+    }
+    for( std::size_t i = 0; i + 1 < knots_z.size(); ++i ) {
+        if( z <= knots_z[i + 1] ) {
+            const double t = ( z - knots_z[i] ) / ( knots_z[i + 1] - knots_z[i] );
+            return knots_p[i] + t * ( knots_p[i + 1] - knots_p[i] );
+        }
+    }
+    return 1.0;
+}
+
+double dem_slope_at( point_abs_ms center )
+{
+    const std::optional<double> e = north_america::dem_elevation( center + point( 48, 0 ) );
+    const std::optional<double> w = north_america::dem_elevation( center + point( -48, 0 ) );
+    const std::optional<double> n = north_america::dem_elevation( center + point( 0, -48 ) );
+    const std::optional<double> s = north_america::dem_elevation( center + point( 0, 48 ) );
+    if( !e || !w || !n || !s ) {
+        return 0.0;
+    }
+    return std::hypot( ( *e - *w ) / 96.0, ( *s - *n ) / 96.0 );
+}
+
+} // namespace
 namespace north_america
 {
 namespace
 {
 
-struct farm_style {
-    std::vector<std::string> jurisdictions;
-    std::array<double, 4> bounds = { -180, -90, 180, 90 };
-    point parcel = point( 6, 10 );
-    double angle = 0;
-    double margin = 5;
-    std::string shape;
-    double pivot_fraction = 0;
-    bool contour = false;
-    std::vector<std::string> windward;
-    int belt_rows = 1;
-    int belt_spacing = 12;
-    int strip_width = 0;
-};
-
-struct farm_plot {
-    point key;
-    double x = 0;
-    double y = 0;
-    bool pivot = false;
-};
-
 struct agriculture_atlas {
-    std::vector<farm_style> styles;
+    std::vector<detail::farm_style> styles;
     std::map<std::string, double> canadian_belts;
     std::map<std::string, double> us_agroforestry;
     std::map<std::string, double> us_belts;
@@ -86,7 +142,7 @@ struct agriculture_atlas {
             root.read( "us_windbreaks_among_agroforestry_percent", us_belts );
             for( const JsonObject jo : root.get_array( "profiles" ) ) {
                 jo.allow_omitted_members();
-                farm_style style;
+                detail::farm_style style;
                 jo.read( "jurisdictions", style.jurisdictions );
                 if( jo.has_member( "bounds" ) ) {
                     style.bounds = detail::habitat_bounds( jo );
@@ -121,18 +177,156 @@ const agriculture_atlas &get_agriculture()
     return data;
 }
 
+bool contains_geo( const std::array<double, 4> &bounds, regional_climate::coordinates geo )
+{
+    return geo.longitude >= bounds[0] && geo.latitude >= bounds[1] &&
+           geo.longitude <= bounds[2] && geo.latitude <= bounds[3];
+}
+
+struct parcel_split {
+    int sub_id = 0;
+    double rx = 0;
+    double ry = 0;
+    int sw = 1;
+    int sh = 1;
+};
+
+parcel_split subdivide_macro_section( int mw, int mh, int /*mx*/, int /*my*/, double lx, double ly,
+                                      int h )
+{
+    const int scheme = h % 6;
+    const int jx = ( ( h / 6 ) % 3 - 1 ) * std::max( 1, mw / 12 );
+    const int jy = ( ( h / 18 ) % 3 - 1 ) * std::max( 1, mh / 12 );
+    const int sx = mw / 2 + jx;
+    const int sy = mh / 2 + jy;
+    switch( scheme ) {
+        case 0:
+            return { 0, lx, ly, mw, mh };
+        case 1:
+            return lx >= sx ? parcel_split{ 1, lx - sx, ly, mw - sx, mh }
+                   : parcel_split{ 0, lx, ly, sx, mh };
+        case 2:
+            return ly >= sy ? parcel_split{ 2, lx, ly - sy, mw, mh - sy }
+                   : parcel_split{ 0, lx, ly, mw, sy };
+        case 3: {
+            const bool right = lx >= sx;
+            const bool bot = ly >= sy;
+            return { ( bot ? 2 : 0 ) + ( right ? 1 : 0 ), right ? lx - sx : lx,
+                     bot ? ly - sy : ly, right ? mw - sx : sx, bot ? mh - sy : sy };
+        }
+        case 4:
+            if( lx < sx ) {
+                return { 0, lx, ly, sx, mh };
+            }
+            return ly >= sy ? parcel_split{ 2, lx - sx, ly - sy, mw - sx, mh - sy }
+                   : parcel_split{ 1, lx - sx, ly, mw - sx, sy };
+        default:
+            if( ly < sy ) {
+                return { 0, lx, ly, mw, sy };
+            }
+            return lx >= sx ? parcel_split{ 2, lx - sx, ly - sy, mw - sx, mh - sy }
+                   : parcel_split{ 1, lx, ly - sy, sx, mh - sy };
+    }
+}
+
+detail::farm_plot rotated_ribbon_plot( const detail::farm_style &style, double x, double y,
+                                        double c, double s )
+{
+    const int kx = static_cast<int>( std::floor( x / style.parcel.x ) );
+    const int ky = static_cast<int>( std::floor( y / style.parcel.y ) );
+    const double lx = x - kx * style.parcel.x;
+    const double ly = y - ky * style.parcel.y;
+    int sub = 0;
+    double ry = ly;
+    int sh = style.parcel.y;
+    if( style.parcel.y >= 12 && detail::hash2d_unit( kx, ky, 0x4C4F4E47ULL ) < 0.45 ) {
+        const int sy = style.parcel.y / 2;
+        if( ly >= sy ) {
+            sub = 1;
+            ry = ly - sy;
+            sh = style.parcel.y - sy;
+        } else {
+            sh = sy;
+        }
+    }
+    const double cx = ( kx + 0.5 ) * style.parcel.x;
+    const double cy = ky * style.parcel.y + ( sub == 1 ? style.parcel.y / 2 + sh * 0.5 : sh * 0.5 );
+    const point pkey( kx * 2 + sub, ky );
+    return { pkey, lx, ry, style.parcel.x, sh, cx * c - cy * s, cy * c + cx * s,
+             lx, ly, style.parcel.x, style.parcel.y, point( kx, ky ),
+             false, false, false, detail::hash2d_unit( pkey.x, pkey.y, 0x48415946ULL ) < 0.22 };
+}
+
+double effective_cropland_fraction( point_abs_omt pos, point_abs_ms center,
+                                    const detail::farm_style &style )
+{
+    const double wx = smooth_value_noise( pos.x() / 28.0, pos.y() / 28.0, 0x43524F505731ULL ) * 168.0;
+    const double wy = smooth_value_noise( pos.x() / 28.0, pos.y() / 28.0, 0x43524F505732ULL ) * 168.0;
+    const point_abs_ms warped = center + point( static_cast<int>( std::lround( wx ) ),
+                                                static_cast<int>( std::lround( wy ) ) );
+    const int warped_cov = cropland_coverage_at( warped );
+    if( warped_cov <= 0 ) {
+        return 0.0;
+    }
+    const double smoothed = std::max( 0.0, cropland_fraction_at( warped ) );
+    double crops = warped_cov < 5
+                   ? std::min( 0.08, 0.5 * ( warped_cov / 100.0 ) + 0.5 * smoothed )
+                   : smoothed;
+    const ground_profile ground = mapped_ground_at( center );
+    if( ground.wetland == 'W' ) {
+        return 0.0;
+    }
+    if( std::string_view( "BFSM" ).find( ground.wetland ) != std::string_view::npos ) {
+        if( cropland_coverage_at( center ) < 70 ) {
+            return 0.0;
+        }
+        crops *= 0.25;
+    }
+    if( ground.bedrock_depth_m == 1 && cropland_coverage_at( center ) < 30 ) {
+        return 0.0;
+    }
+    if( permafrost_coverage_at( center ) >= 40 ) {
+        crops *= 0.25;
+    }
+    const double slope = dem_slope_at( center );
+    const double slope_lo = style.contour ? 0.030 : 0.020;
+    const double slope_hi = style.contour ? 0.075 : 0.055;
+    if( slope >= slope_hi ) {
+        return 0.0;
+    }
+    if( slope > slope_lo ) {
+        const double t = ( slope - slope_lo ) / ( slope_hi - slope_lo );
+        crops *= 1.0 - t * t * ( 3.0 - 2.0 * t );
+    }
+    return crops;
+}
+
+} // namespace
+
+namespace detail
+{
+
+double hash2d_unit( int ix, int iy, unsigned long long seed )
+{
+    const unsigned long long key =
+        ( static_cast<unsigned long long>( static_cast<unsigned int>( ix ) ) |
+          ( static_cast<unsigned long long>( static_cast<unsigned int>( iy ) ) << 32 ) ) ^ seed;
+    const unsigned long long mixed = splitmix64_mix( key );
+    return static_cast<double>( mixed >> 11 ) * ( 1.0 / 9007199254740992.0 );
+}
+
 const farm_style &farm_style_at( point_abs_omt pos )
 {
     const auto &styles = get_agriculture().styles;
     const point_abs_ms center = project_to<coords::ms>( pos ) + point( SEEX, SEEY );
     const std::string_view jurisdiction = jurisdiction_at( center );
-    const regional_climate::coordinates geo = location( center );
+    const auto geo = location( center );
     for( const farm_style &style : styles ) {
-        if( detail::contains_location( style.bounds, geo ) &&
+        if( contains_geo( style.bounds, geo ) &&
             ( style.jurisdictions.empty() || std::any_of( style.jurisdictions.begin(),
         style.jurisdictions.end(), [&]( const std::string & code ) {
-        return jurisdiction == code ||
-               ( code.size() == 2 && jurisdiction.substr( 0, 2 ) == code );
+            return jurisdiction == code ||
+                   ( code.size() == 2 && jurisdiction.substr( 0, 2 ) == code );
         } ) ) ) {
             return style;
         }
@@ -144,17 +338,57 @@ farm_plot farm_plot_at( const farm_style &style, point_abs_ms pos )
 {
     const double px = pos.x() / static_cast<double>( 2 * SEEX );
     const double py = pos.y() / static_cast<double>( 2 * SEEY );
-    double x = px * std::cos( style.angle ) + py * std::sin( style.angle );
-    double y = py * std::cos( style.angle ) - px * std::sin( style.angle );
+    const double c = std::cos( style.angle );
+    const double s = std::sin( style.angle );
+    double x = px * c + py * s;
+    double y = py * c - px * s;
     if( style.shape == "irregular" ) {
-        x += 1.3 * std::sin( py / 13.0 ) + 0.7 * std::sin( py / 5.0 );
-        y += 1.1 * std::sin( px / 17.0 );
+        x += 1.0 * std::sin( py / 13.0 ) + 0.55 * std::sin( py / 5.0 );
+        y += 0.85 * std::sin( px / 17.0 );
     }
-    const point key( static_cast<int>( std::floor( x / style.parcel.x ) ),
-                     static_cast<int>( std::floor( y / style.parcel.y ) ) );
-    return { key, x - key.x * style.parcel.x, y - key.y * style.parcel.y,
-             style.shape == "pivot" &&
-             detail::habitat_roll( point_abs_omt( key ), 0x7069766f ) < style.pivot_fraction };
+    if( style.shape == "pivot" ) {
+        const int kx = static_cast<int>( std::floor( x / style.parcel.x ) );
+        const int ky = static_cast<int>( std::floor( y / style.parcel.y ) );
+        const double lx = x - kx * style.parcel.x;
+        const double ly = y - ky * style.parcel.y;
+        const point key( kx, ky );
+        if( hash2d_unit( kx, ky, 0x7069766fULL ) < style.pivot_fraction ) {
+            const double dx = lx - 0.5 * style.parcel.x;
+            const double dy = ly - 0.5 * style.parcel.y;
+            const double r = 0.45 * std::min( style.parcel.x, style.parcel.y );
+            const double cxs = ( kx + 0.5 ) * style.parcel.x;
+            const double cys = ( ky + 0.5 ) * style.parcel.y;
+            return { key, lx, ly, style.parcel.x, style.parcel.y,
+                     cxs * c - cys * s, cys * c + cxs * s,
+                     lx, ly, style.parcel.x, style.parcel.y, key,
+                     true, dx * dx + dy * dy > r * r,
+                     hash2d_unit( kx, ky, 0x4F524945ULL ) < 0.5,
+                     hash2d_unit( kx, ky, 0x48415946ULL ) < 0.14 };
+        }
+    }
+    if( std::abs( style.angle ) > 1e-4 ) {
+        return rotated_ribbon_plot( style, x, y, c, s );
+    }
+    const int mw = std::clamp( static_cast<int>( std::lround(
+                                   std::max( style.parcel.x, style.parcel.y ) * 1.38 ) ), 12, 34 );
+    const int mh = mw;
+    const int mx = static_cast<int>( std::floor( x / mw ) );
+    const int my = static_cast<int>( std::floor( y / mh ) );
+    const double lx = x - mx * mw;
+    const double ly = y - my * mh;
+    const int h = static_cast<int>( hash2d_unit( mx, my, 0x53554244ULL ) * 1000.0 );
+    const parcel_split sp = subdivide_macro_section( mw, mh, mx, my, lx, ly, h );
+    const point pkey( mx * 4 + ( sp.sub_id & 3 ), my * 4 + ( h % 6 ) );
+    const double cxs = mx * mw + ( lx - sp.rx + sp.sw * 0.5 );
+    const double cys = my * mh + ( ly - sp.ry + sp.sh * 0.5 );
+    const bool horiz = ( sp.sw > sp.sh * 1.15 ) ||
+                       ( !( sp.sh > sp.sw * 1.15 ) &&
+                         hash2d_unit( pkey.x, pkey.y, 0x4F524945ULL ) < 0.5 );
+    const double hay_prob = mw <= 18 ? 0.25 : 0.16;
+    return { pkey, sp.rx, sp.ry, sp.sw, sp.sh,
+             cxs * c - cys * s, cys * c + cxs * s,
+             lx, ly, mw, mh, point( mx, my ), false, false, horiz,
+             hash2d_unit( pkey.x, pkey.y, 0x48415946ULL ) < hay_prob };
 }
 
 double windbreak_probability( point_abs_omt pos )
@@ -165,8 +399,7 @@ double windbreak_probability( point_abs_omt pos )
     const auto rate = [&]( const std::map<std::string, double> &rates ) {
         const auto state = rates.find( jurisdiction );
         const auto fallback = rates.find( country );
-        return state != rates.end() ? state->second :
-               fallback != rates.end() ? fallback->second : 0;
+        return state != rates.end() ? state->second : fallback != rates.end() ? fallback->second : 0;
     };
     if( country == "CA" ) {
         return rate( data.canadian_belts ) / 100.0;
@@ -175,297 +408,109 @@ double windbreak_probability( point_abs_omt pos )
     return country == "US" ? rate( data.us_agroforestry ) * rate( data.us_belts ) / 10000.0 : 0.0;
 }
 
-bool farm_belt_at( const farm_style &style, const farm_plot &plot, point_abs_omt pos )
-{
-    if( plot.pivot ||
-        detail::habitat_roll( point_abs_omt( plot.key ), 0x62656c74 ) >=
-        windbreak_probability( pos ) ) {
-        return false;
-    }
-    const auto near_line = [&]( double coordinate ) {
-        return std::fmod( coordinate, style.belt_spacing ) < 1;
-    };
-    // A full tile gap at intervals admits combines, access lanes and drainage.
-    const auto gap = []( double coordinate ) {
-        return std::fmod( coordinate, 8.0 ) >= 3 && std::fmod( coordinate, 8.0 ) < 4;
-    };
-    for( const std::string &edge : style.windward ) {
-        if( ( edge == "west" && near_line( plot.x ) && !gap( plot.y ) ) ||
-            ( edge == "east" && style.parcel.x - plot.x <= 1 && !gap( plot.y ) ) ||
-            ( edge == "north" && near_line( plot.y ) && !gap( plot.x ) ) ||
-            ( edge == "south" && style.parcel.y - plot.y <= 1 && !gap( plot.x ) ) ) {
-            return true;
-        }
-    }
-    return false;
-}
-
-bool crop_terrain( const oter_id &terrain )
-{
-    return terrain->get_travel_cost_type() == oter_travel_cost_type::crop_field ||
-           terrain->get_type_id().str().compare( 0, 8, "hayfield" ) == 0;
-}
-
-struct farm_cover_context {
-    mapgendata &dat;
-    const farm_style &style;
-    point_abs_ms origin;
-    std::array<bool, 4> neighbors{};
-    double slope_x = 0;
-    double slope_y = 0;
-    weighted_int_list<ter_id> trees;
-    weighted_int_list<ter_id> shrubs;
-    bool crops = false;
-    bool forest = false;
-    bool generated = false;
-    bool horizontal_belt = false;
-    bool vertical_belt = false;
-    bool planned_belt = false;
-    bool narrow_belt = false;
-    bool contour_strips = false;
-};
-
-bool apply_narrow_belt_tile( const farm_cover_context &ctx, const point_bub_ms &p,
-                             point_abs_ms absolute )
-{
-    double across = ctx.horizontal_belt ? p.y() : p.x();
-    int along = ctx.horizontal_belt ? absolute.x() : absolute.y();
-    if( ctx.planned_belt ) {
-        const farm_plot plot = farm_plot_at( ctx.style, absolute );
-        const farm_plot center = farm_plot_at( ctx.style, ctx.origin + point( SEEX, SEEY ) );
-        const bool vertical = std::fmod( center.x, ctx.style.belt_spacing ) < 1 ||
-                              ctx.style.parcel.x - center.x <= 1;
-        const double coordinate = vertical ? plot.x : plot.y;
-        const double center_coordinate = vertical ? center.x : center.y;
-        across = ( coordinate - std::floor( center_coordinate / ctx.style.belt_spacing ) *
-                   ctx.style.belt_spacing ) * ( 2 * SEEX );
-        if( ( vertical && ctx.style.parcel.x - center.x <= 1 ) ||
-            ( !vertical && ctx.style.parcel.y - center.y <= 1 ) ) {
-            across = ( coordinate - ( vertical ? ctx.style.parcel.x : ctx.style.parcel.y ) + 1 ) *
-                     ( 2 * SEEX );
-        }
-        along = static_cast<int>( std::floor( ( vertical ? plot.y : plot.x ) * ( 2 * SEEX ) ) );
-    }
-    const double first_row = 11.5 - ( ctx.style.belt_rows - 1 ) * 1.5;
-    bool in_row = false;
-    for( int row = 0; row < ctx.style.belt_rows; ++row ) {
-        if( std::abs( across - first_row - row * 3 ) <= 0.6 &&
-            modulo( along + row * 2, 4 ) == 0 ) {
-            in_row = true;
-        }
-    }
-    const bool entrance = modulo( along, 192 ) >= 72 && modulo( along, 192 ) < 96;
-    if( in_row && !entrance ) {
-        if( const ter_id *replacement =
-                ctx.trees.pick( ccb::sim::random::bits( ctx.dat.m.world() ) ) ) {
-            ctx.dat.m.ter_set( p, *replacement );
-            return true;
-        }
-    }
-    if( !entrance && std::abs( across - 11.5 ) < ctx.style.belt_rows * 1.5 + 1 &&
-        modulo( along, 3 ) == 0 ) {
-        if( const ter_id *replacement =
-                ctx.shrubs.pick( ccb::sim::random::bits( ctx.dat.m.world() ) ) ) {
-            ctx.dat.m.ter_set( p, *replacement );
-            return true;
-        }
-    }
-    return false;
-}
-
-bool is_crop_margin_tile( const farm_cover_context &ctx,
-                          const std::array<int, 4> &edge_distance,
-                          point_abs_ms absolute, double variation )
-{
-    bool grass = false;
-    for( int side = 0; side < 4; ++side ) {
-        if( !ctx.neighbors[side] ) {
-            const oter_id adjacent = ctx.dat.t_nesw[side];
-            const double width = adjacent->is_water() ? 8 : adjacent->is_road() ? 3 :
-                                 ctx.style.margin + variation;
-            grass = grass || edge_distance[side] < width;
-        }
-    }
-    if( ctx.generated ) {
-        const farm_plot plot = farm_plot_at( ctx.style, absolute );
-        const double margin = ctx.style.margin / ( 2 * SEEX );
-        grass = grass || std::min( plot.x, ctx.style.parcel.x - plot.x ) < margin ||
-                std::min( plot.y, ctx.style.parcel.y - plot.y ) < margin;
-        if( plot.pivot ) {
-            const double dx = ( plot.x - ctx.style.parcel.x / 2.0 ) / ( ctx.style.parcel.x / 2.0 );
-            const double dy = ( plot.y - ctx.style.parcel.y / 2.0 ) / ( ctx.style.parcel.y / 2.0 );
-            grass = grass || dx * dx + dy * dy > 0.95;
-        }
-    }
-    if( ctx.contour_strips ) {
-        const double height = land_elevation( ctx.dat.m.world(), absolute ).value_or( 0 );
-        const double interval = std::max( 1.5, std::hypot( ctx.slope_x, ctx.slope_y ) *
-                                          std::max( 48, ctx.style.strip_width ) );
-        const double phase = height - std::floor( height / interval ) * interval;
-        grass = grass || phase < interval * 0.12;
-    }
-    return grass;
-}
-
-bool is_forest_margin_tile( const farm_cover_context &ctx,
-                            const std::array<int, 4> &edge_distance,
-                            point_abs_ms absolute, double variation, bool tree )
-{
-    if( !tree ) {
-        return false;
-    }
-    for( int side = 0; side < 4; ++side ) {
-        if( ctx.neighbors[side] && edge_distance[side] < 7 + variation &&
-            detail::habitat_roll( point_abs_omt( absolute.raw() ), 0x65646765 ) >
-            edge_distance[side] / 8.0 ) {
-            return true;
-        }
-    }
-    return false;
-}
-
-void update_farm_cover_tile( const farm_cover_context &ctx, const point_bub_ms &p )
-{
-    const ter_id original = ctx.dat.m.ter( p );
-    const ter_id canonical = canonical_soil( original );
-    const bool tree = original->has_flag( ter_furn_flag::TFLAG_TREE ) ||
-                      original->has_flag( ter_furn_flag::TFLAG_YOUNG ) ||
-                      original->has_flag( ter_furn_flag::TFLAG_SHRUB );
-    const bool planted = ctx.dat.m.furn( p )->has_flag( ter_furn_flag::TFLAG_PLANT );
-    const bool earth = canonical == ter_t_dirt || canonical == ter_t_grass ||
-                       canonical == ter_t_grass_long || canonical == ter_t_grass_tall ||
-                       canonical == ter_t_dirtmound;
-    const bool authored = ctx.crops && !ctx.generated;
-    if( authored && !planted && canonical != ter_t_dirtmound ) {
-        return;
-    }
-    if( ( !earth && !( tree && ( ctx.narrow_belt || ctx.forest ) ) ) ||
-        ( ctx.dat.m.has_furn( p ) && !planted ) ) {
-        return;
-    }
-    const point_abs_ms absolute = ctx.origin + point( p.x(), p.y() );
-    const std::array<int, 4> edge_distance = {
-        p.y(), 2 * SEEX - 1 - p.x(), 2 * SEEY - 1 - p.y(), p.x()
-    };
-    const double variation = 1.5 * std::sin( absolute.x() / 19.0 ) *
-                             std::sin( absolute.y() / 23.0 );
-    bool grass = false;
-    if( ctx.narrow_belt ) {
-        if( apply_narrow_belt_tile( ctx, p, absolute ) ) {
-            return;
-        }
-        grass = true;
-    } else if( ctx.forest ) {
-        grass = is_forest_margin_tile( ctx, edge_distance, absolute, variation, tree );
-    } else if( ctx.crops ) {
-        grass = is_crop_margin_tile( ctx, edge_distance, absolute, variation );
-    }
-    if( !grass ) {
-        return;
-    }
-    if( planted ) {
-        ctx.dat.m.furn_set( p, furn_str_id::NULL_ID().id() );
-        auto items = ctx.dat.m.i_at( p );
-        for( auto it = items.begin(); it != items.end(); ) {
-            it = it->is_seed() ? items.erase( it ) : std::next( it );
-        }
-    }
-    ctx.dat.m.ter_set( p, ter_t_grass.id() );
-}
-
-} // namespace
-
-namespace detail
-{
-std::optional<oter_id> wilderness_farm_terrain( point_abs_omt pos )
+std::optional<oter_id> cropland_terrain_at( const ccb::sim::WorldRuntime *const /*world*/,
+                                            point_abs_omt pos, const oter_id &/*original*/ )
 {
     const point_abs_ms center = project_to<coords::ms>( pos ) + point( SEEX, SEEY );
-    const double crops = cropland_fraction_at( center );
-    const ground_profile ground = mapped_ground_at( center );
-    const bool observed = cropland_coverage_at( center ) >= 12;
-    const bool suitable = observed || ( permafrost_coverage_at( center ) < 30 &&
-                                        ground.bedrock_depth_m != 1 &&
-                                        std::string_view( "BFSMW" ).find( ground.wetland ) == std::string_view::npos );
     const farm_style &style = farm_style_at( pos );
+    const double crops = effective_cropland_fraction( pos, center, style );
+    if( crops <= 0.0 ) {
+        return std::nullopt;
+    }
     const farm_plot plot = farm_plot_at( style, center );
-    if( suitable && crops > 0.03 &&
-        habitat_roll( point_abs_omt( plot.key ), 0x63726f70 ) < crops ) {
-        const double dx = ( plot.x - style.parcel.x / 2.0 ) / ( style.parcel.x / 2.0 );
-        const double dy = ( plot.y - style.parcel.y / 2.0 ) / ( style.parcel.y / 2.0 );
-        if( !plot.pivot || dx * dx + dy * dy < 1.05 ) {
-            const oter_str_id belt( "special_forest_thick" );
-            if( farm_belt_at( style, plot, pos ) && belt.is_valid() ) {
-                return belt.id();
-            }
-            const oter_str_id field( style.parcel.x > style.parcel.y ?
-                                     "farmland_straight_east" : "farmland_straight_north" );
-            if( field.is_valid() ) {
-                return field.id();
-            }
-        }
+    if( calibrated_clearing_score( plot.center_omt_x, plot.center_omt_y, plot.key ) >= crops ) {
+        return std::nullopt;
+    }
+    if( plot.pivot && plot.pivot_outer ) {
+        return oter_field.is_valid() ? std::optional<oter_id>( oter_field.id() ) : std::nullopt;
+    }
+    const oter_str_id &field = plot.hayfield
+                               ? ( plot.horizontal_rows ? oter_hayfield_straight_east
+                                   : oter_hayfield_straight_north )
+                               : ( plot.horizontal_rows ? oter_farmland_straight_east
+                                   : oter_farmland_straight_north );
+    if( field.is_valid() ) {
+        return field.id();
     }
     return std::nullopt;
 }
+
 } // namespace detail
+
+bool is_regionalizable_farm_field_type( std::string_view type_id )
+{
+    static constexpr std::array<std::string_view, 32> field_types = {
+        "farmland_straight", "farmland_turn", "farmland_turn_inside", "farmland_U",
+        "hayfield_straight", "hayfield_turnL", "hayfield_turnR", "hayfield_end",
+        "2farm_9", "2farm_10", "2farm_13", "2farm_14", "2farm_15", "2farm_16",
+        "2farm_17", "2farm_18", "2farm_19", "2farm_20", "2farm_21", "2farm_22",
+        "2farm_23", "2farm_24",
+        "farm_1", "farm_4", "farm_5", "farm_6", "farm_7", "farm_8", "farm_9",
+        "farm_isherwood_1", "farm_isherwood_4", "farm_isherwood_5"
+    };
+    static constexpr std::array<std::string_view, 4> extra_isherwood_fields = {
+        "farm_isherwood_6", "farm_isherwood_7", "farm_isherwood_8", "farm_isherwood_9"
+    };
+    return std::find( field_types.begin(), field_types.end(), type_id ) != field_types.end() ||
+           std::find( extra_isherwood_fields.begin(), extra_isherwood_fields.end(),
+                      type_id ) != extra_isherwood_fields.end();
+}
+
+oter_id regional_rural_farm_terrain( const ccb::sim::WorldRuntime *const world, point_abs_omt pos,
+                                     const oter_id &original, std::string_view special_id,
+                                     bool &release_special )
+{
+    release_special = false;
+    if( special_id != "Farm Mutable" && special_id != "Isherwood Farm Mutable" &&
+        special_id != "Horse Farm Mutable" ) {
+        return original;
+    }
+    const std::string &type = original->get_type_id().str();
+    if( type == "farm_isherwood_1" || type == "farm_isherwood_6" ) {
+        // Preserve quest/camp target OMT ids; mapgen still regionalizes the field surface.
+        return original;
+    }
+    if( type == "farm_isherwood_4" || type == "farm_isherwood_5" ||
+        type == "farm_isherwood_7" || type == "farm_isherwood_8" ||
+        type == "farm_isherwood_9" ) {
+        release_special = true;
+        if( const std::optional<oter_id> mapped =
+                detail::cropland_terrain_at( world, pos, oter_field.id() ) ) {
+            return *mapped;
+        }
+        const detail::farm_plot plot = detail::farm_plot_at(
+                                           detail::farm_style_at( pos ),
+                                           project_to<coords::ms>( pos ) + point( SEEX, SEEY ) );
+        const oter_str_id &fallback = plot.hayfield
+                                      ? ( plot.horizontal_rows ? oter_hayfield_straight_east
+                                          : oter_hayfield_straight_north )
+                                      : ( plot.horizontal_rows ? oter_farmland_straight_east
+                                          : oter_farmland_straight_north );
+        return fallback.is_valid() ? fallback.id() : original;
+    }
+    const bool is_mutable_windbreak =
+        ( special_id == "Farm Mutable" || special_id == "Isherwood Farm Mutable" ) &&
+        ( type == "special_forest_thick" || type == "special_forest_thick_isherwood" );
+    if( is_mutable_windbreak || is_regionalizable_farm_field_type( type ) ) {
+        release_special = true;
+        return wilderness_terrain( pos, oter_field.id(), world );
+    }
+    return original;
+}
 
 bool farm_boundary_at( point_abs_omt pos )
 {
-    const farm_style &style = farm_style_at( pos );
-    const farm_plot plot = farm_plot_at( style, project_to<coords::ms>( pos ) + point( SEEX, SEEY ) );
-    return std::min( plot.x, style.parcel.x - plot.x ) < 1 ||
-           std::min( plot.y, style.parcel.y - plot.y ) < 1;
-}
-
-void place_native_farm_cover( mapgendata &dat )
-{
-    if( !active( dat.m.world() ) || dat.zlevel() != 0 ) {
-        return;
-    }
-    const oter_id terrain = dat.terrain_type();
-    const bool crops = crop_terrain( terrain );
-    const std::string &type = terrain->get_type_id().str();
-    const bool belt = type == "special_forest_thick" || type == "special_forest_thick_isherwood";
-    const bool forest = type == "forest" || type == "forest_thick" ||
-                        detail::is_habitat_terrain( terrain );
-    const std::array<bool, 4> neighbors = { crop_terrain( dat.north() ),
-                                            crop_terrain( dat.east() ), crop_terrain( dat.south() ),
-                                            crop_terrain( dat.west() )
-                                          };
-    const bool horizontal_belt = belt && neighbors[0] && neighbors[2];
-    const bool vertical_belt = belt && neighbors[1] && neighbors[3];
-    if( !crops && !belt &&
-    ( !forest || std::none_of( neighbors.begin(), neighbors.end(), []( bool farm ) {
-    return farm;
-} ) ) ) {
-        return;
-    }
-    const point_abs_omt field = dat.pos().xy();
-    if( mapped_road_footprint( field, 1, 1, 0 ).front() ) {
-        return;
-    }
-    const farm_style &style = farm_style_at( field );
-    overmapbuffer *const omb = dat.m.world() != nullptr ? dat.m.world()->overmaps() : nullptr;
-    const bool authored = omb != nullptr && omb->overmap_special_at( dat.pos() ).has_value();
-    const double slope_x = road_edge_grade( dat.m.world(), field, field + point::east );
-    const double slope_y = road_edge_grade( dat.m.world(), field, field + point::south );
-    farm_cover_context ctx{
-        dat, style, project_to<coords::ms>( field ), neighbors, slope_x, slope_y,
-        {}, {}, crops, forest, crops && !authored, horizontal_belt, vertical_belt,
-        belt && !authored, ( belt && !authored ) || ( horizontal_belt != vertical_belt ),
-        style.contour &&std::hypot( slope_x, slope_y ) > 0.025
-    };
-    if( const detail::ecology_profile *ecology = detail::ecology_profile_at( field ) ) {
-        for( const detail::plant &species : ecology->plants ) {
-            if( species.weight > 0 && species.terrain.is_valid() ) {
-                ( species.shrub ? ctx.shrubs : ctx.trees ).add( species.terrain.id(), species.weight );
-            }
-        }
-    }
-    for( int y = 0; y < 2 * SEEY; ++y ) {
-        for( int x = 0; x < 2 * SEEX; ++x ) {
-            update_farm_cover_tile( ctx, point_bub_ms( x, y ) );
-        }
-    }
+    const detail::farm_style &style = detail::farm_style_at( pos );
+    const detail::farm_plot plot =
+        detail::farm_plot_at( style, project_to<coords::ms>( pos ) + point( SEEX, SEEY ) );
+    const bool sub_edge = plot.width <= 6
+                          ? ( plot.x < 1.0 || plot.y < 1.0 )
+                          : ( std::min( plot.x, plot.width - plot.x ) < 1.0 ||
+                              std::min( plot.y, plot.height - plot.y ) < 1.0 );
+    const bool macro_edge = plot.macro_x < 1.0 || plot.macro_y < 1.0 ||
+                            plot.macro_w - plot.macro_x <= 1.0 ||
+                            plot.macro_h - plot.macro_y <= 1.0;
+    return sub_edge || macro_edge;
 }
 
 } // namespace north_america

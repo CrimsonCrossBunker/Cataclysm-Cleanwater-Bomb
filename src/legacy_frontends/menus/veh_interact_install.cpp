@@ -268,6 +268,8 @@ bool veh_interact::update_service_part_requirements( map &here )
         nmsg += string_format( _( "Install one identical part at each of %1$d eligible tiles.\n"
                                   "%2$d tiles in the selected rectangle cannot accept this part.\n" ),
                                eligible, total - eligible );
+        nmsg += ccb::domains::vehicles::drivetrain::format_driveline_install_hint(
+                    *veh, *sel_vpart_info, -cursor_vp_mount );
         sel_vpart_info->format_description( nmsg, c_light_gray, getmaxx( w_msg ) - 4 );
         msg = colorize( nmsg, c_light_gray );
         return eligible > 0;
@@ -278,6 +280,8 @@ bool veh_interact::update_service_part_requirements( map &here )
         nmsg += _( "<color_white>Cannot install due to:</color>\n> " );
         nmsg += colorize( *denial, c_red ) + "\n";
     }
+    nmsg += ccb::domains::vehicles::drivetrain::format_driveline_install_hint(
+                *veh, *sel_vpart_info, -cursor_vp_mount );
     sel_vpart_info->format_description( nmsg, c_light_gray, getmaxx( w_msg ) - 4 );
     msg = colorize( nmsg, c_light_gray );
     return !denial;
@@ -390,6 +394,8 @@ bool veh_interact::update_part_requirements( map &here )
                 colorize( can_mount.str(), c_red ) + "\n";
     }
 
+    nmsg += ccb::domains::vehicles::drivetrain::format_driveline_install_hint(
+                *veh, *sel_vpart_info, -cursor_vp_mount );
     sel_vpart_info->format_description( nmsg, c_light_gray, getmaxx( w_msg ) - 4 );
     msg = colorize( nmsg, c_light_gray );
     return can_mount.success() && ( ok || player_character.has_trait( trait_DEBUG_HS ) );

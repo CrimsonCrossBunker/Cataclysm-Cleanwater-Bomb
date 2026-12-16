@@ -106,6 +106,16 @@ std::optional<vpart_reference> find_avail_world_part( const vpart_position &pos,
 std::optional<vpart_reference> find_subtile_obstacle( vehicle &veh,
         const std::vector<int> &candidates, const bool has_boardable )
 {
+    const auto has_open_door_at_mount = [&]( const tripoint_rel_ms &mount ) {
+        for( const int other_idx : candidates ) {
+            const vehicle_part &ovp = veh.part( other_idx );
+            if( !ovp.removed && !ovp.is_broken() && ovp.mount_pos3() == mount &&
+                ovp.info().has_flag( "DOOR" ) && ovp.open ) {
+                return true;
+            }
+        }
+        return false;
+    };
     for( const int idx : candidates ) {
         const vehicle_part &vp = veh.part( idx );
         if( vp.removed || vp.is_broken() || !vp.info().has_flag( VPFLAG_OBSTACLE ) ) {
@@ -115,9 +125,13 @@ std::optional<vpart_reference> find_subtile_obstacle( vehicle &veh,
             if( !vp.info().has_flag( "ENGINE_HOOD" ) && vp.open ) {
                 continue;
             }
-            if( !vp.info().has_flag( "CABIN_WINDOW" ) ) {
+            if( vp.info().has_flag( "CABIN_WINDOW" ) ) {
+                if( has_open_door_at_mount( vp.mount_pos3() ) ) {
+                    continue;
+                }
                 return vpart_reference( veh, idx );
             }
+            return vpart_reference( veh, idx );
         }
         const point esz = veh.effective_sub_size( vp );
         const bool thin_edge = esz.x <= 2 || esz.y <= 2;

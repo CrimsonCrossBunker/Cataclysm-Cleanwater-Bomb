@@ -19,6 +19,7 @@
 #include "domains/items/item_activation.h"
 #include "domains/items/item_consumption.h"
 #include "sim/stats/modifier_stack.h"
+#include "sim/world/world_runtime.h"
 
 #include <algorithm>
 #include <cmath>
@@ -160,7 +161,6 @@ units::mass ccb::domains::character::best_nearby_lifting_assist( const Character
 
 units::mass ccb::domains::character::best_nearby_lifting_assist( const Character &char_self,  const tripoint_bub_ms &world_pos )
 {
-    map &here = char_self.active_map();
     int mech_lift = 0;
     if( char_self.is_mounted() ) {
         auto *mons = char_self.body_state().mounted_creature.get();
@@ -168,10 +168,14 @@ units::mass ccb::domains::character::best_nearby_lifting_assist( const Character
             mech_lift = mons->mech_str_addition() + 10;
         }
     }
-    int lift_quality = std::max( { char_self.max_quality( qual_LIFT ), mech_lift,
+    int lift_quality = std::max( char_self.max_quality( qual_LIFT ), mech_lift );
+    if( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr ) {
+        map &here = char_self.active_map();
+        lift_quality = std::max( { lift_quality,
                                    map_selector( here, char_self.pos_bub(), pickup_range ).max_quality( qual_LIFT ),
                                    vehicle_selector( here, world_pos, 4, true, true ).max_quality( qual_LIFT )
                                  } );
+    }
     return lifting_quality_to_mass( lift_quality );
 }
 

@@ -5,7 +5,7 @@ ccb.content.define_mutable_overmap_special {
     root = "rural_road_ns_root_s",
     locations = { "subterranean_empty", "land", "open_air" },
     flags = { "CLASSIC", "MAN_MADE", "FARM" },
-    occurrences = { 0, 2 },
+    occurrences = { 0, 1 },
     city_sizes = { 1, -1 },
     city_distance = { 5, -1 },
     check_for_locations_area = {

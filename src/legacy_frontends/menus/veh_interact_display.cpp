@@ -487,6 +487,16 @@ void veh_interact::display_stats( map &here ) const
     fold_and_print( *win[i], point( 0, row[i] ), getmaxx( *win[i] ), c_light_gray,
                     wheel_state_description( here, *veh ) );
     i += 1;
+    if( veh->tags.count( "DRIVELINE_REQUIRED" ) && i < stats_h ) {
+        fold_and_print( *win[i], point( 0, row[i] ), getmaxx( *win[i] ), c_light_gray,
+                        ccb::domains::vehicles::drivetrain::format_driveline_status_line( *veh ) );
+        i += 1;
+        const std::string detail = ccb::domains::vehicles::drivetrain::format_driveline_detail_hint( *veh );
+        if( !detail.empty() && i < stats_h ) {
+            trim_and_print( *win[i], point( 0, row[i] ), getmaxx( *win[i] ), c_yellow, detail );
+            i += 1;
+        }
+    }
 
     if( install_info || remove_info ) {
         return;

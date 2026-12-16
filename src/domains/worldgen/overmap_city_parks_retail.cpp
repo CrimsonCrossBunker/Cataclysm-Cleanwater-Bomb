@@ -173,6 +173,7 @@ constexpr shop_entry retail_catalog[] = {
     { "headshop", retail_category::niche, 4 },
     { "dispensary", retail_category::niche, 4 },
     { "stripclub", retail_category::niche, 2 },
+    { "cs_sex_shop", retail_category::niche, 3 },
     { "s_arcade", retail_category::niche, 4 },
     { "bowling_alley", retail_category::niche, 4 }
 };

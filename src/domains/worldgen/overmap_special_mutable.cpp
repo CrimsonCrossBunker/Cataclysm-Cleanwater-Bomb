@@ -91,7 +91,7 @@ mutable_overmap_phase_remainder::can_place(
             !overmap::is_amongst_locations( oter_id( "road_nesw" ), piece.overmap->locations ) ) {
             return std::nullopt;
         }
-        if( !overmap::is_amongst_locations( om.ter( piece.pos ), piece.overmap->locations ) ) {
+        if( !om.is_amongst_locations_at( piece.pos, piece.overmap->locations ) ) {
             return std::nullopt;
         }
         if( unresolved.any_postponed_at( piece.pos ) ) {
@@ -139,13 +139,41 @@ mutable_overmap_phase_remainder::can_place(
             !overmap::is_amongst_locations( oter_id( "road_nesw" ), join.into_locations ) ) {
             return std::nullopt;
         }
-        const oter_id &neighbour_terrain = om.ter( neighbour );
-        if( !overmap::is_amongst_locations( neighbour_terrain, join.into_locations ) ) {
+        if( !om.is_amongst_locations_at( neighbour, join.into_locations ) ) {
             return std::nullopt;
         }
     }
     return mutable_overmap_phase_remainder::can_place_result{ context_mandatory_joins_shortfall,
             num_my_non_available_matched, suppressed_joins };
+}
+
+static std::optional<mutable_overmap_phase_remainder::satisfy_result> match_rule_at_pos(
+    const overmap &om, const mutable_overmap_phase_remainder &phase,
+    mutable_overmap_placement_rule_remainder &rule, const tripoint_om_omt &pos,
+    const joins_tracker &unresolved )
+{
+    std::vector<mutable_overmap_phase_remainder::satisfy_result> pos_dir_options;
+    mutable_overmap_phase_remainder::can_place_result best_result{ 0, 0, {} };
+
+    for( om_direction::type dir : om_direction::all ) {
+        for( const tripoint_rel_omt &piece_pos : rule.positions( dir ) ) {
+            tripoint_om_omt origin = pos - piece_pos;
+            std::optional<mutable_overmap_phase_remainder::can_place_result> result =
+                phase.can_place( om, rule, origin, dir, unresolved );
+            if( !result ) {
+                continue;
+            }
+            if( best_result < *result ) {
+                pos_dir_options.clear();
+                best_result = *result;
+            }
+            if( *result == best_result ) {
+                pos_dir_options.emplace_back(
+                    origin, dir, &rule, result.value().supressed_joins, std::string{} );
+            }
+        }
+    }
+    return random_entry_opt( om.world(), pos_dir_options );
 }
 
 mutable_overmap_phase_remainder::satisfy_result mutable_overmap_phase_remainder::satisfy(
@@ -155,29 +183,8 @@ mutable_overmap_phase_remainder::satisfy_result mutable_overmap_phase_remainder:
     weighted_int_list<satisfy_result> options;
 
     for( mutable_overmap_placement_rule_remainder &rule : rules ) {
-        std::vector<satisfy_result> pos_dir_options;
-        can_place_result best_result{ 0, 0, {} };
-
-        for( om_direction::type dir : om_direction::all ) {
-            for( const tripoint_rel_omt &piece_pos : rule.positions( dir ) ) {
-                tripoint_om_omt origin = pos - piece_pos;
-
-                std::optional<can_place_result> result = can_place(
-                            om, rule, origin, dir, unresolved );
-                if( !result ) {
-                    continue;
-                }
-                if( best_result < *result ) {
-                    pos_dir_options.clear();
-                    best_result = *result;
-                }
-                if( *result == best_result ) {
-                    pos_dir_options.emplace_back( origin, dir, &rule, result.value().supressed_joins, std::string{} );
-                }
-            }
-        }
-
-        if( auto chosen_result = random_entry_opt( om.world(),  pos_dir_options ) ) {
+        if( std::optional<satisfy_result> chosen_result =
+                match_rule_at_pos( om, *this, rule, pos, unresolved ) ) {
             options.add( *chosen_result, rule.get_weight() );
         }
     }

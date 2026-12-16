@@ -114,9 +114,9 @@ void apply_mapgen_extras_and_spawns( map &m, const tripoint_abs_omt &p, const in
         map_extra_collection ex = this_ex.filtered_by( dat );
         if( this_ex.chance > 0 && ex.values.empty() && !this_ex.values.empty() ) {
             DebugLog( D_WARNING, D_MAP_GEN ) << "Overmap terrain " << terrain_type->get_type_id().str() <<
-                                             " (extra type \"" << terrain_type->get_extras() <<
-                                             "\") zlevel = " << p.z() <<
-                                             " is out of range of all assigned map extras.  Skipping map extra generation.";
+                                                " (extra type \"" << terrain_type->get_extras() <<
+                                                "\") zlevel = " << p.z() <<
+                                                " is out of range of all assigned map extras.  Skipping map extra generation.";
         } else if( ex.chance > 0 && ccb::sim::random::chance( m.world(),  ex.chance ) ) {
             map_extra_id *extra = ex.values.pick( ccb::sim::random::bits( m.world() ) );
             if( extra == nullptr ) {
@@ -236,7 +236,7 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
     const north_america::scoped_regional_loot loot( wr, project_to<coords::ms>( p.xy() ) +
             point( SEEX, SEEY ) );
     dbg( D_INFO ) << "map::generate( world[" << wr << "], p[" << p << "], "
-                  "when[" << to_string( wr, when ) << "] )";
+                     "when[" << to_string( wr, when ) << "] )";
     restore_on_out_of_scope generation_mode( cache_state_.mapgen_in_progress );
     cache_state_.mapgen_in_progress = true;
 
@@ -414,8 +414,7 @@ void mapgen_function_builtin::generate( mapgendata &mgd )
     ( *fptr )( mgd );
 }
 
-void ccb::domains::maps::temp_based_phase_change_at( map &map_self,  const tripoint_bub_ms &p,
-        const weather_generator &wgen )
+void ccb::domains::maps::temp_based_phase_change_at( map &map_self,  const tripoint_bub_ms &p, const weather_generator &wgen )
 {
     const bool has_original = ccb::domains::maps::has_original_terrain_at( map_self,  p );
     if( has_original ) {
@@ -450,22 +449,22 @@ void ccb::domains::maps::temp_based_phase_change_at( map &map_self,  const tripo
 
     auto apply_phase_thresholds = [&]( const ter_t & tt, const ter_str_id & base_id ) -> ter_str_id {
         if( tt.phase_targets.empty() )
-        {
-            return ter_t_pseudo_phase;
-        }
-        const size_t targ_n = tt.phase_targets.size();
-        const size_t temp_n = tt.phase_temps.size();
-        if( temp_n + 1 != targ_n )
-        {
-            debugmsg( "ter %s: phase_targets and phase_temps length mismatch (expected temps == targets-1)",
-                      base_id.str() );
+    {
+        return ter_t_pseudo_phase;
+    }
+    const size_t targ_n = tt.phase_targets.size();
+    const size_t temp_n = tt.phase_temps.size();
+    if( temp_n + 1 != targ_n )
+    {
+        debugmsg( "ter %s: phase_targets and phase_temps length mismatch (expected temps == targets-1)",
+                  base_id.str() );
             return ter_t_pseudo_phase;
         }
         std::vector<ter_str_id> targets;
         targets.reserve( targ_n );
         for( size_t i = 0; i < targ_n; ++i )
-        {
-            ter_str_id target = tt.phase_targets[i];
+    {
+        ter_str_id target = tt.phase_targets[i];
             if( target == ter_t_pseudo_phase ) {
                 target = base_id;
             }
@@ -473,20 +472,20 @@ void ccb::domains::maps::temp_based_phase_change_at( map &map_self,  const tripo
         }
 
         if( standard < tt.phase_temps[0] )
-        {
-            return targets[0];
+    {
+        return targets[0];
         }
 
         for( size_t i = 0; i + 1 < temp_n; ++i )
-        {
-            if( standard >= tt.phase_temps[i] && standard <= tt.phase_temps[i + 1] ) {
+    {
+        if( standard >= tt.phase_temps[i] && standard <= tt.phase_temps[i + 1] ) {
                 return targets[i + 1];
             }
         }
 
         if( standard > tt.phase_temps.back() )
-        {
-            return targets.back();
+    {
+        return targets.back();
         }
 
         return ter_t_pseudo_phase;
@@ -506,6 +505,7 @@ void ccb::domains::maps::draw_map( map &map_self,  mapgendata &dat )
 
     if( !north_america::draw_mapped_road( dat ) &&
         !north_america::draw_native_habitat( dat ) &&
+        !north_america::draw_regional_farm_field( dat ) &&
         !run_mapgen_func( function_key, dat ) &&
         !ccb::sim::scripting::domain_script_port( map_self.world() ).dispatch_mapgen_generate( dat ) ) {
         debugmsg( "Error: tried to generate map for omtype %s, \"%s\" (id_mapgen %s)",
@@ -513,7 +513,7 @@ void ccb::domains::maps::draw_map( map &map_self,  mapgendata &dat )
         const oter_id &default_oter = dat.region.default_oter[OVERMAP_DEPTH +
                                                     std::clamp( dat.zlevel(), -OVERMAP_DEPTH, OVERMAP_HEIGHT )].id();
         if( terrain_type == default_oter || !run_mapgen_func( default_oter->get_mapgen_id(), dat ) ) {
-            fill_background( ( &map_self ), ccb::internal::mapgen_split::ter_t_grass );
+            fill_background( (&map_self), ccb::internal::mapgen_split::ter_t_grass );
         }
     }
 

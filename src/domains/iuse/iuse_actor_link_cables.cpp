@@ -113,7 +113,9 @@ std::optional<int> link_up_actor::link_to_veh_app( Character *p, item &it,
 
     const auto can_link = [&here, &to_ports]( const tripoint_bub_ms & point ) {
         const optional_vpart_position ovp = here.veh_at( point );
-        return ovp && ovp->vehicle().avail_linkable_part( ovp->mount_pos3(), to_ports ) != -1;
+        return ovp && ovp->vehicle().avail_linkable_part_at(
+                   ovp->mount_pos3(),
+                   ovp->vehicle().part( ovp->part_index() ).precalc[0], to_ports ) != -1;
     };
     std::vector<ccb::protocol::ChoiceOption> hints;
     for( const tripoint_bub_ms &cand : here.points_in_radius( p->pos_bub( here ), 1 ) ) {
@@ -164,6 +166,13 @@ std::optional<int> link_up_actor::attach_to_vehicle( Character &who, item &it, m
                                   ccb::domains::items::link_has_state( it,  link_state::vehicle_battery );
     const bool power_cord = it.typeId() == itype_power_cord;
     vehicle &destination = endpoint.vehicle();
+    const int target_part_index = destination.avail_linkable_part_at(
+                                      endpoint.mount_pos3(),
+                                      destination.part( endpoint.part_index() ).precalc[0],
+                                      to_ports );
+    const tripoint_rel_ms target_mount = target_part_index >= 0
+                                         ? destination.part( target_part_index ).mount_pos3()
+                                         : endpoint.mount_pos3();
     if( joining_vehicles ) {
         vehicle *previous = ccb::domains::items::link( it ).t_veh.get();
         if( !previous ) {
@@ -183,7 +192,7 @@ std::optional<int> link_up_actor::attach_to_vehicle( Character &who, item &it, m
         }
         if( power_cord && previous->is_powergrid() && destination.is_powergrid() ) {
             const tripoint_abs_ms from = ccb::domains::vehicles::topology::mount_to_tripoint_abs( *(previous),  ccb::domains::items::link( it ).t_mount );
-            const tripoint_abs_ms to = ccb::domains::vehicles::topology::mount_to_tripoint_abs( destination,  endpoint.mount_pos3() );
+            const tripoint_abs_ms to = ccb::domains::vehicles::topology::mount_to_tripoint_abs( destination, target_mount );
             if( from.z() == to.z() && from.xy().raw().distance( to.xy().raw() ) <= 1.5f &&
                 ccb::domains::vehicles::topology::merge_appliance_into_grid( *(previous),  &here, destination ) ) {
                 ccb::domains::vehicles::topology::part_removal_cleanup( *(previous),  here );
@@ -195,7 +204,7 @@ std::optional<int> link_up_actor::attach_to_vehicle( Character &who, item &it, m
     }
 
     const bool had_bio_link = ccb::domains::items::link_has_state( it,  link_state::bio_cable );
-    const ret_val<void> result = ccb::domains::items::link_to( it,  destination, endpoint.mount_pos3(),
+    const ret_val<void> result = ccb::domains::items::link_to( it, destination, target_mount,
         to_ports ? link_state::vehicle_port : link_state::vehicle_battery );
     if( !result.success() ) {
         who.add_msg_if_player( m_bad, result.str() );
@@ -211,9 +220,8 @@ std::optional<int> link_up_actor::attach_to_vehicle( Character &who, item &it, m
             ccb::domains::items::reset_link( it,  true, &who );
         }
     } else {
-        const int part_index = destination.avail_linkable_part( endpoint.mount_pos3(), to_ports );
-        const std::string name = part_index == -1 ? destination.name :
-                                 destination.part( part_index ).name( false );
+        const std::string name = target_part_index == -1 ? destination.name :
+                                 destination.part( target_part_index ).name( false );
         if( had_bio_link ) {
             who.add_msg_if_player( m_good, _( "You are now plugged into the %s." ), name );
             ccb::domains::items::link( it ).source = link_state::bio_cable;
@@ -426,6 +434,31 @@ bool link_up_actor::confirm_cable_extension( Character &who, item_location cable
     return !work->needs_spill || allow_spill;
 }
 
+static bool append_cable_additions( item_location &receiver, const item &extension,
+                            const std::vector<item> &additions, const time_point &now )
+{
+    std::vector<item *> inserted;
+    for( const item &part : additions ) {
+        const auto placed = receiver->get_contents().insert_item( part, pocket_type::CABLE );
+        if( placed.success() ) {
+            inserted.push_back( placed.value() );
+            continue;
+        }
+        for( item *entry : inserted ) {
+            if( item_pocket *pocket = ccb::domains::items::contained_where( *receiver, *entry ) ) {
+                pocket->remove_item( *entry );
+            }
+        }
+        receiver.on_contents_changed();
+        return false;
+    }
+    if( !ccb::domains::items::has_no_links( extension ) ) {
+        ccb::domains::items::link( *receiver ) = ccb::domains::items::link( extension );
+    }
+    ccb::domains::items::update_link_traits( *receiver, now );
+    return true;
+}
+
 std::optional<int> link_up_actor::extend_cable( Character &who, map &here, item_location cable,
         item_location selected, bool allow_spill ) const
 {
@@ -447,26 +480,9 @@ std::optional<int> link_up_actor::extend_cable( Character &who, map &here, item_
         }
         receiver.remove_item();
         receiver = item_location( parent, inserted.value() );
-    } else {
-        std::vector<item *> inserted;
-        for( const item &part : work->additions ) {
-            const auto placed = receiver->get_contents().insert_item( part, pocket_type::CABLE );
-            if( !placed.success() ) {
-                for( item *entry : inserted ) {
-                    if( item_pocket *pocket = ccb::domains::items::contained_where( *(receiver),  *entry ) ) {
-                        pocket->remove_item( *entry );
-                    }
-                }
-                receiver.on_contents_changed();
-                return std::nullopt;
-            }
-            inserted.push_back( placed.value() );
-        }
-        if( !ccb::domains::items::has_no_links( *( extension ) ) ) {
-            ccb::domains::items::link( *( receiver ) ) = ccb::domains::items::link( *( extension ) );
-        }
-        ccb::domains::items::update_link_traits( *( receiver ),
-                calendar::now( who.world() != nullptr ? who.world() : here.world() ) );
+    } else if( !append_cable_additions( receiver, *extension, work->additions,
+                                        calendar::now( who.world() != nullptr ? who.world() : here.world() ) ) ) {
+        return std::nullopt;
     }
 
     extension.remove_item();

@@ -163,20 +163,6 @@ int vehicle::avail_part_with_feature( const tripoint_rel_ms &pt, const std::stri
     return -1;
 }
 
-int vehicle::avail_linkable_part( const tripoint_rel_ms &pt, bool to_ports ) const
-{
-    const std::string link_flag = to_ports ? "CABLE_PORTS" : "BATTERY";
-    for( const int p : parts_at_relative( pt, /* use_cache = */ false ) ) {
-        const vehicle_part &vp_here = this->part( p );
-        const vpart_info &info = vp_here.info();
-        if( !vp_here.is_broken() && !info.has_flag( "NO_POWER_CONNECTION" ) &&
-            ( info.has_flag( "APPLIANCE" ) || info.has_flag( link_flag ) ) ) {
-            return p;
-        }
-    }
-    return -1;
-}
-
 bool vehicle::has_part( const std::string &flag, bool enabled ) const
 {
     for( const vpart_reference &vpr : get_all_parts() ) {
