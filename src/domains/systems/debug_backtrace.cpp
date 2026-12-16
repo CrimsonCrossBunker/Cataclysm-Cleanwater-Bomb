@@ -137,7 +137,7 @@ static bool debug_is_safe_string( const char *start, const char *finish )
     using std::begin;
     using std::end;
     const auto is_safe_char =
-    [&]( char c ) {
+        [&]( char c ) {
         const char *in_safe = std::find( begin( safe_chars ), end( safe_chars ), c );
         return c && in_safe != end( safe_chars );
     };
@@ -244,11 +244,11 @@ static backtrace_state *bt_create_state( const char *const filename, const int t
         const bt_error_callback &cb )
 {
     return backtrace_create_state( filename, threaded,
-    []( void *const data, const char *const msg, const int errnum ) {
+                                   []( void *const data, const char *const msg, const int errnum ) {
         const bt_error_callback &cb = *reinterpret_cast<const bt_error_callback *>( data );
         cb( msg, errnum );
     },
-    const_cast<bt_error_callback *>( &cb ) );
+                                   const_cast<bt_error_callback *>( &cb ) );
 }
 
 #if !defined(_WIN32)
@@ -260,16 +260,16 @@ static int bt_full( backtrace_state *const state, int skip, const bt_full_callba
     return backtrace_full( state, skip,
                            // backtrace callback
                            []( void *const data, const uintptr_t pc, const char *const filename,
-    const int lineno, const char *const function ) -> int {
+                               const int lineno, const char *const function ) -> int {
         cb_pair &cb = *reinterpret_cast<cb_pair *>( data );
         return cb.first( pc, filename, lineno, function );
     },
-    // error callback
-    []( void *const data, const char *const msg, const int errnum ) {
+                           // error callback
+                           []( void *const data, const char *const msg, const int errnum ) {
         cb_pair &cb = *reinterpret_cast<cb_pair *>( data );
         cb.second( msg, errnum );
     },
-    &cb );
+                           &cb );
 }
 #else
 static int bt_pcinfo( backtrace_state *const state, const uintptr_t pc,
@@ -280,16 +280,16 @@ static int bt_pcinfo( backtrace_state *const state, const uintptr_t pc,
     return backtrace_pcinfo( state, pc,
                              // backtrace callback
                              []( void *const data, const uintptr_t pc, const char *const filename,
-    const int lineno, const char *const function ) -> int {
+                                 const int lineno, const char *const function ) -> int {
         cb_pair &cb = *reinterpret_cast<cb_pair *>( data );
         return cb.first( pc, filename, lineno, function );
     },
-    // error callback
-    []( void *const data, const char *const msg, const int errnum ) {
+                             // error callback
+                             []( void *const data, const char *const msg, const int errnum ) {
         cb_pair &cb = *reinterpret_cast<cb_pair *>( data );
         cb.second( msg, errnum );
     },
-    &cb );
+                             &cb );
 }
 
 static int bt_syminfo( backtrace_state *const state, const uintptr_t addr,
@@ -300,16 +300,16 @@ static int bt_syminfo( backtrace_state *const state, const uintptr_t addr,
     return backtrace_syminfo( state, addr,
                               // syminfo callback
                               []( void *const data, const uintptr_t pc, const char *const symname,
-    const uintptr_t symval, const uintptr_t symsize ) {
+                                  const uintptr_t symval, const uintptr_t symsize ) {
         cb_pair &cb = *reinterpret_cast<cb_pair *>( data );
         cb.first( pc, symname, symval, symsize );
     },
-    // error callback
-    []( void *const data, const char *const msg, const int errnum ) {
+                              // error callback
+                              []( void *const data, const char *const msg, const int errnum ) {
         cb_pair &cb = *reinterpret_cast<cb_pair *>( data );
         cb.second( msg, errnum );
     },
-    &cb );
+                              &cb );
 }
 #endif
 #endif
@@ -478,7 +478,7 @@ void write_win32_backtrace( std::ostream &out )
         if( mod_base ) {
             out << "[";
             const DWORD mod_len = GetModuleFileNameA( reinterpret_cast<HMODULE>( mod_base ),
-                                  mod_path.data(), module_path_len );
+                mod_path.data(), module_path_len );
             if( mod_len > 0 && mod_len < module_path_len ) {
                 const char *mod_name = mod_path.data() + mod_len;
                 for( ; mod_name > mod_path.data() && *( mod_name - 1 ) != '\\'; --mod_name ) {
@@ -499,10 +499,10 @@ void write_win32_backtrace( std::ostream &out )
                 bt_module_info = it->second;
             } else {
                 const DWORD mod_len = GetModuleFileNameA( reinterpret_cast<HMODULE>( mod_base ),
-                                      mod_path.data(), module_path_len );
+                    mod_path.data(), module_path_len );
                 if( mod_len > 0 && mod_len < module_path_len ) {
                     bt_module_info.state = bt_create_state( mod_path.data(), 0,
-                    [&out]( const char *const msg, const int errnum ) {
+                                                            [&out]( const char *const msg, const int errnum ) {
                         out << "\n    (backtrace_create_state failed: errno = " << errnum
                             << ", msg = " << ( msg ? msg : "[no msg]" ) << "),";
                     } );
@@ -523,23 +523,23 @@ void write_win32_backtrace( std::ostream &out )
                                          bt_module_info.image_base;
             bt_syminfo( bt_module_info.state, de_aslr_pc,
                         [&out]( const uintptr_t pc, const char *const symname,
-            const uintptr_t symval, const uintptr_t ) {
+                                const uintptr_t symval, const uintptr_t ) {
                 out << "\n    (libbacktrace: " << ( symname ? demangle( symname ) : "[unknown symbol]" )
                     << "+0x" << std::hex << pc - symval << std::dec
                     << "@0x" << std::hex << pc << std::dec
                     << "),";
             },
-            [&out]( const char *const msg, const int errnum ) {
+                        [&out]( const char *const msg, const int errnum ) {
                 out << "\n    (backtrace_syminfo failed: errno = " << errnum
                     << ", msg = " << ( msg ? msg : "[no msg]" )
                     << "),";
             } );
             auto bt_full_print = [&out]( const uintptr_t pc, const char *const filename,
-            const int lineno, const char *const function ) -> int {
+                                         const int lineno, const char *const function ) -> int {
                 return bt_full_print_frame( out, pc, filename, lineno, function );
             };
             bt_pcinfo( bt_module_info.state, de_aslr_pc, bt_full_print,
-            [&out]( const char *const msg, const int errnum ) {
+                       [&out]( const char *const msg, const int errnum ) {
                 out << "\n    (backtrace_pcinfo failed: errno = " << errnum
                     << ", msg = " << ( msg ? msg : "[no msg]" )
                     << "),";
@@ -550,12 +550,19 @@ void write_win32_backtrace( std::ostream &out )
     out << "\n";
 }
 #elif !defined(LIBBACKTRACE) && !defined(__CYGWIN__)
+bool backtrace_symbolize_enabled()
+{
+    const char *const enabled = std::getenv( "CCB_ENABLE_BACKTRACE_SYMBOLIZE" );
+    return enabled != nullptr && enabled[0] != '\0' && enabled[0] != '0' &&
+           std::getenv( "CCB_DISABLE_BACKTRACE_SYMBOLIZE" ) == nullptr;
+}
+
 bool call_backtrace_addr2line( std::ostream &out,
                                const std::map<std::string, uintptr_t> &load_offsets,
                                const std::string &binary,
                                const std::vector<uintptr_t> &addresses )
 {
-    if( std::getenv( "CCB_DISABLE_BACKTRACE_SYMBOLIZE" ) != nullptr ) {
+    if( !backtrace_symbolize_enabled() ) {
         return false;
     }
 
@@ -608,7 +615,7 @@ void write_posix_execinfo_backtrace( std::ostream &out )
     for( int i = 0; i < count; ++i ) {
         write_demangled_frame( out, funcNames[i] );
     }
-    if( std::getenv( "CCB_DISABLE_BACKTRACE_SYMBOLIZE" ) != nullptr ) {
+    if( !backtrace_symbolize_enabled() ) {
         free( funcNames );  // NOLINT( bugprone-multi-level-implicit-pointer-conversion )
         return;
     }
@@ -681,7 +688,7 @@ void debug_write_backtrace( std::ostream &out )
 #else
 #   if defined(LIBBACKTRACE)
     auto bt_full_print = [&out]( const uintptr_t pc, const char *const filename,
-    const int lineno, const char *const function ) -> int {
+                                 const int lineno, const char *const function ) -> int {
         return bt_full_print_frame( out, pc, filename, lineno, function );
     };
     auto bt_error = [&out]( const char *err_msg, int errnum ) {

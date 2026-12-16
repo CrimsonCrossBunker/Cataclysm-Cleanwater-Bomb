@@ -3,7 +3,8 @@ local services = ccb.services
 local id = services.types.id
 
 local function has_item(character, item)
-    return services.inventory.has_type(character, id("item", item)).value
+    local gid = id("item", item)
+    return gid:is_valid() and services.inventory.has_type(character, gid).value
 end
 
 local function delivery(goal, collect, items)

@@ -3,7 +3,8 @@ local services = ccb.services
 local id = services.types.id
 
 local function has_item(character, item)
-    return services.inventory.has_type(character, id("item", item)).value
+    local gid = id("item", item)
+    return gid:is_valid() and services.inventory.has_type(character, gid).value
 end
 
 local function carries_any(handler, items)
@@ -49,7 +50,7 @@ ccb.runtime.handler("complete_mission_find_liam", function(context)
 end)
 
 carries_any("complete_mission_find_rifle", {
-    "remmington_700", "modular_ar15", "remington700_270", "remington_700_308",
+    "remington_700", "modular_ar15", "remington700_270", "remington_700_308",
 })
 
 carries_any("complete_mission_game_master", {

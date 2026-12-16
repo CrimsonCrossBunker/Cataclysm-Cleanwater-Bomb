@@ -12,6 +12,7 @@
 
 #include <chrono>
 #include <cstddef>
+#include <cstdlib>
 #include <exception>
 #include <functional>
 #include <memory>
@@ -316,184 +317,42 @@ void simulate_turn_prefix( ccb::sim::WorldRuntime &wr )
 namespace
 {
 
-void simulate_turn_prefix_systems( ccb::sim::WorldRuntime &wr )
+double slow_turn_threshold_ms()
 {
-    CATA_PROFILE_SCOPE();
-    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
-    weather_manager &weather = *wr.weather();
-    const ccb::sim::session::IMpSessionHooks *const hooks = wr.mp_hooks();
-    const bool is_client = hooks != nullptr && hooks->is_client_mode( wr );
-    ccb::sim::scripting::IDomainScriptPort &script_port =
-        ccb::sim::scripting::active_domain_script_port( &wr );
-    if( script_port.is_enabled() ) {
-        script_port.on_turn();
-    }
-    //used for dimension swapping
-    if( sw.swapping_dimensions ) {
-        sw.swapping_dimensions = false;
-    }
-    ccb::sim::session::play_active_music();
-
-    // starting a new turn, clear out temperature cache
-    weather.clear_local_temp_cache();
-
-    if( sw.npcs_dirty ) {
-        load_npcs( wr );
-    }
-
-    timed_event_manager &timed_events = *wr.timed_events();
-    timed_events.process();
-    wr.item_wakeups()->process( calendar::now( wr ) );
-    if( calendar::once_every( wr, 1_hours ) ) {
-        get_craft_reservations( &wr ).sweep_expired_records();
-    }
-    wr.missions()->process_all();
-    map &m = wr.current_map();
-    if( calendar::once_every( wr, 1_days ) && !sw.u.in_sleep_state() ) {
-        ccb::domains::character::maybe_gain_insensitivity( sw.u );
-    }
-    update_player_vehicle_theft_and_position( m, sw, is_client );
-
-    // If riding a horse - chance to spook
-    if( sw.u.is_mounted() ) {
-        ccb::domains::character::check_mount_is_spooked( sw.u );
-    }
-    overmapbuffer &omb = *wr.overmaps();
-    if( calendar::once_every( wr, 1_days ) ) {
-        omb.process_mongroups();
-    }
-
-    // Move hordes every turn, move_hordes has its own rate limiting
-    omb.move_hordes();
-    if( !is_client &&
-        calendar::once_every( wr, time_duration::from_minutes( 2.5 ) ) ) {
-        omb.move_nemesis();
-    }
-
-    sw.debug_hour_timer.print_time( &wr );
-
-    sw.local_player_control_ptr->update_body();
-
-    // Use the normal character and map save cycle for eviction. Check cache
-    // pressure at most once per game minute.
-    if( !is_client &&
-        options_manager::get_option<bool>( wr.options(),  "AUTOSAVE" ) &&
-        !sw.u.is_dead_state() ) {
-        autosave_on_schedule_or_pressure( wr, hooks, m );
-    }
-
-    // Reclaim saved, nonresident maps independently of autosave settings. No
-    // temporary simulation map is borrowed at this turn boundary.
-    if( !is_client && !sw.u.is_dead_state() ) {
-        reclaim_nonresident_submaps( wr, hooks, m );
-    }
-
-    weather.update_weather();
-
-    reset_light_level( wr );
-    for( int z = m.min_z(); z <= m.max_z(); z++ ) {
-        ccb::domains::maps::set_lightmap_cache_dirty( m, z );
-    }
-
-    perhaps_add_random_npc( wr, /* ignore_spawn_timers_and_rates = */ false );
-
-    // In server mode the avatar is a simulation host, not a controllable player.
-    if( hooks != nullptr && hooks->is_server_mode( wr ) ) {
-        sw.u.set_moves( 0 );
-        sw.u.set_hunger( 0 );
-        sw.u.set_thirst( 0 );
-        sw.u.set_sleep_deprivation( 0 );
-        sw.u.set_stamina( sw.u.get_stamina_max() );
-        sw.u.healall( 100 );
-    }
-
-    // Clients use their host-clocked character phase in do_turn().
-    if( !sw.suppress_prefix_avatar_activity ) {
-        process_avatar_activity( sw.u, wr );
-    }
-
-    // Process NPC sound events before they move or they hear themselves talking
-    process_npc_sounds( wr, sw.u );
-
-    ccb::sim::session::deactivate_music_id( ccb::sim::session::SoundMusicId::sound );
-
-    // Process sound events into sound markers for display to the player.
-    sounds::process_sound_markers( &sw.u );
-
-    if( sw.u.is_deaf() ) {
-        sfx::do_hearing_loss( -1, &wr );
-    }
+    static const double threshold = []() {
+        const char *const raw = std::getenv( "CCB_SLOW_TURN_MS" );
+        if( raw == nullptr || raw[0] == '\0' ) {
+            return 0.0;
+        }
+        char *end = nullptr;
+        const double val = std::strtod( raw, &end );
+        return ( end != raw && val > 0.0 ) ? val : 0.0;
+    }();
+    return threshold;
 }
 
-void simulate_turn_suffix_body( ccb::sim::WorldRuntime &wr )
+double elapsed_ms_since( const std::chrono::steady_clock::time_point start )
 {
-    CATA_PROFILE_SCOPE();
-    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
-    const ccb::sim::session::IMpSessionHooks *const hooks = wr.mp_hooks();
-    if( hooks != nullptr && hooks->is_hosting( wr ) ) {
-        hooks->refresh_resident_regions( wr, false );
+    return std::chrono::duration<double, std::milli>(
+               std::chrono::steady_clock::now() - start ).count();
+}
+
+template<typename Fn>
+double timed_phase_ms( const double slow_ms, Fn &&fn )
+{
+    if( slow_ms <= 0.0 ) {
+        fn();
+        return 0.0;
     }
-    map &m = wr.current_map();
+    const auto t0 = std::chrono::steady_clock::now();
+    fn();
+    return elapsed_ms_since( t0 );
+}
 
-    if( sw.driving_view_offset.x() != 0 || sw.driving_view_offset.y() != 0 ) {
-        // Still have a view offset, but might not be driving anymore,
-        // or the option has been deactivated,
-        // might also happen when someone dives from a moving car.
-        // or when using the handbrake.
-        vehicle *veh = veh_pointer_or_null( m.veh_at( sw.u.pos_bub() ) );
-        calc_driving_offset( wr, veh );
-    }
-
-    scent_map &scent = *wr.scent();
-    overmapbuffer &omb = *wr.overmaps();
-    // No-scent debug mutation has to be processed here or else it takes time to start working
-    if( !sw.u.has_flag( json_flag_NO_SCENT ) ) {
-        scent.set( sw.u.pos_bub(), sw.u.body_state().scent,
-                   ccb::domains::character::get_type_of_scent( sw.u ) );
-        omb.set_scent( sw.u.pos_abs_omt(), sw.u.body_state().scent );
-    }
-    scent.update( sw.u.pos_bub(), m );
-
-    // We need floor cache before checking falling 'n stuff
-    ccb::domains::maps::build_floor_caches( m );
-
-    ccb::domains::maps::process_falling( m );
-    const bool has_regions = hooks != nullptr && hooks->has_regions( wr );
-    if( has_regions ) {
-        process_suffix_regions( wr, hooks, m, scent, omb );
-    } else {
-        ccb::domains::maps::vehmove( m );
-        ccb::domains::maps::process_fields( m );
-        ccb::domains::maps::process_items( m );
-    }
-    explosion_handler::process_explosions( wr );
-    // Activation and item processing may have sampled heat before the map updates
-    // finished. Actors need fresh temperatures after both primary and resident maps.
-    wr.weather()->clear_local_temp_cache();
-    ccb::domains::maps::creature_in_field( m,  sw.u );
-
-    // Apply sounds from previous turn to monster and NPC AI.
-    sounds::process_sounds( wr );
-    const int levz = m.get_abs_sub().z();
-    // Update vision caches for monsters. If this turns out to be expensive,
-    // consider a stripped down cache just for monsters.
-    ccb::domains::maps::build_map_cache( m, levz, true );
-    wr.weather()->update_room_heat( m, sw.u.pos_bub( m ) );
-
-    // Compute zones in original creature order. Optional workers prepare only
-    // owned geometry values; no worker reads or mutates a live creature.
-    wr.creatures()->precompute_all_zones();
-
-    // Host waiting and sleep still advance every monster turn. Fast-forward
-    // changes presentation cadence, never simulation or acknowledgements.
-    if( hooks != nullptr && hooks->is_hosting( wr ) ) {
-        hooks->wait_for_client_action( wr );
-    }
-    monmove( wr, sw.u );
-
-    if( calendar::once_every( wr, time_between_npc_OM_moves ) ) {
-        overmap_npc_move( wr, sw.u );
-    }
+void emit_suffix_fields_and_crops( ccb::sim::WorldRuntime &wr,
+                                   const ccb::sim::session::IMpSessionHooks *const hooks,
+                                   map &m, const bool has_regions )
+{
     if( has_regions ) {
         hooks->with_simulation_regions( wr, m, [&]( const map_simulation_regions * const regions ) {
             hooks->visit_resident_maps( wr, m, [&]( map & terrain ) {
@@ -506,39 +365,209 @@ void simulate_turn_suffix_body( ccb::sim::WorldRuntime &wr )
         ccb::domains::maps::furniture_terrain_emit_fields( m );
         ccb::domains::maps::process_indoor_crops( m );
     }
-    // required after monsters move and fields emit
-    mon_info_update( wr );
+}
 
-    // Replenish moves through the current local character assignment.
+void finish_suffix_world_and_avatar( ccb::sim::WorldRuntime &wr, ccb::sim::SimWorld &sw,
+                                     const ccb::sim::session::IMpSessionHooks *const hooks,
+                                     map &m, const bool has_regions, const int levz )
+{
+    if( calendar::once_every( wr, time_between_npc_OM_moves ) ) {
+        overmap_npc_move( wr, sw.u );
+    }
+    emit_suffix_fields_and_crops( wr, hooks, m, has_regions );
+    mon_info_update( wr );
     if( !sw.local_player_control_ptr->process_turn() ) {
         return;
     }
-
     update_avatar_memory( sw.u, wr );
-
-    // Per-turn world-state updates previously ran inside present_turn().
-    // Moving them here keeps simulation advancing every tick regardless of
-    // whether the renderer is gated.
     if( has_regions || ( levz >= 0 && !sw.u.is_underwater() ) ) {
         handle_weather_effects( *wr.weather(), wr.weather()->weather_id );
     }
-
     m.invalidate_visibility_cache();
-
     const bool actor_valid = update_character_environment( sw.u, wr );
     if( calendar::once_every( wr, 1_minutes ) ) {
         for( npc &guy : all_npcs( wr ) ) {
-            if( guy.has_native_player_control() ) {
-                continue; // Already advanced with the owned character above.
+            if( !guy.has_native_player_control() ) {
+                ccb::domains::character::update_morale( guy );
+                guy.check_and_recover_morale();
             }
-            ccb::domains::character::update_morale( guy );
-            guy.check_and_recover_morale();
         }
     }
-
     if( actor_valid ) {
         finish_character_turn( sw.u );
         update_avatar_power_display( sw.u );
+    }
+}
+
+void simulate_turn_prefix_systems( ccb::sim::WorldRuntime &wr )
+{
+    CATA_PROFILE_SCOPE();
+    const double slow_ms = slow_turn_threshold_ms();
+    const auto prefix_t0 = slow_ms > 0.0 ? std::chrono::steady_clock::now()
+                           : std::chrono::steady_clock::time_point{};
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    weather_manager &weather = *wr.weather();
+    const ccb::sim::session::IMpSessionHooks *const hooks = wr.mp_hooks();
+    const bool is_client = hooks != nullptr && hooks->is_client_mode( wr );
+    ccb::sim::scripting::IDomainScriptPort &script_port =
+        ccb::sim::scripting::active_domain_script_port( &wr );
+    const double on_turn_ms = script_port.is_enabled()
+                              ? timed_phase_ms( slow_ms, [&]() {
+        script_port.on_turn();
+    } )
+                              : 0.0;
+    if( sw.swapping_dimensions ) {
+        sw.swapping_dimensions = false;
+    }
+    ccb::sim::session::play_active_music();
+    weather.clear_local_temp_cache();
+    if( sw.npcs_dirty ) {
+        load_npcs( wr );
+    }
+    wr.timed_events()->process();
+    wr.item_wakeups()->process( calendar::now( wr ) );
+    if( calendar::once_every( wr, 1_hours ) ) {
+        get_craft_reservations( &wr ).sweep_expired_records();
+    }
+    wr.missions()->process_all();
+    map &m = wr.current_map();
+    if( calendar::once_every( wr, 1_days ) && !sw.u.in_sleep_state() ) {
+        ccb::domains::character::maybe_gain_insensitivity( sw.u );
+    }
+    update_player_vehicle_theft_and_position( m, sw, is_client );
+    if( sw.u.is_mounted() ) {
+        ccb::domains::character::check_mount_is_spooked( sw.u );
+    }
+    overmapbuffer &omb = *wr.overmaps();
+    if( calendar::once_every( wr, 1_days ) ) {
+        omb.process_mongroups();
+    }
+    omb.move_hordes();
+    if( !is_client &&
+        calendar::once_every( wr, time_duration::from_minutes( 2.5 ) ) ) {
+        omb.move_nemesis();
+    }
+    sw.debug_hour_timer.print_time( &wr );
+    sw.local_player_control_ptr->update_body();
+    const double autosave_ms = ( !is_client &&
+                                 options_manager::get_option<bool>( wr.options(), "AUTOSAVE" ) &&
+                                 !sw.u.is_dead_state() )
+                               ? timed_phase_ms( slow_ms, [&]() {
+        autosave_on_schedule_or_pressure( wr, hooks, m );
+    } )
+                               : 0.0;
+    const double reclaim_ms = ( !is_client && !sw.u.is_dead_state() )
+                              ? timed_phase_ms( slow_ms, [&]() {
+        reclaim_nonresident_submaps( wr, hooks, m );
+    } )
+                              : 0.0;
+    weather.update_weather();
+    reset_light_level( wr );
+    for( int z = m.min_z(); z <= m.max_z(); z++ ) {
+        ccb::domains::maps::set_lightmap_cache_dirty( m, z );
+    }
+    perhaps_add_random_npc( wr, /* ignore_spawn_timers_and_rates = */ false );
+    if( hooks != nullptr && hooks->is_server_mode( wr ) ) {
+        sw.u.set_moves( 0 );
+        sw.u.set_hunger( 0 );
+        sw.u.set_thirst( 0 );
+        sw.u.set_sleep_deprivation( 0 );
+        sw.u.set_stamina( sw.u.get_stamina_max() );
+        sw.u.healall( 100 );
+    }
+    if( !sw.suppress_prefix_avatar_activity ) {
+        process_avatar_activity( sw.u, wr );
+    }
+    process_npc_sounds( wr, sw.u );
+    ccb::sim::session::deactivate_music_id( ccb::sim::session::SoundMusicId::sound );
+    sounds::process_sound_markers( &sw.u );
+    if( sw.u.is_deaf() ) {
+        sfx::do_hearing_loss( -1, &wr );
+    }
+    if( slow_ms > 0.0 ) {
+        const double total_ms = elapsed_ms_since( prefix_t0 );
+        if( total_ms >= slow_ms ) {
+            DebugLog( D_WARNING, D_MAIN )
+                    << "slow turn_prefix: total_ms=" << total_ms
+                    << " on_turn_ms=" << on_turn_ms
+                    << " autosave_ms=" << autosave_ms
+                    << " reclaim_ms=" << reclaim_ms
+                    << " other_ms=" << ( total_ms - on_turn_ms - autosave_ms - reclaim_ms );
+        }
+    }
+}
+
+void simulate_turn_suffix_body( ccb::sim::WorldRuntime &wr )
+{
+    CATA_PROFILE_SCOPE();
+    const double slow_ms = slow_turn_threshold_ms();
+    const auto suffix_t0 = slow_ms > 0.0 ? std::chrono::steady_clock::now()
+                           : std::chrono::steady_clock::time_point{};
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    const ccb::sim::session::IMpSessionHooks *const hooks = wr.mp_hooks();
+    if( hooks != nullptr && hooks->is_hosting( wr ) ) {
+        hooks->refresh_resident_regions( wr, false );
+    }
+    map &m = wr.current_map();
+    if( sw.driving_view_offset.x() != 0 || sw.driving_view_offset.y() != 0 ) {
+        vehicle *veh = veh_pointer_or_null( m.veh_at( sw.u.pos_bub() ) );
+        calc_driving_offset( wr, veh );
+    }
+    scent_map &scent = *wr.scent();
+    overmapbuffer &omb = *wr.overmaps();
+    const double scent_floor_ms = timed_phase_ms( slow_ms, [&]() {
+        if( !sw.u.has_flag( json_flag_NO_SCENT ) ) {
+            scent.set( sw.u.pos_bub(), sw.u.body_state().scent,
+                       ccb::domains::character::get_type_of_scent( sw.u ) );
+            omb.set_scent( sw.u.pos_abs_omt(), sw.u.body_state().scent );
+        }
+        scent.update( sw.u.pos_bub(), m );
+        ccb::domains::maps::build_floor_caches( m );
+        ccb::domains::maps::process_falling( m );
+    } );
+    const bool has_regions = hooks != nullptr && hooks->has_regions( wr );
+    const double veh_field_item_ms = timed_phase_ms( slow_ms, [&]() {
+        if( has_regions ) {
+            process_suffix_regions( wr, hooks, m, scent, omb );
+        } else {
+            ccb::domains::maps::vehmove( m );
+            ccb::domains::maps::process_fields( m );
+            ccb::domains::maps::process_items( m );
+        }
+        explosion_handler::process_explosions( wr );
+        wr.weather()->clear_local_temp_cache();
+        ccb::domains::maps::creature_in_field( m, sw.u );
+        sounds::process_sounds( wr );
+    } );
+    const int levz = m.get_abs_sub().z();
+    const double map_cache_ms = timed_phase_ms( slow_ms, [&]() {
+        ccb::domains::maps::build_map_cache( m, levz, true );
+    } );
+    const double room_heat_ms = timed_phase_ms( slow_ms, [&]() {
+        wr.weather()->update_room_heat( m, sw.u.pos_bub( m ) );
+    } );
+    const double monmove_ms = timed_phase_ms( slow_ms, [&]() {
+        wr.creatures()->precompute_all_zones();
+        if( hooks != nullptr && hooks->is_hosting( wr ) ) {
+            hooks->wait_for_client_action( wr );
+        }
+        monmove( wr, sw.u );
+    } );
+    const double post_ms = timed_phase_ms( slow_ms, [&]() {
+        finish_suffix_world_and_avatar( wr, sw, hooks, m, has_regions, levz );
+    } );
+    if( slow_ms > 0.0 ) {
+        const double total_ms = elapsed_ms_since( suffix_t0 );
+        if( total_ms >= slow_ms ) {
+            DebugLog( D_WARNING, D_MAIN )
+                    << "slow turn_suffix: total_ms=" << total_ms
+                    << " scent_floor_ms=" << scent_floor_ms
+                    << " veh_field_item_ms=" << veh_field_item_ms
+                    << " map_cache_ms=" << map_cache_ms
+                    << " room_heat_ms=" << room_heat_ms
+                    << " monmove_ms=" << monmove_ms
+                    << " post_ms=" << post_ms;
+        }
     }
 }
 
