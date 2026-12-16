@@ -115,6 +115,9 @@ class WorldRuntime
         std::chrono::steady_clock::time_point &activity_interrupt_poll_time() const noexcept {
             return activity_interrupt_poll_time_;
         }
+        std::chrono::steady_clock::time_point &map_cache_trim_retry_after() const noexcept {
+            return map_cache_trim_retry_after_;
+        }
 
         MessageSink &message_sink() noexcept {
             return message_sink_;
@@ -522,6 +525,8 @@ class WorldRuntime
         mutable ChoiceSession interactive_fallback_session_;
         mutable std::chrono::steady_clock::time_point activity_interrupt_poll_time_ =
             std::chrono::steady_clock::now();
+        mutable std::chrono::steady_clock::time_point map_cache_trim_retry_after_ =
+            std::chrono::steady_clock::time_point::min();
         std::uint64_t instance_id_ = 0;
         std::uint64_t owner_thread_token_ = 0;
         int user_action_counter_ = 0;

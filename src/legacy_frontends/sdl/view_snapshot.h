@@ -270,6 +270,20 @@ class draw_points_cache_t
                     entries_.reserve( count );
                     sprite_indices_.reserve( count );
                 }
+                void prepare( std::size_t count ) {
+                    clear();
+                    if( entries_.capacity() > 2 * count ) {
+                        std::vector<tile_render_info>().swap( entries_ );
+                    }
+                    if( sprite_indices_.capacity() > 2 * count ) {
+                        std::vector<std::size_t>().swap( sprite_indices_ );
+                    }
+                    // Empty lower levels must not allocate a viewport-sized
+                    // buffer. emplace_back grows only rows that contain tiles.
+                }
+                std::size_t capacity() const {
+                    return entries_.capacity();
+                }
                 void clear() {
                     entries_.clear();
                     sprite_indices_.clear();
@@ -343,6 +357,17 @@ class draw_points_cache_t
                         r.clear(); // keep capacity
                     }
                 }
+                void prepare( int first_row, std::size_t count, std::size_t columns ) {
+                    if( rows.capacity() > 2 * count ) {
+                        std::vector<row_vec>().swap( rows );
+                    }
+                    rows.resize( count );
+                    row_base = first_row;
+                    initialized = true;
+                    for( row_vec &r : rows ) {
+                        r.prepare( columns );
+                    }
+                }
                 // Range-based for support for per-z-level row iteration.
                 auto begin()       {
                     return rows.begin();
@@ -364,6 +389,14 @@ class draw_points_cache_t
 
         void set_first_z( int z ) {
             first_z = z;
+        }
+        void prepare( int min_z, int max_z, int first_row, int row_count, int columns ) {
+            for( int i = 0; i < OVERMAP_LAYERS; ++i ) {
+                const int z = first_z + i;
+                const bool visible = z >= min_z && z <= max_z;
+                levels[i].prepare( first_row, visible ? static_cast<std::size_t>( row_count ) : 0,
+                                   visible ? static_cast<std::size_t>( columns ) : 0 );
+            }
         }
         level_rows &operator[]( const int zlevel ) {
             return levels[zlevel - first_z];
