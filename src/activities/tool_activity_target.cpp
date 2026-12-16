@@ -1,37 +1,59 @@
 #include "activities/tool_activity_target.h"
 
-#include "domains/game/action.h"
+#include "domains/character/character_components.h"
+#include "domains/character/character_id.h"
+#include "domains/creatures/creature.h"
+#include "domains/items/item_reload.h"
+#include "domains/map/line.h"
+#include "domains/map/point.h"
+#include "domains/vehicles/vehicle_part.h"
+#include "domains/vehicles/vehicle_uid.h"
+#include "protocol/handles.h"
+#include "sim/scripting/domain_content_registries.h"
+#include <functional>
+#include <list>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
 #include "activities/activity_actor_definitions.h"
-#include "domains/systems/cata_assert.h"
-#include "domains/systems/cata_scope_helpers.h"
+#include "activities/player_activity.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/coordinates.h"
+#include "domains/character/char_progression_social_ops.h"
 #include "domains/character/character.h"
 #include "domains/character/character_action_guard.h"
+#include "domains/crafting/requirements.h"
 #include "domains/items/flag.h"
-#include "item.h"
+#include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_source.h"
 #include "domains/items/item_uid.h"
-#include "domains/systems/json.h"
 #include "domains/items/itype.h"
-#include "sim/prompts/item_prompt_port.h"
 #include "domains/map/map.h"
+#include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
-#include "domains/systems/messages.h"
-#include "activities/player_activity.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/json.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/translations.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/vehicles/vpart_position.h"
-#include "domains/character/char_progression_social_ops.h"
-#include "domains/items/item_combat_ops.h"
-#include "domains/items/item_crafting_ops.h"
-#include "domains/items/item_firearm_ops.h"
-#include "domains/map/map_fields_scent_ops.h"
-#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "item.h"
+#include "domains/systems/safe_reference.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
 #include "sim/world/world_runtime.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/value_ptr.h"
 
 namespace
 {
@@ -42,6 +64,17 @@ map &target_map( const Creature &who )
     return wr->current_map();
 }
 } // namespace
+
+static const activity_id ACT_CHURN( "ACT_CHURN" );
+static const efftype_id effect_incorporeal( "incorporeal" );
+static const efftype_id effect_psi_stunned( "psi_stunned" );
+static const efftype_id effect_stunned( "stunned" );
+static const json_character_flag json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
+static const quality_id qual_AXE( "AXE" );
+static const quality_id qual_DIG( "DIG" );
+static const quality_id qual_SAW_M( "SAW_M" );
+static const ter_str_id ter_t_stump( "t_stump" );
+static const ter_str_id ter_t_trunk( "t_trunk" );
 
 adjacent_tool_action adjacent_tool_method( const std::string &method )
 {
@@ -80,16 +113,22 @@ std::string automatic_mining_method( const Character &who, map &here,
 {
     const item_location tool = who.get_wielded_item();
     if( !tool || !tool->has_flag( flag_DIG_TOOL ) ||
-        who.has_effect( efftype_id( "stunned" ) ) ||
-        who.has_effect( efftype_id( "psi_stunned" ) ) ||
-        who.has_effect( efftype_id( "incorporeal" ) ) ||
-        who.has_flag( json_character_flag( "CANNOT_MOVE" ) ) ) {
+        who.has_effect( effect_stunned ) ||
+        who.has_effect( effect_psi_stunned ) ||
+        who.has_effect( effect_incorporeal ) ||
+        who.has_flag( json_flag_CANNOT_MOVE ) ) {
         return {};
     }
     const std::string method = tool->type->can_use( "PICKAXE" ) ? "PICKAXE" :
                                tool->type->can_use( "JACKHAMMER" ) ? "JACKHAMMER" : "";
     return valid_adjacent_tool_target( adjacent_tool_method( method ), who, here, *tool, target ) ?
            method : std::string();
+}
+
+static bool tillable_tile( const map &here, const tripoint_bub_ms &position )
+{
+    return here.has_flag( ter_furn_flag::TFLAG_PLOWABLE, position ) &&
+           !here.has_flag( ter_furn_flag::TFLAG_PLANT, position );
 }
 
 bool valid_adjacent_tool_target( adjacent_tool_action action, const Character &who,
@@ -103,18 +142,16 @@ bool valid_adjacent_tool_target( adjacent_tool_action action, const Character &w
     const tripoint_bub_ms pos = here.get_bub( target );
     switch( action ) {
         case adjacent_tool_action::till:
-            return ccb::domains::items::get_quality( tool,  quality_id( "DIG" ) ) >= 1 &&
-                   here.has_flag( ter_furn_flag::TFLAG_PLOWABLE, pos ) &&
-                   !here.has_flag( ter_furn_flag::TFLAG_PLANT, pos );
+            return provider_quality_level( tool, qual_DIG, &who, true ) >= 1 && tillable_tile( here, pos );
         case adjacent_tool_action::tree:
-            return ccb::domains::items::get_quality( tool,  quality_id( "AXE" ) ) >= 1 &&
+            return ccb::domains::items::get_quality( tool,  qual_AXE ) >= 1 &&
                    here.has_flag( ter_furn_flag::TFLAG_TREE, pos );
         case adjacent_tool_action::logs:
-            return ccb::domains::items::get_quality( tool,  quality_id( "AXE" ) ) >= 1 &&
-                   ( here.ter( pos ) == ter_str_id( "t_trunk" ) ||
-                     here.ter( pos ) == ter_str_id( "t_stump" ) );
+            return ccb::domains::items::get_quality( tool,  qual_AXE ) >= 1 &&
+                   ( here.ter( pos ) == ter_t_trunk ||
+                     here.ter( pos ) == ter_t_stump );
         case adjacent_tool_action::saw:
-            return ccb::domains::items::get_quality( tool,  quality_id( "SAW_M" ) ) >= 2 &&
+            return ccb::domains::items::get_quality( tool,  qual_SAW_M ) >= 2 &&
                    ( here.has_furn( pos ) ? here.furn( pos )->hacksaw->valid() :
                      here.ter( pos )->hacksaw->valid() );
         case adjacent_tool_action::torch:
@@ -134,12 +171,12 @@ bool valid_adjacent_tool_target( adjacent_tool_action action, const Character &w
                    here.has_flag( ter_furn_flag::TFLAG_MINEABLE, pos ) &&
                    ( action != adjacent_tool_action::drill ||
                      !here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_WALL, pos ) ||
-                     tool.has_flag( flag_id( "MULTI_DRILL" ) ) );
+                     tool.has_flag( flag_MULTI_DRILL ) );
         case adjacent_tool_action::lockpick: {
             if( here.has_furn( pos ) ) {
                 return !here.furn( pos )->lockpick_result.is_null();
             }
-            const auto part = here.veh_at( pos );
+            const optional_vpart_position part = here.veh_at( pos );
             return ( part &&
                      ccb::domains::vehicles::interaction::next_part_to_unlock( part->vehicle(),
                              part->part_index() ) >= 0 ) ||
@@ -215,7 +252,7 @@ bool query_oxytorch_work( Character &who, const item &tool, const tripoint_abs_m
     const tripoint_bub_ms position = here.get_bub( target );
     const time_duration duration = here.has_furn( position ) ?
                                    here.furn( position )->oxytorch->duration() : here.ter( position )->oxytorch->duration();
-    auto owned = tool_activity_target::capture( here, target );
+    tool_activity_target owned = tool_activity_target::capture( here, target );
     const item_location source = locate_cutting_tool( who, const_cast<item &>( tool ) );
     if( !source ) {
         return false;
@@ -239,22 +276,22 @@ bool start_metal_cutting_work( Character &who, const item_location &tool,
     map &here = target_map( who );
     if( ( action != adjacent_tool_action::torch && action != adjacent_tool_action::boltcut ) ||
         who.is_dead_state() || who.mind().activity || !tool || tool->is_broken() ||
-        who.has_effect( efftype_id( "incorporeal" ) ) ||
+        who.has_effect( effect_incorporeal ) ||
         resolve_item_source( who, here, capture_item_source( who, tool ) ) != tool ||
         !valid_adjacent_tool_target( action, who, here, *tool, target ) ||
         !tool->type->get_use( action == adjacent_tool_action::torch ? "OXYTORCH" : "BOLTCUTTERS" ) ||
-        !ccb::domains::items::ammo_sufficient( *( tool ),  &who,
+        !ccb::domains::items::ammo_sufficient( *tool,  &who,
                 action == adjacent_tool_action::torch ? "OXYTORCH" :
                 "BOLTCUTTERS" ) ) {
         return false;
     }
     if( action == adjacent_tool_action::torch &&
-        !ccb::domains::items::activation_success( *( tool ), who.world() ) ) {
+        !ccb::domains::items::activation_success( *tool, who.world() ) ) {
         who.add_msg_if_player( m_bad, _( "You try to light your %s, but nothing happens." ),
                                tool->tname() );
         return false;
     }
-    auto owned = tool_activity_target::capture( here, target );
+    tool_activity_target owned = tool_activity_target::capture( here, target );
     owned.tool_source = capture_item_source( who, tool );
     const tripoint_bub_ms position = here.get_bub( target );
     player_activity proposed = action == adjacent_tool_action::torch ?
@@ -279,7 +316,7 @@ bool continue_metal_cutting_work( player_activity &activity, Character &who,
         return false;
     }
     map &here = target_map( who );
-    if( !tool || ( target && ( who.is_dead_state() || who.has_effect( efftype_id( "incorporeal" ) ) ||
+    if( !tool || ( target && ( who.is_dead_state() || who.has_effect( effect_incorporeal ) ||
                                !tool->type->get_use( action == adjacent_tool_action::torch ? "OXYTORCH" : "BOLTCUTTERS" ) ||
                                !valid_adjacent_tool_target( action, who, here, *tool, target->position ) ) ) ) {
         activity.set_to_null();
@@ -298,7 +335,7 @@ tool_activity_target tool_activity_target::capture( map &here, const tripoint_ab
     const tripoint_bub_ms pos = here.get_bub( position );
     result.terrain = here.ter( pos ).id();
     result.furniture = here.furn( pos ).id();
-    if( const auto part = here.veh_at( pos ) ) {
+    if( const optional_vpart_position part = here.veh_at( pos ) ) {
         part->vehicle().ensure_uid();
         result.vehicle = part->vehicle().uid().get_value();
         const int locked = ccb::domains::vehicles::interaction::next_part_to_unlock( part->vehicle(),
@@ -315,7 +352,7 @@ bool tool_activity_target::matches( map &here ) const
     if( !here.inbounds( position ) ) {
         return false;
     }
-    const auto current = capture( here, position );
+    const tool_activity_target current = capture( here, position );
     return current.terrain == terrain && current.furniture == furniture &&
            current.vehicle == vehicle && current.locked_part == locked_part;
 }
@@ -397,7 +434,7 @@ owned_tool_activity_source owned_tool_activity_source::capture( Character &who,
 bool owned_tool_activity_source::matches( Character &who ) const
 {
     return operator_id == who.getID() && origin == who.pos_abs() && !who.is_dead_state() &&
-           !who.is_mounted() && !who.has_effect( efftype_id( "incorporeal" ) ) &&
+           !who.is_mounted() && !who.has_effect( effect_incorporeal ) &&
            target.matches( target_map( who ) );
 }
 
@@ -411,9 +448,14 @@ bool owned_tool_activity_source::valid( Character &who, const item_location &too
     // Resolve the stable source first: an erased saved item_location must not
     // trigger a missing-item diagnostic while cancelling an obsolete activity.
     const item_location live = resolve_item_source( who, here, *target.tool_source );
-    return live && tool && live == tool && !tool->is_broken() &&
-           valid_adjacent_tool_target( action,
-                                       who, here, *tool, target.position );
+    if( !live || !tool || live != tool || tool->is_broken() ) {
+        return false;
+    }
+    if( action == adjacent_tool_action::till ) {
+        return target.position.z() == origin.z() && rl_dist( origin, target.position ) == 1 &&
+               tool->type->can_use( "MAKEMOUND" ) && tillable_tile( here, here.get_bub( target.position ) );
+    }
+    return valid_adjacent_tool_target( action, who, here, *tool, target.position );
 }
 
 void owned_tool_activity_source::serialize( JsonOut &out ) const
@@ -440,7 +482,8 @@ bool start_tilling_work( Character &who, const item_location &tool,
     if( ( who.mind().activity && !automatic ) || !here.inbounds( position ) ) {
         return false;
     }
-    const auto source = owned_tool_activity_source::capture( who, tool, position );
+    const owned_tool_activity_source source = owned_tool_activity_source::capture( who, tool,
+            position );
     if( !source.matches( who ) || position.z() != who.pos_abs().z() ||
         rl_dist( who.pos_abs(), position ) > 1 ) {
         return false;
@@ -449,13 +492,13 @@ bool start_tilling_work( Character &who, const item_location &tool,
     if( automatic ) {
         // Zone work can use a tool or a native intrinsic DIG capability. Keep
         // the old capability rule and its lack of per-invocation tool billing.
-        if( tool || !ccb::domains::character::has_unreserved_quality( who,  quality_id( "DIG" ), 1 ) ||
+        if( tool || !ccb::domains::character::has_unreserved_quality( who, qual_DIG, 1 ) ||
             !here.has_flag( ter_furn_flag::TFLAG_PLOWABLE, tile ) || here.has_furn( tile ) ) {
             return false;
         }
     } else if( !source.valid( who, tool, adjacent_tool_action::till ) ||
-               !tool->type->can_use( "MAKEMOUND" ) ||
-               !ccb::domains::items::ammo_sufficient( *( tool ),  &who, "MAKEMOUND" ) ) {
+               provider_quality_level( *tool, qual_DIG, &who, true ) < 1 ||
+               !ccb::domains::items::ammo_sufficient( *tool, &who, "MAKEMOUND" ) ) {
         return false;
     }
     player_activity proposed( churn_activity_actor( 18000, tool, source ) );
@@ -465,6 +508,6 @@ bool start_tilling_work( Character &who, const item_location &tool,
     const auto context = here.get_context_reference();
     who.add_msg_if_player( _( "You start churning up the earth here." ) );
     who.assign_activity( proposed );
-    return lifetime && context && who.mind().activity.id() == activity_id( "ACT_CHURN" ) &&
+    return lifetime && context && who.mind().activity.id() == ACT_CHURN &&
            who.mind().activity.placement == position;
 }

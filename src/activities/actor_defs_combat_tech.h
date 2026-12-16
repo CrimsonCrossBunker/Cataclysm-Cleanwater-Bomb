@@ -29,6 +29,7 @@ class aim_activity_actor : public activity_actor
         item_location reload_loc;
         bool shifting_view = false;
         tripoint_rel_ms initial_view_offset;
+        // NOLINTNEXTLINE(cata-serialize): Reconstructed from the saved view offset.
         bool initial_view_offset_captured = false;
         /** Target UI requested to abort aiming */
         bool aborted = false;
@@ -217,7 +218,7 @@ class gunmod_remove_activity_actor : public activity_actor
     private:
         int moves_total;
         item_location gun;
-        int gunmod_idx;
+        std::int64_t gunmod_uid;
 
     public:
         bool reopen_menu = false;
@@ -225,8 +226,8 @@ class gunmod_remove_activity_actor : public activity_actor
         gunmod_remove_activity_actor(
             int moves_total,
             const item_location &gun,
-            int gunmod_idx
-        ) : moves_total( moves_total ), gun( gun ), gunmod_idx( gunmod_idx ) {}
+            std::int64_t gunmod_uid
+        ) : moves_total( moves_total ), gun( gun ), gunmod_uid( gunmod_uid ) {}
 
         const activity_id &get_type() const override {
             static const activity_id ACT_GUNMOD_REMOVE( "ACT_GUNMOD_REMOVE" );
@@ -240,9 +241,6 @@ class gunmod_remove_activity_actor : public activity_actor
         std::unique_ptr<activity_actor> clone() const override {
             return std::make_unique<gunmod_remove_activity_actor>( *this );
         }
-
-        static bool gunmod_unload( Character &who, item &gunmod );
-        static void gunmod_remove( Character &who, item &gun, item &mod );
 
         void serialize( JsonOut &jsout ) const override;
         static std::unique_ptr<activity_actor> deserialize( JsonValue &jsin );
@@ -351,7 +349,7 @@ class bookbinder_copy_activity_actor: public activity_actor
 
         bool can_resume_with_internal( const activity_actor &other, const Character & ) const override {
             const bookbinder_copy_activity_actor &act = static_cast<const bookbinder_copy_activity_actor &>
-                ( other );
+                    ( other );
             return rec_id == act.rec_id && book_binder == act.book_binder;
         }
 

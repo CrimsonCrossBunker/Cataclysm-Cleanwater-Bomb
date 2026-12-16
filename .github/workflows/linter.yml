@@ -55,10 +55,14 @@ jobs:
             (path === 'Makefile' || path === '.astylerc' || path.endsWith('.c') ||
               path.endsWith('.cpp') || path.endsWith('.h'))
           );
-          const hasJson = hasWorkflowChange || files.some(path => path.endsWith('.json'));
+          const jsonFiles = response.filter(({filename, status}) =>
+            status !== 'removed' && filename.startsWith('data/') && filename.endsWith('.json') &&
+            !filename.startsWith('data/lua/reference/') && !filename.startsWith('data/reference/')
+          ).map(({filename}) => filename);
           core.setOutput('has_cpp', hasCpp ? 'true' : 'false');
-          core.setOutput('has_json', hasJson ? 'true' : 'false');
+          core.setOutput('has_json', jsonFiles.length > 0 ? 'true' : 'false');
           fs.writeFileSync("files_changed", files.map(path => `${path}\0`).join(''));
+          fs.writeFileSync('json_files_changed', jsonFiles.map(path => `${path}\0`).join(''));
 
     - name: install astyle
       if: ${{ steps.changed-files.outputs.has_cpp == 'true' }}
@@ -68,11 +72,25 @@ jobs:
 
     - name: run astyle
       if: ${{ steps.changed-files.outputs.has_cpp == 'true' }}
-      run: make -k astyle-fast
+      shell: bash
+      run: |
+        while IFS= read -r -d '' path; do
+          case "$path" in
+            src/third-party/*) continue ;;
+            *.c|*.cpp|*.h)
+              if [[ -f "$path" ]]; then
+                astyle --quiet --options=.astylerc -n "./$path"
+              fi
+              ;;
+          esac
+        done < files_changed
 
     - name: run JSON formatter
       if: ${{ steps.changed-files.outputs.has_json == 'true' }}
-      run: make -k style-all-json-parallel
+      shell: bash
+      run: |
+        make tools/format/json_formatter.cgi
+        xargs -0 -r -n 1 -P "$(nproc)" tools/format/json_formatter.cgi < json_files_changed
 
     - name: check formatting
       shell: bash

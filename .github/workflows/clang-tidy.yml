@@ -53,6 +53,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
         COMPILER: clang++-22
+        CATA_CLANG_TIDY: clang-tidy-22
         LLVM_VERSION: '22'
     steps:
     - name: checkout repository
