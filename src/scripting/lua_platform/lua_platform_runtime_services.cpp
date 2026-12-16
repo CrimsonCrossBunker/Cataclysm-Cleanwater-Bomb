@@ -50,6 +50,7 @@
 #include "scripting/lua_platform/lua_platform_skills.h"
 #include "scripting/lua_platform/lua_platform_snapshots.h"
 #include "scripting/lua_platform/lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_space_models.h"
 #include "scripting/lua_platform/lua_platform_statistics.h"
 #include "scripting/lua_platform/lua_platform_time.h"
 #include "scripting/lua_platform/lua_platform_trade.h"
@@ -763,6 +764,7 @@ void install_runtime_api( const std::shared_ptr<runtime> &value,
     cata::lua_platform::install_camp_api( services, rt, wg, rd, wr );
     cata::lua_platform::install_weather_api( services, rd, wr, world_runtime );
     cata::lua_platform::install_environment_models_api( services, rd );
+    cata::lua_platform::install_space_models_api( services, rd );
     cata::lua_platform::install_crafting_api( services, rt, wg, rd, wr );
     rt_services_detail::install_services_world_extras( services, ctx );
     cata::lua_platform::install_overmap_api( services, rt, wg, rd, wr, ctx.random_index );

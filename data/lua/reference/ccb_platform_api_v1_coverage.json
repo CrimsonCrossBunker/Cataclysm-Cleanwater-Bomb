@@ -1103,15 +1103,24 @@
   ],
   "platform_sync": {
     "contract_export_roots_missing_from_inventory": [],
-    "luals_class_count": 1478,
-    "luals_function_count": 2075,
+    "luals_class_count": 1490,
+    "luals_function_count": 2084,
     "method_parity": {
-      "declared_table_function_count": 1395,
+      "declared_table_function_count": 1404,
       "declared_usertype_member_count": 1178,
       "ghost_table_functions": [
         "ccb.services.environment_models.ionosphere",
         "ccb.services.environment_models.near_earth_orbit",
-        "ccb.services.environment_models.troposphere"
+        "ccb.services.environment_models.troposphere",
+        "ccb.services.space.line_of_sight",
+        "ccb.services.space.moon_ephemeris",
+        "ccb.services.space.next_pass",
+        "ccb.services.space.observe",
+        "ccb.services.space.plan_lunar_transfer",
+        "ccb.services.space.propagate",
+        "ccb.services.space.radiation",
+        "ccb.services.space.recenter",
+        "ccb.services.space.sunlit"
       ],
       "ghost_usertype_members": [],
       "missing_table_functions": [],
@@ -1122,13 +1131,22 @@
       "unmapped_native_registrations": [
         "lua_platform_environment_models.cpp:37:models.ionosphere",
         "lua_platform_environment_models.cpp:46:models.troposphere",
-        "lua_platform_environment_models.cpp:57:models.near_earth_orbit"
+        "lua_platform_environment_models.cpp:57:models.near_earth_orbit",
+        "lua_platform_space_models.cpp:126:space.propagate",
+        "lua_platform_space_models.cpp:135:space.moon_ephemeris",
+        "lua_platform_space_models.cpp:139:space.recenter",
+        "lua_platform_space_models.cpp:145:space.plan_lunar_transfer",
+        "lua_platform_space_models.cpp:161:space.observe",
+        "lua_platform_space_models.cpp:170:space.next_pass",
+        "lua_platform_space_models.cpp:187:space.line_of_sight",
+        "lua_platform_space_models.cpp:195:space.sunlit",
+        "lua_platform_space_models.cpp:200:space.radiation"
       ]
     },
     "native_export_root_count": 183,
     "native_export_roots_declared": 183,
     "native_export_roots_in_public_contract": 183,
-    "native_registration_file_count": 405,
+    "native_registration_file_count": 407,
     "public_contract_export_root_count": 183,
     "synchronized": false,
     "unmatched_native_export_roots": []

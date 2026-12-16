@@ -565,6 +565,7 @@
     <ClInclude Include="..\src\scripting\lua_platform\lua_platform_skills.h" />
     <ClInclude Include="..\src\scripting\lua_platform\lua_platform_snapshots.h" />
     <ClInclude Include="..\src\scripting\lua_platform\lua_platform_sol.h" />
+    <ClInclude Include="..\src\scripting\lua_platform\lua_platform_space_models.h" />
     <ClInclude Include="..\src\scripting\lua_platform\lua_platform_state.h" />
     <ClInclude Include="..\src\scripting\lua_platform\lua_platform_statistics.h" />
     <ClInclude Include="..\src\scripting\lua_platform\lua_platform_time.h" />
@@ -1389,6 +1390,7 @@
     <ClCompile Include="..\src\scripting\lua_platform\lua_platform_services.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\lua_platform_skills.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\lua_platform_snapshots.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_space_models.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\lua_platform_state.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\lua_platform_statistics.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\lua_platform_time.cpp" />
