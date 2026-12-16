@@ -128,6 +128,9 @@ FILE_VAR_TO_PATH: dict[tuple[str, str], str] = {
         "ccb.services.recipes"
     ),
     ("lua_platform_effects.cpp", "effects"): "ccb.services.effects",
+    ("lua_platform_environment_models.cpp", "models"): (
+        "ccb.services.environment_models"
+    ),
     ("lua_platform_factions.cpp", "factions"): "ccb.services.factions",
     ("lua_platform_handle.cpp", "handles"): "ccb.services.handles",
     ("lua_platform_hordes.cpp", "hordes"): "ccb.services.hordes",
@@ -197,6 +200,7 @@ FILE_VAR_TO_PATH: dict[tuple[str, str], str] = {
     ),
     ("lua_platform_registry.cpp", "registry"): "ccb.services.registry",
     ("lua_platform_skills.cpp", "skills"): "ccb.services.skills",
+    ("lua_platform_space_models.cpp", "space"): "ccb.services.space",
     ("lua_platform_statistics.cpp", "statistics"): "ccb.services.statistics",
     ("lua_platform_trade.cpp", "trade"): "ccb.services.trade",
     ("lua_platform_variables.cpp", "variables"): "ccb.services.variables",
