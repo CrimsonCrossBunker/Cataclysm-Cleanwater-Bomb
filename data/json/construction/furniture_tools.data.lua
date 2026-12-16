@@ -530,6 +530,30 @@ ccb.content.define_construction {
 }
 
 ccb.content.define_construction {
+    id = "constr_grain_dryer",
+    group = "build_grain_dryer",
+    category = "FURN",
+    required_skills = { { "fabrication", 4 }, { "mechanics", 2 } },
+    duration = "180 m",
+    qualities = {
+        { { id = "HAMMER", level = 2 } },
+        { { id = "WRENCH", level = 1 } },
+        { { id = "SAW_M", level = 1 } },
+        { { id = "SCREW", level = 1 } },
+    },
+    using_requirements = { { "welding_standard", 24 } },
+    components = {
+        { { "sheet_metal", 10 }, { "sheet_metal_small", 120 } },
+        { { "pipe", 4 } },
+        { { "motor_small", 1 } },
+        { { "cable", 10 } },
+    },
+    pre_note = ccb.content.text("Can be deconstructed without tools."),
+    pre_checks = "check_empty",
+    post_terrain = "f_grain_dryer",
+}
+
+ccb.content.define_construction {
     id = "constr_spin_wheel",
     group = "build_spinwheel",
     category = "FURN",

@@ -139,6 +139,7 @@ static const std::unordered_map<std::string, vpart_bitflags> vpart_bitflag_map =
     { "WASHING_MACHINE", VPFLAG_WASHING_MACHINE },
     { "DISHWASHER", VPFLAG_DISHWASHER },
     { "AUTO_COOKER", VPFLAG_AUTO_COOKER },
+    { "AUTO_DRYER", VPFLAG_AUTO_DRYER },
     { "FLUIDTANK", VPFLAG_FLUIDTANK },
     { "REACTOR", VPFLAG_REACTOR },
     { "RAIL", VPFLAG_RAIL },

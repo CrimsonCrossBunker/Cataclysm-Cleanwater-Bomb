@@ -604,6 +604,7 @@ ccb.content.define_mapgen {
             },
         },
         loot_placements = { { group = "corpse_generic_human", x = { 2, 22 }, y = { 2, 22 }, chance = 100 } },
+        furniture_placements = { { id = "f_grain_dryer", x = 4, y = 16 } },
         fill_terrain = "t_floor",
         palettes = { "standard_domestic_palette", "standard_domestic_lino_bathroom" },
         terrain = {

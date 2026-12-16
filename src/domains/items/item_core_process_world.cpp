@@ -86,8 +86,6 @@
 
 static const efftype_id effect_shakes( "shakes" );
 static const efftype_id effect_sleep( "sleep" );
-static const furn_str_id furn_f_metal_smoking_rack_active( "f_metal_smoking_rack_active" );
-static const furn_str_id furn_f_smoking_rack_active( "f_smoking_rack_active" );
 static const itype_id itype_cigar_lit( "cigar_lit" );
 static const itype_id itype_joint_lit( "joint_lit" );
 static const itype_id itype_water( "water" );
@@ -484,14 +482,13 @@ bool ccb::domains::items::process_fake_smoke( item &item_self,  map &here, Chara
         const tripoint_bub_ms &pos )
 {
     const furn_id &f = here.furn( pos );
-    if( f != furn_f_smoking_rack_active &&
-        f != furn_f_metal_smoking_rack_active ) {
+    if( !smoking_rack::is_active( f ) ) {
         item_self.item_counter = 0;
         return true; //destroy fake smoke
     }
 
-    if( ccb::domains::items::age( item_self, calendar::now( here.world() ) ) >= 6_hours ||
-        item_self.item_counter == 0 ) {
+    if( to_turns<int>( ccb::domains::items::age( item_self, calendar::now( here.world() ) ) ) >=
+        smoking_rack::cycle_duration_turns( f ) || item_self.item_counter == 0 ) {
         smoking_rack::finish( here, pos,
                               ccb::domains::items::birthday( item_self ) ); //activate effects when timers goes to zero
         return true; //destroy fake smoke when it 'burns out'

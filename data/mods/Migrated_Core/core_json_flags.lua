@@ -775,6 +775,7 @@ replace_json_flags {
     "ATOMIC_LIGHT",
     "AUTOCLAVE",
     "AUTO_COOKER",
+    "AUTO_DRYER",
     "AUTOPILOT",
     "BATTERY",
     "BATTERY_MOUNT",
