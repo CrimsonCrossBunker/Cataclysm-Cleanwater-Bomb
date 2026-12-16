@@ -23,7 +23,6 @@ require("inherited_items")
 
 require("active_items")
 
-require("monster_groups")
 
 require("lua.migrations")
 require("lua.comestibles")
