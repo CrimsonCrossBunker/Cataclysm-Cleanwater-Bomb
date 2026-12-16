@@ -31,6 +31,7 @@
 #include "scripting/lua_platform/lua_platform_crafting.h"
 #include "scripting/lua_platform/lua_platform_creatures.h"
 #include "scripting/lua_platform/lua_platform_effects.h"
+#include "scripting/lua_platform/lua_platform_environment_models.h"
 #include "scripting/lua_platform/lua_platform_factions.h"
 #include "scripting/lua_platform/lua_platform_handle.h"
 #include "scripting/lua_platform/lua_platform_hordes.h"
@@ -115,7 +116,7 @@ struct use_context_data {
             return nullptr;
         }
         const native_handle_result<Creature> resolved = character_reference->resolve_creature(
-                handle_runtime, detail::runtime_world_generation_storage() );
+                    handle_runtime, detail::runtime_world_generation_storage() );
         Character *character = resolved ? resolved.value->as_character() : nullptr;
         if( character == nullptr ) {
             throw std::runtime_error( "stale item-use character" );
@@ -126,7 +127,7 @@ struct use_context_data {
     item &require_item() const {
         require_active();
         const native_handle_result<item> resolved = item_reference.resolve_item(
-                handle_runtime, detail::runtime_world_generation_storage() );
+                    handle_runtime, detail::runtime_world_generation_storage() );
         if( !resolved ) {
             throw std::runtime_error( "stale item-use item: " +
                                       ( resolved.error ? resolved.error->code : "unknown" ) );
@@ -761,6 +762,7 @@ void install_runtime_api( const std::shared_ptr<runtime> &value,
     cata::lua_platform::install_faction_api( services, rt, wg, rd, wr );
     cata::lua_platform::install_camp_api( services, rt, wg, rd, wr );
     cata::lua_platform::install_weather_api( services, rd, wr, world_runtime );
+    cata::lua_platform::install_environment_models_api( services, rd );
     cata::lua_platform::install_crafting_api( services, rt, wg, rd, wr );
     rt_services_detail::install_services_world_extras( services, ctx );
     cata::lua_platform::install_overmap_api( services, rt, wg, rd, wr, ctx.random_index );
