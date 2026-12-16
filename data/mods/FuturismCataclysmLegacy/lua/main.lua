@@ -22,6 +22,5 @@ require("inherited_items")
 require("active_items")
 
 
-require("lua.migrations")
 require("lua.comestibles")
 require("lua.dialogue_handlers")
