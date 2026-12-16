@@ -230,4 +230,27 @@ void construct::remove_above( const tripoint_bub_ms &p, Character &who )
     here.ter_set( p + tripoint::above, ter_t_open_air );
 }
 
+void construct::add_roof( const tripoint_bub_ms &p, Character &who )
+{
+    if( who.world() == nullptr || !who.world()->active_map_context() ) {
+        return;
+    }
+    map &here = who.world()->current_map();
+    if( p.z() >= here.max_z() ) {
+        return;
+    }
+    const tripoint_bub_ms above = p + tripoint::above;
+    if( !here.inbounds( above ) || here.ter( above ) != ter_t_open_air || here.veh_at( above ) ) {
+        return;
+    }
+    const ter_id &t = here.ter( p );
+    const ter_id &roof = t.obj().roof;
+    if( !roof ) {
+        debugmsg( "add_roof post_ter called on terrain lacking roof definition, %s.",
+                  t.id().c_str() );
+        return;
+    }
+    here.ter_set( above, roof );
+}
+
 } // namespace ccb::internal::crafting_split

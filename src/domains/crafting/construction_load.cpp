@@ -210,7 +210,8 @@ static const auto &construction_post_specials()
         { "done_ramp_low", construct::done_ramp_low },
         { "done_ramp_high", construct::done_ramp_high },
         { "add_matching_down_above", construct::add_matching_down_above },
-        { "remove_above", construct::remove_above }
+        { "remove_above", construct::remove_above },
+        { "add_roof", construct::add_roof }
     };
     return actions;
 }

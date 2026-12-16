@@ -92,6 +92,7 @@ void done_ramp_high( const tripoint_bub_ms &p, Character &who );
 void add_matching_down_above( const tripoint_bub_ms &p, Character &who );
 void remove_above( const tripoint_bub_ms &p, Character &who );
 void add_roof( const tripoint_bub_ms &p, Character &who );
+void add_roof( const tripoint_bub_ms &p, Character &who );
 
 void do_turn_deconstruct( const tripoint_bub_ms &p, Character &who );
 void do_turn_shovel( const tripoint_bub_ms &p, Character &who );
