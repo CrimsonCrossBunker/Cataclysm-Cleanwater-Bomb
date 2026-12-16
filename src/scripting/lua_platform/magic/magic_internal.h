@@ -123,7 +123,9 @@ void require_spell_id(
 void require_spell_school_id(
     const script_game_id &id, const std::string &api_name );
 void require_mod_id(
-    const script_game_id &id, const std::string &api_name );
+    const script_game_id &id,
+    const ccb::sim::WorldRuntime *world,
+    const std::string &api_name );
 void require_finite_spell_adjustment(
     const double amount, const std::string &api_name );
 sol::table numeric_formula(
@@ -254,7 +256,8 @@ sol::table set_school_level_adjustment(
     const game_handle_runtime &runtime_generation,
     const std::size_t world_generation );
 spellcasting_adjustment_options read_spellcasting_adjustment_options(
-    const sol::optional<sol::table> &requested );
+    const sol::optional<sol::table> &requested,
+    const ccb::sim::WorldRuntime *world );
 bool valid_spellcasting_adjustment_property(
     const std::string &property );
 sol::table adjust_spellcasting(

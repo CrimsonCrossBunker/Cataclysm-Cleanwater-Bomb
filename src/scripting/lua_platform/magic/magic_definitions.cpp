@@ -70,13 +70,15 @@ void require_spell_school_id(
 }
 
 void require_mod_id(
-    const script_game_id &id, const std::string &api_name )
+    const script_game_id &id,
+    const ccb::sim::WorldRuntime *const world,
+    const std::string &api_name )
 {
     if( id.kind() != "mod" ) {
         throw std::invalid_argument(
             api_name + " requires GameId<mod> for the source mod" );
     }
-    if( !id.is_valid() ) {
+    if( !id.is_valid( world ) ) {
         throw std::invalid_argument(
             api_name + " requires a valid source mod id" );
     }

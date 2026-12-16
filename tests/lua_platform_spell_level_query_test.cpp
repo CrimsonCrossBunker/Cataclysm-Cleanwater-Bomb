@@ -14,12 +14,15 @@
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/character_id.h"
 #include "domains/dialogue/dialogue.h"
+#include "legacy_frontends/game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "scripting/lua_platform/lua_platform_handle.h"
 #include "scripting/lua_platform/lua_platform_runtime.h"
 #include "scripting/lua_platform/lua_platform_runtime_internal.h"
 #include "scripting/lua_platform/lua_platform_sol.h"
 #include "domains/systems/magic.h"
+#include "domains/systems/magic_effects.h"
+#include "domains/systems/mod_manager.h"
 #include "domains/npc/npc.h"
 #include "domains/systems/type_id.h"
 
@@ -60,7 +63,7 @@ TEST_CASE( "lua_platform_spell_level_query_matches_native_math_scope",
     lua.open_libraries( sol::lib::base, sol::lib::table, sol::lib::string );
     sol::table ccb = lua.create_table();
     const std::shared_ptr<platform::runtime> owner = platform::make_runtime(
-                "spell_level_query_semantics", 6413, lua );
+            "spell_level_query_semantics", 6413, lua );
     platform::install_runtime_api( owner, lua, ccb );
     platform::set_active_runtimes( { owner } );
     const on_out_of_scope clear_runtimes( []() {
@@ -106,6 +109,163 @@ TEST_CASE( "lua_platform_spell_level_query_matches_native_math_scope",
         INFO( error.what() );
     }
     REQUIRE( result.valid() );
+}
+
+TEST_CASE( "lua_platform_adjust_casting_validates_and_filters_source_mod_id",
+           "[lua][platform][spells][mod]" )
+{
+    namespace platform = cata::lua_platform;
+    platform::clear_active_runtimes();
+
+    avatar alpha;
+    alpha.normalize();
+    ccb::domains::character::setID( alpha, character_id( 6414 ), true );
+    REQUIRE( alpha.world() == nullptr );
+    REQUIRE( spell_test_spell_pew.is_valid() );
+    alpha.progression().magic->learn_spell( spell_test_spell_pew, alpha, true );
+    alpha.progression().magic->set_spell_level( spell_test_spell_pew, 4, &alpha );
+    REQUIRE( get_mod_base_id_from_src(
+                 alpha.progression().magic->get_spell( spell_test_spell_pew ).get_src() ) ==
+             mod_id( "test_data" ) );
+
+    {
+        sol::state lua;
+        lua.open_libraries( sol::lib::base, sol::lib::table, sol::lib::string );
+        sol::table ccb = lua.create_table();
+        const std::shared_ptr<platform::runtime> owner = platform::make_runtime(
+                "spell_adjust_casting_mod_filter", 6414, lua, {}, &g->runtime() );
+        platform::install_runtime_api( owner, lua, ccb );
+        platform::set_active_runtimes( { owner }, &g->runtime() );
+        const on_out_of_scope clear_runtimes( []() {
+            platform::clear_active_runtimes();
+        } );
+        owner->world_is_ready = true;
+
+        const std::size_t world_generation = platform::detail::runtime_world_generation_storage();
+        lua["ccb"] = ccb;
+        lua["alpha_owner"] = platform::game_handle::from_creature(
+                                 alpha, { "avatar", 6414, 0, 0, 0, {} },
+                                 owner->handle_runtime(), world_generation );
+
+        platform::detail::callback_scope active_callback( *owner );
+        const sol::protected_function_result result = lua.safe_script( R"(
+            local spells = ccb.services.spells
+            local id = ccb.services.types.id
+
+            local applied = spells.adjust_casting(
+                alpha_owner, "caster_level", 3, { mod = id("mod", "test_data") })
+            assert(applied.ok)
+            assert(applied.value.property == "caster_level")
+            assert(applied.value.amount == 3)
+            assert(applied.value.matched == 1)
+
+            local level_after = spells.effective_level(alpha_owner, "test_spell_pew")
+            assert(level_after.ok and level_after.value == 7)
+
+            local magiclysm = spells.adjust_casting(
+                alpha_owner, "caster_level", 5, { mod = id("mod", "magiclysm") })
+            assert(magiclysm.ok and magiclysm.value.matched == 0)
+
+            local sorcerer = spells.adjust_casting(
+                alpha_owner, "caster_level", 5, { mod = id("mod", "sorcerer") })
+            assert(sorcerer.ok and sorcerer.value.matched == 0)
+
+            local dda = spells.adjust_casting(
+                alpha_owner, "caster_level", 5, { mod = id("mod", "dda") })
+            assert(dda.ok and dda.value.matched == 0)
+
+            local unchanged = spells.effective_level(alpha_owner, "test_spell_pew")
+            assert(unchanged.ok and unchanged.value == 7)
+
+            local ok_unknown, err_unknown = pcall(
+                spells.adjust_casting,
+                alpha_owner, "caster_level", 5, { mod = id("mod", "definitely_unknown_mod_id") })
+            assert(not ok_unknown)
+            assert(tostring(err_unknown):find(
+                "services.spells.adjust_casting requires a valid source mod id", 1, true) ~= nil)
+
+            local ok_kind, err_kind = pcall(
+                spells.adjust_casting,
+                alpha_owner, "caster_level", 5, { mod = id("spell", "test_spell_pew") })
+            assert(not ok_kind)
+            assert(tostring(err_kind):find(
+                "services.spells.adjust_casting requires GameId<mod> for the source mod", 1, true) ~= nil)
+        )", sol::script_pass_on_error );
+        if( !result.valid() ) {
+            const sol::error error = result;
+            INFO( error.what() );
+        }
+        REQUIRE( result.valid() );
+        CHECK( alpha.progression().magic->get_spell( spell_test_spell_pew ).get_temp_level_adjustment() ==
+               3 );
+        CHECK( alpha.progression().magic->get_spell( spell_test_spell_pew ).get_effective_level(
+                   alpha.world() ) == 7 );
+
+        alpha.progression().magic->clear_opens_spellbook_data();
+        CHECK( alpha.progression().magic->get_spell( spell_test_spell_pew ).get_temp_level_adjustment() ==
+               0 );
+        const sol::protected_function_result reapply = lua.safe_script( R"(
+            local applied = ccb.services.spells.adjust_casting(
+                alpha_owner, "caster_level", 3, { mod = ccb.services.types.id("mod", "test_data") })
+            assert(applied.ok and applied.value.matched == 1)
+        )", sol::script_pass_on_error );
+        if( !reapply.valid() ) {
+            const sol::error error = reapply;
+            INFO( error.what() );
+        }
+        REQUIRE( reapply.valid() );
+        alpha.progression().magic->evaluate_opens_spellbook_data( alpha );
+        CHECK( alpha.progression().magic->get_spell( spell_test_spell_pew ).get_effective_level(
+                   alpha.world() ) == 7 );
+    }
+
+    {
+        npc beta;
+        beta.normalize();
+        beta.bind_world( &g->runtime() );
+        ccb::domains::character::setID( beta, character_id( 6415 ), true );
+        platform::register_npc_handle_identity( beta );
+        const on_out_of_scope retire_beta( [&]() {
+            platform::retire_npc_handle_identity( beta );
+        } );
+        beta.progression().magic->learn_spell( spell_test_spell_pew, beta, true );
+        beta.progression().magic->set_spell_level( spell_test_spell_pew, 2, &beta );
+
+        sol::state lua_fallback;
+        lua_fallback.open_libraries( sol::lib::base, sol::lib::table, sol::lib::string );
+        sol::table ccb_fallback = lua_fallback.create_table();
+        const std::shared_ptr<platform::runtime> owner_no_world = platform::make_runtime(
+                "spell_adjust_casting_char_world_fallback", 6415, lua_fallback, {}, nullptr );
+        REQUIRE( owner_no_world->handle_runtime().world_runtime() == nullptr );
+        platform::install_runtime_api( owner_no_world, lua_fallback, ccb_fallback );
+        platform::set_active_runtimes( { owner_no_world }, nullptr );
+        const on_out_of_scope clear_runtimes( []() {
+            platform::clear_active_runtimes();
+        } );
+        owner_no_world->world_is_ready = true;
+
+        const std::size_t world_generation = platform::detail::runtime_world_generation_storage();
+        lua_fallback["ccb"] = ccb_fallback;
+        lua_fallback["beta_owner"] = platform::game_handle::from_creature(
+                                         beta, { "npc", 6415, 0, 0, 0, {} },
+                                         owner_no_world->handle_runtime(), world_generation );
+
+        platform::detail::callback_scope active_callback( *owner_no_world );
+        const sol::protected_function_result result = lua_fallback.safe_script( R"(
+            local applied = ccb.services.spells.adjust_casting(
+                beta_owner, "caster_level", 2, { mod = ccb.services.types.id("mod", "test_data") })
+            assert(applied.ok and applied.value.matched == 1)
+            local level_after = ccb.services.spells.effective_level(beta_owner, "test_spell_pew")
+            assert(level_after.ok and level_after.value == 4)
+        )", sol::script_pass_on_error );
+        if( !result.valid() ) {
+            const sol::error error = result;
+            INFO( error.what() );
+        }
+        REQUIRE( result.valid() );
+        CHECK( beta.progression().magic->get_spell( spell_test_spell_pew ).get_effective_level(
+                   beta.world() ) == 4 );
+    }
 }
 
 #endif // CATA_ENABLE_LUA_PLATFORM
