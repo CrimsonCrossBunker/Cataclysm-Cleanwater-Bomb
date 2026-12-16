@@ -833,7 +833,9 @@
     <ClCompile Include="..\src\domains\worldgen\overmap_special_mutable.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_special_mutable_data.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_specials_place.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\overmap_specials_place_batch.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_terrain.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\overmap_terrain_match.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_terrain_types.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_water.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_water_rivers.cpp" />

@@ -145,7 +145,7 @@ ccb.content.define_mission {
     goal = "MGOAL_CONDITION",
     difficulty = 5,
     value = 50000,
-    start = { target = { terrain = "hospital_2", reveal_radius = 3 } },
+    start = { target = { terrain = "hospital_2", special = "hospital", reveal_radius = 3, z = 0 } },
     origins = { "ORIGIN_SECONDARY" },
     generic_rewards = false,
     followup = "MISSION_SCIENCE_REP_2",

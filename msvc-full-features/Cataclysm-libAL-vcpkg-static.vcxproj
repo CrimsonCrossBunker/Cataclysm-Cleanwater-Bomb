@@ -1955,6 +1955,7 @@
     <ClCompile Include="..\src\domains\missions\mission_place.cpp" />
     <ClCompile Include="..\src\domains\missions\mission_start.cpp" />
     <ClCompile Include="..\src\domains\missions\mission_util.cpp" />
+    <ClCompile Include="..\src\domains\missions\mission_util_target.cpp" />
     <ClCompile Include="..\src\domains\movement\climbing.cpp" />
     <ClCompile Include="..\src\domains\movement\grab.cpp" />
     <ClCompile Include="..\src\domains\movement\grab_handling.cpp" />

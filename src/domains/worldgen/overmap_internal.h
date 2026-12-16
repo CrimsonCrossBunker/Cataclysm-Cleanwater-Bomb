@@ -82,6 +82,11 @@
 
 namespace ccb::internal::overmap_split
 {
+bool allows_atlas_military_base( const ccb::sim::WorldRuntime *world,
+                                 const overmap_special &special );
+bool can_place_on_atlas_wilderness_lot( const overmap &om,
+                                        const overmap_special_locations &elem,
+                                        const tripoint_om_omt &rp, const oter_id &tid );
 } // namespace ccb::internal::overmap_split
 
 #endif // CATA_SRC_DOMAINS_WORLDGEN_OVERMAP_INTERNAL_H

@@ -28,6 +28,7 @@
 #include "domains/creatures/mongroup.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
+#include "domains/worldgen/north_america.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/systems/path_info.h"
@@ -75,7 +76,7 @@ void overmapbuffer::spawn_monster( const tripoint_abs_sm &p, bool spawn_nonlocal
 
     // Deterministic order, preserving bucket sequence as tie-break.
     std::stable_sort( to_spawn.begin(), to_spawn.end(),
-    []( const queued_node & a, const queued_node & b ) {
+                      []( const queued_node & a, const queued_node & b ) {
         return a.pos < b.pos;
     } );
 
@@ -331,7 +332,7 @@ bool overmapbuffer::place_special( const overmap_special_id &special_id,
         // since the whole point is to create a special that is within the parameters.
         std::vector<point_om_omt> sector_points_in_range;
         std::copy_if( sectors.sectors.begin(), sectors.sectors.end(),
-        std::back_inserter( sector_points_in_range ), [&]( point_om_omt & p ) {
+                      std::back_inserter( sector_points_in_range ), [&]( point_om_omt & p ) {
             const point_abs_omt global_sector_point = project_combine( om->pos(), p );
             // We'll include this sector if it's within our radius. We reduce the radius by
             // the length of the longest side of our special so that we don't end up in a
@@ -360,6 +361,10 @@ bool overmapbuffer::place_special( const overmap_special_id &special_id,
                 return true;
             }
         }
+    }
+
+    if( north_america::active( world() ) && special_id.str() != "sunken_helicopter" ) {
+        return place_required_atlas_special( special, special_id, center, rad );
     }
 
     // If we got this far, we've failed to make the placement.

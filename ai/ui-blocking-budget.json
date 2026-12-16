@@ -3026,6 +3026,10 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/missions/mission_util_target.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/movement/climbing.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -4718,7 +4722,15 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/worldgen/overmap_specials_place_batch.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/worldgen/overmap_terrain.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/worldgen/overmap_terrain_match.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
