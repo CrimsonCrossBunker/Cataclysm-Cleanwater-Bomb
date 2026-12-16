@@ -3,6 +3,7 @@
 #define CATA_SRC_SCENT_MAP_H
 
 #include <array>
+#include <cstdint>
 #include <optional>
 #include <set>
 #include <string>
@@ -50,12 +51,18 @@ class scent_map
         scenttype_id typescent;
         std::optional<tripoint_bub_ms> player_last_position; // NOLINT(cata-serialize)
         time_point player_last_moved = calendar::before_time_starts; // NOLINT(cata-serialize)
+        std::uint64_t revision_ = 0; // NOLINT(cata-serialize)
 
     public:
         scent_map() = default;
         explicit scent_map( ccb::sim::WorldRuntime *w ) {
             world_.bind( w );
         }
+
+        std::uint64_t revision() const {
+            return revision_;
+        }
+        std::vector<int> snapshot_values() const;
 
         void deserialize( const std::string &data, bool is_type = false );
         std::string serialize( bool is_type = false ) const;

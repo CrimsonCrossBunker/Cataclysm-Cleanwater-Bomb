@@ -7,6 +7,7 @@
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
 #include <algorithm>
+#include <chrono>
 #include <climits>
 #include <cmath>
 #include <cstdlib>
@@ -35,6 +36,7 @@
 #include "domains/creatures/monster_local_cache.h"
 #include "domains/creatures/monster_movement_plan.h"
 #include "domains/creatures/monster_oracle.h"
+#include "domains/creatures/monster_scent_batch.h"
 #include "domains/creatures/mtype.h"
 #include "domains/map/pathfinding.h"
 #include "domains/character/player_control.h"
@@ -203,7 +205,13 @@ tripoint_bub_ms monster::scent_move()
     if( !fleeing && scent_here > smell_threshold ) {
         // Smell too strong to track, wander around
         sdirection.push_back( pos_bub() );
+    } else if( const auto prepared = fleeing ? std::nullopt :
+                                     monster_scent_batch::directions( here, scents, pos_bub(), bestsmell ) ) {
+        sdirection = *prepared;
     } else {
+        const bool sample_scent = monster_scent_batch::should_observe_serial( here );
+        const auto scent_started = sample_scent ? std::chrono::steady_clock::now() :
+                                   std::chrono::steady_clock::time_point{};
         // Get direction of scent
         for( const tripoint_bub_ms &dest : here.points_in_radius( pos_bub(), 1, SCENT_MAP_Z_REACH ) ) {
             int smell = scents.get( dest );
@@ -218,6 +226,10 @@ tripoint_bub_ms monster::scent_move()
             } else if( ( !fleeing && smell == bestsmell ) || ( fleeing && smell == bestsmell ) ) {
                 sdirection.push_back( dest );
             }
+        }
+        if( sample_scent ) {
+            monster_scent_batch::observe_serial( here, std::chrono::duration<double, std::micro>(
+                    std::chrono::steady_clock::now() - scent_started ).count() );
         }
     }
 
@@ -430,6 +442,8 @@ static std::vector<tripoint_bub_ms> get_bashing_zone( const tripoint_bub_ms &bas
 
 bool monster::bash_at( const tripoint_bub_ms &p )
 {
+    monster_motion_profile::scope timing( ccb::internal::monmove_split::active_profile( *this ),
+                                          monster_motion_profile::stage::bash );
     map &here = target_map( *this );
 
     if( p.z() != posz() ) {
@@ -554,6 +568,8 @@ std::map<damage_type_id, int> monster::group_bash_skill( const tripoint_bub_ms &
 
 bool monster::attack_at( const tripoint_bub_ms &p )
 {
+    monster_motion_profile::scope timing( ccb::internal::monmove_split::active_profile( *this ),
+                                          monster_motion_profile::stage::attack );
     const map &here = target_map( *this );
 
     // Aquatic monsters that are underwater should not be able to attack
@@ -576,11 +592,10 @@ bool monster::attack_at( const tripoint_bub_ms &p )
 
     cata_assert( rt->primary_character() != nullptr );
     Character &player_character = rt->player();
-    const bool sees_player = sees( here, player_character );
     // Targeting player location
     if( p == player_character.pos_bub() &&
         ( p.z() == pos_bub().z() || here.on_matching_stairs( pos_bub(), p ) ) ) {
-        if( sees_player ) {
+        if( sees( here, player_character ) ) {
             return melee_attack( player_character );
         } else {
             // Creature stumbles into a player it cannot see, briefly becoming aware of their location
@@ -610,7 +625,7 @@ bool monster::attack_at( const tripoint_bub_ms &p )
             if( attacked && rt->player_view() != nullptr && rt->player_view()->sees( here, p ) ) {
                 const int dam_dealt = std::max( 0, hp_before - mon.get_hp() );
                 ccb::sim::session::draw_hit_mon(
-                    { p.x(), p.y(), p.z() }, mon, mon.is_dead(), dam_dealt, this );
+                { p.x(), p.y(), p.z() }, mon, mon.is_dead(), dam_dealt, this );
             }
             return attacked;
         }
@@ -629,7 +644,8 @@ bool monster::attack_at( const tripoint_bub_ms &p )
 
     // Attack last known position despite empty
     if( has_effect( effect_stumbled_into_invisible ) &&
-        ccb::domains::maps::has_field_at( here,  p, field_fd_last_known ) && !sees_player &&
+        ccb::domains::maps::has_field_at( here,  p, field_fd_last_known ) &&
+        !sees( here, player_character ) &&
         attitude_to( player_character ) == Attitude::HOSTILE ) {
         return attack_air( tripoint_bub_ms( p ) );
     }

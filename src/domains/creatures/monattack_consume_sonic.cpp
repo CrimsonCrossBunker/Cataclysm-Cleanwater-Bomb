@@ -80,7 +80,8 @@ bool mattack::eat_crop( monster *z )
             if( here.has_flag( ter_furn_flag::TFLAG_PLANT, p ) ) {
                 continue;
             }
-            if( !item.is_food() || ccb::domains::items::get_comestible_fun( item ) < -20 || item.made_of( material_water ) ||
+            if( !item.is_food() || ccb::domains::items::get_comestible_fun( item ) < -20 ||
+                item.made_of( material_water ) ||
                 !item.has_flag( flag_CATTLE ) ) {
                 continue;
             }
@@ -166,7 +167,7 @@ bool mattack::absorb_items( monster *z )
         // check if the item being removed is a corpse so that the items are dropped.
         // only do this if the monster is selectively eating flesh
         if( it->is_container() && !absorb_material.empty() ) {
-            ccb::domains::items::spill_contents( *(it), &here, z->pos_bub() );
+            ccb::domains::items::spill_contents( *( it ), &here, z->pos_bub() );
         }
         here.i_rem( z->pos_bub(), it );
     }
@@ -192,7 +193,8 @@ bool mattack::eat_food( monster *z )
         map_stack items = here.i_at( p );
         for( item &item : items ) {
             //Fun limit prevents scavengers from eating feces
-            if( !item.is_food() || ccb::domains::items::get_comestible_fun( item ) < -20 || item.has_flag( flag_INEDIBLE ) ||
+            if( !item.is_food() || ccb::domains::items::get_comestible_fun( item ) < -20 ||
+                item.has_flag( flag_INEDIBLE ) ||
                 item.made_of( material_water ) ) {
                 continue;
             }
@@ -439,7 +441,8 @@ bool mattack::absorb_meat( monster *z )
     for( const tripoint_bub_ms &p : here.points_in_radius( z->pos_bub(), 1 ) ) {
         map_stack items = here.i_at( p );
         for( item &current_item : items ) {
-            const material_id current_item_material = ccb::domains::items::get_base_material( current_item ).ident();
+            const material_id current_item_material = ccb::domains::items::get_base_material(
+                        current_item ).ident();
             if( current_item_material == material_flesh ||
                 current_item_material == material_hflesh ) {
                 //We have something meaty! Calculate how much it will heal the monster
@@ -536,22 +539,28 @@ bool mattack::parrot_at_danger( monster *parrot )
     const ccb::sim::WorldRuntime *const rt = parrot->world();
     cata_assert( rt != nullptr && rt->creatures() != nullptr );
 
-    Creature *other = rt->creatures()->find_reachable(
-                          *parrot, [parrot,
-    &here]( Creature * creature ) {
-        if( !creature->is_hallucination() && ccb::sim::random::chance( here.world(),  20 ) ) {
-            if( creature->has_multi_part_anatomy() ) {
-                return creature->attitude_to( *parrot ) == Creature::Attitude::HOSTILE &&
-                       parrot->sees( here, *creature );
-            } else {
-                monster *monster = creature->as_monster();
-                return ( monster->faction->attitude( parrot->faction ) == mf_attitude::MFA_HATE ||
-                         ( monster->anger > 0 &&
-                           monster->faction->attitude( parrot->faction ) == mf_attitude::MFA_BY_MOOD ) ) &&
-                       parrot->sees( here, *monster );
-            }
+    creature_tracker &tracker = *rt->creatures();
+    Creature *other = tracker.find_reachable( *parrot,
+    [parrot, &tracker]( const mfaction_id & faction ) {
+        const mf_attitude attitude = faction->attitude( parrot->faction );
+        // Characters can be hostile individually even in a friendly faction.
+        return attitude == MFA_HATE || attitude == MFA_BY_MOOD ||
+               tracker.faction_has_reachable_characters( faction );
+    }, [parrot, &here]( Creature * creature ) {
+        if( creature->is_hallucination() ) {
+            return false;
         }
-        return false;
+        bool hostile = false;
+        if( creature->has_multi_part_anatomy() ) {
+            hostile = creature->attitude_to( *parrot ) == Creature::Attitude::HOSTILE;
+        } else if( const monster *mon = creature->as_monster() ) {
+            const mf_attitude attitude = mon->faction->attitude( parrot->faction );
+            hostile = attitude == MFA_HATE || ( mon->anger > 0 && attitude == MFA_BY_MOOD );
+        }
+        // Ineligible creatures no longer consume random draws. Each eligible
+        // candidate retains its independent 1/20 chance, before the LOS check.
+        return hostile && ccb::sim::random::chance( here.world(), 20 ) &&
+               parrot->sees( here, *creature );
     } );
 
     if( other ) {

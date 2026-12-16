@@ -6,6 +6,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/systems/mod_manager.h"
 #include "domains/systems/options.h"
+#include "domains/game/world_ops.h"
 #include "domains/game/worldfactory.h"
 
 static const efftype_id effect_beartrap( "beartrap" );
@@ -223,7 +224,7 @@ void append_monster_status_description( const monster &mon, const map &here, Cha
                                         int cur_hp, std::vector<std::string> &tmp )
 {
     const ccb::sim::WorldRuntime *const wr = mon.world() != nullptr ? mon.world() :
-        ( here.world() != nullptr ? here.world() : pc.world() );
+            ( here.world() != nullptr ? here.world() : pc.world() );
     if( options_manager::get_option<bool>( wr != nullptr ? wr->options() : nullptr,
                                            "SHOW_OVERMAP_MOD_SOURCE" ) ) {
         const mod_manager *const mman = ( wr != nullptr && wr->worlds() != nullptr ) ?
@@ -396,7 +397,7 @@ void append_monster_debug_description( const monster &mon, const monster_debug_s
 
     tmp.emplace_back( string_format( _( "Current Speed: %1$d" ), mon.get_speed() ) );
     tmp.emplace_back( string_format( _( "Anger: %1$d" ), mon.anger ) );
-    tmp.emplace_back( string_format( _( "Friendly: %1$d" ), mon.friendly ) );
+    tmp.emplace_back( string_format( _( "Friendly: %1$d" ), static_cast<int>( mon.friendly ) ) );
     tmp.emplace_back( string_format( _( "Morale: %1$d" ), mon.morale ) );
     if( mon.aggro_character ) {
         tmp.emplace_back( string_format( _( "<color_red>Aggressive towards characters</color>" ) ) );
@@ -413,7 +414,8 @@ void append_monster_debug_description( const monster &mon, const monster_debug_s
                                      mon.can_upgrade() ? "" : _( "<color_red>(can't upgrade)</color>" ) ) );
 
     if( !dbg.special_attacks.empty() ) {
-        std::string sattack_str = string_format( _( "%d special attack(s): " ), dbg.special_attacks.size() );
+        std::string sattack_str = string_format( _( "%d special attack(s): " ),
+                                  dbg.special_attacks.size() );
         for( const auto &attack : dbg.special_attacks ) {
             sattack_str += string_format( _( "%s, cooldown %d; " ), attack.first.c_str(),
                                           attack.second.cooldown );
@@ -619,3 +621,55 @@ void monster::suppress_corpse_and_death_message()
     death_drops = false;
     no_corpse_quiet = true;
 }
+
+namespace ccb::internal::mon_split
+{
+void react_to_friend_event( const monster &subject, map &here, const Creature *instigator,
+                            const mon_trigger trigger, const char *message )
+{
+    const ccb::sim::WorldRuntime *const rt = subject.world() != nullptr ? subject.world() :
+            here.world();
+    if( rt == nullptr || rt->creatures() == nullptr ) {
+        return;
+    }
+    const int light = ccb::domains::game::light_level( *rt, subject.posz() );
+    const tripoint_bub_ms position = subject.pos_bub( here );
+    const auto react = [&]( monster & observer ) {
+        const bool anger = observer.type->has_anger_trigger( trigger );
+        const bool fear = !anger && observer.type->has_fear_trigger( trigger );
+        const bool placate = !anger && !fear && observer.type->has_placate_trigger( trigger );
+        if( !( anger || fear || placate ) ||
+            observer.faction->attitude( subject.faction ) != MFA_FRIENDLY ||
+            !here.sees( observer.pos_bub( here ), position, light ) ) {
+            return;
+        }
+        // Preserve the original priority and the character aggression side effect.
+        if( anger ) {
+            observer.anger += 15;
+            if( instigator != nullptr && instigator->triggers_monster_character_aggro() ) {
+                add_msg_debug( debugmode::DF_MONSTER, message, observer.name(), subject.name() );
+                observer.aggro_character = true;
+            }
+        } else if( fear ) {
+            observer.morale -= 15;
+        } else {
+            observer.anger -= 15;
+        }
+    };
+    std::vector<shared_ptr_fast<monster>> candidates;
+    // The spatial query covers MAX_VIEW_DISTANCE in XY. Unlimited or longer
+    // map visibility must retain the full traversal; Z and LoS stay live.
+    if( light >= 0 && light <= MAX_VIEW_DISTANCE &&
+        rt->creatures()->nearby_monster_targets( subject.pos_abs(), candidates ) ) {
+        for( const auto &candidate : candidates ) {
+            if( !candidate->is_dead() ) {
+                react( *candidate );
+            }
+        }
+    } else {
+        for( monster &observer : rt->creatures()->all_monsters() ) {
+            react( observer );
+        }
+    }
+}
+} // namespace ccb::internal::mon_split

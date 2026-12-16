@@ -11,9 +11,12 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstddef>
+#include <list>
 #include <memory>
 #include <optional>
 #include <ostream>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -45,6 +48,9 @@
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
 #include "domains/creatures/monster.h"
+#include "domains/creatures/monster_motion_profile.h"
+#include "domains/creatures/monster_path_batch.h"
+#include "domains/creatures/monster_scent_batch.h"
 #include "domains/creatures/mtype.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"
@@ -106,40 +112,210 @@ namespace
 {
 using do_turn_detail::update_character_environment;
 
-void process_single_monster_turn( ccb::sim::WorldRuntime &wr, Character &u, map &m,
-        monster &critter, bool has_creature_do_turn, bool has_monster_do_turn,
-        std::string &mon_slow_log )
-{
-    const std::chrono::steady_clock::time_point mon_t0 = std::chrono::steady_clock::now();
-    const tripoint_bub_ms critter_pos = critter.pos_bub( m );
+struct monster_motion_metrics {
+    double plan_ms = 0;
+    double move_ms = 0;
+    double process_turn_ms = 0;
+    double hooks_ms = 0;
+    double field_ms = 0;
+    double triggers_ms = 0;
+    double daily_ms = 0;
+    double slowest_monster_ms = 0;
+    std::string slowest_monster;
+    std::size_t plan_calls = 0;
+    std::size_t move_calls = 0;
+};
 
-    // Critters in impassable tiles get pushed away, unless it's not impassable for them
-    if( !critter.is_dead() && ( m.impassable( critter_pos ) &&
-                                !ccb::domains::maps::get_impassable_field_at( m, critter_pos ).has_value() ) &&
-        !critter.can_move_to( critter_pos ) ) {
-        dbg( D_ERROR ) << "game:monmove: " << critter.name()
-                       << " can't move to its location!  (" << critter_pos.x()
-                       << ":" << critter_pos.y() << ":" << critter_pos.z() << "), "
-                       << m.tername( critter_pos );
-        add_msg_debug( debugmode::DF_MONSTER, "%s can't move to its location!  (%d,%d,%d), %s",
-                       critter.name(),
-                       critter_pos.x(), critter_pos.y(), critter_pos.z(), m.tername( critter_pos ) );
-        bool okay = false;
-        for( const tripoint_bub_ms &dest : m.points_in_radius( critter_pos, 3 ) ) {
-            if( critter.can_move_to( dest ) && ccb::domains::game::is_empty( wr, dest ) ) {
-                critter.setpos( m, dest );
-                okay = true;
-                break;
+double elapsed_ms_since( const std::chrono::steady_clock::time_point start )
+{
+    return std::chrono::duration<double, std::milli>(
+               std::chrono::steady_clock::now() - start ).count();
+}
+
+void prepare_monster_motion_batches( ccb::sim::WorldRuntime &wr, map &primary,
+                                     const ccb::sim::session::IMpSessionHooks *hooks,
+                                     const bool regional, const std::size_t worker_count,
+                                     std::list<monster_path_batch> &path_batches,
+                                     std::list<monster_scent_batch> &scent_batches )
+{
+    const std::size_t population = wr.creatures() != nullptr ? wr.creatures()->size() : 0;
+    const bool collect_paths = monster_path_batch::worth_collecting( wr, population );
+    const bool collect_scent = monster_scent_batch::worth_collecting( wr, population );
+    if( population < 32 || worker_count <= 1 || ( !collect_paths && !collect_scent ) ) {
+        return;
+    }
+    const auto prepare_for_map = [&]( map & terrain ) {
+        std::optional<swap_map> context;
+        if( &terrain != &primary ) {
+            context.emplace( terrain );
+        }
+        scent_map *const scents = wr.scent();
+        auto &paths = path_batches.emplace_back();
+        auto &scent_paths = scent_batches.emplace_back();
+        for( const monster &critter : ccb::domains::game::all_monsters( wr ) ) {
+            if( critter.is_dead() || !terrain.inbounds( critter.pos_abs() ) ) {
+                continue;
+            }
+            if( regional ) {
+                const tripoint_abs_sm critter_sm = critter.pos_abs_sm();
+                if( hooks->loaded_map_at_sm(
+                        wr, primary,
+                        ccb::protocol::world_coord{ critter_sm.x(), critter_sm.y(), critter_sm.z() } ) !=
+                    &terrain ) {
+                    continue;
+                }
+            }
+            if( collect_paths ) {
+                critter.prepare_path_search( paths, terrain );
+            }
+            if( collect_scent && scents != nullptr && critter.has_flag( mon_flag_SMELLS ) &&
+                scents->inbounds( critter.pos_bub( terrain ) ) &&
+                scents->get_unsafe( critter.pos_bub( terrain ) ) > 0 ) {
+                scent_paths.add( critter.pos_bub( terrain ) );
             }
         }
-        if( !okay ) {
-            // die of "natural" cause (overpopulation is natural)
-            critter.die( &m, nullptr );
+        paths.prepare( terrain );
+        if( scents != nullptr ) {
+            scent_paths.prepare( terrain, *scents );
+        }
+    };
+    if( hooks != nullptr ) {
+        hooks->for_each_active_map( wr, primary, prepare_for_map );
+    } else {
+        prepare_for_map( primary );
+    }
+}
+
+void log_slow_monster_motion( const int mon_count, const std::size_t worker_count,
+                              const std::chrono::steady_clock::time_point motion_started,
+                              const std::chrono::steady_clock::time_point motion_prepared,
+                              const std::chrono::steady_clock::time_point motion_finished,
+                              const monster_motion_metrics &metrics,
+                              const std::list<monster_path_batch> &path_batches,
+                              const std::list<monster_scent_batch> &scent_batches,
+                              const monster_motion_profile::frame &detail )
+{
+    const auto total_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                              motion_finished - motion_started ).count();
+    if( total_ms < 250 ) {
+        return;
+    }
+    std::size_t paths_prepared = 0;
+    std::size_t paths_used = 0;
+    std::size_t scent_uses = 0;
+    for( const auto &batch : path_batches ) {
+        paths_prepared += batch.prepared_count();
+        paths_used += batch.used_count();
+    }
+    for( const auto &batch : scent_batches ) {
+        scent_uses += batch.used_count();
+    }
+    const double prepare_ms = std::chrono::duration<double, std::milli>(
+                                  motion_prepared - motion_started ).count();
+    const double measured_ms = prepare_ms + metrics.plan_ms + metrics.move_ms +
+                               metrics.process_turn_ms + metrics.hooks_ms + metrics.field_ms +
+                               metrics.triggers_ms + metrics.daily_ms;
+    const double other_ms = std::max( 0.0, std::chrono::duration<double, std::milli>(
+                                          motion_finished - motion_started ).count() - measured_ms );
+    DebugLog( D_WARNING, D_MAIN ) << "monster motion: count=" << mon_count
+                                  << " total_ms=" << total_ms
+                                  << " workers=" << worker_count
+                                  << " prepare_ms=" << prepare_ms
+                                  << " plan_ms=" << metrics.plan_ms
+                                  << " move_ms=" << metrics.move_ms
+                                  << " process_turn_ms=" << metrics.process_turn_ms
+                                  << " hooks_ms=" << metrics.hooks_ms
+                                  << " field_ms=" << metrics.field_ms
+                                  << " triggers_ms=" << metrics.triggers_ms
+                                  << " daily_ms=" << metrics.daily_ms
+                                  << " other_ms=" << other_ms
+                                  << " plan_calls=" << metrics.plan_calls
+                                  << " move_calls=" << metrics.move_calls
+                                  << " slowest_monster=" << metrics.slowest_monster
+                                  << " slowest_monster_ms=" << metrics.slowest_monster_ms
+                                  << " paths_prepared=" << paths_prepared
+                                  << " paths_used=" << paths_used
+                                  << " scent_uses=" << scent_uses;
+    std::ostringstream breakdown;
+    breakdown << "monster detail: exclusive_ms/calls";
+    for( std::size_t i = 0; i < detail.samples.size(); ++i ) {
+        const auto &sample = detail.samples[i];
+        if( sample.calls != 0 ) {
+            breakdown << " " << monster_motion_profile::names[i] << "="
+                      << std::chrono::duration<double, std::milli>( sample.elapsed ).count()
+                      << "/" << sample.calls;
         }
     }
+    for( std::size_t i = 0; i < detail.counters.size(); ++i ) {
+        breakdown << " " << monster_motion_profile::counter_names[i] << "=" << detail.counters[i];
+    }
+    DebugLog( D_WARNING, D_MAIN ) << breakdown.str();
+}
+
+void check_monster_motion_alarm( ccb::sim::WorldRuntime &wr, Character &u, const monster &critter )
+{
+    if( critter.is_dead() || critter.is_hallucination() ||
+        rl_dist( u.pos_abs(), critter.pos_abs() ) >= u.enchantment_cache->modify_value(
+            enchant_vals::mod::MOTION_ALARM, 0 ) ) {
+        return;
+    }
+    if( ccb::domains::character::has_active_bionic( u, bio_alarm ) ) {
+        ccb::domains::character::mod_power_level( u, -bio_alarm->power_trigger );
+        ccb::sim::messages::push( u.world(), m_warning, _( "Your motion alarm goes off!" ) );
+        ccb::domains::game::cancel_activity_or_ignore_query(
+            wr, distraction_type::motion_alarm, _( "Your motion alarm goes off!" ) );
+    } else {
+        ccb::sim::messages::push( u.world(), m_warning, _( "You suddenly feel alerted!" ) );
+        ccb::domains::game::cancel_activity_or_ignore_query(
+            wr, distraction_type::motion_alarm, _( "Your instincts warn you for danger!" ) );
+    }
+    if( u.has_effect( effect_sleep ) ) {
+        u.wake_up();
+    }
+}
+
+void relocate_stuck_monster( ccb::sim::WorldRuntime &wr, map &m, monster &critter )
+{
+    const tripoint_bub_ms critter_pos = critter.pos_bub( m );
+    if( critter.is_dead() || !m.impassable( critter_pos ) ||
+        ccb::domains::maps::get_impassable_field_at( m, critter_pos ).has_value() ||
+        critter.can_move_to( critter_pos ) ) {
+        return;
+    }
+    dbg( D_ERROR ) << "game:monmove: " << critter.name()
+                   << " can't move to its location!  (" << critter_pos.x()
+                   << ":" << critter_pos.y() << ":" << critter_pos.z() << "), "
+                   << m.tername( critter_pos );
+    add_msg_debug( debugmode::DF_MONSTER, "%s can't move to its location!  (%d,%d,%d), %s",
+                   critter.name(),
+                   critter_pos.x(), critter_pos.y(), critter_pos.z(), m.tername( critter_pos ) );
+    for( const tripoint_bub_ms &dest : m.points_in_radius( critter_pos, 3 ) ) {
+        if( critter.can_move_to( dest ) && ccb::domains::game::is_empty( wr, dest ) ) {
+            critter.setpos( m, dest );
+            return;
+        }
+    }
+    // die of "natural" cause (overpopulation is natural)
+    critter.die( &m, nullptr );
+}
+
+void process_single_monster_turn( ccb::sim::WorldRuntime &wr, Character &u, map &m,
+                                  monster &critter, bool has_creature_do_turn, bool has_monster_do_turn,
+                                  std::string &mon_slow_log, monster_motion_metrics &metrics )
+{
+    const auto measure = []( double & total, auto &&operation ) {
+        const auto start = std::chrono::steady_clock::now();
+        operation();
+        total += elapsed_ms_since( start );
+    };
+    const std::chrono::steady_clock::time_point mon_t0 = std::chrono::steady_clock::now();
+
+    // Critters in impassable tiles get pushed away, unless it's not impassable for them
+    relocate_stuck_monster( wr, m, critter );
 
     if( !critter.is_dead() ) {
         if( has_creature_do_turn || has_monster_do_turn ) {
+            const auto hooks_started = std::chrono::steady_clock::now();
             ccb::sim::scripting::IDomainScriptPort &script_port =
                 ccb::sim::scripting::active_domain_script_port( &wr );
             ccb::sim::scripting::DomainCallbackArgs payload = {
@@ -157,19 +333,26 @@ void process_single_monster_turn( ccb::sim::WorldRuntime &wr, Character &u, map 
                 script_port.dispatch_native_hook(
                     "on_monster_do_turn", payload );
             }
+            metrics.hooks_ms += elapsed_ms_since( hooks_started );
         }
         if( !critter.is_dead() ) {
-            critter.process_turn();
+            measure( metrics.process_turn_ms, [&]() {
+                critter.process_turn();
+            } );
         }
     }
 
-    ccb::domains::maps::creature_in_field( m, critter );
+    measure( metrics.field_ms, [&]() {
+        ccb::domains::maps::creature_in_field( m, critter );
+    } );
     if( calendar::once_every( critter.world(), 1_days ) ) {
+        const auto daily_started = std::chrono::steady_clock::now();
         if( critter.has_flag( mon_flag_MILKABLE ) ) {
             critter.refill_udders();
         }
         critter.try_biosignature();
         critter.try_reproduce();
+        metrics.daily_ms += elapsed_ms_since( daily_started );
     }
     creature_tracker &creatures = *( critter.world() != nullptr ? critter.world() :
                                      &wr )->creatures();
@@ -179,7 +362,10 @@ void process_single_monster_turn( ccb::sim::WorldRuntime &wr, Character &u, map 
         // Controlled critters don't make their own plans
         if( !critter.has_effect( effect_controlled ) ) {
             // Formulate a path to follow
-            critter.plan();
+            ++metrics.plan_calls;
+            measure( metrics.plan_ms, [&]() {
+                critter.plan();
+            } );
         } else {
             critter.set_moves( 0 );
             break;
@@ -187,37 +373,31 @@ void process_single_monster_turn( ccb::sim::WorldRuntime &wr, Character &u, map 
         if( !critter.is_dead() && !creatures.is_present( &critter ) ) {
             break;
         }
-        critter.move(); // Move one square, possibly hit u
+        ++metrics.move_calls;
+        measure( metrics.move_ms, [&]() {
+            critter.move();
+        } ); // Includes attacks and pathfinding.
         if( !critter.is_dead() && !creatures.is_present( &critter ) ) {
             break;
         }
-        critter.process_triggers();
-        ccb::domains::maps::creature_in_field( m, critter );
+        measure( metrics.triggers_ms, [&]() {
+            critter.process_triggers();
+        } );
+        measure( metrics.field_ms, [&]() {
+            ccb::domains::maps::creature_in_field( m, critter );
+        } );
     }
 
-    if( !critter.is_dead() && !critter.is_hallucination() &&
-        rl_dist( u.pos_abs(), critter.pos_abs() ) < u.enchantment_cache->modify_value(
-            enchant_vals::mod::MOTION_ALARM, 0 ) ) {
-        if( ccb::domains::character::has_active_bionic( u, bio_alarm ) ) {
-            ccb::domains::character::mod_power_level( u, -bio_alarm->power_trigger );
-            ccb::sim::messages::push( u.world(),  m_warning, _( "Your motion alarm goes off!" ) );
-            ccb::domains::game::cancel_activity_or_ignore_query(
-                wr, distraction_type::motion_alarm, _( "Your motion alarm goes off!" ) );
-        } else {
-            ccb::sim::messages::push( u.world(),  m_warning, _( "You suddenly feel alerted!" ) );
-            ccb::domains::game::cancel_activity_or_ignore_query(
-                wr, distraction_type::motion_alarm, _( "Your instincts warn you for danger!" ) );
-        }
-        if( u.has_effect( effect_sleep ) ) {
-            u.wake_up();
-        }
-    }
+    check_monster_motion_alarm( wr, u, critter );
 
+    const double monster_ms = elapsed_ms_since( mon_t0 );
+    if( monster_ms > metrics.slowest_monster_ms ) {
+        metrics.slowest_monster_ms = monster_ms;
+        metrics.slowest_monster = critter.type->id.str();
+    }
     const ccb::sim::session::IMpSessionHooks *const hooks = wr.mp_hooks();
     if( hooks != nullptr && hooks->is_hosting( wr ) ) {
-        const int mon_ms = static_cast<int>(
-                               std::chrono::duration_cast<std::chrono::milliseconds>(
-                                   std::chrono::steady_clock::now() - mon_t0 ).count() );
+        const int mon_ms = static_cast<int>( monster_ms );
         if( mon_ms >= 10 ) {
             mon_slow_log += " " + critter.type->id.str() + "=" + std::to_string( mon_ms ) + "ms";
         }
@@ -364,12 +544,21 @@ void monmove( ccb::sim::WorldRuntime &wr, Character &u )
         script_port.has_native_hook( "on_monster_do_turn" );
     const bool has_npc_do_turn =
         script_port.has_native_hook( "on_npc_do_turn" );
+    monster_motion_profile::frame detail( wr.monster_motion_profile_slot() );
+    const auto motion_started = std::chrono::steady_clock::now();
+    monster_motion_metrics metrics;
+    const std::size_t worker_count = monster_path_batch::worker_count();
+    std::list<monster_path_batch> path_batches;
+    std::list<monster_scent_batch> scent_batches;
+    prepare_monster_motion_batches( wr, primary, hooks, regional, worker_count, path_batches,
+                                    scent_batches );
+    const auto motion_prepared = std::chrono::steady_clock::now();
     for( monster &critter : ccb::domains::game::all_monsters( wr ) ) {
         const tripoint_abs_sm critter_sm = critter.pos_abs_sm();
         map *const owner = regional
                            ? hooks->loaded_map_at_sm(
-                                 wr, primary,
-                                 ccb::protocol::world_coord{ critter_sm.x(), critter_sm.y(), critter_sm.z() } )
+                               wr, primary,
+                               ccb::protocol::world_coord{ critter_sm.x(), critter_sm.y(), critter_sm.z() } )
                            : &primary;
         if( !owner || !owner->inbounds( critter.pos_abs() ) ) {
             continue;
@@ -381,8 +570,12 @@ void monmove( ccb::sim::WorldRuntime &wr, Character &u )
         }
         ++mon_count;
         process_single_monster_turn( wr, u, m, critter, has_creature_do_turn,
-                                     has_monster_do_turn, mon_slow_log );
+                                     has_monster_do_turn, mon_slow_log, metrics );
     }
+
+    log_slow_monster_motion( mon_count, worker_count, motion_started, motion_prepared,
+                             std::chrono::steady_clock::now(), metrics, path_batches,
+                             scent_batches, detail );
 
     if( hooks != nullptr && hooks->is_hosting( wr ) && !mon_slow_log.empty() ) {
         hooks->mp_log( "[cdda-mp] monmove slow monsters (count=" +
@@ -401,8 +594,8 @@ void monmove( ccb::sim::WorldRuntime &wr, Character &u )
         const tripoint_abs_sm guy_sm = guy.pos_abs_sm();
         map *const owner = regional
                            ? hooks->loaded_map_at_sm(
-                                 wr, primary,
-                                 ccb::protocol::world_coord{ guy_sm.x(), guy_sm.y(), guy_sm.z() } )
+                               wr, primary,
+                               ccb::protocol::world_coord{ guy_sm.x(), guy_sm.y(), guy_sm.z() } )
                            : &primary;
         if( !owner ) {
             continue;
@@ -451,7 +644,7 @@ void overmap_npc_move( ccb::sim::WorldRuntime &wr, const Character &u )
             }
             if( elem->mind().omt_path.empty() ) {
                 elem->mind().omt_path = omb.get_travel_path( elem->pos_abs_omt(), elem->goal,
-                                                      overmap_path_params::for_npc() ).points;
+                                        overmap_path_params::for_npc() ).points;
                 if( elem->mind().omt_path.empty() ) { // goal is unreachable, or already reached goal, reset it
                     elem->goal = npc::no_goal_point;
                 }

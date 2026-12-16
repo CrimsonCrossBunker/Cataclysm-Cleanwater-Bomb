@@ -1581,6 +1581,8 @@
     <ClCompile Include="..\src\session\live_sim_session.cpp" />
     <ClCompile Include="..\src\session\live_world_adapter.cpp" />
     <ClCompile Include="..\src\session\live_zeus_adapter.cpp" />
+    <ClCompile Include="..\src\session\monster_path_batch.cpp" />
+    <ClCompile Include="..\src\session\monster_scent_batch.cpp" />
     <ClCompile Include="..\src\session\monster_target_candidates.cpp" />
     <ClCompile Include="..\src\session\multiplayer\mp_actor_binding.cpp" />
     <ClCompile Include="..\src\session\multiplayer\mp_apply_watchdog.cpp" />

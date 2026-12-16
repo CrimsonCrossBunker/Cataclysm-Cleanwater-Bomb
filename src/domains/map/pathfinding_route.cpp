@@ -38,8 +38,8 @@ class field;
 namespace
 {
 std::optional<std::vector<tripoint_bub_ms>> try_straight_route_fast_path(
-    const map &map_self, const tripoint_bub_ms &f, const tripoint_bub_ms &t,
-    const std::function<bool( const tripoint_bub_ms & )> &avoid )
+            const map &map_self, const tripoint_bub_ms &f, const tripoint_bub_ms &t,
+            const std::function<bool( const tripoint_bub_ms & )> &avoid )
 {
     if( f.z() != t.z() ) {
         return std::nullopt;
@@ -122,7 +122,7 @@ void expand_route_horizontal_neighbors(
                         // Use outer layer (cur.z()) for gscore -- the destination
                         // layer may contain stale data at parent_index.
                         int new_g = layer.gscore[parent_index] + 10;
-                        pf.add_point( new_g, new_g + 2 * rl_dist( below, t ),
+                        pf.add_point( new_g, t,
                                       cur, below );
                     }
 
@@ -139,7 +139,7 @@ void expand_route_horizontal_neighbors(
             if( ccb::domains::maps::valid_move( map_self, p, below, false, true ) ) {
                 if( !map_self.has_flag( ter_furn_flag::TFLAG_NO_FLOOR, below ) ) {
                     int new_g = layer.gscore[parent_index] + 10;
-                    pf.add_point( new_g, new_g + 2 * rl_dist( below, t ),
+                    pf.add_point( new_g, t,
                                   cur, below );
                 }
             }
@@ -147,7 +147,7 @@ void expand_route_horizontal_neighbors(
             continue;
         }
 
-        pf.add_point( newg, newg + 2 * rl_dist( p, t ), cur, p );
+        pf.add_point( newg, t, cur, p );
     }
 }
 
@@ -161,7 +161,7 @@ void add_ramp_neighbors( const map &map_self, const tripoint_bub_ms &cur, const 
             continue;
         }
         const int new_g = parent_g + 4;
-        pf.add_point( new_g, new_g + 2 * rl_dist( dest, t ), cur, dest );
+        pf.add_point( new_g, t, cur, dest );
     }
 }
 
@@ -184,7 +184,7 @@ void expand_route_vertical_transitions(
                     continue;
                 }
                 const int new_g = parent_g + 2;
-                pf.add_point( new_g, new_g + 2 * rl_dist( *dest, t ), cur, *dest );
+                pf.add_point( new_g, t, cur, *dest );
             }
         }
     }
@@ -205,7 +205,7 @@ void expand_route_vertical_transitions(
     if( settings.allow_climb_stairs && cur.z() > min.z() &&
         parent_terrain.has_flag( ter_furn_flag::TFLAG_GOES_DOWN ) ) {
         std::optional<tripoint_bub_ms> opt_dest = ccb::domains::game::find_or_make_stairs(
-                *wr, active, cur.z() - 1, rope_ladder, false, cur );
+                    *wr, active, cur.z() - 1, rope_ladder, false, cur );
         if( !opt_dest ) {
             return;
         }
@@ -217,13 +217,13 @@ void expand_route_vertical_transitions(
             // Use outer layer (cur.z()) for gscore -- the destination
             // layer may contain stale data at parent_index.
             const int new_g = parent_g + 2;
-            pf.add_point( new_g, new_g + 2 * rl_dist( dest, t ), cur, dest );
+            pf.add_point( new_g, t, cur, dest );
         }
     }
     if( settings.allow_climb_stairs && cur.z() < max.z() &&
         parent_terrain.has_flag( ter_furn_flag::TFLAG_GOES_UP ) ) {
         std::optional<tripoint_bub_ms> opt_dest = ccb::domains::game::find_or_make_stairs(
-                *wr, active, cur.z() + 1, rope_ladder, false, cur );
+                    *wr, active, cur.z() + 1, rope_ladder, false, cur );
         if( !opt_dest ) {
             return;
         }
@@ -233,7 +233,7 @@ void expand_route_vertical_transitions(
                 return;
             }
             const int new_g = parent_g + 2;
-            pf.add_point( new_g, new_g + 2 * rl_dist( dest, t ), cur, dest );
+            pf.add_point( new_g, t, cur, dest );
         }
     }
     if( cur.z() < max.z() && parent_terrain.has_flag( ter_furn_flag::TFLAG_RAMP ) &&
@@ -282,7 +282,8 @@ std::vector<tripoint_bub_ms> reconstruct_route( const tripoint_bub_ms &f,
 }
 } // namespace
 
-std::vector<tripoint_bub_ms> ccb::domains::maps::route( const map &map_self,  const tripoint_bub_ms &f,
+std::vector<tripoint_bub_ms> ccb::domains::maps::route( const map &map_self,
+        const tripoint_bub_ms &f,
         const pathfinding_target &target,
         const pathfinding_settings &settings,
         const std::function<bool( const tripoint_bub_ms & )> &avoid )
@@ -330,7 +331,7 @@ std::vector<tripoint_bub_ms> ccb::domains::maps::route( const map &map_self,  co
     pathfinder &pf = search.get().ordinary;
     pf.reset( min.z(), max.z(), map_self.z_origin() );
 
-    pf.add_point( 0, 0, f, f );
+    pf.add_point( 0, f, f, f );
 
     bool done = false;
     tripoint_bub_ms found_target;

@@ -391,12 +391,18 @@
     <ClInclude Include="..\src\domains\creatures\mongroup_internal.h" />
     <ClInclude Include="..\src\domains\creatures\monmove_internal.h" />
     <ClInclude Include="..\src\domains\creatures\monster.h" />
+    <ClInclude Include="..\src\domains\creatures\monster_batch_policy.h" />
     <ClInclude Include="..\src\domains\creatures\monster_destination_plan.h" />
+    <ClInclude Include="..\src\domains\creatures\monster_disposition.h" />
     <ClInclude Include="..\src\domains\creatures\monster_goal_policy.h" />
     <ClInclude Include="..\src\domains\creatures\monster_local_cache.h" />
+    <ClInclude Include="..\src\domains\creatures\monster_motion_profile.h" />
     <ClInclude Include="..\src\domains\creatures\monster_movement_plan.h" />
     <ClInclude Include="..\src\domains\creatures\monster_oracle.h" />
+    <ClInclude Include="..\src\domains\creatures\monster_path_batch.h" />
     <ClInclude Include="..\src\domains\creatures\monster_planning_reaction.h" />
+    <ClInclude Include="..\src\domains\creatures\monster_scent_batch.h" />
+    <ClInclude Include="..\src\domains\creatures\monster_scent_search.h" />
     <ClInclude Include="..\src\domains\creatures\monster_step_selection.h" />
     <ClInclude Include="..\src\domains\creatures\monster_target_candidates.h" />
     <ClInclude Include="..\src\domains\creatures\monster_target_selection.h" />
@@ -603,6 +609,7 @@
     <ClInclude Include="..\src\domains\map\point_traits.h" />
     <ClInclude Include="..\src\domains\map\power_network.h" />
     <ClInclude Include="..\src\domains\map\rect_range.h" />
+    <ClInclude Include="..\src\domains\map\route_snapshot.h" />
     <ClInclude Include="..\src\domains\map\shadowcasting.h" />
     <ClInclude Include="..\src\domains\map\simple_pathfinding.h" />
     <ClInclude Include="..\src\domains\map\submap.h" />
@@ -1593,6 +1600,7 @@
     <ClCompile Include="..\src\domains\creatures\monster_destination_plan.cpp" />
     <ClCompile Include="..\src\domains\creatures\monster_movement_plan.cpp" />
     <ClCompile Include="..\src\domains\creatures\monster_oracle.cpp" />
+    <ClCompile Include="..\src\domains\creatures\monster_scent_search.cpp" />
     <ClCompile Include="..\src\domains\creatures\monster_uid.cpp" />
     <ClCompile Include="..\src\domains\creatures\monster_weather_dormancy.cpp" />
     <ClCompile Include="..\src\domains\creatures\monstergenerator.cpp" />
@@ -1942,6 +1950,7 @@
     <ClCompile Include="..\src\domains\map\pathfinding_route.cpp" />
     <ClCompile Include="..\src\domains\map\point.cpp" />
     <ClCompile Include="..\src\domains\map\power_network.cpp" />
+    <ClCompile Include="..\src\domains\map\route_snapshot.cpp" />
     <ClCompile Include="..\src\domains\map\shadowcasting.cpp" />
     <ClCompile Include="..\src\domains\map\simple_pathfinding.cpp" />
     <ClCompile Include="..\src\domains\map\submap.cpp" />

@@ -141,6 +141,7 @@ void creature_tracker::fill_passability_bitmap( const map &terrain, passability_
 
 void creature_tracker::reset_reachability_zones()
 {
+    reachability_character_factions_.clear();
     creatures_by_zone_and_faction_.clear();
     if( reachability_state_ ) {
         reachability_state_->regions.clear();
@@ -167,6 +168,10 @@ creature_tracker::reachability_zones &creature_tracker::zones_for( map &terrain 
 creature_tracker::reachable_factions *creature_tracker::reachable_creatures(
     const Creature &origin )
 {
+    if( reachability_faction_revision_ != faction_revision_ ) {
+        invalidate_reachability_cache();
+        reachability_faction_revision_ = faction_revision_;
+    }
     const bool has_regions = world() != nullptr && world()->mp_hooks() != nullptr &&
                              world()->mp_hooks()->has_regions( *world() );
     if( has_regions ) {
@@ -300,6 +305,9 @@ void creature_tracker::flood_fill_zone( const Creature &origin, map &here,
         }
         if( Creature *creature = this->creature_at<Creature>( position, true ) ) {
             if( shared_ptr_fast<Creature> ptr = this->shared_from( *creature ) ) {
+                if( !creature->monster_type_id().has_value() ) {
+                    reachability_character_factions_.insert( creature->get_monster_faction() );
+                }
                 if( regional ) {
                     regional->assignments.insert_or_assign( creature, zone );
                     regional->members[zone][creature->get_monster_faction()].emplace_back( std::move( ptr ) );

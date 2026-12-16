@@ -20,6 +20,7 @@
 #include "domains/map/mapdata.h"
 #include "domains/creatures/mongroup.h"
 #include "domains/creatures/monster.h"
+#include "domains/creatures/monster_motion_profile.h"
 #include "domains/creatures/monster_target_candidates.h"
 #include "domains/creatures/mtype.h"
 #include "domains/systems/overmapbuffer.h"
@@ -46,18 +47,22 @@ bool creature_tracker::nearby_monster_targets( const tripoint_abs_ms &origin,
         std::vector<shared_ptr_fast<monster>> &out )
 {
     out.clear();
-    if( monsters_list.size() < 256 || monsters_list.size() > 4096 ) {
+    if( monsters_list.size() < 256 ) {
         return false;
     }
     try {
-        if( !target_candidates_ ) {
+        if( !target_candidates_ || target_candidates_->friendliness_revision != friendliness_revision_ ) {
             auto state = std::make_unique<target_candidate_state>();
+            state->friendliness_revision = friendliness_revision_;
             for( const auto &mon : monsters_list ) {
-                state->slots.emplace( mon.get(), state->slots.size() );
-                state->table.add( mon->pos_abs().xy().raw() );
+                if( mon->friendly == 0 ) {
+                    state->slots.emplace( mon.get(), state->members.size() );
+                    state->members.push_back( mon );
+                    state->table.add( mon->pos_abs().xy().raw() );
+                }
             }
-            // Share each coarse window across its observers, regardless of
-            // later friendliness changes. Workers see only copied cell values.
+            // Membership is rebuilt on zero/nonzero friendliness transitions.
+            // Positions and final attitude checks remain live.
             for( const auto &mon : monsters_list ) {
                 if( mon->friendly != 0 ) {
                     state->table.warm( mon->pos_abs().xy().raw() );
@@ -65,11 +70,14 @@ bool creature_tracker::nearby_monster_targets( const tripoint_abs_ms &origin,
             }
             target_candidates_ = std::move( state );
         }
+        if( target_candidates_->members.empty() ) {
+            return true;
+        }
         const monster_target_candidates::indices &indices =
             target_candidates_->table.query( origin.xy().raw() );
         out.reserve( indices.size() );
         for( const std::size_t i : indices ) {
-            out.push_back( monsters_list[i] );
+            out.push_back( target_candidates_->members[i] );
         }
         return true;
     } catch( const std::bad_alloc & ) {
@@ -83,7 +91,15 @@ bool creature_tracker::nearby_monster_targets( const tripoint_abs_ms &origin,
 
 creature_tracker::creature_tracker() = default;
 
-creature_tracker::~creature_tracker() = default;
+creature_tracker::~creature_tracker()
+{
+    for( const shared_ptr_fast<monster> &mon : monsters_list ) {
+        if( mon ) {
+            mon->friendly.bind_revision_sink( nullptr );
+            mon->faction.bind_revision_sink( nullptr );
+        }
+    }
+}
 
 shared_ptr_fast<monster> creature_tracker::find( const tripoint_abs_ms &pos ) const
 {
@@ -180,6 +196,8 @@ bool creature_tracker::add( const shared_ptr_fast<monster> &critter_ptr )
     if( world() != nullptr ) {
         critter.bind_world( world() );
     }
+    critter.friendly.bind_revision_sink( &friendliness_revision_ );
+    critter.faction.bind_revision_sink( &faction_revision_ );
     target_candidates_.reset();
     monsters_list.emplace_back( critter_ptr );
     cache_location( critter.pos_abs(), critter_ptr );
@@ -212,9 +230,7 @@ void creature_tracker::cache_location( const tripoint_abs_ms &pos,
     monsters_by_location[pos] = critter;
     if( target_candidates_ ) {
         const auto slot = target_candidates_->slots.find( critter.get() );
-        if( slot == target_candidates_->slots.end() ) {
-            target_candidates_.reset();
-        } else {
+        if( slot != target_candidates_->slots.end() ) {
             target_candidates_->table.move( slot->second, pos.xy().raw() );
         }
     }
@@ -231,6 +247,9 @@ size_t creature_tracker::size() const
 bool creature_tracker::update_pos( const monster &critter, const tripoint_abs_ms &old_pos,
                                    const tripoint_abs_ms &new_pos )
 {
+    monster_motion_profile::frame *const profile =
+        world() != nullptr ? world()->active_monster_motion_profile() : nullptr;
+    monster_motion_profile::scope timing( profile, monster_motion_profile::stage::position );
     map &here = creature_tracker_map( *this );
 
     if( critter.is_dead() ) {
@@ -276,6 +295,8 @@ bool creature_tracker::update_pos( const monster &critter, const tripoint_abs_ms
         return true;
     }
 
+    monster_motion_profile::increment( profile,
+                                       monster_motion_profile::counter::position_fallbacks );
     const auto iter = std::find_if( monsters_list.begin(), monsters_list.end(),
     [&]( const shared_ptr_fast<monster> &ptr ) {
         return ptr.get() == &critter;
@@ -326,6 +347,8 @@ void creature_tracker::remove( const monster &critter )
     }
 
     remove_from_location_map( critter );
+    ( *iter )->friendly.bind_revision_sink( nullptr );
+    ( *iter )->faction.bind_revision_sink( nullptr );
     removed_this_turn_.emplace( *iter );
     target_candidates_.reset();
     monsters_list.erase( iter );
@@ -333,6 +356,12 @@ void creature_tracker::remove( const monster &critter )
 
 void creature_tracker::clear()
 {
+    for( const shared_ptr_fast<monster> &mon : monsters_list ) {
+        if( mon ) {
+            mon->friendly.bind_revision_sink( nullptr );
+            mon->faction.bind_revision_sink( nullptr );
+        }
+    }
     target_candidates_.reset();
     monsters_list.clear();
     monsters_by_location.clear();

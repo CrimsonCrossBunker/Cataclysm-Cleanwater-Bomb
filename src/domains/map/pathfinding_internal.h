@@ -91,7 +91,7 @@ struct pathfinder {
         return pt.second;
     }
 
-    void add_point( const int gscore, const int score, const tripoint_bub_ms &from,
+    void add_point( const int gscore, const tripoint_bub_ms &target, const tripoint_bub_ms &from,
                     const tripoint_bub_ms &to ) {
         path_data_layer &layer = get_layer( to.z() );
         const int index = pathfinding_flat_index( to.xy() );
@@ -102,6 +102,9 @@ struct pathfinder {
             return;
         }
 
+        const int score = gscore + ( layer.open[index] ?
+                                     layer.score[index] - layer.gscore[index] :
+                                     2 * rl_dist( to, target ) );
         layer.open[index] = true;
         layer.gscore[index] = gscore;
         layer.parent[index] = from;

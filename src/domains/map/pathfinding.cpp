@@ -2,6 +2,7 @@
 
 #include "domains/map/pathfinding_internal.h"
 #include <algorithm>
+#include <chrono>
 #include <memory>
 #include <numeric>
 #include <optional>
@@ -11,6 +12,7 @@
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
+#include "domains/creatures/monster_path_batch.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/game/world_ops.h"
@@ -116,7 +118,8 @@ static bool is_disjoint( const Set1 &set1, const Set2 &set2 )
     return true;
 }
 
-std::vector<tripoint_bub_ms> ccb::domains::maps::straight_route( const map &map_self,  const tripoint_bub_ms &f,
+std::vector<tripoint_bub_ms> ccb::domains::maps::straight_route( const map &map_self,
+        const tripoint_bub_ms &f,
         const tripoint_bub_ms &t )
 {
     std::vector<tripoint_bub_ms> ret;
@@ -283,9 +286,10 @@ int terrain_door_or_bash_pass_cost( const map &map_self, const tripoint_bub_ms &
 }
 } // namespace
 
-int ccb::domains::maps::cost_to_pass( const map &map_self,  const tripoint_bub_ms &cur, const tripoint_bub_ms &p,
-                       const pathfinding_settings &settings,
-                       PathfindingFlags p_special )
+int ccb::domains::maps::cost_to_pass( const map &map_self,  const tripoint_bub_ms &cur,
+                                      const tripoint_bub_ms &p,
+                                      const pathfinding_settings &settings,
+                                      PathfindingFlags p_special )
 {
     constexpr PathfindingFlags non_normal = PathfindingFlag::Slow |
                                             PathfindingFlag::Obstacle | PathfindingFlag::Vehicle | PathfindingFlag::DangerousTrap |
@@ -319,7 +323,8 @@ int ccb::domains::maps::cost_to_pass( const map &map_self,  const tripoint_bub_m
     const field &field = tile.get_field();
     const vehicle *veh = ccb::domains::maps::veh_at_internal( map_self,  p, part );
 
-    const int cost = ccb::domains::maps::move_cost_internal( map_self,  furniture, terrain, field, veh, part );
+    const int cost = ccb::domains::maps::move_cost_internal( map_self,  furniture, terrain, field, veh,
+                     part );
 
     // If we can just walk into the tile, great. That's the cost.
     if( cost != 0 ) {
@@ -345,8 +350,9 @@ int ccb::domains::maps::cost_to_pass( const map &map_self,  const tripoint_bub_m
     return terrain_door_or_bash_pass_cost( map_self, cur, settings, terrain, furniture, veh, part );
 }
 
-int ccb::domains::maps::cost_to_avoid( const map &map_self,  const tripoint_bub_ms & /*cur*/, const tripoint_bub_ms &p,
-                        const pathfinding_settings &settings, PathfindingFlags p_special )
+int ccb::domains::maps::cost_to_avoid( const map &map_self,  const tripoint_bub_ms & /*cur*/,
+                                       const tripoint_bub_ms &p,
+                                       const pathfinding_settings &settings, PathfindingFlags p_special )
 {
     if( settings.avoid_traps && ( p_special & PathfindingFlag::DangerousTrap ) ) {
         const const_maptile &tile = ccb::domains::maps::maptile_at_internal( map_self,  p );
@@ -368,11 +374,13 @@ int ccb::domains::maps::cost_to_avoid( const map &map_self,  const tripoint_bub_
     return 0;
 }
 
-int ccb::domains::maps::extra_cost( const map &map_self,  const tripoint_bub_ms &cur, const tripoint_bub_ms &p,
-                     const pathfinding_settings &settings,
-                     PathfindingFlags p_special )
+int ccb::domains::maps::extra_cost( const map &map_self,  const tripoint_bub_ms &cur,
+                                    const tripoint_bub_ms &p,
+                                    const pathfinding_settings &settings,
+                                    PathfindingFlags p_special )
 {
-    int pass_cost = ccb::domains::maps::cost_to_pass( map_self,  tripoint_bub_ms( cur ), tripoint_bub_ms( p ), settings, p_special );
+    int pass_cost = ccb::domains::maps::cost_to_pass( map_self,  tripoint_bub_ms( cur ),
+                    tripoint_bub_ms( p ), settings, p_special );
     if( pass_cost < 0 ) {
         return pass_cost;
     }
@@ -387,7 +395,21 @@ int ccb::domains::maps::extra_cost( const map &map_self,  const tripoint_bub_ms 
 std::vector<tripoint_bub_ms> ccb::domains::maps::route( const map &map_self,  const Creature &who,
         const pathfinding_target &target )
 {
-    return ccb::domains::maps::route( map_self,  who.pos_bub(), target, who.get_pathfinding_settings(), who.get_path_avoid() );
+    if( auto prepared = monster_path_batch::take( map_self, who, target ) ) {
+        return std::move( *prepared );
+    }
+    const bool sample_route = who.monster_type_id().has_value() && target.r == 0 &&
+                              monster_path_batch::should_observe_serial( map_self, who.pos_bub(), target.center );
+    const auto start = sample_route ? std::chrono::steady_clock::now() :
+                       std::chrono::steady_clock::time_point{};
+    auto result = ccb::domains::maps::route( map_self, who.pos_bub(), target,
+                  who.get_pathfinding_settings(), who.get_path_avoid() );
+    if( sample_route ) {
+        monster_path_batch::observe_serial( map_self, who.pos_bub(), target.center,
+                                            std::chrono::duration<double, std::micro>(
+                                                std::chrono::steady_clock::now() - start ).count() );
+    }
+    return result;
 }
 
 bool pathfinding_target::contains( const tripoint_bub_ms &p ) const

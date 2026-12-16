@@ -34,6 +34,7 @@
 #include "domains/creatures/monster_destination_plan.h"
 #include "domains/creatures/monster_movement_plan.h"
 #include "domains/creatures/monster_oracle.h"
+#include "domains/creatures/monster_path_batch.h"
 #include "domains/creatures/monster_target_selection.h"
 #include "domains/creatures/mtype.h"
 #include "domains/map/pathfinding.h"
@@ -231,7 +232,8 @@ bool monster::will_move_to( map *here, const tripoint_bub_ms &p ) const
 
     ccb::sim::WorldRuntime *const rt = ( here != nullptr && here->world() != nullptr ) ? here->world() :
                                        world();
-    if( rt != nullptr && has_flag( mon_flag_SUNDEATH ) && ccb::domains::game::is_in_sunlight( *rt, here, p ) ) {
+    if( rt != nullptr && has_flag( mon_flag_SUNDEATH ) &&
+        ccb::domains::game::is_in_sunlight( *rt, here, p ) ) {
         return false;
     }
 
@@ -265,7 +267,7 @@ bool monster::know_danger_at( map *here, const tripoint_bub_ms &p ) const
     if( avoid_fire || avoid_fall || avoid_simple ||
         avoid_traps || avoid_dangerous_fields || avoid_sharp ) {
         const ter_id &target = here->ter( p );
-        if( !ccb::domains::maps::has_vehicle_floor( *(here),  p ) ) {
+        if( !ccb::domains::maps::has_vehicle_floor( *( here ),  p ) ) {
             // Don't enter lava if we have any concept of heat being bad
             if( avoid_fire && target == ter_t_lava ) {
                 return false;
@@ -273,7 +275,7 @@ bool monster::know_danger_at( map *here, const tripoint_bub_ms &p ) const
 
             if( avoid_fall ) {
                 // Don't throw ourselves off cliffs if we have a concept of falling
-                if( !ccb::domains::maps::has_floor_or_water( *(here),  p ) && !flies() ) {
+                if( !ccb::domains::maps::has_floor_or_water( *( here ),  p ) && !flies() ) {
                     return false;
                 }
 
@@ -301,7 +303,7 @@ bool monster::know_danger_at( map *here, const tripoint_bub_ms &p ) const
             // Don't step on any traps (if we can see)
             const trap &target_trap = here->tr_at( p );
             if( avoid_traps && has_flag( mon_flag_SEES ) &&
-                !target_trap.is_benign() && ccb::domains::maps::has_floor_or_water( *(here),  p ) ) {
+                !target_trap.is_benign() && ccb::domains::maps::has_floor_or_water( *( here ),  p ) ) {
                 return false;
             }
         }
@@ -338,7 +340,8 @@ bool monster::can_reach_to( const tripoint_bub_ms &p ) const
         if( here.has_flag( ter_furn_flag::TFLAG_RAMP_UP, p + tripoint_rel_ms::below ) ) {
             return true;
         }
-        if( ( !here.has_flag( ter_furn_flag::TFLAG_GOES_UP, current_p ) && ccb::domains::maps::has_floor( here,  p ) ) ||
+        if( ( !here.has_flag( ter_furn_flag::TFLAG_GOES_UP, current_p ) &&
+              ccb::domains::maps::has_floor( here,  p ) ) ||
             ( here.has_flag( ter_furn_flag::TFLAG_DIFFICULT_Z, current_p ) && !can_climb() ) ) {
             // can't go through the roof
             return false;
@@ -349,7 +352,8 @@ bool monster::can_reach_to( const tripoint_bub_ms &p ) const
             return true;
         }
         if( ( !here.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, current_p ) &&
-              ( ccb::domains::maps::has_floor( here,  above ) || ( !flies() && !ccb::domains::maps::has_floor_or_water( here,  above ) ) ) ) ||
+              ( ccb::domains::maps::has_floor( here,  above ) || ( !flies() &&
+                      !ccb::domains::maps::has_floor_or_water( here,  above ) ) ) ) ||
             ( here.has_flag( ter_furn_flag::TFLAG_DIFFICULT_Z, current_p ) && !can_climb() ) ) {
             // can't go through the floor
             // Check floors for flying monsters movement
@@ -371,6 +375,10 @@ float monster::rate_target( Creature &c, float best, bool smart ) const
 
 float monster::rate_target_impl( Creature &c, float best, bool smart, bool already_visible ) const
 {
+    monster_motion_profile::frame *const profile = ccb::internal::monmove_split::active_profile(
+                *this );
+    monster_motion_profile::scope timing( profile, monster_motion_profile::stage::rate_target );
+    monster_motion_profile::increment( profile, monster_motion_profile::counter::ratings );
     const map &here = target_map( *this );
 
     const FastDistanceApproximation d = rl_dist_fast( pos_bub( here ), c.pos_bub( here ) );
@@ -428,6 +436,20 @@ bool monster::die_if_drowning( const tripoint_bub_ms &at_pos, const int chance )
     return false;
 }
 
+void monster::prepare_path_search( monster_path_batch &batch, const map &here ) const
+{
+    if( is_dead() || is_wandering() || !can_pathfind() || !here.inbounds( pos_abs() ) ) {
+        return;
+    }
+    const tripoint_bub_ms destination = here.get_bub( get_dest() );
+    const pathfinding_settings &settings = get_pathfinding_settings();
+    if( settings.max_dist < rl_dist( pos_abs(), get_dest() ) ||
+        ( !path.empty() && rl_dist( pos_bub(), path.front() ) < 2 && path.back() == destination ) ) {
+        return;
+    }
+    batch.add( *this, destination );
+}
+
 /* will_reach() is used for determining whether we'll get to stairs (and
  * potentially other locations of interest).  It is generally permissive.
  * TODO: Pathfinding;
@@ -457,7 +479,7 @@ bool monster::will_reach( const point_bub_ms &p )
     }
 
     const std::vector<tripoint_bub_ms> path = ccb::domains::maps::route( here,  *this,
-        pathfinding_target::point( t ) );
+            pathfinding_target::point( t ) );
     if( path.empty() ) {
         return false;
     }
@@ -487,7 +509,8 @@ int monster::turns_to_reach( const point_bub_ms &p )
     map &here = target_map( *this );
     const tripoint_bub_ms t = { p, posz() };
     // HACK: This function is a(n old) temporary hack that should soon be removed
-    const std::vector<tripoint_bub_ms> path = ccb::domains::maps::route( here,  *this, pathfinding_target::point( t ) );
+    const std::vector<tripoint_bub_ms> path = ccb::domains::maps::route( here,  *this,
+            pathfinding_target::point( t ) );
     if( path.empty() ) {
         return 999;
     }

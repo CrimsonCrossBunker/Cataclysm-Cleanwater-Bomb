@@ -15,8 +15,9 @@ map &target_map( const Creature &who )
     return who.world()->current_map();
 }
 
-void apply_monster_melee_post_effects( monster &self, Creature &target, const dealt_damage_instance &dealt_dam,
-                                        const ccb::sim::WorldRuntime *const rt )
+void apply_monster_melee_post_effects( monster &self, Creature &target,
+                                       const dealt_damage_instance &dealt_dam,
+                                       const ccb::sim::WorldRuntime *const rt )
 {
     if( dealt_dam.total_damage() <= 0 ) {
         return;
@@ -59,25 +60,9 @@ void notify_friend_attacked( monster &self, map &here, Creature *const source,
     if( !trigger || rt == nullptr || rt->creatures() == nullptr ) {
         return;
     }
-    const int light = ccb::domains::game::light_level( *rt, self.posz() );
-    for( monster &critter : rt->creatures()->all_monsters() ) {
-        if( critter.faction->attitude( self.faction ) != MFA_FRIENDLY ||
-            !here.sees( critter.pos_bub( here ), self.pos_bub( here ), light ) ) {
-            continue;
-        }
-        if( critter.type->has_anger_trigger( mon_trigger::FRIEND_ATTACKED ) ) {
-            critter.anger += 15;
-            if( source != nullptr && source->triggers_monster_character_aggro() ) {
-                add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by attacking a friendly %s",
-                               critter.name(), self.name() );
-                critter.aggro_character = true;
-            }
-        } else if( critter.type->has_fear_trigger( mon_trigger::FRIEND_ATTACKED ) ) {
-            critter.morale -= 15;
-        } else if( critter.type->has_placate_trigger( mon_trigger::FRIEND_ATTACKED ) ) {
-            critter.anger -= 15;
-        }
-    }
+    ccb::internal::mon_split::react_to_friend_event(
+        self, here, source, mon_trigger::FRIEND_ATTACKED,
+        "%s's character aggro triggered by attacking a friendly %s" );
 }
 } // namespace
 
@@ -218,7 +203,8 @@ bool monster::melee_attack( Creature &target, float accuracy )
     // Note: currently this method must consume move even if attack hasn't actually happen
     // otherwise infinite loop will happen
     mod_moves( -type->attack_cost );
-    if( is_weather_frozen() || is_weather_dormant() || this == &target || !is_adjacent( &target, true ) ) {
+    if( is_weather_frozen() || is_weather_dormant() || this == &target ||
+        !is_adjacent( &target, true ) ) {
         return false;
     }
     if( !sees( here, target ) && !target.is_hallucination() ) {
@@ -622,8 +608,8 @@ void Character::on_monster_melee_outcome( const monster &attacker, const Charact
                     play_hurt_sfx( false );
                 }
                 ccb::sim::messages::push( attacker.world(),  m_bad, _( "%1$s hits your %2$s." ),
-                         u_see_me ? attacker.disp_name( false, true ) : _( "Something" ),
-                         body_part_name_accusative( bp_hit ) );
+                                          u_see_me ? attacker.disp_name( false, true ) : _( "Something" ),
+                                          body_part_name_accusative( bp_hit ) );
             } else {
                 ccb::sim::messages::push( attacker.world(),  m_bad, _( "Something hits your %s." ),
                                           body_part_name_accusative( bp_hit ) );
@@ -647,10 +633,10 @@ void Character::on_monster_melee_outcome( const monster &attacker, const Charact
         if( !in_sleep_state() ) {
             if( monster_missed ) {
                 ccb::sim::messages::push( attacker.world(),  _( "%1$s misses %2$s!" ),
-                         u_see_me ? attacker.disp_name( false, true ) : _( "Something" ), disp_name() );
+                                          u_see_me ? attacker.disp_name( false, true ) : _( "Something" ), disp_name() );
             } else {
                 ccb::sim::messages::push( attacker.world(),  _( "%1$s dodges %2$s attack." ),
-                         disp_name(), u_see_me ? attacker.name() : _( "something" ) );
+                                          disp_name(), u_see_me ? attacker.name() : _( "something" ) );
             }
         }
     } else if( dealt_any ) {
@@ -661,8 +647,8 @@ void Character::on_monster_melee_outcome( const monster &attacker, const Charact
                                       total_dealt );
         } else {
             ccb::sim::messages::push( attacker.world(),  _( "%1$s hits %2$s %3$s." ),
-                     u_see_me ? attacker.disp_name( false, true ) : _( "Something" ),
-                     disp_name( true ), body_part_name_accusative( bp_hit ) );
+                                      u_see_me ? attacker.disp_name( false, true ) : _( "Something" ),
+                                      disp_name( true ), body_part_name_accusative( bp_hit ) );
         }
     } else {
         ccb::sim::messages::push( attacker.world(),
@@ -703,8 +689,8 @@ void monster::on_monster_melee_outcome( const monster &attacker, const Character
     } else if( options_manager::get_option<bool>( ( world() != nullptr ? world()->options() : nullptr ),
                "LOG_MONSTER_ATTACK_MONSTER" ) ) {
         ccb::sim::messages::push( attacker.world(),  _( "%1$s hits %2$s but is stopped by its %3$s." ),
-                 u_see_me ? attacker.disp_name( false, true ) : _( "Something" ),
-                 disp_name(), skin_name() );
+                                  u_see_me ? attacker.disp_name( false, true ) : _( "Something" ),
+                                  disp_name(), skin_name() );
     }
 }
 

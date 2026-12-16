@@ -223,7 +223,8 @@ bool monster::mating_angry() const
     return mating_angry;
 }
 
-static bool sees_level( const map &here, const std::bitset<OVERMAP_LAYERS> &seen_levels, const int z )
+static bool sees_level( const map &here, const std::bitset<OVERMAP_LAYERS> &seen_levels,
+                        const int z )
 {
     return here.inbounds_z( z ) && seen_levels.test( here.layer_for_z( z ) );
 }
@@ -234,7 +235,9 @@ static void plan_monster_npc_targets( monster &mon, const map &here,
 {
     const ccb::sim::WorldRuntime *const rt = mon.world();
     cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    monster_motion_profile::frame *const profile = rt->active_monster_motion_profile();
     for( npc &who : rt->creatures()->all_npcs() ) {
+        monster_motion_profile::increment( profile, monster_motion_profile::counter::npc_visits );
         const mf_attitude faction_att = mon.faction.obj().attitude( who.get_monster_faction() );
         if( faction_att == MFA_NEUTRAL || faction_att == MFA_FRIENDLY ||
             !sees_level( here, seen_levels, who.posz() ) ) {
@@ -295,8 +298,9 @@ static void plan_monster_npc_targets( monster &mon, const map &here,
 
 static void plan_monster_reachable_and_swarm( monster &mon, map &here,
         const std::bitset<OVERMAP_LAYERS> &seen_levels, monster_plan &mon_plan,
-        int &valid_targets, int &turns_since_target )
+        int &valid_targets, int &turns_since_target, monster_motion_profile::scope &timing )
 {
+    namespace profile = monster_motion_profile;
     constexpr int max_turns_for_rate_limiting = 1800;
     constexpr double max_turns_to_skip = 600.0;
     const float rate_limiting_factor =
@@ -304,13 +308,15 @@ static void plan_monster_reachable_and_swarm( monster &mon, map &here,
     const int turns_to_skip = max_turns_to_skip * rate_limiting_factor;
     const ccb::sim::WorldRuntime *const rt = mon.world();
     cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    profile::frame *const active = rt->active_monster_motion_profile();
     creature_tracker &tracker = *rt->creatures();
     if( mon.friendly == 0 && ( turns_to_skip == 0 || turns_since_target % turns_to_skip == 0 ) ) {
         tracker.for_each_reachable( mon, [&mon]( const mfaction_id & other ) {
             const mf_attitude faction_att = mon.faction->attitude( other );
             return !( faction_att == MFA_NEUTRAL || faction_att == MFA_FRIENDLY );
         },
-        [&mon, &here, &seen_levels, &mon_plan, &valid_targets]( Creature * other ) {
+        [&mon, &here, &seen_levels, &mon_plan, &valid_targets, active]( Creature * other ) {
+            profile::increment( active, profile::counter::hostile_visits );
             if( !sees_level( here, seen_levels, other->posz() ) ) {
                 return;
             }
@@ -345,6 +351,7 @@ static void plan_monster_reachable_and_swarm( monster &mon, map &here,
         } );
     }
 
+    timing.next( profile::stage::plan_vehicle );
     if( !mon_plan.target ) {
         const std::set<tripoint_bub_ms> target_vehicles =
             ccb::domains::maps::get_moving_vehicle_targets( here, mon, MAX_VIEW_DISTANCE );
@@ -363,13 +370,16 @@ static void plan_monster_reachable_and_swarm( monster &mon, map &here,
                          ? std::min( turns_since_target + 1, max_turns_for_rate_limiting )
                          : 0;
 
-    const mfaction_id actual_faction = mon.friendly == 0 ? mon.faction : monfaction_player;
+    timing.next( profile::stage::plan_group );
+    const mfaction_id actual_faction = mon.friendly == 0 ?
+                                       static_cast<const mfaction_id &>( mon.faction ) : monfaction_player;
     mon_plan.swarms = mon_plan.swarms && mon_plan.target == nullptr;
     if( mon_plan.group_morale || mon_plan.swarms ) {
         tracker.for_each_reachable( mon, [actual_faction]( const mfaction_id & other ) {
             return actual_faction == other;
         },
-        [&mon, &here, &seen_levels, &mon_plan]( Creature * other ) {
+        [&mon, &here, &seen_levels, &mon_plan, active]( Creature * other ) {
+            profile::increment( active, profile::counter::group_visits );
             if( !sees_level( here, seen_levels, other->posz() ) ) {
                 return;
             }
@@ -484,6 +494,9 @@ static void commit_monster_plan_goal( monster &mon, map &here, Character &player
 
 void monster::plan()
 {
+    namespace profile = monster_motion_profile;
+    profile::frame *const active = ccb::internal::monmove_split::active_profile( *this );
+    profile::scope timing( active, profile::stage::plan_setup );
     if( is_weather_frozen() || is_weather_dormant() ) {
         return;
     }
@@ -497,6 +510,7 @@ void monster::plan()
     ccb::sim::WorldRuntime *const rt = world();
     cata_assert( rt != nullptr && rt->primary_character() != nullptr && rt->creatures() != nullptr );
     Character &player_character = rt->player();
+    timing.next( profile::stage::plan_player );
     if( has_flag( mon_flag_LOCKS_ON ) &&
         sees( here, player_character.pos_bub( here ), true ) ) {
         add_effect( effect_monster_locked_on, 2_minutes );
@@ -524,13 +538,15 @@ void monster::plan()
         }
         anger_cub_threatened( mon_plan );
     } else if( friendly != 0 && !mon_plan.docile ) {
+        timing.next( profile::stage::plan_friendly );
         const auto consider = [&]( monster & tmp ) {
+            profile::increment( active, profile::counter::friendly_visits );
             if( tmp.friendly == 0 && tmp.attitude_to( *this ) == Attitude::HOSTILE &&
                 sees_level( here, seen_levels, tmp.posz() ) ) {
                 const float rating = rate_target( tmp, mon_plan.dist, mon_plan.smart_planning );
                 const monster_target_choice choice = monster_target_selection(
-                    { mon_plan.dist, 0, mon_plan.fleeing },
-                    monster_target_kind::friendly_monster, rating ).result();
+                { mon_plan.dist, 0, mon_plan.fleeing },
+                monster_target_kind::friendly_monster, rating ).result();
                 if( choice.selected ) {
                     mon_plan.target = &tmp;
                 }
@@ -560,12 +576,15 @@ void monster::plan()
         return;
     }
 
+    timing.next( profile::stage::plan_npcs );
     int valid_targets = ( mon_plan.target == nullptr ) ? 0 : 1;
     plan_monster_npc_targets( *this, here, seen_levels, mon_plan, valid_targets );
+    timing.next( profile::stage::plan_hostile );
     mon_plan.fleeing = mon_plan.fleeing || ( mood == MATT_FLEE );
     plan_monster_reachable_and_swarm( *this, here, seen_levels, mon_plan, valid_targets,
-                                      turns_since_target );
+                                      turns_since_target, timing );
 
+    timing.next( profile::stage::plan_goal );
     if( type->has_special_attack( "OPERATE" ) && has_effect( effect_operating ) ) {
         friendly = 100;
         for( Creature *critter : ccb::domains::maps::get_creatures_in_radius( here, pos_bub(), 6 ) ) {
@@ -573,5 +592,6 @@ void monster::plan()
         }
     }
 
-    commit_monster_plan_goal( *this, here, player_character, mon_plan, patrol_route, next_patrol_point );
+    commit_monster_plan_goal( *this, here, player_character, mon_plan, patrol_route,
+                              next_patrol_point );
 }
