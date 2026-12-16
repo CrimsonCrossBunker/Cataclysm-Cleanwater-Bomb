@@ -28,6 +28,11 @@
 #include "sim/world/world_mutation_log.h"
 #include "sim/world/world_runtime_services.h" // IWYU pragma: export
 
+namespace monster_motion_profile
+{
+struct frame;
+} // namespace monster_motion_profile
+
 namespace ccb::sim
 {
 
@@ -56,6 +61,8 @@ enum class WorldDomainSlot : std::size_t {
     lua_hook_registry,
     safemode,
     dialogue_ui_window,
+    monster_path_batch,
+    monster_scent_batch,
     count
 };
 
@@ -412,6 +419,12 @@ class WorldRuntime
         RuntimeTransientState &transient_state() const noexcept {
             return transient_state_;
         }
+        monster_motion_profile::frame *&monster_motion_profile_slot() const noexcept {
+            return monster_motion_profile_;
+        }
+        monster_motion_profile::frame *active_monster_motion_profile() const noexcept {
+            return monster_motion_profile_;
+        }
 
         std::shared_ptr<void> domain_slot( WorldDomainSlot slot ) const noexcept;
         std::shared_ptr<void> &domain_slot( WorldDomainSlot slot ) noexcept;
@@ -523,6 +536,7 @@ class WorldRuntime
         int non_blocking_choices_depth_ = 0;
         mutable std::deque<protocol::ChoiceAnswer> transient_choice_answers_;
         mutable ChoiceSession interactive_fallback_session_;
+        mutable monster_motion_profile::frame *monster_motion_profile_ = nullptr;
         mutable std::chrono::steady_clock::time_point activity_interrupt_poll_time_ =
             std::chrono::steady_clock::now();
         mutable std::chrono::steady_clock::time_point map_cache_trim_retry_after_ =

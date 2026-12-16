@@ -36,6 +36,8 @@ struct creature_tracker::reachability_state {
 struct creature_tracker::target_candidate_state {
     monster_target_candidates table{ MAX_VIEW_DISTANCE };
     std::unordered_map<const monster *, std::size_t> slots;
+    std::vector<shared_ptr_fast<monster>> members;
+    std::uint64_t friendliness_revision = 0;
 };
 
 map &creature_tracker_map( const creature_tracker &ct );

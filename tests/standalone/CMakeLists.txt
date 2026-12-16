@@ -374,6 +374,25 @@ add_executable(component_codec_test
 target_include_directories(component_codec_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME component_codec COMMAND component_codec_test)
 
+add_executable(monster_motion_kernel_test
+    monster_motion_test.cpp
+    "${CCB_ROOT}/tests/monster_motion_profile_test.cpp"
+    "${CCB_ROOT}/tests/monster_batch_policy_test.cpp"
+    "${CCB_ROOT}/tests/monster_disposition_test.cpp"
+    "${CCB_ROOT}/tests/route_snapshot_test.cpp"
+    "${CCB_ROOT}/tests/monster_scent_search_test.cpp"
+    "${CCB_ROOT}/tests/monster_candidate_reuse_test.cpp"
+    "${CCB_ROOT}/src/domains/map/route_snapshot.cpp"
+    "${CCB_ROOT}/src/domains/creatures/monster_scent_search.cpp"
+    "${CCB_ROOT}/src/session/monster_target_candidates.cpp"
+    "${CCB_ROOT}/src/session/thread_pool.cpp"
+    "${CCB_ROOT}/src/session/compute_budget.cpp")
+target_include_directories(monster_motion_kernel_test PRIVATE "${CCB_ROOT}/src" "${CCB_ROOT}/tests")
+target_include_directories(monster_motion_kernel_test SYSTEM PRIVATE "${CCB_ROOT}/src/third-party")
+target_link_libraries(monster_motion_kernel_test PRIVATE Threads::Threads)
+add_test(NAME monster_motion_kernels COMMAND monster_motion_kernel_test)
+set_tests_properties(monster_motion_kernels PROPERTIES TIMEOUT 30)
+
 add_executable(stage5b_isolation_test
     stage5b_isolation_test.cpp
     "${CCB_ROOT}/src/protocol/command.cpp"

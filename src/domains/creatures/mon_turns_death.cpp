@@ -42,7 +42,8 @@ void process_monster_emit_fields( const monster &mon, map &here )
     if( mon.is_hallucination() ) {
         return;
     }
-    const ccb::sim::WorldRuntime *const emit_world = mon.world() != nullptr ? mon.world() : here.world();
+    const ccb::sim::WorldRuntime *const emit_world = mon.world() != nullptr ? mon.world() :
+            here.world();
     for( const std::pair<const emit_id, time_duration> &e : mon.type->emit_fields ) {
         if( !calendar::once_every( emit_world, e.second ) ) {
             continue;
@@ -184,7 +185,7 @@ void monster::reset_special_rng( const std::string &special_name )
                 talker::create( rt->primary_character() ) : nullptr );
     d.bind_world( world() );
     set_special( special_name, ccb::sim::random::range( world(), 0,
-                                    type->special_attacks.at( special_name )->cooldown.evaluate( d ) ) );
+                 type->special_attacks.at( special_name )->cooldown.evaluate( d ) ) );
 }
 
 void monster::set_special( const std::string &special_name, int time )
@@ -200,14 +201,14 @@ void monster::disable_special( const std::string &special_name )
 bool monster::special_available( std::string_view special_name ) const
 {
     std::map<std::string, mon_special_attack>::const_iterator iter = special_attacks.find(
-            special_name );
+                special_name );
     return iter != special_attacks.end() && iter->second.enabled && iter->second.cooldown == 0;
 }
 
 bool monster::has_special( const std::string &special_name ) const
 {
     std::map<std::string, mon_special_attack>::const_iterator iter = special_attacks.find(
-            special_name );
+                special_name );
     return iter != special_attacks.end() && iter->second.enabled;
 }
 
@@ -355,28 +356,9 @@ static void notify_nearby_friends_of_monster_death( const monster &mon, const Cr
     if( rt == nullptr || rt->creatures() == nullptr || rt->active_map_context() == nullptr ) {
         return;
     }
-    const int light = ccb::domains::game::light_level( *rt, mon.posz() );
-    map &here = target_map( mon );
-    for( monster &critter : rt->creatures()->all_monsters() ) {
-        if( critter.faction->attitude( mon.faction ) != MFA_FRIENDLY ) {
-            continue;
-        }
-        if( here.sees( critter.pos_bub( here ), mon.pos_bub( here ), light ) ) {
-            if( critter.type->has_anger_trigger( mon_trigger::FRIEND_DIED ) ) {
-                critter.anger += 15;
-                if( nkiller != nullptr && nkiller->triggers_monster_character_aggro() ) {
-                    add_msg_debug( debugmode::DF_MONSTER,
-                                   "%s's character aggro triggered by killing a friendly %s",
-                                   critter.name(), mon.name() );
-                    critter.aggro_character = true;
-                }
-            } else if( critter.type->has_fear_trigger( mon_trigger::FRIEND_DIED ) ) {
-                critter.morale -= 15;
-            } else if( critter.type->has_placate_trigger( mon_trigger::FRIEND_DIED ) ) {
-                critter.anger -= 15;
-            }
-        }
-    }
+    ccb::internal::mon_split::react_to_friend_event(
+        mon, target_map( mon ), nkiller, mon_trigger::FRIEND_DIED,
+        "%s's character aggro triggered by killing a friendly %s" );
 }
 
 void monster::die( map *here, Creature *nkiller )
@@ -438,7 +420,8 @@ void monster::die( map *here, Creature *nkiller )
 
     ccb::sim::scripting::domain_script_port( rt ).invoke_monster_death_handler(
         type->id.str(), type->mdeath_effect.lua_platform_mod,
-        type->mdeath_effect.lua_platform_handler, *this, killer, ccb::sim::scripting::to_domain_point3( pos_abs() ) );
+        type->mdeath_effect.lua_platform_handler, *this, killer,
+        ccb::sim::scripting::to_domain_point3( pos_abs() ) );
 
     if( nkiller ) {
         set_hp( nkiller->modify_overkill_damage( get_hp() ) );
@@ -519,7 +502,7 @@ void monster::drop_items_on_death( map *here, item *corpse ) const
 
         // add stuff that could be worn or strapped to the creature
         if( it.is_armor() ) {
-            ccb::domains::items::force_insert_item( *(corpse),  it, pocket_type::CONTAINER );
+            ccb::domains::items::force_insert_item( *( corpse ),  it, pocket_type::CONTAINER );
         }
     }
 
@@ -532,7 +515,7 @@ void monster::drop_items_on_death( map *here, item *corpse ) const
             for( item *worn_it : corpse->all_items_top() ) {
                 item_location loc;
                 std::pair<item_location, item_pocket *> internal_pocket =
-                    ccb::domains::items::best_pocket( *(worn_it),  it, loc, nullptr, false, true );
+                    ccb::domains::items::best_pocket( *( worn_it ),  it, loc, nullptr, false, true );
                 if( internal_pocket.second != nullptr &&
                     ( current_best.second == nullptr ||
                       current_best.second->better_pocket( *internal_pocket.second, it ) ) ) {
@@ -542,7 +525,7 @@ void monster::drop_items_on_death( map *here, item *corpse ) const
             if( current_best.second != nullptr ) {
                 current_best.second->insert_item( it );
             } else {
-                ccb::domains::items::force_insert_item( *(corpse),  it, pocket_type::CONTAINER );
+                ccb::domains::items::force_insert_item( *( corpse ),  it, pocket_type::CONTAINER );
             }
         }
     }

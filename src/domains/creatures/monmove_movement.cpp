@@ -117,12 +117,15 @@ static void update_monster_move_path( monster &mon, map &here,
     if( !path.empty() && rl_dist( mon.pos_bub(), path.front() ) < 2 && path.back() == local_dest ) {
         return;
     }
+    monster_motion_profile::frame *const profile = ccb::internal::monmove_split::active_profile( mon );
     if( can_pf() ) {
+        monster_motion_profile::increment( profile, monster_motion_profile::counter::routes );
         path = ccb::domains::maps::route( here, mon, pathfinding_target::point( local_dest ) );
         if( path.empty() ) {
             inc_pf_cd();
         }
     } else {
+        monster_motion_profile::increment( profile, monster_motion_profile::counter::straight_routes );
         path = ccb::domains::maps::straight_route( here, mon.pos_bub(), local_dest );
         if( !path.empty() && std::any_of( path.begin(), path.end(), mon.get_path_avoid() ) ) {
             path.clear();
@@ -143,11 +146,15 @@ static bool resolve_monster_move_destination( monster &mon, map &here,
         creature_tracker &creatures, std::vector<tripoint_bub_ms> &path,
         const std::function<bool()> &can_pf,
         const std::function<void()> &reset_pf_cd, const std::function<void()> &inc_pf_cd,
-        tripoint_bub_ms &destination, bool &pathed )
+        tripoint_bub_ms &destination, bool &pathed, monster_motion_profile::scope &timing )
 {
+    namespace profile = monster_motion_profile;
+    profile::frame *const active = ccb::internal::monmove_split::active_profile( mon );
+    timing.next( profile::stage::move_neighbors );
     bool moved = false;
     bool try_to_move = false;
     for( const tripoint_bub_ms &dest : here.points_in_radius( mon.pos_bub(), 1, 1 ) ) {
+        profile::increment( active, profile::counter::neighbor_checks );
         if( dest != mon.pos_bub() && mon.can_move_to( dest ) &&
             creatures.creature_at( dest, true ) == nullptr ) {
             try_to_move = true;
@@ -155,6 +162,7 @@ static bool resolve_monster_move_destination( monster &mon, map &here,
         }
     }
 
+    timing.next( profile::stage::move_path );
     tripoint_bub_ms local_dest = here.get_bub( mon.get_dest() );
     if( try_to_move ) {
         bool move_without_target = false;
@@ -173,6 +181,7 @@ static bool resolve_monster_move_destination( monster &mon, map &here,
             }
         }
     }
+    timing.next( profile::stage::move_scent_sound );
     if( !moved && try_monster_scent_or_wander_dest( mon, here, destination ) ) {
         moved = true;
     }
@@ -312,8 +321,10 @@ static monster_step_selection select_monster_move_step( monster &mon, map &here,
 
 static void run_monster_turn_specials(
     monster &mon, std::map<std::string, mon_special_attack, std::less<>> &special_attacks,
-    const bool pacified )
+    const bool pacified, monster_motion_profile::scope &timing )
 {
+    namespace profile = monster_motion_profile;
+    timing.next( profile::stage::move_behavior );
     behavior::monster_oracle_t oracle( &mon );
     behavior::tree goals;
     goals.add( mon.type->get_goals() );
@@ -323,6 +334,7 @@ static void run_monster_turn_specials(
         special_attacks.count( action ) != 0 ) {
         mon.reset_special( action );
     }
+    timing.next( profile::stage::move_specials );
 
     if( mon.has_flag( json_flag_CANNOT_ATTACK ) ) {
         return;
@@ -386,7 +398,8 @@ static void execute_resolved_monster_move(
     const ccb::sim::creatures::MonsterPerceptionSnapshot &snap,
     const tripoint_bub_ms &destination, bool moved, const bool pathed,
     const bool pacified, const tripoint_abs_ms &drag_to, Character *dragged_foe,
-    std::vector<tripoint_bub_ms> &path, const Character &player_character )
+    std::vector<tripoint_bub_ms> &path, const Character &player_character,
+    monster_motion_profile::scope &timing )
 {
     tripoint_abs_ms next_step;
     const bool can_open_doors = mon.has_flag( mon_flag_CAN_OPEN_DOORS ) && !mon.is_hallucination();
@@ -396,6 +409,7 @@ static void execute_resolved_monster_move(
         moved = selection.selected;
         next_step = selection.destination;
     }
+    timing.next( monster_motion_profile::stage::move_commit );
     if( moved ) {
         const ccb::protocol::WorldCommand move_cmd = ccb::sim::creatures::make_ai_walk_command(
                     ccb::protocol::ActorRef::from_monster( snap.monster_uid ),
@@ -413,7 +427,8 @@ static void execute_resolved_monster_move(
         mon.stumble_voluntary();
         path.clear();
     }
-    if( mon.has_effect( effect_led_by_leash ) && rl_dist( mon.pos_abs(), player_character.pos_abs() ) > 2 ) {
+    if( mon.has_effect( effect_led_by_leash ) &&
+        rl_dist( mon.pos_abs(), player_character.pos_abs() ) > 2 ) {
         mon.remove_effect( effect_led_by_leash );
         ccb::sim::messages::push( player_character.world(),  m_info, _( "You lose hold of a leash." ) );
     }
@@ -438,8 +453,39 @@ static void update_monster_move_facing( monster &mon, const tripoint_bub_ms &des
     }
 }
 
+static bool check_monster_vehicle_move_gate(
+    monster &mon, const map &here, ccb::sim::creatures::MonsterPerceptionSnapshot &snap )
+{
+    const optional_vpart_position ovp = here.veh_at( mon.pos_bub() );
+    if( mon.has_effect( effect_harnessed ) ) {
+        if( !ovp.part_with_feature( "ANIMAL_CTRL", true ) ) {
+            mon.remove_effect( effect_harnessed );
+        } else {
+            snap.harnessed_in_vehicle = true;
+        }
+    }
+    const std::optional<vpart_reference> vp_boardable = ovp.part_with_feature( "BOARDABLE", true );
+    if( vp_boardable && mon.friendly != 0 ) {
+        const vehicle &veh = vp_boardable->vehicle();
+        if( veh.is_moving() && veh.get_monster( here, vp_boardable->part_index() ) ) {
+            snap.friendly_in_moving_vehicle = true;
+        }
+    }
+    if( snap.harnessed_in_vehicle || snap.friendly_in_moving_vehicle ) {
+        const auto gate = ccb::sim::creatures::plan_monster_turn_gate( snap );
+        if( gate.directive == ccb::sim::creatures::MonsterPlanDirective::wait_zero_moves ) {
+            mon.set_moves( 0 );
+            return true;
+        }
+    }
+    return false;
+}
+
 void monster::move()
 {
+    namespace profile = monster_motion_profile;
+    profile::scope timing( ccb::internal::monmove_split::active_profile( *this ),
+                           profile::stage::move_setup );
     if( is_weather_frozen() || is_weather_dormant() ) {
         moves = 0;
         return;
@@ -460,8 +506,9 @@ void monster::move()
     const tripoint_abs_ms drag_to = pos_abs();
     const bool pacified = has_effect( effect_pacified );
 
-    run_monster_turn_specials( *this, special_attacks, pacified );
+    run_monster_turn_specials( *this, special_attacks, pacified, timing );
 
+    timing.next( profile::stage::move_effects );
     Character *dragged_foe = find_dragged_foe();
     nursebot_operate( dragged_foe );
     gravity_check();
@@ -495,29 +542,11 @@ void monster::move()
     if( friendly > 0 ) {
         --friendly;
     }
-    const optional_vpart_position ovp = here.veh_at( pos_bub() );
-    if( has_effect( effect_harnessed ) ) {
-        if( !ovp.part_with_feature( "ANIMAL_CTRL", true ) ) {
-            remove_effect( effect_harnessed );
-        } else {
-            snap.harnessed_in_vehicle = true;
-        }
-    }
-    const std::optional<vpart_reference> vp_boardable = ovp.part_with_feature( "BOARDABLE", true );
-    if( vp_boardable && friendly != 0 ) {
-        const vehicle &veh = vp_boardable->vehicle();
-        if( veh.is_moving() && veh.get_monster( here, vp_boardable->part_index() ) ) {
-            snap.friendly_in_moving_vehicle = true;
-        }
-    }
-    if( snap.harnessed_in_vehicle || snap.friendly_in_moving_vehicle ) {
-        gate = ccb::sim::creatures::plan_monster_turn_gate( snap );
-        if( gate.directive == ccb::sim::creatures::MonsterPlanDirective::wait_zero_moves ) {
-            moves = 0;
-            return;
-        }
+    if( check_monster_vehicle_move_gate( *this, here, snap ) ) {
+        return;
     }
 
+    timing.next( profile::stage::move_attitude );
     const monster_attitude current_attitude =
         resolve_monster_current_attitude( *this, player_character );
     bool moved_below = false;
@@ -545,12 +574,13 @@ void monster::move()
         reset_pathfinding_cd();
     }, [this]() {
         increment_pathfinding_cd();
-    }, destination, pathed );
+    }, destination, pathed, timing );
 
+    timing.next( profile::stage::move_selection );
     update_monster_move_facing( *this, destination );
     execute_resolved_monster_move(
         *this, here, creatures, snap, destination, moved, pathed, pacified,
-        drag_to, dragged_foe, path, player_character );
+        drag_to, dragged_foe, path, player_character, timing );
 }
 
 Character *monster::find_dragged_foe()

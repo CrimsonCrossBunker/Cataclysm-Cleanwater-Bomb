@@ -24,6 +24,7 @@ static constexpr int SCENT_RADIUS = 40;
 
 void scent_map::reset()
 {
+    ++revision_;
     for( auto &elem : grscent ) {
         for( int &val : elem ) {
             val = 0;
@@ -34,6 +35,7 @@ void scent_map::reset()
 
 void scent_map::decay()
 {
+    ++revision_;
     for( auto &elem : grscent ) {
         for( int &val : elem ) {
             val = std::max( 0, val - 1 );
@@ -43,6 +45,7 @@ void scent_map::decay()
 
 void scent_map::shift( const point_rel_ms &sm_shift )
 {
+    ++revision_;
     // Set up iteration such that we ensure data has been moved before
     // it's overwritten.
     const int x_start = sm_shift.x() >= 0 ? 0 : MAPSIZE_X - 1;
@@ -77,6 +80,7 @@ void scent_map::set( const tripoint_bub_ms &p, int value, const scenttype_id &ty
 
 void scent_map::set_unsafe( const tripoint_bub_ms &p, int value, const scenttype_id &type )
 {
+    ++revision_;
     grscent[p.x()][p.y()] = value;
     if( !type.is_empty() ) {
         typescent = type;
@@ -92,6 +96,16 @@ int scent_map::get_unsafe( const tripoint_bub_ms &p ) const
 scenttype_id scent_map::get_type() const
 {
     return typescent;
+}
+
+std::vector<int> scent_map::snapshot_values() const
+{
+    std::vector<int> result;
+    result.reserve( MAPSIZE_X * MAPSIZE_Y );
+    for( const auto &column : grscent ) {
+        result.insert( result.end(), column.begin(), column.end() );
+    }
+    return result;
 }
 
 scenttype_id scent_map::get_type( const tripoint_bub_ms &p ) const
@@ -115,7 +129,7 @@ bool scent_map::inbounds( const tripoint_bub_ms &p ) const
     const int levz = here.get_abs_sub().z();
     const bool scent_map_z_level_inbounds = ( p.z() == levz ) ||
                                             ( std::abs( p.z() - levz ) == SCENT_MAP_Z_REACH &&
-                                                ccb::domains::maps::valid_move( here,  p, tripoint_bub_ms( p.xy(), levz ), false, true ) );
+                                                    ccb::domains::maps::valid_move( here,  p, tripoint_bub_ms( p.xy(), levz ), false, true ) );
     if( !scent_map_z_level_inbounds ) {
         return false;
     }
@@ -145,6 +159,7 @@ void scent_map::update( const tripoint_bub_ms &center, map &m )
         return;
     }
 
+    ++revision_;
     // note: the next four intermediate matrices need to be at least
     // [2*SCENT_RADIUS+3][2*SCENT_RADIUS+1] in size to hold enough data
     // The code I'm modifying used [MAPSIZE_X]. I'm staying with that to avoid new bugs.
@@ -168,8 +183,9 @@ void scent_map::update( const tripoint_bub_ms &center, map &m )
     const int diffusivity = 100;
 
     // The new scent flag searching function. Should be wayyy faster than the old one.
-    ccb::domains::maps::scent_blockers( m,  blocks_scent, reduces_scent, point_bub_ms( scentmap_minx - 1, scentmap_miny - 1 ),
-                      point_bub_ms( scentmap_maxx + 1, scentmap_maxy + 1 ) );
+    ccb::domains::maps::scent_blockers( m,  blocks_scent, reduces_scent,
+                                        point_bub_ms( scentmap_minx - 1, scentmap_miny - 1 ),
+                                        point_bub_ms( scentmap_maxx + 1, scentmap_maxy + 1 ) );
     // Sum neighbors in the y direction.  This way, each square gets called 3 times instead of 9
     // times. This cost us an extra loop here, but it also eliminated a loop at the end, so there
     // is a net performance improvement over the old code. Could probably still be better.

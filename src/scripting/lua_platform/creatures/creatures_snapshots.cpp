@@ -315,7 +315,7 @@ static sol::table monster_disposition_state(
     sol::table result = lua.create_table();
     result["anger"] = entry.anger;
     result["morale"] = entry.morale;
-    result["friendly"] = entry.friendly;
+    result["friendly"] = static_cast<int>( entry.friendly );
     result["friendly_active"] = entry.friendly != 0;
     return result;
 }

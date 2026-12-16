@@ -142,14 +142,16 @@ class creature_tracker
         npc *find_npc( character_id id ) const;
         npc *find_npc_by_unique_id( const std::string &unique_id ) const;
         template<typename T = Creature>
-        T *critter_by_id( const character_id &id ) const;
+        T * critter_by_id( const character_id &id ) const;
         template<typename T = Creature>
         shared_ptr_fast<T> shared_from( const T &critter ) const;
         tracker_creature_range all_creatures() const;
         tracker_monster_range all_monsters() const;
         tracker_npc_range all_npcs() const;
-        std::vector<Creature *> get_creatures_if( const std::function<bool( const Creature & )> &pred ) const;
-        std::vector<Character *> get_characters_if( const std::function<bool( const Character & )> &pred ) const;
+        std::vector<Creature *> get_creatures_if( const std::function<bool( const Creature & )> &pred )
+        const;
+        std::vector<Character *> get_characters_if( const std::function<bool( const Character & )> &pred )
+        const;
         std::vector<npc *> get_npcs_if( const std::function<bool( const npc & )> &pred ) const;
         Creature *get_creature_if( const std::function<bool( const Creature & )> &pred ) const;
         /**
@@ -223,7 +225,10 @@ class creature_tracker
          */
         bool add( const shared_ptr_fast<monster> &critter );
         size_t size() const;
-        // Conservative, ordered candidates for friendly-monster target searches.
+        bool faction_has_reachable_characters( const mfaction_id &faction ) const {
+            return reachability_character_factions_.count( faction ) != 0;
+        }
+        // Conservative, ordered non-friendly candidates for friendly-monster searches.
         // False asks the caller to use the original full-list traversal.
         bool nearby_monster_targets( const tripoint_abs_ms &origin,
                                      std::vector<shared_ptr_fast<monster>> &out );
@@ -342,6 +347,10 @@ class creature_tracker
         double reachability_bitmap_cost_ms_ = 0.0; // NOLINT(cata-serialize)
         struct target_candidate_state;
         std::unique_ptr<target_candidate_state> target_candidates_; // NOLINT(cata-serialize)
+        std::uint64_t friendliness_revision_ = 0; // NOLINT(cata-serialize)
+        std::uint64_t faction_revision_ = 0; // NOLINT(cata-serialize)
+        std::uint64_t reachability_faction_revision_ = 0; // NOLINT(cata-serialize)
+        std::unordered_set<mfaction_id> reachability_character_factions_; // NOLINT(cata-serialize)
         ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
         shared_ptr_fast<Character> primary_character_shared_; // NOLINT(cata-serialize)
 

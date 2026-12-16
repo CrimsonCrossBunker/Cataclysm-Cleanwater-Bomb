@@ -181,6 +181,8 @@ static void apply_monster_move_trails( monster &mon, map &here, const tripoint_b
 bool monster::move_to( const tripoint_bub_ms &p, bool force, bool step_on_critter,
                        const float stagger_adjustment )
 {
+    monster_motion_profile::scope timing( ccb::internal::monmove_split::active_profile( *this ),
+                                          monster_motion_profile::stage::step );
     map &here = target_map( *this );
     const tripoint_bub_ms pos = pos_bub( here );
 
@@ -361,6 +363,8 @@ bool try_push_critter_onto_dest( monster &pusher, monster &critter, map &here,
 
 bool monster::push_to( const tripoint_bub_ms &p, const int boost, const size_t depth )
 {
+    monster_motion_profile::scope timing( ccb::internal::monmove_split::active_profile( *this ),
+                                          monster_motion_profile::stage::push );
     map &here = target_map( *this );
 
     if( is_hallucination() ) {
@@ -479,6 +483,8 @@ void monster::stumble_involuntary()
  */
 void monster::stumble_base( const bool is_voluntary )
 {
+    monster_motion_profile::scope timing( ccb::internal::monmove_split::active_profile( *this ),
+                                          monster_motion_profile::stage::stumble );
     // Only move every 10 turns.
     if( !ccb::sim::random::chance( world(),  10 ) ) {
         return;

@@ -190,7 +190,7 @@ sol::table snapshot_creature(
     if( const monster *mon = creature.as_monster() ) {
         result["type_id"] = mon->type->id.str();
         result["friendly"] = mon->friendly != 0;
-        result["friendly_value"] = mon->friendly;
+        result["friendly_value"] = static_cast<int>( mon->friendly );
         result["anger"] = mon->anger;
         result["morale"] = mon->morale;
         result["difficulty"] =
@@ -290,7 +290,7 @@ sol::table creature_has_flag_text(
 {
     sol::state_view state( lua );
     const native_handle_result<Creature> resolved = handle.resolve_creature(
-            runtime_generation, world_generation );
+                runtime_generation, world_generation );
     if( !resolved ) {
         return make_game_error_result( state, *resolved.error );
     }
@@ -299,7 +299,7 @@ sol::table creature_has_flag_text(
                 character->has_flag( json_character_flag( flag ) ) ) );
     }
     return make_game_value_result( state, sol::make_object( state,
-            resolved.value->has_flag( flag_id( flag ) ) ) );
+                                   resolved.value->has_flag( flag_id( flag ) ) ) );
 }
 
 sol::table creature_has_body_type(

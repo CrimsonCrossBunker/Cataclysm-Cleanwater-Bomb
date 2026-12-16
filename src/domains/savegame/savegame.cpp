@@ -409,6 +409,7 @@ void unserialize( ccb::sim::WorldRuntime &wr, std::string fin )
 
 void scent_map::deserialize( const std::string &data, bool is_type )
 {
+    ++revision_;
     std::istringstream buffer( data );
     buffer.imbue( std::locale::classic() );
     if( is_type ) {
