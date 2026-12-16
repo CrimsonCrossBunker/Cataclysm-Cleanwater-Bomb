@@ -10,11 +10,14 @@
     #include <emscripten.h>
 #endif
 
+#include <chrono>
 #include <cstddef>
+#include <exception>
 #include <functional>
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 #include "domains/game/action.h"
 #include "activities/activity_type.h"
@@ -121,7 +124,7 @@ void simulate_turn_prefix_clock( ccb::sim::WorldRuntime &wr )
 }
 
 void autosave_on_schedule_or_pressure( ccb::sim::WorldRuntime &wr,
-        const ccb::sim::session::IMpSessionHooks *hooks, map &m )
+                                       const ccb::sim::session::IMpSessionHooks *hooks, map &m )
 {
     if( calendar::once_every( wr,
                               1_turns * options_manager::get_option<int>( wr.options(),
@@ -133,7 +136,7 @@ void autosave_on_schedule_or_pressure( ccb::sim::WorldRuntime &wr,
         return;
     }
     std::size_t resident_capacity = 0;
-    const auto accumulate_capacity = [&]( const map &terrain ) {
+    const auto accumulate_capacity = [&]( const map & terrain ) {
         const std::size_t width = terrain.getmapsize();
         const std::size_t levels = terrain.supports_zlevels() ? OVERMAP_LAYERS : 1;
         resident_capacity += width * width * levels;
@@ -148,11 +151,47 @@ void autosave_on_schedule_or_pressure( ccb::sim::WorldRuntime &wr,
     }
 }
 
+void reclaim_nonresident_submaps( ccb::sim::WorldRuntime &wr,
+                                  const ccb::sim::session::IMpSessionHooks *hooks, map &m )
+{
+    if( wr.submaps() == nullptr ) {
+        return;
+    }
+    auto &retry_after = wr.map_cache_trim_retry_after();
+    const auto now = std::chrono::steady_clock::now();
+    if( now < retry_after ) {
+        return;
+    }
+    std::vector<std::reference_wrapper<const map>> resident;
+    std::size_t resident_capacity = 0;
+    const auto collect_resident = [&]( const map & terrain ) {
+        resident.emplace_back( terrain );
+        const std::size_t width = terrain.getmapsize() + 4;
+        resident_capacity += width * width * OVERMAP_LAYERS;
+    };
+    if( hooks != nullptr && hooks->has_regions( wr ) ) {
+        hooks->visit_resident_maps( wr, m, collect_resident );
+    } else {
+        collect_resident( m );
+    }
+    if( wr.submaps()->submap_count() <= resident_capacity + 512 ) {
+        return;
+    }
+    try {
+        if( wr.submaps()->trim( resident ) == 0 ) {
+            retry_after = now + std::chrono::seconds( 1 );
+        }
+    } catch( const std::exception &err ) {
+        DebugLog( D_WARNING, D_GAME ) << "Map cache eviction deferred: " << err.what();
+        retry_after = now + std::chrono::seconds( 30 );
+    }
+}
+
 void process_suffix_regions( ccb::sim::WorldRuntime &wr,
                              const ccb::sim::session::IMpSessionHooks *hooks, map &m,
                              scent_map &scent, overmapbuffer &omb )
 {
-    hooks->with_simulation_regions( wr, m, [&]( const map_simulation_regions *const regions ) {
+    hooks->with_simulation_regions( wr, m, [&]( const map_simulation_regions * const regions ) {
         if( regions == nullptr ) {
             return;
         }
@@ -167,7 +206,7 @@ void process_suffix_regions( ccb::sim::WorldRuntime &wr,
         ccb::domains::maps::process_fields( m, scent, *regions );
         ccb::domains::maps::process_items( m, regions );
         player_control_registry &controls = *wr.controls();
-        hooks->for_each_active_region( wr, [&]( const ccb::sim::session::ResidentRegionView &region ) {
+        hooks->for_each_active_region( wr, [&]( const ccb::sim::session::ResidentRegionView & region ) {
             map &terrain = *region.terrain;
             const swap_map context( terrain );
             if( const Character *actor = controls.find( player_id( region.player_id ) ).resolve( controls ) ) {
@@ -231,16 +270,16 @@ bool step_headless_turn( ccb::sim::WorldRuntime &wr, const bool process_avatar_a
     const prefix_activity_suppression_guard suppress_guard( sw, true );
 
     ccb::sim::TurnPhaseHooks hooks;
-    hooks.on_advance_clock = []( ccb::sim::WorldRuntime &runtime ) {
+    hooks.on_advance_clock = []( ccb::sim::WorldRuntime & runtime ) {
         simulate_turn_prefix_clock( runtime );
     };
-    hooks.on_pre_turn_systems = []( ccb::sim::WorldRuntime &runtime ) {
+    hooks.on_pre_turn_systems = []( ccb::sim::WorldRuntime & runtime ) {
         if( is_game_over( runtime ) ) {
             return;
         }
         simulate_turn_prefix_systems( runtime );
     };
-    hooks.on_actor_turns = [process_avatar_activities]( ccb::sim::WorldRuntime &runtime ) {
+    hooks.on_actor_turns = [process_avatar_activities]( ccb::sim::WorldRuntime & runtime ) {
         if( is_game_over( runtime ) ) {
             return;
         }
@@ -249,13 +288,13 @@ bool step_headless_turn( ccb::sim::WorldRuntime &wr, const bool process_avatar_a
             process_avatar_activity( sim.u, runtime, /*poll_interrupt=*/false );
         }
     };
-    hooks.on_world_systems = []( ccb::sim::WorldRuntime &runtime ) {
+    hooks.on_world_systems = []( ccb::sim::WorldRuntime & runtime ) {
         if( is_game_over( runtime ) ) {
             return;
         }
         simulate_turn_suffix_body( runtime );
     };
-    hooks.on_post_turn_commit = []( ccb::sim::WorldRuntime &runtime ) {
+    hooks.on_post_turn_commit = []( ccb::sim::WorldRuntime & runtime ) {
         if( is_game_over( runtime ) ) {
             return;
         }
@@ -343,6 +382,12 @@ void simulate_turn_prefix_systems( ccb::sim::WorldRuntime &wr )
         autosave_on_schedule_or_pressure( wr, hooks, m );
     }
 
+    // Reclaim saved, nonresident maps independently of autosave settings. No
+    // temporary simulation map is borrowed at this turn boundary.
+    if( !is_client && !sw.u.is_dead_state() ) {
+        reclaim_nonresident_submaps( wr, hooks, m );
+    }
+
     weather.update_weather();
 
     reset_light_level( wr );
@@ -403,7 +448,8 @@ void simulate_turn_suffix_body( ccb::sim::WorldRuntime &wr )
     overmapbuffer &omb = *wr.overmaps();
     // No-scent debug mutation has to be processed here or else it takes time to start working
     if( !sw.u.has_flag( json_flag_NO_SCENT ) ) {
-        scent.set( sw.u.pos_bub(), sw.u.body_state().scent, ccb::domains::character::get_type_of_scent( sw.u ) );
+        scent.set( sw.u.pos_bub(), sw.u.body_state().scent,
+                   ccb::domains::character::get_type_of_scent( sw.u ) );
         omb.set_scent( sw.u.pos_abs_omt(), sw.u.body_state().scent );
     }
     scent.update( sw.u.pos_bub(), m );
@@ -446,8 +492,8 @@ void simulate_turn_suffix_body( ccb::sim::WorldRuntime &wr )
         overmap_npc_move( wr, sw.u );
     }
     if( has_regions ) {
-        hooks->with_simulation_regions( wr, m, [&]( const map_simulation_regions *const regions ) {
-            hooks->visit_resident_maps( wr, m, [&]( map &terrain ) {
+        hooks->with_simulation_regions( wr, m, [&]( const map_simulation_regions * const regions ) {
+            hooks->visit_resident_maps( wr, m, [&]( map & terrain ) {
                 const swap_map context( terrain );
                 ccb::domains::maps::furniture_terrain_emit_fields( terrain, regions );
                 ccb::domains::maps::process_indoor_crops( terrain, regions );

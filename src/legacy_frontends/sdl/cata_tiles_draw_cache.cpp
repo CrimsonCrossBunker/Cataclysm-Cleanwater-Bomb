@@ -321,7 +321,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
     const half_open_rectangle<point> &bottom_any_tile_range = z_any_tile_range.back();
     if( draw_cache_state_.dirty ) {
         const visibility_type offscreen_type = cache.u_is_boomered ?
-                                             visibility_type::BOOMER_DARK : visibility_type::HIDDEN;
+                                               visibility_type::BOOMER_DARK : visibility_type::HIDDEN;
         rebuild_draw_cache_grid( here, you, cache, center, width, height, draw_min_z,
                                  min_visible, max_visible, top_any_tile_range, underwater_view,
                                  offscreen_type, npc_attack_rating_map, max_npc_effectiveness );
@@ -462,15 +462,19 @@ void cata_tiles::rebuild_draw_cache_grid( map &here, avatar &you, const visibili
 {
     CATA_PROFILE_SCOPE_NAMED( "tiles.draw_cache_rebuild" );
     draw_cache_rebuild_guard cache_rebuild( draw_cache_state_.dirty );
-    draw_points_cache_.tiles.set_first_z( here.min_z() );
-    draw_points_cache_.tiles.soft_clear();
-    overlay_strings_cache_.clear();
-    color_blocks_cache_ = {};
-
     const int min_col = top_any_tile_range.p_min.x;
     const int max_col = top_any_tile_range.p_max.x;
     const int min_row = top_any_tile_range.p_min.y;
     const int max_row = top_any_tile_range.p_max.y;
+
+    draw_points_cache_.tiles.set_first_z( here.min_z() );
+    // Reuse stable view buffers, but release obsolete rows/levels and
+    // oversized capacities when the visible footprint shrinks.
+    draw_points_cache_.tiles.prepare( draw_min_z, center.z(), min_row,
+                                      std::max( 0, max_row - min_row ),
+                                      std::max( 0, max_col - min_col ) );
+    overlay_strings_cache_.clear();
+    color_blocks_cache_ = {};
 
     draw_points_cache_.origin = here.get_abs(
                                     tripoint_bub_ms( min_visible.x, min_visible.y, draw_min_z ) );
