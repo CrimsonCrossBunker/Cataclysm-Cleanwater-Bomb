@@ -7,13 +7,9 @@ require("lua.bionic_effects.fcl_bio_railgun_install")
 
 
 
-require("book_items")
 
-require("generic_items")
 
-require("inherited_items")
 
-require("active_items")
 
 
 require("lua.comestibles")
