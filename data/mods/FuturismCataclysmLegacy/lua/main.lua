@@ -1,7 +1,5 @@
 require("lua.item_migrations")
 
-require("region_settings")
-
 require("lua.itemuse_triggers.fcl_cureall")
 require("lua.bionic_effects.fcl_blood_brain")
 require("lua.bionic_effects.fcl_bio_railgun_install")
