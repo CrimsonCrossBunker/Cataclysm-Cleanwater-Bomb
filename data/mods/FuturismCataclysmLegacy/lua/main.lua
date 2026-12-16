@@ -9,8 +9,6 @@ require("lua.nested_recipes")
 
 require("lua.speech")
 
-require("lua.ammunition_types")
-
 require("lua.snippets")
 
 require("lua.requirements")
