@@ -7,8 +7,6 @@ require("lua.bionic_effects.fcl_blood_brain")
 require("lua.bionic_effects.fcl_bio_railgun_install")
 require("lua.nested_recipes")
 
-require("lua.requirements")
-
 require("lua.disassembly")
 
 require("lua.weapon_recipes")
