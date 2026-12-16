@@ -403,23 +403,34 @@ void construct::done_deconstruct( const tripoint_bub_ms &p, Character &player_ch
                                       t.name() );
             return;
         }
-        if( t.deconstruct->deconstruct_above ) {
-            const tripoint_bub_ms top = p + tripoint::above;
-            if( here.has_furn( top ) ) {
-                ccb::sim::messages::push( player_character.world(),
-                                          _( "That %s can not be disassembled, since there is furniture above it." ), t.name() );
+        tripoint_bub_ms drop_pos = p;
+        if( is_z_transition_removable_terrain( here.ter( p ) ) ) {
+            if( !try_remove_z_transition_pair( here, p, &player_character, false ) ) {
                 return;
             }
-            done_deconstruct( top, player_character );
+            if( here.has_flag_ter( ter_furn_flag::TFLAG_NO_FLOOR, p ) &&
+                here.inbounds( player_character.pos_bub() ) ) {
+                drop_pos = player_character.pos_bub();
+            }
+        } else {
+            if( t.deconstruct->deconstruct_above ) {
+                const tripoint_bub_ms top = p + tripoint::above;
+                if( here.has_furn( top ) ) {
+                    ccb::sim::messages::push( player_character.world(),
+                                              _( "That %s can not be disassembled, since there is furniture above it." ), t.name() );
+                    return;
+                }
+                done_deconstruct( top, player_character );
+            }
+            here.ter_set( p, t.deconstruct->ter_set );
         }
-        here.ter_set( p, t.deconstruct->ter_set );
         ccb::sim::messages::push( player_character.world(),  _( "The %s is disassembled." ), t.name() );
 
         if( !t.base_item.is_null() ) {
-            here.spawn_item( p, t.base_item );
+            here.spawn_item( drop_pos, t.base_item );
         } else {
-            here.spawn_items( p, item_group::items_from( t.deconstruct->drop_group,
-                              calendar::now( here.world() ) ) );
+            here.spawn_items( drop_pos, item_group::items_from( t.deconstruct->drop_group,
+                    calendar::now( here.world() ) ) );
         }
 
         if( t.deconstruct->skill.has_value() ) {

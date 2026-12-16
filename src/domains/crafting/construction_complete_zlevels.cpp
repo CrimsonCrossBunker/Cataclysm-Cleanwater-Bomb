@@ -28,6 +28,10 @@
 
 static const itype_id itype_2x4( "2x4" );
 static const itype_id itype_rope_30( "rope_30" );
+static const ter_str_id ter_t_dirt( "t_dirt" );
+static const ter_str_id ter_t_floor( "t_floor" );
+static const ter_str_id ter_t_floor_noroof( "t_floor_noroof" );
+static const ter_str_id ter_t_ladder_down( "t_ladder_down" );
 static const ter_str_id ter_t_ladder_up( "t_ladder_up" );
 static const ter_str_id ter_t_lava( "t_lava" );
 static const ter_str_id ter_t_open_air( "t_open_air" );
@@ -251,6 +255,287 @@ void construct::add_roof( const tripoint_bub_ms &p, Character &who )
         return;
     }
     here.ter_set( above, roof );
+}
+
+namespace
+{
+
+enum class z_surface_kind {
+    stair_or_ladder,
+    wood_stair,
+    slope_cave,
+    ramp_base,
+    ramp_top
+};
+
+struct z_transition_spec {
+    std::string_view ter;
+    std::string_view partner_a;
+    std::string_view partner_b;
+    std::string_view partner_c;
+    bool partner_is_above;
+    z_surface_kind here_kind;
+    z_surface_kind paired_kind;
+    std::string_view here_override;
+};
+
+constexpr std::array<z_transition_spec, 30> kZTransitionSpecs = { {
+        // Downward / upward stairs and ladders
+        { "t_stairs_down", "t_stairs_up", "t_wood_stairs_up", "t_ladder_up", false, z_surface_kind::stair_or_ladder, z_surface_kind::stair_or_ladder, "" },
+        { "t_stairs_down_no_roof", "t_stairs_up", "t_wood_stairs_up", "t_ladder_up", false, z_surface_kind::stair_or_ladder, z_surface_kind::stair_or_ladder, "" },
+        { "t_wood_stairs_down", "t_wood_stairs_up", "t_stairs_up", "t_ladder_up", false, z_surface_kind::wood_stair, z_surface_kind::stair_or_ladder, "" },
+        { "t_stairs_up", "t_stairs_down", "t_stairs_down_no_roof", "t_wood_stairs_down", true, z_surface_kind::stair_or_ladder, z_surface_kind::stair_or_ladder, "" },
+        { "t_wood_stairs_up", "t_wood_stairs_down", "t_stairs_down", "t_stairs_down_no_roof", true, z_surface_kind::wood_stair, z_surface_kind::stair_or_ladder, "" },
+        { "t_ladder_down", "t_ladder_up", "t_stairs_up", "t_wood_stairs_up", false, z_surface_kind::stair_or_ladder, z_surface_kind::stair_or_ladder, "" },
+        { "t_ladder_up", "t_ladder_down", "t_stairs_down", "t_stairs_down_no_roof", true, z_surface_kind::stair_or_ladder, z_surface_kind::stair_or_ladder, "" },
+        { "t_ladder_up_down", "t_ladder_down", "t_stairs_down", "t_stairs_down_no_roof", true, z_surface_kind::stair_or_ladder, z_surface_kind::stair_or_ladder, "t_ladder_down" },
+        // Natural cave slopes
+        { "t_slope_down", "t_slope_up", "", "", false, z_surface_kind::slope_cave, z_surface_kind::slope_cave, "" },
+        { "t_slope_up", "t_slope_down", "", "", true, z_surface_kind::slope_cave, z_surface_kind::slope_cave, "" },
+        // Earth ramps
+        { "t_earth_ramp_up_low", "t_earth_ramp_down_low", "", "", true, z_surface_kind::ramp_base, z_surface_kind::ramp_top, "" },
+        { "t_earth_ramp_up_high", "t_earth_ramp_down_high", "", "", true, z_surface_kind::ramp_base, z_surface_kind::ramp_top, "" },
+        { "t_earth_ramp_down_low", "t_earth_ramp_up_low", "", "", false, z_surface_kind::ramp_top, z_surface_kind::ramp_base, "" },
+        { "t_earth_ramp_down_high", "t_earth_ramp_up_high", "", "", false, z_surface_kind::ramp_top, z_surface_kind::ramp_base, "" },
+        // Concrete ramps
+        { "t_concrete_ramp_up_low", "t_concrete_ramp_down_low", "", "", true, z_surface_kind::ramp_base, z_surface_kind::ramp_top, "" },
+        { "t_concrete_ramp_up_high", "t_concrete_ramp_down_high", "", "", true, z_surface_kind::ramp_base, z_surface_kind::ramp_top, "" },
+        { "t_concrete_ramp_down_low", "t_concrete_ramp_up_low", "", "", false, z_surface_kind::ramp_top, z_surface_kind::ramp_base, "" },
+        { "t_concrete_ramp_down_high", "t_concrete_ramp_up_high", "", "", false, z_surface_kind::ramp_top, z_surface_kind::ramp_base, "" },
+        // Asphalt road ramps
+        { "t_ramp_up_low", "t_ramp_down_low", "", "", true, z_surface_kind::ramp_base, z_surface_kind::ramp_top, "" },
+        { "t_ramp_up_high", "t_ramp_down_high", "", "", true, z_surface_kind::ramp_base, z_surface_kind::ramp_top, "" },
+        { "t_ramp_down_low", "t_ramp_up_low", "", "", false, z_surface_kind::ramp_top, z_surface_kind::ramp_base, "" },
+        { "t_ramp_down_high", "t_ramp_up_high", "", "", false, z_surface_kind::ramp_top, z_surface_kind::ramp_base, "" },
+        // Sidewalk ramps
+        { "t_sidewalk_ramp_up_low", "t_sidewalk_ramp_down_low", "", "", true, z_surface_kind::ramp_base, z_surface_kind::ramp_top, "" },
+        { "t_sidewalk_ramp_up_high", "t_sidewalk_ramp_down_high", "", "", true, z_surface_kind::ramp_base, z_surface_kind::ramp_top, "" },
+        { "t_sidewalk_ramp_down_low", "t_sidewalk_ramp_up_low", "", "", false, z_surface_kind::ramp_top, z_surface_kind::ramp_base, "" },
+        { "t_sidewalk_ramp_down_high", "t_sidewalk_ramp_up_high", "", "", false, z_surface_kind::ramp_top, z_surface_kind::ramp_base, "" },
+        // Railroad ramps
+        { "t_railroad_ramp_up_low", "t_railroad_ramp_down_low", "", "", true, z_surface_kind::ramp_base, z_surface_kind::ramp_top, "" },
+        { "t_railroad_ramp_up_high", "t_railroad_ramp_down_high", "", "", true, z_surface_kind::ramp_base, z_surface_kind::ramp_top, "" },
+        { "t_railroad_ramp_down_low", "t_railroad_ramp_up_low", "", "", false, z_surface_kind::ramp_top, z_surface_kind::ramp_base, "" },
+        { "t_railroad_ramp_down_high", "t_railroad_ramp_up_high", "", "", false, z_surface_kind::ramp_top, z_surface_kind::ramp_base, "" },
+    }
+};
+
+constexpr z_transition_spec kLadderDownLegSpec = {
+    "t_ladder_up_down", "t_ladder_up", "t_stairs_up", "t_wood_stairs_up",
+    false, z_surface_kind::stair_or_ladder, z_surface_kind::stair_or_ladder, "t_ladder_up"
+};
+
+const z_transition_spec *find_z_transition_spec( const ter_id &t, const bool remove_downward_leg )
+{
+    const std::string &id_str = t.id().str();
+    if( remove_downward_leg && id_str == kLadderDownLegSpec.ter ) {
+        return &kLadderDownLegSpec;
+    }
+    for( const z_transition_spec &entry : kZTransitionSpecs ) {
+        if( entry.ter == id_str ) {
+            return &entry;
+        }
+    }
+    return nullptr;
+}
+
+ter_id ter_for_z_surface( const map &here, const tripoint_bub_ms &pos,
+                          const z_surface_kind kind )
+{
+    switch( kind ) {
+        case z_surface_kind::ramp_top:
+            return ter_t_open_air.id();
+        case z_surface_kind::wood_stair:
+            if( pos.z() > 0 && !ccb::domains::maps::is_roofed( here, pos, false ) ) {
+                return ter_t_floor_noroof.id();
+            }
+            return ter_t_floor.id();
+        case z_surface_kind::slope_cave:
+            return pos.z() < 0 ? ter_t_rock_floor.id() : ter_t_dirt.id();
+        case z_surface_kind::ramp_base:
+            if( pos.z() < 0 ) {
+                return ter_t_rock_floor.id();
+            }
+            if( pos.z() == 0 ) {
+                return ter_t_dirt.id();
+            }
+            return ccb::domains::maps::is_roofed( here, pos,
+                                                  false ) ? ter_t_floor.id() : ter_t_floor_noroof.id();
+        case z_surface_kind::stair_or_ladder:
+            if( pos.z() < 0 ) {
+                return ter_t_rock_floor.id();
+            }
+            if( ccb::domains::maps::is_roofed( here, pos, false ) ) {
+                return ter_t_floor.id();
+            }
+            return pos.z() > 0 ? ter_t_floor_noroof.id() : ter_t_dirt.id();
+    }
+    return ter_t_dirt.id();
+}
+
+bool matches_stair_or_ladder_partner( const std::string_view ter_name,
+                                      const z_transition_spec &spec )
+{
+    if( ter_name == spec.partner_a ||
+        ( !spec.partner_b.empty() && ter_name == spec.partner_b ) ||
+        ( !spec.partner_c.empty() && ter_name == spec.partner_c ) ) {
+        return true;
+    }
+    if( spec.here_kind == z_surface_kind::stair_or_ladder ||
+        spec.here_kind == z_surface_kind::wood_stair ) {
+        if( spec.partner_is_above ) {
+            return ter_name == "t_ladder_down";
+        }
+        return ter_name == "t_ladder_up" || ter_name == "t_wood_stairs_up" || ter_name == "t_stairs_up";
+    }
+    return false;
+}
+
+struct paired_z_transition_target {
+    tripoint_bub_ms pos;
+    z_surface_kind kind;
+    std::optional<ter_id> fixed_ter;
+};
+
+std::optional<paired_z_transition_target> resolve_paired_z_transition(
+    const map &here, const tripoint_bub_ms &p, const z_transition_spec &spec )
+{
+    if( spec.partner_is_above ? p.z() >= here.max_z() : p.z() <= here.min_z() ) {
+        return std::nullopt;
+    }
+    const tripoint_bub_ms paired = p + ( spec.partner_is_above ? tripoint::above : tripoint::below );
+    if( !here.inbounds( paired ) ) {
+        return std::nullopt;
+    }
+    const std::string &paired_str = here.ter( paired ).id().str();
+    if( ( spec.here_kind == z_surface_kind::stair_or_ladder ||
+          spec.here_kind == z_surface_kind::wood_stair ) &&
+        paired_str == "t_ladder_up_down" ) {
+        return paired_z_transition_target{
+            paired, spec.paired_kind,
+            spec.partner_is_above ? ter_t_ladder_up.id() : ter_t_ladder_down.id()
+        };
+    }
+    if( !matches_stair_or_ladder_partner( paired_str, spec ) ) {
+        return std::nullopt;
+    }
+    const z_surface_kind pk = ( paired_str == "t_wood_stairs_up" || paired_str == "t_wood_stairs_down" )
+                              ? z_surface_kind::wood_stair
+                              : spec.paired_kind;
+    return paired_z_transition_target{ paired, pk, std::nullopt };
+}
+
+ter_id resolve_target_ter( const map &here, const tripoint_bub_ms &pos,
+                           const z_surface_kind kind, const std::optional<ter_id> &fixed_ter )
+{
+    return fixed_ter ? *fixed_ter : ter_for_z_surface( here, pos, kind );
+}
+
+bool can_remove_z_transition_at( const ccb::sim::WorldRuntime *const world,
+                                 const tripoint_bub_ms &p, const bool remove_downward_leg )
+{
+    if( world == nullptr || !world->active_map_context() ) {
+        return false;
+    }
+    const map &here = world->current_map();
+    if( here.has_furn( p ) || here.veh_at( p ) ) {
+        return false;
+    }
+    if( world->creatures() != nullptr && world->creatures()->creature_at( p ) != nullptr ) {
+        return false;
+    }
+    const z_transition_spec *const spec = find_z_transition_spec( here.ter( p ), remove_downward_leg );
+    if( spec == nullptr ) {
+        return false;
+    }
+    const std::optional<paired_z_transition_target> paired =
+        resolve_paired_z_transition( here, p, *spec );
+    if( paired && spec->partner_is_above ) {
+        if( here.has_furn( paired->pos ) || here.veh_at( paired->pos ) ) {
+            return false;
+        }
+        const ter_id paired_ter = resolve_target_ter( here, paired->pos, paired->kind,
+            paired->fixed_ter );
+        if( paired_ter == ter_t_open_air.id() &&
+            world->creatures() != nullptr &&
+            world->creatures()->creature_at( paired->pos ) != nullptr ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+} // namespace
+
+bool is_z_transition_removable_terrain( const ter_id &t )
+{
+    return find_z_transition_spec( t, false ) != nullptr;
+}
+
+bool try_remove_z_transition_pair( map &here, const tripoint_bub_ms &p, Character *const notify_who,
+                                   const bool remove_downward_leg )
+{
+    const ter_id here_ter = here.ter( p );
+    const z_transition_spec *const spec = find_z_transition_spec( here_ter, remove_downward_leg );
+    if( spec == nullptr ) {
+        return false;
+    }
+    const std::optional<paired_z_transition_target> paired =
+        resolve_paired_z_transition( here, p, *spec );
+    if( paired && spec->partner_is_above &&
+        ( here.has_furn( paired->pos ) || here.veh_at( paired->pos ) ) ) {
+        if( notify_who != nullptr ) {
+            ccb::sim::messages::push( notify_who->world(),
+                                      _( "That %s can not be disassembled, since there is furniture or a vehicle above it." ),
+                                      here_ter->name() );
+        }
+        return false;
+    }
+    const std::optional<ter_id> fixed_here = !spec->here_override.empty()
+        ? std::optional<ter_id>( ter_id( std::string( spec->here_override ) ) )
+        : std::nullopt;
+    // Update the upper tile before resolving the lower tile so overhead roof checks
+    // see the final sealed or open state above the lower end.
+    if( paired && spec->partner_is_above ) {
+        here.ter_set( paired->pos, resolve_target_ter( here, paired->pos, paired->kind,
+                paired->fixed_ter ) );
+        here.ter_set( p, resolve_target_ter( here, p, spec->here_kind, fixed_here ) );
+    } else {
+        here.ter_set( p, resolve_target_ter( here, p, spec->here_kind, fixed_here ) );
+        if( paired ) {
+            here.ter_set( paired->pos, resolve_target_ter( here, paired->pos, paired->kind,
+                    paired->fixed_ter ) );
+        }
+    }
+    return true;
+}
+
+bool construct::check_z_transition_removable( const ccb::sim::WorldRuntime *const world,
+        const tripoint_bub_ms &p )
+{
+    return can_remove_z_transition_at( world, p, false );
+}
+
+bool construct::check_z_transition_removable_down( const ccb::sim::WorldRuntime *const world,
+        const tripoint_bub_ms &p )
+{
+    return can_remove_z_transition_at( world, p, true );
+}
+
+void construct::remove_z_transition( const tripoint_bub_ms &p, Character &who )
+{
+    if( who.world() == nullptr || !who.world()->active_map_context() ) {
+        return;
+    }
+    try_remove_z_transition_pair( who.world()->current_map(), p, &who, false );
+}
+
+void construct::remove_z_transition_down( const tripoint_bub_ms &p, Character &who )
+{
+    if( who.world() == nullptr || !who.world()->active_map_context() ) {
+        return;
+    }
+    try_remove_z_transition_pair( who.world()->current_map(), p, &who, true );
 }
 
 } // namespace ccb::internal::crafting_split

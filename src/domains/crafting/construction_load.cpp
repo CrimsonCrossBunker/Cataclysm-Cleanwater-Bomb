@@ -179,7 +179,9 @@ static const auto &construction_preconditions()
         { "check_no_trap", construct::check_no_trap },
         { "check_ramp_high", construct::check_ramp_high },
         { "check_no_wiring", construct::check_no_wiring },
-        { "check_matching_down_above", construct::check_matching_down_above }
+        { "check_matching_down_above", construct::check_matching_down_above },
+        { "check_z_transition_removable", construct::check_z_transition_removable },
+        { "check_z_transition_removable_down", construct::check_z_transition_removable_down }
     };
     return checks;
 }
@@ -211,6 +213,8 @@ static const auto &construction_post_specials()
         { "done_ramp_high", construct::done_ramp_high },
         { "add_matching_down_above", construct::add_matching_down_above },
         { "remove_above", construct::remove_above },
+        { "remove_z_transition", construct::remove_z_transition },
+        { "remove_z_transition_down", construct::remove_z_transition_down },
         { "add_roof", construct::add_roof }
     };
     return actions;
