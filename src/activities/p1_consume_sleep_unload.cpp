@@ -27,6 +27,7 @@
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/items/game_inventory.h"
 #include "domains/items/item_consumption.h"
+#include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_location.h"
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
@@ -106,6 +107,30 @@ void consume_activity_actor::do_turn( player_activity &, Character &who )
     }
 }
 
+bool consume_activity_actor::can_resume_with_internal( const activity_actor &other,
+        const Character & ) const
+{
+    const consume_activity_actor &c_actor = static_cast<const consume_activity_actor &>( other );
+    if( view_only || c_actor.view_only || server_owned != c_actor.server_owned ||
+        was_canceled != c_actor.was_canceled ) {
+        return false;
+    }
+    if( server_owned ) {
+        return consume_location == c_actor.consume_location &&
+               allow_consequences == c_actor.allow_consequences &&
+               allow_theft == c_actor.allow_theft &&
+               vehicle_owner == c_actor.vehicle_owner &&
+               owned_source.kind == c_actor.owned_source.kind &&
+               owned_source.position == c_actor.owned_source.position &&
+               owned_source.path == c_actor.owned_source.path &&
+               owned_source.vehicle == c_actor.owned_source.vehicle &&
+               owned_source.cargo == c_actor.owned_source.cargo;
+    }
+    return consume_location == c_actor.consume_location &&
+           ( consume_location ||
+             ccb::domains::items::same_snapshot( consume_item, c_actor.consume_item ) );
+}
+
 void consume_activity_actor::start( player_activity &act, Character &who )
 {
     if( view_only ) {
@@ -126,8 +151,8 @@ void consume_activity_actor::start( player_activity &act, Character &who )
     const bool allowed = target && ( server_owned ||
                                      ( ground_continuation && allow_consequences ? ccb::domains::character::can_eat( who,  *target ) :
                                        ccb::domains::character::will_eat( who,  *target,
-                                           ( who.world() != nullptr && &who == who.world()->primary_avatar() ) &&
-                                           !ground_continuation ) ).success() );
+                                               ( who.world() != nullptr && &who == who.world()->primary_avatar() ) &&
+                                               !ground_continuation ) ).success() );
     if( !allowed ) {
         was_canceled = true;
         if( !target ) {
@@ -137,7 +162,8 @@ void consume_activity_actor::start( player_activity &act, Character &who )
             ccb::domains::character::world_ui_session( *who.world() ).clear_consume_menu();
         }
     }
-    act.moves_total = was_canceled ? 0 : to_moves<int>( ccb::domains::character::get_consume_time( who,  *target ) );
+    act.moves_total = was_canceled ? 0 : to_moves<int>( ccb::domains::character::get_consume_time( who,
+                      *target ) );
     act.moves_left = act.moves_total;
 }
 
@@ -161,7 +187,8 @@ void consume_activity_actor::finish( player_activity &act, Character &who )
     const bool reprompt = reprompt_consume_menu;
     const auto ground = ground_continuation;
     map &here = target_map( who );
-    const auto context = ground ? ccb::domains::maps::get_context_reference( here ) : safe_reference<map>();
+    const auto context = ground ? ccb::domains::maps::get_context_reference(
+                             here ) : safe_reference<map>();
     bool consumed_ground_food = false;
     if( !was_canceled ) {
         if( location && consumes_vehicle_water() ) {
@@ -169,7 +196,8 @@ void consume_activity_actor::finish( player_activity &act, Character &who )
         } else if( location ) {
             ccb::domains::character::consume( who,  location, /*force=*/true, owned );
         } else if( !temporary.is_null() ) {
-            consumed_ground_food = ccb::domains::character::consume( who,  temporary, /*force=*/true ) != trinary::NONE;
+            consumed_ground_food = ccb::domains::character::consume( who,
+                                   temporary, /*force=*/true ) != trinary::NONE;
         }
     }
     if( !lifetime ) {
@@ -337,10 +365,10 @@ void try_sleep_activity_actor::query_keep_trying( player_activity &act, Characte
         { "continue_always", _( "Continue trying to fall asleep and don't ask again." ), true }
     };
     const std::optional<ccb::protocol::ChoiceAnswer> ans = ccb::sim::ChoiceSession::consume_active(
-            who.world(),
-            ccb::protocol::ChoiceSpec::select_one(
-                "activity::keep_trying_sleep",
-                _( "You have trouble sleeping, keep trying?" ), options ) );
+                who.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "activity::keep_trying_sleep",
+                    _( "You have trouble sleeping, keep trying?" ), options ) );
     if( !ans ) {
         if( ccb::sim::active_choice_session( who.world() ) != nullptr &&
             ccb::sim::active_choice_session( who.world() )->has_pending_choice() ) {
@@ -461,7 +489,7 @@ void unload_activity_actor::unload( Character &who, item_location &target,
 
             for( item *contained : it.all_items_top( ptype, true ) ) {
                 int old_charges = contained->charges;
-                ccb::domains::items::normalize_plutonium_fuel( *(contained),  can_hold_legacy_plutonium );
+                ccb::domains::items::normalize_plutonium_fuel( *( contained ),  can_hold_legacy_plutonium );
                 const bool consumed = receive_unloaded_item( who, *contained, it, contained, choices );
                 if( consumed || contained->charges != old_charges ) {
                     changed = true;
@@ -498,7 +526,7 @@ void unload_activity_actor::unload( Character &who, item_location &target,
 
     std::vector<item *> remove_contained;
     for( item *contained : it.all_items_top() ) {
-        ccb::domains::items::normalize_plutonium_fuel( *(contained),  can_hold_legacy_plutonium );
+        ccb::domains::items::normalize_plutonium_fuel( *( contained ),  can_hold_legacy_plutonium );
         const int before = contained->charges;
         const bool consumed = receive_unloaded_item( who, *contained, it, contained, choices );
         if( consumed || contained->charges != before ) {

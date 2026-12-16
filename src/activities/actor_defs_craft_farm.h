@@ -381,13 +381,7 @@ class harvest_activity_actor : public activity_actor
         bool auto_forage = false;
 
         bool can_resume_with_internal( const activity_actor &other,
-                                       const Character &/*who*/ ) const override {
-            const harvest_activity_actor &actor = static_cast<const harvest_activity_actor &>
-                                                  ( other );
-            return target == actor.target && auto_forage == actor.auto_forage &&
-                   operator_id == actor.operator_id && harvest == actor.harvest &&
-                   exam_furn == actor.exam_furn && nectar == actor.nectar;
-        }
+                                       const Character &who ) const override;
 
     private:
         harvest_activity_actor() = default;

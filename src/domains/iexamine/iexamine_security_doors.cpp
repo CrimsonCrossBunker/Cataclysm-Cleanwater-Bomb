@@ -145,7 +145,7 @@ static const trait_id trait_INTERCOM_OPERATOR( "INTERCOM_OPERATOR" );
 void iexamine::controls_gate( Character &you, const tripoint_bub_ms &examp )
 {
     const std::string prompt_msg = string_format( _( "Use the %s?" ),
-        target_map( you ).tername( examp ) );
+                                   target_map( you ).tername( examp ) );
     const std::optional<bool> gate_ans = ccb::internal::iexamine_split::query_confirm(
             you.world(), "iexamine::controls_gate", prompt_msg );
     if( !gate_ans ) {
@@ -167,7 +167,8 @@ bool iexamine::can_hack( Character &you )
         return false;
     }
     item &best_hacking = ccb::domains::character::best_item_with_quality( you,  qual_HACK );
-    if( best_hacking.is_null() || !ccb::domains::items::ammo_sufficient( *(item_location{you, &best_hacking}),  &you ) ) {
+    if( best_hacking.is_null() || !ccb::domains::items::ammo_sufficient( *( item_location{you, &best_hacking} ),
+            &you ) ) {
         ccb::sim::messages::push( you.world(),  _( "You don't have a hacking tool with enough charges!" ) );
         return false;
     }
@@ -182,7 +183,8 @@ bool iexamine::try_start_hacking( Character &you, const tripoint_bub_ms &examp )
         return false;
     } else {
         item_location hacking_tool = item_location{you, &ccb::domains::character::best_item_with_quality( you,  qual_HACK )};
-        ccb::domains::items::consume_tool_uses( *(hacking_tool),  1, here, hacking_tool.pos_bub( here ), &you );
+        ccb::domains::items::consume_tool_uses( *( hacking_tool ),  1, here, hacking_tool.pos_bub( here ),
+                                                &you );
         you.assign_activity( hacking_activity_actor( hacking_tool ) );
         you.mind().activity.placement = here.get_abs( examp );
         return true;
@@ -212,6 +214,65 @@ void iexamine::cardreader_robofac( Character &you, const tripoint_bub_ms &examp 
                               _( "You have never seen this card reader model before.  Hacking it seems impossible." ) );
 }
 
+namespace
+{
+
+void lock_foodplace_doors( Character &you, map &here, const tripoint_bub_ms &examp )
+{
+    for( const tripoint_bub_ms &tmp : here.points_in_radius( tripoint_bub_ms( examp ), 3 ) ) {
+        const ter_id &t = here.ter( tmp );
+        if( t != ter_t_door_metal_o && t != ter_t_door_metal_c ) {
+            continue;
+        }
+        if( you.pos_bub() == tmp ) {
+            you.add_msg_if_player( m_bad, _( "You are in the way of the door, move before trying again." ) );
+        } else {
+            here.ter_set( tmp, ter_t_door_metal_locked );
+        }
+    }
+}
+
+void use_foodplace_mask_reader( Character &you, const tripoint_bub_ms &examp )
+{
+    map &here = target_map( you );
+    bool open = false;
+    for( const tripoint_bub_ms &tmp : here.points_in_radius( tripoint_bub_ms( examp ), 3 ) ) {
+        if( here.ter( tmp ) == ter_t_door_metal_locked ) {
+            open = true;
+            break;
+        }
+    }
+    if( open ) {
+        you.mod_moves( -100 );
+        for( const tripoint_bub_ms &tmp : here.points_in_radius( tripoint_bub_ms( examp ), 3 ) ) {
+            if( here.ter( tmp ) == ter_t_door_metal_locked ) {
+                here.ter_set( tmp, ter_t_door_metal_c );
+            }
+        }
+        ccb::sim::messages::push( you.world(), _( "You press your face on the reader." ) );
+        ccb::sim::messages::push( you.world(), m_good, _( "The nearby doors are unlocked." ) );
+        sounds::sound( you.world(), examp, 6, sounds::sound_t::electronic_speech,
+                       _( "\"Hello Foodperson.  Welcome home.\"" ), true, "speech", "welcome" );
+        return;
+    }
+    if( !ccb::internal::iexamine_split::has_choice_answer(
+            you.world(), "iexamine::cardreader_foodplace_lock" ) ) {
+        ccb::sim::messages::push( you.world(), _( "The nearby doors are already unlocked." ) );
+    }
+    const std::string lock_prompt = _( "Lock doors?" );
+    const std::optional<bool> lock_ans = ccb::internal::iexamine_split::query_confirm(
+            you.world(), "iexamine::cardreader_foodplace_lock", lock_prompt );
+    if( !lock_ans ) {
+        return;
+    }
+    you.mod_moves( -100 );
+    if( *lock_ans ) {
+        lock_foodplace_doors( you, here, examp );
+    }
+}
+
+} // namespace
+
 void iexamine::cardreader_foodplace( Character &you, const tripoint_bub_ms &examp )
 {
     const std::string mask_prompt = _( "Press mask on the reader?" );
@@ -226,50 +287,7 @@ void iexamine::cardreader_foodplace( Character &you, const tripoint_bub_ms &exam
         use_mask = *mask_ans;
     }
     if( use_mask ) {
-        map &here = target_map( you );
-        bool open = false;
-        for( const tripoint_bub_ms &tmp : here.points_in_radius( tripoint_bub_ms( examp ), 3 ) ) {
-            if( here.ter( tmp ) == ter_t_door_metal_locked ) {
-                open = true;
-                break;
-            }
-        }
-        if( open ) {
-            you.mod_moves( -100 );
-            for( const tripoint_bub_ms &tmp : here.points_in_radius( tripoint_bub_ms( examp ), 3 ) ) {
-                if( here.ter( tmp ) == ter_t_door_metal_locked ) {
-                    here.ter_set( tmp, ter_t_door_metal_c );
-                }
-            }
-            ccb::sim::messages::push( you.world(),  _( "You press your face on the reader." ) );
-            ccb::sim::messages::push( you.world(),  m_good, _( "The nearby doors are unlocked." ) );
-            sounds::sound( you.world(), examp, 6, sounds::sound_t::electronic_speech,
-                           _( "\"Hello Foodperson.  Welcome home.\"" ), true, "speech", "welcome" );
-        } else {
-            if( !ccb::internal::iexamine_split::has_choice_answer(
-                    you.world(), "iexamine::cardreader_foodplace_lock" ) ) {
-                ccb::sim::messages::push( you.world(),  _( "The nearby doors are already unlocked." ) );
-            }
-            const std::string lock_prompt = _( "Lock doors?" );
-            const std::optional<bool> lock_ans = ccb::internal::iexamine_split::query_confirm(
-                    you.world(), "iexamine::cardreader_foodplace_lock", lock_prompt );
-            if( !lock_ans ) {
-                return;
-            }
-            you.mod_moves( -100 );
-            if( *lock_ans ) {
-                for( const tripoint_bub_ms &tmp : here.points_in_radius( tripoint_bub_ms( examp ), 3 ) ) {
-                    const ter_id &t = here.ter( tmp );
-                    if( t == ter_t_door_metal_o || t == ter_t_door_metal_c ) {
-                        if( you.pos_bub() == tmp ) {
-                            you.add_msg_if_player( m_bad, _( "You are in the way of the door, move before trying again." ) );
-                        } else {
-                            here.ter_set( tmp, ter_t_door_metal_locked );
-                        }
-                    }
-                }
-            }
-        }
+        use_foodplace_mask_reader( you, examp );
     } else if( you.has_amount( itype_foodperson_mask, 1 ) ||
                you.has_amount( itype_foodperson_mask_on, 1 ) ) {
         sounds::sound( you.world(), examp, 6, sounds::sound_t::electronic_speech,
@@ -301,9 +319,9 @@ void iexamine::intercom_balthazar( Character &you, const tripoint_bub_ms &examp 
 {
     const std::vector<npc *> intercom_npcs =
         ( you.world() != nullptr && you.world()->creatures() != nullptr ) ?
-        you.world()->creatures()->get_npcs_if( [examp]( const npc & guy ) {
+    you.world()->creatures()->get_npcs_if( [examp]( const npc & guy ) {
         return guy.myclass == NC_BALTHAZAR_INTERCOM && rl_dist( guy.pos_bub(), examp ) < 10;
-    } ) : std::vector<npc *>{};
+    } ) : std::vector<npc *> {};
     if( intercom_npcs.empty() ) {
         you.add_msg_if_player( m_info, _( "No one responds." ) );
     } else {
@@ -350,9 +368,9 @@ void iexamine::intercom( Character &you, const tripoint_bub_ms &examp )
         // Preserves original 10-tile distance check.
         const std::vector<npc *> legacy =
             ( you.world() != nullptr && you.world()->creatures() != nullptr ) ?
-            you.world()->creatures()->get_npcs_if( [examp]( const npc & n ) {
+        you.world()->creatures()->get_npcs_if( [examp]( const npc & n ) {
             return n.myclass == NC_ROBOFAC_INTERCOM && rl_dist( n.pos_bub(), examp ) < 10;
-        } ) : std::vector<npc *>{};
+        } ) : std::vector<npc *> {};
         if( !legacy.empty() ) {
             op = legacy.front();
         }
@@ -392,7 +410,7 @@ void iexamine::rubble( Character &you, const tripoint_bub_ms &examp )
             return;
         }
     }
-    you.assign_activity( clear_rubble_activity_actor( moves ) );
+    you.assign_activity( clear_rubble_activity_actor( moves, here.get_abs( examp ) ) );
     you.mind().activity.placement = here.get_abs( examp );
 }
 
@@ -420,7 +438,7 @@ void iexamine::chainfence( Character &you, const tripoint_bub_ms &examp )
     }
 
     const item_location weapon = you.get_wielded_item();
-    const bool needs_unwield = weapon && ccb::domains::items::is_two_handed( *(weapon), you );
+    const bool needs_unwield = weapon && ccb::domains::items::is_two_handed( *( weapon ), you );
     if( needs_unwield ) {
         const std::string unwield_prompt = string_format(
                                                _( "You can't climb because you have to wield a %s with both hands.\n\nPut it away?" ),
@@ -516,8 +534,8 @@ void iexamine::bars( Character &you, const tripoint_bub_ms &examp )
     for( const bodypart_id &bp : you.get_all_body_parts() ) {
         if( ccb::domains::character::encumb( you,  bp ) >= 10 ) {
             ccb::sim::messages::push( you.world(),  m_info,
-                     _( "Your amorphous body could slip though the %s, but your cumbersome gear can't." ),
-                     here.tername( examp ) );
+                                      _( "Your amorphous body could slip though the %s, but your cumbersome gear can't." ),
+                                      here.tername( examp ) );
             return;
         }
     }

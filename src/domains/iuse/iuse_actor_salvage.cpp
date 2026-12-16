@@ -163,9 +163,9 @@ bool salvage_actor::query_salvage_choices( Character &who, const item &tool,
         }
         if( !candidates.empty() ) {
             const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                here.world(),
-                ccb::protocol::ChoiceSpec::select_one(
-                    "iuse_actor::salvage_target", _( "Cut up what?" ), std::move( opts ) ) );
+                        here.world(),
+                        ccb::protocol::ChoiceSpec::select_one(
+                            "iuse_actor::salvage_target", _( "Cut up what?" ), std::move( opts ) ) );
             if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
                 static_cast<std::size_t>( *ans->selected_index ) < candidates.size() ) {
                 selected = candidates[*ans->selected_index];
@@ -208,8 +208,8 @@ bool salvage_actor::confirm_salvage_choices( Character &who, const item &tool,
         const std::string prompt_msg =
             _( "Cutting these items may anger the people who own them, continue?" );
         const ccb::protocol::ChoiceAnswer *const theft_ans = ccb::sim::ChoiceSession::query_active(
-                here.world(),
-            ccb::protocol::ChoiceSpec::confirm( "iuse_actor::salvage_theft", prompt_msg ) );
+                    here.world(),
+                    ccb::protocol::ChoiceSpec::confirm( "iuse_actor::salvage_theft", prompt_msg ) );
         if( !theft_ans || theft_ans->cancelled || !theft_ans->confirmed ) {
             return false;
         }
@@ -409,14 +409,14 @@ bool salvage_actor::valid_to_cut_up( const Character *const p, const item &it ) 
         if( &it == p->get_wielded_item().get_item() ) {
             const std::string prompt_msg = _( "You are wielding that, are you sure?" );
             const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                p->world(),
-                ccb::protocol::ChoiceSpec::confirm( "iuse_actor::salvage_wielded", prompt_msg ) );
+                        p->world(),
+                        ccb::protocol::ChoiceSpec::confirm( "iuse_actor::salvage_wielded", prompt_msg ) );
             return ans && !ans->cancelled && ans->confirmed;
         } else if( p->is_worn( it ) ) {
             const std::string prompt_msg = _( "You're wearing that, are you sure?" );
             const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                p->world(),
-                ccb::protocol::ChoiceSpec::confirm( "iuse_actor::salvage_worn", prompt_msg ) );
+                        p->world(),
+                        ccb::protocol::ChoiceSpec::confirm( "iuse_actor::salvage_worn", prompt_msg ) );
             return ans && !ans->cancelled && ans->confirmed;
         }
     }
@@ -466,9 +466,9 @@ std::map<itype_id, int> salvage_actor::salvage_results( item_location cut, doubl
 
 
     auto distribute_uniformly = [&mat_to_weight]( const item & x, float num_adjusted ) -> void {
-for( const auto &type : x.made_of() )
-    {
-        mat_to_weight[type.first] += proportional_weight( x, type.second ) * num_adjusted;
+        for( const auto &type : x.made_of() )
+        {
+            mat_to_weight[type.first] += proportional_weight( x, type.second ) * num_adjusted;
         }
     };
 
@@ -480,8 +480,8 @@ for( const auto &type : x.made_of() )
 
         // If it is one of the basic components, add it into the list
         if( curr.type->is_basic_component() )
-    {
-        int num_actual = static_cast<int>( num_adjusted );
+        {
+            int num_actual = static_cast<int>( num_adjusted );
             salvage[curr.typeId()] += num_actual;
             return;
         }
@@ -489,22 +489,22 @@ for( const auto &type : x.made_of() )
         // Discard invalid component
         // Non-salvageable items are discarded even if made of appropriate material
         if( !ccb::domains::items::made_of_any( curr,  mat_set ) || !ccb::domains::items::is_salvageable( curr ) )
-    {
-        return;
-    }
+        {
+            return;
+        }
 
-    // Items count by charges are not always smaller than base materials
-    // Necessary for e.g. bones -> bone splinters
-    if( curr.count_by_charges() )
-    {
-        distribute_uniformly( curr, num_adjusted );
+        // Items count by charges are not always smaller than base materials
+        // Necessary for e.g. bones -> bone splinters
+        if( curr.count_by_charges() )
+        {
+            distribute_uniformly( curr, num_adjusted );
             return;
         }
 
         // All intact components are also cut up and destroyed
         if( !curr.components.empty() )
-    {
-        for( const item_components::type_vector_pair &tvp : curr.components ) {
+        {
+            for( const item_components::type_vector_pair &tvp : curr.components ) {
                 for( const item &iter : tvp.second ) {
                     cut_up_component( iter, num_adjusted );
                 }
@@ -515,8 +515,8 @@ for( const auto &type : x.made_of() )
         // Try to find an available recipe and "restore" its components
         std::optional<recipe> uncraft = find_uncraft_recipe( curr );
         if( uncraft )
-    {
-        const requirement_data requirements = uncraft->simple_requirements();
+        {
+            const requirement_data requirements = uncraft->simple_requirements();
 
             units::mass ingredient_weight = 0_gram;
             for( const auto &altercomps : requirements.get_components() ) {
@@ -558,6 +558,56 @@ for( const auto &type : x.made_of() )
     return salvage;
 }
 
+namespace
+{
+
+void settle_salvaged_products( Character &p, map &here,
+                               const character_action_guard &lifetime,
+                               const safe_reference<map> &context,
+                               const tripoint_abs_ms &origin, uint64_t generation,
+                               item_location::type cut_type,
+                               const tripoint_bub_ms &position,
+                               std::vector<item_location> &products )
+{
+    for( item_location &product : products ) {
+        if( !lifetime || !context || p.pos_abs() != origin ||
+            p.mind().activity.identity_generation() != generation ) {
+            break;
+        }
+        if( !product || product.where() != item_location::type::map ||
+            product.pos_bub( here ) != position ) {
+            continue;
+        }
+        if( cut_type == item_location::type::character &&
+            !product->made_of( phase_id::LIQUID ) &&
+            ccb::domains::character::can_pickWeight( p, *product, false ) &&
+            p.can_pickVolume( *product ) && ( product->is_gun() ||
+                                              !ccb::domains::items::is_irremovable( *product ) ) ) {
+            ccb::domains::character::transfer_item_to_inventory( p, product, item( *product ) );
+            if( !lifetime || !context || p.pos_abs() != origin ||
+                p.mind().activity.identity_generation() != generation ) {
+                break;
+            }
+            if( !product ) {
+                continue;
+            }
+        }
+        if( cut_type != item_location::type::character ) {
+            if( const auto cargo = here.veh_at( position ).cargo(); cargo &&
+                !ccb::domains::items::is_bucket_nonempty( *product ) &&
+                cargo->vehicle().add_item( here, cargo->part(), *product ) ) {
+                product.remove_item();
+                continue;
+            }
+        }
+        // This also invokes native drop actions, settling only the actual
+        // quantity handled. A full tile keeps the staged remainder intact.
+        ccb::domains::maps::transfer_item_or_charges( here, position, product, item( *product ), p );
+    }
+}
+
+} // namespace
+
 bool salvage_actor::cut_up( Character &p, item &cutter, item_location &cut ) const
 {
     map &here = target_map( p );
@@ -576,8 +626,8 @@ bool salvage_actor::cut_up( Character &p, item &cutter, item_location &cut ) con
         return lifetime && context && tool && cutter.typeId() == cutter_type && !cutter.is_broken() &&
                ccb::domains::items::ammo_sufficient( cutter,  &p, "salvage" ) && p.pos_abs() == origin &&
                p.mind().activity.identity_generation() == generation && cut &&
-               resolve_item_source( p, here, source ) == cut && cut->count() == original.count() &&
-               cut->stacks_with( original, true, false, false, 0, 999, true );
+               resolve_item_source( p, here, source ) == cut &&
+               ccb::domains::items::same_snapshot( *cut, original );
     };
 
     // Retain native loss rolls and practice order. A practice hook may replace
@@ -643,39 +693,8 @@ bool salvage_actor::cut_up( Character &p, item &cutter, item_location &cut ) con
         return true;
     }
     p.calc_encumbrance();
-    for( item_location &product : products ) {
-        if( !lifetime || !context || p.pos_abs() != origin ||
-            p.mind().activity.identity_generation() != generation ) {
-            break;
-        }
-        if( !product || product.where() != item_location::type::map ||
-            product.pos_bub( here ) != position ) {
-            continue;
-        }
-        if( cut_type == item_location::type::character &&
-            !product->made_of( phase_id::LIQUID ) && ccb::domains::character::can_pickWeight( p,  *product, false ) &&
-            p.can_pickVolume( *product ) && ( product->is_gun() || !ccb::domains::items::is_irremovable( *(product) ) ) ) {
-            ccb::domains::character::transfer_item_to_inventory( p,  product, item( *product ) );
-            if( !lifetime || !context || p.pos_abs() != origin ||
-                p.mind().activity.identity_generation() != generation ) {
-                break;
-            }
-            if( !product ) {
-                continue;
-            }
-        }
-        if( cut_type != item_location::type::character ) {
-            if( const auto cargo = here.veh_at( position ).cargo(); cargo && !ccb::domains::items::is_bucket_nonempty( *(product) ) ) {
-                if( cargo->vehicle().add_item( here, cargo->part(), *product ) ) {
-                    product.remove_item();
-                    continue;
-                }
-            }
-        }
-        // This also invokes native drop actions, settling only the actual
-        // quantity handled. A full tile keeps the staged remainder intact.
-        ccb::domains::maps::transfer_item_or_charges( here,  position, product, item( *product ), p );
-    }
+    settle_salvaged_products( p, here, lifetime, context, origin, generation, cut_type,
+                              position, products );
     return true;
 }
 

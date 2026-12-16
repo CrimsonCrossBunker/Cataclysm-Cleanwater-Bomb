@@ -55,6 +55,7 @@
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
+static const itype_id itype_disassembly( "disassembly" );
 static const itype_id itype_guidebook( "guidebook" );
 
 namespace ccb::internal::mp_split
@@ -69,7 +70,7 @@ bool start_construction( Character &who, map &here, const JsonObject &request,
     }
     if( kind == "construction" ) {
         const auto selected = construction_selection::from_selection( who,
-            request.get_object( "selection" ) );
+                              request.get_object( "selection" ) );
         return selected && selected->start( who, true );
     }
     tripoint_abs_ms position;
@@ -122,7 +123,7 @@ bool resume_craft( Character &who, map &here, const JsonObject &request )
     item_source identity;
     request.read( "source", identity, true );
     item_location workpiece = resolve_item_source( who, here, identity );
-    if( !workpiece || !workpiece->is_craft() ||
+    if( !workpiece || !workpiece->is_craft() || workpiece->typeId() == itype_disassembly ||
         square_dist( workpiece.pos_abs(), who.pos_abs() ) > 1 ||
         !craft_available_to( who, workpiece ) ||
         !workpiece->runtime_state().craft_data_->making ||
@@ -246,7 +247,7 @@ bool start_read( Character &who, map &here, const JsonObject &request )
         learner_id = selected;
     }
     player_activity activity( read_activity_actor( who.time_to_read( *book, *reader ), book,
-            ereader, continuous, learner_id ) );
+                              ereader, continuous, learner_id ) );
     activity.set_execution( activity_execution::authoritative );
     who.assign_activity( activity );
     return lifetime && owns_inventory_activity( who );

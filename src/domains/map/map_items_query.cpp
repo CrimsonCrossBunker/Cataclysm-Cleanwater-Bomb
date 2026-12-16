@@ -195,9 +195,10 @@ std::vector<item *> map::spawn_items( const tripoint_bub_ms &p, const std::vecto
 }
 
 
-void ccb::domains::maps::spawn_artifact( map &map_self,  const tripoint_bub_ms &p, const relic_procgen_id &id,
-                          const int max_attributes,
-                          const int power_level, const int max_negative_power, const bool is_resonant )
+void ccb::domains::maps::spawn_artifact( map &map_self,  const tripoint_bub_ms &p,
+        const relic_procgen_id &id,
+        const int max_attributes,
+        const int power_level, const int max_negative_power, const bool is_resonant )
 {
     relic_procgen_data::generation_rules rules;
     rules.max_attributes = max_attributes;
@@ -294,8 +295,9 @@ item_location map::add_item_or_charges_ret_loc( const tripoint_bub_ms &pos, item
         bool overflow, Character *dropper )
 {
     int copies = 1;
-    std::pair<item *, tripoint_bub_ms> ret = ccb::domains::maps::_add_item_or_charges( *this,  pos, std::move( obj ), copies,
-        overflow, dropper );
+    std::pair<item *, tripoint_bub_ms> ret = ccb::domains::maps::_add_item_or_charges( *this,  pos,
+            std::move( obj ), copies,
+            overflow, dropper );
     if( ret.first != nullptr && !ret.first->is_null() ) {
         return item_location{ map_cursor{ *this, get_abs( ret.second ) }, ret.first };
     }
@@ -304,18 +306,22 @@ item_location map::add_item_or_charges_ret_loc( const tripoint_bub_ms &pos, item
 }
 
 
-int ccb::domains::maps::transfer_item_or_charges( map &map_self,  const tripoint_bub_ms &pos, item_location source,
-                                   item prepared, Character &dropper, int source_range, bool overflow, item_location *placed )
+int ccb::domains::maps::transfer_item_or_charges( map &map_self,  const tripoint_bub_ms &pos,
+        item_location source,
+        item prepared, Character &dropper, int source_range, bool overflow, item_location *placed )
 {
-    return ccb::domains::maps::transfer_item_or_charges_impl( map_self,  pos, std::move( source ), std::move( prepared ), &dropper,
-                                          source_range, overflow, placed, false );
+    return ccb::domains::maps::transfer_item_or_charges_impl( map_self,  pos, std::move( source ),
+            std::move( prepared ), &dropper,
+            source_range, overflow, placed, false );
 }
 
 
-int ccb::domains::maps::unload_furniture_item( map &map_self,  item_location source, Character &who, item_location *placed )
+int ccb::domains::maps::unload_furniture_item( map &map_self,  item_location source, Character &who,
+        item_location *placed )
 {
-    return source ? ccb::domains::maps::unload_furniture_item( map_self,  who.pos_bub( map_self ), source, item( *source ), who,
-                                           placed ) : 0;
+    return source ? ccb::domains::maps::unload_furniture_item( map_self,  who.pos_bub( map_self ),
+            source, item( *source ), who,
+            placed ) : 0;
 }
 
 
@@ -329,17 +335,20 @@ int ccb::domains::maps::unload_furniture_item( map &map_self,  const tripoint_bu
     const tripoint_bub_ms origin = who.pos_bub( map_self );
     const tripoint_bub_ms pos = map_self.get_bub( source.pos_abs() );
     if( origin.z() != pos.z() || rl_dist( origin, pos ) > 1 ||
-        origin.z() != destination.z() || rl_dist( origin, destination ) > 1 || !map_self.has_loaded_submap( pos ) ||
+        origin.z() != destination.z() || rl_dist( origin, destination ) > 1 ||
+        !map_self.has_loaded_submap( pos ) ||
         !map_self.furn( pos )->has_flag( ter_furn_flag::TFLAG_SEALED ) ) {
         return 0;
     }
-    return ccb::domains::maps::transfer_item_or_charges_impl( map_self,  destination, source, std::move( portion ), &who,
-                                          1, true, placed, true );
+    return ccb::domains::maps::transfer_item_or_charges_impl( map_self,  destination, source,
+            std::move( portion ), &who,
+            1, true, placed, true );
 }
 
 
-int ccb::domains::maps::settle_item_on_ground( map &map_self,  const tripoint_bub_ms &pos, item_location source,
-                                Character *dropper, item_location *placed )
+int ccb::domains::maps::settle_item_on_ground( map &map_self,  const tripoint_bub_ms &pos,
+        item_location source,
+        Character *dropper, item_location *placed )
 {
     if( placed ) {
         *placed = item_location::nowhere;
@@ -354,14 +363,16 @@ int ccb::domains::maps::settle_item_on_ground( map &map_self,  const tripoint_bu
         }
         return 0;
     }
-    return ccb::domains::maps::transfer_item_or_charges_impl( map_self,  pos, source, item( *source ), dropper,
-                                          0, true, placed, true );
+    return ccb::domains::maps::transfer_item_or_charges_impl( map_self,  pos, source, item( *source ),
+            dropper,
+            0, true, placed, true );
 }
 
 
-int ccb::domains::maps::transfer_item_or_charges_impl( map &map_self,  const tripoint_bub_ms &pos, item_location source,
-                                        item prepared, Character *dropper, int source_range, bool overflow,
-                                        item_location *placed, bool direct_map_source )
+int ccb::domains::maps::transfer_item_or_charges_impl( map &map_self,  const tripoint_bub_ms &pos,
+        item_location source,
+        item prepared, Character *dropper, int source_range, bool overflow,
+        item_location *placed, bool direct_map_source )
 {
     if( placed ) {
         *placed = item_location::nowhere;
@@ -424,7 +435,7 @@ int ccb::domains::maps::transfer_item_or_charges_impl( map &map_self,  const tri
                     }
                 }
             }
-            if( !observed.stacks_with( *expected, true, false, false, 0, 999, true ) ) {
+            if( !ccb::domains::items::same_snapshot( observed, *expected ) ) {
                 return false;
             }
         }
@@ -438,8 +449,9 @@ int ccb::domains::maps::transfer_item_or_charges_impl( map &map_self,  const tri
         return true;
     };
     int copies = 1;
-    const auto result = ccb::domains::maps::_add_item_or_charges( map_self,  pos, std::move( prepared ), copies, overflow, dropper,
-        take_source );
+    const auto result = ccb::domains::maps::_add_item_or_charges( map_self,  pos, std::move( prepared ),
+                        copies, overflow, dropper,
+                        take_source );
     if( placed && context && result.first && !result.first->is_null() ) {
         *placed = item_location( map_cursor( map_self, map_self.get_abs( result.second ) ), result.first );
     }
@@ -451,7 +463,8 @@ item &map::add_item_or_charges( const tripoint_bub_ms &pos, item obj, bool overf
                                 Character *dropper )
 {
     int copies = 1;
-    return *ccb::domains::maps::_add_item_or_charges( *this,  pos, std::move( obj ), copies, overflow, dropper ).first;
+    return *ccb::domains::maps::_add_item_or_charges( *this,  pos, std::move( obj ), copies, overflow,
+            dropper ).first;
 }
 
 
@@ -468,9 +481,11 @@ void ccb::domains::maps::add_corpse( map &map_self,  const tripoint_bub_ms &p )
         body.set_flag( flag_REVIVE_SPECIAL );
     }
 
-    ccb::domains::maps::put_items_from_loc( map_self,  Item_spawn_data_default_zombie_clothes, p, calendar::turn_zero );
+    ccb::domains::maps::put_items_from_loc( map_self,  Item_spawn_data_default_zombie_clothes, p,
+                                            calendar::turn_zero );
     if( ccb::sim::random::chance( map_self.world(),  3 ) ) {
-        ccb::domains::maps::put_items_from_loc( map_self,  Item_spawn_data_default_zombie_items, p, calendar::turn_zero );
+        ccb::domains::maps::put_items_from_loc( map_self,  Item_spawn_data_default_zombie_items, p,
+                                                calendar::turn_zero );
     }
 
     map_self.add_item_or_charges( p, body );
@@ -496,7 +511,8 @@ bool ccb::domains::maps::has_haulable_items( map &map_self,  const tripoint_bub_
 }
 
 
-std::vector<item_location> ccb::domains::maps::get_haulable_items( map &map_self,  const tripoint_bub_ms &pos )
+std::vector<item_location> ccb::domains::maps::get_haulable_items( map &map_self,
+        const tripoint_bub_ms &pos )
 {
     std::vector<item_location> target_items;
     map_stack items = map_self.i_at( pos );

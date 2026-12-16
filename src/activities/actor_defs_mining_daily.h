@@ -337,6 +337,10 @@ class mine_activity_actor : public activity_actor
         JsonObject deserialize_base( JsonValue &jsin );
 
     protected:
+        bool can_resume_with_internal( const activity_actor &other,
+                                       const Character &who ) const override;
+        void set_resume_values_internal( const activity_actor &other,
+                                         const Character &who ) override;
         item_location mining_tool;
         tripoint_abs_ms mined_location;
         time_duration mining_duration;
@@ -491,11 +495,8 @@ class consume_activity_actor : public activity_actor
         /**
          * @pre @p other is a consume_activity_actor
          */
-        bool can_resume_with_internal( const activity_actor &other, const Character & ) const override {
-            const consume_activity_actor &c_actor = static_cast<const consume_activity_actor &>( other );
-            return consume_location == c_actor.consume_location &&
-                   was_canceled == c_actor.was_canceled && &consume_item == &c_actor.consume_item;
-        }
+        bool can_resume_with_internal( const activity_actor &other,
+                                       const Character &who ) const override;
     public:
         explicit consume_activity_actor( const item_location &consume_location,
                                          bool reprompt_consume_menu = false, bool owned = false,

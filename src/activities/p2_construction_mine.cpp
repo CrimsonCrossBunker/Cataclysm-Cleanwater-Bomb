@@ -61,7 +61,7 @@ void tent_placement_activity_actor::finish( player_activity &act, Character &p )
 {
     map &here = target_map( p );
     const tripoint_bub_ms center = p.pos_bub() + point( ( radius + 1 ) * target.x(),
-        ( radius + 1 ) * target.y() );
+                                   ( radius + 1 ) * target.y() );
 
     // Make a square of floor surrounded by wall.
     for( const tripoint_bub_ms &dest : here.points_in_radius( center, radius ) ) {
@@ -177,7 +177,7 @@ void build_construction_activity_actor::start( player_activity &, Character &who
     }
     map &here = target_map( who );
     partial_con *site = ccb::domains::maps::partial_con_at( here,
-        here.get_bub( construction_location ) );
+                        here.get_bub( construction_location ) );
     if( site ) {
         site_uid = site->uid;
         construction_type = site->id.obj().id;
@@ -362,6 +362,17 @@ void clear_rubble_activity_actor::start( player_activity &act, Character & )
 {
     act.moves_total = moves;
     act.moves_left = moves;
+    if( target ) {
+        act.placement = *target;
+    }
+}
+
+bool clear_rubble_activity_actor::can_resume_with_internal( const activity_actor &other,
+        const Character & ) const
+{
+    const clear_rubble_activity_actor &next =
+        static_cast<const clear_rubble_activity_actor &>( other );
+    return target && next.target && *target == *next.target;
 }
 
 void clear_rubble_activity_actor::finish( player_activity &act, Character &who )
@@ -381,6 +392,7 @@ void clear_rubble_activity_actor::serialize( JsonOut &jsout ) const
     jsout.start_object();
 
     jsout.member( "moves", moves );
+    jsout.member( "target", target );
 
     jsout.end_object();
 }
@@ -392,6 +404,7 @@ std::unique_ptr<activity_actor> clear_rubble_activity_actor::deserialize( JsonVa
     JsonObject data = jsin.get_object();
 
     data.read( "moves", actor.moves );
+    data.read( "target", actor.target );
 
     return actor.clone();
 }
@@ -402,7 +415,8 @@ void pickaxe_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
     const tripoint_bub_ms &pos = target_map( who ).get_bub( mined_location );
-    sfx::play_activity_sound( who.world(), "tool", "pickaxe", sfx::get_heard_volume( who.world(), pos ) );
+    sfx::play_activity_sound( who.world(), "tool", "pickaxe", sfx::get_heard_volume( who.world(),
+                              pos ) );
     // each turn is too much
     if( calendar::once_every( who.world(), 1_minutes ) ) {
         //~ Sound of a Pickaxe at work!
@@ -417,7 +431,8 @@ void jackhammer_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
     const tripoint_bub_ms &pos = target_map( who ).get_bub( mined_location );
-    sfx::play_activity_sound( who.world(), "tool", "pickaxe", sfx::get_heard_volume( who.world(), pos ) );
+    sfx::play_activity_sound( who.world(), "tool", "pickaxe", sfx::get_heard_volume( who.world(),
+                              pos ) );
     // each turn is too much
     if( calendar::once_every( who.world(), 1_minutes ) ) {
         //~ Sound of a Pickaxe at work!
@@ -455,13 +470,37 @@ void mine_activity_actor::start( player_activity &act, Character &who )
     start_owned_tool_activity( act, who, mining_tool, mined_location, owned_target );
 }
 
+bool mine_activity_actor::can_resume_with_internal( const activity_actor &other,
+        const Character &who ) const
+{
+    const mine_activity_actor &next = static_cast<const mine_activity_actor &>( other );
+    return ( !owned_target || ( owned_target->matches( target_map( who ) ) &&
+                                owned_target->position == next.mined_location ) ) &&
+           mined_location == next.mined_location && mining_tool == next.mining_tool &&
+           mining_duration == next.mining_duration;
+}
+
+void mine_activity_actor::set_resume_values_internal( const activity_actor &other,
+        const Character &who )
+{
+    const mine_activity_actor &next = static_cast<const mine_activity_actor &>( other );
+    mining_tool = next.mining_tool;
+    mining_duration = next.mining_duration;
+    if( owned_target ) {
+        owned_target->tool_source = mining_tool ?
+                                    std::make_optional( capture_item_source( who, mining_tool ) ) : std::nullopt;
+    } else {
+        owned_target = next.owned_target;
+    }
+}
+
 void mine_activity_actor::finish( player_activity &act, Character &who )
 {
     if( !continue_owned_tool_activity( act, who, mining_tool, owned_target ) ) {
         return;
     }
     if( act.execution() == activity_execution::authoritative &&
-        !ccb::domains::items::ammo_sufficient( *(mining_tool),  &who ) ) {
+        !ccb::domains::items::ammo_sufficient( *( mining_tool ),  &who ) ) {
         act.set_to_null();
         return;
     }
@@ -548,7 +587,8 @@ std::optional<int> build_construction_activity_actor::explicit_progress_counter(
         return std::nullopt;
     }
     if( const partial_con *site =
-            ccb::domains::maps::partial_con_at( const_cast<map &>( here ),  here.get_bub( construction_location ) ) ) {
+            ccb::domains::maps::partial_con_at( const_cast<map &>( here ),
+                    here.get_bub( construction_location ) ) ) {
         return site->counter;
     }
     return std::nullopt;

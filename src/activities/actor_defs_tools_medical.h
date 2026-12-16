@@ -36,7 +36,9 @@ class chop_logs_activity_actor : public activity_actor
 {
     public:
         chop_logs_activity_actor() = default;
-        chop_logs_activity_actor( int moves, const item_location &tool ) : moves( moves ), tool( tool ) {}
+        chop_logs_activity_actor( int moves, const item_location &tool,
+                                  std::optional<owned_tool_activity_source> owned_source = std::nullopt ) :
+            moves( moves ), tool( tool ), source( std::move( owned_source ) ) {}
 
         const activity_id &get_type() const override {
             static const activity_id ACT_CHOP_LOGS( "ACT_CHOP_LOGS" );
@@ -56,6 +58,10 @@ class chop_logs_activity_actor : public activity_actor
 
     private:
         bool continue_work( player_activity &act, Character &who );
+        bool can_resume_with_internal( const activity_actor &other,
+                                       const Character &who ) const override;
+        void set_resume_values_internal( const activity_actor &other,
+                                         const Character &who ) override;
         int moves = 0;
         item_location tool;
         std::optional<owned_tool_activity_source> source;
@@ -97,8 +103,9 @@ class chop_tree_activity_actor : public activity_actor
 {
     public:
         chop_tree_activity_actor() = default;
-        chop_tree_activity_actor( int moves, const item_location &tool, bool automatic = false ) :
-            moves( moves ), tool( tool ), automatic( automatic ) {}
+        chop_tree_activity_actor( int moves, const item_location &tool, bool automatic = false,
+                                  std::optional<owned_tool_activity_source> owned_source = std::nullopt ) :
+            moves( moves ), tool( tool ), source( std::move( owned_source ) ), automatic( automatic ) {}
 
         const activity_id &get_type() const override {
             static const activity_id ACT_CHOP_TREE( "ACT_CHOP_TREE" );
@@ -132,6 +139,10 @@ class chop_tree_activity_actor : public activity_actor
 
     private:
         bool continue_work( player_activity &act, Character &who );
+        bool can_resume_with_internal( const activity_actor &other,
+                                       const Character &who ) const override;
+        void set_resume_values_internal( const activity_actor &other,
+                                         const Character &who ) override;
         int moves = 0;
         item_location tool;
         std::optional<owned_tool_activity_source> source;
@@ -144,7 +155,9 @@ class churn_activity_actor : public activity_actor
 {
     public:
         churn_activity_actor() = default;
-        churn_activity_actor( int moves, const item_location &tool ) : moves( moves ), tool( tool ) {}
+        churn_activity_actor( int moves, const item_location &tool,
+                              std::optional<owned_tool_activity_source> owned_source = std::nullopt ) :
+            moves( moves ), tool( tool ), source( std::move( owned_source ) ) {}
 
         const activity_id &get_type() const override {
             static const activity_id ACT_CHURN( "ACT_CHURN" );
@@ -164,6 +177,10 @@ class churn_activity_actor : public activity_actor
 
     private:
         bool continue_work( player_activity &act, Character &who );
+        bool can_resume_with_internal( const activity_actor &other,
+                                       const Character &who ) const override;
+        void set_resume_values_internal( const activity_actor &other,
+                                         const Character &who ) override;
         int moves = 0;
         item_location tool;
         std::optional<owned_tool_activity_source> source;
@@ -239,7 +256,9 @@ class clear_rubble_activity_actor : public activity_actor
 {
     public:
         clear_rubble_activity_actor() = default;
-        explicit clear_rubble_activity_actor( int moves ) : moves( moves ) {}
+        explicit clear_rubble_activity_actor( int moves,
+                                              std::optional<tripoint_abs_ms> target = std::nullopt ) :
+            moves( moves ), target( target ) {}
 
         const activity_id &get_type() const override {
             static const activity_id ACT_CLEAR_RUBBLE( "ACT_CLEAR_RUBBLE" );
@@ -258,7 +277,10 @@ class clear_rubble_activity_actor : public activity_actor
         static std::unique_ptr<activity_actor> deserialize( JsonValue &jsin );
 
     private:
-        int moves;
+        bool can_resume_with_internal( const activity_actor &other,
+                                       const Character &who ) const override;
+        int moves = 0;
+        std::optional<tripoint_abs_ms> target;
 };
 
 class disable_activity_actor : public activity_actor
@@ -453,6 +475,10 @@ class mend_item_activity_actor : public activity_actor
 
     private:
         mend_item_activity_actor() = default;
+        bool can_resume_with_internal( const activity_actor &other,
+                                       const Character &who ) const override;
+        void set_resume_values_internal( const activity_actor &other,
+                                         const Character &who ) override;
         time_duration initial_moves; // NOLINT(cata-serialize)
         item_location mended_item;
         fault_id mended_fault;
