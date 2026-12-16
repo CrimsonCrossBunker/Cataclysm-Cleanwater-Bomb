@@ -2,7 +2,8 @@ local ccb = require("ccb")
 local services = ccb.services
 
 local function has_item(character, item)
-    return services.inventory.has_type(character, services.types.id("item", item)).value
+    local gid = services.types.id("item", item)
+    return gid:is_valid() and services.inventory.has_type(character, gid).value
 end
 
 ccb.runtime.handler("complete_mission_get_antibiotics_cattail_jelly", function(context)

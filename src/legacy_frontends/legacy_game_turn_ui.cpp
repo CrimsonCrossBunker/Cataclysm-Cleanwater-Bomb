@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <optional>
 #include <string>
 #include <thread>
@@ -14,6 +15,7 @@
 #include "domains/game/action.h"
 #include "activities/activity_type.h"
 #include "domains/systems/calendar.h"
+#include "domains/systems/debug.h"
 #include "domains/systems/debug_capture.h"
 #include "domains/systems/distraction_manager.h"
 #include "domains/character/character_actions.h"
@@ -55,6 +57,42 @@ static const efftype_id effect_sleep( "sleep" );
 
 namespace
 {
+
+double slow_turn_threshold_ms()
+{
+    static const double threshold = []() {
+        const char *const raw = std::getenv( "CCB_SLOW_TURN_MS" );
+        if( raw == nullptr || raw[0] == '\0' ) {
+            return 0.0;
+        }
+        char *end = nullptr;
+        const double val = std::strtod( raw, &end );
+        return ( end != raw && val > 0.0 ) ? val : 0.0;
+    }();
+    return threshold;
+}
+
+double elapsed_ms_since( const std::chrono::steady_clock::time_point start )
+{
+    return std::chrono::duration<double, std::milli>(
+               std::chrono::steady_clock::now() - start ).count();
+}
+
+template<typename Fn>
+void run_timed_turn_ui( const char *label, Fn &&fn )
+{
+    const double slow_ms = slow_turn_threshold_ms();
+    if( slow_ms <= 0.0 ) {
+        fn();
+        return;
+    }
+    const auto started = std::chrono::steady_clock::now();
+    fn();
+    const double total_ms = elapsed_ms_since( started );
+    if( total_ms >= slow_ms ) {
+        DebugLog( D_WARNING, D_MAIN ) << label << ": total_ms=" << total_ms;
+    }
+}
 
 void end_client_activity_turn( ccb::sim::WorldRuntime &rt, const std::string &ended_id,
                                const bool zero_moves )
@@ -232,7 +270,9 @@ bool game::do_turn()
     }
     simulate_turn_suffix();
     save_pending_dimension_checkpoint();
-    present_turn();
+    run_timed_turn_ui( "slow present_turn", [&]() {
+        present_turn();
+    } );
 
     return false;
 }
@@ -291,7 +331,9 @@ bool game::do_avatar_action_loop()
             if( !sim_world().u.mind().activity && sim_world().uquit != QUIT_WATCH
                 && ( !ccb::domains::character::has_distant_destination( sim_world().u ) ||
                      calendar::once_every( runtime(), 10_seconds ) ) ) {
-                render_mid_step( sim_world().u, m, last_memorized_pos );
+                run_timed_turn_ui( "slow render_mid_step", [&]() {
+                    render_mid_step( sim_world().u, m, last_memorized_pos );
+                } );
             }
 
             if( queue_screenshot ) {
@@ -368,8 +410,8 @@ bool game::do_avatar_action_loop()
         for( std::pair<const distraction_type, std::string> &dist :
              sim_world().u.mind().activity.get_distractions( sim_world().u ) ) {
             if( ccb::legacy_frontends::menus::run_with_interactive_choices(
-            runtime(), [&]() {
-            return cancel_activity_or_ignore_query( dist.first, dist.second );
+                    runtime(), [&]() {
+                return cancel_activity_or_ignore_query( dist.first, dist.second );
             } ) ) {
                 break;
             }
@@ -416,7 +458,7 @@ void game::render_mid_step( Character &u, map &m, tripoint_bub_ms &last_memorize
     if( !skip_mid_step_render ) {
         wait_popup_reset();
         const bool input_owns_redraw = options_manager::get_option<bool>( runtime().options(),
-                                       "ANIMATIONS" ) &&
+            "ANIMATIONS" ) &&
                                        !u.has_destination() && !u.has_destination_activity() &&
                                        !uistate.open_menu &&
                                        !cata_mp::is_hosting( *runtime().multiplayer_session() ) &&

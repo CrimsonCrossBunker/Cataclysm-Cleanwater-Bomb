@@ -6,6 +6,7 @@
 #include "activities/player_activity.h"
 #include "domains/systems/translation.h"
 #include <algorithm>
+#include <chrono>
 #include <climits>
 #include <cstdlib>
 #include <map>
@@ -104,11 +105,61 @@ bool avatar_action::confirm_non_hostile_melee_attack( Character &you, const mons
     }
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
             you.world(),
-        ccb::protocol::ChoiceSpec::confirm(
-            "melee::non_hostile",
-            string_format( _( "Really attack the %s?" ), critter.name() ) ) );
+            ccb::protocol::ChoiceSpec::confirm(
+                "melee::non_hostile",
+                string_format( _( "Really attack %s?" ), critter.name() ) ) );
     return ans != nullptr && ans->confirmed && !ans->cancelled;
 }
+
+namespace
+{
+double slow_turn_threshold_ms()
+{
+    static const double threshold = []() {
+        const char *const raw = std::getenv( "CCB_SLOW_TURN_MS" );
+        if( raw == nullptr || raw[0] == '\0' ) {
+            return 0.0;
+        }
+        char *end = nullptr;
+        const double val = std::strtod( raw, &end );
+        return ( end != raw && val > 0.0 ) ? val : 0.0;
+    }();
+    return threshold;
+}
+
+double elapsed_ms_since( const std::chrono::steady_clock::time_point start )
+{
+    return std::chrono::duration<double, std::milli>(
+               std::chrono::steady_clock::now() - start ).count();
+}
+
+void run_swim_map_and_move_hooks( Character &you, map &m, const tripoint_abs_ms &old_abs_pos )
+{
+    const double slow_ms = slow_turn_threshold_ms();
+    double update_map_ms = 0.0;
+    if( you.world() != nullptr && you.world()->primary_character() == &you ) {
+        const auto t0 = slow_ms > 0.0 ? std::chrono::steady_clock::now()
+                        : std::chrono::steady_clock::time_point{};
+        ccb::domains::game::update_map( *you.world(), you );
+        if( slow_ms > 0.0 ) {
+            update_map_ms = elapsed_ms_since( t0 );
+        }
+    }
+    const auto t1 = slow_ms > 0.0 ? std::chrono::steady_clock::now()
+                    : std::chrono::steady_clock::time_point{};
+    cata_event_dispatch::character_moves( old_abs_pos, you, m );
+    if( slow_ms > 0.0 ) {
+        const double move_event_ms = elapsed_ms_since( t1 );
+        const double total_ms = update_map_ms + move_event_ms;
+        if( total_ms >= slow_ms ) {
+            DebugLog( D_WARNING, D_MAIN )
+                    << "slow avatar_step: total_ms=" << total_ms
+                    << " update_map_ms=" << update_map_ms
+                    << " move_event_ms=" << move_event_ms;
+        }
+    }
+}
+} // namespace
 
 bool avatar_action::move( Character &you, map &m, const tripoint_rel_ms &d )
 {
@@ -118,8 +169,19 @@ bool avatar_action::move( Character &you, map &m, const tripoint_rel_ms &d )
 bool avatar_action::move( Character &you, map &m, const tripoint_rel_ms &d,
                           const walk_move_choices *choices )
 {
-    return ccb::domains::movement::default_movement_system().execute_avatar_step(
-               you, m, d, choices );
+    const double slow_ms = slow_turn_threshold_ms();
+    if( slow_ms <= 0.0 ) {
+        return ccb::domains::movement::default_movement_system().execute_avatar_step(
+                   you, m, d, choices );
+    }
+    const auto started = std::chrono::steady_clock::now();
+    const bool moved = ccb::domains::movement::default_movement_system().execute_avatar_step(
+                           you, m, d, choices );
+    const double total_ms = elapsed_ms_since( started );
+    if( total_ms >= slow_ms ) {
+        DebugLog( D_WARNING, D_MAIN ) << "slow avatar_move: total_ms=" << total_ms;
+    }
+    return moved;
 }
 
 void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p )
@@ -240,10 +302,7 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
     if( !lifetime ) {
         return;
     }
-    if( you.world() != nullptr && you.world()->primary_character() == &you ) {
-        ccb::domains::game::update_map( *you.world(), you );
-    }
-    cata_event_dispatch::character_moves( old_abs_pos, you, m );
+    run_swim_map_and_move_hooks( you, m, old_abs_pos );
     if( !lifetime ) {
         return;
     }
@@ -279,7 +338,7 @@ static std::string multi_projectile_count_description( const int hit_count )
     };
     return std::find_if(
                impact_count_descriptions.begin(), impact_count_descriptions.end(),
-    [hit_count]( const std::pair<int, std::string> &desc ) {
+               [hit_count]( const std::pair<int, std::string> &desc ) {
         return desc.first >= hit_count;
     } )->second;
 }
@@ -335,11 +394,12 @@ void avatar_action::autoattack( Character &you, map &m )
         return;
     }
     const item_location weapon = you.get_wielded_item();
-    int reach = weapon ? ccb::domains::items::reach_range( *(weapon),  you ).first : std::max( 1,
+    int reach = weapon ? ccb::domains::items::reach_range( *( weapon ),  you ).first : std::max( 1,
         static_cast<int>( you.calculate_by_enchantment( 1, enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) );
-    std::vector<Creature *> critters = ccb::domains::character::get_targetable_creatures( you,  reach, true );
+    std::vector<Creature *> critters = ccb::domains::character::get_targetable_creatures( you,  reach,
+        true );
     critters.erase( std::remove_if( critters.begin(), critters.end(), [&you,
-    reach]( const Creature * c ) {
+            reach]( const Creature * c ) {
         if( reach == 1 && !you.is_adjacent( c, true ) ) {
             return true;
         }
@@ -359,7 +419,7 @@ void avatar_action::autoattack( Character &you, map &m )
     }
 
     Creature &best = **std::max_element( critters.begin(), critters.end(),
-    []( const Creature * l, const Creature * r ) {
+                                         []( const Creature * l, const Creature * r ) {
         return l->threat_difficulty_rating() > r->threat_difficulty_rating();
     } );
 
@@ -449,20 +509,22 @@ bool avatar_action::can_fire_weapon( Character &you, const map &m, const item &w
     ccb::sim::WorldRuntime *const rt = you.world();
     if( ( rt == nullptr || rt->mp_hooks() == nullptr ||
           !rt->mp_hooks()->client_uses_firearm_intents( *rt, weapon ) ) &&
-        !ccb::domains::character::try_break_relax_gas( you,  _( "Your eyes steel, and you raise your weapon!" ),
-                                  _( "You can't fire your weapon, it's too heavy…" ) ) ) {
+        !ccb::domains::character::try_break_relax_gas( you,
+                _( "Your eyes steel, and you raise your weapon!" ),
+                _( "You can't fire your weapon, it's too heavy…" ) ) ) {
         return false;
     }
 
     std::vector<std::string> messages;
     bool selected_mode_is_empty = false;
 
-    for( const std::pair<const gun_mode_id, gun_mode> &mode_map : ccb::domains::items::gun_all_modes( weapon ) ) {
+    for( const std::pair<const gun_mode_id, gun_mode> &mode_map : ccb::domains::items::gun_all_modes(
+             weapon ) ) {
         bool check_common = gunmode_checks_common( you, m, messages, mode_map.second );
         bool check_weapon = gunmode_checks_weapon( you, m, messages, mode_map.second );
         if( mode_map.first == ccb::domains::items::gun_get_mode_id( weapon ) ) {
             selected_mode_is_empty = check_common &&
-                                     !ccb::domains::items::ammo_sufficient( *(mode_map.second),  &you ) &&
+                                     !ccb::domains::items::ammo_sufficient( *( mode_map.second ),  &you ) &&
                                      !mode_map.second->has_flag( flag_RELOAD_AND_SHOOT ) &&
                                      !mode_map.second->ammo_remaining();
         }
@@ -497,13 +559,14 @@ void avatar_action::fire_wielded_weapon( Character &you, bool sweeping )
 
     if( weapon->is_gunmod() ) {
         ccb::sim::messages::push( you.world(),  m_info,
-                 _( "The %s must be attached to a gun, it can not be fired separately." ),
-                 weapon->tname() );
+                                  _( "The %s must be attached to a gun, it can not be fired separately." ),
+                                  weapon->tname() );
         return;
     } else if( !weapon->is_gun() ) {
         return;
-    } else if( !ccb::domains::items::uses_firing_requirements( *(weapon) ) && ccb::domains::items::has_ammo_data( *(weapon) ) &&
-               !weapon->ammo_types().count( ccb::domains::items::loaded_ammo( *(weapon) ).ammo_type() ) ) {
+    } else if( !ccb::domains::items::uses_firing_requirements( *( weapon ) ) &&
+               ccb::domains::items::has_ammo_data( *( weapon ) ) &&
+               !weapon->ammo_types().count( ccb::domains::items::loaded_ammo( *( weapon ) ).ammo_type() ) ) {
         // Multimag guns enforce per-pocket ammo at load time; this gate is for
         // single-mag guns whose accepted ammo can shift via gunmod conversion.
         ccb::sim::messages::push( you.world(),  m_info,

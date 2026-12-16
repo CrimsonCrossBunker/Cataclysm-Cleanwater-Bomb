@@ -285,10 +285,10 @@ void relocate_stuck_monster( ccb::sim::WorldRuntime &wr, map &m, monster &critte
         critter.can_move_to( critter_pos ) ) {
         return;
     }
-    dbg( D_ERROR ) << "game:monmove: " << critter.name()
-                   << " can't move to its location!  (" << critter_pos.x()
-                   << ":" << critter_pos.y() << ":" << critter_pos.z() << "), "
-                   << m.tername( critter_pos );
+    dbg( D_WARNING ) << "game:monmove: " << critter.name()
+                     << " can't move to its location!  (" << critter_pos.x()
+                     << ":" << critter_pos.y() << ":" << critter_pos.z() << "), "
+                     << m.tername( critter_pos );
     add_msg_debug( debugmode::DF_MONSTER, "%s can't move to its location!  (%d,%d,%d), %s",
                    critter.name(),
                    critter_pos.x(), critter_pos.y(), critter_pos.z(), m.tername( critter_pos ) );
@@ -306,7 +306,7 @@ void process_single_monster_turn( ccb::sim::WorldRuntime &wr, Character &u, map 
                                   monster &critter, bool has_creature_do_turn, bool has_monster_do_turn,
                                   std::string &mon_slow_log, monster_motion_metrics &metrics )
 {
-    const auto measure = []( double & total, auto &&operation ) {
+    const auto measure = []( double &total, auto &&operation ) {
         const auto start = std::chrono::steady_clock::now();
         operation();
         total += elapsed_ms_since( start );
@@ -655,7 +655,7 @@ void overmap_npc_move( ccb::sim::WorldRuntime &wr, const Character &u )
             }
             if( elem->mind().omt_path.empty() ) {
                 elem->mind().omt_path = omb.get_travel_path( elem->pos_abs_omt(), elem->goal,
-                                        overmap_path_params::for_npc() ).points;
+                    overmap_path_params::for_npc() ).points;
                 if( elem->mind().omt_path.empty() ) { // goal is unreachable, or already reached goal, reset it
                     elem->goal = npc::no_goal_point;
                 }
