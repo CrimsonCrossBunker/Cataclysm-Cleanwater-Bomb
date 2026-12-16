@@ -1203,7 +1203,7 @@ content.add(content.Recipe {
             { id = "water", charges = 1 },
             { id = "water_clean", charges = 1 }
         })
-    :tool("metal_tank", 1)
+    :tool_charges("quench_tank_any", 1, true)
     :tool_any({
             { id = "metalworking_tongs", count = 1 },
             { id = "metalworking_tongs_bronze", count = 1 }

@@ -1115,7 +1115,7 @@ content.add(content.Recipe {
     name = content.text("%s by hand"),
 }
     :tool("swage", 1)
-    :tool("metal_tank", 1)
+    :tool_charges("quench_tank_any", 1, true)
     :tool_any({
             { id = "water", count = 120 },
             { id = "water_clean", count = 120 }
@@ -1153,7 +1153,7 @@ content.add(content.Recipe {
         })
     :tool_charges("wire_draw_machine", 100)
     :tool("swage", 1)
-    :tool("metal_tank", 1)
+    :tool_charges("quench_tank_any", 1, true)
     :tool_any({
             { id = "water", count = 120 },
             { id = "water_clean", count = 120 }

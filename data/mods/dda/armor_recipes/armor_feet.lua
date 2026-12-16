@@ -2146,7 +2146,7 @@ content.add(content.Recipe {
     difficulty = 6,
 }
     :tool_charges("hotcut_any", 1, true)
-    :tool("metal_tank", 1)
+    :tool_charges("quench_tank_any", 1, true)
     :tool_any({
             { id = "water", count = 120 },
             { id = "water_clean", count = 120 }
@@ -2177,7 +2177,7 @@ content.add(content.Recipe {
     difficulty = 6,
 }
     :tool_charges("hotcut_any", 1, true)
-    :tool("metal_tank", 1)
+    :tool_charges("quench_tank_any", 1, true)
     :tool_any({
             { id = "water", count = 120 },
             { id = "water_clean", count = 120 }
