@@ -37,6 +37,7 @@
 #include "domains/items/game_inventory.h"
 #include "domains/items/handle_liquid.h"
 #include "domains/iexamine/iexamine.h"
+#include "sim/world/choice_session.h"
 #include "domains/items/inventory.h"
 #include "domains/items/item_components.h"
 #include "domains/items/item_contents.h"
@@ -542,7 +543,10 @@ bool ccb::domains::items::handle_craft_failure( item &item_self,  Character &cra
 
     // Check if we can consume a new component and continue
     if( prompt_continue && !ccb::domains::character::can_continue_craft( crafter,  item_self ) ) {
-        crafter.cancel_activity();
+        const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( crafter.world() );
+        if( cs == nullptr || !cs->has_pending_choice() ) {
+            crafter.cancel_activity();
+        }
     }
     return false;
 }

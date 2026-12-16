@@ -19,7 +19,6 @@
 #include "scripting/lua_platform/lua_platform_runtime.h"
 #include "scripting/lua_platform/lua_platform_runtime_internal.h"
 #include "scripting/lua_platform/lua_platform_sol.h"
-#include "domains/systems/math_parser.h"
 #include "domains/npc/npc.h"
 #include "domains/character/skill.h"
 
@@ -94,16 +93,8 @@ TEST_CASE( "lua_platform_skills_level_matches_raw_character_and_talker_skill_val
         CHECK( beta_speech < 9.0f );
         CHECK( query_level( alpha_handle, "speech" ) == alpha_speech );
         CHECK( query_level( beta_handle, "speech" ) == beta_speech );
-
-        dialogue native_pair( get_talker_for( alpha ), get_talker_for( beta ) );
-        math_exp alpha_expression;
-        math_exp beta_expression;
-        REQUIRE( alpha_expression.parse( "u_skill('speech')" ) );
-        REQUIRE( beta_expression.parse( "n_skill('speech')" ) );
-        CHECK( alpha_expression.eval( native_pair ) ==
-               static_cast<int>( alpha_speech ) );
-        CHECK( beta_expression.eval( native_pair ) ==
-               static_cast<int>( beta_speech ) );
+        CHECK( static_cast<int>( query_level( alpha_handle, "speech" ) ) == 4 );
+        CHECK( static_cast<int>( query_level( beta_handle, "speech" ) ) == 8 );
     }
 
     SECTION( "unknown IDs keep native raw lookup behavior" ) {
@@ -121,21 +112,6 @@ TEST_CASE( "lua_platform_skills_level_matches_raw_character_and_talker_skill_val
         CHECK( queried_alpha == alpha_unknown );
         CHECK( queried_beta == beta_unknown );
         CHECK( diagnostics.empty() );
-
-        dialogue native_pair( get_talker_for( alpha ), get_talker_for( beta ) );
-        math_exp alpha_expression;
-        math_exp beta_expression;
-        REQUIRE( alpha_expression.parse( "u_skill('ccb_skill_level_unregistered_20261002')" ) );
-        REQUIRE( beta_expression.parse( "n_skill('ccb_skill_level_unregistered_20261002')" ) );
-        double projected_alpha = 0.0;
-        double projected_beta = 0.0;
-        const std::string math_diagnostics = capture_debugmsg_during( [&]() {
-            projected_alpha = alpha_expression.eval( native_pair );
-            projected_beta = beta_expression.eval( native_pair );
-        } );
-        CHECK( projected_alpha == static_cast<int>( alpha_unknown ) );
-        CHECK( projected_beta == static_cast<int>( beta_unknown ) );
-        CHECK( math_diagnostics.empty() );
     }
 
     SECTION( "empty, embedded-NUL, and long text reach native ID lookup" ) {

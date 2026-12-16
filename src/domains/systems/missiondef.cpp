@@ -8,7 +8,6 @@
 #include <algorithm>
 #include <utility>
 
-#include "domains/dialogue/condition.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
 #include "domains/systems/flexbuffer_json.h"
@@ -266,7 +265,8 @@ bool mission_type::load( const JsonObject &jo, const std::string_view src )
     }
 #endif
     if( jo.has_member( "goal_condition" ) ) {
-        read_condition( jo, "goal_condition", goal_condition, true );
+        jo.throw_error_at( "goal_condition",
+                           "Mission JSON goal_condition is retired; use Lua mission complete_when handlers" );
     }
 
     optional( jo, was_loaded, "invisible_on_complete", invisible_on_complete, false );

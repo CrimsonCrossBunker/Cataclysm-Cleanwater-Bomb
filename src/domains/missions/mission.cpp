@@ -20,7 +20,8 @@
 #include "domains/dialogue/dialogue.h"
 #include "domains/dialogue/dialogue_chatbin.h"
 #include "domains/game/world_ops.h"
-#include "domains/missions/mission_split_internal.h"
+#include "item.h"
+#include "domains/npc/npc.h"
 #include "domains/items/item_group.h"
 #include "sim/scripting/domain_script_port.h"
 #include "domains/creatures/monster.h"
@@ -217,20 +218,17 @@ void mission_store::on_creature_death( Creature &poor_dead_dude )
     }
     monster *mon = dynamic_cast<monster *>( &poor_dead_dude );
     if( mon != nullptr ) {
-
         std::set<int> quest_ids = mon->mission_ids;
-        if( mon->is_nemesis() && quest_ids.empty() ) {
-            const ccb::sim::WorldRuntime *const wr = world();
-            // Old unbound nemeses predate quest identities on hordes. Only
-            // those retain the original local-avatar association.
-            if( wr != nullptr && wr->primary_avatar() != nullptr ) {
-                for( const auto &entry : world_missions ) {
-                    const mission &task = entry.second;
-                    if( task.in_progress() && task.type->goal == MGOAL_KILL_NEMESIS &&
-                        task.player_id == wr->u().getID() ) {
-                        quest_ids.insert( entry.first );
-                        break;
-                    }
+        const ccb::sim::WorldRuntime *const wr = world();
+        // Old unbound nemeses predate quest identities on hordes. Only
+        // those retain the original local-avatar association.
+        if( mon->is_nemesis() && quest_ids.empty() && wr != nullptr && wr->primary_avatar() != nullptr ) {
+            for( const auto &entry : world_missions ) {
+                const mission &task = entry.second;
+                if( task.in_progress() && task.type->goal == MGOAL_KILL_NEMESIS &&
+                    task.player_id == wr->u().getID() ) {
+                    quest_ids.insert( entry.first );
+                    break;
                 }
             }
         }

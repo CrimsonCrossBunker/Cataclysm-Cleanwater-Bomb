@@ -1,4 +1,5 @@
-#include "domains/npc/npc_autonomy_split_internal.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 #include <algorithm>
 #include <vector>

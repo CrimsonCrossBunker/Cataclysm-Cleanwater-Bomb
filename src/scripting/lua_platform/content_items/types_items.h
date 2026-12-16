@@ -87,8 +87,6 @@ extern "C" {
 #include "scripting/lua_platform/lua_platform_values.h"
 #include "domains/character/martialarts.h"
 #include "domains/items/material.h"
-#include "domains/systems/math_parser_diag.h"
-#include "domains/systems/math_parser_jmath.h"
 #include "domains/systems/mod_tracker.h"
 #include "domains/systems/options.h"
 #include "domains/character/proficiency.h"

@@ -35,6 +35,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 
 namespace
@@ -664,6 +665,10 @@ void butchery_activity_actor::do_turn( player_activity &act, Character &you )
             return;
         }
         if( !ready ) {
+            const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( you.world() );
+            if( cs != nullptr && cs->has_pending_choice() ) {
+                return;
+            }
             discard_current();
             return;
         }

@@ -2,8 +2,8 @@ local ccb = require("ccb")
 local content = ccb.content
 
 -- Native scenario definitions
-do
-    local definition = content.Scenario {
+for _, spec in ipairs({
+    {
         id = "defense_mode_fortified",
         name = "Fortified",
         description = "",
@@ -13,9 +13,16 @@ do
         extra_professions = false,
         reveal_locale = true,
         distance_initial_visibility = 15,
-    }
-    definition:location("sloc_bar")
-    content.replace(definition)
+        locations = { "sloc_bar" },
+    },
+}) do
+    local locations = spec.locations
+    spec.locations = nil
+    local scenario = content.Scenario(spec)
+    for _, loc_id in ipairs(locations or {}) do
+        scenario:location(loc_id)
+    end
+    content.replace(scenario)
 end
 
 -- Native morale types

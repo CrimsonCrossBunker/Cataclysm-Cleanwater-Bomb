@@ -17,6 +17,7 @@ from check_arch_boundaries import (  # noqa: E402
     SCRIPTING_LEGACY_UI_ALLOWLIST,
     SOFT_TARGET_LINES,
     check_repository,
+    find_mechanical_slice_files,
 )
 
 
@@ -460,8 +461,18 @@ class ArchBoundariesTests(unittest.TestCase):
             )
             write_fixture(
                 base,
+                "src/domains/vehicles/vehicle_palette.cpp",
+                "static int leftover_palette = 1;\n",
+            )
+            write_fixture(
+                base,
                 "src/scripting/lua_platform/loader/mod_lifecycle.cpp",
                 "static int leaked = 1;\n",
+            )
+            write_fixture(
+                base,
+                "src/scripting/lua_platform/loader/static_fb_cache.cpp",
+                "static int leaked_cache = 1;\n",
             )
             report = check_repository(base, strict_target=True)
             joined = "\n".join(report.errors)
@@ -475,10 +486,108 @@ class ArchBoundariesTests(unittest.TestCase):
                 joined,
             )
             self.assertIn(
+                "src/domains/vehicles/vehicle_palette.cpp:1: mutable static "
+                "declaration forbidden",
+                joined,
+            )
+            self.assertIn(
                 "src/scripting/lua_platform/loader/mod_lifecycle.cpp:1: "
                 "mutable static declaration forbidden",
                 joined,
             )
+            self.assertIn(
+                "src/scripting/lua_platform/loader/static_fb_cache.cpp:1: "
+                "mutable static declaration forbidden",
+                joined,
+            )
+
+    def test_repo_forbids_mechanical_slice_filenames(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_arch_slice_") as tmp:
+            base = Path(tmp)
+            write_fixture(
+                base,
+                "src/domains/game/clean_unit.cpp",
+                "int ok() { return 1; }\n",
+            )
+            write_fixture(
+                base,
+                "src/third-party/vendor_split_01.cpp",
+                "int v() { return 0; }\n",
+            )
+            self.assertEqual(check_repository(base).errors, [])
+
+            write_fixture(
+                base,
+                "src/domains/game/foo_split_bar.cpp",
+                "int a() { return 1; }\n",
+            )
+            write_fixture(
+                base, "src/domains/game/foo_hdr_types.h", "struct S {};\n"
+            )
+            write_fixture(
+                base,
+                "src/domains/game/foo_a.cpp",
+                "int b() { return 2; }\n",
+            )
+            write_fixture(
+                base,
+                "tests/foo_part2.cpp",
+                'TEST_CASE("t") { CHECK(true); }\n',
+            )
+            report = check_repository(base)
+            joined = "\n".join(report.errors)
+            self.assertIn("foo_split_bar.cpp: mechanical slice-style", joined)
+            self.assertIn("foo_hdr_types.h: mechanical slice-style", joined)
+            self.assertIn("foo_a.cpp: mechanical slice-style", joined)
+            self.assertIn("foo_part2.cpp: mechanical slice-style", joined)
+            self.assertNotIn("vendor_split_01.cpp", joined)
+
+    def test_slice_scan_prunes_vendored_and_obj_lua_without_descending(
+        self,
+    ) -> None:
+        import os
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory(prefix="ccb_arch_prune_") as tmp:
+            base = Path(tmp)
+            write_fixture(
+                base,
+                "src/obj-lua/cached_split_01.cpp",
+                "int a() { return 0; }\n",
+            )
+            write_fixture(
+                base,
+                "src/domains/game/obj-lua/nested_split_02.cpp",
+                "int b() { return 0; }\n",
+            )
+            write_fixture(
+                base,
+                "tests/obj-lua/test_part2.cpp",
+                'TEST_CASE("t") { CHECK(true); }\n',
+            )
+            write_fixture(
+                base,
+                "src/third-party/vendor_split_03.cpp",
+                "int c() { return 0; }\n",
+            )
+            write_fixture(
+                base,
+                "src/domains/game/clean_unit.cpp",
+                "int ok() { return 1; }\n",
+            )
+            visited: list[Path] = []
+            real_walk = os.walk
+
+            def tracking_walk(top: Path):
+                for cur, dirnames, filenames in real_walk(top):
+                    visited.append(Path(cur))
+                    yield cur, dirnames, filenames
+
+            with mock.patch("check_arch_boundaries.os.walk", tracking_walk):
+                self.assertEqual(find_mechanical_slice_files(base), [])
+            for cur in visited:
+                self.assertNotIn("obj-lua", cur.parts)
+                self.assertNotIn("third-party", cur.parts)
 
 
 if __name__ == "__main__":

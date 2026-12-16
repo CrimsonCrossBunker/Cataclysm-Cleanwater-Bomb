@@ -43,6 +43,12 @@ void resolved_variable_set( resolved_variable_talker &resolved, const std::strin
 void resolved_variable_remove( resolved_variable_talker &resolved, const std::string &key );
 resolved_variable_talker resolve_variable_talker( const game_handle &handle,
         const game_handle_runtime &runtime_generation, std::size_t world_generation );
+std::optional<game_handle> try_extract_variable_handle(
+    const sol::object &actor, const game_handle_runtime &runtime_generation,
+    std::size_t world_generation );
+game_handle require_variable_handle(
+    const sol::object &actor, const game_handle_runtime &runtime_generation,
+    std::size_t world_generation, std::string_view api_name );
 sol::table native_variable_number_read( sol::state_view state, const diag_value *stored,
                                         bool strict );
 sol::table native_variable_tripoint_read( sol::state_view state, const diag_value *stored );

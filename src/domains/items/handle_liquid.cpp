@@ -61,22 +61,25 @@ namespace liquid_handler
 {
 static bool check_liquid( item &liquid );
 
-void handle_all_liquid( item liquid, const int radius, const item *const avoid,
-                        const ccb::sim::WorldRuntime *const world )
+void handle_all_liquid_ref( item &liquid, const int radius, const item *const avoid,
+                            const ccb::sim::WorldRuntime *const world )
 {
     if( world == nullptr || world->primary_character() == nullptr ) {
         return;
     }
     Character &who = *world->primary_character();
     while( liquid.charges > 0 && can_handle_liquid( liquid, world ) ) {
-        // handle_liquid allows to pour onto the ground, which will handle all the liquid and
-        // set charges to 0. This allows terminating the loop.
-        // The result of handle_liquid is ignored, the player *has* to handle all the liquid.
         liquid_dest_opt liquid_target;
         if( !handle_liquid( who, liquid, liquid_target, avoid, radius ) ) {
             break;
         }
     }
+}
+
+void handle_all_liquid( item liquid, const int radius, const item *const avoid,
+                        const ccb::sim::WorldRuntime *const world )
+{
+    handle_all_liquid_ref( liquid, radius, avoid, world );
 }
 
 static void handle_npc_liquid_impl( item &liquid, Character &who, item_location *source )
@@ -106,11 +109,12 @@ static void handle_npc_liquid_impl( item &liquid, Character &who, item_location 
                 }
             }
             const std::optional<vpart_reference> ovp = here.veh_at( pos ).cargo();
-            if( ovp ) {
-                for( item &it : ovp->items() ) {
-                    if( ccb::domains::items::is_watertight_container( it ) ) {
-                        container_locs.emplace_back( vehicle_cursor( ovp->vehicle(), ovp->part_index() ), &it );
-                    }
+            if( !ovp ) {
+                continue;
+            }
+            for( item &it : ovp->items() ) {
+                if( ccb::domains::items::is_watertight_container( it ) ) {
+                    container_locs.emplace_back( vehicle_cursor( ovp->vehicle(), ovp->part_index() ), &it );
                 }
             }
         }
@@ -144,6 +148,7 @@ static void handle_npc_liquid_impl( item &liquid, Character &who, item_location 
                ccb::domains::items::base_volume( *container_locs[best] );
     };
     const int num_containers = container_locs.size();
+    bool transferred_source = false;
     while( liquid.charges > 0 ) {
         int best_idx = -1;
         for( int idx = 0; idx < num_containers; idx++ ) {
@@ -152,16 +157,13 @@ static void handle_npc_liquid_impl( item &liquid, Character &who, item_location 
             }
         }
         if( best_idx < 0 ) {
-            // No suitable container, spill on the ground
             if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
                 map &here = who.world()->current_map();
                 const tripoint_bub_ms char_pos = who.pos_bub();
                 if( source ) {
                     ccb::domains::maps::transfer_item_or_charges( here, char_pos, *source, item( liquid ), who, 1, true );
-                    if( lifetime ) {
-                        who.invalidate_weight_carried_cache();
-                    }
-                    return;
+                    transferred_source = true;
+                    break;
                 }
                 here.add_item_or_charges( char_pos, liquid, true, &who );
             }
@@ -178,7 +180,7 @@ static void handle_npc_liquid_impl( item &liquid, Character &who, item_location 
         liquid.charges -= filled;
         capacities[best_idx] = 0;
     }
-    if( source && *source && liquid.charges <= 0 ) {
+    if( !transferred_source && source && *source && liquid.charges <= 0 ) {
         source->remove_item();
     }
     if( lifetime ) {
@@ -201,9 +203,9 @@ void handle_npc_liquid( item_location liquid, Character &who )
 void handle_all_or_npc_liquid( Character &p, item &newit, int radius, const item *avoid )
 {
     if( p.world() != nullptr && &p == p.world()->primary_avatar() ) {
-        liquid_handler::handle_all_liquid( newit, radius, avoid, p.world() );
+        liquid_handler::handle_all_liquid_ref( newit, radius, avoid, p.world() );
     } else {
-        liquid_handler::handle_npc_liquid( newit, p );
+        liquid_handler::handle_npc_liquid_impl( newit, p, nullptr );
     }
 }
 
@@ -374,8 +376,17 @@ static item_location select_liquid_container_choice(
         opts.push_back( { std::to_string( i ), cands[i]->tname(), true } );
     }
     const std::string title = string_format( _( "Pour %s into:" ), liquid.display_name( liquid.charges ) );
-    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                who.world(), ccb::protocol::ChoiceSpec::select_one( choice_id, title, std::move( opts ) ) );
+    ActiveLiquidContainerContext lctx{ &who, &liquid, radius, avoid, false, {} };
+    const ccb::protocol::ChoiceAnswer *ans = nullptr;
+    {
+        const ccb::sim::ScopedChoiceContext bind_ctx( who.world(), &lctx );
+        ans = ccb::sim::ChoiceSession::query_active(
+                  who.world(), ccb::protocol::ChoiceSpec::select_one( choice_id, title, std::move( opts ) ) );
+    }
+    if( lctx.has_result ) {
+        cancelled_or_empty = !lctx.result;
+        return std::move( lctx.result );
+    }
     if( !ans ) {
         return item_location();
     }
@@ -416,7 +427,10 @@ static bool get_liquid_target_for_world( const ccb::sim::WorldRuntime *const wor
         return false;
     }
     Character &player_character = const_cast<ccb::sim::WorldRuntime *>( world_rt )->player();
-    if( test_mode ) {
+    const bool explicit_choice = world_rt->can_invoke_interactive_choice() ||
+        ( world_rt->choice_session() != nullptr &&
+          world_rt->choice_session()->find_answer( "handle_liquid::handle_liquid" ) != nullptr );
+    if( test_mode && !explicit_choice ) {
         if( test_mode_spilling_action == test_mode_spilling_action_t::spill_all ) {
             target.pos = player_character.pos_bub();
             target.dest_opt = LD_GROUND;
@@ -488,12 +502,9 @@ static bool get_liquid_target( item_location &liquid, const item *const source, 
 {
     const tripoint_bub_ms *source_pos = nullptr;
     const vehicle *source_veh = nullptr;
-    const monster *source_mon = nullptr;
-
     tripoint_bub_ms pos;
     switch( liquid.where() ) {
         case item_location::type::container:
-            // intentionally empty
             break;
         case item_location::type::map:
             if( liquid.world() == nullptr || liquid.world()->active_map_context() == nullptr ) {
@@ -510,9 +521,8 @@ static bool get_liquid_target( item_location &liquid, const item *const source, 
                       liquid.where() );
             return false;
     }
-
     return get_liquid_target_for_world( liquid.world(), *liquid, source, radius, source_pos,
-                                        source_veh, source_mon, target, true );
+                                        source_veh, nullptr, target, true );
 }
 
 static bool prepare_liquid_transfer( const ccb::sim::WorldRuntime &wr, Character &who,
@@ -594,7 +604,6 @@ static bool dispatch_liquid_transfer( ccb::sim::WorldRuntime &wr, item &liquid,
                                       const std::function<bool( Character & )> &on_consume, bool silent )
 {
     if( !check_liquid( liquid ) ) {
-        // "canceled by the user" because we *can* not handle it.
         return false;
     }
     Character &player_character = wr.player();
@@ -639,7 +648,7 @@ static bool perform_liquid_transfer_for_world( ccb::sim::WorldRuntime &wr, item_
 bool perform_liquid_transfer( item_location &liquid, liquid_dest_opt &target )
 {
     ccb::sim::WorldRuntime *const wr = const_cast<ccb::sim::WorldRuntime *>( liquid.world() );
-    return wr != nullptr ? perform_liquid_transfer_for_world( *wr, liquid, target ) : false;
+    return wr != nullptr && perform_liquid_transfer_for_world( *wr, liquid, target );
 }
 
 static bool perform_liquid_transfer_for_world( ccb::sim::WorldRuntime &wr, item &liquid,
@@ -659,9 +668,7 @@ static bool perform_liquid_transfer_for_world( ccb::sim::WorldRuntime &wr, item 
         return std::nullopt;
     };
     const auto on_consume = [&liquid]( Character & who ) {
-        // This liquid is a temporary crafting result, not an item_location.
-        // The caller keeps asking about the remainder synchronously.  Queuing
-        // an activity here would overwrite every preceding drink activity.
+        // Temporary crafting liquid: consume synchronously so remainder stays in loop.
         const int moves = to_moves<int>( ccb::domains::character::get_consume_time( who, liquid ) );
         if( ccb::domains::character::consume( who, liquid ) == trinary::NONE ) {
             return false;
@@ -677,8 +684,7 @@ bool perform_liquid_transfer( ccb::sim::WorldRuntime &wr, item &liquid,
                               const vehicle *const source_veh, const int part_num,
                               liquid_dest_opt &target, bool silent )
 {
-    return perform_liquid_transfer_for_world( wr, liquid, source_pos, source_veh, part_num, target,
-            silent );
+    return perform_liquid_transfer_for_world( wr, liquid, source_pos, source_veh, part_num, target, silent );
 }
 
 bool can_handle_liquid( const item &liquid, const ccb::sim::WorldRuntime *const world )
@@ -687,8 +693,7 @@ bool can_handle_liquid( const item &liquid, const ccb::sim::WorldRuntime *const 
         return false;
     }
     if( !liquid.made_of( phase_id::LIQUID ) ) {
-        ccb::sim::messages::push( world, _( "The %s froze solid before you could finish." ),
-                                  liquid.tname() );
+        ccb::sim::messages::push( world, _( "The %s froze solid before you could finish." ), liquid.tname() );
         return false;
     }
     return true;

@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 
 local function value(result)
@@ -43,10 +44,22 @@ local on_consumed = {
     mutagen = take_mutagen,
 }
 
+hooks.define {
+    id = "xedra:consumables.apply_effect",
+    kind = "action",
+    params = { actor = "character", itype = "string?" },
+    run = function(p)
+        local apply = p.itype and on_consumed[p.itype] or nil
+        if apply then
+            apply(p.actor)
+        end
+    end,
+}
+
 ccb.runtime.handler("apply_consumable_effect", function(event)
-    local apply = on_consumed[event.data.itype]
-    if apply then
-        apply(event.actors.character or services.characters.avatar())
-    end
+    hooks.call("xedra:consumables.apply_effect", {
+        actor = event.actors.character or services.characters.avatar(),
+        itype = event.data and event.data.itype or nil,
+    })
 end, 1)
 ccb.runtime.on("game:character_consumes_item", "apply_consumable_effect")

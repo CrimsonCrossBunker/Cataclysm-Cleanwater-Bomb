@@ -42,7 +42,6 @@ bool items_content_transaction::impl::validate_finalized_catalogs( std::string &
         !check_finalized_id_list<skill_id>( skills, "skill", error ) ||
         !check_finalized_id_list<vitamin_id>( vitamins, "vitamin", error ) ||
         !check_finalized_id_list<flag_id>( json_flags, "JSON flag", error ) ||
-        !check_finalized_id_list<jmath_func_id>( math_functions, "math function", error ) ||
         !check_finalized_id_list<damage_type_id>( damage_types, "damage type", error ) ||
         !check_finalized_id_list<material_id>( materials, "material", error ) ) {
         return false;
@@ -271,7 +270,6 @@ void items_content_transaction::impl::rollback_foundations_phase()
     }
     skill_display_undo.clear();
     restore_factory_undo( detail::tool_quality_registry(), tool_quality_undo );
-    restore_factory_undo( detail::jmath_func_registry(), math_function_undo );
     restore_factory_undo( detail::json_flag_registry(), json_flag_undo );
 }
 
@@ -464,7 +462,6 @@ void items_content_transaction::commit()
     pimpl_->skill_undo.clear();
     pimpl_->vitamin_undo.clear();
     pimpl_->json_flag_undo.clear();
-    pimpl_->math_function_undo.clear();
     pimpl_->damage_type_undo.clear();
     pimpl_->material_undo.clear();
     pimpl_->ammunition_type_undo.clear();

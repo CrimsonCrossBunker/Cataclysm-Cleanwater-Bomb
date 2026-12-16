@@ -130,8 +130,6 @@ void presentation_content_transaction::impl::apply_end_screens_and_activities()
             native.default_ignored_distractions_.insert(
                 io::string_to_enum<distraction_type>( distraction ) );
         }
-        native.completion_EOC = effect_on_condition_id();
-        native.do_turn_EOC = effect_on_condition_id();
         native.was_loaded = true;
         detail::activity_type_registry_set( native );
     }
@@ -184,7 +182,6 @@ void presentation_content_transaction::impl::apply_help_topics_and_snippets()
             for( const snippet_library::weighted_id &value : previous->second.ids ) {
                 SNIPPET.snippets_by_id.erase( value.value );
                 SNIPPET.name_by_id.erase( value.value );
-                SNIPPET.EOC_by_id.erase( value.value );
             }
         }
         snippet_library::category_snippets &category =
@@ -209,8 +206,6 @@ void presentation_content_transaction::impl::apply_help_topics_and_snippets()
                 SNIPPET.snippets_by_id[id] = snippet.text.native();
                 SNIPPET.name_by_id[id] = snippet.name.empty() ? translation() :
                                          snippet.name.native();
-                // Lua-authored snippets deliberately do not populate EOC_by_id.
-                SNIPPET.EOC_by_id.erase( id );
             }
         }
     }

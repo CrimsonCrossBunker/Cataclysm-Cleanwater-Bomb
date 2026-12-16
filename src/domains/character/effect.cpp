@@ -10,7 +10,7 @@
 
 #include "domains/character/bodypart.h"
 #include "domains/systems/cata_assert.h"
-#include "domains/character/effect_split_internal.h"
+#include "domains/character/character.h"
 #include "domains/systems/color.h"
 #include "domains/systems/debug.h"
 #include "domains/character/effect_source.h"
@@ -47,11 +47,19 @@ static const efftype_id effect_worked_on( "worked_on" );
 
 std::array<double, static_cast<size_t>( mod_type::MAX )> default_modifier_values = { 0, 0 };
 
-static std::map<efftype_id, effect_migration> effect_migrations;
+struct ccb::domains::registries::effect_migration_catalog_state {
+    std::map<efftype_id, effect_migration> migrations;
+};
 
 namespace
 {
 std::map<efftype_id, effect_type> effect_types;
+
+std::map<efftype_id, effect_migration> &effect_migrations()
+{
+    return DynamicDataLoader::get_instance()
+           .domain_state<ccb::domains::registries::effect_migration_catalog_state>().migrations;
+}
 } // namespace
 
 const effect_type *ccb::domains::registries::effect_type_registry_find(
@@ -629,7 +637,7 @@ void effect_migration::load( const JsonObject &jo )
     effect_migration migration;
     mandatory( jo, false, "from", migration.id_old );
     optional( jo, false, "to", migration.id_new );
-    effect_migrations[ migration.id_old ] = migration;
+    effect_migrations()[ migration.id_old ] = migration;
 }
 
 void ccb::domains::registries::insert_platform_effect_migration(
@@ -640,21 +648,29 @@ void ccb::domains::registries::insert_platform_effect_migration(
     migration.id_new = value.to_id.empty() ?
                        std::nullopt :
                        std::optional<efftype_id>( efftype_id( value.to_id ) );
-    effect_migrations[ migration.id_old ] = migration;
+    effect_migrations()[ migration.id_old ] = migration;
 }
 
 void ccb::domains::registries::erase_platform_effect_migration(
     const PlatformMigrationData &value )
 {
-    effect_migrations.erase( efftype_id( value.from_id ) );
+    if( auto *state = DynamicDataLoader::get_instance()
+                      .find_domain_state<ccb::domains::registries::effect_migration_catalog_state>() ) {
+        state->migrations.erase( efftype_id( value.from_id ) );
+    }
 }
 
 std::vector<std::pair<std::string, std::string>>
         ccb::domains::registries::effect_migration_snapshot()
 {
     std::vector<std::pair<std::string, std::string>> result;
-    result.reserve( effect_migrations.size() );
-    for( const auto &[from_id, migration] : effect_migrations ) {
+    const auto *state = DynamicDataLoader::get_instance()
+                        .find_domain_state<ccb::domains::registries::effect_migration_catalog_state>();
+    if( state == nullptr ) {
+        return result;
+    }
+    result.reserve( state->migrations.size() );
+    for( const auto &[from_id, migration] : state->migrations ) {
         result.emplace_back(
             from_id.str(),
             migration.id_new.has_value() ? migration.id_new.value().str() : std::string()
@@ -665,12 +681,20 @@ std::vector<std::pair<std::string, std::string>>
 
 void effect_migration::reset()
 {
-    effect_migrations.clear();
+    if( auto *state = DynamicDataLoader::get_instance()
+                      .find_domain_state<ccb::domains::registries::effect_migration_catalog_state>() ) {
+        state->migrations.clear();
+    }
 }
 
 void effect_migration::check()
 {
-    for( const auto &[from_id, pm] : effect_migrations ) {
+    const auto *state = DynamicDataLoader::get_instance()
+                        .find_domain_state<ccb::domains::registries::effect_migration_catalog_state>();
+    if( state == nullptr ) {
+        return;
+    }
+    for( const auto &[from_id, pm] : state->migrations ) {
         if( pm.id_new.has_value() && !pm.id_new.value().is_valid() ) {
             debugmsg( "effect migration specifies invalid id '%s'", pm.id_new.value().str() );
             continue;
@@ -680,8 +704,13 @@ void effect_migration::check()
 
 const effect_migration *effect_migration::find_migration( const efftype_id &original )
 {
-    const auto migration_it = effect_migrations.find( original );
-    if( migration_it == effect_migrations.cend() ) {
+    const auto *state = DynamicDataLoader::get_instance()
+                        .find_domain_state<ccb::domains::registries::effect_migration_catalog_state>();
+    if( state == nullptr ) {
+        return nullptr;
+    }
+    const auto migration_it = state->migrations.find( original );
+    if( migration_it == state->migrations.cend() ) {
         return nullptr;
     }
     return &migration_it->second;

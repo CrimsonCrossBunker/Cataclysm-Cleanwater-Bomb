@@ -77,6 +77,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
@@ -514,40 +515,47 @@ std::optional<bool> activate_targeted_and_world_bionic( const bionic_activation_
     return ctx.finish_activation();
 }
 
+bool activate_meteorologist_bionic( const bionic_activation_ctx &ctx, const bionic &bio, map &here )
+{
+    Character &ch = ctx.who;
+    ctx.add_msg_activate( bio );
+    int vehwindspeed = 0;
+    if( optional_vpart_position vp = here.veh_at( ch.pos_bub() ) ) {
+        vehwindspeed = std::abs( vp->vehicle().velocity / 100 );
+    }
+    if( ch.world() == nullptr || ch.world()->overmaps() == nullptr || ch.world()->weather() == nullptr ) {
+        return false;
+    }
+    overmapbuffer &omb = *ch.world()->overmaps();
+    const oter_id &cur_om_ter = omb.ter( ch.pos_abs_omt() );
+    weather_manager &weather = *ch.world()->weather();
+    const bool sheltered = ccb::domains::game::is_sheltered( *ch.world(), &here, ch.pos_bub() );
+    const units::temperature player_local_temp = weather.get_temperature( ch.pos_bub() );
+    const int windpower = get_local_windpower( &here, weather.windspeed + vehwindspeed, cur_om_ter,
+                          ch.pos_abs(), weather.winddirection, sheltered );
+    ch.add_msg_if_player( m_info, _( "Temperature: %s." ), print_temperature( player_local_temp ) );
+    const w_point weatherPoint = *weather.weather_precise;
+    ch.add_msg_if_player( m_info, _( "Relative Humidity: %s." ), print_humidity(
+                              get_local_humidity( weatherPoint.humidity, weather.weather_id,
+                                      sheltered ) ) );
+    ch.add_msg_if_player( m_info, _( "Pressure: %s." ),
+                          print_pressure( static_cast<int>( weatherPoint.pressure ) ) );
+    ch.add_msg_if_player( m_info, _( "Wind Speed: %.1f %s." ), convert_velocity( windpower * 100,
+            VU_WIND ),
+                          velocity_units( VU_WIND ) );
+    ch.add_msg_if_player( m_info, _( "Feels Like: %s." ), print_temperature( player_local_temp +
+                          get_local_windchill( weatherPoint.temperature, weatherPoint.humidity, windpower ) ) );
+    ch.add_msg_if_player( m_info, _( "Wind Direction: From the %s." ), get_dirstring( weather.winddirection ) );
+    return true;
+}
+
 bool activate_remote_and_other_bionic( const bionic_activation_ctx &ctx, bionic &bio, map &here )
 {
     Character &ch = ctx.who;
     if( bio.id == bio_meteorologist ) {
-        ctx.add_msg_activate( bio );
-        // Calculate local wind power
-        int vehwindspeed = 0;
-        if( optional_vpart_position vp = here.veh_at( ch.pos_bub() ) ) {
-            // vehicle velocity in mph
-            vehwindspeed = std::abs( vp->vehicle().velocity / 100 );
-        }
-        if( ch.world() == nullptr || ch.world()->overmaps() == nullptr || ch.world()->weather() == nullptr ) {
+        if( !activate_meteorologist_bionic( ctx, bio, here ) ) {
             return false;
         }
-        overmapbuffer &omb = *ch.world()->overmaps();
-        const oter_id &cur_om_ter = omb.ter( ch.pos_abs_omt() );
-        weather_manager &weather = *ch.world()->weather();
-        const bool sheltered = ccb::domains::game::is_sheltered( *ch.world(), &here, ch.pos_bub() );
-        const units::temperature player_local_temp = weather.get_temperature( ch.pos_bub() );
-        const int windpower = get_local_windpower( &here, weather.windspeed + vehwindspeed, cur_om_ter,
-                              ch.pos_abs(), weather.winddirection, sheltered );
-        ch.add_msg_if_player( m_info, _( "Temperature: %s." ), print_temperature( player_local_temp ) );
-        const w_point weatherPoint = *weather.weather_precise;
-        ch.add_msg_if_player( m_info, _( "Relative Humidity: %s." ), print_humidity(
-                                  get_local_humidity( weatherPoint.humidity, weather.weather_id,
-                                          sheltered ) ) );
-        ch.add_msg_if_player( m_info, _( "Pressure: %s." ),
-                              print_pressure( static_cast<int>( weatherPoint.pressure ) ) );
-        ch.add_msg_if_player( m_info, _( "Wind Speed: %.1f %s." ), convert_velocity( windpower * 100,
-                VU_WIND ),
-                              velocity_units( VU_WIND ) );
-        ch.add_msg_if_player( m_info, _( "Feels Like: %s." ), print_temperature( player_local_temp +
-                              get_local_windchill( weatherPoint.temperature, weatherPoint.humidity, windpower ) ) );
-        ch.add_msg_if_player( m_info, _( "Wind Direction: From the %s." ), get_dirstring( weather.winddirection ) );
     } else if( bio.id == bio_remote ) {
         if( ctx.choices ) {
             ctx.add_msg_activate( bio );
@@ -728,14 +736,18 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
     Character *const player_character = world()->primary_avatar();
     map &here = world()->current_map();
     // On activation effects go here
+    bool activated = false;
     if( const std::optional<bool> res = activate_gun_or_weapon_bionic( ctx, bio ) ) {
-        return *res;
+        activated = *res;
+    } else if( const std::optional<bool> res = activate_body_and_env_bionic( ctx, bio, here ) ) {
+        activated = *res;
+    } else if( const std::optional<bool> res = activate_targeted_and_world_bionic( ctx, bio, here, player_character ) ) {
+        activated = *res;
+    } else {
+        activated = activate_remote_and_other_bionic( ctx, bio, here );
     }
-    if( const std::optional<bool> res = activate_body_and_env_bionic( ctx, bio, here ) ) {
-        return *res;
+    if( activated && lifetime ) {
+        ccb::domains::character::notify_conditions_changed( *this );
     }
-    if( const std::optional<bool> res = activate_targeted_and_world_bionic( ctx, bio, here, player_character ) ) {
-        return *res;
-    }
-    return activate_remote_and_other_bionic( ctx, bio, here );
+    return activated;
 }

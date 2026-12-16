@@ -327,7 +327,7 @@ class vpart_info
 
         //Enchantments
         std::vector<enchantment_id> enchantments;
-        std::optional<effect_on_condition_id> activatable_eoc;
+        bool has_activation_handler = false;
 
         std::set<std::pair<itype_id, int>> get_pseudo_tools() const;
 

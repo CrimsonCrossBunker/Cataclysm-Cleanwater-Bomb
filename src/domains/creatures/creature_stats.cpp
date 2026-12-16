@@ -360,44 +360,46 @@ units::mass Creature::weight_capacity() const
     return base_carry;
 }
 
-void Creature::add_msg_if_player( const translation &msg ) const
+void creature_hooks::add_msg_if_player( const translation &msg ) const
 {
     add_msg_if_player( msg.translated() );
 }
 
-void Creature::add_msg_if_player( const game_message_params &params, const translation &msg ) const
+void creature_hooks::add_msg_if_player( const game_message_params &params,
+                                        const translation &msg ) const
 {
     add_msg_if_player( params, msg.translated() );
 }
 
-void Creature::add_msg_if_npc( const translation &msg ) const
+void creature_hooks::add_msg_if_npc( const translation &msg ) const
 {
     add_msg_if_npc( msg.translated() );
 }
 
-void Creature::add_msg_if_npc( const game_message_params &params, const translation &msg ) const
+void creature_hooks::add_msg_if_npc( const game_message_params &params,
+                                     const translation &msg ) const
 {
     add_msg_if_npc( params, msg.translated() );
 }
 
-void Creature::add_msg_player_or_npc( const translation &pc, const translation &npc ) const
+void creature_hooks::add_msg_player_or_npc( const translation &pc, const translation &npc ) const
 {
     add_msg_player_or_npc( pc.translated(), npc.translated() );
 }
 
-void Creature::add_msg_player_or_npc( const game_message_params &params, const translation &pc,
-                                      const translation &npc ) const
+void creature_hooks::add_msg_player_or_npc( const game_message_params &params,
+        const translation &pc, const translation &npc ) const
 {
     add_msg_player_or_npc( params, pc.translated(), npc.translated() );
 }
 
-void Creature::add_msg_player_or_say( const translation &pc, const translation &npc ) const
+void creature_hooks::add_msg_player_or_say( const translation &pc, const translation &npc ) const
 {
     add_msg_player_or_say( pc.translated(), npc.translated() );
 }
 
-void Creature::add_msg_player_or_say( const game_message_params &params, const translation &pc,
-                                      const translation &npc ) const
+void creature_hooks::add_msg_player_or_say( const game_message_params &params,
+        const translation &pc, const translation &npc ) const
 {
     add_msg_player_or_say( params, pc.translated(), npc.translated() );
 }

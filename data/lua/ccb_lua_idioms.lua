@@ -6,6 +6,8 @@
 local ccb = require("ccb")
 local services = ccb.services
 
+local std_math = require("std.math")
+
 local M = {}
 
 local function define(H, name, fn)
@@ -15,14 +17,8 @@ local function define(H, name, fn)
 end
 
 local function attach_math(H)
-    -- Assignment operators emitted by EOC arithmetic ("=", "+=", "-=", "*=", "/=").
-    define(H, "apply_op", function(cur, val, op)
-        if op == "=" then return val end
-        if op == "+=" then return cur + val end
-        if op == "-=" then return cur - val end
-        if op == "*=" then return cur * val end
-        return cur / val
-    end)
+    -- Assignment operators (`=`, `+=`, `-=`, `*=`, `/=`, `%=`).
+    define(H, "apply_op", std_math.apply_op)
 end
 
 local function attach_positions(H)
@@ -35,6 +31,7 @@ local function attach_positions(H)
         return cs and cs.position and cs.position.z or 0
     end)
     define(H, "char_near_om_loc", function(actor, loc_id, radius)
+        if type(loc_id) ~= "string" or loc_id == "" then return false end
         local s = H.char_snap(actor)
         if not s or not s.creature then return false end
         return services.overmap.matches_location_near(s.creature.position:project_to('omt'), loc_id, radius)
@@ -288,32 +285,7 @@ local function attach_missions(H)
     end)
 end
 
-local function attach_dispatch(H, E)
-    -- Schedules a runtime handler key (for example "eoc:EOC_FOO") after turns.
-    define(H, "schedule_eoc", function(turns, handler_key)
-        local t = math.max(1, turns)
-        if services.characters then ccb.tasks.after(t, handler_key, nil) end
-    end)
-    -- Appends one EOC menu choice.  spec fields: index, eoc, label,
-    -- description, hotkey, show_disabled.
-    define(H, "add_eoc_choice", function(ctx, choices, targets, spec)
-        local cond = E.cond[spec.eoc]
-        local enabled = (cond == nil or cond(ctx) == true)
-        if enabled or spec.show_disabled then
-            local key = tostring(spec.index)
-            table.insert(choices, {
-                id = key,
-                label = spec.label,
-                description = spec.description,
-                enabled = enabled,
-                hotkey = spec.hotkey,
-            })
-            targets[key] = spec.eoc
-        end
-    end)
-end
-
-function M.attach(H, E)
+function M.attach(H)
     attach_math(H)
     attach_positions(H)
     attach_environment(H)
@@ -323,7 +295,6 @@ function M.attach(H, E)
     attach_factions(H)
     attach_world(H)
     attach_missions(H)
-    attach_dispatch(H, E)
     return H
 end
 

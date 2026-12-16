@@ -409,7 +409,15 @@ bool mounted_charge_activity_actor::resolve_target_collision(
                     ccb::protocol::ChoiceSpec::confirm(
                         "mounted_charge::ram_non_hostile",
                         string_format( _( "Ram %s?" ), target.disp_name() ), false ) );
-        if( ans == nullptr || ans->cancelled || !ans->confirmed ) {
+        if( ans == nullptr ) {
+            const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( who.world() );
+            if( cs != nullptr && cs->has_pending_choice() ) {
+                return false;
+            }
+            stop( act );
+            return false;
+        }
+        if( ans->cancelled || !ans->confirmed ) {
             stop( act );
             return false;
         }

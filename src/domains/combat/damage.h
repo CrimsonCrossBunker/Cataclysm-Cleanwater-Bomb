@@ -27,8 +27,6 @@ class monster;
 struct damage_type {
     damage_type_id id;
     translation name;
-    std::vector<effect_on_condition_id> onhit_eocs;
-    std::vector<effect_on_condition_id> ondamage_eocs;
     skill_id skill = skill_id::NULL_ID();
     std::pair<damage_type_id, float> derived_from = { damage_type_id(), 0.0f };
     cata::flat_set<std::string> immune_flags;

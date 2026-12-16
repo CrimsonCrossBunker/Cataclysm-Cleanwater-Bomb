@@ -103,32 +103,46 @@ std::optional<protocol::ChoiceSpec> ChoiceSession::take_pending_choice() noexcep
 const protocol::ChoiceAnswer *ChoiceSession::query_active( WorldRuntime *const rt,
         protocol::ChoiceSpec spec )
 {
-    ChoiceSession *const session = rt != nullptr ? rt->choice_session() : nullptr;
-    if( session == nullptr ) {
+    if( rt == nullptr ) {
         return nullptr;
     }
-    if( const protocol::ChoiceAnswer *const ans =
-            session->take_next_matching_answer( spec.choice_id ) ) {
-        return ans;
+    ChoiceSession *const session = rt->choice_session();
+    if( session != nullptr ) {
+        if( const protocol::ChoiceAnswer *const ans =
+                session->take_next_matching_answer( spec.choice_id ) ) {
+            return ans;
+        }
     }
-    session->request_choice( std::move( spec ) );
+    if( rt->can_invoke_interactive_choice() ) {
+        return rt->store_transient_choice_answer( rt->invoke_interactive_choice( spec ) );
+    }
+    if( session != nullptr ) {
+        session->request_choice( std::move( spec ) );
+    }
     return nullptr;
 }
 
 std::optional<protocol::ChoiceAnswer> ChoiceSession::consume_active( WorldRuntime *const rt,
         protocol::ChoiceSpec spec )
 {
-    ChoiceSession *const session = rt != nullptr ? rt->choice_session() : nullptr;
-    if( session == nullptr ) {
+    if( rt == nullptr ) {
         return std::nullopt;
     }
-    if( const protocol::ChoiceAnswer *const ans =
-            session->take_next_matching_answer( spec.choice_id ) ) {
-        protocol::ChoiceAnswer copy = *ans;
-        session->erase_answer( spec.choice_id );
-        return copy;
+    ChoiceSession *const session = rt->choice_session();
+    if( session != nullptr ) {
+        if( const protocol::ChoiceAnswer *const ans =
+                session->take_next_matching_answer( spec.choice_id ) ) {
+            protocol::ChoiceAnswer copy = *ans;
+            session->erase_answer( spec.choice_id );
+            return copy;
+        }
     }
-    session->request_choice( std::move( spec ) );
+    if( rt->can_invoke_interactive_choice() ) {
+        return rt->invoke_interactive_choice( spec );
+    }
+    if( session != nullptr ) {
+        session->request_choice( std::move( spec ) );
+    }
     return std::nullopt;
 }
 
@@ -150,9 +164,63 @@ ScopedChoiceSession::~ScopedChoiceSession() noexcept
     }
 }
 
+ScopedInteractiveChoiceHandler::ScopedInteractiveChoiceHandler(
+    WorldRuntime &rt, InteractiveChoiceHandler handler ) noexcept :
+    rt_( &rt ),
+    prev_( rt.swap_interactive_choice_handler( std::move( handler ) ) )
+{
+}
+
+ScopedInteractiveChoiceHandler::~ScopedInteractiveChoiceHandler() noexcept
+{
+    if( rt_ != nullptr ) {
+        rt_->set_interactive_choice_handler( std::move( prev_ ) );
+    }
+}
+
+ScopedNonBlockingChoices::ScopedNonBlockingChoices( WorldRuntime &rt ) noexcept :
+    rt_( &rt )
+{
+    rt_->push_non_blocking_choices();
+}
+
+ScopedNonBlockingChoices::~ScopedNonBlockingChoices() noexcept
+{
+    if( rt_ != nullptr ) {
+        rt_->pop_non_blocking_choices();
+    }
+}
+
+ScopedChoiceContext::ScopedChoiceContext( WorldRuntime *const rt, void *const ctx ) noexcept :
+    rt_( rt ),
+    prev_( rt != nullptr ? rt->active_choice_context() : nullptr )
+{
+    if( rt_ != nullptr ) {
+        rt_->set_active_choice_context( ctx );
+    }
+}
+
+ScopedChoiceContext::~ScopedChoiceContext() noexcept
+{
+    if( rt_ != nullptr ) {
+        rt_->set_active_choice_context( prev_ );
+    }
+}
+
 ChoiceSession *active_choice_session( const WorldRuntime *const rt ) noexcept
 {
-    return rt != nullptr ? rt->choice_session() : nullptr;
+    if( rt == nullptr ) {
+        return nullptr;
+    }
+    if( ChoiceSession *const session = rt->choice_session() ) {
+        return session;
+    }
+    return rt->can_invoke_interactive_choice() ? rt->interactive_fallback_session() : nullptr;
+}
+
+bool can_query_choices( const WorldRuntime *const rt ) noexcept
+{
+    return active_choice_session( rt ) != nullptr;
 }
 
 } // namespace ccb::sim

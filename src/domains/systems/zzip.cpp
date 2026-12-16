@@ -26,7 +26,7 @@
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/mmap_file.h"
 #include "sim/world/opaque_sync.h"
-#include "domains/systems/zzip_split_internal.h"
+#include "domains/systems/zzip_internal.h"
 
 namespace
 {

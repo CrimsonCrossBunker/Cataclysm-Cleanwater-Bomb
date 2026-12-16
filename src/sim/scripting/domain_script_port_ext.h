@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <iosfwd>
 #include <memory>
 #include <optional>
 #include <set>
@@ -87,6 +88,9 @@ class IDomainScriptPortExt
         virtual void discard_prepared_mods();
         virtual bool validate_mods( const std::vector<ModSource> &sources,
                                     std::string &error );
+        virtual bool list_registered_hooks(
+            const std::vector<std::string> &filter_mods,
+            bool json_output, std::ostream &out, std::string &error );
         virtual std::vector<std::string> loaded_mod_ids() const;
         virtual bool has_primary_mapgen_for( std::string_view terrain_id ) const;
         virtual bool reload_active_mods( std::string &error );

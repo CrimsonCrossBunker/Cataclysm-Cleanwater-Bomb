@@ -4,7 +4,6 @@
 #include <string_view>
 #include <vector>
 
-#include "domains/dialogue/condition.h"
 #include "domains/dialogue/dialogue.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
@@ -48,7 +47,12 @@ void end_screen::load( const JsonObject &jo, std::string_view )
     mandatory( jo, was_loaded, "id", id );
     mandatory( jo, was_loaded, "picture_id", picture_id );
     mandatory( jo, was_loaded, "priority", priority );
-    read_condition( jo, "condition", condition, false );
+    if( jo.has_member( "condition" ) ) {
+        jo.throw_error_at( "condition", "End screen JSON conditions are retired; use Lua end screen handlers" );
+    }
+    condition = []( const const_dialogue & ) {
+        return false;
+    };
 
     optional( jo, was_loaded, "added_info", added_info );
     optional( jo, was_loaded, "last_words_label", last_words_label );

@@ -69,7 +69,7 @@ ccb.runtime.handler("graft_gracken_long_arms", graft_limb("ARMS", "SHADE_LONG_AR
 ccb.runtime.handler("graft_gracken_shade_hands", graft_limb("HANDS", "SHADE_HANDS"))
 ccb.runtime.handler("graft_gracken_sharp_nails", graft_limb("HANDS", "SHADE_SHARP_NAILS"))
 ccb.runtime.handler("graft_gracken_dextrous_hands", graft_limb("HANDS", "SHADE_DEXTROUS_HANDS"))
-ccb.runtime.handler("graft_gracken_shade_legs", graft_limb("ARMS", "SHADE_LEGS"))
+ccb.runtime.handler("graft_gracken_shade_legs", graft_limb("LEGS", "SHADE_LEGS"))
 ccb.runtime.handler("graft_gracken_short_legs", graft_limb("LEGS", "SHADE_SHORT_LEGS"))
 ccb.runtime.handler("graft_gracken_long_legs", graft_limb("LEGS", "SHADE_LONG_LEGS"))
 ccb.runtime.handler("graft_gracken_herbivorous_stomach", graft_stomach("SHADE_HERBIVORE", function()

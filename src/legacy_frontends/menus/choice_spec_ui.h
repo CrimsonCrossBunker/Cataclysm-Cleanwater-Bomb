@@ -3,18 +3,16 @@
 #define CATA_SRC_LEGACY_FRONTENDS_MENUS_CHOICE_SPEC_UI_H
 
 #include <optional>
-#include <type_traits>
 #include <utility>
-#include <vector>
 
 #include "protocol/command.h"
 #include "sim/world/choice_session.h"
+#include "sim/world/world_runtime.h"
 
 namespace ccb::sim
 {
 class CommandDispatcher;
 class WorldMutationLog;
-class WorldRuntime;
 } // namespace ccb::sim
 
 namespace ccb::legacy_frontends::menus
@@ -28,6 +26,12 @@ namespace ccb::legacy_frontends::menus
 protocol::ChoiceAnswer present_choice_spec( const protocol::ChoiceSpec &spec );
 
 /**
+ * Mount present_choice_spec onto the local single-player WorldRuntime when
+ * running in interactive frontend mode (never called by headless/tests/server).
+ */
+void bind_local_interactive_choices() noexcept;
+
+/**
  * Execute a WorldCommand interactively from the legacy frontend: dispatches via
  * CommandDispatcher and, whenever CommandStatus::need_choice is returned, renders
  * the ChoiceSpec locally, appends the ChoiceAnswer, and re-dispatches.
@@ -38,40 +42,19 @@ protocol::CommandResult dispatch_interactive_command(
     protocol::WorldCommand cmd );
 
 /**
- * Run a non-blocking SIM action interactively from L3 legacy_frontends: binds a
- * pure-L1 ChoiceSession, and whenever SIM emits a pending ChoiceSpec without
- * mutating state, renders it via present_choice_spec, appends the ChoiceAnswer,
- * and re-invokes the SIM action.
+ * Run a SIM action interactively from L3 legacy_frontends: ensures the
+ * interactive ChoiceSpec handler is mounted on `rt` and invokes `fn()` ONCE
+ * without outer replay loops. Headless tests and CommandDispatcher::dispatch
+ * stay 100% non-blocking via ScopedNonBlockingChoices.
  */
 template<typename Fn>
 auto run_with_interactive_choices( sim::WorldRuntime &rt, Fn &&fn ) -> decltype( fn() )
 {
-    std::vector<protocol::ChoiceAnswer> answers;
-    for( int step = 0; step < 32; ++step ) {
-        sim::ChoiceSession session( answers );
-        const sim::ScopedChoiceSession bind( rt, &session );
-        if constexpr( std::is_void_v<decltype( fn() )> ) {
-            fn();
-            if( !session.has_pending_choice() ) {
-                return;
-            }
-        } else {
-            auto result = fn();
-            if( !session.has_pending_choice() ) {
-                return result;
-            }
-        }
-        std::optional<protocol::ChoiceSpec> spec = session.take_pending_choice();
-        if( !spec ) {
-            break;
-        }
-        answers.push_back( present_choice_spec( *spec ) );
+    std::optional<sim::ScopedInteractiveChoiceHandler> bind;
+    if( !rt.has_interactive_choice_handler() ) {
+        bind.emplace( rt, present_choice_spec );
     }
-    if constexpr( !std::is_void_v<decltype( fn() )> ) {
-        sim::ChoiceSession session( answers );
-        const sim::ScopedChoiceSession bind( rt, &session );
-        return fn();
-    }
+    return fn();
 }
 
 } // namespace ccb::legacy_frontends::menus

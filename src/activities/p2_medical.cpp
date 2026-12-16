@@ -28,6 +28,7 @@
 #include "domains/character/world_ui_session.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 
@@ -360,20 +361,21 @@ void fix_wound_activity_actor::start( player_activity &act, Character & )
 
 void fix_wound_activity_actor::finish( player_activity &act, Character &who )
 {
-    act.set_to_null();
-
     bodypart *bp = who.get_part( healed_bp );
 
     if( !bp->has_wound( mended_wound ) ) {
         // wound naturally disappeared while we tried to treat it
+        act.set_to_null();
         return;
     }
     if( mending_method.is_empty() ) {
         debugmsg( "missing wound fix for ACT_TREAT_WOUND." );
+        act.set_to_null();
         return;
     }
     if( !mending_method.is_valid() ) {
         debugmsg( "invalid wound fix '%s' for ACT_TREAT_WOUND.", mending_method.str() );
+        act.set_to_null();
         return;
     }
     const wound_fix &fix = *mending_method;
@@ -382,13 +384,45 @@ void fix_wound_activity_actor::finish( player_activity &act, Character &who )
     if( !reqs.can_make_with_inventory( &who, inv, is_crafting_component ) ) {
         ccb::sim::messages::push( who.world(),  m_info, _( "You are currently unable to heal the %s." ),
                                   healed_bp->name.translated() );
+        act.set_to_null();
         return;
     }
+    temp_crafting_inventory map_inv;
+    map_inv.form_from_map( who.pos_bub(), pickup_range, &who );
+    std::vector<comp_selection<item_comp>> sel_items;
+    sel_items.reserve( reqs.get_components().size() );
     for( const auto &e : reqs.get_components() ) {
-        who.consume_items( e );
+        comp_selection<item_comp> sel =
+            ccb::domains::character::select_item_component( who, e, 1, map_inv );
+        if( sel.use_from == usage_from::cancel ) {
+            const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( who.world() );
+            if( cs == nullptr || !cs->has_pending_choice() ) {
+                act.set_to_null();
+            }
+            return;
+        }
+        sel_items.push_back( std::move( sel ) );
     }
+    std::vector<comp_selection<tool_comp>> sel_tools;
+    sel_tools.reserve( reqs.get_tools().size() );
     for( const auto &e : reqs.get_tools() ) {
-        ccb::domains::character::consume_tools( who,  e );
+        comp_selection<tool_comp> sel =
+            ccb::domains::character::select_tool_component( who, e, 1, map_inv );
+        if( sel.use_from == usage_from::cancel ) {
+            const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( who.world() );
+            if( cs == nullptr || !cs->has_pending_choice() ) {
+                act.set_to_null();
+            }
+            return;
+        }
+        sel_tools.push_back( std::move( sel ) );
+    }
+    act.set_to_null();
+    for( const comp_selection<item_comp> &sel : sel_items ) {
+        who.consume_items( sel, 1 );
+    }
+    for( const comp_selection<tool_comp> &sel : sel_tools ) {
+        ccb::domains::character::consume_tools( who, sel, 1 );
     }
     who.invalidate_crafting_inventory();
 

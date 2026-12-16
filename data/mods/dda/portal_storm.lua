@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local variables = services.variables
 local random = services.random
@@ -12,6 +13,24 @@ local moods = {
     "PORTAL_STORM_DUNGEON_CURIOUS", "PORTAL_STORM_DUNGEON_ALIEN",
     "PORTAL_STORM_DUNGEON_FUTURE", "PORTAL_STORM_DUNGEON_ENTICING",
 }
+
+local function avatar_or_nil()
+    local ok, av = pcall(services.characters.avatar)
+    return ok and av or nil
+end
+
+local function is_character_handle(actor)
+    return actor ~= nil and actor.kind == "creature"
+        and (actor.subtype == "avatar" or actor.subtype == "npc" or actor.subtype == "character")
+end
+
+local function avatar_schedule_opts(character)
+    local target = is_character_handle(character) and character or avatar_or_nil()
+    if target then
+        return { scope = "character", actor = target }
+    end
+    return { scope = "world" }
+end
 
 local function current_weather()
     return services.weather.current().weather.value
@@ -42,11 +61,7 @@ function M.worsen_default()
     end
 end
 
-function M.worsen(character)
-    ccb.runtime.call_character("portal_storm_worsen", character)
-end
-
-function M.start(character)
+local function start_default(character)
     if current_weather() == "portal_storm" or state.number("cause_portal_storm") == 1 then return end
     state.set("cause_early_portal_storm", 0)
     state.set("cause_portal_storm", 1)
@@ -56,34 +71,34 @@ function M.start(character)
     local minimum = math.modf(state.number("ps_min_length", 15 * 60))
     local maximum = math.modf(state.number("ps_max_length", 30 * 60))
     local delay = random.native_int(minimum, maximum)
-    ccb.tasks.after_avatar_turn(delay, "portal_storm_end_due")
+    hooks.schedule(delay, "dda:portal_storm.end_due", {}, avatar_schedule_opts(character))
     if character then state.message(character, services.translate("Reality is breaking!"), "bad") end
 end
 
-function M.finish_early(character)
+local function finish_early_default(character)
+    character = character or avatar_or_nil()
+    if not character then return end
     state.set("cause_early_portal_storm", 1)
     state.checked(services.weather.refresh())
-    ccb.tasks.after_avatar_turn(random.native_int(30, 60), "portal_storm_start_due")
+    hooks.schedule(random.native_int(30, 60), "dda:portal_storm.start_due", {}, avatar_schedule_opts(character))
     state.assign_mission(character, "MISSION_INVESTIGATE_PORTAL_STORM_CENTER")
     state.message(character, services.translate("You suddenly register a buzzing in your senses.  It's getting louder, and your head starts to throb.  Somewhere nearby, a tiny cataclysm has begun (check mission log for details)."), "bad", true)
 end
 
 function M.start_early_default(character)
-    if storm_present() then return end
+    character = character or avatar_or_nil()
+    if not character or storm_present() then return end
     local location = services.world.find_location(state.position(character), nil,
         { min_radius = 30, max_radius = 75 })
     if location.found then
         state.set("portal_storm_center", coords.tripoint_abs_ms(location.position.x, location.position.y, 0))
     end
-    M.finish_early(character)
+    hooks.call("dda:portal_storm.finish_early", { actor = character })
 end
 
-function M.start_early(character)
-    ccb.runtime.call_character("portal_storm_begin_early", character)
-end
-
-function M.stop(character)
-    if not storm_present() then return end
+local function stop_default(character)
+    character = character or avatar_or_nil()
+    if not character or not storm_present() then return end
     state.set("cause_portal_storm", 0)
     state.set("cause_early_portal_storm", 0)
     state.set("portal_dungeon_slow_strength", 0)
@@ -95,7 +110,7 @@ function M.stop(character)
     local witnessed = "global_portal_storms_u_witnessed_portal_storm"
     state.checked(variables.set(character, witnessed, "yes", { include_before = false }))
     services.native_events.emit("u_var_changed", { witnessed, "yes" })
-    M.worsen(character)
+    hooks.call("dda:portal_storm.worsen", { actor = character })
     character = dungeon.exit(character)
     state.remove_mission(character, "MISSION_INVESTIGATE_PORTAL_DUNGEON")
     state.remove_mission(character, "MISSION_INVESTIGATE_PORTAL_STORM_CENTER")
@@ -107,21 +122,97 @@ function M.stop(character)
     services.native_events.emit("u_var_changed", { "portal_storm_counter", count })
 end
 
-ccb.runtime.handler("portal_storm_start_due", function(context)
-    M.start(context.character)
-end)
-ccb.runtime.handler("portal_storm_finish_early", M.finish_early)
-ccb.runtime.handler("portal_storm_end_due", function(context)
-    M.stop(context.character)
-end)
+hooks.define {
+    id = "dda:portal_storm.worsen",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function()
+        M.worsen_default()
+    end,
+}
+
+hooks.define {
+    id = "dda:portal_storm.start",
+    kind = "action",
+    params = { actor = "creature?" },
+    run = function(p)
+        start_default(p.actor)
+    end,
+}
+
+hooks.define {
+    id = "dda:portal_storm.finish_early",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        finish_early_default(p.actor)
+    end,
+}
+
+hooks.define {
+    id = "dda:portal_storm.begin_early",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        M.start_early_default(p.actor)
+    end,
+}
+
+hooks.define {
+    id = "dda:portal_storm.stop",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        stop_default(p.actor)
+    end,
+}
+
+hooks.define {
+    id = "dda:portal_storm.start_due",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        hooks.call("dda:portal_storm.start", { actor = p.actor or avatar_or_nil() })
+    end,
+}
+
+hooks.define {
+    id = "dda:portal_storm.end_due",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        hooks.call("dda:portal_storm.stop", { actor = p.actor or avatar_or_nil() })
+    end,
+}
+
+function M.worsen(character)
+    hooks.call("dda:portal_storm.worsen", { actor = character })
+end
+
+function M.start(character)
+    hooks.call("dda:portal_storm.start", { actor = character })
+end
+
+function M.finish_early(character)
+    hooks.call("dda:portal_storm.finish_early", { actor = character })
+end
+
+function M.start_early(character)
+    hooks.call("dda:portal_storm.begin_early", { actor = character })
+end
+
+function M.stop(character)
+    hooks.call("dda:portal_storm.stop", { actor = character })
+end
+
 ccb.runtime.handler("portal_storm_debug_early", function(context)
-    M.start_early(context.character)
+    hooks.call("dda:portal_storm.begin_early", { actor = context.character })
 end)
 ccb.runtime.handler("portal_storm_debug_start", function(context)
-    M.start(context.character)
+    hooks.call("dda:portal_storm.start", { actor = context.character })
 end)
 ccb.runtime.handler("portal_storm_debug_stop", function(context)
-    M.stop(context.character)
+    hooks.call("dda:portal_storm.stop", { actor = context.character })
 end)
 
 return M

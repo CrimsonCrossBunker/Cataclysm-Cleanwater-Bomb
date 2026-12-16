@@ -266,6 +266,13 @@ void apply_platform_mapgen_computer(
         "failures", "eocs", "chat_topics", "on_access", "access_handler"
     },
     "symbol computer" );
+    const std::vector<std::string> eocs = platform_mapgen_string_array(
+            platform_mapgen_field( descriptor, "eocs" ),
+            "mapgen computer eocs", 256, true, false );
+    if( !eocs.empty() ) {
+        throw std::invalid_argument(
+            "mapgen computer 'eocs' has been retired; use 'access_handler' with ccb_hooks instead" );
+    }
     const std::string name = platform_mapgen_string( descriptor, "name" );
     const int security = static_cast<int>( platform_mapgen_integer(
             descriptor, "security", 0, -1000000, 1000000 ) );
@@ -298,11 +305,6 @@ void apply_platform_mapgen_computer(
              platform_mapgen_field( descriptor, "failures" ),
              "mapgen computer failures", 256, true, false ) ) {
         context->add_computer_failure( x, y, failure );
-    }
-    for( const std::string &eoc : platform_mapgen_string_array(
-             platform_mapgen_field( descriptor, "eocs" ),
-             "mapgen computer eocs", 256, true, false ) ) {
-        context->add_computer_eoc( x, y, eoc );
     }
     const std::string on_access = platform_mapgen_string(
                                       descriptor, "on_access" );

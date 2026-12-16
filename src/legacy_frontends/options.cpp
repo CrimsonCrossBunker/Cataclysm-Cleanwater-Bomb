@@ -18,7 +18,7 @@
 #include "domains/systems/translations.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/legacy_prompt_ports.h"
-#include "legacy_frontends/menus/options_split_helpers.h"
+#include "legacy_frontends/menus/options_helpers.h"
 
 #if defined(__ANDROID__)
     #include <jni.h>

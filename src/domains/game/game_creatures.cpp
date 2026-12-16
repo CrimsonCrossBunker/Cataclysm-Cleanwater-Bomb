@@ -24,7 +24,6 @@
 #include "domains/movement/climbing.h"
 #include "domains/map/clzones.h"
 #include "domains/computer/computer.h"
-#include "domains/dialogue/condition.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/map/current_map.h"

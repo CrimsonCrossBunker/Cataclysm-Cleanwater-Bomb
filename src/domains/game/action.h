@@ -16,7 +16,7 @@ class input_context;
 class map;
 struct input_event;
 
-#include "domains/game/action_hdr_enums.h" // IWYU pragma: export
+#include "domains/game/action_enums.h" // IWYU pragma: export
 
 /**
  *  Load keymap from disk

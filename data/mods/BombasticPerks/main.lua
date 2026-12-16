@@ -45,7 +45,16 @@ require("terrain_transforms")
 
 require("consumable_effects")
 require("jmath")
-require("eoc_runtime")
-require("dialogue_handlers")
-require("eoc_items")
-require("eoc_perks")
+require("logic.perk_progression")
+require("logic.perk_closetland")
+require("logic.perk_combat_passive")
+require("logic.perk_combat_active")
+require("logic.events")
+require("logic.perk_activations")
+require("logic.items")
+require("dialogue.perk_menu")
+require("migrations.task_handlers")
+
+if require("ccb").content.is_mod_active("defense_mode") then
+    require("mod_interactions.defense_mode.runtime_interaction")
+end

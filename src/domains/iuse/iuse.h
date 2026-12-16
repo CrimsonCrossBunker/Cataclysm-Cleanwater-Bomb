@@ -244,7 +244,8 @@ bool robotcontrol_can_target( Character &, const monster & );
 
 // Helper for handling pesky wannabe-artists
 std::optional<int> handle_ground_graffiti( Character &p, item *it, const std::string &prefix,
-        map *here, const tripoint_bub_ms &where );
+        map *here, const tripoint_bub_ms &where,
+        const std::optional<std::string> &preselected_text = std::nullopt );
 
 //helper for lit cigs
 std::optional<std::string> can_smoke( const Character &you );

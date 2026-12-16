@@ -173,7 +173,6 @@ class script_mapgen_context
                                   const std::string &action, int security );
         void add_computer_failure( int x, int y,
                                    const std::string &failure );
-        void add_computer_eoc( int x, int y, const std::string &eoc_id );
         void set_computer_access_handler( int x, int y,
                                           const std::string &handler_id );
         void add_computer_chat_topic( int x, int y,

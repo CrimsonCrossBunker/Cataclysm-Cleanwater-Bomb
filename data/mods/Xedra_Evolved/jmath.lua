@@ -1,484 +1,530 @@
 local ccb = require("ccb")
-local content = ccb.content
+local core = require("logic.shared.core")
+local formulas = require("logic.shared.formulas")
+local services = ccb.services
 
--- Native jmath functions
-do
-local definition = content.MathFunction {
-    id = "dreamer_level",
-    arguments = 1,
-    expression = "(u_val('intelligence') + u_val('perception')) * (_0)",
+local M = {}
+
+local INT_MAX = 2147483647
+
+local SEASONAL_SCHOOLS = {
+    {
+        school = "CHANGELING_SEASONAL_MAGIC_SPRING",
+        formula = "xe_fey_seasonal_magick_spring_failure_chance",
+        actual = "xe_fey_seasonal_magick_spring_failure_chance_actual",
+        off_season = 3,
+        penalties = { [2] = 0.15, [3] = 0.35, [4] = 0.15 },
+    },
+    {
+        school = "CHANGELING_SEASONAL_MAGIC_SUMMER",
+        formula = "xe_fey_seasonal_magick_summer_failure_chance",
+        actual = "xe_fey_seasonal_magick_summer_failure_chance_actual",
+        off_season = 4,
+        penalties = { [1] = 0.15, [3] = 0.15, [4] = 0.35 },
+    },
+    {
+        school = "CHANGELING_SEASONAL_MAGIC_AUTUMN",
+        formula = "xe_fey_seasonal_magick_autumn_failure_chance",
+        actual = "xe_fey_seasonal_magick_autumn_failure_chance_actual",
+        off_season = 1,
+        penalties = { [1] = 0.35, [2] = 0.15, [4] = 0.15 },
+    },
+    {
+        school = "CHANGELING_SEASONAL_MAGIC_WINTER",
+        formula = "xe_fey_seasonal_magick_winter_failure_chance",
+        actual = "xe_fey_seasonal_magick_winter_failure_chance_actual",
+        off_season = 2,
+        penalties = { [1] = 0.15, [2] = 0.35, [3] = 0.15 },
+    },
 }
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "eater_level",
-    arguments = 1,
-    expression = "(u_val('strength') + u_val('dexterity')) * (_0)",
+
+local CHANGELING_COMMON_CATEGORIES = {
+    { trait = "UNKNOWING_CHANGELING_NOBLE",            category = "FAIR_FOLK_NOBLE" },
+    { trait = "UNKNOWING_CHANGELING_COMMONER_BROWNIE", category = "FAIR_FOLK_COMMONER_BROWNIE" },
+    { trait = "UNKNOWING_CHANGELING_COMMONER_POOKA",   category = "FAIR_FOLK_COMMONER_POOKA" },
+    { trait = "UNKNOWING_CHANGELING_COMMONER_SELKIE",  category = "FAIR_FOLK_COMMONER_SELKIE" },
+    { trait = "UNKNOWING_CHANGELING_COMMONER_TROW",    category = "FAIR_FOLK_COMMONER_TROW" },
 }
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "xedra_chronomancer_level",
-    arguments = 1,
-    expression = "(2 * u_val('intelligence') ) * (_0)",
+
+local WEARINESS_PENALTIES = {
+    { id = "weary_1", penalty = 0.1 },
+    { id = "weary_2", penalty = 0.25 },
+    { id = "weary_3", penalty = 0.35 },
+    { id = "weary_4", penalty = 0.5 },
+    { id = "weary_5", penalty = 0.65 },
+    { id = "weary_6", penalty = 0.9 },
 }
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "xedra_chron_spell_calc",
-    arguments = 3,
-    expression = " ((_0 * _1) + _2) * scaling_factor(u_val('intelligence'))",
+
+local OUTSIDE_CURE_SIMPLE_EFFECTS = {
+    { id = "tpollen",                                    cost = 350 },
+    { id = "spores",                                     cost = 100 },
+    { id = "fungus",                                     cost = 500 },
+    { id = "hallucinogenic_acid_light",                  cost = 150 },
+    { id = "hallucinogenic_acid_heavy",                  cost = 300 },
+    { id = "migo_atmosphere",                            cost = 100 },
+    { id = "glowing_gas",                                cost = 250 },
+    { id = "glowing_gas_cover",                          cost = 150 },
+    { id = "effect_hound_of_tindalos_slobber",           cost = 300 },
+    { id = "effect_hunting_horror_poison_light_sensitive", cost = 500 },
+    { id = "blood_spiders",                              cost = 200 },
 }
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "spell_time",
-    arguments = 1,
-    expression = "_0 * 100",
+
+local OUTSIDE_CURE_THRESHOLD_EFFECTS = {
+    { id = "vampire_virus",    thresholds = { -1, 1, 2 },       step_cost = 250 },
+    { id = "taint",            thresholds = { -1, 1, 2, 3 },    step_cost = 200 },
+    { id = "effect_evil_eye",  thresholds = { -1, 1, 2, 3, 4 }, step_cost = 100 },
 }
-content.add(definition)
+
+local function clamp(value, lo, hi)
+    if type(value) ~= "number" or value ~= value then
+        return lo
+    end
+    if value < lo then
+        return lo
+    end
+    if value > hi then
+        return hi
+    end
+    return value
 end
-do
-local definition = content.MathFunction {
-    id = "xedra_chronomancer_formula_get_level",
-    arguments = 1,
-    expression = "_0 / 1",
+
+local function as_char(actor)
+    if actor ~= nil and (actor.subtype == "avatar" or actor.subtype == "npc" or actor.subtype == "character") then
+        return actor
+    end
+    return nil
+end
+
+local function creature_pain(actor, perceived)
+    if not actor then
+        return 0
+    end
+    local snap = core.creature_snap(actor)
+    if not snap then
+        return 0
+    end
+    return (perceived and snap.perceived_pain or snap.pain) or 0
+end
+
+local function climate_control_heat(actor)
+    if not actor then
+        return 0
+    end
+    local snap = core.creature_snap(actor)
+    return (snap and snap.environment and snap.environment.climate_control_heat) or 0
+end
+
+local function weather_fahrenheit()
+    return (core.weather_val("temperature") * 1.8) - 459.67
+end
+
+local function spell_difficulty(actor, spell_id)
+    local char = as_char(actor)
+    if not char or type(spell_id) ~= "string" or spell_id == "" then
+        return 0
+    end
+    return core.spell_difficulty(char, spell_id, false)
+end
+
+local function spell_level(actor, spell_id)
+    local char = as_char(actor)
+    if not char or type(spell_id) ~= "string" or spell_id == "" then
+        return -1
+    end
+    return core.spell_level(char, spell_id)
+end
+
+local function trait_category_count(actor, category_id)
+    local char = as_char(actor)
+    if not char then
+        return 0
+    end
+    local gid = core.safe_id("mutation_category", category_id)
+    if not gid then
+        return 0
+    end
+    local r = services.mutations.category_count(char, gid, "ALL", true)
+    return (r.ok and r.value) or 0
+end
+
+function M.dreamer_level(actor, mult)
+    local char = as_char(actor)
+    if not char then
+        return 0
+    end
+    return formulas.dreamer_level(char, mult or 1)
+end
+
+function M.eater_level(actor, mult)
+    local char = as_char(actor)
+    if not char then
+        return 0
+    end
+    return (core.stat(char, "strength") + core.stat(char, "dexterity")) * (mult or 1)
+end
+
+function M.xedra_chronomancer_level(actor, mult)
+    local char = as_char(actor)
+    if not char then
+        return 0
+    end
+    return formulas.xedra_chronomancer_level(char, mult or 1)
+end
+
+function M.xedra_chron_spell_calc(actor, arg0, arg1, arg2)
+    return (((arg0 or 0) * (arg1 or 0)) + (arg2 or 0))
+        * M.scaling_factor(core.stat(as_char(actor), "intelligence"))
+end
+
+function M.spell_time(arg0)
+    return formulas.spell_time(arg0 or 0)
+end
+
+function M.xedra_chronomancer_formula_get_level(experience)
+    return clamp((experience or 0) / 1, 0, INT_MAX)
+end
+
+function M.xedra_chronomancer_formula_exp_for_level(level)
+    return clamp(1 * (level or 0), 0, INT_MAX)
+end
+
+function M.xedra_chronomancer_formula_exp_per_cast(_input)
+    return 0
+end
+
+function M.xedra_dream_formula_get_level(experience)
+    return clamp((experience or 0) / 300, 0, INT_MAX)
+end
+
+function M.xedra_dream_formula_exp_for_level(level)
+    return clamp((level or 0) * 300, 0, INT_MAX)
+end
+
+function M.xedra_dream_casting_xp_formula(caster)
+    local char = as_char(caster)
+    if char and core.has_trait(char, "VAMPIRE") == 1 then
+        return 0
+    end
+    return 100
+end
+
+function M.xe_fey_magick_mana_penalty_secondary(caster)
+    local char = as_char(caster)
+    if not char or core.mana(char, "maximum") <= 0 then
+        return 0
+    end
+    return formulas.xe_fey_magick_mana_penalty_secondary(char)
+end
+
+function M.xe_fey_magick_mana_penalty(caster)
+    local char = as_char(caster)
+    if not char or core.mana(char, "maximum") <= 0 then
+        return 0
+    end
+    return formulas.xe_fey_magick_mana_penalty(char)
+end
+
+for _, spec in ipairs(SEASONAL_SCHOOLS) do
+    M[spec.actual] = function(caster, spell_id)
+        local char = as_char(caster)
+        local season = core.global_num("global_what_is_the_season")
+        local season_pen = spec.penalties[season] or 0
+        local diff = spell_difficulty(char, spell_id)
+        local gramarye = char and core.skill(char, "gramarye") or 0
+        local count = char and core.spell_count(char, spec.school) or 0
+        local mana_pen = M.xe_fey_magick_mana_penalty(char)
+        return (0.15 + season_pen + (diff * 0.09) + mana_pen)
+            - ((gramarye * 0.06) + (count * 0.04))
+    end
+
+    M[spec.formula] = function(caster, spell_id)
+        local season = core.global_num("global_what_is_the_season")
+        local raw = M[spec.actual](caster, spell_id)
+        if season == spec.off_season then
+            raw = math.max(raw, 0.05)
+        end
+        return clamp(raw, 0.0, 1.0)
+    end
+end
+
+function M.xe_fey_elemental_magick_base_xp_rate(caster)
+    local char = as_char(caster)
+    local intel = core.stat(char, "intelligence")
+    local deduction = char and core.skill(char, "deduction") or 0
+    return 125 * (((((intel - 8) / 8) + (deduction / 10)) / 5) + 1)
+end
+
+function M.xe_fey_elemental_magick_arvore_exp_per_cast()
+    return 0
+end
+
+function M.xe_fey_elemental_magick_arvore_failure_chance(caster, spell_id)
+    local char = as_char(caster)
+    local season_pen = core.global_num("global_what_is_the_season") == 4 and 0.15 or 0
+    local diff = spell_difficulty(char, spell_id)
+    local mana_pen = M.xe_fey_magick_mana_penalty(char)
+    local gramarye = char and core.skill(char, "gramarye") or 0
+    local count = char and core.spell_count(char, "ARVORE") or 0
+    local sun_mult = core.effect_intensity(caster, "effect_arvore_is_day_in_the_sun_not_winter") > -1 and 0.5 or 1
+    local raw = ((season_pen + (diff * 0.09) + mana_pen) + (gramarye * -0.03) + (count * -0.04)) * sun_mult
+    return clamp(raw, 0.0, 1.0)
+end
+
+function M.xe_fey_elemental_magick_salamander_failure_chance(caster, spell_id)
+    local char = as_char(caster)
+    local temp_f = weather_fahrenheit()
+    local temp_pen = (temp_f <= 50 and 0.15 or 0)
+        + (temp_f <= 32 and 0.15 or 0)
+        + (temp_f >= 90 and -0.15 or 0)
+    local diff = spell_difficulty(char, spell_id)
+    local mana_pen = M.xe_fey_magick_mana_penalty(char)
+    local gramarye = char and core.skill(char, "gramarye") or 0
+    local count = char and core.spell_count(char, "SALAMANDER") or 0
+    local near_fire_mult = (char and core.var_num(char, "salamander_near_fire") == 1) and 0.5 or 1
+    local raw = ((temp_pen + (diff * 0.09) + mana_pen) + (gramarye * -0.03) + (count * -0.04)) * near_fire_mult
+    return clamp(raw, 0.0, 1.0)
+end
+
+function M.spell_train_factor(actor, arg0)
+    local cost = arg0 or 0
+    if cost <= 0 then
+        return 0
+    end
+    local char = as_char(actor)
+    return (((char and core.has_trait(char, "EATER") or 0) * 500) + 1000) / (cost + 40)
+end
+
+function M.dex_to_level(actor, mult)
+    return formulas.stat_to_level(as_char(actor), "dexterity", mult or 1)
+end
+
+function M.per_to_level(actor, mult)
+    return formulas.stat_to_level(as_char(actor), "perception", mult or 1)
+end
+
+function M.str_to_level(actor, mult)
+    return formulas.stat_to_level(as_char(actor), "strength", mult or 1)
+end
+
+function M.scaling_factor(stat_val)
+    return formulas.scaling_factor(stat_val or 0)
+end
+
+function M.xedra_chron_toggled_spell_count(actor)
+    return formulas.xedra_chron_toggled_spell_count(actor)
+end
+
+function M.paraclesian_post_threshold_doubler(actor, base)
+    return formulas.paraclesian_post_threshold_doubler(as_char(actor), base or 0)
+end
+
+function M.temperature_speed_mod_salamander(actor, threshold, scale)
+    return (weather_fahrenheit() - (threshold or 0) + climate_control_heat(actor)) * (scale or 1)
+end
+
+function M.vampire_total_tier_one_traits(actor)
+    return formulas.vampire_total_tier_one_traits(as_char(actor))
+end
+
+function M.vampire_total_tier_one_traits_plus_potency(actor)
+    local char = as_char(actor)
+    return formulas.vampire_total_tier_one_traits(char)
+        + core.effect_intensity(actor, "effect_player_anathema_potency_boost")
+end
+
+function M.vampire_total_tier_two_traits(actor)
+    return formulas.vampire_total_tier_two_traits(as_char(actor))
+end
+
+function M.vampire_total_tier_three_traits(actor)
+    return formulas.vampire_total_tier_three_traits(as_char(actor))
+end
+
+function M.vampire_total_tier_four_traits(actor)
+    return formulas.vampire_total_tier_four_traits(as_char(actor))
+end
+
+function M.vampire_total_tier_four_traits_plus_potence(actor)
+    return formulas.vampire_total_tier_four_traits_plus_potence(as_char(actor))
+end
+
+function M.vampire_total_tier_five_traits(actor)
+    return formulas.vampire_total_tier_five_traits(as_char(actor))
+end
+
+function M.vampire_total_tier_five_traits_plus_cauldron(actor)
+    return formulas.vampire_total_tier_five_traits_plus_cauldron(as_char(actor))
+end
+
+function M.vampire_bloodthorne_maximal_cure_damage(actor)
+    return formulas.vampire_bloodthorne_maximal_cure_damage(as_char(actor))
+end
+
+function M.temperature_vw_cold_mod(threshold, _unused)
+    return math.min((weather_fahrenheit() - (threshold or 0)) * 2, 0)
+end
+
+function M.changeling_common_traits(actor)
+    local char = as_char(actor)
+    if not char then
+        return 0
+    end
+    local total = 0
+    for _, entry in ipairs(CHANGELING_COMMON_CATEGORIES) do
+        if core.has_trait(char, entry.trait) == 1 then
+            total = total + trait_category_count(char, entry.category)
+        end
+    end
+    return total
+end
+
+function M.selkie_has_weather_mastery(actor)
+    return formulas.selkie_has_weather_mastery(as_char(actor))
+end
+
+function M.lilin_has_ruach_efficiency(actor)
+    return formulas.lilin_has_ruach_efficiency(as_char(actor))
+end
+
+function M.bloodthorn_druid_traits_sum(actor)
+    return formulas.bloodthorn_druid_traits_sum(as_char(actor))
+end
+
+function M.bloodthorn_druid_traits_sum_as_npc(npc)
+    return formulas.bloodthorn_druid_traits_sum(as_char(npc))
+end
+
+function M.xe_bloodthorne_sorcery_failure_chance(caster, _spell_id)
+    local char = as_char(caster)
+    local season_pen = core.global_num("global_what_is_the_season") == 4 and 0.2 or 0
+    local wilderness_pen = (not char or core.var_num(char, "arvore_is_in_wilderness") == 0) and 0.25 or 0
+    local forest_pen = (not char or core.var_num(char, "arvore_is_in_forest") == 0) and 0.1 or 0
+    local deduction = char and core.skill(char, "deduction") or 0
+    local pain_mult = (char and core.has_trait(char, "BLOODTHORNE_DRUID_REDUCED_PAIN_PENALTIES") == 1) and 0.66666 or 1
+    local raw = season_pen + wilderness_pen + forest_pen + (deduction * -0.03) + ((creature_pain(caster, false) / 200) * pain_mult)
+    return clamp(raw, 0.0, 1.0)
+end
+
+function M.werewolf_power_failure_chance()
+    return 0
+end
+
+function M.werewolf_tier_one_traits(actor)
+    return formulas.werewolf_tier_one_traits(as_char(actor))
+end
+
+function M.werewolf_tier_two_traits(actor)
+    return formulas.werewolf_tier_two_traits(as_char(actor))
+end
+
+function M.werewolf_tier_three_traits(actor)
+    return formulas.werewolf_tier_three_traits(as_char(actor))
+end
+
+function M.werewolf_tier_four_traits(actor)
+    return formulas.werewolf_tier_four_traits(as_char(actor))
+end
+
+function M.werewolf_tier_five_traits(actor)
+    return formulas.werewolf_tier_five_traits(as_char(actor))
+end
+
+function M.werewolf_cure_outside_effects_mana_cost(actor)
+    local char = as_char(actor)
+    local cost = 0
+    for _, spec in ipairs(OUTSIDE_CURE_THRESHOLD_EFFECTS) do
+        local intensity = core.effect_intensity(actor, spec.id)
+        for _, threshold in ipairs(spec.thresholds) do
+            if intensity > threshold then
+                cost = cost + spec.step_cost
+            end
+        end
+    end
+    for _, spec in ipairs(OUTSIDE_CURE_SIMPLE_EFFECTS) do
+        if core.effect_intensity(actor, spec.id) > -1 then
+            cost = cost + spec.cost
+        end
+    end
+    if char then
+        cost = cost
+            + (core.has_trait(char, "VAMPIRE") * 250)
+            + (core.has_trait(char, "VAMPIRE2") * 500)
+            + (core.has_trait(char, "VAMPIRE3") * 700)
+            + (core.var_num(char, "vampire_total_tier_one_traits") * 100)
+            + (core.var_num(char, "vampire_total_tier_two_traits") * 150)
+            + (core.var_num(char, "vampire_total_tier_three_traits") * 200)
+    end
+    return cost
+end
+
+function M.lucid_dreaming_proficiency_modifier(actor)
+    local char = as_char(actor)
+    local pct = char and core.proficiency(char, "prof_lucid_dreaming", "percent") or 0
+    return 1 + ((pct / 1000) * 3)
+end
+
+function M.xe_weariness_calcs(caster)
+    local total = -0.25
+    for _, tier in ipairs(WEARINESS_PENALTIES) do
+        if core.effect_intensity(caster, tier.id) > -1 then
+            total = total + tier.penalty
+        end
+    end
+    return total
+end
+
+function M.xe_nether_sorcery_failure_chance(caster, spell_id)
+    local char = as_char(caster)
+    local raw = (creature_pain(caster, true) / 200)
+        + (spell_difficulty(char, spell_id) / 82)
+        + ((spell_level(char, spell_id) / 30) * -1)
+        + (((char and core.skill(char, "deduction") or 0) / 25) * -1)
+        + M.xe_weariness_calcs(caster)
+    return clamp(clamp(raw, 0.005, 1.0), 0.0, 1.0)
+end
+
+function M.int_to_level(actor, mult)
+    return formulas.stat_to_level(as_char(actor), "intelligence", mult or 1)
+end
+
+local MAGIC_TYPE_LEVEL_XP_HANDLERS = {
+    { id = "xedra_chronomancer_formula_get_level",       arg = "experience", fn = M.xedra_chronomancer_formula_get_level },
+    { id = "xedra_chronomancer_formula_exp_for_level",   arg = "level",      fn = M.xedra_chronomancer_formula_exp_for_level },
+    { id = "xedra_chronomancer_formula_exp_per_cast",    arg = "input",      fn = M.xedra_chronomancer_formula_exp_per_cast },
+    { id = "xedra_dream_formula_get_level",              arg = "experience", fn = M.xedra_dream_formula_get_level },
+    { id = "xedra_dream_formula_exp_for_level",          arg = "level",      fn = M.xedra_dream_formula_exp_for_level },
 }
-content.add(definition)
+
+for _, entry in ipairs(MAGIC_TYPE_LEVEL_XP_HANDLERS) do
+    local key = entry.arg
+    local fn = entry.fn
+    ccb.runtime.handler(entry.id, function(ctx)
+        local val = ctx and (ctx[key] or ctx.input) or 0
+        return fn(val)
+    end)
 end
-do
-local definition = content.MathFunction {
-    id = "xedra_chronomancer_formula_exp_for_level",
-    arguments = 1,
-    expression = "1 * _0",
+
+local MAGIC_TYPE_CASTER_HANDLERS = {
+    { id = "xedra_dream_casting_xp_formula",                     fn = M.xedra_dream_casting_xp_formula },
+    { id = "xe_fey_seasonal_magick_spring_failure_chance",       fn = M.xe_fey_seasonal_magick_spring_failure_chance },
+    { id = "xe_fey_seasonal_magick_summer_failure_chance",       fn = M.xe_fey_seasonal_magick_summer_failure_chance },
+    { id = "xe_fey_seasonal_magick_autumn_failure_chance",       fn = M.xe_fey_seasonal_magick_autumn_failure_chance },
+    { id = "xe_fey_seasonal_magick_winter_failure_chance",       fn = M.xe_fey_seasonal_magick_winter_failure_chance },
+    { id = "xe_fey_elemental_magick_arvore_exp_per_cast",        fn = M.xe_fey_elemental_magick_arvore_exp_per_cast },
+    { id = "xe_fey_elemental_magick_arvore_failure_chance",      fn = M.xe_fey_elemental_magick_arvore_failure_chance },
+    { id = "xe_fey_elemental_magick_salamander_failure_chance",  fn = M.xe_fey_elemental_magick_salamander_failure_chance },
+    { id = "xe_bloodthorne_sorcery_failure_chance",              fn = M.xe_bloodthorne_sorcery_failure_chance },
+    { id = "werewolf_power_failure_chance",                      fn = M.werewolf_power_failure_chance },
+    { id = "xe_nether_sorcery_failure_chance",                   fn = M.xe_nether_sorcery_failure_chance },
 }
-content.add(definition)
+
+for _, entry in ipairs(MAGIC_TYPE_CASTER_HANDLERS) do
+    local fn = entry.fn
+    ccb.runtime.handler(entry.id, function(ctx)
+        local caster = ctx and ctx.caster or nil
+        local spell_id = ctx and ctx.spell_id or nil
+        return fn(caster, spell_id)
+    end)
 end
-do
-local definition = content.MathFunction {
-    id = "xedra_chronomancer_formula_exp_per_cast",
-    arguments = 1,
-    expression = "0 * _0",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "xedra_dream_formula_get_level",
-    arguments = 1,
-    expression = "_0 / 300",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "xedra_dream_formula_exp_for_level",
-    arguments = 1,
-    expression = "_0 * 300",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "xedra_dream_casting_xp_formula",
-    arguments = 0,
-    expression = "100 * (u_has_trait('VAMPIRE') ? 0 : 1)",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "xe_fey_seasonal_magick_spring_failure_chance",
-    arguments = 0,
-    expression = "global_what_is_the_season == 3 ? max(xe_fey_seasonal_magick_spring_failure_chance_actual(), 0.05) : xe_fey_seasonal_magick_spring_failure_chance_actual()",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "xe_fey_seasonal_magick_spring_failure_chance_actual",
-    arguments = 0,
-    expression = "(0.15 + (global_what_is_the_season == 2 ? 0.15 : 0 ) + (global_what_is_the_season == 3 ? 0.35 : 0 ) + (global_what_is_the_season == 4 ? 0.15 : 0 ) + (u_spell_difficulty(_spell_id) * 0.09 ) + xe_fey_magick_mana_penalty() ) - ( (u_skill('gramarye') * 0.06) + (u_spell_count('school': 'CHANGELING_SEASONAL_MAGIC_SPRING') * 0.04) )",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "xe_fey_seasonal_magick_summer_failure_chance",
-    arguments = 0,
-    expression = "global_what_is_the_season == 4 ? max(xe_fey_seasonal_magick_summer_failure_chance_actual(), 0.05) : xe_fey_seasonal_magick_summer_failure_chance_actual()",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "xe_fey_seasonal_magick_summer_failure_chance_actual",
-    arguments = 0,
-    expression = "(0.15 + (global_what_is_the_season == 1 ? 0.15 : 0 ) + (global_what_is_the_season == 3 ? 0.15 : 0 ) + (global_what_is_the_season == 4 ? 0.35 : 0 ) + (u_spell_difficulty(_spell_id) * 0.09 ) + xe_fey_magick_mana_penalty() ) - ( (u_skill('gramarye') * 0.06) + (u_spell_count('school': 'CHANGELING_SEASONAL_MAGIC_SUMMER') * 0.04) )",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "xe_fey_seasonal_magick_autumn_failure_chance",
-    arguments = 0,
-    expression = "global_what_is_the_season == 1 ? max(xe_fey_seasonal_magick_autumn_failure_chance_actual(), 0.05) : xe_fey_seasonal_magick_autumn_failure_chance_actual()",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "xe_fey_seasonal_magick_autumn_failure_chance_actual",
-    arguments = 0,
-    expression = "(0.15 + (global_what_is_the_season == 1 ? 0.35 : 0 ) + (global_what_is_the_season == 2 ? 0.15 : 0 ) + (global_what_is_the_season == 4 ? 0.15 : 0 ) + (u_spell_difficulty(_spell_id) * 0.09 ) + xe_fey_magick_mana_penalty() ) - ( (u_skill('gramarye') * 0.06) + (u_spell_count('school': 'CHANGELING_SEASONAL_MAGIC_AUTUMN') * 0.04) )",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "xe_fey_seasonal_magick_winter_failure_chance",
-    arguments = 0,
-    expression = "global_what_is_the_season == 2 ? max(xe_fey_seasonal_magick_winter_failure_chance_actual(), 0.05) : xe_fey_seasonal_magick_winter_failure_chance_actual()",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "xe_fey_seasonal_magick_winter_failure_chance_actual",
-    arguments = 0,
-    expression = "(0.15 + (global_what_is_the_season == 1 ? 0.15 : 0 ) + (global_what_is_the_season == 2 ? 0.35 : 0 ) + (global_what_is_the_season == 3 ? 0.15 : 0 ) + (u_spell_difficulty(_spell_id) * 0.09 ) + xe_fey_magick_mana_penalty() ) - ( (u_skill('gramarye') * 0.06) + (u_spell_count('school': 'CHANGELING_SEASONAL_MAGIC_WINTER') * 0.04) )",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "xe_fey_elemental_magick_base_xp_rate",
-    arguments = 0,
-    expression = "125 * ( ( ( ( (u_val('intelligence') - 8) / 8) + ( u_skill('deduction') / 10) ) / 5 ) + 1)",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "xe_fey_elemental_magick_arvore_exp_per_cast",
-    arguments = 0,
-    expression = "0",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "xe_fey_elemental_magick_arvore_failure_chance",
-    arguments = 0,
-    expression = "clamp( ( ( ( (global_what_is_the_season == 4 ? 0.15 : 0 ) + (u_spell_difficulty(_spell_id) * 0.09 ) + xe_fey_magick_mana_penalty() ) + (u_skill('gramarye') * -0.03) + (u_spell_count('school': 'ARVORE') * -0.04 ) ) * (u_effect_intensity('effect_arvore_is_day_in_the_sun_not_winter') > -1 ? 0.5 : 1 ) ), 0, 1)",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "xe_fey_elemental_magick_salamander_failure_chance",
-    arguments = 0,
-    expression = "clamp( ( ( ( (fahrenheit(weather('temperature') ) <= 50 ? 0.15 : 0 ) + (fahrenheit(weather('temperature') ) <= 32 ? 0.15 : 0 ) + (fahrenheit(weather('temperature') ) >= 90 ? -0.15 : 0 ) + (u_spell_difficulty(_spell_id) * 0.09 ) + xe_fey_magick_mana_penalty() ) + (u_skill('gramarye') * -0.03) + (u_spell_count('school': 'SALAMANDER') * -0.04 ) ) * (u_salamander_near_fire == 1 ? 0.5 : 1 ) ), 0, 1)",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "xe_fey_magick_mana_penalty",
-    arguments = 0,
-    expression = "u_val('mana') < (u_val('mana_max') / 2) ? xe_fey_magick_mana_penalty_secondary() : 0",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "xe_fey_magick_mana_penalty_secondary",
-    arguments = 0,
-    expression = "(1 - ( u_val('mana') / u_val('mana_max') ) - 0.2) / 1.5",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "spell_train_factor",
-    arguments = 1,
-    expression = "(( u_has_trait('EATER')*500)+1000)/(_0 > 0 ? _0 + 40 : 0)",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "dex_to_level",
-    arguments = 1,
-    expression = "(u_val('dexterity') * 1.5) * (_0)",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "per_to_level",
-    arguments = 1,
-    expression = "(u_val('perception') * 1.5) * (_0)",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "str_to_level",
-    arguments = 1,
-    expression = "(u_val('strength') * 1.5) * (_0)",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "scaling_factor",
-    arguments = 1,
-    expression = "( ( _0 + 10) / 20 )",
-}
-content.replace(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "xedra_chron_toggled_spell_count",
-    arguments = 0,
-    expression = "( u_effect_intensity('effect_xedra_chronomancer_chronal_accel') > 0 ? 1 : 0 ) + ( u_effect_intensity('effect_xedra_chronomancer_destabilizing_strikes') > 0 ? 1 : 0 ) + ( u_effect_intensity('effect_xedra_chronomancer_stabilize_timeline') > 0 ? 1 : 0 ) + ( u_effect_intensity('effect_xedra_chronomancer_reverse_entropy') > 0 ? 1 : 0 ) + ( u_effect_intensity('effect_xedra_chronomancer_stable_timeloop') > 0 ? 1 : 0 )",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "paraclesian_post_threshold_doubler",
-    arguments = 1,
-    expression = "_0 + (1 * (u_has_trait('THRESH_ARVORE') + u_has_trait('THRESH_IERDE') + u_has_trait('THRESH_HOMULLUS') + u_has_trait('THRESH_SALAMANDER') + u_has_trait('THRESH_SYLPH') + u_has_trait('THRESH_UNDINE')) )",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "temperature_speed_mod_salamander",
-    arguments = 2,
-    expression = "(fahrenheit(weather('temperature')) - _0 + u_climate_control_str_heat()) * _1",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "vampire_bloodthorne_maximal_cure_damage",
-    arguments = 0,
-    expression = "(u_has_trait('VAMPIRE') * 20) + (u_has_trait('VAMPIRE2') * 20) + (u_has_trait('VAMPIRE3') * 20) + vampire_total_tier_one_traits() + (vampire_total_tier_two_traits() * 2) + (vampire_total_tier_three_traits() * 3)",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "vampire_total_tier_one_traits",
-    arguments = 0,
-    expression = "u_has_trait('EYEGLEAM') + u_has_trait('BLOOD_FUN') + u_has_trait('STAMINAFORBLOOD') + u_has_trait('COMMUNE_NIGHT') + u_has_trait('VAMPIRIC_STRENGTH') + u_has_trait('VAMPIRIC_RESILIENCE') + u_has_trait('VAMPIRE_HEIGHTENED_SENSES') + u_has_trait('VAMPIRE_HEALTH_BONUS') +u_has_trait('VAMPIRE_SENSE_CHILDREN_OF_THE_NIGHT') + u_has_trait('VAMPIRE_SILENT_MOVE') + u_has_trait('DHAMPIR_REDUCED_COLD_TEMPS')",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "vampire_total_tier_one_traits_plus_potency",
-    arguments = 0,
-    expression = "vampire_total_tier_one_traits() + (u_effect_intensity('effect_player_anathema_potency_boost'))",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "vampire_total_tier_two_traits",
-    arguments = 0,
-    expression = "u_has_trait('BLOODHEAL') + u_has_trait('COAGULANTWEAVE') + u_has_trait('VAMPIRIC_DODGE') + u_has_trait('VAMPIRE_FEAR_GAZE') + u_has_trait('VAMPIRE_WALK_ON_WALLS') + u_has_trait('VAMPIRE_BEAST_CLAWS') + u_has_trait('VAMPIRIC_STEALTH_BONUS') + u_has_trait('VAMPIRE_SEE_HEAT') + u_has_trait('VAMPIRE_FEIGN_DEATH') + u_has_trait('VAMPIRE_BLOOD_TEMPORARY_BOOST') + u_has_trait('EYEGLEAM_UPGRADE') + u_has_trait('VAMPIRE_SEE_THROUGH_NIGHT_EYES') + u_has_trait('BLOOD_FUN_UPGRADE') + u_has_trait('VAMPIRE_SILENT_MOVE_UPGRADE') + u_has_trait('DHAMPIR_FANGS') + u_has_trait('DHAMPIR_SLOWFALL') + u_has_trait('DHAMPIR_RESIST_DISEASE_POISON_INFECTION') + u_has_trait('DHAMPIR_BLACKEN_SOUL_ARION')",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "vampire_total_tier_three_traits",
-    arguments = 0,
-    expression = "u_has_trait('BLOODHASTE') + u_has_trait('HYPNOTIC_GAZE') + u_has_trait('MAGICFORBLOOD') + u_has_trait('VAMPIRE_COMMAND_BEAST') + u_has_trait('VAMPIRE_EARTH_SLUMBER') + u_has_trait('VAMPIRE_CARDIO_BONUS') + u_has_trait('VAMPIRE_MOTION_ALARM') + u_has_trait('VAMPIRE_BONUS_HP') + u_has_trait('VAMPIRE_STORE_MORE_BLOOD') + u_has_trait('VAMPIRE_INSTANT_BLEED') + u_has_trait('VAMPIRE_BIG_STOMACH') + u_has_trait('VAMPIRE_DETECT_VAMPIRES') + u_has_trait('DHAMPIR_REDUCED_PAIN') + u_has_trait('DHAMPIR_MEND_WOUNDS_FASTER') + u_has_trait('DHAMPIR_AVOID_EAT_SLEEP_DRINK')",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "vampire_total_tier_four_traits",
-    arguments = 0,
-    expression = "u_has_trait('TRUE_VAMPIRE_POWER') + u_has_trait('VAMPIRE_TORPOR') + u_has_trait('VAMPIRE_DOMINATE') + u_has_trait('VAMPIRE_NO_BREATHE') + u_has_trait('VAMPIRE_NO_ILLNESS') + u_has_trait('VAMPIRE_BAT_FORM') + u_has_trait('VAMPIRE_WOLF_FORM') + u_has_trait('VAMPIRE_MIST_FORM') + u_has_trait('VAMPIRE_STORE_MORE_BLOOD_UPGRADE') + u_has_trait('VAMPIRE_INVISIBLE_IN_DARK') + u_has_trait('VAMPIRE_NO_ILLNESS_UPGRADE') + u_has_trait('VAMPIRE_FORM_UPGRADE') + u_has_trait('VAMPIRE_BLOOD_FOR_POTENCY')",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "vampire_total_tier_four_traits_plus_potence",
-    arguments = 0,
-    expression = "vampire_total_tier_four_traits() + (u_has_trait('TRUE_VAMPIRE_POWER') * 5)",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "vampire_total_tier_five_traits",
-    arguments = 0,
-    expression = "u_has_trait('VAMPIRE_MASTER_MORTAL_MIND') + u_has_trait('VAMPIRE_DISTILLATE_INNER_BLOOD') + u_has_trait('VAMPIRE_SHADOW_FORM') + u_has_trait('VAMPIRE_LAST_BREATH_MIST') + u_has_trait('VAMPIRE_IRON_MIND') + u_has_trait('VAMPIRE_BLIND_THE_SUN') + u_has_trait('VAMPIRE_HEAL_IN_DARK') + u_has_trait('VAMPIRE_DRINK_VAMPIRE_BLOOD') + u_has_trait('VAMPIRE_GAIN_BLOOD_GIFTS') + u_has_trait('VAMPIRE_LAST_BREATH_MIST_UPGRADE') + u_has_trait('VAMPIRE_MASTER_MORTAL_MIND_UPGRADE')",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "vampire_total_tier_five_traits_plus_cauldron",
-    arguments = 0,
-    expression = "vampire_total_tier_five_traits() + (u_has_trait('VAMPIRE_BLOOD_FOR_POTENCY_REAL') * 10)",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "temperature_vw_cold_mod",
-    arguments = 2,
-    expression = "min((fahrenheit(weather('temperature')) - _0) * 2, 0)",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "changeling_common_traits",
-    arguments = 0,
-    expression = "(u_has_trait('UNKNOWING_CHANGELING_NOBLE') * u_sum_traits_of_category_char_has('FAIR_FOLK_NOBLE') ) + (u_has_trait('UNKNOWING_CHANGELING_COMMONER_BROWNIE') * u_sum_traits_of_category_char_has('FAIR_FOLK_COMMONER_BROWNIE') ) + (u_has_trait('UNKNOWING_CHANGELING_COMMONER_POOKA') * u_sum_traits_of_category_char_has('FAIR_FOLK_COMMONER_POOKA') ) + (u_has_trait('UNKNOWING_CHANGELING_COMMONER_SELKIE') * u_sum_traits_of_category_char_has('FAIR_FOLK_COMMONER_SELKIE') ) + (u_has_trait('UNKNOWING_CHANGELING_COMMONER_TROW') * u_sum_traits_of_category_char_has('FAIR_FOLK_COMMONER_TROW') )",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "selkie_has_weather_mastery",
-    arguments = 0,
-    expression = "1 + (u_has_trait('SELKIE_CHANGE_WEATHER_MASTER') * 1.5)",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "lilin_has_ruach_efficiency",
-    arguments = 0,
-    expression = "1 - min( ( (u_has_trait('LILIN_RUACH_EFFICIENCY') * 0.15) + (u_has_trait('LILIN_RUACH_EFFICIENCY_UPGRADE') * 0.15) + ( u_has_trait('LILIN_RUACH_EFFICIENCY_UPGRADE') * max( ( (u_vitamin('lilin_ruach_vitamin') - 3500 ) / 12000 ), 0) ) ), 0.33)",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "bloodthorn_druid_traits_sum",
-    arguments = 0,
-    expression = "u_has_trait('BLOODTHORNE_DRUID_SYMBIOTIC_PLANT') + u_has_trait('BLOODTHORNE_DRUID_SYMBIOTIC_PLANT_WHIP') + u_has_trait('BLOODTHORNE_DRUID_REGAIN_BLOOD') + u_has_trait('BLOODTHORNE_DRUID_BONUS_MANA_REGEN') + u_has_trait('BLOODTHORNE_DRUID_PREVENT_VAMPIRISM') + u_has_trait('BLOODTHORNE_DRUID_STOP_BLEEDING') + u_has_trait('BLOODTHORNE_DRUID_WHIP_TARGETS_IN_NATURE') + u_has_trait('BLOODTHORNE_DRUID_REDUCED_PAIN_PENALTIES') + u_has_trait('BLOODTHORNE_DRUID_HEAL_FROM_SPILLED_BLOOD') + u_has_trait('BLOODTHORNE_DRUID_SUMMON_THORNHOUND') + u_has_trait('BLOODTHORNE_DRUID_SLOWER_BLEEDING') + u_has_trait('BLOODTHORNE_DRUID_CREATE_THORN_PRISON')",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "bloodthorn_druid_traits_sum_as_npc",
-    arguments = 0,
-    expression = "n_has_trait('BLOODTHORNE_DRUID_SYMBIOTIC_PLANT') + n_has_trait('BLOODTHORNE_DRUID_SYMBIOTIC_PLANT_WHIP') + n_has_trait('BLOODTHORNE_DRUID_REGAIN_BLOOD')+ n_has_trait('BLOODTHORNE_DRUID_BONUS_MANA_REGEN') + n_has_trait('BLOODTHORNE_DRUID_PREVENT_VAMPIRISM') + n_has_trait('BLOODTHORNE_DRUID_STOP_BLEEDING') + n_has_trait('BLOODTHORNE_DRUID_WHIP_TARGETS_IN_NATURE') + n_has_trait('BLOODTHORNE_DRUID_REDUCED_PAIN_PENALTIES') + n_has_trait('BLOODTHORNE_DRUID_HEAL_FROM_SPILLED_BLOOD') + n_has_trait('BLOODTHORNE_DRUID_SUMMON_THORNHOUND') + n_has_trait('BLOODTHORNE_DRUID_SLOWER_BLEEDING') + n_has_trait('BLOODTHORNE_DRUID_CREATE_THORN_PRISON')",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "xe_bloodthorne_sorcery_failure_chance",
-    arguments = 0,
-    expression = "(global_what_is_the_season == 4 ? 0.2 : 0 ) + (u_arvore_is_in_wilderness == 0 ? 0.25 : 0) + (u_arvore_is_in_forest == 0 ? 0.1 : 0) + (u_skill('deduction') * -0.03) + (u_pain() / 200 * ( u_has_trait('BLOODTHORNE_DRUID_REDUCED_PAIN_PENALTIES') ? 0.66666 : 1) )",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "werewolf_power_failure_chance",
-    arguments = 0,
-    expression = "0",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "werewolf_tier_one_traits",
-    arguments = 0,
-    expression = "u_has_trait('WEREWOLF_SMELL_NEARBY_ENEMIES') + u_has_trait('WEREWOLF_NO_SCENT') + u_has_trait('WEREWOLF_ILLUMINATE_TARGET') + u_has_trait('WEREWOLF_FRIEND_TO_ANIMALS') + u_has_trait('WEREWOLF_SMASH_TERRAIN') + u_has_trait('WEREWOLF_CLIMB_IN_WOLF_FORM')",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "werewolf_tier_two_traits",
-    arguments = 0,
-    expression = "u_has_trait('WEREWOLF_SENSE_SPIRITS_AND_ALIENS') + u_has_trait('WEREWOLF_STUN_MACHINE') + u_has_trait('WEREWOLF_EXTRA_WEAKPOINT_HITS') + u_has_trait('WEREWOLF_FAR_JUMP') + u_has_trait('WEREWOLF_CAMOUFLAGE_COAT')",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "werewolf_tier_three_traits",
-    arguments = 0,
-    expression = "u_has_trait('WEREWOLF_PARTIAL_SHIFT') + u_has_trait('WEREWOLF_SILVER_CLAWS') + u_has_trait('WEREWOLF_MANA_BONUS_AFTER_KILL') + u_has_trait('WEREWOLF_STRENGTH_BONUS') + u_has_trait('WEREWOLF_BATTLE_FURY')",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "werewolf_tier_four_traits",
-    arguments = 0,
-    expression = "u_has_trait('WEREWOLF_SUPER_FAST_REGENERATION') + u_has_trait('WEREWOLF_SUMMON_FOG') + u_has_trait('WEREWOLF_MOON_ARMOR')",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "werewolf_tier_five_traits",
-    arguments = 0,
-    expression = "u_has_trait('WEREWOLF_TRANSFORM_INTO_PRIMAL_FORM') + u_has_trait('WEREWOLF_CLOSE_TEAR_IN_REALITY') + u_has_trait('WEREWOLF_WALK_THROUGH_WALLS') + u_has_trait('WEREWOLF_SUMMON_SHADOW_PACK')",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "werewolf_cure_outside_effects_mana_cost",
-    arguments = 0,
-    expression = "(u_effect_intensity('vampire_virus') > -1 ? 250 : 0) + (u_effect_intensity('vampire_virus') > 1 ? 250 : 0) + (u_effect_intensity('vampire_virus') > 2 ? 250 : 0) + (u_has_trait('VAMPIRE') * 250) + (u_has_trait('VAMPIRE2') * 500) + (u_has_trait('VAMPIRE3') * 700) + (u_vampire_total_tier_one_traits * 100) + (u_vampire_total_tier_two_traits * 150) + (u_vampire_total_tier_three_traits * 200) + (u_effect_intensity('tpollen') > -1 ? 350 : 0) + (u_effect_intensity('spores') > -1 ? 100 : 0) + (u_effect_intensity('fungus') > -1 ? 500 : 0) + (u_effect_intensity('hallucinogenic_acid_light') > -1 ? 150 : 0) + (u_effect_intensity('hallucinogenic_acid_heavy') > -1 ? 300 : 0) + (u_effect_intensity('taint') > -1 ? 200 : 0) + (u_effect_intensity('taint') > 1 ? 200 : 0) + (u_effect_intensity('taint') > 2 ? 200 : 0) + (u_effect_intensity('taint') > 3 ? 200 : 0) + (u_effect_intensity('migo_atmosphere') > -1 ? 100 : 0) + (u_effect_intensity('glowing_gas') > -1 ? 250 : 0) + (u_effect_intensity('glowing_gas_cover') > -1 ? 150 : 0) + (u_effect_intensity('effect_hound_of_tindalos_slobber') > -1 ? 300 : 0) + (u_effect_intensity('effect_hunting_horror_poison_light_sensitive') > -1 ? 500 : 0) + (u_effect_intensity('blood_spiders') > -1 ? 200 : 0) + (u_effect_intensity('effect_evil_eye') > -1 ? 100 : 0) + (u_effect_intensity('effect_evil_eye') > 1 ? 100 : 0) + (u_effect_intensity('effect_evil_eye') > 2 ? 100 : 0) + (u_effect_intensity('effect_evil_eye') > 3 ? 100 : 0) + (u_effect_intensity('effect_evil_eye') > 4 ? 100 : 0)",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "lucid_dreaming_proficiency_modifier",
-    arguments = 0,
-    expression = "1 + ( ( (u_proficiency('prof_lucid_dreaming', 'format': 'percent') / 1000) ) * 3)",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "xe_nether_sorcery_failure_chance",
-    arguments = 0,
-    expression = "clamp( ( ( (u_pain('type': 'perceived') / 200 ) + ( u_spell_difficulty(_spell_id) / 82 ) + ( ( u_spell_level(_spell_id) / 30 ) * -1) ) + ( ( u_skill('deduction') / 25 ) * -1) + xe_weariness_calcs() ), 0.005, 1)",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "xe_weariness_calcs",
-    arguments = 0,
-    expression = "-0.25 + (u_effect_intensity('weary_1') > -1 ? 0.1 : 0) + (u_effect_intensity('weary_2') > -1 ? 0.25 : 0) + (u_effect_intensity('weary_3') > -1 ? 0.35 : 0) + (u_effect_intensity('weary_4') > -1 ? 0.5 : 0) + (u_effect_intensity('weary_5') > -1 ? 0.65 : 0) + (u_effect_intensity('weary_6') > -1 ? 0.9 : 0)",
-}
-content.add(definition)
-end
-if not content.is_mod_active("mom_knacks_only") then
-    local definition = content.MathFunction {
-        id = "int_to_level",
-        arguments = 1,
-        expression = "(u_val('intelligence') * 1.5) * (_0)",
-    }
-    content.add(definition)
-end
+
+return M

@@ -1,36 +1,54 @@
 local ccb = require("ccb")
 local content = ccb.content
 
--- Native profession blacklists
-do
-local definition = content.Blacklist {
-    kind = "profession",
-    whitelist = false,
-}
-definition:entry("helminth")
-definition:entry("resistant")
-definition:entry("homeless")
-definition:entry("computer_literate")
-definition:entry("social_skills")
-definition:entry("heroin_addict")
-definition:entry("smoker")
-definition:entry("crackhead")
-definition:entry("benzos_addict")
-definition:entry("tweaker")
-definition:entry("pillhead")
-definition:entry("alcoholic")
-definition:entry("sleepingpillhead")
-definition:entry("caffiend")
-definition:entry("caffeine_junkie")
-definition:entry("loves_books")
-definition:entry("chem_cooking")
-definition:entry("swimming_beginner")
-definition:entry("swimming")
-definition:entry("swimming_expert")
-definition:entry("wrestling_beginner")
-definition:entry("wrestling")
-definition:entry("wrestling_expert")
-definition:entry("vid_games")
-definition:entry("amateur_electronics")
-content.add(definition)
+local function add_blacklists(entries)
+    for _, spec in ipairs(entries) do
+        local fields = {}
+        for key, value in pairs(spec) do
+            if key ~= "calls" then
+                fields[key] = value
+            end
+        end
+        local entry = content.Blacklist(fields)
+        if spec.calls then
+            for _, call in ipairs(spec.calls) do
+                entry[call[1]](entry, table.unpack(call, 2))
+            end
+        end
+        content.add(entry)
+    end
 end
+
+add_blacklists {
+    {
+        kind = "profession",
+        whitelist = false,
+        calls = {
+            { "entry", "helminth" },
+            { "entry", "resistant" },
+            { "entry", "homeless" },
+            { "entry", "computer_literate" },
+            { "entry", "social_skills" },
+            { "entry", "heroin_addict" },
+            { "entry", "smoker" },
+            { "entry", "crackhead" },
+            { "entry", "benzos_addict" },
+            { "entry", "tweaker" },
+            { "entry", "pillhead" },
+            { "entry", "alcoholic" },
+            { "entry", "sleepingpillhead" },
+            { "entry", "caffiend" },
+            { "entry", "caffeine_junkie" },
+            { "entry", "loves_books" },
+            { "entry", "chem_cooking" },
+            { "entry", "swimming_beginner" },
+            { "entry", "swimming" },
+            { "entry", "swimming_expert" },
+            { "entry", "wrestling_beginner" },
+            { "entry", "wrestling" },
+            { "entry", "wrestling_expert" },
+            { "entry", "vid_games" },
+            { "entry", "amateur_electronics" },
+        },
+    },
+}

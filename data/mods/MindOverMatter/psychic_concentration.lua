@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 local id = services.types.id
@@ -99,27 +100,37 @@ local function message(character, text, severity)
     end
 end
 
+hooks.define {
+    id = "mom:psychic_concentration.limit",
+    kind = "query",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local intelligence = checked(services.characters.snapshot(character, 1)).stats.intelligence
+        local slots = checked(services.variables.get_number(character, "bonus_concentration_powers")).value or 0
+        local limit = intelligence / 4 + slots
+        for _, modifier in ipairs(trait_modifiers) do
+            if has_trait(character, modifier[1]) then
+                limit = limit + modifier[2]
+            end
+        end
+        for _, bonus in ipairs(proficiency_bonuses) do
+            if has_proficiency(character, bonus[1]) then
+                limit = limit + bonus[2]
+            end
+        end
+        for _, modifier in ipairs(effect_modifiers) do
+            local effect, threshold, amount = table.unpack(modifier)
+            if effect_intensity(character, effect) >= threshold then
+                limit = limit + amount
+            end
+        end
+        return limit
+    end,
+}
+
 local function concentration_limit(character)
-    local intelligence = checked(services.characters.snapshot(character, 1)).stats.intelligence
-    local slots = checked(services.variables.get_number(character, "bonus_concentration_powers")).value or 0
-    local limit = intelligence / 4 + slots
-    for _, modifier in ipairs(trait_modifiers) do
-        if has_trait(character, modifier[1]) then
-            limit = limit + modifier[2]
-        end
-    end
-    for _, bonus in ipairs(proficiency_bonuses) do
-        if has_proficiency(character, bonus[1]) then
-            limit = limit + bonus[2]
-        end
-    end
-    for _, modifier in ipairs(effect_modifiers) do
-        local effect, threshold, amount = table.unpack(modifier)
-        if effect_intensity(character, effect) >= threshold then
-            limit = limit + amount
-        end
-    end
-    return limit
+    return hooks.query("mom:psychic_concentration.limit", { actor = character })
 end
 
 local function release_slots(character, slots)
@@ -204,202 +215,234 @@ local function restore_visible_mutation_response(character)
 end
 
 local return_from_death_due = "clear_return_from_death_due"
+local return_from_death_due_hook = "mom:psychic_concentration.clear_return_from_death_due"
+
+hooks.define {
+    id = return_from_death_due_hook,
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        remove_effect(p.actor, "effect_vita_return_from_death")
+    end,
+}
 ccb.runtime.handler(return_from_death_due, function(payload)
-    remove_effect(payload.character, "effect_vita_return_from_death")
+    hooks.call(return_from_death_due_hook, { actor = payload.character })
 end, 1)
 
-local function stop_all(character)
-    if has_effect(character, "effect_biokin_overcome_pain") then
-        remove_effect(character, "effect_biokin_pkill_1")
-        remove_effect(character, "effect_biokin_pkill_2")
-        remove_effect(character, "effect_biokin_pkill_3")
-        remove_effect(character, "effect_biokin_pkill_4")
-        remove_effect(character, "effect_biokin_pkill_5")
-        remove_effect(character, "effect_biokin_pkill_6")
-        remove_effect(character, "effect_biokin_overcome_pain")
-        release_slots(character)
-    end
-    release_then_clear(character, "effect_biokin_physical")
-    release_then_clear(character, "effect_biokin_breathe_skin")
-    release_then_clear(character, "effect_biokin_armor_skin")
-    clear_then_release(character, "effect_biokin_climate_control")
-    if has_effect(character, "effect_biokin_enhance_mobility") then
-        for tier = 1, 6 do
-            remove_item(character, "biokin_enhance_mobility_item_" .. tier)
+hooks.define {
+    id = "mom:psychic_concentration.stop_all",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if has_effect(character, "effect_biokin_overcome_pain") then
+            remove_effect(character, "effect_biokin_pkill_1")
+            remove_effect(character, "effect_biokin_pkill_2")
+            remove_effect(character, "effect_biokin_pkill_3")
+            remove_effect(character, "effect_biokin_pkill_4")
+            remove_effect(character, "effect_biokin_pkill_5")
+            remove_effect(character, "effect_biokin_pkill_6")
+            remove_effect(character, "effect_biokin_overcome_pain")
+            release_slots(character)
         end
-        remove_effect(character, "effect_biokin_enhance_mobility")
-        release_slots(character)
-    end
-    clear_then_release(character, "effect_biokin_guided_evolution", 2)
-    if has_effect(character, "effect_biokin_hammerhand") then
-        remove_item(character, "biokin_hammerhand_item")
-        remove_effect(character, "effect_biokin_hammerhand")
-        release_slots(character)
-    end
-    release_then_clear(character, "effect_biokin_reflex")
-    clear_then_release(character, "effect_biokin_metabolism_enhance")
-    release_then_clear(character, "effect_biokin_combat_dance")
-    release_then_clear(character, "effect_biokin_perfected_motion", 2)
-    if has_effect(character, "effect_clair_better_senses") then
-        message(character, services.translate("The world now seems separated from you by a thin veil."), "good")
-        release_slots(character)
-        remove_effect(character, "effect_clair_better_senses")
-    end
-    if has_effect(character, "effect_clair_night_eyes") then
-        remove_effect(character, "effect_clair_night_eyes_1")
-        remove_effect(character, "effect_clair_night_eyes_2")
-        remove_effect(character, "effect_clair_night_eyes_3")
-        remove_effect(character, "effect_clair_night_eyes_4")
-        remove_effect(character, "effect_clair_night_eyes_5")
-        remove_effect(character, "effect_clair_night_eyes_6")
-        remove_effect(character, "effect_clair_night_eyes_7")
-        remove_effect(character, "effect_clair_night_eyes_8")
-        remove_effect(character, "effect_clair_night_eyes")
-        release_slots(character)
-    end
-    if has_effect(character, "effect_clair_speed_reader") then
-        message(character, services.translate("Your eyes ache a bit.  Maybe it's time to put the book down."), "good")
-        release_slots(character)
-        remove_effect(character, "effect_clair_speed_reader")
-    end
-    release_then_clear(character, "effect_clair_premonition")
-    release_then_clear(character, "effect_clair_see_auras")
-    release_then_clear(character, "effect_clair_ranged_enhance")
-    release_then_clear(character, "effect_clair_dodge")
-    release_then_clear(character, "effect_clair_sense_hostile_creatures")
-    if has_effect(character, "effect_clair_craft_bonus") then
-        release_slots(character)
-        remove_effect(character, "effect_clair_craft_bonus")
-        remove_effect(character, "effect_clair_craft_bonus_blindness")
-        for tier = 1, 6 do
-            erase_trait(character, ("CLAIR_CRAFT_BONUS_%02d"):format(tier))
+        release_then_clear(character, "effect_biokin_physical")
+        release_then_clear(character, "effect_biokin_breathe_skin")
+        release_then_clear(character, "effect_biokin_armor_skin")
+        clear_then_release(character, "effect_biokin_climate_control")
+        if has_effect(character, "effect_biokin_enhance_mobility") then
+            for tier = 1, 6 do
+                remove_item(character, "biokin_enhance_mobility_item_" .. tier)
+            end
+            remove_effect(character, "effect_biokin_enhance_mobility")
+            release_slots(character)
         end
-    end
-    release_then_clear(character, "effect_clair_clear_sight")
-    release_then_clear(character, "effect_clair_group_tactics_self", 2)
-    release_then_clear(character, "effect_electrokin_see_electricity")
-    release_then_clear(character, "effect_electrokin_zap_enemies")
-    release_then_clear(character, "effect_electrokin_melee_attacks")
-    if has_effect(character, "effect_electrokin_hacking_interface") then
-        release_slots(character)
-        for tier = 1, 12 do
-            remove_item(character, "electrokinetic_electrohack_" .. tier)
+        clear_then_release(character, "effect_biokin_guided_evolution", 2)
+        if has_effect(character, "effect_biokin_hammerhand") then
+            remove_item(character, "biokin_hammerhand_item")
+            remove_effect(character, "effect_biokin_hammerhand")
+            release_slots(character)
         end
-        remove_effect(character, "effect_electrokin_hacking_interface")
-    end
-    clear_then_release(character, "effect_electrokin_personal_battery")
-    release_then_clear(character, "effect_electrokin_reduce_pain")
-    release_then_clear(character, "effect_electrokinetic_speed_boost")
-    if has_effect(character, "effect_electrokinetic_lightning_aura") then
-        release_slots(character)
-        remove_effect(character, "effect_electrokinetic_lightning_aura")
-        add_effect(character, "effect_electrokinetic_lightning_aura_aftershock", 5)
-    end
-    release_then_clear(character, "effect_photokin_light_local")
-    release_then_clear(character, "effect_photokin_dodge")
-    clear_then_release(character, "effect_photokin_light_barrier")
-    if has_effect(character, "effect_photokin_camouflage") then
-        remove_effect(character, "effect_photokin_camouflage")
-        for tier = 1, 6 do
-            erase_trait(character, "PHOTOKINETIC_CAMOUFLAGE_" .. tier)
+        release_then_clear(character, "effect_biokin_reflex")
+        clear_then_release(character, "effect_biokin_metabolism_enhance")
+        release_then_clear(character, "effect_biokin_combat_dance")
+        release_then_clear(character, "effect_biokin_perfected_motion", 2)
+        if has_effect(character, "effect_clair_better_senses") then
+            message(character, services.translate("The world now seems separated from you by a thin veil."), "good")
+            release_slots(character)
+            remove_effect(character, "effect_clair_better_senses")
         end
-        release_slots(character)
-    end
-    if has_effect(character, "effect_photokin_hide_ugly") then
-        release_slots(character)
-        remove_effect(character, "effect_photokin_hide_ugly")
-        for tier = 1, 6 do
-            erase_trait(character, ("PHOTOKIN_HIDE_UGLY_%02d"):format(tier))
+        if has_effect(character, "effect_clair_night_eyes") then
+            remove_effect(character, "effect_clair_night_eyes_1")
+            remove_effect(character, "effect_clair_night_eyes_2")
+            remove_effect(character, "effect_clair_night_eyes_3")
+            remove_effect(character, "effect_clair_night_eyes_4")
+            remove_effect(character, "effect_clair_night_eyes_5")
+            remove_effect(character, "effect_clair_night_eyes_6")
+            remove_effect(character, "effect_clair_night_eyes_7")
+            remove_effect(character, "effect_clair_night_eyes_8")
+            remove_effect(character, "effect_clair_night_eyes")
+            release_slots(character)
         end
-        restore_visible_mutation_response(character)
-    end
-    if has_effect(character, "effect_photokinetic_radio") then
-        release_slots(character)
-        remove_item(character, "item_photokinetic_radio")
-        remove_item(character, "item_photokinetic_radio_on")
-        remove_effect(character, "effect_photokinetic_radio")
-    end
-    release_then_clear(character, "effect_photokin_invisibility")
-    release_then_clear(character, "effect_photokin_blinding_glare")
-    if has_effect(character, "effect_pyrokinetic_fire_tool") then
-        message(character, services.translate("The flames over your hand gutter and die out."), "bad")
-        release_slots(character)
-        remove_item(character, "pyrokinetic_fire_tool")
-        remove_item(character, "pyrokinetic_fire_tool_four_arms")
-        remove_item(character, "pyrokinetic_fire_tool_six_arms")
-        remove_item(character, "pyrokinetic_fire_tool_eight_arms")
-        remove_effect(character, "effect_pyrokinetic_fire_tool")
-    end
-    release_then_clear(character, "effect_pyrokinetic_cloak")
-    release_then_clear(character, "effect_pyrokinetic_aura")
-    if has_effect(character, "effect_pyrokinetic_torch_weld") then
-        message(character, services.translate("The line of fire vanishes in an instant."), "bad")
-        release_slots(character)
-        remove_item(character, "pyrokinetic_torch_weld")
-        remove_effect(character, "effect_pyrokinetic_torch_weld")
-    end
-    release_then_clear(character, "effect_pyrokinetic_flame_immunity")
-    release_then_clear(character, "effect_telekinetic_momentum")
-    release_then_clear(character, "effect_telekinetic_water_walking", 2)
-    if has_effect(character, "effect_telekinetic_lifting_field") then
-        release_slots(character)
-        if has_trait(character, "TELEKINETIC") then
-            for tier = 30, 1, -1 do
-                erase_trait(character, "TELEKINETIC_LIFTER_" .. tier)
+        if has_effect(character, "effect_clair_speed_reader") then
+            message(character, services.translate("Your eyes ache a bit.  Maybe it's time to put the book down."), "good")
+            release_slots(character)
+            remove_effect(character, "effect_clair_speed_reader")
+        end
+        release_then_clear(character, "effect_clair_premonition")
+        release_then_clear(character, "effect_clair_see_auras")
+        release_then_clear(character, "effect_clair_ranged_enhance")
+        release_then_clear(character, "effect_clair_dodge")
+        release_then_clear(character, "effect_clair_sense_hostile_creatures")
+        if has_effect(character, "effect_clair_craft_bonus") then
+            release_slots(character)
+            remove_effect(character, "effect_clair_craft_bonus")
+            remove_effect(character, "effect_clair_craft_bonus_blindness")
+            for tier = 1, 6 do
+                erase_trait(character, ("CLAIR_CRAFT_BONUS_%02d"):format(tier))
             end
         end
-        remove_effect(character, "effect_telekinetic_lifting_field")
-    end
-    release_then_clear(character, "effect_telekinetic_strength")
-    release_then_clear(character, "effect_telekinetic_armor")
-    if has_effect(character, "effect_telekinetic_vehicle_lift") then
-        message(character, services.translate("You let the vehicle settle gently to the ground."), "bad")
-        release_slots(character)
-        for tier = 1, 20 do
-            remove_item(character, "telekin_lifting_jack_" .. tier)
+        release_then_clear(character, "effect_clair_clear_sight")
+        release_then_clear(character, "effect_clair_group_tactics_self", 2)
+        release_then_clear(character, "effect_electrokin_see_electricity")
+        release_then_clear(character, "effect_electrokin_zap_enemies")
+        release_then_clear(character, "effect_electrokin_melee_attacks")
+        if has_effect(character, "effect_electrokin_hacking_interface") then
+            release_slots(character)
+            for tier = 1, 12 do
+                remove_item(character, "electrokinetic_electrohack_" .. tier)
+            end
+            remove_effect(character, "effect_electrokin_hacking_interface")
         end
-        remove_effect(character, "effect_telekinetic_vehicle_lift")
-    end
-    release_then_clear(character, "effect_telekinetic_levitation", 2)
-    release_then_clear(character, "effect_telepathic_learning_bonus")
-    release_then_clear(character, "effect_telepathic_psi_armor")
-    release_then_clear(character, "effect_telepathic_morale")
-    release_then_clear(character, "effect_telepath_sense_minds")
-    release_then_clear(character, "effect_teleport_ephemeral_walk")
-    release_then_clear(character, "effect_teleport_stride")
-    release_then_clear(character, "effect_teleport_reactive_displacement")
-    release_then_clear(character, "effect_teleport_loci_establishment")
-    release_then_clear(character, "effect_teleport_warped_strikes")
-    release_then_clear(character, "effect_teleport_warper_combat", 2)
-    if has_effect(character, "effect_vitakin_slow_bleeding") then
-        remove_effect(character, "effect_vitakin_slow_bleeding")
-        remove_effect(character, "effect_vitakin_slow_bleeding_01")
-        remove_effect(character, "effect_vitakin_slow_bleeding_02")
-        remove_effect(character, "effect_vitakin_slow_bleeding_03")
-        release_slots(character)
-    end
-    if has_effect(character, "effect_vita_concentrated_healing") then
-        clear_healing_effects(character)
-        release_slots(character)
-    end
-    release_then_clear(character, "effect_vita_health")
-    release_then_clear(character, "effect_vita_cure_disease")
-    release_then_clear(character, "effect_vita_increase_hp")
-    release_then_clear(character, "effect_vitakin_no_need_for_sleep")
-    release_then_clear(character, "effect_vita_super_heal", 2)
-    if has_effect(character, "effect_vita_return_from_death") then
-        release_slots(character)
-        ccb.tasks.after_character_turn(character, services.random.native_int(2, 2), return_from_death_due)
-    end
-    set_maintained_count(character, 0)
-    remove_effect(character, intense_concentration)
+        clear_then_release(character, "effect_electrokin_personal_battery")
+        release_then_clear(character, "effect_electrokin_reduce_pain")
+        release_then_clear(character, "effect_electrokinetic_speed_boost")
+        if has_effect(character, "effect_electrokinetic_lightning_aura") then
+            release_slots(character)
+            remove_effect(character, "effect_electrokinetic_lightning_aura")
+            add_effect(character, "effect_electrokinetic_lightning_aura_aftershock", 5)
+        end
+        release_then_clear(character, "effect_photokin_light_local")
+        release_then_clear(character, "effect_photokin_dodge")
+        clear_then_release(character, "effect_photokin_light_barrier")
+        if has_effect(character, "effect_photokin_camouflage") then
+            remove_effect(character, "effect_photokin_camouflage")
+            for tier = 1, 6 do
+                erase_trait(character, "PHOTOKINETIC_CAMOUFLAGE_" .. tier)
+            end
+            release_slots(character)
+        end
+        if has_effect(character, "effect_photokin_hide_ugly") then
+            release_slots(character)
+            remove_effect(character, "effect_photokin_hide_ugly")
+            for tier = 1, 6 do
+                erase_trait(character, ("PHOTOKIN_HIDE_UGLY_%02d"):format(tier))
+            end
+            restore_visible_mutation_response(character)
+        end
+        if has_effect(character, "effect_photokinetic_radio") then
+            release_slots(character)
+            remove_item(character, "item_photokinetic_radio")
+            remove_item(character, "item_photokinetic_radio_on")
+            remove_effect(character, "effect_photokinetic_radio")
+        end
+        release_then_clear(character, "effect_photokin_invisibility")
+        release_then_clear(character, "effect_photokin_blinding_glare")
+        if has_effect(character, "effect_pyrokinetic_fire_tool") then
+            message(character, services.translate("The flames over your hand gutter and die out."), "bad")
+            release_slots(character)
+            remove_item(character, "pyrokinetic_fire_tool")
+            remove_item(character, "pyrokinetic_fire_tool_four_arms")
+            remove_item(character, "pyrokinetic_fire_tool_six_arms")
+            remove_item(character, "pyrokinetic_fire_tool_eight_arms")
+            remove_effect(character, "effect_pyrokinetic_fire_tool")
+        end
+        release_then_clear(character, "effect_pyrokinetic_cloak")
+        release_then_clear(character, "effect_pyrokinetic_aura")
+        if has_effect(character, "effect_pyrokinetic_torch_weld") then
+            message(character, services.translate("The line of fire vanishes in an instant."), "bad")
+            release_slots(character)
+            remove_item(character, "pyrokinetic_torch_weld")
+            remove_effect(character, "effect_pyrokinetic_torch_weld")
+        end
+        release_then_clear(character, "effect_pyrokinetic_flame_immunity")
+        release_then_clear(character, "effect_telekinetic_momentum")
+        release_then_clear(character, "effect_telekinetic_water_walking", 2)
+        if has_effect(character, "effect_telekinetic_lifting_field") then
+            release_slots(character)
+            if has_trait(character, "TELEKINETIC") then
+                for tier = 30, 1, -1 do
+                    erase_trait(character, "TELEKINETIC_LIFTER_" .. tier)
+                end
+            end
+            remove_effect(character, "effect_telekinetic_lifting_field")
+        end
+        release_then_clear(character, "effect_telekinetic_strength")
+        release_then_clear(character, "effect_telekinetic_armor")
+        if has_effect(character, "effect_telekinetic_vehicle_lift") then
+            message(character, services.translate("You let the vehicle settle gently to the ground."), "bad")
+            release_slots(character)
+            for tier = 1, 20 do
+                remove_item(character, "telekin_lifting_jack_" .. tier)
+            end
+            remove_effect(character, "effect_telekinetic_vehicle_lift")
+        end
+        release_then_clear(character, "effect_telekinetic_levitation", 2)
+        release_then_clear(character, "effect_telepathic_learning_bonus")
+        release_then_clear(character, "effect_telepathic_psi_armor")
+        release_then_clear(character, "effect_telepathic_morale")
+        release_then_clear(character, "effect_telepath_sense_minds")
+        release_then_clear(character, "effect_teleport_ephemeral_walk")
+        release_then_clear(character, "effect_teleport_stride")
+        release_then_clear(character, "effect_teleport_reactive_displacement")
+        release_then_clear(character, "effect_teleport_loci_establishment")
+        release_then_clear(character, "effect_teleport_warped_strikes")
+        release_then_clear(character, "effect_teleport_warper_combat", 2)
+        if has_effect(character, "effect_vitakin_slow_bleeding") then
+            remove_effect(character, "effect_vitakin_slow_bleeding")
+            remove_effect(character, "effect_vitakin_slow_bleeding_01")
+            remove_effect(character, "effect_vitakin_slow_bleeding_02")
+            remove_effect(character, "effect_vitakin_slow_bleeding_03")
+            release_slots(character)
+        end
+        if has_effect(character, "effect_vita_concentrated_healing") then
+            clear_healing_effects(character)
+            release_slots(character)
+        end
+        release_then_clear(character, "effect_vita_health")
+        release_then_clear(character, "effect_vita_cure_disease")
+        release_then_clear(character, "effect_vita_increase_hp")
+        release_then_clear(character, "effect_vitakin_no_need_for_sleep")
+        release_then_clear(character, "effect_vita_super_heal", 2)
+        if has_effect(character, "effect_vita_return_from_death") then
+            release_slots(character)
+            hooks.schedule(services.random.native_int(2, 2), return_from_death_due_hook, {}, {
+                scope = "character",
+                actor = character,
+            })
+        end
+        set_maintained_count(character, 0)
+        remove_effect(character, intense_concentration)
+    end,
+}
+
+local function stop_all(character)
+    hooks.call("mom:psychic_concentration.stop_all", { actor = character })
 end
 
+hooks.define {
+    id = "mom:psychic_concentration.stop_all_impact",
+    kind = "action",
+    params = { target = "creature?" },
+    run = function(p)
+        local character = p.target
+        if character and (character.subtype == "avatar" or character.subtype == "npc") then
+            stop_all(character)
+        end
+    end,
+}
+
 ccb.runtime.handler("stop_all_psychic_concentration", function(payload)
-    local character = payload.target_creature
-    if character and (character.subtype == "avatar" or character.subtype == "npc") then
-        stop_all(character)
-    end
+    hooks.call("mom:psychic_concentration.stop_all_impact", { target = payload.target_creature })
 end, 1)
 
 content.add(content.Spell {
@@ -420,8 +463,16 @@ content.add(content.Spell {
     base_casting_time = 0,
 }:lua_impact("stop_all_psychic_concentration"))
 
+hooks.define {
+    id = "mom:psychic_concentration.broken_limb_ends_concentration",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        stop_all(p.actor or services.characters.avatar())
+    end,
+}
 ccb.runtime.handler("broken_limb_ends_concentration", function(event)
-    stop_all(event.actors.character or services.characters.avatar())
+    hooks.call("mom:psychic_concentration.broken_limb_ends_concentration", { actor = event.actors.character })
 end, 1)
 ccb.runtime.on("game:broken_bone", "broken_limb_ends_concentration")
 
@@ -436,24 +487,35 @@ local stops_concentration = {
     pd_int_bad = true,
 }
 
+hooks.define {
+    id = "mom:psychic_concentration.effect_ends_concentration",
+    kind = "action",
+    params = { actor = "character?", effect = "string?" },
+    run = function(p)
+        local effect = p.effect
+        if not stops_concentration[effect] then
+            return
+        end
+        local character = p.actor or services.characters.avatar()
+        if effect == "stunned" or effect == "psi_stunned" then
+            if maintained_count(character) < 1 then
+                return
+            end
+            message(character, services.translate("As your head rings and your mind reels, you lose control of your powers!"), "bad")
+        elseif effect == "weary_7" or effect == "weary_8" then
+            if has_proficiency(character, "prof_concentration_master") then
+                return
+            end
+            message(character, services.translate("You are almost too tired to think, and can't concentrate on maintaining your powers"), "bad")
+        end
+        stop_all(character)
+    end,
+}
 ccb.runtime.handler("effect_ends_concentration", function(event)
-    local effect = event.data.effect
-    if not stops_concentration[effect] then
-        return
-    end
-    local character = event.actors.character or services.characters.avatar()
-    if effect == "stunned" or effect == "psi_stunned" then
-        if maintained_count(character) < 1 then
-            return
-        end
-        message(character, services.translate("As your head rings and your mind reels, you lose control of your powers!"), "bad")
-    elseif effect == "weary_7" or effect == "weary_8" then
-        if has_proficiency(character, "prof_concentration_master") then
-            return
-        end
-        message(character, services.translate("You are almost too tired to think, and can't concentrate on maintaining your powers"), "bad")
-    end
-    stop_all(character)
+    hooks.call("mom:psychic_concentration.effect_ends_concentration", {
+        actor = event.actors.character,
+        effect = event.data.effect,
+    })
 end, 1)
 ccb.runtime.on("game:character_gains_effect", "effect_ends_concentration")
 

@@ -13,6 +13,8 @@
 #include "domains/systems/color.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/talker.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/messages.h"
@@ -22,6 +24,7 @@
 #include "domains/combat/ranged.h"
 #include "domains/systems/translations.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 
 namespace ccb::internal::magic_split
@@ -83,6 +86,10 @@ std::optional<tripoint_bub_ms> spell::select_target( Creature *source )
             do {
                 std::vector<tripoint_bub_ms> trajectory = target_handler::mode_spell( *source_char, *this, true,
                     true );
+                const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( wr );
+                if( cs != nullptr && cs->has_pending_choice() ) {
+                    return std::nullopt;
+                }
                 if( !trajectory.empty() ) {
                     target = trajectory.back();
                     target_is_valid = is_valid_target( *source_char, target );
@@ -93,8 +100,12 @@ std::optional<tripoint_bub_ms> spell::select_target( Creature *source )
                     target_is_valid = false;
                 }
                 if( !target_is_valid ) {
-                    if( ccb::sim::prompts::confirm_gameplay_yn( "magic::stop_targeting",
-                            _( "Stop targeting?  Time spent will be lost." ) ) ||
+                    const std::optional<ccb::protocol::ChoiceAnswer> stop_ans =
+                        ccb::sim::ChoiceSession::consume_active(
+                            wr, ccb::protocol::ChoiceSpec::confirm(
+                                "magic::stop_targeting",
+                                _( "Stop targeting?  Time spent will be lost." ) ) );
+                    if( !stop_ans || stop_ans->confirmed || stop_ans->cancelled ||
                         ++retry_tries >= 8 ) {
                         return std::nullopt;
                     }
@@ -126,4 +137,21 @@ std::optional<tripoint_bub_ms> spell::select_target( Creature *source )
         target = *target_;
     }
     return target;
+}
+
+int spell_type::get_difficulty( const Creature &caster ) const
+{
+    const_dialogue d( get_const_talker_for( caster ), nullptr );
+    return difficulty.evaluate( d );
+}
+
+int spell::get_difficulty( const Creature &caster ) const
+{
+    const_dialogue d( get_const_talker_for( caster ), nullptr );
+    return type->difficulty.evaluate( d ) + temp_difficulty_adjustment;
+}
+
+mod_id spell::get_src() const
+{
+    return type->src_mod;
 }

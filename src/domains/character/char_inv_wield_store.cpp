@@ -74,6 +74,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
@@ -106,6 +107,7 @@ void Character::set_wielded_item( const item &to_wield )
     invalidate_crafting_inventory();
     invalidate_weight_carried_cache();
     progression_.martial_arts_data->auto_select_style( *this );
+    ccb::domains::character::notify_conditions_changed( *this );
 }
 
 
@@ -121,6 +123,7 @@ item Character::remove_weapon()
         world()->events()->send<event_type::character_wields_item>( getID(),
                 inventory_.weapon.typeId() );
     }
+    ccb::domains::character::notify_conditions_changed( *this );
     return tmp;
 }
 
@@ -361,8 +364,38 @@ bool ccb::domains::character::wield_transferred_item( Character &char_self,  ite
     return ccb::domains::character::wield_impl( char_self,  prepared, std::nullopt, true, &source, nullptr );
 }
 
+static void finalize_wielded_item_state( Character &char_self, item_location &wielded,
+        const item &to_wield, const bool combat, const character_action_guard &lifetime )
+{
+    if( wielded ) {
+        char_self.inventory_state().last_item = wielded->typeId();
+        ccb::domains::items::on_wield( *wielded, char_self, combat );
+        if( !lifetime || !wielded ) {
+            return;
+        }
+        if( char_self.world() != nullptr ) {
+            char_self.inventory_state().inv->bind_world( char_self.world() );
+            ccb::domains::items::bind_item_world( *wielded, char_self.world() );
+        }
+        char_self.inventory_state().inv->update_invlet( *wielded );
+        char_self.inventory_state().inv->update_cache_with_item( *wielded );
+        cata::event e = cata::event::make<event_type::character_wields_item>( char_self.getID(),
+                        char_self.inventory_state().last_item );
+        if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+            char_self.world()->events()->send_with_talker( &char_self, &wielded, e );
+        }
+    } else {
+        char_self.inventory_state().last_item = to_wield.typeId();
+        if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+            char_self.world()->events()->send<event_type::character_wields_item>( char_self.getID(),
+                    item().typeId() );
+        }
+    }
+    ccb::domains::character::notify_conditions_changed( char_self );
+}
+
 bool ccb::domains::character::wield_impl( Character &char_self,  item &it, std::optional<int> obtain_cost, bool combat,
-                            item_location *source, item_location *result, int source_charges )
+                             item_location *source, item_location *result, int source_charges )
 {
     const character_action_guard lifetime( char_self );
     ccb::domains::items::bind_item_world( it, char_self.world() );
@@ -404,14 +437,7 @@ bool ccb::domains::character::wield_impl( Character &char_self,  item &it, std::
     bool combine_stacks = wielded && ccb::domains::items::can_combine( it,  *wielded );
     char_self.mind().cached_info.erase( "weapon_value" );
 
-    // Wielding from inventory is relatively slow and does not improve with increasing weapon skill.
-    // Worn items (including guns with shoulder straps) are faster but still slower
-    // than a skilled player with a holster.
-    // There is an additional penalty when wielding items from the inventory whilst currently grabbed.
-
     bool worn = char_self.is_worn( it );
-
-    // Ideally the cost should be calculated from wield(item_location), but as backup try it here.
     const int mv = obtain_cost.value_or( ccb::domains::character::item_handling_cost( char_self,  it, true,
         INVENTORY_HANDLING_PENALTY / ( worn ? 2 : 1 ) ) );
 
@@ -436,7 +462,6 @@ bool ccb::domains::character::wield_impl( Character &char_self,  item &it, std::
         char_self.set_wielded_item( to_wield );
     }
 
-    // set_wielded_item invalidates the weapon item_location, so get it again
     wielded = char_self.get_wielded_item();
     if( source ) {
         if( source_charges > 0 && *source && ( *source )->count_by_charges() &&
@@ -450,37 +475,11 @@ bool ccb::domains::character::wield_impl( Character &char_self,  item &it, std::
     if( result ) {
         *result = wielded;
     }
-    // Copy-assigned into the weapon slot, so every uid under it is fresh.
     if( wielded ) {
         craft_relocated( wielded );
     }
     char_self.body_state().recoil = MAX_RECOIL;
-
-    // if fists are wielded get_wielded_item returns item_location::nowhere, which is a nullptr
-    if( wielded ) {
-        char_self.inventory_state().last_item = wielded->typeId();
-        ccb::domains::items::on_wield( *( wielded ),  char_self, combat );
-        if( !lifetime || !wielded ) {
-            return true;
-        }
-        if( char_self.world() != nullptr ) {
-            char_self.inventory_state().inv->bind_world( char_self.world() );
-            ccb::domains::items::bind_item_world( *wielded, char_self.world() );
-        }
-        char_self.inventory_state().inv->update_invlet( *wielded );
-        char_self.inventory_state().inv->update_cache_with_item( *wielded );
-        cata::event e = cata::event::make<event_type::character_wields_item>( char_self.getID(),
-            char_self.inventory_state().last_item );
-        if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
-            char_self.world()->events()->send_with_talker( ( &char_self ), &wielded, e );
-        }
-    } else {
-        char_self.inventory_state().last_item = to_wield.typeId();
-        if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
-            char_self.world()->events()->send<event_type::character_wields_item>( char_self.getID(),
-                    item().typeId() );
-        }
-    }
+    finalize_wielded_item_state( char_self, wielded, to_wield, combat, lifetime );
     return true;
 }
 
@@ -612,6 +611,7 @@ bool ccb::domains::character::wield_contents( Character &char_self,  item &conta
     if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
         char_self.world()->events()->send_with_talker( ( &char_self ), &loc, e );
     }
+    ccb::domains::character::notify_conditions_changed( char_self );
 
     return true;
 }

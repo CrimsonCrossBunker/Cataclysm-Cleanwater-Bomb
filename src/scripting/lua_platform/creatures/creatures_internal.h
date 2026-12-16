@@ -550,7 +550,7 @@ void register_character_combat_state_services(
 
 } // namespace cata::lua_platform::creatures_service_detail
 
-#include "scripting/lua_platform/creatures/creatures_internal_hdr_actions.h" // IWYU pragma: export
+#include "scripting/lua_platform/creatures/creatures_actions.h" // IWYU pragma: export
 
 #endif // CATA_ENABLE_LUA_PLATFORM
 

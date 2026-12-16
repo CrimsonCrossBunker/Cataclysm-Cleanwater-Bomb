@@ -25,8 +25,26 @@ ccb.runtime.handler("iso_bullet_on_damage", function(payload)
     end
 end, 1)
 
-do
-    local definition = content.DamageType {
+local function replace_damage_types(entries)
+    for _, spec in ipairs(entries) do
+        local fields = {}
+        for key, value in pairs(spec) do
+            if key ~= "calls" then
+                fields[key] = value
+            end
+        end
+        local entry = content.DamageType(fields)
+        if spec.calls then
+            for _, call in ipairs(spec.calls) do
+                entry[call[1]](entry, table.unpack(call, 2))
+            end
+        end
+        content.replace(entry)
+    end
+end
+
+replace_damage_types {
+    {
         id = "bullet",
         name = content.text("ballistic"),
         magic_color = "light_red",
@@ -34,9 +52,10 @@ do
         physical = true,
         monster_difficulty = true,
         material_required = true,
-    }
-    definition:immune_character_flag("BULLET_IMMUNE")
-    definition:immune_monster_flag("BULLETPROOF")
-    definition:on_damage("iso_bullet_on_damage")
-    content.replace(definition)
-end
+        calls = {
+            { "immune_character_flag", "BULLET_IMMUNE" },
+            { "immune_monster_flag", "BULLETPROOF" },
+            { "on_damage", "iso_bullet_on_damage" },
+        },
+    },
+}

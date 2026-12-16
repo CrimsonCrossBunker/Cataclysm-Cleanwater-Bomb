@@ -322,6 +322,7 @@ void reload_activity_actor::reload( player_activity &act, Character &who, int lo
     if( !ccb::domains::items::reload( reloadable,  who, ammo_loc, qty, pocket_index ) ) {
         return;
     }
+    already_loaded += qty;
 
     if( ammo_is_filthy ) {
         reloadable.set_flag( flag_FILTHY );
@@ -366,18 +367,12 @@ void reload_activity_actor::do_turn( player_activity &act, Character &who )
     }
     if( awaiting_overflow_choice_ ) {
         resolve_reload_overflow( who );
-        if( !awaiting_overflow_choice_ ) {
-            already_loaded++;
-        }
         return;
     }
     if( seconds_per_round != 0
         && already_loaded < quantity
         && ( act.moves_left / 100 ) % seconds_per_round == 0 ) {
         reload( act, who );
-        if( !awaiting_overflow_choice_ ) {
-            already_loaded++;
-        }
     }
 }
 
@@ -400,7 +395,6 @@ void reload_activity_actor::finish( player_activity &act, Character &who )
     if( awaiting_overflow_choice_ ) {
         return;
     }
-    already_loaded += quantity - already_loaded;
     reload_msg( who, true );
     act.set_to_null();
 

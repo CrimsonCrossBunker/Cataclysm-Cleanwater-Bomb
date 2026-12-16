@@ -1,3 +1,4 @@
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -40,12 +41,15 @@
 #include "domains/character/char_progression_social_ops.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    #include "domains/systems/path_info.h"
+    #include "scripting/lua_platform/hook_registry.h"
     #include "scripting/lua_platform/lua_platform_character_tasks.h"
     #include "scripting/lua_platform/lua_platform_handle.h"
     #include "scripting/lua_platform/lua_platform_mapgen.h"
     #include "scripting/lua_platform/lua_platform_runtime.h"
     #include "scripting/lua_platform/lua_platform_runtime_internal.h"
     #include "scripting/lua_platform/lua_platform_sol.h"
+    #include "scripting/lua_platform/rt_services/impl.h"
     #include "lua_platform_test_map_support.h"
 #endif
 
@@ -141,6 +145,9 @@ struct scoped_active_runtimes {
 
     ~scoped_active_runtimes() {
         for( const auto &rt : owned ) {
+            if( rt && rt->hook_registry ) {
+                rt->hook_registry->clear_lua_refs();
+            }
             cata::lua_platform::discard_runtime( rt );
         }
         cata::lua_platform::set_active_runtimes( previous );
@@ -153,9 +160,9 @@ TEST_CASE( "lua_platform_eoc_call_and_vars_dispatch",
 {
     const restore_on_out_of_scope restore_time( calendar::turn );
     sol::state provider_lua;
-    provider_lua.open_libraries( sol::lib::base );
+    provider_lua.open_libraries();
     sol::state caller_lua;
-    caller_lua.open_libraries( sol::lib::base );
+    caller_lua.open_libraries();
     scoped_active_runtimes runtime_scope;
     clear_map_without_vision();
     clear_npcs();
@@ -169,45 +176,110 @@ TEST_CASE( "lua_platform_eoc_call_and_vars_dispatch",
     avatar &you = get_avatar();
     npc &partner = spawn_npc( you.pos_bub().xy() + point::east, "test_talker" );
 
+    const std::filesystem::path datadir_lua =
+        PATH_INFO::datadir_path().get_unrelative_path() / "lua";
+    const std::filesystem::path data_lua_dir =
+        std::filesystem::exists( datadir_lua )
+        ? datadir_lua
+        : ( std::filesystem::path( __FILE__ ).parent_path().parent_path() / "data" / "lua" );
+    const std::string lua_search_pattern = ( data_lua_dir / "?.lua" ).generic_u8string();
+
     sol::table provider_ccb = provider_lua.create_table();
     const auto provider = cata::lua_platform::make_runtime(
-                              "eoc_provider_test", 9101, provider_lua );
+                              "eoc_provider_test", 9101, provider_lua, {}, &g->runtime() );
     runtime_scope.owned.push_back( provider );
     cata::lua_platform::install_runtime_api( provider, provider_lua, provider_ccb );
 
     sol::table caller_ccb = caller_lua.create_table();
     const auto caller = cata::lua_platform::make_runtime(
-                            "eoc_caller_test", 9102, caller_lua );
+                            "eoc_caller_test", 9102, caller_lua, {}, &g->runtime() );
     runtime_scope.owned.push_back( caller );
     cata::lua_platform::install_runtime_api( caller, caller_lua, caller_ccb );
 
-    cata::lua_platform::set_active_runtimes( { provider, caller } );
-    cata::lua_platform::runtime_world_ready( true );
-
     provider_lua["ccb"] = provider_ccb;
+    provider_lua["package"]["loaded"]["ccb"] = provider_ccb;
+    provider_lua["package"]["path"] =
+        lua_search_pattern + ";" + provider_lua["package"]["path"].get<std::string>();
+
+    caller_lua["ccb"] = caller_ccb;
+    caller_lua["package"]["loaded"]["ccb"] = caller_ccb;
+    caller_lua["package"]["path"] =
+        lua_search_pattern + ";" + caller_lua["package"]["path"].get<std::string>();
+
+    cata::lua_platform::set_active_runtimes( { provider, caller } );
+
     provider_lua.script( R"(
+        local hooks = require("ccb_hooks")
         provider_calls = 0
         saw_u_calls = 0
         saw_npc_calls = 0
-        ccb.runtime.handler("test_provider_eoc", function(payload)
-            provider_calls = provider_calls + 1
-            if payload.u ~= nil then
-                saw_u_calls = saw_u_calls + 1
-            end
-            if payload.npc ~= nil then
-                saw_npc_calls = saw_npc_calls + 1
-            end
-            local vars = payload.vars
-            vars.count = vars.count + 3.0
-            vars.label = "out"
-            vars.removed = nil
-            local accept = vars.accept
-            if type(accept) == "boolean" then
-                return accept
-            end
-            return nil
+        hooks.define({
+            id = "eoc_provider_test:test.provider_hook",
+            kind = "action",
+            params = {
+                actor = "character?",
+                target = "character?",
+                count = "number?",
+                label = "string?",
+                removed = "string?",
+                accept = "boolean?",
+            },
+            run = function(p)
+                provider_calls = provider_calls + 1
+                if p.actor ~= nil and p.actor:is_valid() then
+                    saw_u_calls = saw_u_calls + 1
+                end
+                if p.target ~= nil and p.target:is_valid() then
+                    saw_npc_calls = saw_npc_calls + 1
+                end
+                local out = {
+                    count = (p.count or 0) + 3.0,
+                    label = "out",
+                }
+                if type(p.accept) == "boolean" then
+                    return p.accept, out
+                end
+                return true, out
+            end,
+        })
+    )" );
+
+    caller_lua.script( R"(
+        local hooks = require("ccb_hooks")
+        ok_default = false
+        ok_false = true
+        vars_count = 0
+        vars_label = ""
+        vars_removed_present = true
+        missing_errored = false
+        call_eoc_absent = false
+        ccb.runtime.handler("run_eoc_caller", function(event)
+            call_eoc_absent = (ccb.runtime.call_eoc == nil)
+            local out1 = nil
+            ok_default, out1 = hooks.call("eoc_provider_test:test.provider_hook", {
+                actor = event.character,
+                target = partner_handle,
+                count = 2,
+                label = "in",
+                removed = "drop_me",
+            })
+            vars_count = out1.count
+            vars_label = out1.label
+            vars_removed_present = out1.removed ~= nil
+
+            ok_false = hooks.call("eoc_provider_test:test.provider_hook", {
+                actor = event.character,
+                count = 10,
+                label = "deny",
+                accept = false,
+            })
+
+            local ok, _ = pcall(hooks.call, "eoc_provider_test:test.missing_hook", {})
+            missing_errored = not ok
         end)
     )" );
+
+    cata::lua_platform::runtime_world_ready( true );
 
     const auto caller_identity = cata::lua_platform::detail::runtime_handle_identity( caller );
     const std::size_t world_generation = cata::lua_platform::runtime_world_generation();
@@ -220,31 +292,6 @@ TEST_CASE( "lua_platform_eoc_call_and_vars_dispatch",
             partner, { "npc", partner.getID().get_value(), 0, 0, 0, {} },
             caller_identity, world_generation );
     caller_lua["partner_handle"] = npc_handle;
-    caller_lua["ccb"] = caller_ccb;
-
-    caller_lua.script( R"(
-        ok_default = false
-        ok_false = true
-        vars_count = 0
-        vars_label = ""
-        vars_removed_present = true
-        missing_errored = false
-        ccb.runtime.handler("run_eoc_caller", function(event)
-            local vars1 = { count = 2, label = "in", removed = "drop_me" }
-            local opts1 = { u = event.character, npc = partner_handle, vars = vars1 }
-            ok_default = ccb.runtime.call_eoc("test_provider_eoc", opts1)
-            vars_count = vars1.count
-            vars_label = vars1.label
-            vars_removed_present = vars1.removed ~= nil
-
-            local vars2 = { count = 10, label = "deny", accept = false }
-            local opts2 = { u = event.character, vars = vars2 }
-            ok_false = ccb.runtime.call_eoc("test_provider_eoc", opts2)
-
-            local ok, _ = pcall(ccb.runtime.call_eoc, "nonexistent_eoc_handler")
-            missing_errored = not ok
-        end)
-    )" );
 
     const sol::protected_function_result scheduled =
         caller_ccb["tasks"]["after_character_turn"]( you_handle, 0, "run_eoc_caller" );
@@ -260,6 +307,7 @@ TEST_CASE( "lua_platform_eoc_call_and_vars_dispatch",
     CHECK( caller_lua["vars_label"].get<std::string>() == "out" );
     CHECK_FALSE( caller_lua["vars_removed_present"].get<bool>() );
     CHECK( caller_lua["missing_errored"].get<bool>() );
+    CHECK( caller_lua["call_eoc_absent"].get<bool>() );
 }
 
 TEST_CASE( "lua_platform_character_and_avatar_turn_tasks_roundtrip",
@@ -407,8 +455,28 @@ TEST_CASE( "lua_platform_retired_eoc_compatibility_stubs",
     REQUIRE( transaction.ready() );
     const tripoint_bub_ms pos =
         cata::lua_platform::test::platform_mapgen_callback_transaction_test_fixture::position();
-    CHECK_NOTHROW( fixture.context.add_computer_eoc( pos.x(), pos.y(), "legacy_computer_eoc" ) );
-    CHECK_THROWS( fixture.context.add_computer_eoc( pos.x(), pos.y(), "" ) );
+    const auto ctx_ptr = std::shared_ptr<cata::lua_platform::script_mapgen_context>(
+                             std::shared_ptr<void> {}, &fixture.context );
+    const sol::table retired_eoc_computer = lua.script( R"(
+        return {
+            name = "Test Terminal",
+            eocs = { "legacy_computer_eoc" },
+        }
+    )" );
+    CHECK_THROWS_WITH(
+        cata::lua_platform::rt_services_detail::apply_platform_mapgen_computer(
+            *runtime, ctx_ptr, retired_eoc_computer, pos.x(), pos.y() ),
+        Catch::Matchers::Contains( "access_handler" ) &&
+        Catch::Matchers::Contains( "ccb_hooks" ) );
+    const sol::table empty_eoc_computer = lua.script( R"(
+        return {
+            name = "Empty EOC Terminal",
+            eocs = {},
+        }
+    )" );
+    CHECK_NOTHROW(
+        cata::lua_platform::rt_services_detail::apply_platform_mapgen_computer(
+            *runtime, ctx_ptr, empty_eoc_computer, pos.x(), pos.y() ) );
 }
 #endif // CATA_ENABLE_LUA_PLATFORM
 

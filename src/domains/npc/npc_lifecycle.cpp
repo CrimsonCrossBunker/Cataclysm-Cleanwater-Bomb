@@ -132,11 +132,20 @@ std::vector<activity_id> job_data::get_prioritised_vector() const
     return ret;
 }
 
-npc::npc()
+npc_state_base::npc_state_base()
     : Character( no_player_session_tag{} )
     , restock( calendar::turn_zero )
     , companion_mission_time( calendar::before_time_starts )
     , companion_mission_time_ret( calendar::before_time_starts )
+{
+}
+
+npc_state_base::npc_state_base( npc_state_base && ) noexcept( map_is_noexcept ) = default;
+npc_state_base &npc_state_base::operator=( npc_state_base && ) = default;
+npc_state_base::~npc_state_base() = default;
+
+npc::npc()
+    : npc_state_base()
 {
     platform_identity_generation_ = allocate_platform_npc_identity_generation();
     last_updated = calendar::now( world() );

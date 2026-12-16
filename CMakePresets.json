@@ -123,6 +123,30 @@
       }
     },
     {
+      "name": "dev-tests",
+      "binaryDir": "${sourceDir}/out/build/dev-tests",
+      "displayName": "Linux Dev Tests (Ninja + TILES + cata_test-tiles + PCH + Fast Linker)",
+      "description": "Fast Catch2 test preset building cata_test-tiles (TILES=ON, SOUND=OFF) with PCH and fast linker.",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/out/build/dev-tests",
+        "DYNAMIC_LINKING": "True",
+        "TILES": "ON",
+        "SOUND": "OFF",
+        "LOCALIZE": "ON",
+        "TESTS": "ON",
+        "USE_PREFIX_DATA_DIR": "OFF",
+        "CATA_STANDALONE_TESTS": "OFF",
+        "CATA_DEBUG_SYMBOLS": "OFF",
+        "CATA_PCH": "ON",
+        "CATA_FAST_LINKER": "ON",
+        "CATA_BUILD_CHKJSON": "OFF",
+        "CATA_BUILD_COOP_RUNTIME": "OFF",
+        "CMAKE_INSTALL_MESSAGE": "NEVER"
+      }
+    },
+    {
       "name": "macos-dev-fast",
       "binaryDir": "${sourceDir}/out/build/macos-dev-fast",
       "displayName": "macOS Dev Fast (Ninja + TILES + SOUND + PCH)",
@@ -214,6 +238,10 @@
     {
       "name": "dev-headless",
       "configurePreset": "dev-headless"
+    },
+    {
+      "name": "dev-tests",
+      "configurePreset": "dev-tests"
     },
     {
       "name": "macos-dev-fast",

@@ -1,27 +1,42 @@
 local ccb = require("ccb")
 local content = ccb.content
 
--- Native weighted fault groups
-do
-local definition = content.FaultGroup {
-    id = "carbide_armor",
-}
-definition:fault("fault_armor_carbide", 100)
-definition:fault("fault_armor_carbide_bad", 5)
-content.add(definition)
+local function register_fault_groups(entries)
+    for _, spec in ipairs(entries) do
+        local fields = {}
+        for key, value in pairs(spec) do
+            if key ~= "op" and key ~= "calls" then
+                fields[key] = value
+            end
+        end
+        local entry = content.FaultGroup(fields)
+        if spec.calls then
+            for _, call in ipairs(spec.calls) do
+                entry[call[1]](entry, table.unpack(call, 2))
+            end
+        end
+        content[spec.op or "add"](entry)
+    end
 end
-do
-local definition = content.FaultGroup {
-    id = "afs_steel_armor",
+
+register_fault_groups {
+    {
+        id = "carbide_armor",
+        calls = {
+            { "fault", "fault_armor_carbide", 100 },
+            { "fault", "fault_armor_carbide_bad", 5 },
+        },
+    },
+    {
+        id = "afs_steel_armor",
+        calls = {
+            { "fault", "afs_fault_armor_steel", 100 },
+            { "fault", "afs_fault_armor_steel_bad", 5 },
+        },
+    },
+    {
+        op = "replace",
+        id = "electronic_general",
+        calls = { { "fault", "fault_emp_reboot", 100 } },
+    },
 }
-definition:fault("afs_fault_armor_steel", 100)
-definition:fault("afs_fault_armor_steel_bad", 5)
-content.add(definition)
-end
-do
-local definition = content.FaultGroup {
-    id = "electronic_general",
-}
-definition:fault("fault_emp_reboot", 100)
-content.replace(definition)
-end

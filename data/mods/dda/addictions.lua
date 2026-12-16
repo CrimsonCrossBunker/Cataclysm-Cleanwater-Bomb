@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local jmath = require("jmath")
 local content = ccb.content
 local services = ccb.services
 
@@ -9,9 +10,7 @@ local function value(result)
     return result.value
 end
 
-local function addiction_rational(max_value, scale, intensity)
-    return (max_value / math.max(1, max_value - (scale * intensity))) - 1
-end
+local addiction_rational = jmath.addiction_rational
 
 ccb.runtime.handler("dda_mutagen_addiction_tick", function(payload)
     local character = payload.character
@@ -61,29 +60,34 @@ ccb.runtime.handler("dda_mutagen_addiction_tick", function(payload)
     return has_mut_junkie
 end, 1)
 
-do
-    local definition = content.AddictionType {
+local function register_addictions(entries)
+    for _, spec in ipairs(entries) do
+        local opts = {}
+        for k, v in pairs(spec) do
+            if k ~= "calls" then
+                opts[k] = v
+            end
+        end
+        local entry = content.AddictionType(opts)
+        if spec.calls then
+            for _, call in ipairs(spec.calls) do
+                entry[call[1]](entry, table.unpack(call, 2))
+            end
+        end
+        content.add(entry)
+    end
+end
+
+register_addictions {
+    {
         id = "mutagen",
         name = "Mutation Withdrawal",
         type_name = "mutation",
         description = "You've gotten a taste for mutating and the chemicals that cause it.  But you can stop, yeah, any time you want.",
         craving_morale = "morale_craving_mutagen",
-    }
-    definition:tick_policy("dda_mutagen_addiction_tick")
-    content.add(definition)
-end
-
--- WAVE16B_START
-local services = ccb.services
-local E = require("eoc_runtime")
-local H = E.H
-
-ccb.runtime.handler("addict_caffeine_addiction", function(payload)
-    local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
-    return E.H.run_eoc("EOC_CAFFEINE_ADDICTION", ctx) == true
-end, 1)
-do
-    local definition = content.AddictionType {
+        calls = { { "tick_policy", "dda_mutagen_addiction_tick" } },
+    },
+    {
         id = "caffeine",
         name = "Caffeine Withdrawal",
         type_name = "caffeine",
@@ -91,76 +95,76 @@ do
         sated_turns = 21600,
         satisfying_effects = { "caffeine_eff" },
         craving_morale = "morale_craving_caffeine",
-    }
-    definition:tick_policy("addict_caffeine_addiction")
-    content.add(definition)
-end
-
-ccb.runtime.handler("addict_sleep_addiction", function(payload)
-    local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
-    return E.H.run_eoc("EOC_SLEEP_ADDICTION", ctx) == true
-end, 1)
-do
-    local definition = content.AddictionType {
+        calls = { { "tick_policy", "addict_caffeine_addiction" } },
+    },
+    {
         id = "sleeping pill",
         name = "Sleeping Pill Dependence",
         type_name = "sleeping pills",
         description = "You may find it difficult to sleep without medication.",
         sated_turns = 21600,
         satisfying_effects = { "took_antihistamine", "took_xanax", "valium" },
-    }
-    definition:tick_policy("addict_sleep_addiction")
-    content.add(definition)
-end
-
-ccb.runtime.handler("addict_marloss_r_addiction", function(payload)
-    local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
-    return E.H.run_eoc("EOC_MARLOSS_R_ADDICTION", ctx) == true
-end, 1)
-do
-    local definition = content.AddictionType {
+        calls = { { "tick_policy", "addict_sleep_addiction" } },
+    },
+    {
         id = "marloss_r",
         name = "Marloss Longing",
         type_name = "Marloss berries",
         description = "You should try some of those pink berries.",
         sated_turns = 28800,
         craving_morale = "morale_craving_marloss",
-    }
-    definition:tick_policy("addict_marloss_r_addiction")
-    content.add(definition)
-end
-
-ccb.runtime.handler("addict_marloss_b_addiction", function(payload)
-    local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
-    return E.H.run_eoc("EOC_MARLOSS_B_ADDICTION", ctx) == true
-end, 1)
-do
-    local definition = content.AddictionType {
+        calls = { { "tick_policy", "addict_marloss_r_addiction" } },
+    },
+    {
         id = "marloss_b",
         name = "Marloss Desire",
         type_name = "Marloss seeds",
         description = "You should try some of those cyan seeds.",
         sated_turns = 28800,
         craving_morale = "morale_craving_marloss",
-    }
-    definition:tick_policy("addict_marloss_b_addiction")
-    content.add(definition)
-end
-
-ccb.runtime.handler("addict_marloss_y_addiction", function(payload)
-    local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
-    return E.H.run_eoc("EOC_MARLOSS_Y_ADDICTION", ctx) == true
-end, 1)
-do
-    local definition = content.AddictionType {
+        calls = { { "tick_policy", "addict_marloss_b_addiction" } },
+    },
+    {
         id = "marloss_y",
         name = "Marloss Cravings",
         type_name = "Marloss gel",
         description = "You should try some of that golden gel.",
         sated_turns = 28800,
         craving_morale = "morale_craving_marloss",
-    }
-    definition:tick_policy("addict_marloss_y_addiction")
-    content.add(definition)
-end
+        calls = { { "tick_policy", "addict_marloss_y_addiction" } },
+    },
+}
+
+-- WAVE16B_START
+local hooks = require("ccb_hooks")
+
+ccb.runtime.handler("addict_caffeine_addiction", function(payload)
+    return hooks.call("dda:character_needs.caffeine_addiction", {
+        actor = payload and payload.character or nil,
+    }) == true
+end, 1)
+
+ccb.runtime.handler("addict_sleep_addiction", function(payload)
+    return hooks.call("dda:character_needs.sleep_addiction", {
+        actor = payload and payload.character or nil,
+    }) == true
+end, 1)
+
+ccb.runtime.handler("addict_marloss_r_addiction", function(payload)
+    return hooks.call("dda:bionics_mutations.marloss_r_addiction", {
+        actor = payload and payload.character or nil,
+    }) == true
+end, 1)
+
+ccb.runtime.handler("addict_marloss_b_addiction", function(payload)
+    return hooks.call("dda:bionics_mutations.marloss_b_addiction", {
+        actor = payload and payload.character or nil,
+    }) == true
+end, 1)
+
+ccb.runtime.handler("addict_marloss_y_addiction", function(payload)
+    return hooks.call("dda:bionics_mutations.marloss_y_addiction", {
+        actor = payload and payload.character or nil,
+    }) == true
+end, 1)
 -- WAVE16B_END

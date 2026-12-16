@@ -356,6 +356,7 @@ void construct::do_turn_deconstruct( const tripoint_bub_ms &p, Character &who )
         ( &who == world->primary_character() || owned_confirm.has_value() ) &&
         options_manager::get_option<bool>( world->options(), "QUERY_DECONSTRUCT" ) ) {
         bool cancel_construction = false;
+        bool pending_choice = false;
 
         auto deconstruct_query = [&]( const std::string & info ) {
             bool ok = false;
@@ -366,6 +367,14 @@ void construct::do_turn_deconstruct( const tripoint_bub_ms &p, Character &who )
                     ccb::protocol::ChoiceSpec::confirm(
                         "construction::deconstruct",
                         string_format( _( "%s\nConfirm deconstruct?" ), info ) ) );
+                if( ans == nullptr ) {
+                    const ccb::sim::ChoiceSession *const cs =
+                        ccb::sim::active_choice_session( world );
+                    if( cs != nullptr && cs->has_pending_choice() ) {
+                        pending_choice = true;
+                        return;
+                    }
+                }
                 ok = ans != nullptr && ans->confirmed && !ans->cancelled;
             }
             cancel_construction = !ok;
@@ -382,6 +391,9 @@ void construct::do_turn_deconstruct( const tripoint_bub_ms &p, Character &who )
             if( t.deconstruct && !t.base_item.is_null() ) {
                 deconstruct_query( t.deconstruct->potential_deconstruct_items( t, &who ) );
             }
+        }
+        if( pending_choice ) {
+            return;
         }
         if( cancel_construction ) {
             ccb::domains::maps::partial_con_remove( here,  p );
@@ -407,46 +419,56 @@ void construct::do_turn_shovel( const tripoint_bub_ms &p, Character &who )
 void construct::do_turn_exhume( const tripoint_bub_ms &p, Character &who )
 {
     do_turn_shovel( p, who );
-    if( !who.has_morale( morale_gravedigger ) ) {
-        if( who.has_trait( trait_SPIRITUAL ) && !who.has_flag( json_flag_PSYCHOPATH ) )  {
-            const std::optional<bool> owned_confirm =
-                who.mind().activity.actor ?
-                who.mind().activity.actor->owned_construction_confirmation( "exhume" ) :
-                std::nullopt;
-            bool proceed = false;
-            if( owned_confirm.has_value() ) {
-                proceed = *owned_confirm;
-            } else {
-                const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                            who.world(),
-                    ccb::protocol::ChoiceSpec::confirm(
-                        "construction::exhume",
-                        _( "Would you really touch the sacred resting place of the dead?" ) ) );
-                proceed = ans != nullptr && ans->confirmed && !ans->cancelled;
-            }
-            if( proceed ) {
-                ccb::sim::messages::push( who.world(),  m_info,
-                                          _( "Exhuming a grave is really against your beliefs." ) );
-                who.add_morale( morale_gravedigger, -50, -100, 48_hours, 12_hours );
-                if( ccb::sim::random::chance( who.world(),  3 ) ) {
-                    who.vomit();
+    if( who.has_morale( morale_gravedigger ) ) {
+        return;
+    }
+    if( who.has_trait( trait_SPIRITUAL ) && !who.has_flag( json_flag_PSYCHOPATH ) ) {
+        const std::optional<bool> owned_confirm =
+            who.mind().activity.actor ?
+            who.mind().activity.actor->owned_construction_confirmation( "exhume" ) :
+            std::nullopt;
+        bool proceed = false;
+        if( owned_confirm.has_value() ) {
+            proceed = *owned_confirm;
+        } else {
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                        who.world(),
+                ccb::protocol::ChoiceSpec::confirm(
+                    "construction::exhume",
+                    _( "Would you really touch the sacred resting place of the dead?" ) ) );
+            if( ans == nullptr ) {
+                const ccb::sim::ChoiceSession *const cs =
+                    ccb::sim::active_choice_session( who.world() );
+                if( cs != nullptr && cs->has_pending_choice() ) {
+                    return;
                 }
-            } else {
-                who.mind().activity.set_to_null();
             }
-        } else if( who.has_flag( json_flag_PSYCHOPATH ) ) {
-            who.add_msg_if_player(
-                m_good, _( "Exhuming a grave is fun now, when there is no one to object." ) );
-            who.add_morale( morale_gravedigger, 25, 50, 2_hours, 1_hours );
-        } else if( who.has_trait( trait_NUMB ) ) {
-            who.add_msg_if_player( m_bad, _( "You wonder if you dig up anything useful." ) );
-            who.add_morale( morale_gravedigger, -25, -50, 2_hours, 1_hours );
-        } else if( !who.has_trait( trait_EATDEAD ) && !who.has_trait( trait_SAPROVORE ) ) {
-            who.add_msg_if_player( m_bad, _( "Exhuming this grave is utterly disgusting!" ) );
-            who.add_morale( morale_gravedigger, -25, -50, 2_hours, 1_hours );
-            if( ccb::sim::random::chance( who.world(),  5 ) ) {
+            proceed = ans != nullptr && ans->confirmed && !ans->cancelled;
+        }
+        if( proceed ) {
+            ccb::sim::messages::push( who.world(),  m_info,
+                                      _( "Exhuming a grave is really against your beliefs." ) );
+            who.add_morale( morale_gravedigger, -50, -100, 48_hours, 12_hours );
+            if( ccb::sim::random::chance( who.world(),  3 ) ) {
                 who.vomit();
             }
+        } else {
+            who.mind().activity.set_to_null();
+        }
+        return;
+    }
+    if( who.has_flag( json_flag_PSYCHOPATH ) ) {
+        who.add_msg_if_player(
+            m_good, _( "Exhuming a grave is fun now, when there is no one to object." ) );
+        who.add_morale( morale_gravedigger, 25, 50, 2_hours, 1_hours );
+    } else if( who.has_trait( trait_NUMB ) ) {
+        who.add_msg_if_player( m_bad, _( "You wonder if you dig up anything useful." ) );
+        who.add_morale( morale_gravedigger, -25, -50, 2_hours, 1_hours );
+    } else if( !who.has_trait( trait_EATDEAD ) && !who.has_trait( trait_SAPROVORE ) ) {
+        who.add_msg_if_player( m_bad, _( "Exhuming this grave is utterly disgusting!" ) );
+        who.add_morale( morale_gravedigger, -25, -50, 2_hours, 1_hours );
+        if( ccb::sim::random::chance( who.world(),  5 ) ) {
+            who.vomit();
         }
     }
 }

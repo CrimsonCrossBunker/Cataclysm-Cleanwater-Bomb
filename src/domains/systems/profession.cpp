@@ -1,5 +1,5 @@
 #include "domains/systems/profession.h"
-#include "domains/systems/profession_split_internal.h"
+#include "domains/systems/profession_internal.h"
 #include "domains/systems/translation.h"
 #include <algorithm>
 #include <map>
@@ -62,12 +62,23 @@ bool string_id<profession>::is_valid() const
     return all_profs.is_valid( *this );
 }
 
-static profession_blacklist prof_blacklist;
+struct ccb::domains::registries::profession_blacklist_state {
+    profession_blacklist blacklist;
+};
+
+namespace
+{
+profession_blacklist &prof_blacklist()
+{
+    return DynamicDataLoader::get_instance()
+           .domain_state<ccb::domains::registries::profession_blacklist_state>().blacklist;
+}
+} // namespace
 
 void profession_blacklist::load_profession_blacklist( const JsonObject &jo,
         std::string_view src )
 {
-    prof_blacklist.load( jo, src );
+    prof_blacklist().load( jo, src );
 }
 
 void profession_blacklist::load( const JsonObject &jo, std::string_view )
@@ -102,32 +113,38 @@ void profession_blacklist::check_consistency() const
 void ccb::domains::registries::insert_platform_profession_blacklist(
     const PlatformBlacklistData &value )
 {
-    prof_blacklist.whitelist = value.whitelist;
+    auto &blacklist = prof_blacklist();
+    blacklist.whitelist = value.whitelist;
     for( const std::string &entry : value.entries ) {
-        prof_blacklist.professions.emplace( entry );
+        blacklist.professions.emplace( entry );
     }
 }
 
 void ccb::domains::registries::erase_platform_profession_blacklist(
     const PlatformBlacklistData &value )
 {
+    auto &blacklist = prof_blacklist();
     for( const std::string &entry : value.entries ) {
-        prof_blacklist.professions.erase( string_id<profession>( entry ) );
+        blacklist.professions.erase( string_id<profession>( entry ) );
     }
 }
 
 void profession_blacklist::reset()
 {
-    prof_blacklist.professions.clear();
-    prof_blacklist.whitelist = false;
+    if( auto *state = DynamicDataLoader::get_instance()
+                      .find_domain_state<ccb::domains::registries::profession_blacklist_state>() ) {
+        state->blacklist.professions.clear();
+        state->blacklist.whitelist = false;
+    }
 }
 
 bool profession::is_blacklisted() const
 {
-    if( prof_blacklist.whitelist ) {
-        return prof_blacklist.professions.count( id ) == 0;
+    const auto &blacklist = prof_blacklist();
+    if( blacklist.whitelist ) {
+        return blacklist.professions.count( id ) == 0;
     }
-    return prof_blacklist.professions.count( id ) != 0;
+    return blacklist.professions.count( id ) != 0;
 }
 
 profession::profession()
@@ -207,54 +224,76 @@ class item_reader : public generic_typed_reader<item_reader>
             } );
         }
 };
-} // namespace
-
-void profession::load( const JsonObject &jo, std::string_view )
+void load_profession_names( const JsonObject &jo, bool was_loaded,
+                            translation &male_out, translation &female_out )
 {
-    //If the "name" is an object then we have to deal with gender-specific titles,
+    // If the "name" is an object then we have to deal with gender-specific titles.
     if( jo.has_object( "name" ) ) {
         JsonObject name_obj = jo.get_object( "name" );
         // Specifying translation context here to avoid adding unnecessary json code for every profession
         // NOLINTNEXTLINE(cata-json-translation-input)
-        _name_male = to_translation( "profession_male", name_obj.get_string( "male" ) );
+        male_out = to_translation( "profession_male", name_obj.get_string( "male" ) );
         // NOLINTNEXTLINE(cata-json-translation-input)
-        _name_female = to_translation( "profession_female", name_obj.get_string( "female" ) );
+        female_out = to_translation( "profession_female", name_obj.get_string( "female" ) );
     } else if( jo.has_string( "name" ) ) {
         // Same profession names for male and female in English.
-        // Still need to different names in other languages.
+        // Still need different names in other languages.
         const std::string name = jo.get_string( "name" );
-        _name_female = to_translation( "profession_female", name );
-        _name_male = to_translation( "profession_male", name );
+        female_out = to_translation( "profession_female", name );
+        male_out = to_translation( "profession_male", name );
     } else if( !was_loaded ) {
         jo.throw_error( "missing mandatory member \"name\"" );
     }
+}
 
-    if( !was_loaded || jo.has_member( "description" ) ) {
-        std::string desc;
-        std::string desc_male;
-        std::string desc_female;
-
-        bool use_default_description = true;
-        if( jo.has_object( "description" ) ) {
-            JsonObject desc_obj = jo.get_object( "description" );
-            desc_obj.allow_omitted_members();
-
-            if( desc_obj.has_member( "male" ) && desc_obj.has_member( "female" ) ) {
-                use_default_description = false;
-                mandatory( desc_obj, false, "male", desc_male, text_style_check_reader() );
-                mandatory( desc_obj, false, "female", desc_female, text_style_check_reader() );
-            }
-        }
-
-        if( use_default_description ) {
-            mandatory( jo, false, "description", desc, text_style_check_reader() );
-            desc_male = desc;
-            desc_female = desc;
-        }
-        // These also may differ depending on the language settings!
-        _description_male = to_translation( "prof_desc_male", desc_male );
-        _description_female = to_translation( "prof_desc_female", desc_female );
+void load_profession_descriptions( const JsonObject &jo, bool was_loaded,
+                                   translation &male_out, translation &female_out )
+{
+    if( was_loaded && !jo.has_member( "description" ) ) {
+        return;
     }
+    std::string desc_male;
+    std::string desc_female;
+    bool use_default_description = true;
+    if( jo.has_object( "description" ) ) {
+        JsonObject desc_obj = jo.get_object( "description" );
+        desc_obj.allow_omitted_members();
+        if( desc_obj.has_member( "male" ) && desc_obj.has_member( "female" ) ) {
+            use_default_description = false;
+            mandatory( desc_obj, false, "male", desc_male, text_style_check_reader() );
+            mandatory( desc_obj, false, "female", desc_female, text_style_check_reader() );
+        }
+    }
+    if( use_default_description ) {
+        std::string desc;
+        mandatory( jo, false, "description", desc, text_style_check_reader() );
+        desc_male = desc;
+        desc_female = desc;
+    }
+    // These also may differ depending on the language settings!
+    male_out = to_translation( "prof_desc_male", desc_male );
+    female_out = to_translation( "prof_desc_female", desc_female );
+}
+
+template<typename LegacyVec, typename GroupId>
+void load_profession_items_slot( const JsonObject &items_obj, bool was_loaded,
+                                 const char *slot_name, const std::string &ctx,
+                                 LegacyVec &legacy_out, GroupId &group_out )
+{
+    if( items_obj.has_array( slot_name ) ) {
+        optional( items_obj, was_loaded, slot_name, legacy_out, item_reader {} );
+    }
+    if( items_obj.has_object( slot_name ) ) {
+        group_out = item_group::load_item_group(
+                        items_obj.get_member( slot_name ), "collection", ctx );
+    }
+}
+} // namespace
+
+void profession::load( const JsonObject &jo, std::string_view )
+{
+    load_profession_names( jo, was_loaded, _name_male, _name_female );
+    load_profession_descriptions( jo, was_loaded, _description_male, _description_female );
     std::string background_group_id;
     optional( jo, was_loaded, "npc_background", _starting_npc_background,
               Trait_group_BG_survival_story_UNIVERSAL );
@@ -284,37 +323,17 @@ void profession::load( const JsonObject &jo, std::string_view )
         }
     }
 
-    if( jo.has_member( "effect_on_conditions" ) ) {
-        static_cast<void>( jo.get_member( "effect_on_conditions" ) );
-    }
-
     mandatory( jo, was_loaded, "points", _point_cost );
 
     if( !was_loaded || jo.has_member( "items" ) ) {
-        std::string c = "items for profession " + id.str();
+        const std::string c = "items for profession " + id.str();
         JsonObject items_obj = jo.get_object( "items" );
-
-        if( items_obj.has_array( "both" ) ) {
-            optional( items_obj, was_loaded, "both", legacy_starting_items, item_reader {} );
-        }
-        if( items_obj.has_object( "both" ) ) {
-            _starting_items = item_group::load_item_group(
-                                  items_obj.get_member( "both" ), "collection", c );
-        }
-        if( items_obj.has_array( "male" ) ) {
-            optional( items_obj, was_loaded, "male", legacy_starting_items_male, item_reader {} );
-        }
-        if( items_obj.has_object( "male" ) ) {
-            _starting_items_male = item_group::load_item_group(
-                                       items_obj.get_member( "male" ), "collection", c );
-        }
-        if( items_obj.has_array( "female" ) ) {
-            optional( items_obj, was_loaded, "female",  legacy_starting_items_female, item_reader {} );
-        }
-        if( items_obj.has_object( "female" ) ) {
-            _starting_items_female = item_group::load_item_group( items_obj.get_member( "female" ),
-                "collection", c );
-        }
+        load_profession_items_slot( items_obj, was_loaded, "both", c,
+                                    legacy_starting_items, _starting_items );
+        load_profession_items_slot( items_obj, was_loaded, "male", c,
+                                    legacy_starting_items_male, _starting_items_male );
+        load_profession_items_slot( items_obj, was_loaded, "female", c,
+                                    legacy_starting_items_female, _starting_items_female );
     }
     optional( jo, was_loaded, "no_bonus", no_bonus );
 
@@ -404,7 +423,7 @@ void profession::check_definitions()
     for( const profession &prof : all_profs.get_all() ) {
         prof.check_definition();
     }
-    prof_blacklist.check_consistency();
+    prof_blacklist().check_consistency();
 }
 
 void profession::check_item_definitions( const itypedecvec &items ) const

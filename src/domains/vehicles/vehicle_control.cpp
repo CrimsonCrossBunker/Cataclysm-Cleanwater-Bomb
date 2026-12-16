@@ -41,7 +41,7 @@
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
-#include "domains/vehicles/vehicle_control_split_internal.h"
+#include "domains/vehicles/vehicle_control_internal.h"
 
 namespace ccb::internal::vehicle_control_split
 {

@@ -417,13 +417,22 @@ void unload_activity_actor::start( player_activity &act, Character &who )
 
 void unload_activity_actor::finish( player_activity &act, Character &who )
 {
-    // Need to copy `target` here because `::unload` is static and `this` might be invalidated
-    // after `act.set_to_null()` has been called (so `this.target` might also be invalidated)
     item_location target_copy = unload_target( who );
     const unload_liquid_choices choices_copy = liquid_choices;
-    act.set_to_null();
+    const std::size_t backlog_before = who.mind().backlog.size();
+    const activity_id prev_id = act.id();
     if( target_copy ) {
         unload( who, target_copy, choices_copy );
+    }
+    const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( who.world() );
+    if( cs != nullptr && cs->has_pending_choice() ) {
+        return;
+    }
+    const bool replaced = who.mind().activity && who.mind().activity.id() != prev_id;
+    if( replaced && who.mind().backlog.size() > backlog_before ) {
+        who.mind().backlog.pop_front();
+    } else if( !replaced ) {
+        act.set_to_null();
     }
 }
 
@@ -460,6 +469,14 @@ void unload_activity_actor::unload( Character &who, item_location &target,
                 }
                 if( consumed ) {
                     it.remove_item( *contained );
+                }
+                const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( who.world() );
+                if( cs != nullptr && cs->has_pending_choice() ) {
+                    if( changed ) {
+                        it.on_contents_changed();
+                        who.invalidate_weight_carried_cache();
+                    }
+                    return;
                 }
             }
 

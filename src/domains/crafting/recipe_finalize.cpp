@@ -18,7 +18,8 @@
 #include "domains/systems/color.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/game_constants.h"
-#include "domains/crafting/recipe_split_internal.h"
+#include "item.h"
+#include "domains/npc/npc.h"
 #include "domains/items/item_components.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_group.h"
@@ -184,6 +185,93 @@ static void finalize_nested_recipes( recipe &r )
     r.difficulty = min_diff;
 }
 
+namespace
+{
+
+void finalize_recipe_proficiencies( const recipe_id &id,
+                                    std::vector<recipe_proficiency> &proficiencies )
+{
+    std::set<proficiency_id> required;
+    std::set<proficiency_id> used;
+    // For step recipes, proficiencies is empty; validation done in finalize_step_proficiencies
+    for( recipe_proficiency &rpof : proficiencies ) {
+        if( !rpof.id.is_valid() ) {
+            debugmsg( "proficiency %s does not exist in recipe %s", rpof.id.str(), id.str() );
+        }
+
+        if( rpof.required && rpof.time_multiplier != 0.0f ) {
+            debugmsg( "proficiencies in recipes cannot be both required and provide a malus in %s",
+                      rpof.id.str(), id.str() );
+        }
+        if( required.count( rpof.id ) || used.count( rpof.id ) ) {
+            debugmsg( "proficiency %s listed twice recipe %s", rpof.id.str(),
+                      id.str() );
+        }
+
+        if( rpof.time_multiplier < 1.0f && rpof.id->default_time_multiplier() < 1.0f ) {
+            debugmsg( "proficiency %s provides a time bonus for not being known in recipe %s.  Time multiplier: %s Default multiplier: %s",
+                      rpof.id.str(), id.str(), rpof.time_multiplier, rpof.id->default_time_multiplier() );
+        }
+
+        if( rpof.time_multiplier == 0.0f ) {
+            rpof.time_multiplier = rpof.id->default_time_multiplier();
+        }
+
+        if( !rpof._skill_penalty_assigned ) {
+            rpof.skill_penalty = rpof.id->default_skill_penalty();
+        }
+
+        if( rpof.skill_penalty < 0.f && rpof.id->default_skill_penalty() < 0.f ) {
+            debugmsg( "proficiency %s provides a skill bonus for not being known in recipe %s skill penalty: %g default multiplier: %g",
+                      rpof.id.str(), id.str(), rpof.skill_penalty, rpof.id->default_skill_penalty() );
+        }
+
+        // Now that we've done the error checking, log that a proficiency with this id is used
+        if( rpof.required ) {
+            required.insert( rpof.id );
+        } else {
+            used.insert( rpof.id );
+        }
+    }
+}
+
+void merge_aggregate_proficiency( std::vector<recipe_proficiency> &aggregate_proficiencies,
+                                  const recipe_proficiency &rpof )
+{
+    for( recipe_proficiency &existing : aggregate_proficiencies ) {
+        if( existing.id != rpof.id ) {
+            continue;
+        }
+        // Duplicate: merge using conservative rules
+        if( rpof.required ) {
+            existing.required = true;
+            existing.time_multiplier = 0.0f;
+            existing.skill_penalty = 0.0f;
+        } else {
+            existing.time_multiplier = std::max( existing.time_multiplier,
+                                                 rpof.time_multiplier );
+            existing.skill_penalty = std::max( existing.skill_penalty,
+                                               rpof.skill_penalty );
+            existing.learning_time_mult = std::max( existing.learning_time_mult,
+                                                    rpof.learning_time_mult );
+            // nullopt wins (no artificial cap)
+            if( !rpof.max_experience.has_value() ) {
+                existing.max_experience = std::nullopt;
+            }
+        }
+        return;
+    }
+    recipe_proficiency entry = rpof;
+    // Required profs in aggregate must have zero multipliers
+    if( entry.required ) {
+        entry.time_multiplier = 0.0f;
+        entry.skill_penalty = 0.0f;
+    }
+    aggregate_proficiencies.push_back( entry );
+}
+
+} // namespace
+
 void recipe::finalize()
 {
     if( bp_autocalc ) {
@@ -267,48 +355,7 @@ void recipe::finalize()
                   id.str(), result()->charges_default() );
     }
 
-    std::set<proficiency_id> required;
-    std::set<proficiency_id> used;
-    // For step recipes, proficiencies is empty; validation done in finalize_step_proficiencies
-    for( recipe_proficiency &rpof : proficiencies ) {
-        if( !rpof.id.is_valid() ) {
-            debugmsg( "proficiency %s does not exist in recipe %s", rpof.id.str(), id.str() );
-        }
-
-        if( rpof.required && rpof.time_multiplier != 0.0f ) {
-            debugmsg( "proficiencies in recipes cannot be both required and provide a malus in %s",
-                      rpof.id.str(), id.str() );
-        }
-        if( required.count( rpof.id ) || used.count( rpof.id ) ) {
-            debugmsg( "proficiency %s listed twice recipe %s", rpof.id.str(),
-                      id.str() );
-        }
-
-        if( rpof.time_multiplier < 1.0f && rpof.id->default_time_multiplier() < 1.0f ) {
-            debugmsg( "proficiency %s provides a time bonus for not being known in recipe %s.  Time multiplier: %s Default multiplier: %s",
-                      rpof.id.str(), id.str(), rpof.time_multiplier, rpof.id->default_time_multiplier() );
-        }
-
-        if( rpof.time_multiplier == 0.0f ) {
-            rpof.time_multiplier = rpof.id->default_time_multiplier();
-        }
-
-        if( !rpof._skill_penalty_assigned ) {
-            rpof.skill_penalty = rpof.id->default_skill_penalty();
-        }
-
-        if( rpof.skill_penalty < 0.f && rpof.id->default_skill_penalty() < 0.f ) {
-            debugmsg( "proficiency %s provides a skill bonus for not being known in recipe %s skill penalty: %g default multiplier: %g",
-                      rpof.id.str(), id.str(), rpof.skill_penalty, rpof.id->default_skill_penalty() );
-        }
-
-        // Now that we've done the error checking, log that a proficiency with this id is used
-        if( rpof.required ) {
-            required.insert( rpof.id );
-        } else {
-            used.insert( rpof.id );
-        }
-    }
+    finalize_recipe_proficiencies( id, proficiencies );
 
     if( autolearn && autolearn_requirements.empty() ) {
         autolearn_requirements = required_skills;
@@ -384,39 +431,7 @@ void recipe::finalize_step_proficiencies()
             seen_required[rpof.id] = rpof.required;
 
             // Merge into aggregate: first-seen order
-            bool found = false;
-            for( recipe_proficiency &existing : aggregate_proficiencies_ ) {
-                if( existing.id == rpof.id ) {
-                    // Duplicate: merge using conservative rules
-                    if( rpof.required ) {
-                        existing.required = true;
-                        existing.time_multiplier = 0.0f;
-                        existing.skill_penalty = 0.0f;
-                    } else {
-                        existing.time_multiplier = std::max( existing.time_multiplier,
-                                                             rpof.time_multiplier );
-                        existing.skill_penalty = std::max( existing.skill_penalty,
-                                                           rpof.skill_penalty );
-                        existing.learning_time_mult = std::max( existing.learning_time_mult,
-                                                                rpof.learning_time_mult );
-                        // nullopt wins (no artificial cap)
-                        if( !rpof.max_experience.has_value() ) {
-                            existing.max_experience = std::nullopt;
-                        }
-                    }
-                    found = true;
-                    break;
-                }
-            }
-            if( !found ) {
-                recipe_proficiency entry = rpof;
-                // Required profs in aggregate must have zero multipliers
-                if( entry.required ) {
-                    entry.time_multiplier = 0.0f;
-                    entry.skill_penalty = 0.0f;
-                }
-                aggregate_proficiencies_.push_back( entry );
-            }
+            merge_aggregate_proficiency( aggregate_proficiencies_, rpof );
         }
     }
 }

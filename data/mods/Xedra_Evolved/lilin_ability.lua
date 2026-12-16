@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 local variables = services.variables
@@ -76,9 +77,8 @@ local function next_token(character, key)
     return token
 end
 
-local function is_current_token(context, key)
-    local token = context.data and context.data.token
-    return token ~= nil and number(context.character, key) == token
+local function is_current_token(character, token, key)
+    return token ~= nil and number(character, key) == token
 end
 
 local function scale_calories(character, factor)
@@ -92,21 +92,30 @@ local function assign_shift_activity(character, turns)
         character, id("activity", "ACT_GENERIC_EOC"), services.time.duration_from_turns(turns)))
 end
 
+hooks.define {
+    id = "xedra:lilin_ability.commit_ruach",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local stored = value(services.needs.get_vitamin(character, ruach_vitamin))
+        if stored < 240 then
+            tell_player(character, services.translate("You don't have enough ruach to dedicate any to increasing your powers!"))
+            return
+        end
+        if sky_island and has_effect(character, "effect_si_lilin_no_ruach_upgrades") then
+            tell_player(character, services.translate("Your spirit is still fragile after your brush with death.  You have no ruach to spare."))
+            return
+        end
+        value(services.needs.set_vitamin(character, ruach_vitamin, stored - 240))
+        local increment = number(character, increase) + 0.75
+        value(variables.set(character, increase, increment, { include_before = false }))
+        value(variables.set(character, progress, number(character, progress) + increment, { include_before = false }))
+    end,
+}
+
 ccb.runtime.handler("lilin_commit_ruach", function(context)
-    local character = context.character
-    local stored = value(services.needs.get_vitamin(character, ruach_vitamin))
-    if stored < 240 then
-        tell_player(character, services.translate("You don't have enough ruach to dedicate any to increasing your powers!"))
-        return
-    end
-    if sky_island and has_effect(character, "effect_si_lilin_no_ruach_upgrades") then
-        tell_player(character, services.translate("Your spirit is still fragile after your brush with death.  You have no ruach to spare."))
-        return
-    end
-    value(services.needs.set_vitamin(character, ruach_vitamin, stored - 240))
-    local increment = number(character, increase) + 0.75
-    value(variables.set(character, increase, increment, { include_before = false }))
-    value(variables.set(character, progress, number(character, progress) + increment, { include_before = false }))
+    hooks.call("xedra:lilin_ability.commit_ruach", { actor = context.character })
 end)
 
 local glorious_token_key = "lilin_temporary_glorious_token"
@@ -125,70 +134,118 @@ local function stop_glorious(character)
     remove_effect(character, "effect_lilin_temporary_glorious")
 end
 
+hooks.define {
+    id = "xedra:lilin_ability.temporary_glorious_on",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if has_effect(character, "effect_lilin_temporary_glorious") then
+            hooks.call("xedra:lilin_ability.temporary_glorious_off", { actor = character })
+            return
+        end
+        if has_trait(character, "BEAUTIFUL3") then
+            tell_player(character, services.translate("You are already so beautiful no illusion could enhance your appearance."), "mixed")
+            hooks.schedule(1, "xedra:lilin_ability.temporary_glorious_deactivate", { actor = character })
+            return
+        end
+        if spend_ruach(character, 60) then
+            value(mutations.replace(character, id("mutation", "BEAUTIFUL3")))
+            add_permanent_effect(character, "effect_lilin_temporary_glorious")
+            tell_player(character, services.translate("You spin a beguiling web of illusion around yourself."), "good")
+            local token = next_token(character, glorious_token_key)
+            hooks.schedule(glorious_interval(character), "xedra:lilin_ability.temporary_glorious_maintain", {
+                actor = character,
+                token = token,
+            })
+        else
+            tell_player(character, services.translate("You don't have enough ruach to enhance your appearance."), "bad")
+            hooks.schedule(1, "xedra:lilin_ability.temporary_glorious_deactivate", { actor = character })
+        end
+    end,
+}
+
+hooks.define {
+    id = "xedra:lilin_ability.temporary_glorious_off",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        stop_glorious(p.actor)
+    end,
+}
+
+hooks.define {
+    id = "xedra:lilin_ability.temporary_glorious_deactivate",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        deactivate_trait(p.actor, "LILIN_TEMPORARY_GLORIOUS")
+        deactivate_trait(p.actor, "LILIN_TEMPORARY_GLORIOUS_2")
+    end,
+}
+
+hooks.define {
+    id = "xedra:lilin_ability.temporary_glorious_maintain",
+    kind = "action",
+    params = { actor = "character", token = "number?" },
+    run = function(p)
+        local character = p.actor
+        if not is_current_token(character, p.token, glorious_token_key) then
+            return
+        end
+        if not (has_trait(character, "BEAUTIFUL3") and has_effect(character, "effect_lilin_temporary_glorious")) then
+            return
+        end
+        if spend_ruach(character, 60) then
+            tell_player(character, services.translate("You feel a chill on your skin as you maintain your web of pleasing illusions."), "mixed")
+            hooks.schedule(glorious_interval(character), "xedra:lilin_ability.temporary_glorious_maintain", {
+                actor = character,
+                token = p.token,
+            })
+        else
+            tell_player(character, services.translate("You don't have enough ruach to enhance your appearance."), "neutral")
+            value(mutations.erase(character, id("mutation", "BEAUTIFUL3")))
+            remove_effect(character, "effect_lilin_temporary_glorious")
+        end
+    end,
+}
+
+hooks.define {
+    id = "xedra:lilin_ability.temporary_glorious_process",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not has_effect(character, "effect_lilin_temporary_glorious") then
+            return
+        end
+        local outside = value(services.creatures.snapshot(character)).outside
+        local is_day = services.time.now():is_day()
+        if outside and is_day then
+            value(mutations.erase(character, id("mutation", "BEAUTIFUL3")))
+        else
+            value(mutations.replace(character, id("mutation", "BEAUTIFUL3")))
+        end
+    end,
+}
+
 ccb.runtime.handler("lilin_temporary_glorious_on", function(context)
-    local character = context.character
-    if has_effect(character, "effect_lilin_temporary_glorious") then
-        stop_glorious(character)
-        return
-    end
-    if has_trait(character, "BEAUTIFUL3") then
-        tell_player(character, services.translate("You are already so beautiful no illusion could enhance your appearance."), "mixed")
-        ccb.tasks.after_character_turn(character, 0, "lilin_temporary_glorious_deactivate")
-        return
-    end
-    if spend_ruach(character, 60) then
-        value(mutations.replace(character, id("mutation", "BEAUTIFUL3")))
-        add_permanent_effect(character, "effect_lilin_temporary_glorious")
-        tell_player(character, services.translate("You spin a beguiling web of illusion around yourself."), "good")
-        local token = next_token(character, glorious_token_key)
-        ccb.tasks.after_character_turn(character, glorious_interval(character),
-            "lilin_temporary_glorious_maintain", { token = token })
-    else
-        tell_player(character, services.translate("You don't have enough ruach to enhance your appearance."), "bad")
-        ccb.tasks.after_character_turn(character, 0, "lilin_temporary_glorious_deactivate")
-    end
+    hooks.call("xedra:lilin_ability.temporary_glorious_on", { actor = context.character })
 end)
-
 ccb.runtime.handler("lilin_temporary_glorious_off", function(context)
-    stop_glorious(context.character)
+    hooks.call("xedra:lilin_ability.temporary_glorious_off", { actor = context.character })
 end)
-
 ccb.runtime.handler("lilin_temporary_glorious_deactivate", function(context)
-    deactivate_trait(context.character, "LILIN_TEMPORARY_GLORIOUS")
-    deactivate_trait(context.character, "LILIN_TEMPORARY_GLORIOUS_2")
+    hooks.call("xedra:lilin_ability.temporary_glorious_deactivate", { actor = context.character })
 end)
-
 ccb.runtime.handler("lilin_temporary_glorious_maintain", function(context)
-    if not is_current_token(context, glorious_token_key) then
-        return
-    end
-    local character = context.character
-    if not (has_trait(character, "BEAUTIFUL3") and has_effect(character, "effect_lilin_temporary_glorious")) then
-        return
-    end
-    if spend_ruach(character, 60) then
-        tell_player(character, services.translate("You feel a chill on your skin as you maintain your web of pleasing illusions."), "mixed")
-        ccb.tasks.after_character_turn(character, glorious_interval(character),
-            "lilin_temporary_glorious_maintain", { token = context.data.token })
-    else
-        tell_player(character, services.translate("You don't have enough ruach to enhance your appearance."), "neutral")
-        value(mutations.erase(character, id("mutation", "BEAUTIFUL3")))
-        remove_effect(character, "effect_lilin_temporary_glorious")
-    end
+    hooks.call("xedra:lilin_ability.temporary_glorious_maintain", {
+        actor = context.character,
+        token = context.data and context.data.token or nil,
+    })
 end)
-
 ccb.runtime.handler("lilin_temporary_glorious_process", function(context)
-    local character = context.character
-    if not has_effect(character, "effect_lilin_temporary_glorious") then
-        return
-    end
-    local outside = value(services.creatures.snapshot(character)).outside
-    local is_day = services.time.now():is_day()
-    if outside and is_day then
-        value(mutations.erase(character, id("mutation", "BEAUTIFUL3")))
-    else
-        value(mutations.replace(character, id("mutation", "BEAUTIFUL3")))
-    end
+    hooks.call("xedra:lilin_ability.temporary_glorious_process", { actor = context.character })
 end)
 
 local attribute_token_key = "lilin_attribute_bonuses_token"
@@ -215,48 +272,88 @@ local function stop_attribute_bonuses(character)
     end
 end
 
+hooks.define {
+    id = "xedra:lilin_ability.attribute_bonuses_on",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if has_effect(character, "effect_lilin_attribute_bonuses") then
+            hooks.call("xedra:lilin_ability.attribute_bonuses_off", { actor = character })
+            return
+        end
+        if spend_ruach(character, 80) then
+            add_permanent_effect(character, "effect_lilin_attribute_bonuses")
+            tell_player(character, services.translate("You draw on your ruach to enhance your physical abilities."), "good")
+            local token = next_token(character, attribute_token_key)
+            hooks.schedule(attribute_interval(character), "xedra:lilin_ability.attribute_bonuses_maintain", {
+                actor = character,
+                token = token,
+            })
+        else
+            tell_player(character, services.translate("You don't have enough ruach to enhance your physical abilities."), "bad")
+            hooks.schedule(1, "xedra:lilin_ability.attribute_bonuses_deactivate", { actor = character })
+        end
+    end,
+}
+
+hooks.define {
+    id = "xedra:lilin_ability.attribute_bonuses_off",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        stop_attribute_bonuses(p.actor)
+    end,
+}
+
+hooks.define {
+    id = "xedra:lilin_ability.attribute_bonuses_deactivate",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        deactivate_trait(p.actor, "LILIN_ATTRIBUTE_BONUSES")
+    end,
+}
+
+hooks.define {
+    id = "xedra:lilin_ability.attribute_bonuses_maintain",
+    kind = "action",
+    params = { actor = "character", token = "number?" },
+    run = function(p)
+        local character = p.actor
+        if not is_current_token(character, p.token, attribute_token_key) then
+            return
+        end
+        if not has_effect(character, "effect_lilin_attribute_bonuses") then
+            return
+        end
+        if spend_ruach(character, 60) then
+            tell_player(character, services.translate("You feel a chill on your skin as you maintain your enhanced physical abilities."), "mixed")
+            hooks.schedule(attribute_interval(character), "xedra:lilin_ability.attribute_bonuses_maintain", {
+                actor = character,
+                token = p.token,
+            })
+        else
+            tell_player(character, services.translate("You don't have enough ruach to enhance your physical abilities."), "neutral")
+            remove_effect(character, "effect_lilin_attribute_bonuses")
+        end
+    end,
+}
+
 ccb.runtime.handler("lilin_attribute_bonuses_on", function(context)
-    local character = context.character
-    if has_effect(character, "effect_lilin_attribute_bonuses") then
-        stop_attribute_bonuses(character)
-        return
-    end
-    if spend_ruach(character, 80) then
-        add_permanent_effect(character, "effect_lilin_attribute_bonuses")
-        tell_player(character, services.translate("You draw on your ruach to enhance your physical abilities."), "good")
-        local token = next_token(character, attribute_token_key)
-        ccb.tasks.after_character_turn(character, attribute_interval(character),
-            "lilin_attribute_bonuses_maintain", { token = token })
-    else
-        tell_player(character, services.translate("You don't have enough ruach to enhance your physical abilities."), "bad")
-        ccb.tasks.after_character_turn(character, 0, "lilin_attribute_bonuses_deactivate")
-    end
+    hooks.call("xedra:lilin_ability.attribute_bonuses_on", { actor = context.character })
 end)
-
 ccb.runtime.handler("lilin_attribute_bonuses_off", function(context)
-    stop_attribute_bonuses(context.character)
+    hooks.call("xedra:lilin_ability.attribute_bonuses_off", { actor = context.character })
 end)
-
 ccb.runtime.handler("lilin_attribute_bonuses_deactivate", function(context)
-    deactivate_trait(context.character, "LILIN_ATTRIBUTE_BONUSES")
+    hooks.call("xedra:lilin_ability.attribute_bonuses_deactivate", { actor = context.character })
 end)
-
 ccb.runtime.handler("lilin_attribute_bonuses_maintain", function(context)
-    if not is_current_token(context, attribute_token_key) then
-        return
-    end
-    local character = context.character
-    if not has_effect(character, "effect_lilin_attribute_bonuses") then
-        return
-    end
-    if spend_ruach(character, 60) then
-        tell_player(character, services.translate("You feel a chill on your skin as you maintain your enhanced physical abilities."), "mixed")
-        ccb.tasks.after_character_turn(character, attribute_interval(character),
-            "lilin_attribute_bonuses_maintain", { token = context.data.token })
-    else
-        tell_player(character, services.translate("You don't have enough ruach to enhance your physical abilities."), "neutral")
-        remove_effect(character, "effect_lilin_attribute_bonuses")
-    end
+    hooks.call("xedra:lilin_ability.attribute_bonuses_maintain", {
+        actor = context.character,
+        token = context.data and context.data.token or nil,
+    })
 end)
 
 local function leave_owl_form(character)
@@ -270,33 +367,58 @@ local function leave_owl_form(character)
     shapeshift_armor.restore(character)
 end
 
-ccb.runtime.handler("lilin_turn_into_owl_on", function(context)
-    local character = context.character
-    if has_trait(character, "TURN_INTO_OWL_TRAITS") then
-        leave_owl_form(character)
-        return
-    end
-    if spend_ruach(character, 360) then
-        assign_shift_activity(character, 1.5)
-        shapeshift_armor.subsume(character)
-        value(mutations.replace(character, id("mutation", "TURN_INTO_OWL_TRAITS")))
-        if has_trait(character, "LILIN_OWL_FORM_PASS_THROUGH_WALLS") then
-            add_permanent_effect(character, "effect_lilin_owl_form_pass_through_walls")
+hooks.define {
+    id = "xedra:lilin_ability.turn_into_owl_on",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if has_trait(character, "TURN_INTO_OWL_TRAITS") then
+            hooks.call("xedra:lilin_ability.turn_into_owl_off", { actor = character })
+            return
         end
-        scale_calories(character, 0.25)
-        tell_player(character, services.translate("Your eyes grow wide as feathers sprout from your arms and you take to the air on silent wings."), "good")
-    else
-        tell_player(character, services.translate("You don't have enough ruach to transform into an owl."), "bad")
-        ccb.tasks.after_character_turn(character, 0, "lilin_turn_into_owl_deactivate")
-    end
-end)
+        if spend_ruach(character, 360) then
+            assign_shift_activity(character, 1.5)
+            shapeshift_armor.subsume(character)
+            value(mutations.replace(character, id("mutation", "TURN_INTO_OWL_TRAITS")))
+            if has_trait(character, "LILIN_OWL_FORM_PASS_THROUGH_WALLS") then
+                add_permanent_effect(character, "effect_lilin_owl_form_pass_through_walls")
+            end
+            scale_calories(character, 0.25)
+            tell_player(character, services.translate("Your eyes grow wide as feathers sprout from your arms and you take to the air on silent wings."), "good")
+        else
+            tell_player(character, services.translate("You don't have enough ruach to transform into an owl."), "bad")
+            hooks.schedule(1, "xedra:lilin_ability.turn_into_owl_deactivate", { actor = character })
+        end
+    end,
+}
 
+hooks.define {
+    id = "xedra:lilin_ability.turn_into_owl_off",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        leave_owl_form(p.actor)
+    end,
+}
+
+hooks.define {
+    id = "xedra:lilin_ability.turn_into_owl_deactivate",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        deactivate_trait(p.actor, "LILIN_TURN_INTO_OWL")
+    end,
+}
+
+ccb.runtime.handler("lilin_turn_into_owl_on", function(context)
+    hooks.call("xedra:lilin_ability.turn_into_owl_on", { actor = context.character })
+end)
 ccb.runtime.handler("lilin_turn_into_owl_off", function(context)
-    leave_owl_form(context.character)
+    hooks.call("xedra:lilin_ability.turn_into_owl_off", { actor = context.character })
 end)
-
 ccb.runtime.handler("lilin_turn_into_owl_deactivate", function(context)
-    deactivate_trait(context.character, "LILIN_TURN_INTO_OWL")
+    hooks.call("xedra:lilin_ability.turn_into_owl_deactivate", { actor = context.character })
 end)
 
 local healing_token_key = "lilin_bonus_healing_token"
@@ -310,66 +432,106 @@ local function stop_bonus_healing(character)
     end
 end
 
-ccb.runtime.handler("lilin_bonus_healing_on", function(context)
-    local character = context.character
-    if has_effect(character, "effect_lilin_bonus_healing_active") then
-        stop_bonus_healing(character)
-        return
-    end
-    if spend_ruach(character, 100) then
-        add_permanent_effect(character, "effect_lilin_bonus_healing_active")
-        tell_player(character, services.translate("You pour ruach into your wounds and your body begins healing."), "good")
-        local token = next_token(character, healing_token_key)
-        ccb.tasks.after_character_turn(character, services.random.native_int(8, 15),
-            "lilin_bonus_healing_maintain", { token = token })
-    else
-        tell_player(character, services.translate("You don't have enough ruach to heal your wounds."), "bad")
-        ccb.tasks.after_character_turn(character, 0, "lilin_bonus_healing_deactivate")
-    end
-end)
-
-ccb.runtime.handler("lilin_bonus_healing_off", function(context)
-    stop_bonus_healing(context.character)
-end)
-
-ccb.runtime.handler("lilin_bonus_healing_deactivate", function(context)
-    deactivate_trait(context.character, "LILIN_BONUS_HEALING_ACTIVE")
-end)
-
-ccb.runtime.handler("lilin_bonus_healing_maintain", function(context)
-    if not is_current_token(context, healing_token_key) then
-        return
-    end
-    local character = context.character
-    if not has_effect(character, "effect_lilin_bonus_healing_active") then
-        return
-    end
-    if spend_ruach(character, 100) then
-        tell_player(character, services.translate("You feel icy pinpricks on your skin as your wounds heal."), "mixed")
-        local all_full = true
-        for _, part in ipairs(healing_limbs) do
-            local bp = id("body_part", part)
-            local hp = value(services.characters.hp(character, bp))
-            local hp_max = value(services.characters.hp_max(character, bp))
-            if hp < hp_max then
-                hp = hp + 1
-                value(services.characters.set_hp(character, bp, hp, true))
-            end
-            if hp < hp_max then
-                all_full = false
-            end
+hooks.define {
+    id = "xedra:lilin_ability.bonus_healing_on",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if has_effect(character, "effect_lilin_bonus_healing_active") then
+            hooks.call("xedra:lilin_ability.bonus_healing_off", { actor = character })
+            return
         end
-        if all_full then
-            tell_player(character, services.translate("With your body restored, you no longer need to dedicate ruach to healing it."), "neutral")
-            ccb.tasks.after_character_turn(character, 0, "lilin_bonus_healing_deactivate")
+        if spend_ruach(character, 100) then
+            add_permanent_effect(character, "effect_lilin_bonus_healing_active")
+            tell_player(character, services.translate("You pour ruach into your wounds and your body begins healing."), "good")
+            local token = next_token(character, healing_token_key)
+            hooks.schedule(services.random.native_int(8, 15), "xedra:lilin_ability.bonus_healing_maintain", {
+                actor = character,
+                token = token,
+            })
         else
-            ccb.tasks.after_character_turn(character, services.random.native_int(8, 15),
-                "lilin_bonus_healing_maintain", { token = context.data.token })
+            tell_player(character, services.translate("You don't have enough ruach to heal your wounds."), "bad")
+            hooks.schedule(1, "xedra:lilin_ability.bonus_healing_deactivate", { actor = character })
         end
-    else
-        tell_player(character, services.translate("You don't have enough ruach accelerate your healing."), "neutral")
-        ccb.tasks.after_character_turn(character, 0, "lilin_bonus_healing_deactivate")
-    end
+    end,
+}
+
+hooks.define {
+    id = "xedra:lilin_ability.bonus_healing_off",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        stop_bonus_healing(p.actor)
+    end,
+}
+
+hooks.define {
+    id = "xedra:lilin_ability.bonus_healing_deactivate",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        deactivate_trait(p.actor, "LILIN_BONUS_HEALING_ACTIVE")
+    end,
+}
+
+hooks.define {
+    id = "xedra:lilin_ability.bonus_healing_maintain",
+    kind = "action",
+    params = { actor = "character", token = "number?" },
+    run = function(p)
+        local character = p.actor
+        if not is_current_token(character, p.token, healing_token_key) then
+            return
+        end
+        if not has_effect(character, "effect_lilin_bonus_healing_active") then
+            return
+        end
+        if spend_ruach(character, 100) then
+            tell_player(character, services.translate("You feel icy pinpricks on your skin as your wounds heal."), "mixed")
+            local all_full = true
+            for _, part in ipairs(healing_limbs) do
+                local bp = id("body_part", part)
+                local hp = value(services.characters.hp(character, bp))
+                local hp_max = value(services.characters.hp_max(character, bp))
+                if hp < hp_max then
+                    hp = hp + 1
+                    value(services.characters.set_hp(character, bp, hp, true))
+                end
+                if hp < hp_max then
+                    all_full = false
+                end
+            end
+            if all_full then
+                tell_player(character, services.translate("With your body restored, you no longer need to dedicate ruach to healing it."), "neutral")
+                hooks.schedule(1, "xedra:lilin_ability.bonus_healing_deactivate", { actor = character })
+            else
+                hooks.schedule(services.random.native_int(8, 15), "xedra:lilin_ability.bonus_healing_maintain", {
+                    actor = character,
+                    token = p.token,
+                })
+            end
+        else
+            tell_player(character, services.translate("You don't have enough ruach accelerate your healing."), "neutral")
+            hooks.schedule(1, "xedra:lilin_ability.bonus_healing_deactivate", { actor = character })
+        end
+    end,
+}
+
+ccb.runtime.handler("lilin_bonus_healing_on", function(context)
+    hooks.call("xedra:lilin_ability.bonus_healing_on", { actor = context.character })
+end)
+ccb.runtime.handler("lilin_bonus_healing_off", function(context)
+    hooks.call("xedra:lilin_ability.bonus_healing_off", { actor = context.character })
+end)
+ccb.runtime.handler("lilin_bonus_healing_deactivate", function(context)
+    hooks.call("xedra:lilin_ability.bonus_healing_deactivate", { actor = context.character })
+end)
+ccb.runtime.handler("lilin_bonus_healing_maintain", function(context)
+    hooks.call("xedra:lilin_ability.bonus_healing_maintain", {
+        actor = context.character,
+        token = context.data and context.data.token or nil,
+    })
 end)
 
 local function leave_war_owl_form(character)
@@ -383,46 +545,80 @@ local function leave_war_owl_form(character)
     scale_calories(character, 1 / 1.5)
 end
 
+hooks.define {
+    id = "xedra:lilin_ability.war_owl_on",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if has_trait(character, "LILIN_WAR_OWL_FORM_TRAITS") then
+            hooks.call("xedra:lilin_ability.war_owl_off", { actor = character })
+            return
+        end
+        if spend_ruach(character, 480) then
+            assign_shift_activity(character, 1.5)
+            shapeshift_armor.subsume(character)
+            value(mutations.replace(character, id("mutation", "LILIN_WAR_OWL_FORM_TRAITS")))
+            value(mutations.replace(character, id("mutation", "LILIN_WAR_OWL_FORM_LEAPER")))
+            scale_calories(character, 1.5)
+            tell_player(character, services.translate("Wings erupt from your shoulders and talons grow from your fingers as you assume the strix form."), "good")
+        else
+            tell_player(character, services.translate("You don't have enough ruach to transform into a strix."), "bad")
+            hooks.schedule(1, "xedra:lilin_ability.war_owl_deactivate", { actor = character })
+        end
+    end,
+}
+
+hooks.define {
+    id = "xedra:lilin_ability.war_owl_off",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        leave_war_owl_form(p.actor)
+    end,
+}
+
+hooks.define {
+    id = "xedra:lilin_ability.war_owl_deactivate",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        deactivate_trait(p.actor, "LILIN_TRANSFORM_INTO_WAR_OWL_FORM")
+    end,
+}
+
 ccb.runtime.handler("lilin_war_owl_on", function(context)
-    local character = context.character
-    if has_trait(character, "LILIN_WAR_OWL_FORM_TRAITS") then
-        leave_war_owl_form(character)
-        return
-    end
-    if spend_ruach(character, 480) then
-        assign_shift_activity(character, 1.5)
-        shapeshift_armor.subsume(character)
-        value(mutations.replace(character, id("mutation", "LILIN_WAR_OWL_FORM_TRAITS")))
-        value(mutations.replace(character, id("mutation", "LILIN_WAR_OWL_FORM_LEAPER")))
-        scale_calories(character, 1.5)
-        tell_player(character, services.translate("Wings erupt from your shoulders and talons grow from your fingers as you assume the strix form."), "good")
-    else
-        tell_player(character, services.translate("You don't have enough ruach to transform into a strix."), "bad")
-        ccb.tasks.after_character_turn(character, 0, "lilin_war_owl_deactivate")
-    end
+    hooks.call("xedra:lilin_ability.war_owl_on", { actor = context.character })
 end)
-
 ccb.runtime.handler("lilin_war_owl_off", function(context)
-    leave_war_owl_form(context.character)
+    hooks.call("xedra:lilin_ability.war_owl_off", { actor = context.character })
+end)
+ccb.runtime.handler("lilin_war_owl_deactivate", function(context)
+    hooks.call("xedra:lilin_ability.war_owl_deactivate", { actor = context.character })
 end)
 
-ccb.runtime.handler("lilin_war_owl_deactivate", function(context)
-    deactivate_trait(context.character, "LILIN_TRANSFORM_INTO_WAR_OWL_FORM")
-end)
+hooks.define {
+    id = "xedra:lilin_ability.strix_leap",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local stamina = value(services.needs.get(character)).stamina
+        if stamina <= 2000 then
+            tell_player(character, services.translate("Your legs are too tired to perform a jump."), "bad")
+            return
+        end
+        value(services.characters.adjust(character, { moves = -100 }))
+        value(services.needs.set(character, { stamina = stamina - 2000 }))
+        value(services.characters.cast_spell(character, id("spell", "lilin_strix_leap_spell"), {
+            targeted = true,
+            message = services.translate("You squat down, build up tension in your legs, then with a mighty beat of your wings, you leap."),
+        }))
+    end,
+}
 
 ccb.runtime.handler("lilin_strix_leap", function(context)
-    local character = context.character
-    local stamina = value(services.needs.get(character)).stamina
-    if stamina <= 2000 then
-        tell_player(character, services.translate("Your legs are too tired to perform a jump."), "bad")
-        return
-    end
-    value(services.characters.adjust(character, { moves = -100 }))
-    value(services.needs.set(character, { stamina = stamina - 2000 }))
-    value(services.characters.cast_spell(character, id("spell", "lilin_strix_leap_spell"), {
-        targeted = true,
-        message = services.translate("You squat down, build up tension in your legs, then with a mighty beat of your wings, you leap."),
-    }))
+    hooks.call("xedra:lilin_ability.strix_leap", { actor = context.character })
 end)
 
 local lilin = content.Mutation {

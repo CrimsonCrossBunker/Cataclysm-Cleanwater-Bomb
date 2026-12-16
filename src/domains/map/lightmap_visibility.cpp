@@ -44,7 +44,7 @@
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/game/init.h"
 #include "domains/systems/options.h"
-#include "domains/map/lightmap_split_internal.h"
+#include "domains/map/lightmap_internal.h"
 
 static const half_open_rectangle<point_bub_ms> lightmap_boundaries(
     lightmap_boundary_min, lightmap_boundary_max );

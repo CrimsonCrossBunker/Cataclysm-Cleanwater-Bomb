@@ -47,7 +47,7 @@
 #include "domains/items/itype.h"
 #include "domains/map/line.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/character/avatar_action_split_internal.h"
+#include "domains/map/map.h"
 #include "domains/map/mapdata.h"
 #include "domains/character/martialarts.h"
 #include "domains/systems/messages.h"

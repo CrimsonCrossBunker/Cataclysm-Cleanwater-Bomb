@@ -44,6 +44,7 @@
 #include "domains/map/map.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/map_viewpoint.h"
+#include "domains/map/map_viewpoint.h"
 #include "domains/map/mapbuffer.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
@@ -195,7 +196,12 @@ bool apply_view_action( ccb::sim::WorldRuntime &wr, const view_action &selection
     } else if( selection.action == view_action::kind::blind_throw ||
                selection.action == view_action::kind::blind_throw_wielded ) {
         if( selection.observation ) {
+            const scoped_map_viewpoint view( here, sw.u, selection.observation->position,
+                                             selection.observation->standing,
+                                             selection.observation->z_range );
             const tripoint_bub_ms from = here.get_bub( selection.observation->position );
+            ccb::domains::maps::build_map_cache( here, from.z() );
+            here.update_visibility_cache( from.z() );
             if( selection.action == view_action::kind::blind_throw_wielded ) {
                 avatar_action::plthrow_wielded( sw.u, from );
             } else {

@@ -61,6 +61,36 @@ void script_array_value::serialize( JsonOut &json ) const
     json.end_array();
 }
 
+script_map_value::script_map_value( script_persistent_map value ) :
+    value_( std::make_shared<const script_persistent_map>( std::move( value ) ) ) {}
+
+const script_persistent_map &script_map_value::get() const
+{
+    return *value_;
+}
+
+bool script_map_value::operator==( const script_map_value &other ) const
+{
+    return get().values == other.get().values;
+}
+
+bool script_map_value::operator!=( const script_map_value &other ) const
+{
+    return !( *this == other );
+}
+
+void script_map_value::serialize( JsonOut &json ) const
+{
+    json.start_object();
+    for( const auto &[key, value] : value_->values ) {
+        json.member( key );
+        json.start_object();
+        detail::write_persistent_value( json, value );
+        json.end_object();
+    }
+    json.end_object();
+}
+
 namespace
 {
 
@@ -78,6 +108,13 @@ std::size_t value_storage_size( const script_persistent_value &value )
             std::size_t bytes = sizeof( entry );
             for( const auto &child : entry.get().values ) {
                 bytes += value_storage_size( child );
+            }
+            return bytes;
+        } else if constexpr( std::is_same_v<value_type, script_map_value> )
+        {
+            std::size_t bytes = sizeof( entry );
+            for( const auto &[key, child] : entry.get().values ) {
+                bytes += key.size() + value_storage_size( child );
             }
             return bytes;
         } else
@@ -113,6 +150,14 @@ void validate_value( const script_persistent_value &value, const int depth, std:
     }
     if( const auto *array = std::get_if<script_array_value>( &value ) ) {
         for( const auto &child : array->get().values ) {
+            validate_value( child, depth + 1, nodes );
+        }
+    }
+    if( const auto *map_val = std::get_if<script_map_value>( &value ) ) {
+        for( const auto &[child_key, child] : map_val->get().values ) {
+            if( child_key.empty() || child_key.size() > persistent_state_max_key_bytes ) {
+                throw std::invalid_argument( "Lua persistent map key exceeds structural limits" );
+            }
             validate_value( child, depth + 1, nodes );
         }
     }
@@ -191,6 +236,8 @@ void detail::write_persistent_value( JsonOut &json, const script_persistent_valu
             json.member( "type", "null" );
         } else if constexpr( std::is_same_v<value_type, script_array_value> ) {
             json.member( "type", "array" );
+        } else if constexpr( std::is_same_v<value_type, script_map_value> ) {
+            json.member( "type", "map" );
         } else if constexpr( std::is_same_v<value_type, script_persistent_tripoint> ) {
             json.member( "type", "tripoint_abs_ms" );
         } else {
@@ -237,6 +284,19 @@ static script_persistent_value read_persistent_value_impl( const JsonObject &ent
             array.values.push_back( read_persistent_value_impl( child, depth + 1, nodes ) );
         }
         result = script_array_value( std::move( array ) );
+    } else if( type == "map" ) {
+        script_persistent_map map_val;
+        for( const JsonMember member : entry.get_object( "value" ) ) {
+            const std::string key = member.name();
+            if( key.empty() || key.size() > persistent_state_max_key_bytes ) {
+                throw std::invalid_argument( "Lua persistent map key exceeds limits" );
+            }
+            if( map_val.values.size() >= 512 ) {
+                throw std::invalid_argument( "Lua persistent map exceeds 512 entries" );
+            }
+            map_val.values.emplace( key, read_persistent_value_impl( member.get_object(), depth + 1, nodes ) );
+        }
+        result = script_map_value( std::move( map_val ) );
     } else if( type == "boolean" ) {
         result = entry.get_bool( "value" );
     } else if( type == "integer" ) {

@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local variables = services.variables
 local perk_menu = services.types.id("mutation", "perk_ma_perk_menu")
@@ -57,27 +58,75 @@ local function give_perk_menu(character)
     checked(services.mutations.replace(character, perk_menu))
 end
 
+hooks.define {
+    id = "perk_melee:xp_progression.check_experience",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        check_experience(p.actor)
+        return true
+    end,
+}
+
 ccb.runtime.handler("martial_perks_check_experience", function(character)
-    check_experience(character)
+    return hooks.call("perk_melee:xp_progression.check_experience", { actor = character })
 end)
 
+hooks.define {
+    id = "perk_melee:xp_progression.kill_experience",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = (p and p.actor) or services.characters.avatar()
+        if character and character:is_valid() then
+            return hooks.call("perk_melee:xp_progression.check_experience", { actor = character })
+        end
+        return false
+    end,
+}
+
 ccb.runtime.handler("martial_perks_kill_experience", function(event)
-    local character = event.actors.speaker or event.actors.killer or services.characters.avatar()
-    if character:is_valid() then check_experience(character) end
+    return hooks.call("perk_melee:xp_progression.kill_experience", {
+        actor = event.actors.speaker or event.actors.killer or services.characters.avatar(),
+    })
 end)
 ccb.runtime.on("game:character_kills_monster", "martial_perks_kill_experience")
 
+hooks.define {
+    id = "perk_melee:xp_progression.avatar_new",
+    kind = "action",
+    params = { actor = "character?", is_new_game = "boolean?", is_debug = "boolean?" },
+    run = function(p)
+        if p and (p.is_new_game or p.is_debug) then return false end
+        give_perk_menu((p and p.actor) or services.characters.avatar())
+        return true
+    end,
+}
+
 ccb.runtime.handler("martial_perks_avatar_new", function(event)
-    if event.data.is_new_game or event.data.is_debug then return end
-    give_perk_menu(event.actors.avatar_id or services.characters.avatar())
+    return hooks.call("perk_melee:xp_progression.avatar_new", {
+        actor = event.actors.avatar_id or services.characters.avatar(),
+        is_new_game = event.data and event.data.is_new_game == true or false,
+        is_debug = event.data and event.data.is_debug == true or false,
+    })
 end)
 ccb.runtime.on("game:game_avatar_new", "martial_perks_avatar_new")
 
+hooks.define {
+    id = "perk_melee:xp_progression.initialize",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local avatar = (p and p.actor) or services.characters.avatar()
+        if not avatar or not avatar:is_valid() or checked(services.mutations.has(avatar, perk_menu)) then return false end
+        services.messages.add(services.translate("Martial Mastery mod is active.  Interact with the \"Practice Martial Arts\" trait from the mutation menu to learn new techniques and perks."), "neutral")
+        give_perk_menu(avatar)
+        return true
+    end,
+}
+
 ccb.runtime.handler("martial_perks_initialize", function()
-    local avatar = services.characters.avatar()
-    if not avatar:is_valid() or checked(services.mutations.has(avatar, perk_menu)) then return end
-    services.messages.add(services.translate("Martial Mastery mod is active.  Interact with the \"Practice Martial Arts\" trait from the mutation menu to learn new techniques and perks."), "neutral")
-    give_perk_menu(avatar)
+    return hooks.call("perk_melee:xp_progression.initialize", { actor = services.characters.avatar() })
 end)
 ccb.runtime.on("game:game_begin", "martial_perks_initialize")
 

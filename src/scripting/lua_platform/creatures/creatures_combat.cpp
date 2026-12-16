@@ -407,22 +407,21 @@ sol::table knockback_character(
     const character_knockback_options options =
         read_character_knockback_options( requested_options );
     sol::state_view state( lua );
-    std::optional<game_handle_error> error;
-    Character *character = resolve_exact_character(
-                               handle, runtime_generation,
-                               world_generation, error );
-    if( character == nullptr ) {
-        return make_game_error_result( state, *error );
+    const native_handle_result<Creature> resolved =
+        handle.resolve_creature( runtime_generation, world_generation );
+    if( !resolved ) {
+        return make_game_error_result( state, *resolved.error );
     }
+    Creature *const creature = resolved.value;
     ccb::sim::WorldRuntime *const rt =
-        character->world() != nullptr ? character->world() : runtime_generation.world_runtime();
+        creature->world() != nullptr ? creature->world() : runtime_generation.world_runtime();
     if( rt == nullptr || rt->active_map_context() == nullptr || rt->sim_ops() == nullptr ) {
         return make_game_error_result( state, {
             "unavailable", "services.characters.knockback requires an active game"
         } );
     }
     map &here = rt->current_map();
-    const tripoint_bub_ms actor_position = character->pos_bub( here );
+    const tripoint_bub_ms actor_position = creature->pos_bub( here );
     const tripoint_bub_ms target = options.target ?
                                    combat_bub_position( rt, *options.target ) : actor_position;
     tripoint_bub_ms direction = options.direction ?

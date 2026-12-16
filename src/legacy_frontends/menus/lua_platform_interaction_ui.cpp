@@ -29,6 +29,7 @@
 #include "legacy_frontends/output_ui.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "legacy_frontends/menus/popup.h"
+#include "domains/map/map_scale_constants.h"
 #include "domains/combat/ranged.h"
 #include "legacy_frontends/menus/uilist.h"
 
@@ -58,10 +59,10 @@ std::optional<tripoint_bub_ms> choose_visible_map_square_ui(
         popup.on_top( true );
         popup.message( "%s", message );
     }
-    avatar viewpoint;
-    ccb::domains::character::set_pos_abs_only( viewpoint, get_avatar().pos_abs() );
+    avatar &viewpoint = get_avatar();
+    const int effective_range = range > 0 ? range : MAX_VIEW_DISTANCE;
     const target_handler::trajectory trajectory =
-        target_handler::mode_select_only( viewpoint, range );
+        target_handler::mode_select_only( viewpoint, effective_range );
     if( trajectory.empty() ) {
         return std::nullopt;
     }

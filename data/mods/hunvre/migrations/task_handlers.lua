@@ -1,0 +1,12 @@
+local task_migrations = require("std.task_migrations")
+
+task_migrations.migrate_task("hunvre", "eoc:EOC_INTERACT_AIRLOCK", "hunvre:elevator.interact_airlock")
+task_migrations.migrate_task("hunvre", "eoc:EOC_elevator_call_down_start", "hunvre:elevator.call_down_start")
+task_migrations.migrate_task("hunvre", "eoc:EOC_elevator_controls", "hunvre:elevator.controls")
+task_migrations.migrate_task("hunvre", "eoc:EOC_elevator_controls_call", "hunvre:elevator.controls_call")
+task_migrations.migrate_task("hunvre", "eoc:EOC_elevator_decontamination", "hunvre:elevator.decontamination")
+task_migrations.migrate_task("hunvre", "eoc:EOC_elevator_state_check", "hunvre:elevator.state_check")
+task_migrations.migrate_task("hunvre", "hunvre_blackout_due", "hunvre:ship_systems.blackout_due")
+task_migrations.migrate_task("hunvre", "hunvre_weather_due", "hunvre:ship_systems.weather_due")
+task_migrations.migrate_task("hunvre", "hunvre_oneirosis_due", "hunvre:ship_systems.oneirosis_due")
+task_migrations.migrate_task("hunvre", "hunvre_oneirosis_hallucinations_due", "hunvre:ship_systems.oneirosis_hallucinations_due")

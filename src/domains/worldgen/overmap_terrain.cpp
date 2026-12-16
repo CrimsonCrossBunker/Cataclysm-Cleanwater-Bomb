@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "domains/systems/cached_options.h"
-#include "domains/worldgen/overmap_terrain_split_internal.h"
+#include "domains/worldgen/overmap_terrain_internal.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/catacharset.h"
@@ -29,8 +29,6 @@ using oter_type_id = int_id<oter_type_t>;
 using oter_type_str_id = string_id<oter_type_t>;
 
 ////////////////
-static oter_id ot_null;
-
 const oter_type_t oter_type_t::null_type{};
 
 namespace
@@ -175,11 +173,24 @@ const oter_t &string_id<oter_t>::obj() const
     return terrains.obj( *this );
 }
 
+namespace
+{
+oter_id resolve_ot_null()
+{
+    return terrains.convert( oter_str_id::NULL_ID(), oter_id( 0 ), false );
+}
+} // namespace
+
 /** @relates string_id */
 template<>
 int_id<oter_t> string_id<oter_t>::id() const
 {
-    return terrains.convert( *this, ot_null );
+    const int_id<oter_t> invalid_sentinel( -1 );
+    const int_id<oter_t> found = terrains.convert( *this, invalid_sentinel, false );
+    if( found != invalid_sentinel ) {
+        return found;
+    }
+    return terrains.convert( *this, resolve_ot_null(), true );
 }
 
 /** @relates int_id */
@@ -205,11 +216,6 @@ template<>
 const string_id<oter_t> &int_id<oter_t>::id() const
 {
     return terrains.convert( *this );
-}
-
-static void set_oter_ids()   // FIXME: constify
-{
-    ot_null         = oter_str_id::NULL_ID();
 }
 
 std::string overmap_land_use_code::get_symbol() const
@@ -291,87 +297,6 @@ bool is_water_body_not_shore( const oter_id &ter )
 bool is_ocean( const oter_id &ter )
 {
     return ter->is_ocean() || ter->is_ocean_shore();
-}
-
-bool is_road( const oter_id &ter )
-{
-    return ter->is_road();
-}
-
-bool is_highway( const oter_id &ter )
-{
-    return ter->is_highway();
-}
-
-bool is_highway_reserved( const oter_id &ter )
-{
-    return ter->is_highway_reserved();
-}
-
-bool is_highway_special( const oter_id &ter )
-{
-    return ter->is_highway_special();
-}
-
-bool is_ot_match( const std::string &name, const oter_id &oter,
-                  const ot_match_type match_type )
-{
-    static const auto is_ot = []( const std::string & otype, const oter_id & oter ) {
-        return otype == oter.id().str();
-    };
-
-    static const auto is_ot_type = []( const std::string & otype, const oter_id & oter ) {
-        // Is a match if the base type is the same which will allow for handling rotations/linear features
-        // but won't incorrectly match other locations that happen to contain the substring.
-        return otype == oter->get_type_id().str();
-    };
-
-    static const auto is_ot_subtype = []( const std::string & otype, const oter_id & oter ) {
-        // Is a match if the base type and linear subtype (end/straight/curved/tee/four_way) are the same which will allow for handling rotations of linear features
-        // but won't incorrectly match other locations that happen to contain the substring.
-        return otype == oter->get_mapgen_id();
-    };
-
-    static const auto is_ot_prefix = []( const std::string & otype, const oter_id & oter ) {
-        const size_t oter_size = oter.id().str().size();
-        const size_t compare_size = otype.size();
-        if( compare_size > oter_size ) {
-            return false;
-        }
-
-        const auto &oter_str = oter.id();
-        if( oter_str.str().compare( 0, compare_size, otype ) != 0 ) {
-            return false;
-        }
-
-        // check if it's a full match
-        if( compare_size == oter_size ) {
-            return true;
-        }
-
-        // only okay for partial if next char is an underscore
-        return oter_str.str()[compare_size] == '_';
-    };
-
-    static const auto is_ot_contains = []( const std::string & otype, const oter_id & oter ) {
-        // Checks for any partial match.
-        return strstr( oter.id().c_str(), otype.c_str() );
-    };
-
-    switch( match_type ) {
-        case ot_match_type::exact:
-            return is_ot( name, oter );
-        case ot_match_type::type:
-            return is_ot_type( name, oter );
-        case ot_match_type::subtype:
-            return is_ot_subtype( name, oter );
-        case ot_match_type::prefix:
-            return is_ot_prefix( name, oter );
-        case ot_match_type::contains:
-            return is_ot_contains( name, oter );
-        default:
-            return false;
-    }
 }
 
 namespace io
@@ -529,9 +454,9 @@ void oter_vision::check() const
 
 namespace overmap_terrain_internal
 {
-const oter_id &ot_null_id()
+oter_id ot_null_id()
 {
-    return ot_null;
+    return resolve_ot_null();
 }
 oter_id insert_terrain( const oter_t &peer )
 {
@@ -593,7 +518,6 @@ void overmap_terrains::finalize()
 {
     terrain_types.finalize();
     pending_oter_type_ids.clear();
-    set_oter_ids();
 }
 
 void overmap_terrains::reset()
@@ -666,54 +590,3 @@ std::string enum_to_string<oter_type_t::see_costs>( oter_type_t::see_costs data 
     return "none";
 }
 } // namespace io
-
-static const std::array<std::string, 4> suffixes = {{ "_north", "_west", "_south", "_east" }};
-
-std::string_view oter_no_dir( const oter_id &oter )
-{
-    std::string_view base_oter_id = oter.id().str();
-    for( const std::string &suffix : suffixes ) {
-        if( string_ends_with( base_oter_id, suffix ) ) {
-            base_oter_id = base_oter_id.substr( 0, base_oter_id.size() - suffix.size() );
-        }
-    }
-    return base_oter_id;
-}
-
-std::string_view oter_no_dir_or_connections( const oter_id &oter )
-{
-    std::string_view base_oter_id = oter_no_dir( oter );
-    for( const std::string &suffix : om_lines::mapgen_suffixes ) {
-        if( string_ends_with( base_oter_id, suffix ) ) {
-            base_oter_id = base_oter_id.substr( 0, base_oter_id.size() - suffix.size() );
-        }
-    }
-    for( const auto &connection_type : om_lines::all ) {
-        if( string_ends_with( base_oter_id, connection_type.suffix ) ) {
-            base_oter_id = base_oter_id.substr( 0, base_oter_id.size() - connection_type.suffix.size() );
-        }
-    }
-    return base_oter_id;
-}
-
-int oter_get_rotation( const oter_id &oter )
-{
-    std::string base_oter_id = oter.id().c_str();
-    for( size_t i = 0; i < suffixes.size(); ++i ) {
-        if( string_ends_with( base_oter_id, suffixes[i] ) ) {
-            return i;
-        }
-    }
-    return 0;
-}
-
-std::string oter_get_rotation_string( const oter_id &oter )
-{
-    std::string base_oter_id = oter.id().c_str();
-    for( const std::string &suffix : suffixes ) {
-        if( string_ends_with( base_oter_id, suffix ) ) {
-            return suffix;
-        }
-    }
-    return "";
-}

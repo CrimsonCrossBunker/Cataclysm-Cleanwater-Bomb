@@ -382,8 +382,12 @@ std::optional<int> iuse::spray_can( Character *p, item *it, const tripoint_bub_m
 }
 
 std::optional<int> iuse::handle_ground_graffiti( Character &p, item *it, const std::string &prefix,
-        map *here, const tripoint_bub_ms &where )
+        map *here, const tripoint_bub_ms &where,
+        const std::optional<std::string> &preselected_text )
 {
+    if( preselected_text.has_value() ) {
+        return apply_ground_graffiti( p, it, here, where, *preselected_text, ter_t_grave_new );
+    }
     const std::string default_text = ccb::domains::maps::has_graffiti_at( *( here ), where ) ?
                                      ccb::domains::maps::graffiti_at( *( here ), where ) : std::string();
     const ccb::protocol::ChoiceAnswer *const input_ans = ccb::sim::ChoiceSession::query_active(

@@ -14,7 +14,7 @@
 #include "options_helpers.h"
 #include "domains/systems/string_formatter.h"
 
-TEST_CASE( "time_duration_to_string", "[calendar][nogame]" )
+TEST_CASE( "time_duration_to_string", "[calendar]" )
 {
     calendar::set_season_length( 91 );
     CHECK( to_string( 10_seconds ) == "10 seconds" );
@@ -37,7 +37,7 @@ TEST_CASE( "time_duration_to_string", "[calendar][nogame]" )
     CHECK( to_string( 3650_days ) == "10 years and 1 week" );
 }
 
-TEST_CASE( "time_duration_to_string_eternal_season", "[calendar][nogame]" )
+TEST_CASE( "time_duration_to_string_eternal_season", "[calendar]" )
 {
     calendar::set_season_length( 91 );
     calendar::set_eternal_season( true );
@@ -54,7 +54,7 @@ TEST_CASE( "time_duration_to_string_eternal_season", "[calendar][nogame]" )
     REQUIRE( calendar::season_from_default_ratio() == Approx( 1.0f ) );
 }
 
-TEST_CASE( "opening_dates_ignore_eternal_season", "[calendar][nogame]" )
+TEST_CASE( "opening_dates_ignore_eternal_season", "[calendar]" )
 {
     const bool was_eternal = calendar::eternal_season();
     const int old_length = to_days<int>( calendar::season_length() );

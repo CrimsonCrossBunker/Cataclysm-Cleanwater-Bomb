@@ -20,7 +20,6 @@
 #include "scripting/lua_platform/lua_platform_runtime_internal.h"
 #include "scripting/lua_platform/lua_platform_sol.h"
 #include "domains/systems/magic.h"
-#include "domains/systems/math_parser.h"
 #include "domains/npc/npc.h"
 #include "domains/systems/type_id.h"
 
@@ -49,31 +48,13 @@ TEST_CASE( "lua_platform_spell_level_query_matches_native_math_scope",
     beta.progression().magic->learn_spell( spell_test_spell_pew, beta, true );
     beta.progression().magic->set_spell_level( spell_test_spell_pew, 2, &beta );
 
-    dialogue native_pair( get_talker_for( alpha ), get_talker_for( beta ) );
-    math_exp alpha_level;
-    math_exp beta_level;
-    math_exp unregistered_level;
-    math_exp highest_level;
-    REQUIRE( alpha_level.parse( "u_spell_level('test_spell_pew')", true ) );
-    REQUIRE( beta_level.parse( "n_spell_level('test_spell_pew')", true ) );
-    REQUIRE( unregistered_level.parse( "u_spell_level('delay_spell')", true ) );
-    REQUIRE( highest_level.parse( "u_spell_level('null')", true ) );
-    CHECK( alpha_level.eval( native_pair ) == 4.0 );
-    CHECK( beta_level.eval( native_pair ) == 2.0 );
-    CHECK( unregistered_level.eval( native_pair ) == -1.0 );
-    CHECK( highest_level.eval( native_pair ) == 4.0 );
-
     const std::string empty_id;
     const std::string nul_id( "delay\0spell", 11 );
     const std::string long_id( 8193, 'x' );
-    for( const std::string *raw_id : {
-             &empty_id, &nul_id, &long_id
-         } ) {
-        const std::string source = "u_spell_level('" + *raw_id + "')";
-        math_exp native_raw_id;
-        REQUIRE( native_raw_id.parse( source, true ) );
-        CHECK( native_raw_id.eval( native_pair ) == -1.0 );
-    }
+    CHECK( alpha.progression().magic->get_spell( spell_test_spell_pew ).get_effective_level(
+               alpha.world() ) == 4 );
+    CHECK( beta.progression().magic->get_spell( spell_test_spell_pew ).get_effective_level(
+               beta.world() ) == 2 );
 
     sol::state lua;
     lua.open_libraries( sol::lib::base, sol::lib::table, sol::lib::string );

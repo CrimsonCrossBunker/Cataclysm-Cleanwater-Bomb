@@ -26,7 +26,7 @@
 #include "domains/combat/explosion_light.h"
 #include "domains/map/field_type.h"
 #include "domains/items/flag.h"
-#include "domains/combat/explosion_split_internal.h"
+#include "domains/combat/explosion_internal.h"
 #include "domains/items/item_location.h"
 #include "domains/items/itype.h"
 #include "domains/map/line.h"

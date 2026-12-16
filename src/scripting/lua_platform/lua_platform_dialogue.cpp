@@ -235,8 +235,8 @@ std::string context::sample_technique( const bool critical, const bool dodge_cou
     const ::dialogue &d = require_state().dialogue_ref();
     const std::vector<matec_id> excluded = detail::read_technique_blacklist(
             blacklist, "dialogue context sample_technique" );
-    const const_talker *alpha = d.const_actor( false );
-    const const_talker *beta = d.const_actor( true );
+    const const_talker *alpha = d.has_alpha ? d.const_actor( false ) : nullptr;
+    const const_talker *beta = d.has_beta ? d.const_actor( true ) : nullptr;
     const Creature *target = beta ? beta->get_const_creature() : nullptr;
     if( alpha == nullptr || target == nullptr ) {
         throw std::invalid_argument(
@@ -337,6 +337,17 @@ void context::set_speaker_variable_string( const std::string &key, const std::st
     }
 }
 
+void context::set_interlocutor_variable_string( const std::string &key,
+        const std::string &value ) const
+{
+    ::dialogue &d = require_action_write_state().dialogue_ref();
+    if( d.has_beta ) {
+        if( talker *const interlocutor = d.actor( true ) ) {
+            interlocutor->set_value( key, value );
+        }
+    }
+}
+
 void context::grant_item_to_speaker( const script_game_id &item_type ) const
 {
     ::dialogue &d = require_action_write_state().dialogue_ref();
@@ -351,7 +362,7 @@ void context::grant_item_to_speaker( const script_game_id &item_type ) const
         throw std::invalid_argument(
             "dialogue grant_item_to_speaker requires a registered item type" );
     }
-    talker *const speaker = d.actor( false );
+    talker *const speaker = d.has_alpha ? d.actor( false ) : nullptr;
     if( speaker == nullptr ) {
         throw std::runtime_error(
             "dialogue grant_item_to_speaker requires a live native speaker" );
@@ -462,8 +473,8 @@ bool context::purchase_pet(
         }
     }
 
-    talker *const buyer = d.actor( false );
-    talker *const seller = d.actor( true );
+    talker *const buyer = d.has_alpha ? d.actor( false ) : nullptr;
+    talker *const seller = d.has_beta ? d.actor( true ) : nullptr;
     if( buyer == nullptr || seller == nullptr ) {
         throw std::runtime_error(
             "dialogue purchase_pet requires live alpha and beta talkers" );
@@ -579,9 +590,13 @@ std::string context::gendered_text( const std::string &text,
     GenderMap genders;
     for( const std::string &participant : participants ) {
         if( participant == "speaker" ) {
-            genders["u"] = d.actor( false )->get_grammatical_genders();
+            if( d.has_alpha && d.const_actor( false ) != nullptr ) {
+                genders["u"] = d.const_actor( false )->get_grammatical_genders();
+            }
         } else if( participant == "interlocutor" ) {
-            genders["npc"] = d.actor( true )->get_grammatical_genders();
+            if( d.has_beta && d.const_actor( true ) != nullptr ) {
+                genders["npc"] = d.const_actor( true )->get_grammatical_genders();
+            }
         } else {
             throw std::invalid_argument( "dialogue gendered_text participants must be speaker or interlocutor" );
         }
@@ -640,14 +655,16 @@ sol::object context::get_string( const std::string &key ) const
 sol::object context::speaker_variable_string( const std::string &key ) const
 {
     state &current = require_state();
-    const const_talker *actor = current.dialogue_ref().const_actor( false );
+    const ::dialogue &d = current.dialogue_ref();
+    const const_talker *actor = d.has_alpha ? d.const_actor( false ) : nullptr;
     return native_variable_string( current.lua_state, actor ? actor->maybe_get_value( key ) : nullptr );
 }
 
 sol::object context::interlocutor_variable_string( const std::string &key ) const
 {
     state &current = require_state();
-    const const_talker *actor = current.dialogue_ref().const_actor( true );
+    const ::dialogue &d = current.dialogue_ref();
+    const const_talker *actor = d.has_beta ? d.const_actor( true ) : nullptr;
     return native_variable_string( current.lua_state, actor ? actor->maybe_get_value( key ) : nullptr );
 }
 

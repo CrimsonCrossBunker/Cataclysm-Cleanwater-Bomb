@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local state = require("spell_state")
 local catalog = require("spell_catalog")
 local services = ccb.services
@@ -84,15 +85,43 @@ local function check_experience(character, maximum_levels)
     end
 end
 
+hooks.define {
+    id = "sorcerer:xp_progression.check_experience",
+    kind = "action",
+    params = { actor = "character", maximum_levels = "integer?" },
+    run = function(p)
+        check_experience(p.actor, p.maximum_levels or 100)
+        return true
+    end,
+}
+
 ccb.runtime.handler("sorcerer_check_experience", function(character)
-    check_experience(character, 100)
+    return hooks.call("sorcerer:xp_progression.check_experience", {
+        actor = character,
+        maximum_levels = 100,
+    })
 end)
 
+hooks.define {
+    id = "sorcerer:xp_progression.kill_experience",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = p and p.actor or nil
+        if character then
+            return hooks.call("sorcerer:xp_progression.check_experience", {
+                actor = character,
+                maximum_levels = 1,
+            })
+        end
+        return false
+    end,
+}
+
 ccb.runtime.handler("sorcerer_kill_experience", function(event)
-    local character = event.actors.speaker or event.actors.killer
-    if character then
-        check_experience(character, 1)
-    end
+    return hooks.call("sorcerer:xp_progression.kill_experience", {
+        actor = event.actors.speaker or event.actors.killer,
+    })
 end)
 ccb.runtime.on("game:character_kills_monster", "sorcerer_kill_experience")
 

@@ -56,7 +56,7 @@
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
 
-#include "domains/map/map_field_split_internal.h"
+#include "domains/map/map_field_internal.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const itype_id itype_rock( "rock" );

@@ -42,6 +42,8 @@ class WorldRuntime;
 namespace cata::lua_platform
 {
 
+class HookRegistry;
+
 struct handler_definition {
     int payload_version = 1;
     sol::protected_function callback;
@@ -111,6 +113,11 @@ class runtime : public std::enable_shared_from_this<runtime>
             std::string effect_handler;
             std::string interval_handler;
             std::string due_variable;
+            std::string hook_id;
+            std::string deact_key;
+            std::optional<std::int64_t> fixed_interval;
+            sol::protected_function interval_fn;
+            bool avatar_only = false;
         };
 
         struct declarative_dialogue_topic {
@@ -183,7 +190,7 @@ class runtime : public std::enable_shared_from_this<runtime>
         std::optional<std::size_t> tileset_registry_generation;
         std::unordered_map<std::string, handler_definition> handlers;
         std::unordered_map<std::string, std::map<int, task_payload_migration>>
-                task_migrations;
+        task_migrations;
         std::unordered_map<std::string, std::vector<std::string>> subscriptions;
         struct hook_subscription {
             std::string handler_id;
@@ -214,7 +221,11 @@ class runtime : public std::enable_shared_from_this<runtime>
         bool avatar_death_callback = false;
         bool native_enchantment_random = false;
         bool world_is_ready = false;
+        bool presentation_canvas_open = false;
         ccb::sim::WorldRuntime *world_runtime = nullptr;
+        std::vector<std::string> mod_dependencies;
+        std::size_t mod_load_index = 0;
+        std::shared_ptr<HookRegistry> hook_registry;
 };
 
 namespace detail
@@ -265,7 +276,7 @@ class callback_scope
         explicit callback_scope( runtime &owner, bool native_enchantment_random = false ) :
             owner_( owner ), previous_character_( owner.callback_character ),
             previous_native_enchantment_random_( std::exchange( owner.native_enchantment_random,
-                    native_enchantment_random ) ) {
+                native_enchantment_random ) ) {
             ++owner_.callback_depth;
         }
         callback_scope( runtime &owner, Character *character );
@@ -493,6 +504,7 @@ std::string invoke_ordered_dialogue_line(
 
 void start_runtime_event_bridge( ccb::sim::WorldRuntime *world );
 void stop_runtime_event_bridge( ccb::sim::WorldRuntime *world = nullptr );
+void freeze_and_dispatch_hooks( ccb::sim::WorldRuntime *world );
 void clear_orphan_runtime_records();
 
 void install_runtime_callback_api( const std::shared_ptr<runtime> &value,

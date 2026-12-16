@@ -75,7 +75,6 @@ struct items_content_transaction::impl {
     std::vector<skill_registration> skills;
     std::vector<vitamin_registration> vitamins;
     std::vector<json_flag_registration> json_flags;
-    std::vector<math_function_registration> math_functions;
     std::vector<material_registration> materials;
     std::vector<std::shared_ptr<item_migration_definition_data>> item_migrations;
     std::vector<std::pair<itype_id, std::optional<std::vector<migration>>>> item_migration_undo;
@@ -102,7 +101,6 @@ struct items_content_transaction::impl {
     std::vector<std::pair<skill_id, std::optional<Skill>>> skill_undo;
     std::vector<std::pair<vitamin_id, std::optional<vitamin>>> vitamin_undo;
     std::vector<std::pair<flag_id, std::optional<json_flag>>> json_flag_undo;
-    std::vector<std::pair<jmath_func_id, std::optional<jmath_func>>> math_function_undo;
     std::vector<std::pair<damage_type_id, std::optional<damage_type>>> damage_type_undo;
     std::vector<std::pair<material_id, std::optional<material_type>>> material_undo;
     std::vector<std::pair<ammotype, std::optional<ammunition_type>>> ammunition_type_undo;
@@ -148,7 +146,6 @@ struct items_content_transaction::impl {
         std::set<std::string> skill_ids;
         std::set<std::string> vitamin_ids;
         std::set<std::string> json_flag_ids;
-        std::set<std::string> math_function_ids;
         std::set<std::string> damage_type_ids;
         std::set<std::string> declared_item_ids;
         std::set<std::string> item_migration_ids;
@@ -270,6 +267,8 @@ struct items_content_transaction::impl {
 
     void append_fingerprint_catalogs( items_content_fingerprint_phase phase,
                                       std::uint64_t &state ) const;
+    void append_fingerprint_table_phase( items_content_fingerprint_phase phase,
+                                         std::uint64_t &state ) const;
     void append_fingerprint_definitions( std::uint64_t &state ) const;
     void append_fingerprint_recipes( std::uint64_t &state ) const;
 

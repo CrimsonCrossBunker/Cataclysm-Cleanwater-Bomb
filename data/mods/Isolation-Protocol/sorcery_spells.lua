@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 local effects = services.effects
@@ -190,24 +191,51 @@ local function event_actor(event, field)
     return event.actors[field] or services.characters.avatar()
 end
 
-local function interrupt_destruction(actor)
-    if has_effect(actor, destruction, -1) then checked(effects.remove(actor, destruction)) end
-end
+hooks.define {
+    id = "isolation_protocol:sorcery_spells.interrupt_destruction",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local actor = p and p.actor or nil
+        if has_effect(actor, destruction, -1) then
+            checked(effects.remove(actor, destruction))
+            return true
+        end
+        return false
+    end,
+}
 
 ccb.runtime.handler("iso_sorcery_on_ranged_attack", function(event)
-    interrupt_destruction(event_actor(event, "attacker"))
+    return hooks.call("isolation_protocol:sorcery_spells.interrupt_destruction", {
+        actor = event_actor(event, "attacker"),
+    })
 end)
 ccb.runtime.on("game:character_ranged_attacks_monster", "iso_sorcery_on_ranged_attack")
 
 ccb.runtime.handler("iso_sorcery_on_move", function(event)
-    interrupt_destruction(event_actor(event, "avatar_id"))
+    return hooks.call("isolation_protocol:sorcery_spells.interrupt_destruction", {
+        actor = event_actor(event, "avatar_id"),
+    })
 end)
 ccb.runtime.on("game:avatar_moves", "iso_sorcery_on_move")
 
+hooks.define {
+    id = "isolation_protocol:sorcery_spells.on_cast",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local actor = p and p.actor or nil
+        if has_effect(actor, destruction, -1) and not has_effect(actor, destruction_preventer, -1) then
+            checked(effects.remove(actor, destruction))
+            return true
+        end
+        return false
+    end,
+}
+
 ccb.runtime.handler("iso_sorcery_on_cast", function(event)
-    local actor = event_actor(event, "character")
-    if has_effect(actor, destruction, -1) and not has_effect(actor, destruction_preventer, -1) then
-        checked(effects.remove(actor, destruction))
-    end
+    return hooks.call("isolation_protocol:sorcery_spells.on_cast", {
+        actor = event_actor(event, "character"),
+    })
 end)
 ccb.runtime.on("game:spellcasting_finish", "iso_sorcery_on_cast")

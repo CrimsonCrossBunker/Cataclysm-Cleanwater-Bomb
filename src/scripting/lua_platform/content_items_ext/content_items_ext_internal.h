@@ -395,10 +395,6 @@ void vitamin_flag( const std::shared_ptr<owner_token> &token, vitamin_definition
                    const std::string &id );
 void json_flag_conflicts_with( const std::shared_ptr<owner_token> &token,
                                json_flag_definition_data &def, const std::string &id );
-void math_function_arguments( const std::shared_ptr<owner_token> &token,
-                              math_function_definition_data &def, std::int64_t count );
-void math_function_returns( const std::shared_ptr<owner_token> &token,
-                            math_function_definition_data &def, const std::string &expression );
 void material_resistance( const std::shared_ptr<owner_token> &token,
                           material_definition_data &def,
                           const std::string &damage_id, double value );
@@ -454,8 +450,6 @@ std::shared_ptr<skill_definition_data> build_skill_definition(
 std::shared_ptr<vitamin_definition_data> build_vitamin_definition(
     const std::shared_ptr<owner_token> &token, const sol::table &options );
 std::shared_ptr<json_flag_definition_data> build_json_flag_definition(
-    const std::shared_ptr<owner_token> &token, const sol::table &options );
-std::shared_ptr<math_function_definition_data> build_math_function_definition(
     const std::shared_ptr<owner_token> &token, const sol::table &options );
 std::shared_ptr<damage_type_definition_data> build_damage_type_definition(
     const std::shared_ptr<owner_token> &token, const sol::table &options );

@@ -42,7 +42,7 @@ class content_transaction;
 class creatures_content_transaction;
 } // namespace cata::lua_platform
 
-#include "domains/creatures/mtype_hdr_types.h" // IWYU pragma: export
+#include "domains/creatures/mtype_types.h" // IWYU pragma: export
 
 struct mtype {
     private:

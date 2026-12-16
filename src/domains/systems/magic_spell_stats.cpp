@@ -30,12 +30,12 @@
 #include "domains/systems/event_bus.h"
 #include "domains/map/field.h"
 #include "domains/systems/generic_factory.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/items/inventory.h"
 #include "domains/systems/localized_comparator.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/map_query_ops.h"
-#include "domains/systems/math_parser_jmath.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/mongroup.h"
 #include "domains/creatures/monster.h"
@@ -573,21 +573,43 @@ bool spell::can_cast( const Character &guy, std::map<magic_type_id, bool> &succe
     }
 }
 
-void spell::use_components( Character &guy ) const
+bool spell::use_components( Character &guy ) const
 {
     if( type->spell_components.is_empty() ) {
-        return;
+        return true;
     }
     const requirement_data &spell_components = type->spell_components.obj();
-    // if we're here, we're assuming the Character has the correct components (using can_cast())
+    // Select all required components and tools first so a pending or cancelled
+    // ChoiceSession prompt never leaves components partially consumed or casts free.
     temp_crafting_inventory map_inv;
     map_inv.form_from_map( guy.pos_bub(), 0, &guy, false );
+    std::vector<comp_selection<item_comp>> selected_items;
+    selected_items.reserve( spell_components.get_components().size() );
     for( const std::vector<item_comp> &comp_vec : spell_components.get_components() ) {
-        guy.consume_items( ccb::domains::character::select_item_component( guy,  comp_vec, 1, map_inv ), 1 );
+        comp_selection<item_comp> sel =
+            ccb::domains::character::select_item_component( guy, comp_vec, 1, map_inv );
+        if( sel.use_from == usage_from::cancel ) {
+            return false;
+        }
+        selected_items.push_back( std::move( sel ) );
     }
+    std::vector<comp_selection<tool_comp>> selected_tools;
+    selected_tools.reserve( spell_components.get_tools().size() );
     for( const std::vector<tool_comp> &tool_vec : spell_components.get_tools() ) {
-        ccb::domains::character::consume_tools( guy,  ccb::domains::character::select_tool_component( guy,  tool_vec, 1, map_inv ), 1 );
+        comp_selection<tool_comp> sel =
+            ccb::domains::character::select_tool_component( guy, tool_vec, 1, map_inv );
+        if( sel.use_from == usage_from::cancel ) {
+            return false;
+        }
+        selected_tools.push_back( std::move( sel ) );
     }
+    for( const comp_selection<item_comp> &sel : selected_items ) {
+        guy.consume_items( sel, 1 );
+    }
+    for( const comp_selection<tool_comp> &sel : selected_tools ) {
+        ccb::domains::character::consume_tools( guy, sel, 1 );
+    }
+    return true;
 }
 
 bool spell::check_if_component_in_hand( Character &guy ) const
@@ -608,61 +630,5 @@ bool spell::check_if_component_in_hand( Character &guy ) const
 
     // if it isn't in hand, return false
     return false;
-}
-
-int spell_type::get_difficulty( const Creature &caster ) const
-{
-    const_dialogue d( get_const_talker_for( caster ), nullptr );
-    return difficulty.evaluate( d );
-}
-
-int spell::get_difficulty( const Creature &caster ) const
-{
-    const_dialogue d( get_const_talker_for( caster ), nullptr );
-    return type->difficulty.evaluate( d ) + temp_difficulty_adjustment;
-}
-
-mod_id spell::get_src() const
-{
-    return type->src_mod;
-}
-
-int spell::casting_time( const Character &guy, bool ignore_encumb ) const
-{
-    // casting time in moves
-    int casting_time = 0;
-    const_dialogue d( get_const_talker_for( guy ), nullptr );
-    if( type->base_casting_time.evaluate( d ) < type->final_casting_time.evaluate( d ) ) {
-        casting_time = std::min( static_cast<int>( type->final_casting_time.evaluate( d ) ),
-                                 static_cast<int>( std::round( type->base_casting_time.evaluate( d ) +
-                                     type->casting_time_increment.evaluate( d ) *
-                                     get_effective_level( guy.world() ) ) ) );
-    } else if( type->base_casting_time.evaluate( d ) > type->final_casting_time.evaluate( d ) ) {
-        casting_time = std::max( static_cast<int>( type->final_casting_time.evaluate( d ) ),
-                                 static_cast<int>( std::round( type->base_casting_time.evaluate( d ) +
-                                     type->casting_time_increment.evaluate( d ) *
-                                     get_effective_level( guy.world() ) ) ) );
-    } else {
-        casting_time = type->base_casting_time.evaluate( d );
-    }
-
-    casting_time = guy.enchantment_cache->modify_value( enchant_vals::mod::CASTING_TIME_MULTIPLIER,
-        casting_time );
-
-    if( !ignore_encumb && temp_somatic_difficulty_multiplyer > 0 ) {
-        if( !has_flag( spell_flag::NO_LEGS ) ) {
-            // the first 20 points of encumbrance combined is ignored
-            const int legs_encumb = std::max( 0,
-                                              ccb::domains::character::avg_encumb_of_limb_type( guy,  bp_type::leg ) - 10 );
-            casting_time += legs_encumb * 3 * temp_somatic_difficulty_multiplyer;
-        }
-        if( has_flag( spell_flag::SOMATIC ) && !guy.has_flag( json_flag_SUBTLE_SPELL ) ) {
-            // the first 20 points of encumbrance combined is ignored
-            const int arms_encumb = std::max( 0,
-                                              ccb::domains::character::avg_encumb_of_limb_type( guy,  bp_type::arm ) - 10 );
-            casting_time += arms_encumb * 2 * temp_somatic_difficulty_multiplyer;
-        }
-    }
-    return std::max( casting_time * temp_cast_time_multiplyer, 0.0f );
 }
 

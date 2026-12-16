@@ -224,6 +224,7 @@ bool invoke_technique_combat_predicate(
     payload["target_size"] = static_cast<int>( target.get_size() );
     payload["attacker_strength"] = attacker.get_str();
     payload["target_grab_strength"] = defender ? defender->get_grab_strength() : 0;
+    payload["target_bodytype"] = std::string( target.creature_bodytype() );
 
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );

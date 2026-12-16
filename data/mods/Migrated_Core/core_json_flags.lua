@@ -24,7 +24,7 @@ local function replace_json_flags(entries)
             if taste_modifier == nil then
                 taste_modifier = 0
             end
-            local definition = content.JsonFlag {
+            local flag = content.JsonFlag {
                 id = spec.id,
                 info = spec.info,
                 name = spec.name,
@@ -37,10 +37,10 @@ local function replace_json_flags(entries)
             }
             if spec.conflicts_with then
                 for _, flag_id in ipairs(spec.conflicts_with) do
-                    definition:conflicts_with(flag_id)
+                    flag:conflicts_with(flag_id)
                 end
             end
-            content.replace(definition)
+            content.replace(flag)
         end
     end
 end
@@ -719,7 +719,6 @@ replace_json_flags {
     { id = "CARGO", info = "You can store items here." },
     { id = "CTRL_ELECTRONIC", info = "You can 'e'xamine the tile to access the electronic controls.  If there are vehicle controls installed in the same spot, you can also use the vehicle control key (default '^')." },
     { id = "CONTROLS", info = "With a seat or saddle, you drive from here.  You can 'e'xamine the tile to access the controls, or use the vehicle control key (default '^')." },
-    { id = "EOC_ACTIVATION", info = "Enables an associated EOC to be triggered from the vehicle control menu." },
     { id = "SMART_ENGINE_CONTROLLER", info = "When active, turns engines on and off automatically." },
     { id = "COVERED", info = "Illuminated items in this space will not illuminate nearby squares." },
     { id = "CURTAIN", info = "Closed, it prevents people from seeing through the curtain.  A door motor allows you to remotely open or close it from the vehicle controls." },

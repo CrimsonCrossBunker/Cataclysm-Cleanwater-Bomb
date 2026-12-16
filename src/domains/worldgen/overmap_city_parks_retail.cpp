@@ -20,6 +20,7 @@ static const overmap_special_id overmap_special_abandonedwarehouse_1( "abandoned
 static const overmap_special_id overmap_special_apartments_con_new( "apartments_con_new" );
 static const overmap_special_id overmap_special_apartments_mod_new( "apartments_mod_new" );
 static const overmap_special_id overmap_special_bank( "bank" );
+static const overmap_special_id overmap_special_hospital( "hospital" );
 static const overmap_special_id overmap_special_house_01( "house_01" );
 static const overmap_special_id overmap_special_house_02( "house_02" );
 static const overmap_special_id overmap_special_house_03( "house_03" );
@@ -271,14 +272,14 @@ urban_region_profile region_profile_for( std::string_view code, const std::strin
         p.multifamily_core = 36;
         p.multifamily_edge = 18;
     } else if( code_in( code, {
-    "US-NJ", "US-CA", "US-MA", "US-NY", "US-CT", "US-RI", "US-MD", "US-IL", "US-HI", "US-DC", "US-DE"
-} ) ) {
+        "US-NJ", "US-CA", "US-MA", "US-NY", "US-CT", "US-RI", "US-MD", "US-IL", "US-HI", "US-DC", "US-DE"
+    } ) ) {
         p.gun_scale = 28;
     } else if( code_in( code, {
-    "US-TX", "US-FL", "US-GA", "US-AL", "US-MS", "US-LA", "US-SC", "US-TN", "US-KY", "US-AR",
-    "US-MO", "US-KS", "US-OK", "US-NE", "US-SD", "US-ND", "US-MT", "US-WY", "US-ID", "US-UT",
-    "US-AZ", "US-AK", "US-WV", "US-NH", "US-ME", "US-VT"
-} ) ) {
+        "US-TX", "US-FL", "US-GA", "US-AL", "US-MS", "US-LA", "US-SC", "US-TN", "US-KY", "US-AR",
+        "US-MO", "US-KS", "US-OK", "US-NE", "US-SD", "US-ND", "US-MT", "US-WY", "US-ID", "US-UT",
+        "US-AZ", "US-AK", "US-WV", "US-NH", "US-ME", "US-VT"
+    } ) ) {
         p.gun_scale = 180;
     }
 
@@ -340,7 +341,8 @@ overmap_special_id pick_regional_retail( const ccb::sim::WorldRuntime *world,
     constexpr std::size_t catalog_size = std::size( retail_catalog );
     static const std::array<overmap_special_id, catalog_size> resolved = [] {
         std::array<overmap_special_id, catalog_size> ids;
-        for( std::size_t i = 0; i < catalog_size; ++i ) {
+        for( std::size_t i = 0; i < catalog_size; ++i )
+        {
             ids[i] = overmap_special_id( retail_catalog[i].id );
         }
         return ids;
@@ -352,7 +354,7 @@ overmap_special_id pick_regional_retail( const ccb::sim::WorldRuntime *world,
             continue;
         }
         weights[i] = std::max( 0, scale_retail_weight( retail_catalog[i], p, zone, mixed_downtown,
-                               rural_town ) );
+            rural_town ) );
         total += weights[i];
     }
     if( total <= 0 ) {
@@ -445,7 +447,7 @@ const urban_buildings &buildings_for( urban_zone zone )
             },
             {   {
                     overmap_special_school, overmap_special_urban_library,
-                    overmap_special_urban_35_hospital
+                    overmap_special_hospital, overmap_special_urban_35_hospital
                 },
                 {
                     overmap_special_s_library, overmap_special_s_library_2,

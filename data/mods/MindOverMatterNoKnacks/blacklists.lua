@@ -1,50 +1,68 @@
 local ccb = require("ccb")
 local content = ccb.content
 
--- Native profession blacklists
-do
-local definition = content.Blacklist {
-    kind = "profession",
-    whitelist = false,
-}
-definition:entry("psi_new_psychic")
-definition:entry("psi_biokinetic_athlete")
-definition:entry("psi_clairsentient_doomseer")
-definition:entry("psi_electrokinetic_engineer")
-definition:entry("psi_photokinetic_magician")
-definition:entry("psi_pyrokinetic_firestarter")
-definition:entry("psi_telekinetic_testsubject")
-definition:entry("psi_telepath_interrogater")
-definition:entry("psi_teleporter_slider")
-definition:entry("psi_vitakinetic_healer")
-definition:entry("psi_fifth_sun_cuauhpilli_special_forces")
-definition:entry("newly_biokinetic")
-definition:entry("mid_biokinetic")
-definition:entry("late_biokinetic")
-definition:entry("newly_clairsentient")
-definition:entry("mid_clairsentient")
-definition:entry("late_clairsentient")
-definition:entry("newly_electrokinetic")
-definition:entry("mid_electrokinetic")
-definition:entry("late_electrokinetic")
-definition:entry("newly_photokinetic")
-definition:entry("mid_photokinetic")
-definition:entry("late_photokinetic")
-definition:entry("newly_pyrokinetic")
-definition:entry("mid_pyrokinetic")
-definition:entry("late_pyrokinetic")
-definition:entry("newly_telekinetic")
-definition:entry("mid_telekinetic")
-definition:entry("late_telekinetic")
-definition:entry("newly_telepath")
-definition:entry("mid_telepath")
-definition:entry("late_telepath")
-definition:entry("newly_teleporter")
-definition:entry("mid_teleporter")
-definition:entry("late_teleporter")
-definition:entry("gateway_teleporter")
-definition:entry("newly_vitakinetic")
-definition:entry("mid_vitakinetic")
-definition:entry("late_vitakinetic")
-content.add(definition)
+local function add_blacklists(entries)
+    for _, spec in ipairs(entries) do
+        local fields = {}
+        for key, value in pairs(spec) do
+            if key ~= "calls" then
+                fields[key] = value
+            end
+        end
+        local entry = content.Blacklist(fields)
+        if spec.calls then
+            for _, call in ipairs(spec.calls) do
+                entry[call[1]](entry, table.unpack(call, 2))
+            end
+        end
+        content.add(entry)
+    end
 end
+
+add_blacklists {
+    {
+        kind = "profession",
+        whitelist = false,
+        calls = {
+            { "entry", "psi_new_psychic" },
+            { "entry", "psi_biokinetic_athlete" },
+            { "entry", "psi_clairsentient_doomseer" },
+            { "entry", "psi_electrokinetic_engineer" },
+            { "entry", "psi_photokinetic_magician" },
+            { "entry", "psi_pyrokinetic_firestarter" },
+            { "entry", "psi_telekinetic_testsubject" },
+            { "entry", "psi_telepath_interrogater" },
+            { "entry", "psi_teleporter_slider" },
+            { "entry", "psi_vitakinetic_healer" },
+            { "entry", "psi_fifth_sun_cuauhpilli_special_forces" },
+            { "entry", "newly_biokinetic" },
+            { "entry", "mid_biokinetic" },
+            { "entry", "late_biokinetic" },
+            { "entry", "newly_clairsentient" },
+            { "entry", "mid_clairsentient" },
+            { "entry", "late_clairsentient" },
+            { "entry", "newly_electrokinetic" },
+            { "entry", "mid_electrokinetic" },
+            { "entry", "late_electrokinetic" },
+            { "entry", "newly_photokinetic" },
+            { "entry", "mid_photokinetic" },
+            { "entry", "late_photokinetic" },
+            { "entry", "newly_pyrokinetic" },
+            { "entry", "mid_pyrokinetic" },
+            { "entry", "late_pyrokinetic" },
+            { "entry", "newly_telekinetic" },
+            { "entry", "mid_telekinetic" },
+            { "entry", "late_telekinetic" },
+            { "entry", "newly_telepath" },
+            { "entry", "mid_telepath" },
+            { "entry", "late_telepath" },
+            { "entry", "newly_teleporter" },
+            { "entry", "mid_teleporter" },
+            { "entry", "late_teleporter" },
+            { "entry", "gateway_teleporter" },
+            { "entry", "newly_vitakinetic" },
+            { "entry", "mid_vitakinetic" },
+            { "entry", "late_vitakinetic" },
+        },
+    },
+}

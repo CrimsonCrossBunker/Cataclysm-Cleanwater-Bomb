@@ -52,7 +52,7 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 
-#include "domains/combat/ballistics_split_internal.h"
+#include "domains/combat/ballistics_internal.h"
 
 static const ammo_effect_str_id ammo_effect_BOUNCE( "BOUNCE" );
 static const ammo_effect_str_id ammo_effect_DRAW_AS_LINE( "DRAW_AS_LINE" );

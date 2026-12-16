@@ -124,7 +124,6 @@ static int suffer_addiction( const addiction_id &aid, const int intens, Characte
 
 TEST_CASE( "hardcoded_and_json_addictions", "[addiction]" )
 {
-    REQUIRE( addiction_test_nicotine->get_effect().is_null() );
     REQUIRE( !addiction_test_nicotine->get_builtin().empty() );
 
     Character &u = get_player_character();

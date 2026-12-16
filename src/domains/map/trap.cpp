@@ -155,10 +155,6 @@ void trap::load( const JsonObject &jo, std::string_view source )
     // TODO: Is there a generic_factory version of this?
     if( jo.has_string( "action" ) ) {
         const std::string action_name = jo.get_string( "action" );
-        if( action_name == "eocs" ) {
-            jo.throw_error_at( "action",
-                               "Trap action \"eocs\" is retired; migrate to Lua Platform trap handler" );
-        }
         act = trap_function_from_string( action_name );
     } else if( !was_loaded ) {
         jo.throw_error( "Missing mandatory member \"action\"" );
@@ -173,9 +169,6 @@ void trap::load( const JsonObject &jo, std::string_view source )
             lua_trigger->throw_error( "Lua trap requires a registered trigger handler name" );
         }
         lua_platform_mod = source;
-        if( jo.get_string( "action", "" ) == "none" ) {
-            eocs.clear();
-        }
     } else if( jo.has_member( "action" ) ) {
         lua_platform_mod.clear();
         lua_platform_trigger_handler.clear();
@@ -195,10 +188,6 @@ void trap::load( const JsonObject &jo, std::string_view source )
                                R"(Can't use "spell_data" without specifying "action": "spell")" );
         }
         optional( jo, was_loaded, "spell_data", spell_data );
-    }
-    if( jo.has_member( "eocs" ) ) {
-        jo.throw_error_at( "eocs",
-                           "Trap \"eocs\" is retired; migrate to Lua Platform trap handler" );
     }
     optional( jo, was_loaded, "trigger_weight", trigger_weight );
     optional( jo, was_loaded, "sound_threshold", sound_threshold );

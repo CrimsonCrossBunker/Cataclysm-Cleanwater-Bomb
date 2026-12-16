@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local id = services.types.id
 local time = services.time
@@ -42,73 +43,94 @@ local function exposed_to_sunlight(character)
         and not has_effect(character, shroud)
 end
 
-local function burn(character)
-    if not has_effect(character, burning) then
-        return
-    end
-
-    add_permanent(character, limiter)
-    local resilience = services.effects.get(character, id("effect", "effect_vampiric_resilience"),
-        id("body_part", "bp_null"))
-    local resilient = resilience.ok and resilience.value.intensity > -1
-    if not resilience.ok and resilience.error.code ~= "not_found" then
-        error(resilience.error.message)
-    end
-    local chance = resilient and 120 or 30
-    local on_fire = id("effect", "onfire")
-    local fire_duration = time.duration(30, "turn")
-    for _, part in ipairs(parts) do
-        if services.random.native_float(0, 1) <= 1 / chance then
-            add_effect(character, on_fire, fire_duration, { body_part = id("body_part", part) })
+hooks.define {
+    id = "xedra:anathema_sunlight.sun_burn",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not has_effect(character, burning) then
+            return
         end
-    end
 
-    local text = ccb.services.translate("You are burning in the sunlight!  Your burn chance is 1 in <context_val:vampire_burning_chance>.")
-    services.messages.add(value(services.text.expand_for(
-        text, character, nil, nil, { vampire_burning_chance = chance }, true)), "debug")
-    ccb.tasks.after_character_turn(character, 1, burn_task)
-end
+        add_permanent(character, limiter)
+        local resilience = services.effects.get(character, id("effect", "effect_vampiric_resilience"),
+            id("body_part", "bp_null"))
+        local resilient = resilience.ok and resilience.value.intensity > -1
+        if not resilience.ok and resilience.error.code ~= "not_found" then
+            error(resilience.error.message)
+        end
+        local chance = resilient and 120 or 30
+        local on_fire = id("effect", "onfire")
+        local fire_duration = time.duration(30, "turn")
+        for _, part in ipairs(parts) do
+            if services.random.native_float(0, 1) <= 1 / chance then
+                add_effect(character, on_fire, fire_duration, { body_part = id("body_part", part) })
+            end
+        end
 
-local function schedule_sunrise()
-    local now = time.now()
-    local turns = (now:sunrise() - now).turns
-    if turns < 0 then
-        turns = turns + time.duration(1, "day").turns
-    end
-    ccb.tasks.ensure_avatar_turn(turns, sunrise_task)
-end
+        local text = ccb.services.translate("You are burning in the sunlight!  Your burn chance is 1 in <context_val:vampire_burning_chance>.")
+        services.messages.add(value(services.text.expand_for(
+            text, character, nil, nil, { vampire_burning_chance = chance }, true)), "debug")
+        hooks.schedule(1, "xedra:anathema_sunlight.sun_burn", { actor = character })
+    end,
+}
+
+hooks.define {
+    id = "xedra:anathema_sunlight.sunrise_tick",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        if has_weakness(p.actor) and exposed_to_sunlight(p.actor) then
+            hooks.call("xedra:anathema_sunlight.sun_burn", { actor = p.actor })
+        end
+    end,
+}
+
+hooks.every {
+    id = "xedra:anathema_sunlight.sunrise_tick",
+    scope = "character",
+    avatar_only = true,
+    interval = function()
+        local now = time.now()
+        local turns = (now:sunrise() - now).turns
+        if turns <= 0 then
+            turns = turns + time.duration(1, "day").turns
+        end
+        return math.max(1, turns)
+    end,
+}
 
 ccb.runtime.handler(burn_task, function(task)
-    burn(task.character)
+    hooks.call("xedra:anathema_sunlight.sun_burn", { actor = task.character })
 end)
 
 ccb.runtime.handler(sunrise_task, function(task)
-    if has_weakness(task.character) and exposed_to_sunlight(task.character) then
-        burn(task.character)
-    end
-    schedule_sunrise()
+    hooks.call("xedra:anathema_sunlight.sunrise_tick", { actor = task.character })
 end)
 
-ccb.runtime.handler("anathema_schedule_sunrise", function(event)
-    if event.actors.character.subtype == "avatar" then
-        schedule_sunrise()
-    end
-end)
-ccb.runtime.on("character_ready", "anathema_schedule_sunrise")
+hooks.define {
+    id = "xedra:anathema_sunlight.move_in_sunlight",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = (p and p.actor) or services.creatures.avatar()
+        if not has_weakness(character) then
+            return
+        end
+        if exposed_to_sunlight(character) then
+            add_permanent(character, burning)
+            if not has_effect(character, limiter) then
+                hooks.call("xedra:anathema_sunlight.sun_burn", { actor = character })
+            end
+        else
+            value(services.effects.remove(character, id("effect", burning)))
+            value(services.effects.remove(character, id("effect", limiter)))
+        end
+    end,
+}
 
 ccb.runtime.handler("anathema_move_in_sunlight", function()
-    local character = services.creatures.avatar()
-    if not has_weakness(character) then
-        return
-    end
-    if exposed_to_sunlight(character) then
-        add_permanent(character, burning)
-        if not has_effect(character, limiter) then
-            burn(character)
-        end
-    else
-        value(services.effects.remove(character, id("effect", burning)))
-        value(services.effects.remove(character, id("effect", limiter)))
-    end
+    hooks.call("xedra:anathema_sunlight.move_in_sunlight", { actor = services.creatures.avatar() })
 end)
 ccb.runtime.on("game:avatar_moves", "anathema_move_in_sunlight")

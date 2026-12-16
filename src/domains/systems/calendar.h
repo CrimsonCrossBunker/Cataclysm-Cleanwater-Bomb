@@ -433,7 +433,7 @@ time_duration range( const ccb::sim::WorldRuntime *world, time_duration lo, time
 bool ratio( const ccb::sim::WorldRuntime *world, const time_duration &a, const time_duration &b );
 } // namespace ccb::sim::random
 
-/** Time unit literal operators live in calendar_hdr_queries.h (included below). */
+/** Time unit literal operators live in calendar_queries.h (included below). */
 
 /**
  * A point in the game time. Use `calendar::turn` to get the current point.
@@ -560,6 +560,6 @@ constexpr time_point turn_max = time_point::from_turn( INT_MAX );
 
 } // namespace calendar
 
-#include "domains/systems/calendar_hdr_queries.h" // IWYU pragma: export
+#include "domains/systems/calendar_queries.h" // IWYU pragma: export
 
 #endif // CATA_SRC_CALENDAR_H

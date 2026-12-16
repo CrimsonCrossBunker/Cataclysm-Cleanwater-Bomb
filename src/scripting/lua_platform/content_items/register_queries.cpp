@@ -38,7 +38,6 @@ items_content_staged_ids items_content_transaction::staged_ids() const
     collect( pimpl_->skills, result.skills );
     collect( pimpl_->vitamins, result.vitamins );
     collect( pimpl_->json_flags, result.json_flags );
-    collect( pimpl_->math_functions, result.math_functions );
     collect( pimpl_->damage_types, result.damage_types );
     collect( pimpl_->materials, result.materials );
     collect( pimpl_->proficiencies, result.proficiencies );
@@ -72,10 +71,6 @@ bool items_content_transaction::defines_vitamin( const std::string_view id ) con
 bool items_content_transaction::defines_json_flag( const std::string_view id ) const
 {
     return defines_registration( pimpl_->json_flags, id );
-}
-bool items_content_transaction::defines_math_function( const std::string_view id ) const
-{
-    return defines_registration( pimpl_->math_functions, id );
 }
 bool items_content_transaction::defines_damage_type( const std::string_view id ) const
 {
@@ -213,10 +208,6 @@ bool items_content_transaction::defines_vitamin( std::string_view ) const
     return false;
 }
 bool items_content_transaction::defines_json_flag( std::string_view ) const
-{
-    return false;
-}
-bool items_content_transaction::defines_math_function( std::string_view ) const
 {
     return false;
 }

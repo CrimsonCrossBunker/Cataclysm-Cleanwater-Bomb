@@ -24,6 +24,7 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_path.h"
 #include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/systems/safe_reference.h"
 #include "domains/creatures/creature_tracker.h"
@@ -51,7 +52,9 @@
 #include "domains/systems/enums.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_uid.h"
+#include "scripting/lua_platform/hook_registry.h"
 #include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/rt_lifecycle/task_migration.h"
 #include "scripting/lua_platform/lua_platform_runtime.h"
 #include "scripting/lua_platform/lua_platform_state.h"
 #include "domains/systems/math_parser_diag_value.h"
@@ -133,12 +136,21 @@ void notify_character_ready( Character &actor, bool new_character )
 
 void notify_character_conditions_changed( Character &actor )
 {
+    if( actor.get_all_body_parts( get_body_part_flags::only_main ).empty() ) {
+        return;
+    }
+    const character_action_guard lifetime( actor );
     for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
-        if( !owner || !owner->world_is_ready ||
-            owner->subscriptions.count( "character_conditions_changed" ) == 0 ) {
+        if( !owner || !owner->world_is_ready ) {
             continue;
         }
-        const character_action_guard lifetime( actor );
+        rt_lifecycle_detail::reactivate_character_recurring_hooks( *owner, actor, lifetime );
+        if( !lifetime ) {
+            return;
+        }
+        if( owner->subscriptions.count( "character_conditions_changed" ) == 0 ) {
+            continue;
+        }
         dispatch_character_lifecycle( *owner, "character_conditions_changed", actor );
         if( !lifetime ) {
             return;
@@ -241,6 +253,7 @@ void runtime_world_ready( bool new_game, ccb::sim::WorldRuntime *world,
             owner->world_is_ready = true;
         }
     }
+    detail::freeze_and_dispatch_hooks( world );
     if( finish_native_load ) {
         finish_native_load();
     }
@@ -297,6 +310,7 @@ void resume_world_ready_for_tests( ccb::sim::WorldRuntime *const world )
     if( target_world != nullptr ) {
         detail::start_runtime_event_bridge( target_world );
     }
+    detail::freeze_and_dispatch_hooks( target_world );
 }
 
 void runtime_before_save()
@@ -385,6 +399,122 @@ void invoke_character_task( Character &actor, time_point due, const std::string 
     }
 }
 
+namespace
+{
+
+void process_legacy_character_recurring(
+    runtime &owner, const runtime::character_recurring_registration &registration,
+    Character &character, const character_action_guard &lifetime,
+    const std::int64_t now )
+{
+    const std::string failure_key = registration.due_variable + ':' +
+                                    std::to_string( character.getID().get_value() );
+    const std::optional<std::int64_t> due =
+        rt_lifecycle_detail::read_character_recurring_due( character, registration.due_variable );
+    const bool first_schedule = !due.has_value();
+    if( due && *due > now ) {
+        return;
+    }
+    if( owner.callback_depth >= 16 ) {
+        return;
+    }
+    sol::table payload = owner.lua->create_table();
+    payload["character"] = platform_creature_handle( owner, character );
+    payload["first_schedule"] = first_schedule;
+    if( due ) {
+        payload["due_turn"] = *due;
+        payload["overdue_turns"] = nonnegative_turn_difference( now, *due );
+    } else {
+        payload["due_turn"] = sol::nil;
+        payload["overdue_turns"] = 0;
+    }
+    if( !first_schedule ) {
+        const auto effect = owner.handlers.find( registration.effect_handler );
+        if( effect == owner.handlers.end() ) {
+            return;
+        }
+        sol::protected_function callback = effect->second.callback;
+        callback_scope scope( owner, &character );
+        const sol::protected_function_result result = callback( payload );
+        if( !result.valid() ) {
+            report_callback_error( owner, registration.effect_handler, result );
+        }
+    }
+    if( !lifetime ) {
+        return;
+    }
+    const auto interval = owner.handlers.find( registration.interval_handler );
+    if( interval == owner.handlers.end() ) {
+        return;
+    }
+    sol::protected_function interval_callback = interval->second.callback;
+    callback_scope scope( owner, &character );
+    const sol::protected_function_result interval_result = interval_callback( payload );
+    if( !lifetime ) {
+        return;
+    }
+    std::optional<std::int64_t> interval_turns;
+    if( interval_result.valid() && interval_result.return_count() == 1 &&
+        interval_result.get_type() == sol::type::number ) {
+        const double raw = interval_result.get<double>();
+        if( std::isfinite( raw ) && raw >= 1.0 &&
+            raw <= static_cast<double>( maximum_character_recurrence_turns ) &&
+            std::trunc( raw ) == raw ) {
+            interval_turns = static_cast<std::int64_t>( raw );
+        }
+    } else if( !interval_result.valid() ) {
+        report_callback_error( owner, registration.interval_handler, interval_result );
+    }
+    if( !interval_turns ) {
+        if( owner.reported_character_recurring_failures.insert( failure_key ).second ) {
+            DebugLog( D_ERROR, D_MAIN )
+                    << "Lua-first character recurrence '" << owner.mod_id
+                    << ':' << registration.interval_handler
+                    << "' must return one integral interval from 1 through "
+                    << maximum_character_recurrence_turns;
+        }
+        character.set_value(
+            registration.due_variable,
+            static_cast<double>(
+                now > std::numeric_limits<std::int64_t>::max() -
+                maximum_character_recurrence_turns ?
+                std::numeric_limits<std::int64_t>::max() :
+                now + maximum_character_recurrence_turns ) );
+        return;
+    }
+    owner.reported_character_recurring_failures.erase( failure_key );
+    if( now > std::numeric_limits<std::int64_t>::max() - *interval_turns ) {
+        character.set_value(
+            registration.due_variable,
+            static_cast<double>( std::numeric_limits<std::int64_t>::max() ) );
+    } else {
+        character.set_value( registration.due_variable, static_cast<double>( now + *interval_turns ) );
+    }
+}
+
+} // namespace
+
+void detail::freeze_and_dispatch_hooks( ccb::sim::WorldRuntime *const world )
+{
+    const std::vector<std::shared_ptr<runtime>> &runtimes = detail::active_runtime_values();
+    if( runtimes.empty() ) {
+        return;
+    }
+    const std::shared_ptr<HookRegistry> registry =
+        ensure_session_hook_registry( runtimes, world );
+    if( registry->is_frozen() ) {
+        return;
+    }
+    registry->freeze( runtimes );
+    for( const std::shared_ptr<runtime> &owner : runtimes ) {
+        if( owner && owner->world_is_ready &&
+            owner->subscriptions.count( "hooks_frozen" ) != 0 ) {
+            sol::table snapshot = registry->build_frozen_snapshot( *owner );
+            dispatch_lifecycle( *owner, "hooks_frozen", snapshot );
+        }
+    }
+}
+
 void runtime_process_character_recurring( Character &character )
 {
     const character_action_guard lifetime( character );
@@ -396,110 +526,16 @@ void runtime_process_character_recurring( Character &character )
         if( !owner || !owner->world_is_ready ) {
             continue;
         }
-        for( const runtime::character_recurring_registration &registration :
-             owner->character_recurring_handlers ) {
-            const std::string failure_key = registration.due_variable + ':' +
-                                            std::to_string( character.getID().get_value() );
-            std::optional<std::int64_t> due;
-            if( const diag_value *stored = character.maybe_get_value(
-                                               registration.due_variable ) ) {
-                const double raw = stored->dbl();
-                // INT64_MAX rounds up to 2^63 as a double. That value must not
-                // reach the integer cast; use the exact, exclusive upper bound.
-                const double upper_bound =
-                    -static_cast<double>( std::numeric_limits<std::int64_t>::min() );
-                if( std::isfinite( raw ) && raw >= 0.0 && raw < upper_bound &&
-                    std::trunc( raw ) == raw ) {
-                    due = static_cast<std::int64_t>( raw );
-                }
-            }
-            const bool first_schedule = !due.has_value();
-            if( due && *due > now ) {
-                continue;
-            }
-            if( owner->callback_depth >= 16 ) {
-                continue;
-            }
-            sol::table payload = owner->lua->create_table();
-            payload["character"] = platform_creature_handle( *owner, character );
-            payload["first_schedule"] = first_schedule;
-            if( due ) {
-                payload["due_turn"] = *due;
-                payload["overdue_turns"] = nonnegative_turn_difference( now, *due );
+        for( std::size_t idx = 0; idx < owner->character_recurring_handlers.size(); ++idx ) {
+            if( !owner->character_recurring_handlers[idx].hook_id.empty() ) {
+                rt_lifecycle_detail::process_hook_character_recurring(
+                    *owner, idx, character, lifetime, now );
             } else {
-                payload["due_turn"] = sol::nil;
-                payload["overdue_turns"] = 0;
-            }
-            if( !first_schedule ) {
-                const auto effect = owner->handlers.find(
-                                        registration.effect_handler );
-                if( effect == owner->handlers.end() ) {
-                    continue;
-                }
-                sol::protected_function callback = effect->second.callback;
-                callback_scope scope( *owner, &character );
-                const sol::protected_function_result result = callback( payload );
-                if( !result.valid() ) {
-                    report_callback_error(
-                        *owner, registration.effect_handler, result );
-                }
+                process_legacy_character_recurring(
+                    *owner, owner->character_recurring_handlers[idx], character, lifetime, now );
             }
             if( !lifetime ) {
                 return;
-            }
-            const auto interval = owner->handlers.find(
-                                      registration.interval_handler );
-            if( interval == owner->handlers.end() ) {
-                continue;
-            }
-            sol::protected_function interval_callback = interval->second.callback;
-            callback_scope scope( *owner, &character );
-            const sol::protected_function_result interval_result =
-                interval_callback( payload );
-            if( !lifetime ) {
-                return;
-            }
-            std::optional<std::int64_t> interval_turns;
-            if( interval_result.valid() && interval_result.return_count() == 1 &&
-                interval_result.get_type() == sol::type::number ) {
-                const double raw = interval_result.get<double>();
-                if( std::isfinite( raw ) && raw >= 1.0 &&
-                    raw <= static_cast<double>( maximum_character_recurrence_turns ) &&
-                    std::trunc( raw ) == raw ) {
-                    interval_turns = static_cast<std::int64_t>( raw );
-                }
-            } else if( !interval_result.valid() ) {
-                report_callback_error(
-                    *owner, registration.interval_handler, interval_result );
-            }
-            if( !interval_turns ) {
-                if( owner->reported_character_recurring_failures.insert(
-                        failure_key ).second ) {
-                    DebugLog( D_ERROR, D_MAIN )
-                            << "Lua-first character recurrence '" << owner->mod_id
-                            << ':' << registration.interval_handler
-                            << "' must return one integral interval from 1 through "
-                            << maximum_character_recurrence_turns;
-                }
-                character.set_value(
-                    registration.due_variable,
-                    static_cast<double>(
-                        now > std::numeric_limits<std::int64_t>::max() -
-                        maximum_character_recurrence_turns ?
-                        std::numeric_limits<std::int64_t>::max() :
-                        now + maximum_character_recurrence_turns ) );
-                continue;
-            }
-            owner->reported_character_recurring_failures.erase( failure_key );
-            if( now > std::numeric_limits<std::int64_t>::max() -
-                *interval_turns ) {
-                character.set_value(
-                    registration.due_variable,
-                    static_cast<double>( std::numeric_limits<std::int64_t>::max() ) );
-            } else {
-                character.set_value(
-                    registration.due_variable,
-                    static_cast<double>( now + *interval_turns ) );
             }
         }
     }
@@ -523,7 +559,7 @@ std::vector<lua_turn_task> extract_due_turn_tasks( std::vector<lua_turn_task> &q
     }
     queue = std::move( remaining );
     std::stable_sort( due_tasks.begin(), due_tasks.end(),
-    []( const lua_turn_task & lhs, const lua_turn_task & rhs ) {
+                      []( const lua_turn_task & lhs, const lua_turn_task & rhs ) {
         return lhs.due < rhs.due;
     } );
     return due_tasks;

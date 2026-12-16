@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "scope": "world",
+  "mods": {
+    "ccb": {
+      "last_task_id": 2,
+      "values": {},
+      "tasks": [
+        {
+          "id": 1,
+          "handler": "eoc_glob:EOC_SINGULARITY_RECLAIMER_CHECK_KILL_AMOUNT",
+          "due_turn": 20,
+          "interval_turns": 60,
+          "owner_mod_id": "ccb",
+          "payload_version": 1,
+          "payload": {}
+        },
+        {
+          "id": 2,
+          "handler": "eoc_glob:EOC_SINGULARITY_RECLAIMER_SETUP",
+          "due_turn": 20,
+          "interval_turns": 0,
+          "owner_mod_id": "ccb",
+          "payload_version": 1,
+          "payload": {}
+        }
+      ]
+    },
+    "xedra_evolved": {
+      "last_task_id": 2,
+      "values": {},
+      "tasks": [
+        {
+          "id": 1,
+          "handler": "eoc:EOC_RESET_DREAM_COUNTER",
+          "due_turn": 10,
+          "interval_turns": 0,
+          "owner_mod_id": "xedra_evolved",
+          "payload_version": 1,
+          "payload": {}
+        },
+        {
+          "id": 2,
+          "handler": "eoc:EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW",
+          "due_turn": 20,
+          "interval_turns": 0,
+          "owner_mod_id": "xedra_evolved",
+          "payload_version": 1,
+          "payload": {}
+        }
+      ]
+    },
+    "mindovermatter": {
+      "last_task_id": 1,
+      "values": {},
+      "tasks": [
+        {
+          "id": 1,
+          "handler": "eoc:EOC_LIEUTENANT_SPAWN_SHADOW_PREMONITION",
+          "due_turn": 20,
+          "interval_turns": 0,
+          "owner_mod_id": "mindovermatter",
+          "payload_version": 1,
+          "payload": {}
+        }
+      ]
+    },
+    "no_hope": {
+      "last_task_id": 1,
+      "values": {},
+      "tasks": [
+        {
+          "id": 1,
+          "handler": "eoc:EOC_LIEUTENANT_SPAWN_SHADOW",
+          "due_turn": 20,
+          "interval_turns": 0,
+          "owner_mod_id": "no_hope",
+          "payload_version": 1,
+          "payload": {}
+        }
+      ]
+    }
+  }
+}

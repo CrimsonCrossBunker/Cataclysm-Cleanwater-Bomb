@@ -454,6 +454,11 @@ TEST_CASE( "shared_vehicle_open_checks_live_parts_and_inside_access",
     clear_avatar();
     clear_map_without_vision();
     clear_vehicles();
+    const on_out_of_scope cleanup( []() {
+        clear_vehicles();
+        clear_map_without_vision();
+        clear_avatar();
+    } );
     map &here = get_map();
     avatar &you = get_avatar();
     you.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );

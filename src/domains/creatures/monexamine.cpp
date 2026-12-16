@@ -45,7 +45,7 @@
 #include "sim/world/choice_session.h"
 #include "protocol/command.h"
 #include "sim/world/world_runtime.h"
-#include "domains/creatures/monexamine_split_internal.h"
+#include "domains/creatures/monexamine_internal.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_controlled( "controlled" );

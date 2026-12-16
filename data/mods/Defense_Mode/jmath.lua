@@ -1,12 +1,19 @@
+--- Native Lua wave-spawn formula for Defense Mode.
 local ccb = require("ccb")
-local content = ccb.content
+local services = ccb.services
 
--- Native jmath functions
-do
-local definition = content.MathFunction {
-    id = "wave_spawn_number",
-    arguments = 0,
-    expression = "max( 1, wave_number * diffulty_modifier )",
-}
-content.add(definition)
+local M = {}
+
+local function global_num(key)
+    local r = services.variables.get_global_number(key)
+    if r.ok and r.value and r.value.exists and r.value.value ~= nil then
+        return r.value.value
+    end
+    return 0
 end
+
+function M.wave_spawn_number()
+    return math.max(1, global_num("wave_number") * global_num("diffulty_modifier"))
+end
+
+return M

@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local runtime = ccb.runtime
 local id = services.types.id
@@ -69,16 +70,25 @@ local function in_glamour(character)
     return disguised(character)
 end
 
+hooks.define {
+    id = "xedra:changeling_glamours.break_in_combat",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if in_glamour(character) then
+            services.messages.add(services.translate("Effects are being removed"), "debug")
+            for _, effect in ipairs(combat_glamours) do remove_effect(character, effect) end
+            clear_disguise(character)
+        end
+        if has_trait(character, "BROWNIE_EASY_OVERLOOK") or has_trait(character, "BROWNIE_EASY_OVERLOOK2") then
+            add_effect(character, "effect_brownie_attacked_someone", 5)
+        end
+    end,
+}
+
 runtime.handler("break_glamours_in_combat", function(event)
-    local character = event_character(event)
-    if in_glamour(character) then
-        services.messages.add(services.translate("Effects are being removed"), "debug")
-        for _, effect in ipairs(combat_glamours) do remove_effect(character, effect) end
-        clear_disguise(character)
-    end
-    if has_trait(character, "BROWNIE_EASY_OVERLOOK") or has_trait(character, "BROWNIE_EASY_OVERLOOK2") then
-        add_effect(character, "effect_brownie_attacked_someone", 5)
-    end
+    hooks.call("xedra:changeling_glamours.break_in_combat", { actor = event_character(event) })
 end)
 for _, event in ipairs({
     "character_melee_attacks_monster", "character_melee_attacks_character",
@@ -87,37 +97,61 @@ for _, event in ipairs({
     runtime.on("game:" .. event, "break_glamours_in_combat")
 end
 
+hooks.define {
+    id = "xedra:changeling_glamours.break_on_cast",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local checker = "effect_changeling_using_glamour_removes_checker"
+        if not has_effect(character, checker) then return end
+        if has_effect(character, running) or has_effect(character, feigning) or has_effect(character, frozen) then
+            services.messages.add(services.translate("You cast a spell and effects are being removed"), "debug")
+            remove_effect(character, checker)
+            remove_effect(character, running)
+            remove_effect(character, feigning)
+            remove_effect(character, frozen)
+        else
+            remove_effect(character, checker)
+        end
+    end,
+}
+
 runtime.handler("break_glamours_on_cast", function(event)
-    local character = event_character(event)
-    local checker = "effect_changeling_using_glamour_removes_checker"
-    if not has_effect(character, checker) then return end
-    if has_effect(character, running) or has_effect(character, feigning) or has_effect(character, frozen) then
-        services.messages.add(services.translate("You cast a spell and effects are being removed"), "debug")
-        remove_effect(character, checker)
-        remove_effect(character, running)
-        remove_effect(character, feigning)
-        remove_effect(character, frozen)
-    else
-        remove_effect(character, checker)
-    end
+    hooks.call("xedra:changeling_glamours.break_on_cast", { actor = event_character(event) })
 end)
 runtime.on("game:spellcasting_finish", "break_glamours_on_cast")
 
-local function end_disguise(character)
-    if disguised(character) and character.subtype == "avatar" then
-        services.messages.add(services.translate("The glamour disguising you fades."), "bad")
-    end
-    clear_disguise(character)
-end
+hooks.define {
+    id = "xedra:changeling_glamours.end_nature_disguise",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if disguised(character) and character.subtype == "avatar" then
+            services.messages.add(services.translate("The glamour disguising you fades."), "bad")
+        end
+        clear_disguise(character)
+    end,
+}
+
+hooks.define {
+    id = "xedra:changeling_glamours.break_on_move",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if has_effect(character, feigning) or has_effect(character, frozen) or disguised(character) then
+            services.messages.add(services.translate("You moved and effects are being removed"), "debug")
+            remove_effect(character, feigning)
+            remove_effect(character, frozen)
+            hooks.call("xedra:changeling_glamours.end_nature_disguise", { actor = character })
+        end
+    end,
+}
 
 runtime.handler("break_glamours_on_move", function(event)
-    local character = event_character(event)
-    if has_effect(character, feigning) or has_effect(character, frozen) or disguised(character) then
-        services.messages.add(services.translate("You moved and effects are being removed"), "debug")
-        remove_effect(character, feigning)
-        remove_effect(character, frozen)
-        end_disguise(character)
-    end
+    hooks.call("xedra:changeling_glamours.break_on_move", { actor = event_character(event) })
 end)
 runtime.on("game:avatar_moves", "break_glamours_on_move")
 
@@ -158,13 +192,22 @@ end
 local immortal_traits = {
     "ARVORE", "IERDE", "HOMULLUS", "SALAMANDER", "SYLPH", "UNDINE", "VAMPIRE", "LILIN_TRAITS", "CHANGELING_MAGIC",
 }
+hooks.define {
+    id = "xedra:changeling_glamours.sleeping_mortal_target",
+    kind = "query",
+    params = { target = "creature?" },
+    run = function(p)
+        local target = p.target
+        if not is_character(target) or not has_effect(target, "sleep") then return false end
+        for _, trait in ipairs(immortal_traits) do
+            if has_trait(target, trait) then return false end
+        end
+        return true
+    end,
+}
+
 runtime.handler("sleeping_mortal_glamour_target", function(context)
-    local target = context.interlocutor
-    if not is_character(target) or not has_effect(target, "sleep") then return false end
-    for _, trait in ipairs(immortal_traits) do
-        if has_trait(target, trait) then return false end
-    end
-    return true
+    return hooks.query("xedra:changeling_glamours.sleeping_mortal_target", { target = context.interlocutor })
 end)
 
 local trauma_traits = {
@@ -174,56 +217,81 @@ local trauma_traits = {
 local dream_cooldown = "effect_changeling_gain_dreamdross_from_dreams"
 local dream_trauma = "effect_changeling_banquet_of_dreams_damage"
 
-runtime.handler("harvest_mortal_dreams", function(impact)
-    local target, caster = impact.target_creature, impact.caster
-    if not is_character(target) then return end
-    if has_effect(target, dream_cooldown) then
-        player_message(caster, services.translate("The mortal's dreams are fragile, evanescent things, not suitable for the harvest."), "bad")
-        return
-    end
-    local damaged = has_effect(target, dream_trauma)
-    local feast = not damaged and (has_effect(caster, "effect_changeling_active_banquet_of_dreams")
-        or (has_effect(caster, "effect_changeling_temporary_psychopath") and services.random.native_probability(1, 5)))
-    local skill = gramarye(caster)
-    local cooldown = 518400 + services.random.native_int(0, 259200) - (skill * 28800) * services.random.native_float(0.66666, 1.333333)
-    add_effect(target, dream_cooldown, cooldown)
+hooks.define {
+    id = "xedra:changeling_glamours.harvest_mortal_dreams",
+    kind = "action",
+    params = { actor = "creature?", target = "creature?" },
+    run = function(p)
+        local target, caster = p.target, p.actor
+        if not is_character(target) then return end
+        if has_effect(target, dream_cooldown) then
+            player_message(caster, services.translate("The mortal's dreams are fragile, evanescent things, not suitable for the harvest."), "bad")
+            return
+        end
+        local damaged = has_effect(target, dream_trauma)
+        local feast = not damaged and (has_effect(caster, "effect_changeling_active_banquet_of_dreams")
+            or (has_effect(caster, "effect_changeling_temporary_psychopath") and services.random.native_probability(1, 5)))
+        local skill = gramarye(caster)
+        local cooldown = 518400 + services.random.native_int(0, 259200) - (skill * 28800) * services.random.native_float(0.66666, 1.333333)
+        add_effect(target, dream_cooldown, cooldown)
 
-    local scraps, message
-    if damaged then
-        scraps = services.random.native_int(0, 2)
-        message = services.translate("You reach into the mortal's feeble dreams and pull what few scraps of dreamdross out as you can.")
-    elseif feast then
-        add_effect(target, dream_trauma, 1, { permanent = true })
-        local traits = mutation_ids(trauma_traits)
-        for _ = 1, 3 do checked(services.progression.grant_random_missing(target, "mutation", traits)) end
-        scraps = 12
-        for _ = 1, 5 do scraps = scraps + 4 + services.random.native_int(0, 4) end
-        message = services.translate("You reach into the mortal's and rip them out whole, filling both hands with a cascade of shining dreamdross.")
-    else
-        local doubled = services.random.native_probability(skill, 50)
-        scraps = 1 + services.random.native_int(0, 4)
-        if doubled then scraps = scraps + 1 + services.random.native_int(0, 4) end
-        message = services.translate("You reach into the mortal's dreams and coalesce them into shining dreamdross.")
-    end
-    if is_character(caster) then checked(services.inventory.receive_item(caster, id("item", "scrap_dreamdross"), scraps)) end
-    player_message(caster, message, "good")
+        local scraps, message
+        if damaged then
+            scraps = services.random.native_int(0, 2)
+            message = services.translate("You reach into the mortal's feeble dreams and pull what few scraps of dreamdross out as you can.")
+        elseif feast then
+            add_effect(target, dream_trauma, 1, { permanent = true })
+            local traits = mutation_ids(trauma_traits)
+            for _ = 1, 3 do checked(services.progression.grant_random_missing(target, "mutation", traits)) end
+            scraps = 12
+            for _ = 1, 5 do scraps = scraps + 4 + services.random.native_int(0, 4) end
+            message = services.translate("You reach into the mortal's and rip them out whole, filling both hands with a cascade of shining dreamdross.")
+        else
+            local doubled = services.random.native_probability(skill, 50)
+            scraps = 1 + services.random.native_int(0, 4)
+            if doubled then scraps = scraps + 1 + services.random.native_int(0, 4) end
+            message = services.translate("You reach into the mortal's dreams and coalesce them into shining dreamdross.")
+        end
+        if is_character(caster) then checked(services.inventory.receive_item(caster, id("item", "scrap_dreamdross"), scraps)) end
+        player_message(caster, message, "good")
+    end,
+}
+
+runtime.handler("harvest_mortal_dreams", function(impact)
+    hooks.call("xedra:changeling_glamours.harvest_mortal_dreams", {
+        actor = impact.caster,
+        target = impact.target_creature,
+    })
 end)
+
+hooks.define {
+    id = "xedra:changeling_glamours.disguise_as_nature",
+    kind = "action",
+    params = { target = "creature?" },
+    run = function(p)
+        local target = p.target
+        if not is_character(target) then return end
+        if not checked(services.creatures.snapshot(target)).outside then
+            player_message(target, services.translate("You need to be among nature to disguise yourself within nature."), "bad")
+            return
+        end
+        checked(services.progression.grant_random_missing(target, "mutation", mutation_ids(disguises)))
+        player_message(target, services.translate("You wrap yourself up in a glamour."), "good")
+        local traits, skill = heritage_count(target), gramarye(target)
+        local low = math.modf(traits * 22.5 + skill * 230 + 351)
+        local high = math.modf(traits * 57.5 + skill * 560 + 789)
+        hooks.schedule(services.random.native_int(low, high), "xedra:changeling_glamours.end_nature_disguise", {
+            actor = target,
+        })
+    end,
+}
 
 runtime.handler("disguise_changeling_as_nature", function(impact)
-    local target = impact.target_creature
-    if not is_character(target) then return end
-    if not checked(services.creatures.snapshot(target)).outside then
-        player_message(target, services.translate("You need to be among nature to disguise yourself within nature."), "bad")
-        return
-    end
-    checked(services.progression.grant_random_missing(target, "mutation", mutation_ids(disguises)))
-    player_message(target, services.translate("You wrap yourself up in a glamour."), "good")
-    local traits, skill = heritage_count(target), gramarye(target)
-    local low = math.modf(traits * 22.5 + skill * 230 + 351)
-    local high = math.modf(traits * 57.5 + skill * 560 + 789)
-    ccb.tasks.after_character_turn(target, services.random.native_int(low, high), "end_changeling_nature_disguise")
+    hooks.call("xedra:changeling_glamours.disguise_as_nature", { target = impact.target_creature })
 end)
-runtime.handler("end_changeling_nature_disguise", function(task) end_disguise(task.character) end)
+runtime.handler("end_changeling_nature_disguise", function(task)
+    hooks.call("xedra:changeling_glamours.end_nature_disguise", { actor = task.character })
+end)
 
 local function scaling(base, per_trait, per_skill, minimum)
     return function(traits, skill)
@@ -263,19 +331,28 @@ runtime.handler("changeling_glamour_stat", function(context)
     return spell[context.stat](heritage_count(character, spell.noble), gramarye(character))
 end)
 
+hooks.define {
+    id = "xedra:changeling_glamours.kindle_weapon",
+    kind = "action",
+    params = { target = "creature?" },
+    run = function(p)
+        local character = p.target
+        if not is_character(character) then return end
+        local traits, skill = heritage_count(character, true), gramarye(character)
+        if checked(services.creatures.snapshot(character)).has_weapon then
+            player_message(character, services.translate("Your weapon kindles into white-gold flame."), "good")
+            local duration = services.random.native_float(traits * 2.4 + skill * 26 + 278, traits * 8.8 + skill * 175 + 915)
+            add_effect(character, "effect_changeling_noble_burning_weapon", duration)
+        else
+            player_message(character, services.translate("Fires of Bealtaine requires a weapon to affect in order to take hold."), "bad")
+            local refund = spell_scaling.changeling_noble_burning_weapon_spell.base_energy_cost(traits, skill)
+            checked(services.spells.set_mana_raw(character, checked(services.spells.mana(character)).current + refund))
+        end
+    end,
+}
+
 runtime.handler("kindle_changeling_weapon", function(impact)
-    local character = impact.target_creature
-    if not is_character(character) then return end
-    local traits, skill = heritage_count(character, true), gramarye(character)
-    if checked(services.creatures.snapshot(character)).has_weapon then
-        player_message(character, services.translate("Your weapon kindles into white-gold flame."), "good")
-        local duration = services.random.native_float(traits * 2.4 + skill * 26 + 278, traits * 8.8 + skill * 175 + 915)
-        add_effect(character, "effect_changeling_noble_burning_weapon", duration)
-    else
-        player_message(character, services.translate("Fires of Bealtaine requires a weapon to affect in order to take hold."), "bad")
-        local refund = spell_scaling.changeling_noble_burning_weapon_spell.base_energy_cost(traits, skill)
-        checked(services.spells.set_mana_raw(character, checked(services.spells.mana(character)).current + refund))
-    end
+    hooks.call("xedra:changeling_glamours.kindle_weapon", { target = impact.target_creature })
 end)
 
 local limbs = { "head", "torso", "arm_r", "arm_l", "leg_r", "leg_l" }
@@ -301,13 +378,22 @@ local function heal_condition(target, cure, part)
     end
 end
 
-runtime.handler("heal_changeling_conditions", function(impact)
-    local target = impact.target_creature
-    if not target then return end
-    for _, cure in ipairs(cures) do
-        heal_condition(target, cure, cure.part)
-        if cure.limbs then
-            for _, part in ipairs(limbs) do heal_condition(target, cure, part) end
+hooks.define {
+    id = "xedra:changeling_glamours.heal_conditions",
+    kind = "action",
+    params = { target = "creature?" },
+    run = function(p)
+        local target = p.target
+        if not target then return end
+        for _, cure in ipairs(cures) do
+            heal_condition(target, cure, cure.part)
+            if cure.limbs then
+                for _, part in ipairs(limbs) do heal_condition(target, cure, part) end
+            end
         end
-    end
+    end,
+}
+
+runtime.handler("heal_changeling_conditions", function(impact)
+    hooks.call("xedra:changeling_glamours.heal_conditions", { target = impact.target_creature })
 end)

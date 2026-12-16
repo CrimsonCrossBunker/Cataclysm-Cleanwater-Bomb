@@ -352,7 +352,7 @@ void invoke_character_start_handler(
     std::string_view mod_id, std::string_view handler_id,
     Character &character );
 
-/** Dispatch a Lua-first recipe completion handler after legacy result EOCs. */
+/** Dispatch a Lua-first recipe completion handler. */
 void invoke_recipe_completion_handler(
     std::string_view recipe_id, std::string_view mod_id,
     std::string_view handler_id, Character &character, int batch );
@@ -399,21 +399,12 @@ std::optional<bool> invoke_technique_condition_handler(
     std::string_view phase, const Creature *target = nullptr );
 #else
 inline bool invoke_technique_combat_predicate(
-    std::string_view, std::string_view, const Character &, const Creature & )
-{
-    return false;
-}
+    std::string_view, std::string_view, const Character &, const Creature & ) { return false; }
 inline std::optional<double> invoke_technique_cooldown_handler(
-    std::string_view, std::string_view, std::string_view, const Character &, double )
-{
-    return std::nullopt;
-}
+    std::string_view, std::string_view, std::string_view, const Character &, double ) { return std::nullopt; }
 inline std::optional<bool> invoke_technique_condition_handler(
     std::string_view, std::string_view, std::string_view,
-    const Character &, std::string_view, const Creature * = nullptr )
-{
-    return std::nullopt;
-}
+    const Character &, std::string_view, const Creature * = nullptr ) { return std::nullopt; }
 #endif
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -424,10 +415,7 @@ std::optional<double> invoke_mounted_charge_damage_handler(
 #else
 inline std::optional<double> invoke_mounted_charge_damage_handler(
     std::string_view, std::string_view, std::string_view, const Character &,
-    const mounted_charge_profile &, int, double )
-{
-    return std::nullopt;
-}
+    const mounted_charge_profile &, int, double ) { return std::nullopt; }
 #endif
 struct grapple_plan {
     bool allowed = false;
@@ -457,16 +445,10 @@ std::optional<grapple_plan> invoke_technique_grapple_handler(
 #else
 inline std::optional<technique_position_plan> invoke_technique_position_handler(
     std::string_view, std::string_view, std::string_view,
-    const Character &, const tripoint_bub_ms &, std::string_view )
-{
-    return std::nullopt;
-}
+    const Character &, const tripoint_bub_ms &, std::string_view ) { return std::nullopt; }
 inline std::optional<grapple_plan> invoke_technique_grapple_handler(
     std::string_view, std::string_view, std::string_view,
-    const Character &, const Creature &, int, int )
-{
-    return std::nullopt;
-}
+    const Character &, const Creature &, int, int ) { return std::nullopt; }
 #endif
 
 /** Dispatch a Lua-first post-consumption item handler. */
@@ -475,7 +457,7 @@ void invoke_item_consumption_handler( std::string_view item_id,
                                       std::string_view handler_id,
                                       Character &character, item &consumed_item );
 
-/** Dispatch a Lua-first weakpoint effect handler after its legacy EOCs. */
+/** Dispatch a Lua-first weakpoint effect handler. */
 void invoke_weakpoint_effect_handler(
     std::string_view set_id, std::string_view weakpoint_id,
     std::string_view mod_id, std::string_view handler_id,
@@ -569,6 +551,13 @@ bool invoke_activity_type_handler( std::string_view activity_type_id,
 bool invoke_snippet_examine_handler( std::string_view snippet_id,
                                      std::string_view item_type_id,
                                      Character &character );
+
+/** Evaluate a named Lua magic progression/cost/failure handler. */
+std::optional<double> invoke_magic_formula_handler(
+    std::string_view mod_id, std::string_view handler_id,
+    std::string_view magic_type_id, std::string_view phase,
+    std::string_view spell_id, const Creature *caster = nullptr,
+    double input = 0.0 );
 
 /** Evaluate a native Lua magic-type policy; no handler yields std::nullopt. */
 std::optional<double> invoke_magic_type_number_handler(

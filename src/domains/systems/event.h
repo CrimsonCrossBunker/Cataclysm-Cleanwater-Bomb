@@ -524,6 +524,6 @@ struct event_spec<event_type::dimension_travel> {
 
 } // namespace cata
 
-#include "domains/systems/event_hdr_class.h" // IWYU pragma: export
+#include "domains/systems/event_class.h" // IWYU pragma: export
 
 #endif // CATA_SRC_EVENT_H

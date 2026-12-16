@@ -1,7 +1,30 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local variables = services.variables
 local id = services.types.id
+
+local function has_scheduled_hook(character, hook_id)
+    local page = ccb.tasks.list("__ccb_hook_task", "character", 1024)
+    local items = type(page) == "table" and page.items or nil
+    if type(items) ~= "table" then
+        return false
+    end
+    local loc = character and character.locator
+    if type(loc) == "function" then
+        loc = character:locator()
+    end
+    local want_id = type(loc) == "table" and loc.stable_id or nil
+    for i = 1, #items do
+        local entry = items[i]
+        local payload = entry and entry.payload
+        if type(payload) == "table" and payload.hook_id == hook_id
+            and (want_id == nil or entry.actor_character_id == want_id) then
+            return true
+        end
+    end
+    return false
+end
 
 local glands = {
     { trait = "MUTAGEN_GLAND_ALPHA", vitamin = "mutagen_alpha", threshold = "THRESH_ALPHA" },
@@ -106,65 +129,107 @@ local function setup_gland(character)
     end
 end
 
+hooks.define {
+    id = "extra_mut_scens:mutagen_gland.setup_due",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not character or not character:is_valid() or get_var_num(character, "setup_gland") == 1 then
+            return false
+        end
+        setup_gland(character)
+        set_var(character, "setup_gland", 1)
+        return true
+    end,
+}
+
 ccb.runtime.handler("extra_mut_scen_gland_setup_due", function(payload)
-    local character = payload.character
-    if not character or not character:is_valid() or get_var_num(character, "setup_gland") == 1 then
-        return
-    end
-    setup_gland(character)
-    set_var(character, "setup_gland", 1)
+    return hooks.call("extra_mut_scens:mutagen_gland.setup_due", { actor = payload.character })
 end)
 
+hooks.define {
+    id = "extra_mut_scens:mutagen_gland.setup_ready",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if character and character:is_valid() and get_var_num(character, "setup_gland") ~= 1
+            and not has_scheduled_hook(character, "extra_mut_scens:mutagen_gland.setup_due")
+            and not ccb.tasks.has_character_turn(character, "extra_mut_scen_gland_setup_due") then
+            hooks.schedule(1, "extra_mut_scens:mutagen_gland.setup_due", { actor = character })
+            return true
+        end
+        return false
+    end,
+}
+
 ccb.runtime.handler("extra_mut_scen_gland_setup_ready", function(event)
-    local character = event.actors.character
-    if character and character:is_valid() and get_var_num(character, "setup_gland") ~= 1
-        and not ccb.tasks.has_character_turn(character, "extra_mut_scen_gland_setup_due") then
-        ccb.tasks.after_character_turn(character, 1, "extra_mut_scen_gland_setup_due")
-    end
+    return hooks.call("extra_mut_scens:mutagen_gland.setup_ready", { actor = event.actors.character })
 end)
 ccb.runtime.on("character_ready", "extra_mut_scen_gland_setup_ready")
 
+hooks.define {
+    id = "extra_mut_scens:mutagen_gland.on_gains_mutation",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = p and p.actor or nil
+        if not character or not character:is_valid() then return false end
+
+        local vit_name = get_var_string(character, "mutagen_gland_vitamin")
+        if not has_any_gland(character) and vit_name then
+            local gained = get_var_num(character, "mutations_gained")
+            local surplus = get_var_num(character, "mutagen_gland_surplus")
+            set_var(character, "recently_mutated_cooldown", 36 + gained)
+            set_var(character, "mutations_gained", gained + 1)
+            set_vitamin_safe(character, "mutagen", math.max(0, get_vitamin_safe(character, "mutagen") - surplus))
+            set_vitamin_safe(character, vit_name, math.max(0, get_vitamin_safe(character, vit_name) - surplus))
+            adjust_thirst(character, surplus, 400)
+            set_var(character, "mutagen_gland_surplus", 0)
+        end
+
+        setup_gland(character)
+        return true
+    end,
+}
+
 ccb.runtime.handler("extra_mut_scen_on_gains_mutation", function(event)
-    local character = event.actors.character
-    if not character or not character:is_valid() then return end
-
-    local vit_name = get_var_string(character, "mutagen_gland_vitamin")
-    if not has_any_gland(character) and vit_name then
-        local gained = get_var_num(character, "mutations_gained")
-        local surplus = get_var_num(character, "mutagen_gland_surplus")
-        set_var(character, "recently_mutated_cooldown", 36 + gained)
-        set_var(character, "mutations_gained", gained + 1)
-        set_vitamin_safe(character, "mutagen", math.max(0, get_vitamin_safe(character, "mutagen") - surplus))
-        set_vitamin_safe(character, vit_name, math.max(0, get_vitamin_safe(character, vit_name) - surplus))
-        adjust_thirst(character, surplus, 400)
-        set_var(character, "mutagen_gland_surplus", 0)
-    end
-
-    setup_gland(character)
+    return hooks.call("extra_mut_scens:mutagen_gland.on_gains_mutation", { actor = event.actors.character })
 end)
 ccb.runtime.on("game:gains_mutation", "extra_mut_scen_on_gains_mutation")
 
-ccb.runtime.handler("extra_mut_scen_on_threshold", function(event)
-    local character = event.actors.character
-    if not character or not character:is_valid() then return end
-    if has_any_gland(character) or not get_var_string(character, "mutagen_gland_vitamin") then return end
+hooks.define {
+    id = "extra_mut_scens:mutagen_gland.on_threshold",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = p and p.actor or nil
+        if not character or not character:is_valid() then return false end
+        if has_any_gland(character) or not get_var_string(character, "mutagen_gland_vitamin") then return false end
 
-    local thresh = get_var_string(character, "mutagen_gland_threshold") or ""
-    if thresh ~= "" and has_trait_id(character, thresh) then
-        if character.subtype == "avatar" then
-            services.messages.add(services.translate("You feel as though your experimental gland will fight your body less from now on."))
-        end
-    else
-        if character.subtype == "avatar" then
-            services.messages.add(services.translate("You've somehow overcome the genetic reprogramming you were unwillingly made subject to, your gland wilting and becoming benign."))
-        end
-        for _, entry in ipairs(glands) do
-            local mut_id = id("mutation", entry.trait)
-            if mut_id:is_valid() then
-                checked(services.mutations.erase(character, mut_id))
+        local thresh = get_var_string(character, "mutagen_gland_threshold") or ""
+        if thresh ~= "" and has_trait_id(character, thresh) then
+            if character.subtype == "avatar" then
+                services.messages.add(services.translate("You feel as though your experimental gland will fight your body less from now on."))
+            end
+        else
+            if character.subtype == "avatar" then
+                services.messages.add(services.translate("You've somehow overcome the genetic reprogramming you were unwillingly made subject to, your gland wilting and becoming benign."))
+            end
+            for _, entry in ipairs(glands) do
+                local mut_id = id("mutation", entry.trait)
+                if mut_id:is_valid() then
+                    checked(services.mutations.erase(character, mut_id))
+                end
             end
         end
-    end
+        return true
+    end,
+}
+
+ccb.runtime.handler("extra_mut_scen_on_threshold", function(event)
+    return hooks.call("extra_mut_scens:mutagen_gland.on_threshold", { actor = event.actors.character })
 end)
 ccb.runtime.on("game:crosses_mutation_threshold", "extra_mut_scen_on_threshold")
 

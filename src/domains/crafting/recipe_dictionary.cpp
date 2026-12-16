@@ -12,7 +12,8 @@
 #include "domains/systems/cached_options.h"
 #include "domains/systems/cata_algo.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/crafting/recipe_dictionary_split_internal.h"
+#include "domains/character/character.h"
+#include "item.h"
 #include "domains/crafting/recipe_categories.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/display.h"
@@ -43,10 +44,21 @@ static const flag_id json_flag_NUTRIENT_OVERRIDE( "NUTRIENT_OVERRIDE" );
 static const itype_id itype_paper( "paper" );
 static const requirement_id requirement_data_uncraft_book( "uncraft_book" );
 
+struct ccb::domains::registries::recipe_deferred_json_state {
+    DynamicDataLoader::deferred_json entries;
+};
+
 recipe_dictionary recipe_dict;
 
 namespace
 {
+
+DynamicDataLoader::deferred_json &deferred_recipes()
+{
+    return DynamicDataLoader::get_instance()
+           .domain_state<ccb::domains::registries::recipe_deferred_json_state>()
+           .entries;
+}
 
 void delete_if( std::map<recipe_id, recipe> &data,
                 const std::function<bool( const recipe & )> &pred )
@@ -62,10 +74,8 @@ void delete_if( std::map<recipe_id, recipe> &data,
 
 } // namespace
 
-static recipe null_recipe;
-static std::set<const recipe *> null_match;
-
-static DynamicDataLoader::deferred_json deferred;
+static const recipe null_recipe;
+static const std::set<const recipe *> null_match;
 
 template<>
 const recipe &string_id<recipe>::obj() const
@@ -128,8 +138,8 @@ void recipe_dictionary::load_nested_category( const JsonObject &jo, const std::s
     load( jo, src, recipe_dict.recipes );
 }
 
-recipe &recipe_dictionary::load( const JsonObject &jo, const std::string &src,
-                                 std::map<recipe_id, recipe> &out )
+void recipe_dictionary::load( const JsonObject &jo, const std::string &src,
+                              std::map<recipe_id, recipe> &out )
 {
     recipe r;
 
@@ -137,9 +147,9 @@ recipe &recipe_dictionary::load( const JsonObject &jo, const std::string &src,
     if( jo.has_string( "copy-from" ) ) {
         recipe_id base = recipe_id( jo.get_string( "copy-from" ) );
         if( !out.count( base ) ) {
-            deferred.emplace_back( jo, src );
+            deferred_recipes().emplace_back( jo, src );
             jo.allow_omitted_members();
-            return null_recipe;
+            return;
         }
         r = out[ base ];
     }
@@ -154,7 +164,7 @@ recipe &recipe_dictionary::load( const JsonObject &jo, const std::string &src,
         mod_tracker::check_duplicate_entries( r, duplicate->second );
     }
 
-    return out[ r.ident() ] = std::move( r );
+    out[ r.ident() ] = std::move( r );
 }
 
 size_t recipe_dictionary::size() const
@@ -283,12 +293,12 @@ void recipe_dictionary::find_items_on_loops()
 
 void recipe_dictionary::resolve_deferred()
 {
-    DynamicDataLoader::get_instance().load_deferred( deferred, false );
+    DynamicDataLoader::get_instance().load_deferred( deferred_recipes(), false );
 }
 
 void recipe_dictionary::finalize()
 {
-    DynamicDataLoader::get_instance().load_deferred( deferred );
+    DynamicDataLoader::get_instance().load_deferred( deferred_recipes() );
 
     // remove abstract recipes
     delete_if( []( const recipe & element ) {
@@ -429,10 +439,13 @@ void recipe_dictionary::reset()
     recipe_dict.recipes.clear();
     recipe_dict.uncraft.clear();
     recipe_dict.items_on_loops.clear();
-    for( std::pair<JsonObject, std::string> &deferred_json : deferred ) {
-        deferred_json.first.allow_omitted_members();
+    if( auto *state = DynamicDataLoader::get_instance()
+                      .find_domain_state<ccb::domains::registries::recipe_deferred_json_state>() ) {
+        for( std::pair<JsonObject, std::string> &deferred_json : state->entries ) {
+            deferred_json.first.allow_omitted_members();
+        }
+        state->entries.clear();
     }
-    deferred.clear();
 }
 
 void recipe_dictionary::delete_if( const std::function<bool( const recipe & )> &pred )

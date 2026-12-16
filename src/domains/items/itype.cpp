@@ -590,7 +590,27 @@ std::tuple<encumbrance_modifier_type, int> armor_portion_data::convert_descripto
     return { encumbrance_modifier_type::FLAT, 0 };
 }
 
-std::map<itype_id, std::set<itype_id>> islot_magazine::compatible_guns;
+struct ccb::domains::registries::magazine_compat_state {
+    std::map<itype_id, std::set<itype_id>> compatible_guns;
+};
+
+void islot_magazine::register_compatible_gun( const itype_id &mag_id, const itype_id &gun_id )
+{
+    DynamicDataLoader::get_instance()
+    .domain_state<ccb::domains::registries::magazine_compat_state>()
+    .compatible_guns[mag_id].insert( gun_id );
+}
+
+const std::set<itype_id> *islot_magazine::find_compatible_guns( const itype_id &mag_id )
+{
+    const auto *state = DynamicDataLoader::get_instance()
+                        .find_domain_state<ccb::domains::registries::magazine_compat_state>();
+    if( state == nullptr ) {
+        return nullptr;
+    }
+    const auto it = state->compatible_guns.find( mag_id );
+    return it == state->compatible_guns.end() ? nullptr : &it->second;
+}
 
 const itype_id &itype::tool_slot_first_ammo() const
 {

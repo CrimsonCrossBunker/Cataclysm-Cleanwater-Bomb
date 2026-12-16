@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 local id = services.types.id
@@ -10,17 +11,39 @@ local function check(result)
 end
 
 local rip_ticket = id("item", "rip_ticket")
+
+hooks.define {
+    id = "xedra:inventor_consumables.consume_ripped_ticket",
+    kind = "action",
+    params = { actor = "character", spell = "string?" },
+    run = function(p)
+        if p.spell == "rip_ticket" then
+            check(services.inventory.consume_by_type(p.actor, rip_ticket, 1, 0))
+        end
+    end,
+}
+
 ccb.runtime.handler("consume_ripped_ticket", function(event)
-    if event.data.spell == "rip_ticket" then
-        local character = event.actors.character or services.characters.avatar()
-        check(services.inventory.consume_by_type(character, rip_ticket, 1, 0))
-    end
+    hooks.call("xedra:inventor_consumables.consume_ripped_ticket", {
+        actor = event.actors.character or services.characters.avatar(),
+        spell = event.data and event.data.spell or nil,
+    })
 end, 1)
 ccb.runtime.on("game:character_casts_spell", "consume_ripped_ticket")
 
 local regeneration = id("spell", "cosmic_dagwood_regeneration")
+
+hooks.define {
+    id = "xedra:inventor_consumables.digest_cosmic_dagwood",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        check(services.characters.cast_spell(p.actor, regeneration))
+    end,
+}
+
 ccb.runtime.handler("digest_cosmic_dagwood", function(use)
-    check(services.characters.cast_spell(use.character, regeneration))
+    hooks.call("xedra:inventor_consumables.digest_cosmic_dagwood", { actor = use.character })
 end)
 
 do

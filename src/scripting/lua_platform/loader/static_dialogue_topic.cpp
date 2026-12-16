@@ -44,14 +44,13 @@ std::optional<talk_effect_t> read_static_dialogue_actions( const sol::table &out
     }
     const std::size_t count = checked_dense_array_size( *actions, "dialogue actions",
         std::numeric_limits<std::size_t>::max() );
-    const JsonObject empty = empty_native_object();
     talk_effect_t result;
     for( std::size_t i = 1; i <= count; ++i ) {
         const sol::object action = actions->raw_get<sol::object>( i );
         if( action.get_type() == sol::type::string ) {
             const std::string name = action.as<std::string>();
             validate_builtin_dialogue_action( name );
-            result.parse_string_effect( name, empty, source );
+            dialogue_action::apply_builtin_action( result, name, source );
         } else if( handlers && action.get_type() == sol::type::table ) {
             const sol::table step = action.as<sol::table>();
             if( const auto handler = step.get<sol::optional<std::string>>( "handler" ) ) {

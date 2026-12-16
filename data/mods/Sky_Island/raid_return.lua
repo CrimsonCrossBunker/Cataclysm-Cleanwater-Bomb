@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local state = require("raid_state")
 local island_map = require("island_map")
@@ -93,7 +94,7 @@ local function materials(character)
     local count = math.tointeger(math.modf(state.number("owed_material_tokens", 50)))
     state.checked(services.inventory.receive_item(character, id("item", "warptoken_material"), count))
     if services.gameplay.mods.is_loaded("innawood") then
-        ccb.runtime.call_character("innawood_material_reward", character)
+        hooks.call("innawood:xp_progression.material_reward", { actor = character }, { optional = true })
     end
 end
 
@@ -126,65 +127,86 @@ local function return_room_items(character)
     end
 end
 
+hooks.define {
+    id = "skyisland:raid_return.home",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        hooks.call("dda:portal_storm.stop", { actor = character })
+        challenge.finish(character)
+        for _, npc in ipairs(state.nearby_npcs(character)) do
+            state.add_effect(npc, "effect_sky_island_momentary_flight", 1)
+        end
+        state.add_effect(character, "effect_sky_island_momentary_flight", 1)
+        island_map.update(state.point("OM_HQ_origin"), "raid_return_platform")
+        return_room_items(character)
+        state.teleport_followers(character, "OM_HQ_origin_npc")
+        state.teleport(character, state.point("OM_HQ_origin"), ccb.services.translate("You arrive on the island."),
+            ccb.services.translate("It seems the portal couldn't find a valid location."))
+        state.checked(services.relocation.travel_to_dimension("default",
+            { npc_travel_radius = 10, item_travel_radius = 10 }))
+        for _, item in ipairs { "warphome", "warp_healing_salve", "warpextender" } do
+            state.checked(services.inventory.remove_type(character, id("item", item)))
+        end
+        state.set("raidstotal", state.number("raidstotal") + 1)
+        state.checked(services.mutations.erase(character, id("mutation", "awayfromhome")))
+        state.checked(services.effects.remove(character, id("effect", "warpsickness")))
+        state.checked(services.effects.remove(character, id("effect", "warpdisintegration")))
+        for _ = 1, 5 do M.clear_missions(character) end
+        progress(character)
+        materials(character)
+        M.heal(character)
+        if state.number("skyisland_merchant_stall") == 1 then merchants(character) end
+        state.set("timeawayfromhome", -state.number("bonuspulses"))
+        return true
+    end,
+}
+
 function M.home(character)
-    ccb.runtime.call_character("portal_storm_cancel", character)
-    challenge.finish(character)
-    for _, npc in ipairs(state.nearby_npcs(character)) do
-        state.add_effect(npc, "effect_sky_island_momentary_flight", 1)
-    end
-    state.add_effect(character, "effect_sky_island_momentary_flight", 1)
-    island_map.update(state.point("OM_HQ_origin"), "raid_return_platform")
-    return_room_items(character)
-    state.teleport_followers(character, "OM_HQ_origin_npc")
-    state.teleport(character, state.point("OM_HQ_origin"), ccb.services.translate("You arrive on the island."),
-        ccb.services.translate("It seems the portal couldn't find a valid location."))
-    state.checked(services.relocation.travel_to_dimension("default",
-        { npc_travel_radius = 10, item_travel_radius = 10 }))
-    for _, item in ipairs { "warphome", "warp_healing_salve", "warpextender" } do
-        state.checked(services.inventory.remove_type(character, id("item", item)))
-    end
-    state.set("raidstotal", state.number("raidstotal") + 1)
-    state.checked(services.mutations.erase(character, id("mutation", "awayfromhome")))
-    state.checked(services.effects.remove(character, id("effect", "warpsickness")))
-    state.checked(services.effects.remove(character, id("effect", "warpdisintegration")))
-    for _ = 1, 5 do M.clear_missions(character) end
-    progress(character)
-    materials(character)
-    M.heal(character)
-    if state.number("skyisland_merchant_stall") == 1 then merchants(character) end
-    state.set("timeawayfromhome", -state.number("bonuspulses"))
+    return hooks.call("skyisland:raid_return.home", { actor = character })
 end
 
 ccb.runtime.handler("sky_return_home", M.home)
 
-ccb.runtime.handler("sky_return_obelisk", function(payload)
-    local character = payload.character
-    local mode = state.number("roomteleportselector")
-    local whole_room, spend_token, question
-    if mode == 0 then
-        whole_room = true
-        question = ccb.services.translate("This will teleport you back to your sky island.  Any items inside the room will be teleported home alongside you.  Are you ready to leave?")
-    elseif mode == 1 then
-        whole_room = state.checked(services.inventory.has_items(character, id("item", "warp_vortex_token"), 1, 0))
-        spend_token = whole_room
-        if whole_room then
-            question = ccb.services.translate("This will teleport you back to your sky island.  You will spend your vortex token to return any items in the room home alongside you.  Are you ready to leave?")
-        else
+hooks.define {
+    id = "skyisland:raid_return.obelisk_examine",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local mode = state.number("roomteleportselector")
+        local whole_room, spend_token, question
+        if mode == 0 then
+            whole_room = true
+            question = ccb.services.translate("This will teleport you back to your sky island.  Any items inside the room will be teleported home alongside you.  Are you ready to leave?")
+        elseif mode == 1 then
+            whole_room = state.checked(services.inventory.has_items(character, id("item", "warp_vortex_token"), 1, 0))
+            spend_token = whole_room
+            if whole_room then
+                question = ccb.services.translate("This will teleport you back to your sky island.  You will spend your vortex token to return any items in the room home alongside you.  Are you ready to leave?")
+            else
+                question = ccb.services.translate("This will teleport you back to your sky island.  Any items not on your person WILL BE LOST.  Are you ready to leave?")
+            end
+        elseif mode == 2 then
             question = ccb.services.translate("This will teleport you back to your sky island.  Any items not on your person WILL BE LOST.  Are you ready to leave?")
+        else
+            return false
         end
-    elseif mode == 2 then
-        question = ccb.services.translate("This will teleport you back to your sky island.  Any items not on your person WILL BE LOST.  Are you ready to leave?")
-    else
-        return
-    end
-    if character.subtype ~= "avatar" or not services.interaction.confirm(state.text(character, question)) then return end
-    state.set("raidswon", state.number("raidswon") + 1)
-    state.set("gettokens", 1)
-    if whole_room then state.set("si_bring_items_from_raid", 1) end
-    if spend_token then
-        state.checked(services.inventory.consume_by_type(character, id("item", "warp_vortex_token"), 1, 0))
-    end
-    M.home(character)
+        if character.subtype ~= "avatar" or not services.interaction.confirm(state.text(character, question)) then return false end
+        state.set("raidswon", state.number("raidswon") + 1)
+        state.set("gettokens", 1)
+        if whole_room then state.set("si_bring_items_from_raid", 1) end
+        if spend_token then
+            state.checked(services.inventory.consume_by_type(character, id("item", "warp_vortex_token"), 1, 0))
+        end
+        M.home(character)
+        return true
+    end,
+}
+
+ccb.runtime.handler("sky_return_obelisk", function(payload)
+    return hooks.call("skyisland:raid_return.obelisk_examine", { actor = payload.character })
 end)
 
 local obelisk = ccb.content.Furniture {

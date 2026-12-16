@@ -125,15 +125,16 @@ void collect_map_and_cargo_locs( map &here, const std::vector<tripoint_bub_ms> &
                 }
             }
         }
-        if( const optional_vpart_position vp = here.veh_at( pt ) ) {
-            if( const std::optional<vpart_reference> cargo = vp.cargo() ) {
-                for( item &it : cargo->items() ) {
-                    item_location loc( vehicle_cursor( cargo->vehicle(), cargo->part_index() ), &it );
-                    if( pred( loc ) ) {
-                        out_opts.push_back( { std::to_string( out_locs.size() ), it.tname(), true } );
-                        out_locs.push_back( std::move( loc ) );
-                    }
-                }
+        const optional_vpart_position vp = here.veh_at( pt );
+        const std::optional<vpart_reference> cargo = vp ? vp.cargo() : std::nullopt;
+        if( !cargo ) {
+            continue;
+        }
+        for( item &it : cargo->items() ) {
+            item_location loc( vehicle_cursor( cargo->vehicle(), cargo->part_index() ), &it );
+            if( pred( loc ) ) {
+                out_opts.push_back( { std::to_string( out_locs.size() ), it.tname(), true } );
+                out_locs.push_back( std::move( loc ) );
             }
         }
     }
@@ -399,16 +400,29 @@ void unload_container( ccb::sim::WorldRuntime &wr, const std::optional<tripoint_
         std::vector<item_location> candidates;
         std::vector<ccb::protocol::ChoiceOption> opts;
         for( const item_location &cand : sw.u.all_items_loc() ) {
-            if( cand && cand->is_container() && !cand->empty() &&
-                !cand->has_flag( flag_NO_UNLOAD ) ) {
+            if( cand && cand->is_container() && !cand->has_flag( flag_NO_UNLOAD ) &&
+                !ccb::domains::items::empty_container( *cand ) &&
+                !ccb::domains::items::contains_no_solids( *cand ) ) {
                 opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
                 candidates.push_back( cand );
             }
         }
-        drop_locations dropped;
+        drop_locations selected_containers;
         if( !select_many_drops( &wr, "game::unload_container", _( "Unload which containers?" ),
-                                candidates, std::move( opts ), dropped ) ) {
+                                candidates, std::move( opts ), selected_containers ) ) {
             return;
+        }
+        drop_locations dropped;
+        for( drop_location &droplc : selected_containers ) {
+            if( !droplc.first ) {
+                continue;
+            }
+            for( item *it : droplc.first->all_items_top( pocket_type::CONTAINER, true ) ) {
+                if( ( !it->made_of( phase_id::LIQUID ) ||
+                      ccb::domains::items::is_frozen_liquid( *it ) ) && !it->is_favorite ) {
+                    dropped.emplace_back( item_location( droplc.first, it ), it->count() );
+                }
+            }
         }
         if( !dropped.empty() ) {
             sw.u.drop( dropped, *pnt );

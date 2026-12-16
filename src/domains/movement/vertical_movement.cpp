@@ -41,7 +41,7 @@
 #include "domains/movement/walking.h"
 #include "domains/worldgen/north_america_elevation.h"
 
-#include "domains/movement/vertical_movement_split_internal.h"
+#include "domains/movement/vertical_movement_internal.h"
 
 void vertical_move_choices::serialize( JsonOut &out ) const
 {

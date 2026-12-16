@@ -61,7 +61,8 @@ script_value_map read_script_value_map(
     const std::string &api_name );
 script_persistent_value script_persistent_value_from_lua(
     const sol::object &value, const std::string &api_name,
-    std::size_t string_bytes = persistent_state_max_string_bytes );
+    std::size_t string_bytes = persistent_state_max_string_bytes,
+    bool allow_nested_maps = false );
 sol::object script_persistent_value_to_lua( sol::state_view lua,
         const script_persistent_value &value );
 sol::table script_value_map_to_lua( sol::state_view lua,

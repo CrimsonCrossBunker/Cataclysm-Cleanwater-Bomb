@@ -30,11 +30,34 @@ struct WORLD;
 namespace ccb::domains::registries
 {
 struct staged_mission_actions_buffer;
+struct activity_type_catalog_state;
+struct bionic_migrations_state;
+struct mutation_group_catalog_state;
+struct damage_order_catalog_state;
+struct monster_adjustment_state;
+struct magazine_compat_state;
+struct spell_migration_catalog_state;
+struct pending_spell_fields_state;
+struct profession_blacklist_state;
+struct vehicle_palette_registry;
+struct effect_migration_catalog_state;
+struct monster_whitelist_filter_state;
+struct connect_group_catalog_state;
+struct map_extras_catalog_state;
+struct recipe_deferred_json_state;
+struct requirement_catalog_state;
+struct tname_segment_cache_state;
 } // namespace ccb::domains::registries
+
+namespace ccb::internal::dev_bridge_split
+{
+struct bridge_state;
+} // namespace ccb::internal::dev_bridge_split
 
 namespace cata::lua_platform::loader_detail
 {
 struct loader_session_state;
+struct static_fb_cache_store;
 } // namespace cata::lua_platform::loader_detail
 
 namespace ccb::sim
@@ -285,6 +308,9 @@ class DynamicDataLoader
         };
 
     private:
+        void initialize_core_registrations();
+        void initialize_world_registrations();
+        void initialize_magic_and_misc_registrations();
         static void run_finalization_batch_1();
         static void run_consistency_batch_1( ccb::sim::WorldRuntime *rt );
         static void run_consistency_batch_2();
@@ -296,8 +322,43 @@ class DynamicDataLoader
         ccb::sim::WorldRuntime *bound_runtime_ = nullptr;
         std::shared_ptr<ccb::domains::registries::staged_mission_actions_buffer> staged_mission_actions_;
         std::shared_ptr<cata::lua_platform::loader_detail::loader_session_state> lua_loader_session_;
+        // Persistent across DynamicDataLoader::unload_data() reloads.
+        std::shared_ptr<cata::lua_platform::loader_detail::static_fb_cache_store> static_fb_cache_store_;
+        std::shared_ptr<ccb::internal::dev_bridge_split::bridge_state> dev_bridge_state_;
+        std::uint64_t zone_type_revision_ = 1;
+        std::tuple<
+            std::shared_ptr<ccb::domains::registries::activity_type_catalog_state>,
+            std::shared_ptr<ccb::domains::registries::bionic_migrations_state>,
+            std::shared_ptr<ccb::domains::registries::mutation_group_catalog_state>,
+            std::shared_ptr<ccb::domains::registries::damage_order_catalog_state>,
+            std::shared_ptr<ccb::domains::registries::monster_adjustment_state>,
+            std::shared_ptr<ccb::domains::registries::magazine_compat_state>,
+            std::shared_ptr<ccb::domains::registries::spell_migration_catalog_state>,
+            std::shared_ptr<ccb::domains::registries::pending_spell_fields_state>,
+            std::shared_ptr<ccb::domains::registries::profession_blacklist_state>,
+            std::shared_ptr<ccb::domains::registries::vehicle_palette_registry>,
+            std::shared_ptr<ccb::domains::registries::effect_migration_catalog_state>,
+            std::shared_ptr<ccb::domains::registries::monster_whitelist_filter_state>,
+            std::shared_ptr<ccb::domains::registries::connect_group_catalog_state>,
+            std::shared_ptr<ccb::domains::registries::map_extras_catalog_state>,
+            std::shared_ptr<ccb::domains::registries::recipe_deferred_json_state>,
+            std::shared_ptr<ccb::domains::registries::requirement_catalog_state>,
+            std::shared_ptr<ccb::domains::registries::tname_segment_cache_state>
+        > domain_catalog_states_;
 
     public:
+        template<typename State>
+        State &domain_state() {
+            auto &slot = std::get<std::shared_ptr<State>>( domain_catalog_states_ );
+            if( !slot ) {
+                slot = std::make_shared<State>();
+            }
+            return *slot;
+        }
+        template<typename State>
+        State *find_domain_state() const noexcept {
+            return std::get<std::shared_ptr<State>>( domain_catalog_states_ ).get();
+        }
         const std::shared_ptr<ccb::domains::registries::staged_mission_actions_buffer> &
         staged_mission_actions_buffer_ptr() const noexcept {
             return staged_mission_actions_;
@@ -313,6 +374,25 @@ class DynamicDataLoader
         void set_lua_loader_session_ptr(
             std::shared_ptr<cata::lua_platform::loader_detail::loader_session_state> state ) noexcept {
             lua_loader_session_ = std::move( state );
+        }
+        const std::shared_ptr<cata::lua_platform::loader_detail::static_fb_cache_store> &
+        static_fb_cache_store_ptr() const noexcept {
+            return static_fb_cache_store_;
+        }
+        void set_static_fb_cache_store_ptr(
+            std::shared_ptr<cata::lua_platform::loader_detail::static_fb_cache_store> store ) noexcept {
+            static_fb_cache_store_ = std::move( store );
+        }
+        const std::shared_ptr<ccb::internal::dev_bridge_split::bridge_state> &
+        dev_bridge_state_ptr() const noexcept {
+            return dev_bridge_state_;
+        }
+        void set_dev_bridge_state_ptr(
+            std::shared_ptr<ccb::internal::dev_bridge_split::bridge_state> state ) noexcept {
+            dev_bridge_state_ = std::move( state );
+        }
+        std::uint64_t &zone_type_revision() noexcept {
+            return zone_type_revision_;
         }
 };
 

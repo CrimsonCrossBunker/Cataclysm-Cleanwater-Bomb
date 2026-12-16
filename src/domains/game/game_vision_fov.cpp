@@ -285,8 +285,8 @@ void peek( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p )
     }
     const tripoint_abs_ms origin = sw.u.pos_abs();
     const tripoint_abs_ms peek_position = here.get_abs( p );
-    sw.u.mod_moves( -sw.u.get_speed() * 2 );
-    const look_around_result result = look_from( wr, p, p == sw.u.pos_bub( here ) && sw.u.is_crouching() );
+    const bool standing = p == sw.u.pos_bub( here ) && sw.u.is_crouching();
+    const look_around_result result = look_from( wr, p, standing );
     if( sw.u.pos_abs() != origin || !here.inbounds( peek_position ) ) {
         return;
     }
@@ -294,12 +294,20 @@ void peek( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p )
         apply_view_action( wr, *result.selection );
     }
     if( result.peek_action ) {
+        const scoped_map_viewpoint view( here, sw.u, peek_position, standing );
+        const tripoint_bub_ms peek_bub = here.get_bub( peek_position );
+        ccb::domains::maps::build_map_cache( here, peek_bub.z() );
+        here.update_visibility_cache( peek_bub.z() );
         if( *result.peek_action == PA_BLIND_THROW ) {
             item_location loc;
-            avatar_action::plthrow( sw.u, loc, here.get_bub( peek_position ) );
+            avatar_action::plthrow( sw.u, loc, peek_bub );
         } else if( *result.peek_action == PA_BLIND_THROW_WIELDED ) {
-            avatar_action::plthrow_wielded( sw.u, here.get_bub( peek_position ) );
+            avatar_action::plthrow_wielded( sw.u, peek_bub );
         }
+    }
+    const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( &wr );
+    if( cs == nullptr || !cs->has_pending_choice() ) {
+        sw.u.mod_moves( -sw.u.get_speed() * 2 );
     }
 }
 

@@ -335,9 +335,6 @@ void overmap_special::load( const JsonObject &jo, const std::string_view )
 
     optional( jo, was_loaded, "subtype", subtype_, overmap_special_subtype::fixed );
     optional( jo, was_loaded, "locations", default_locations_ );
-    if( jo.has_member( "eoc" ) ) {
-        static_cast<void>( jo.get_member( "eoc" ) );
-    }
     switch( subtype_ ) {
         case overmap_special_subtype::fixed: {
             // take existing data (from copy-from) if it exists

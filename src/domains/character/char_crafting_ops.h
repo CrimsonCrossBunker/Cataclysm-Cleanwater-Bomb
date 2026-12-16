@@ -76,6 +76,9 @@ float item_destruction_chance( const Character &char_self, const recipe &making 
 CharacterCraftRollData recipe_success_roll_data( const Character &char_self, const recipe &making );
 CharacterCraftRollData recipe_failure_roll_data( const Character &char_self, const recipe &making );
 void complete_craft( Character &char_self, item &craft, const std::optional < tripoint_bub_ms > &loc );
+bool complete_craft_for_workpiece( Character &char_self, item_location &workpiece,
+                                   const std::optional < tripoint_bub_ms > &loc,
+                                   bool remove_on_done = true );
 bool advance_craft_completion( Character &char_self, item &craft, const std::function < bool( std::vector < item> &, bool ) > &deliver );
 bool can_continue_craft( Character &char_self, item &craft );
 bool can_continue_craft( Character &char_self, item &craft, const requirement_data &continue_reqs, craft_resume_selection *prepared = nullptr );

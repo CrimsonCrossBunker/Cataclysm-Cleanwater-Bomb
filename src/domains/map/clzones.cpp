@@ -27,6 +27,7 @@
 #include "domains/map/field_type.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
+#include "domains/game/init.h"
 #include "domains/iexamine/iexamine.h"
 #include "domains/systems/identity_random.h"
 #include "domains/items/item_category.h"
@@ -58,7 +59,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
-#include "domains/map/clzones_split_internal.h"
+#include "domains/map/clzones_internal.h"
 
 static const zone_type_id zone_type_AUTO_DRINK( "AUTO_DRINK" );
 static const zone_type_id zone_type_AUTO_EAT( "AUTO_EAT" );
@@ -98,8 +99,7 @@ namespace
 {
 std::uint64_t &zone_type_revision_counter() noexcept
 {
-    static std::uint64_t counter = 1;
-    return counter;
+    return DynamicDataLoader::get_instance().zone_type_revision();
 }
 } // namespace
 

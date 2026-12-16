@@ -60,7 +60,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/character/player_control.h"
 
-#include "domains/character/character_attire_split_internal.h"
+#include "domains/character/character_attire_internal.h"
 
 void outfit::prepare_bodymap_info( bodygraph_info &info, const bodypart_id &bp,
                                    const std::set<sub_bodypart_id> &sub_parts, const Character &person ) const
@@ -468,59 +468,60 @@ void outfit::add_stash( Character &guy, const item &newit, int &remaining_charge
         }
         // Crawl Next : worn items
         pickup_stash( guy, newit, remaining_charges, ignore_pkt_settings );
-    } else {
-        //item copy for test can contain
-        item temp_it = item( newit );
-        temp_it.charges = 1;
+        return;
+    }
 
-        // Collect all pockets
-        std::vector<pocket_data_with_parent> pockets_with_parent;
-        auto const pocket_filter = [&temp_it]( item_pocket const * pck ) {
-            return pck->can_contain( temp_it ).success();
-        };
-        const std::function<bool( const pocket_data_with_parent &a, const pocket_data_with_parent &b )>
-        &sort_f = [&temp_it]( const pocket_data_with_parent & a, const pocket_data_with_parent & b ) {
-            return b.pocket_ptr->better_pocket( *a.pocket_ptr, temp_it, false );
-        };
-        pockets_with_parent = ccb::domains::character::get_all_pocket_with_parent( guy,  pocket_filter, &sort_f );
+    //item copy for test can contain
+    item temp_it = item( newit );
+    temp_it.charges = 1;
 
-        const int amount = remaining_charges;
-        int num_contained = 0;
-        for( const pocket_data_with_parent &pocket_data_ptr : pockets_with_parent ) {
-            while( amount > num_contained && remaining_charges > 0 ) {
-                item_location parent_data;
-                int filled_count = 0;
-                item_pocket *pocke = const_cast<item_pocket *>( pocket_data_ptr.pocket_ptr );
-                parent_data = pocket_data_ptr.parent;
-                if( pocke == nullptr ) {
-                    break;
-                }
-                int max_contain_value = pocke->remaining_capacity_for_item( newit );
+    // Collect all pockets
+    std::vector<pocket_data_with_parent> pockets_with_parent;
+    auto const pocket_filter = [&temp_it]( item_pocket const * pck ) {
+        return pck->can_contain( temp_it ).success();
+    };
+    const std::function<bool( const pocket_data_with_parent &a, const pocket_data_with_parent &b )>
+    &sort_f = [&temp_it]( const pocket_data_with_parent & a, const pocket_data_with_parent & b ) {
+        return b.pocket_ptr->better_pocket( *a.pocket_ptr, temp_it, false );
+    };
+    pockets_with_parent = ccb::domains::character::get_all_pocket_with_parent( guy,  pocket_filter, &sort_f );
 
-                if( parent_data && parent_data.has_parent() ) {
-                    if( parent_data.parents_can_contain_recursive( &temp_it ).success() ) {
-                        max_contain_value = parent_data.max_charges_by_parent_recursive( temp_it ).value();
-                    } else {
-                        max_contain_value = 0;
-                    }
+    const int amount = remaining_charges;
+    int num_contained = 0;
+    for( const pocket_data_with_parent &pocket_data_ptr : pockets_with_parent ) {
+        while( amount > num_contained && remaining_charges > 0 ) {
+            item_location parent_data;
+            int filled_count = 0;
+            item_pocket *pocke = const_cast<item_pocket *>( pocket_data_ptr.pocket_ptr );
+            parent_data = pocket_data_ptr.parent;
+            if( pocke == nullptr ) {
+                break;
+            }
+            int max_contain_value = pocke->remaining_capacity_for_item( newit );
+
+            if( parent_data && parent_data.has_parent() ) {
+                if( parent_data.parents_can_contain_recursive( &temp_it ).success() ) {
+                    max_contain_value = parent_data.max_charges_by_parent_recursive( temp_it ).value();
+                } else {
+                    max_contain_value = 0;
                 }
-                const int charges = std::min( max_contain_value, remaining_charges ) ;
-                if( charges <= 0 ) {
-                    break;
-                }
-                pocke = pocket_for_fill_target( pocket_data_ptr, parent_data );
-                if( pocke == nullptr ) {
-                    break;
-                }
-                filled_count = pocke->fill_with( newit, guy, charges, false, false );
-                if( filled_count <= 0 ) {
-                    break;
-                }
-                num_contained += filled_count;
-                remaining_charges -= filled_count;
-                if( !is_empty_stackable_container( pocket_data_ptr.parent ) ) {
-                    break;
-                }
+            }
+            const int charges = std::min( max_contain_value, remaining_charges ) ;
+            if( charges <= 0 ) {
+                break;
+            }
+            pocke = pocket_for_fill_target( pocket_data_ptr, parent_data );
+            if( pocke == nullptr ) {
+                break;
+            }
+            filled_count = pocke->fill_with( newit, guy, charges, false, false );
+            if( filled_count <= 0 ) {
+                break;
+            }
+            num_contained += filled_count;
+            remaining_charges -= filled_count;
+            if( !is_empty_stackable_container( pocket_data_ptr.parent ) ) {
+                break;
             }
         }
     }
@@ -611,15 +612,16 @@ int outfit::clatter_sound( const ccb::sim::WorldRuntime *world ) const
     int max_volume = 0;
     for( const item &i : worn ) {
         // if the item has noise making pockets we should check if they have clatered
-        if( ccb::domains::items::has_noisy_pockets( i ) ) {
-            for( const item_pocket *pocket : ccb::domains::items::get_container_pockets( i ) ) {
-                int noise_chance = pocket->get_pocket_data()->activity_noise.chance;
-                int volume = pocket->get_pocket_data()->activity_noise.volume;
-                if( noise_chance > 0 && !pocket->empty() ) {
-                    // if this pocket causes more volume and it triggers noise
-                    if( volume > max_volume && ccb::sim::random::range( world,  1, 100 ) < noise_chance ) {
-                        max_volume = volume;
-                    }
+        if( !ccb::domains::items::has_noisy_pockets( i ) ) {
+            continue;
+        }
+        for( const item_pocket *pocket : ccb::domains::items::get_container_pockets( i ) ) {
+            int noise_chance = pocket->get_pocket_data()->activity_noise.chance;
+            int volume = pocket->get_pocket_data()->activity_noise.volume;
+            if( noise_chance > 0 && !pocket->empty() ) {
+                // if this pocket causes more volume and it triggers noise
+                if( volume > max_volume && ccb::sim::random::range( world,  1, 100 ) < noise_chance ) {
+                    max_volume = volume;
                 }
             }
         }

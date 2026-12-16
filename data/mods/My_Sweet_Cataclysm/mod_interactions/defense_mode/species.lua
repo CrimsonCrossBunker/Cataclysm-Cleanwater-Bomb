@@ -1,13 +1,31 @@
 local ccb = require("ccb")
 local content = ccb.content
 
--- Native monster species
-do
-local definition = content.Species {
-    id = "DM_SWEETS",
-    footsteps = ccb.content.text("shlop."),
-}
-definition:flag("ALL_SEEING")
-definition:flag("NEMESIS")
-content.add(definition)
+local function add_species(entries)
+    for _, spec in ipairs(entries) do
+        local fields = {}
+        for key, value in pairs(spec) do
+            if key ~= "calls" then
+                fields[key] = value
+            end
+        end
+        local entry = content.Species(fields)
+        if spec.calls then
+            for _, call in ipairs(spec.calls) do
+                entry[call[1]](entry, table.unpack(call, 2))
+            end
+        end
+        content.add(entry)
+    end
 end
+
+add_species {
+    {
+        id = "DM_SWEETS",
+        footsteps = ccb.content.text("shlop."),
+        calls = {
+            { "flag", "ALL_SEEING" },
+            { "flag", "NEMESIS" },
+        },
+    },
+}

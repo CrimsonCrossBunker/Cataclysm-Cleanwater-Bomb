@@ -203,7 +203,8 @@ void write_static_achievement( native_flex_writer &json, const sol::table &optio
 void write_static_technique( native_flex_writer &json, const sol::table &options );
 void write_static_martial_art( native_flex_writer &json, const sol::table &options );
 void write_static_magic_type( native_flex_writer &json, const sol::table &options );
-void write_static_spell( native_flex_writer &json, const sol::table &options );
+void write_static_spell( native_flex_writer &json, const sol::table &options,
+                         const std::string &source );
 
 } // namespace cata::lua_platform::loader_detail
 

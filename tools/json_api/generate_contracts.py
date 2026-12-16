@@ -217,47 +217,53 @@ def handler_metadata(expression: str) -> tuple[str, str | None]:
 
 
 def parse_json_registrations(contents: str) -> list[dict[str, object]]:
-    signature = "void DynamicDataLoader::initialize()"
-    start = contents.find(signature)
-    if start < 0:
+    init_pattern = re.compile(
+        r"\bvoid\s+(DynamicDataLoader::initialize(?:_[A-Za-z0-9_]+)?)\s*\(\s*\)"
+    )
+    matches = list(init_pattern.finditer(contents))
+    if not matches:
         raise RuntimeError("DynamicDataLoader::initialize was not found")
-    body_open = contents.find("{", start)
-    body_close = find_matching(contents, body_open, "{", "}")
-    section = contents[body_open + 1: body_close]
-    masked = mask_comments(section)
     contexts = preprocessor_contexts(contents)
     registrations: list[dict[str, object]] = []
-    for order, match in enumerate(re.finditer(r"\badd\s*\(", masked)):
-        absolute = body_open + 1 + match.start()
-        open_paren = contents.find("(", absolute)
-        close_paren = find_matching(contents, open_paren, "(", ")")
-        first, handler_expression = split_first_argument(
-            contents[open_paren + 1: close_paren]
-        )
-        literal = re.fullmatch(r'"([^"\\]*(?:\\.[^"\\]*)*)"', first)
-        if literal is None:
-            raise RuntimeError(
-                "non-literal DynamicDataLoader registration at "
-                f"line {line_number(contents, absolute)}"
+    for fn_match in matches:
+        symbol_name = fn_match.group(1)
+        body_open = contents.find("{", fn_match.end())
+        if body_open < 0:
+            raise RuntimeError(f"{symbol_name} body was not found")
+        body_close = find_matching(contents, body_open, "{", "}")
+        section = contents[body_open + 1: body_close]
+        masked = mask_comments(section)
+        for match in re.finditer(r"\badd\s*\(", masked):
+            absolute = body_open + 1 + match.start()
+            open_paren = contents.find("(", absolute)
+            close_paren = find_matching(contents, open_paren, "(", ")")
+            first, handler_expression = split_first_argument(
+                contents[open_paren + 1: close_paren]
             )
-        kind, symbol = handler_metadata(handler_expression)
-        source_line = line_number(contents, absolute)
-        normalized_handler = re.sub(r"\s+", " ", handler_expression).strip()
-        registrations.append(
-            {
-                "registration_order": order,
-                "type": json.loads(first),
-                "handler_kind": kind,
-                "handler_symbol": symbol,
-                "handler_expression": normalized_handler,
-                "compile_context": contexts[source_line],
-                "source": {
-                    "path": "src/domains/game/init.cpp",
-                    "line": source_line,
-                    "symbol": "DynamicDataLoader::initialize",
-                },
-            }
-        )
+            literal = re.fullmatch(r'"([^"\\]*(?:\\.[^"\\]*)*)"', first)
+            if literal is None:
+                raise RuntimeError(
+                    "non-literal DynamicDataLoader registration at "
+                    f"line {line_number(contents, absolute)}"
+                )
+            kind, symbol = handler_metadata(handler_expression)
+            source_line = line_number(contents, absolute)
+            normalized_handler = re.sub(r"\s+", " ", handler_expression).strip()
+            registrations.append(
+                {
+                    "registration_order": len(registrations),
+                    "type": json.loads(first),
+                    "handler_kind": kind,
+                    "handler_symbol": symbol,
+                    "handler_expression": normalized_handler,
+                    "compile_context": contexts[source_line],
+                    "source": {
+                        "path": "src/domains/game/init.cpp",
+                        "line": source_line,
+                        "symbol": symbol_name,
+                    },
+                }
+            )
     if not registrations:
         raise RuntimeError("no DynamicDataLoader registrations were found")
     return registrations

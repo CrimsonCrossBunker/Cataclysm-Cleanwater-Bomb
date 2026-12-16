@@ -24,6 +24,8 @@ struct HeadlessCliVerifyOptions {
     std::string user_dir;
     bool json_verify = false;
     bool check_mods = false;
+    bool list_hooks = false;
+    bool list_hooks_json = false;
     std::vector<std::string> mods;
     std::shared_ptr<cata_mp::world_session> multiplayer_session;
 };

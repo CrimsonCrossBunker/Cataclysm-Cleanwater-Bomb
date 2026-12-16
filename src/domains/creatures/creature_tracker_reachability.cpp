@@ -1,5 +1,5 @@
 #include "domains/creatures/creature_tracker.h"
-#include "domains/creatures/creature_tracker_split_internal.h"
+#include "domains/creatures/creature_tracker_internal.h"
 
 #include "domains/creatures/ai_reachability.h"
 #include "domains/creatures/ai_reachability_fwd.h"

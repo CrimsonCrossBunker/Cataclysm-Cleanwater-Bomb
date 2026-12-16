@@ -1074,8 +1074,8 @@ LUA_C_SOURCE_NAMES := \
   lzio.c
 LUA_C_SOURCES := $(addprefix $(SRC_DIR)/lua/,$(LUA_C_SOURCE_NAMES))
 LUA_PLATFORM_ENABLED_SOURCES := \
-  $(SRC_DIR)/scripting/lua_platform/lua_content_registry_forwarders_a.cpp \
-  $(SRC_DIR)/scripting/lua_platform/lua_content_registry_forwarders_b.cpp \
+  $(SRC_DIR)/scripting/lua_platform/lua_content_registry_forwarders_entities.cpp \
+  $(SRC_DIR)/scripting/lua_platform/lua_content_registry_forwarders_world.cpp \
   $(SRC_DIR)/scripting/lua_platform/lua_platform_dialogue.cpp \
   $(SRC_DIR)/scripting/lua_platform/lua_platform_mapgen_dispatch.cpp \
   $(SRC_DIR)/scripting/lua_platform/lua_platform_snapshots.cpp \
@@ -1088,10 +1088,10 @@ THIRD_PARTY_C_SOURCES := $(wildcard $(SRC_DIR)/third-party/zstd/common/*.c $(SRC
 HEADERS := $(wildcard $(SRC_DIR)/*.h) $(MODULAR_HEADERS)
 TESTSRC := $(wildcard tests/*.cpp)
 TESTHDR := $(wildcard tests/*.h)
-JSON_FORMATTER_SOURCES := $(wildcard tools/format/*.cpp) src/domains/systems/wcwidth.cpp src/domains/systems/json.cpp src/domains/systems/json_split_object.cpp src/domains/systems/json_split_array.cpp src/domains/systems/json_split_text_in.cpp src/domains/systems/json_split_errors_read.cpp
+JSON_FORMATTER_SOURCES := $(wildcard tools/format/*.cpp) src/domains/systems/wcwidth.cpp src/domains/systems/json.cpp src/domains/systems/json_object.cpp src/domains/systems/json_array.cpp src/domains/systems/json_text_in.cpp src/domains/systems/json_errors_read.cpp
 JSON_FORMATTER_HEADERS := $(wildcard tools/format/*.h)
 ZZIP_SOURCES := tools/save/zzip_main.cpp
-CHKJSON_SOURCES := $(wildcard src/chkjson/*.cpp) src/domains/systems/wcwidth.cpp src/domains/systems/json.cpp src/domains/systems/json_split_object.cpp src/domains/systems/json_split_array.cpp src/domains/systems/json_split_text_in.cpp src/domains/systems/json_split_errors_read.cpp
+CHKJSON_SOURCES := $(wildcard src/chkjson/*.cpp) src/domains/systems/wcwidth.cpp src/domains/systems/json.cpp src/domains/systems/json_object.cpp src/domains/systems/json_array.cpp src/domains/systems/json_text_in.cpp src/domains/systems/json_errors_read.cpp
 CLANG_TIDY_PLUGIN_SOURCES := \
   $(wildcard tools/clang-tidy-plugin/*.cpp tools/clang-tidy-plugin/*/*.cpp)
 CLANG_TIDY_PLUGIN_HEADERS := \
@@ -1353,7 +1353,7 @@ $(ODIR)/legacy_frontends/%.o $(ODIR)/legacy_frontends/%.inc: CXXFLAGS += -I$(SRC
 $(ODIR)/main.o $(ODIR)/main.inc: CXXFLAGS += -I$(SRC_DIR)/legacy_frontends
 
 # Some GCC/PCH dependency files omit this header; keep route callers in sync.
-$(addprefix $(ODIR)/,domains/game/game_io.o scripting/lua_platform/lua_platform_overmap.o domains/missions/mission_start.o domains/missions/mission_util.o domains/npc/npctalk.o domains/systems/overmapbuffer.o): $(SRC_DIR)/domains/systems/overmapbuffer.h
+$(addprefix $(ODIR)/,domains/game/game_io.o scripting/lua_platform/lua_platform_overmap.o domains/missions/mission_start.o domains/missions/mission_util.o domains/missions/mission_util_target.o domains/npc/npctalk.o domains/systems/overmapbuffer.o): $(SRC_DIR)/domains/systems/overmapbuffer.h
 
 $(ODIR)/%.o: $(SRC_DIR)/%.c
 	@mkdir -p $(@D)

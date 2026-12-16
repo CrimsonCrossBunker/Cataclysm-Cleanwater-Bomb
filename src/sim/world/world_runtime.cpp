@@ -170,6 +170,84 @@ void WorldRuntime::set_random( RandomSource *const rng ) noexcept
     rng_ = rng != nullptr ? rng : &default_rng_;
 }
 
+void WorldRuntime::set_interactive_choice_handler( InteractiveChoiceHandler handler ) noexcept
+{
+    interactive_choice_handler_ = std::move( handler );
+}
+
+WorldRuntime::InteractiveChoiceHandler WorldRuntime::swap_interactive_choice_handler(
+    InteractiveChoiceHandler handler ) noexcept
+{
+    InteractiveChoiceHandler prev = std::move( interactive_choice_handler_ );
+    interactive_choice_handler_ = std::move( handler );
+    return prev;
+}
+
+bool WorldRuntime::has_interactive_choice_handler() const noexcept
+{
+    return static_cast<bool>( interactive_choice_handler_ );
+}
+
+bool WorldRuntime::can_invoke_interactive_choice() const noexcept
+{
+    return static_cast<bool>( interactive_choice_handler_ ) && non_blocking_choices_depth_ == 0;
+}
+
+protocol::ChoiceAnswer WorldRuntime::invoke_interactive_choice(
+    const protocol::ChoiceSpec &spec ) const
+{
+    if( !can_invoke_interactive_choice() ) {
+        protocol::ChoiceAnswer cancelled;
+        cancelled.choice_id = spec.choice_id;
+        cancelled.cancelled = true;
+        return cancelled;
+    }
+    const InteractiveChoiceHandler handler = interactive_choice_handler_;
+    protocol::ChoiceAnswer ans = handler( spec );
+    if( ans.choice_id.empty() ) {
+        ans.choice_id = spec.choice_id;
+    }
+    return ans;
+}
+
+const protocol::ChoiceAnswer *WorldRuntime::store_transient_choice_answer(
+    protocol::ChoiceAnswer answer ) const
+{
+    constexpr std::size_t max_transient_answers = 256;
+    if( transient_choice_answers_.size() >= max_transient_answers ) {
+        transient_choice_answers_.pop_front();
+    }
+    transient_choice_answers_.push_back( std::move( answer ) );
+    return &transient_choice_answers_.back();
+}
+
+void WorldRuntime::clear_transient_choice_answers() const noexcept
+{
+    transient_choice_answers_.clear();
+}
+
+ChoiceSession *WorldRuntime::interactive_fallback_session() const noexcept
+{
+    return &interactive_fallback_session_;
+}
+
+void WorldRuntime::push_non_blocking_choices() noexcept
+{
+    ++non_blocking_choices_depth_;
+}
+
+void WorldRuntime::pop_non_blocking_choices() noexcept
+{
+    if( non_blocking_choices_depth_ > 0 ) {
+        --non_blocking_choices_depth_;
+    }
+}
+
+bool WorldRuntime::non_blocking_choices_active() const noexcept
+{
+    return non_blocking_choices_depth_ > 0;
+}
+
 namespace
 {
 

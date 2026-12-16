@@ -16,7 +16,7 @@
 #include "domains/character/effect.h"
 #include "domains/npc/faction.h"
 #include "domains/game/init.h"
-#include "domains/systems/display_split_internal.h"
+#include "domains/systems/display_internal.h"
 #include "domains/character/mood_face.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/options.h"
@@ -154,32 +154,35 @@ std::string display::sundial_time_text_color( const Character &u, int width )
     }
 }
 
+static std::pair<int, int> sundial_highlight_index( const int azm_idx, const int covers,
+        const int width )
+{
+    // Indexes to cover `covers` places centered around `azm_idx` but slide the cover indexes
+    // so that they stay within 0 to `width`. Use this to color the sky proportional to how much
+    // illumination it's providing to the player.
+    const int max_index = width - 1;
+    if( covers <= 0 ) {
+        return std::make_pair( -1, -1 );
+    } else if( covers >= width ) {
+        return std::make_pair( 0, max_index );
+    }
+    int left = azm_idx - covers / 2;
+    int right = left + covers - 1;
+    if( left < 0 ) {
+        right -= left;
+        left = 0;
+    }
+    if( right > max_index ) {
+        left -= right - max_index;
+        right = max_index;
+    }
+    return std::make_pair( left, right );
+}
+
 std::string display::sundial_text_color( const Character &u, int width )
 {
     // Not using "correct" symbols, 🌖 and so forth, because they're not in unifont.
     const std::vector<std::string > moon_phases { "○", "☽", "◑", "◕", "●", "◕", "◐", "☾" };
-    auto left_right_highlight_index = []( int azm_idx, int covers, int width ) {
-        // Indexes to cover `covers` places centered around `azm_idx` but slide the cover indexes
-        // so that they stay within 0 to `width`. Use this to color the sky proportional to how much
-        // illumination it's providing to the player.
-        const int max_index = width - 1;
-        if( covers <= 0 ) {
-            return std::make_pair( -1, -1 );
-        } else if( covers >= width ) {
-            return std::make_pair( 0, max_index );
-        }
-        int left = azm_idx - covers / 2;
-        int right = left + covers - 1;
-        if( left < 0 ) {
-            right -= left;
-            left = 0;
-        }
-        if( right > max_index ) {
-            left -= right - max_index;
-            right = max_index;
-        }
-        return std::make_pair( left, right );
-    };
 
     width -= 2;
 
@@ -217,7 +220,7 @@ std::string display::sundial_text_color( const Character &u, int width )
     int sun_left_highlight_idx;
     int sun_right_highlight_idx;
     std::tie( sun_left_highlight_idx,
-              sun_right_highlight_idx ) = left_right_highlight_index( sun_pos_idx,
+              sun_right_highlight_idx ) = sundial_highlight_index( sun_pos_idx,
                                           sun_highlight, width );
 
     // Sunlight ignoring the weather will be covered by weather symbols to show the light reduction
@@ -225,7 +228,7 @@ std::string display::sundial_text_color( const Character &u, int width )
     const int sun_weather_highlight = u.sight_range( ideal_sun_light ) * width / range_day;
     int sun_left_idx;
     int sun_right_idx;
-    std::tie( sun_left_idx, sun_right_idx ) = left_right_highlight_index( sun_pos_idx,
+    std::tie( sun_left_idx, sun_right_idx ) = sundial_highlight_index( sun_pos_idx,
             sun_weather_highlight, width );
 
     // Same for moonlight; illumination after weather is highlighted yellow
@@ -236,7 +239,7 @@ std::string display::sundial_text_color( const Character &u, int width )
     int moon_left_highlight_idx;
     int moon_right_highlight_idx;
     std::tie( moon_left_highlight_idx,
-              moon_right_highlight_idx ) = left_right_highlight_index( moon_pos_idx, moon_highlight,
+              moon_right_highlight_idx ) = sundial_highlight_index( moon_pos_idx, moon_highlight,
                                            width );
 
     // Moonlight ignoring weather shows weather glyphs to hint at the cloud cover
@@ -244,7 +247,7 @@ std::string display::sundial_text_color( const Character &u, int width )
     const int moon_weather_highlight = u.sight_range( ideal_moon_light ) * width / range_day;
     int moon_left_idx;
     int moon_right_idx;
-    std::tie( moon_left_idx, moon_right_idx ) = left_right_highlight_index( moon_pos_idx,
+    std::tie( moon_left_idx, moon_right_idx ) = sundial_highlight_index( moon_pos_idx,
             moon_weather_highlight, width );
 
     nc_color current_clr = c_white;

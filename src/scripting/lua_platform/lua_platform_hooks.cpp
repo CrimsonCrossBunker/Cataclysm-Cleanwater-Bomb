@@ -3,6 +3,7 @@
 #include "scripting/lua_platform/lua_platform_hooks.h"
 
 #include "domains/character/character_id.h"
+#include "domains/computer/computer.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
 #include "domains/dialogue/dialogue.h"
@@ -112,8 +113,9 @@ native_callback_talker snapshot_native_callback_talker( const const_talker &valu
     } else if( value.get_const_vehicle() != nullptr ) {
         result.entity = native_callback_entity( value.get_const_vehicle() );
         result.kind = "vehicle";
-    } else if( value.get_const_computer() != nullptr ) {
+    } else if( const computer *comp = value.get_const_computer() ) {
         result.kind = "computer";
+        result.computer_ref = const_cast<computer *>( comp )->get_safe_reference();
     } else if( value.get_const_zone() != nullptr ) {
         result.kind = "zone";
     } else if( result.name.empty() ) {
@@ -125,30 +127,16 @@ native_callback_talker snapshot_native_callback_talker( const const_talker &valu
 }
 
 native_callback_value::native_callback_value( const Character *value ) :
-    value_( native_callback_entity( value ) )
-{
-}
-
+    value_( native_callback_entity( value ) ) {}
 native_callback_value::native_callback_value( const Creature *value ) :
-    value_( native_callback_entity( value ) )
-{
-}
-
+    value_( native_callback_entity( value ) ) {}
 native_callback_value::native_callback_value( const item *value ) :
-    value_( native_callback_entity( value ) )
-{
-}
-
+    value_( native_callback_entity( value ) ) {}
 native_callback_value::native_callback_value( const vehicle *value ) :
-    value_( native_callback_entity( value ) )
-{
-}
-
+    value_( native_callback_entity( value ) ) {}
 native_callback_value::native_callback_value( const const_talker *value ) :
     value_( value == nullptr ? native_callback_talker{} :
-            snapshot_native_callback_talker( *value ) )
-{
-}
+            snapshot_native_callback_talker( *value ) ) {}
 
 native_callback_value &native_callback_value::operator=( const Character *value )
 {

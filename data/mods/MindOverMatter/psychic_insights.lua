@@ -1,6 +1,6 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
-local tasks = ccb.tasks
 local state = ccb.state.character
 local id = services.types.id
 local knacks_only = ccb.content.is_mod_active("mom_knacks_only")
@@ -44,14 +44,24 @@ local function psionic(character)
     return false
 end
 
-local function can_study(character)
-    local whole_body = id("body_part", "bp_null")
-    for _, effect in ipairs(blocking_effects) do
-        if checked(services.effects.has(character, id("effect", effect), whole_body, -1)) then
-            return false
+hooks.define {
+    id = "mom:psychic_insights.can_study",
+    kind = "query",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local whole_body = id("body_part", "bp_null")
+        for _, effect in ipairs(blocking_effects) do
+            if checked(services.effects.has(character, id("effect", effect), whole_body, -1)) then
+                return false
+            end
         end
-    end
-    return true
+        return true
+    end,
+}
+
+local function can_study(character)
+    return hooks.query("mom:psychic_insights.can_study", { actor = character })
 end
 
 local function counter(character)
@@ -121,60 +131,104 @@ local function learning_delay(character, tier, school, cache)
     return services.random.native_int(math.min(lo, hi), math.max(lo, hi))
 end
 
+local function scheduled_hook_set(character)
+    local loc = character and character.locator
+    if type(loc) == "function" then
+        loc = character:locator()
+    end
+    local want_id = type(loc) == "table" and loc.stable_id or nil
+    local page = ccb.tasks.list("__ccb_hook_task", "character", 1024)
+    local active = {}
+    for _, entry in ipairs(page.items or {}) do
+        if type(entry.payload) == "table" and type(entry.payload.hook_id) == "string"
+            and (want_id == nil or entry.actor_character_id == want_id) then
+            active[entry.payload.hook_id] = true
+        end
+    end
+    return active
+end
+
 local awakening = "initial_psychic_awakening_odds"
+local awakening_hook = "mom:psychic_insights.initial_awakening_odds"
 local counter_due = "refresh_psychic_insight_counter"
+local counter_due_hook = "mom:psychic_insights.refresh_counter"
 local initialized = "has_initial_awakening_countup_set"
 
-local function queue(character, handler, delay)
-    tasks.after_character_turn(character, delay, handler)
+local function queue(character, state_key, hook_id, delay)
+    hooks.schedule(delay, hook_id, {}, { scope = "character", actor = character })
     -- The saved queue already records active timers; only dormant timers need a separate key.
-    state.set(handler, nil)
+    state.set(state_key, nil)
 end
 
 local function queue_awakening(character)
-    queue(character, awakening, services.random.native_int(60, 60))
+    queue(character, awakening, awakening_hook, services.random.native_int(60, 60))
 end
 
 local function queue_counter(character, cache)
-    queue(character, counter_due, learning_delay(character, "insight", "insight", cache))
+    queue(character, counter_due, counter_due_hook, learning_delay(character, "insight", "insight", cache))
 end
 
+hooks.define {
+    id = awakening_hook,
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        if knacks_only then return end
+        local character = p.actor
+        if scalar(character, initialized) == 1 then
+            state.set(awakening, "dormant")
+            return
+        end
+        local attuned = psionic(character)
+        if (not attuned and not has_trait(character, "ALWAYS_GAIN_PSIONICS"))
+            or (attuned and has_trait(character, "LIMITED_PSIONICS")) then
+            local count = scalar(character, "awakening_countup") + services.random.native_int(0, 8) + 1
+            checked(services.variables.set(character, "awakening_countup", count, { include_before = false }))
+        end
+        checked(services.variables.set(character, initialized, 1, { include_before = false }))
+        queue_awakening(character)
+    end,
+}
 ccb.runtime.handler(awakening, function(event)
-    if knacks_only then return end
-    local character = event.character
-    if scalar(character, initialized) == 1 then
-        state.set(awakening, "dormant")
-        return
-    end
-    local attuned = psionic(character)
-    if (not attuned and not has_trait(character, "ALWAYS_GAIN_PSIONICS"))
-        or (attuned and has_trait(character, "LIMITED_PSIONICS")) then
-        local count = scalar(character, "awakening_countup") + services.random.native_int(0, 8) + 1
-        checked(services.variables.set(character, "awakening_countup", count, { include_before = false }))
-    end
-    checked(services.variables.set(character, initialized, 1, { include_before = false }))
-    queue_awakening(character)
+    hooks.call(awakening_hook, { actor = event.character })
 end)
 
+hooks.define {
+    id = counter_due_hook,
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        if knacks_only then return end
+        local character = p.actor
+        if not psionic(character) then
+            state.set(counter_due, "dormant")
+            return
+        end
+        if can_study(character) and counter(character) == 0 then set_counter(character, 1) end
+        queue_counter(character, {})
+    end,
+}
 ccb.runtime.handler(counter_due, function(event)
-    if knacks_only then return end
-    local character = event.character
-    if not psionic(character) then
-        state.set(counter_due, "dormant")
-        return
-    end
-    if can_study(character) and counter(character) == 0 then set_counter(character, 1) end
-    queue_counter(character, {})
+    hooks.call(counter_due_hook, { actor = event.character })
 end)
 
-if not knacks_only then
-    ccb.runtime.handler("count_psychic_knacks", function()
-        local character = services.characters.avatar()
+hooks.define {
+    id = "mom:psychic_insights.count_knacks",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        if knacks_only then return end
+        local character = p.actor or services.characters.avatar()
         if has_trait(character, "PSYCHIC_KNACK") then
             local known = checked(services.spells.count(character, id("mutation", "PSYCHIC_KNACK")))
             checked(services.variables.set(character, "awakening_countup",
                 scalar(character, "awakening_countup") + known / 2, { include_before = false }))
         end
+    end,
+}
+if not knacks_only then
+    ccb.runtime.handler("count_psychic_knacks", function()
+        hooks.call("mom:psychic_insights.count_knacks", {})
     end)
     ccb.runtime.on("game:game_start", "count_psychic_knacks")
 end
@@ -183,65 +237,108 @@ local function queue_insight(character, school, rule, cache)
     local hours = rule.fixed_hours
     local delay = hours and services.random.native_int(hours[1] * 3600, hours[2] * 3600)
         or learning_delay(character, rule.tier, school[1], cache)
-    queue(character, rule.handler, delay)
+    queue(character, rule.handler, rule.hook_id, delay)
 end
 
 for _, school in ipairs(schools) do
     school.rules = {}
     for _, rule in ipairs(require("powers.learning_eocs." .. school[1])) do
         rule.handler = "insight_" .. rule.spell
+        rule.hook_id = "mom:psychic_insights." .. rule.handler
         local enabled = not knacks_only or rule.allow_knacks_only
         if enabled then table.insert(school.rules, rule) end
+        hooks.define {
+            id = rule.hook_id,
+            kind = "action",
+            params = { actor = "character" },
+            run = function(p)
+                if not enabled then return end
+                local character = p.actor
+                if has_trait(character, school[2]) and (try_insight(character, rule)
+                    or checked(services.spells.effective_level(character, rule.spell)) < 1) then
+                    queue_insight(character, school, rule, {})
+                else
+                    state.set(rule.handler, "dormant")
+                end
+            end,
+        }
         ccb.runtime.handler(rule.handler, function(event)
-            if not enabled then return end
-            local character = event.character
-            if has_trait(character, school[2]) and (try_insight(character, rule)
-                or checked(services.spells.effective_level(character, rule.spell)) < 1) then
-                queue_insight(character, school, rule, {})
-            else
-                state.set(rule.handler, "dormant")
-            end
+            hooks.call(rule.hook_id, { actor = event.character })
         end)
     end
 end
 
-local function needs_timer(character, handler)
-    return state.get(handler) ~= "dormant" and not tasks.has_character_turn(character, handler)
+local function needs_timer(active, handler, hook_id)
+    return state.get(handler) ~= "dormant" and not active[hook_id]
 end
 
-ccb.runtime.handler("initialize_psychic_insights", function(event)
-    local character, cache = event.actors.character, {}
-    if not knacks_only then
-        if needs_timer(character, awakening) then queue_awakening(character) end
-        if needs_timer(character, counter_due) then queue_counter(character, cache) end
-    end
-    for _, school in ipairs(schools) do
-        for _, rule in ipairs(school.rules) do
-            if needs_timer(character, rule.handler) then queue_insight(character, school, rule, cache) end
+hooks.define {
+    id = "mom:psychic_insights.initialize",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character, cache = p.actor, {}
+        local active = scheduled_hook_set(character)
+        if not knacks_only then
+            if scalar(character, initialized) == 1 then
+                state.set(awakening, "dormant")
+            elseif needs_timer(active, awakening, awakening_hook) then
+                queue_awakening(character)
+            end
+            if not psionic(character) then
+                state.set(counter_due, "dormant")
+            elseif needs_timer(active, counter_due, counter_due_hook) then
+                queue_counter(character, cache)
+            end
         end
-    end
-end)
-ccb.runtime.on("character_ready", "initialize_psychic_insights")
-
-ccb.runtime.handler("resume_psychic_insights", function(event)
-    local character, cache = event.actors.character, {}
-    if not knacks_only then
-        if state.get(awakening) == "dormant" and scalar(character, initialized) ~= 1 then
-            queue_awakening(character)
-        end
-        if state.get(counter_due) == "dormant" and psionic(character) then
-            queue_counter(character, cache)
-        end
-    end
-    for _, school in ipairs(schools) do
-        if #school.rules > 0 and has_trait(character, school[2]) then
+        for _, school in ipairs(schools) do
+            local attuned = has_trait(character, school[2])
             for _, rule in ipairs(school.rules) do
-                if state.get(rule.handler) == "dormant"
-                    and checked(services.spells.effective_level(character, rule.spell)) < 1 then
+                if not attuned or checked(services.spells.effective_level(character, rule.spell)) >= 1 then
+                    state.set(rule.handler, "dormant")
+                elseif needs_timer(active, rule.handler, rule.hook_id) then
                     queue_insight(character, school, rule, cache)
                 end
             end
         end
-    end
+    end,
+}
+ccb.runtime.handler("initialize_psychic_insights", function(event)
+    hooks.call("mom:psychic_insights.initialize", { actor = event.actors.character })
+end)
+ccb.runtime.on("character_ready", "initialize_psychic_insights")
+
+hooks.define {
+    id = "mom:psychic_insights.resume",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character, cache = p.actor, {}
+        local active = scheduled_hook_set(character)
+        if not knacks_only then
+            if state.get(awakening) == "dormant" and scalar(character, initialized) ~= 1
+                and not active[awakening_hook] then
+                queue_awakening(character)
+            end
+            if state.get(counter_due) == "dormant" and psionic(character)
+                and not active[counter_due_hook] then
+                queue_counter(character, cache)
+            end
+        end
+        for _, school in ipairs(schools) do
+            if #school.rules > 0 and has_trait(character, school[2]) then
+                for _, rule in ipairs(school.rules) do
+                    if state.get(rule.handler) == "dormant"
+                        and checked(services.spells.effective_level(character, rule.spell)) < 1
+                        and not active[rule.hook_id] then
+                        queue_insight(character, school, rule, cache)
+                    end
+                end
+            end
+        end
+    end,
+}
+ccb.runtime.handler("resume_psychic_insights", function(event)
+    hooks.call("mom:psychic_insights.resume", { actor = event.actors.character })
 end)
 ccb.runtime.on("character_conditions_changed", "resume_psychic_insights")

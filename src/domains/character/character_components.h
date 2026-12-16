@@ -145,7 +145,7 @@ struct CharacterIdentity {
     time_point time_died = calendar::before_time_starts;
     int kill_xp = 0;
     kill_statistics kill_statistics_;
-    std::vector<effect_on_condition_id> death_eocs;
+    std::vector<std::string> death_eocs;
     ccb::sim::scripting::character_script_state lua_character_state;
     std::string lua_platform_death_mod;
     std::string lua_platform_death_handler;

@@ -28,6 +28,7 @@
 #include "sim/world/world_session_hooks.h"
 #include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/systems/translations.h"
+#include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_crafting_ops.h"
@@ -35,6 +36,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/iuse/iuse.h"
 #include "domains/game/sim_world.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 
 static const activity_id ACT_GUNMOD_ADD( "ACT_GUNMOD_ADD" );
@@ -176,24 +178,40 @@ void haircut_activity_actor::start( player_activity &act, Character & )
     act.moves_left = act.moves_total;
 }
 
+static bool equip_has_pending_choice( const ccb::sim::WorldRuntime *const rt ) noexcept
+{
+    const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( rt );
+    return cs != nullptr && cs->has_pending_choice();
+}
+
 void haircut_activity_actor::finish( player_activity &act, Character &who )
 {
-    who.add_msg_if_player( _( "You give your hair a trim." ) );
-    who.add_morale( morale_haircut, 3, 3, 480_minutes, 3_minutes );
     if( who.world() != nullptr && &who == who.world()->primary_character() ) {
-        const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
-            { 0, "hair", _( "Change hairstyle" ), true, -1, {}, {} },
-            { 1, "facial_hair", _( "Change facial hairstyle" ), true, -1, {}, {} },
+        const std::vector<ccb::protocol::ChoiceOption> options = {
+            { "hair", _( "Change hairstyle" ), true },
+            { "facial_hair", _( "Change facial hairstyle" ), true },
         };
-        const int choice = ccb::sim::prompts::choose_item_menu(
-                               "p2_equipment_mods::haircut_finish",
-                               _( "Change what?" ), options, true );
-        if( choice == 0 ) {
-            ccb::domains::character::customize_appearance( who,  customize_appearance_choice::HAIR );
-        } else if( choice == 1 ) {
-            ccb::domains::character::customize_appearance( who,  customize_appearance_choice::HAIR_F );
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    who.world(),
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "p2_equipment_mods::haircut_finish", _( "Change what?" ), options, true ) );
+        if( equip_has_pending_choice( who.world() ) ) {
+            return;
+        }
+        if( ans != nullptr && !ans->cancelled ) {
+            if( ans->selected_id == "hair" || ( ans->selected_index && *ans->selected_index == 0 ) ) {
+                ccb::domains::character::customize_appearance( who, customize_appearance_choice::HAIR );
+            } else if( ans->selected_id == "facial_hair" ||
+                       ( ans->selected_index && *ans->selected_index == 1 ) ) {
+                ccb::domains::character::customize_appearance( who, customize_appearance_choice::HAIR_F );
+            }
+            if( equip_has_pending_choice( who.world() ) ) {
+                return;
+            }
         }
     }
+    who.add_msg_if_player( _( "You give your hair a trim." ) );
+    who.add_morale( morale_haircut, 3, 3, 480_minutes, 3_minutes );
     act.set_to_null();
 }
 
@@ -255,9 +273,17 @@ void wield_activity_actor::do_turn( player_activity &, Character &who )
             leftovers.charges = 0;
         }
 
-        if( check_stealing( who, newit ) ) {
-            handler.unseal_pocket_containing( target_item );
-            if( who.wield( newit ) ) {
+        const bool allowed = check_stealing( who, newit );
+        if( equip_has_pending_choice( who.world() ) ) {
+            return;
+        }
+        if( allowed ) {
+            const bool wielded = who.wield( newit );
+            if( equip_has_pending_choice( who.world() ) ) {
+                return;
+            }
+            if( wielded ) {
+                handler.unseal_pocket_containing( target_item );
                 // If we wielded up a whole stack, remove the original item
                 // Otherwise, replace the item with the leftovers
                 if( leftovers.charges > 0 ) {
@@ -334,9 +360,21 @@ void wear_activity_actor::do_turn( player_activity &act, Character &who )
             leftovers.charges = 0;
         }
 
-        if( check_stealing( who, newit ) ) {
-            handler.unseal_pocket_containing( target );
-            if( who.wear_item( newit ) ) {
+        const bool allowed = check_stealing( who, newit );
+        if( equip_has_pending_choice( who.world() ) ) {
+            target_items.push_back( std::move( target ) );
+            quantities.push_back( quantity );
+            return;
+        }
+        if( allowed ) {
+            const bool worn = static_cast<bool>( who.wear_item( newit ) );
+            if( equip_has_pending_choice( who.world() ) ) {
+                target_items.push_back( std::move( target ) );
+                quantities.push_back( quantity );
+                return;
+            }
+            if( worn ) {
+                handler.unseal_pocket_containing( target );
                 // If we wore up a whole stack, remove the original item
                 // Otherwise, replace the item with the leftovers
                 if( leftovers.charges > 0 ) {
@@ -401,27 +439,35 @@ std::unique_ptr<activity_actor> wear_activity_actor::deserialize( JsonValue &jsi
     return actor.clone();
 }
 
-void invoke_item_activity_actor::do_turn( player_activity &, Character &who )
+void invoke_item_activity_actor::do_turn( player_activity &act, Character &who )
 {
     const character_action_guard lifetime( who );
-    item_location source;
-    source = item;
+    item_location source = item;
     const std::string selected_method = method;
-    const activity_execution execution = who.mind().activity.execution();
-    who.cancel_activity();
-    if( !lifetime || who.mind().activity || !source ) {
+    if( !lifetime || !source ) {
+        act.set_to_null();
         return;
     }
-    who.mind().activity.set_execution( execution );
-    const on_out_of_scope clear_finished_execution( [&]() {
-        if( lifetime && !who.mind().activity ) {
-            who.mind().activity.set_execution( activity_execution::local );
-        }
-    } );
+    const std::size_t backlog_before = who.mind().backlog.size();
+    const std::uint64_t generation = act.identity_generation();
     if( selected_method.empty() ) {
         who.invoke_item( source.get_item() );
     } else {
         who.invoke_item( source.get_item(), selected_method );
+    }
+    if( !lifetime || equip_has_pending_choice( who.world() ) ) {
+        return;
+    }
+    const bool replaced = who.mind().activity &&
+                          who.mind().activity.identity_generation() != generation;
+    if( replaced ) {
+        if( who.mind().backlog.size() > backlog_before ) {
+            who.mind().backlog.pop_front();
+        }
+        return;
+    }
+    if( who.mind().activity && who.mind().activity.identity_generation() == generation ) {
+        who.cancel_activity();
     }
 }
 
@@ -659,6 +705,39 @@ void wash_activity_actor::finish( player_activity &act, Character &p )
         return;
     }
 
+    std::vector<item_comp> comps;
+    comps.reserve( 2 );
+    comps.emplace_back( itype_water, requirements.water );
+    comps.emplace_back( itype_water_clean, requirements.water );
+
+    std::vector<item_comp> comps1;
+    comps1.reserve( 3 );
+    comps1.emplace_back( itype_soap, requirements.cleanser );
+    comps1.emplace_back( itype_detergent, requirements.cleanser );
+    comps1.emplace_back( itype_liquid_soap, requirements.cleanser );
+
+    temp_crafting_inventory map_inv;
+    map_inv.form_from_map( p.pos_bub(), pickup_range, &p );
+    const comp_selection<item_comp> sel_water = ccb::domains::character::select_item_component(
+                p, comps, 1, map_inv, false, is_liquid_crafting_component );
+    if( sel_water.use_from == usage_from::cancel ) {
+        if( !equip_has_pending_choice( p.world() ) ) {
+            act.set_to_null();
+        }
+        return;
+    }
+    const comp_selection<item_comp> sel_cleanser =
+        ccb::domains::character::select_item_component( p, comps1, 1, map_inv );
+    if( sel_cleanser.use_from == usage_from::cancel ) {
+        if( !equip_has_pending_choice( p.world() ) ) {
+            act.set_to_null();
+        }
+        return;
+    }
+
+    p.consume_items( sel_water, 1, is_liquid_crafting_component );
+    p.consume_items( sel_cleanser, 1 );
+
     for( drop_location &ait : to_wash ) {
         item_location filthy_item = ait.first;
         if( filthy_item->count_by_charges() ) {
@@ -681,19 +760,6 @@ void wash_activity_actor::finish( player_activity &act, Character &p )
             ccb::domains::character::on_worn_item_washed( p,  *filthy_item );
         }
     }
-
-    std::vector<item_comp> comps;
-    comps.reserve( 2 );
-    comps.emplace_back( itype_water, requirements.water );
-    comps.emplace_back( itype_water_clean, requirements.water );
-    p.consume_items( comps, 1, is_liquid_crafting_component );
-
-    std::vector<item_comp> comps1;
-    comps1.reserve( 3 );
-    comps1.emplace_back( itype_soap, requirements.cleanser );
-    comps1.emplace_back( itype_detergent, requirements.cleanser );
-    comps1.emplace_back( itype_liquid_soap, requirements.cleanser );
-    p.consume_items( comps1 );
 
     p.add_msg_if_player( m_good, _( "You washed your items." ) );
 

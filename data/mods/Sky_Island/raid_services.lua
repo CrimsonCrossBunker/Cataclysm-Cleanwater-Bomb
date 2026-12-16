@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local state = require("raid_state")
 local healing = require("raid_healing")
@@ -165,6 +166,18 @@ function M.construction(character)
     state.message(character, ccb.services.translate("Entrance: <global_val:skyisland_build_base> of 1\nMain Room: <global_val:skyisland_build_bigroom> of 4"), "neutral", true)
 end
 
+hooks.define {
+    id = "skyisland:raid_services.end_portal_storm",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        hooks.call("dda:portal_storm.stop", { actor = character })
+        state.message(character, ccb.services.translate("The air crackles with static electricity, then stabilizes."), "neutral", true)
+        return true
+    end,
+}
+
 ccb.dialogue.register_topic {
     id = "SKYISLAND_SERVICES", dynamic_line = "How may I help?", dynamic_line_translation = {},
     responses = {
@@ -181,9 +194,7 @@ ccb.dialogue.register_topic {
         {
             text = "End an active portal storm.", text_translation = {}, topic = "SKYISLAND_SERVICES",
             on_action = function(context)
-                local character = context:speaker()
-                ccb.runtime.call_character("portal_storm_cancel", character)
-                state.message(character, ccb.services.translate("The air crackles with static electricity, then stabilizes."), "neutral", true)
+                hooks.call("skyisland:raid_services.end_portal_storm", { actor = context:speaker() })
             end,
         },
         {

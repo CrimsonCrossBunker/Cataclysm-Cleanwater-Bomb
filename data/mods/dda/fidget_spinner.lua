@@ -2,6 +2,10 @@ local ccb = require("ccb")
 local content = ccb.content
 
 ccb.runtime.handler("spin_fidget_spinner", function(ctx)
+    if ctx.character == nil then
+        ccb.services.diagnostic("Tried to use an invalid alpha talker")
+        return 0
+    end
     ctx:message(ccb.services.translate("You spin your fidget spinner."))
     return 0
 end)

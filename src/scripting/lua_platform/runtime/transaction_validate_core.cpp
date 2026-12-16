@@ -253,9 +253,6 @@ bool validate_character_content_domain(
     character_index.defines_limb_score = [&limb_scores]( const std::string_view id ) {
         return is_id_staged( limb_scores, id );
     };
-    character_index.defines_math_function = [&item_content]( const std::string_view id ) {
-        return item_content.defines_math_function( id );
-    };
     character_index.defines_vehicle = [&world]( const std::string_view id ) {
         return world.defines_vehicle( std::string( id ) );
     };
@@ -266,79 +263,6 @@ bool validate_character_content_domain(
         return world.defines_overmap_terrain_type( std::string( id ) );
     };
     return character.validate( owner_runtime, ctx.check_engine_state, character_index, error );
-}
-
-void validate_bash_damage_profiles(
-    const std::vector<bash_damage_profile_registration> &bash_damage_profiles,
-    const transaction_validation_context &ctx )
-{
-    std::set<std::string> bash_damage_profile_ids;
-    for( const bash_damage_profile_registration &entry : bash_damage_profiles ) {
-        const bash_damage_profile_definition_data &definition = *entry.definition;
-        require_valid_definition_id( definition.id, "bash damage profile" );
-        if( !bash_damage_profile_ids.insert( definition.id ).second ) {
-            throw std::runtime_error( "bash damage profile '" + definition.id +
-                                      "' is registered more than once per transaction" );
-        }
-        for( const auto &[damage_id, multiplier] : definition.factors ) {
-            if( damage_id.empty() || !std::isfinite( multiplier ) || multiplier < 0.0 ) {
-                throw std::runtime_error( "bash damage profile '" + definition.id +
-                                          "' has an invalid factor" );
-            }
-            if( ctx.check_engine_state && ctx.staged_items.damage_types.count( damage_id ) == 0 &&
-                !damage_type_id( damage_id ).is_valid() ) {
-                throw std::runtime_error( "bash damage profile '" + definition.id +
-                                          "' references unknown damage type '" +
-                                          damage_id + "'" );
-            }
-        }
-        validate_definition_operation( entry.operation,
-                                       bash_damage_profile_id( definition.id ).is_valid(),
-                                       definition.id, "bash damage profile",
-                                       ctx.check_engine_state );
-    }
-}
-
-void validate_clothing_mods( const std::vector<clothing_mod_registration> &clothing_mods,
-                             const transaction_validation_context &ctx )
-{
-    static const std::set<std::string> valid_stats = {
-        "acid", "fire", "bash", "cut", "bullet", "encumbrance", "warmth"
-    };
-    std::set<std::string> clothing_mod_ids;
-    for( const clothing_mod_registration &entry : clothing_mods ) {
-        const clothing_mod_definition_data &definition = *entry.definition;
-        require_valid_definition_id( definition.id, "clothing modification" );
-        if( definition.flag.empty() || definition.material_item.empty() ||
-            definition.apply_prompt.empty() || definition.remove_prompt.empty() ||
-            definition.modifiers.empty() ||
-            !clothing_mod_ids.insert( definition.id ).second ) {
-            throw std::runtime_error( "clothing modification '" + definition.id +
-                                      "' requires flag, material item, prompts, modifiers, and one registration" );
-        }
-        if( ctx.check_engine_state && ctx.staged_items.json_flags.count( definition.flag ) == 0 &&
-            !flag_id( definition.flag ).is_valid() ) {
-            throw std::runtime_error( "clothing modification '" + definition.id +
-                                      "' references unknown flag '" + definition.flag + "'" );
-        }
-        if( ctx.check_engine_state && ctx.staged_items.items.count( definition.material_item ) == 0 &&
-            !item::type_is_defined( itype_id( definition.material_item ) ) ) {
-            throw std::runtime_error( "clothing modification '" + definition.id +
-                                      "' references unknown material item '" +
-                                      definition.material_item + "'" );
-        }
-        for( const clothing_modifier_definition_data &modifier : definition.modifiers ) {
-            if( valid_stats.count( modifier.stat ) == 0 ||
-                !std::isfinite( modifier.amount ) ) {
-                throw std::runtime_error( "clothing modification '" + definition.id +
-                                          "' has an invalid modifier" );
-            }
-        }
-        validate_definition_operation( entry.operation,
-                                       clothing_mod_id( definition.id ).is_valid(),
-                                       definition.id, "clothing modification",
-                                       ctx.check_engine_state );
-    }
 }
 
 void validate_overmap_metadata(
@@ -641,8 +565,7 @@ bool content_transaction::impl::validate_core( const runtime &owner_runtime,
         return false;
     }
 
-    validate_bash_damage_profiles( bash_damage_profiles, ctx );
-    validate_clothing_mods( clothing_mods, ctx );
+    validate_profiles( ctx );
     validate_overmap_metadata( overmap_land_use_codes, overmap_visions, overmap_locations,
                                world, ctx );
     validate_map_extras( map_extras, map_extra_collections, ctx );

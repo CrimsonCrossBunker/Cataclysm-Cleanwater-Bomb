@@ -233,6 +233,92 @@ bool invoke_snippet_examine_handler( const std::string_view snippet_id_value,
     return false;
 }
 
+namespace
+{
+std::optional<double> evaluate_magic_number_callback(
+    const std::shared_ptr<runtime> &owner, const std::string_view handler_id,
+    const std::string_view magic_type_id, const std::string_view phase,
+    const std::string_view spell_id, const Creature *caster, const double input )
+{
+    if( !owner || handler_id.empty() || !owner->world_is_ready ) {
+        return std::nullopt;
+    }
+    const auto handler = owner->handlers.find( std::string( handler_id ) );
+    if( handler == owner->handlers.end() ) {
+        DebugLog( D_ERROR, D_MAIN ) << "Lua-first magic handler '"
+                                    << owner->mod_id << ':' << handler_id
+                                    << "' is no longer registered";
+        return std::nullopt;
+    }
+    if( owner->callback_depth >= 16 ) {
+        DebugLog( D_ERROR, D_MAIN ) << "Lua-first magic handler recursion limit reached for '"
+                                    << owner->mod_id << ':' << handler_id << "'";
+        return std::nullopt;
+    }
+    sol::table payload = owner->lua->create_table();
+    payload["magic_type_id"] = std::string( magic_type_id );
+    payload["spell_id"] = std::string( spell_id );
+    payload["phase"] = std::string( phase );
+    payload["input"] = input;
+    if( phase == "level_for_experience" ) {
+        payload["experience"] = input;
+    } else if( phase == "experience_for_level" ) {
+        payload["level"] = input;
+    }
+    payload["caster"] = caster ?
+                        sol::make_object( *owner->lua,
+                                          platform_creature_handle( *owner, *caster ) ) :
+                        sol::make_object( *owner->lua, sol::lua_nil );
+    sol::protected_function callback = handler->second.callback;
+    callback_scope scope( *owner );
+    const sol::protected_function_result result = callback( payload );
+    if( !result.valid() ) {
+        report_callback_error( *owner, handler_id, result );
+        return std::nullopt;
+    }
+    if( result.return_count() != 1 ) {
+        DebugLog( D_ERROR, D_MAIN ) << "Lua-first magic handler '"
+                                    << owner->mod_id << ':' << handler_id
+                                    << "' must return one finite number";
+        return std::nullopt;
+    }
+    const sol::object returned = result.get<sol::object>();
+    if( returned.get_type() != sol::type::number ) {
+        DebugLog( D_ERROR, D_MAIN ) << "Lua-first magic handler '"
+                                    << owner->mod_id << ':' << handler_id
+                                    << "' must return one finite number";
+        return std::nullopt;
+    }
+    const double value = returned.as<double>();
+    const bool integral_domain = phase == "level_for_experience" ||
+                                 phase == "experience_for_level" ||
+                                 phase == "casting_experience";
+    const bool fraction_domain = phase == "failure_chance";
+    if( !std::isfinite( value ) || value < 0.0 ||
+        ( integral_domain && value > std::numeric_limits<int>::max() ) ||
+        ( fraction_domain && value > 1.0 ) ) {
+        DebugLog( D_ERROR, D_MAIN ) << "Lua-first magic handler '"
+                                    << owner->mod_id << ':' << handler_id
+                                    << "' returned a value outside the " << phase << " domain";
+        return std::nullopt;
+    }
+    return value;
+}
+} // namespace
+
+std::optional<double> invoke_magic_formula_handler(
+    const std::string_view mod_id, const std::string_view handler_id,
+    const std::string_view magic_type_id, const std::string_view phase,
+    const std::string_view spell_id, const Creature *caster, const double input )
+{
+    if( mod_id.empty() || handler_id.empty() ) {
+        return std::nullopt;
+    }
+    return evaluate_magic_number_callback(
+               detail::find_active_runtime( mod_id ), handler_id,
+               magic_type_id, phase, spell_id, caster, input );
+}
+
 std::optional<double> invoke_magic_type_number_handler(
     const std::string_view magic_type_id, const std::string_view phase,
     const std::string_view spell_id, const Creature *caster, const double input )
@@ -249,69 +335,8 @@ std::optional<double> invoke_magic_type_number_handler(
         }
         // A later replacement owns the policy even if it intentionally uses
         // the engine default for this phase.
-        if( handler_id.empty() || !owner->world_is_ready ) {
-            return std::nullopt;
-        }
-        const auto handler = owner->handlers.find( handler_id );
-        if( handler == owner->handlers.end() ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first magic-type handler '"
-                                        << owner->mod_id << ':' << handler_id
-                                        << "' is no longer registered";
-            return std::nullopt;
-        }
-        if( owner->callback_depth >= 16 ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first magic-type handler recursion limit reached for '"
-                                        << owner->mod_id << ':' << handler_id << "'";
-            return std::nullopt;
-        }
-        sol::table payload = owner->lua->create_table();
-        payload["magic_type_id"] = std::string( magic_type_id );
-        payload["spell_id"] = std::string( spell_id );
-        payload["phase"] = std::string( phase );
-        payload["input"] = input;
-        if( phase == "level_for_experience" ) {
-            payload["experience"] = input;
-        } else if( phase == "experience_for_level" ) {
-            payload["level"] = input;
-        }
-        payload["caster"] = caster ?
-                            sol::make_object( *owner->lua,
-                                              platform_creature_handle( *owner, *caster ) ) :
-                            sol::make_object( *owner->lua, sol::lua_nil );
-        sol::protected_function callback = handler->second.callback;
-        callback_scope scope( *owner );
-        const sol::protected_function_result result = callback( payload );
-        if( !result.valid() ) {
-            report_callback_error( *owner, handler_id, result );
-            return std::nullopt;
-        }
-        if( result.return_count() != 1 ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first magic-type handler '"
-                                        << owner->mod_id << ':' << handler_id
-                                        << "' must return one finite number";
-            return std::nullopt;
-        }
-        const sol::object returned = result.get<sol::object>();
-        if( returned.get_type() != sol::type::number ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first magic-type handler '"
-                                        << owner->mod_id << ':' << handler_id
-                                        << "' must return one finite number";
-            return std::nullopt;
-        }
-        const double value = returned.as<double>();
-        const bool integral_domain = phase == "level_for_experience" ||
-                                     phase == "experience_for_level" ||
-                                     phase == "casting_experience";
-        const bool fraction_domain = phase == "failure_chance";
-        if( !std::isfinite( value ) || value < 0.0 ||
-            ( integral_domain && value > std::numeric_limits<int>::max() ) ||
-            ( fraction_domain && value > 1.0 ) ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first magic-type handler '"
-                                        << owner->mod_id << ':' << handler_id
-                                        << "' returned a value outside the " << phase << " domain";
-            return std::nullopt;
-        }
-        return value;
+        return evaluate_magic_number_callback(
+                   owner, handler_id, magic_type_id, phase, spell_id, caster, input );
     }
     return std::nullopt;
 }

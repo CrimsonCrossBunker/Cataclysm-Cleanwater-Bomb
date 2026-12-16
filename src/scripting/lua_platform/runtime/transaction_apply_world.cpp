@@ -178,11 +178,6 @@ void content_transaction::impl::apply_scenarios()
             native.distance_initial_visibility = 15;
             native._map_extra = map_extra_id::NULL_ID();
         }
-        if( !native._eoc.empty() && !source.start_handler ) {
-            throw std::runtime_error( "scenario '" + source.id +
-                                      "' must replace inherited legacy startup behavior with on_start" );
-        }
-        native._eoc.clear();
         native.id = id;
         if( source.inherits != source.id ) {
             native.src.clear();

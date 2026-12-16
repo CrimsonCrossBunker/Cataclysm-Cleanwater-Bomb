@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 local id = services.types.id
@@ -101,17 +102,29 @@ local function passes_research(character)
     return die + check > 10
 end
 
-ccb.runtime.handler("study_occult_research_notes", function(craft)
-    local character = craft.character
-    for _ = 1, craft.batch do
-        if passes_research(character) then
-            message(character, ccb.services.translate("You were right, there is something here!  If you compiled a reference for all your notes, you'd have the foundation for a greater exploration of the Unseen World."), "good")
-            return_notes(character)
-            checked(services.recipes.learn(character, id("recipe", "magical_grimoire_apprentice")))
-        else
-            failed_research(character)
+hooks.define {
+    id = "xedrawood:hedge_research.study_occult_notes",
+    kind = "action",
+    params = { actor = "character", batch = "integer?" },
+    run = function(p)
+        local character = p.actor
+        for _ = 1, (p.batch or 1) do
+            if passes_research(character) then
+                message(character, ccb.services.translate("You were right, there is something here!  If you compiled a reference for all your notes, you'd have the foundation for a greater exploration of the Unseen World."), "good")
+                return_notes(character)
+                checked(services.recipes.learn(character, id("recipe", "magical_grimoire_apprentice")))
+            else
+                failed_research(character)
+            end
         end
-    end
+    end,
+}
+
+ccb.runtime.handler("study_occult_research_notes", function(craft)
+    hooks.call("xedrawood:hedge_research.study_occult_notes", {
+        actor = craft.character,
+        batch = craft.batch,
+    })
 end, 1)
 
 local function overmap_matches(position, locations)
@@ -133,17 +146,29 @@ local function register_site(element, name, description, eligible)
     local recipe = "assemble_" .. element .. "_research_materials"
     local output = element .. "_research_materials"
     local handler = "finish_" .. recipe
-    ccb.runtime.handler(handler, function(craft)
-        local character = craft.character
-        for _ = 1, craft.batch do
-            local site = checked(services.creatures.snapshot(character))
-            if eligible(site) then
-                message(character, ccb.services.translate("You successfully assemble your varied notes and samples into a coherent plan for research."), "good")
-                checked(services.inventory.receive_item(character, id("item", output), 1))
-            else
-                message(character, ccb.services.translate("Without the proper conditions, your observations aren't acute enough to form the foundation for any further research."), "bad")
+    local hook_id = "xedrawood:hedge_research.assemble_" .. element .. "_materials"
+    hooks.define {
+        id = hook_id,
+        kind = "action",
+        params = { actor = "character", batch = "integer?" },
+        run = function(p)
+            local character = p.actor
+            for _ = 1, (p.batch or 1) do
+                local site = checked(services.creatures.snapshot(character))
+                if eligible(site) then
+                    message(character, ccb.services.translate("You successfully assemble your varied notes and samples into a coherent plan for research."), "good")
+                    checked(services.inventory.receive_item(character, id("item", output), 1))
+                else
+                    message(character, ccb.services.translate("Without the proper conditions, your observations aren't acute enough to form the foundation for any further research."), "bad")
+                end
             end
-        end
+        end,
+    }
+    ccb.runtime.handler(handler, function(craft)
+        hooks.call(hook_id, {
+            actor = craft.character,
+            batch = craft.batch,
+        })
     end, 1)
     content.add(content.Recipe {
         id = recipe,
@@ -206,35 +231,65 @@ local site_recipes = {
     "assemble_sky_research_materials",
     "assemble_sea_research_materials",
 }
-ccb.runtime.handler("prepare_hedge_magic_research", function(craft)
-    local character = craft.character
-    for _ = 1, craft.batch do
-        if passes_research(character) then
-            message(character, ccb.services.translate("You've discovered an avenue that deserves for further research."), "good")
-            return_notes(character)
-            if grant_missing(character, "recipe", site_recipes) then
-                message(character, ccb.services.translate("Study of the natural world could prove beneficial."), "good")
+hooks.define {
+    id = "xedrawood:hedge_research.prepare_research",
+    kind = "action",
+    params = { actor = "character", batch = "integer?" },
+    run = function(p)
+        local character = p.actor
+        for _ = 1, (p.batch or 1) do
+            if passes_research(character) then
+                message(character, ccb.services.translate("You've discovered an avenue that deserves for further research."), "good")
+                return_notes(character)
+                if grant_missing(character, "recipe", site_recipes) then
+                    message(character, ccb.services.translate("Study of the natural world could prove beneficial."), "good")
+                else
+                    message(character, ccb.services.translate("If you assembled all your research together, you could probably combine it into something really worthwhile.  Time to study."), "good")
+                    checked(services.recipes.learn(character, id("recipe", "learn_hedge_magic_spells")))
+                end
             else
-                message(character, ccb.services.translate("If you assembled all your research together, you could probably combine it into something really worthwhile.  Time to study."), "good")
-                checked(services.recipes.learn(character, id("recipe", "learn_hedge_magic_spells")))
+                failed_research(character)
             end
-        else
-            failed_research(character)
         end
-    end
+    end,
+}
+
+ccb.runtime.handler("prepare_hedge_magic_research", function(craft)
+    hooks.call("xedrawood:hedge_research.prepare_research", {
+        actor = craft.character,
+        batch = craft.batch,
+    })
 end, 1)
 
-local function discover_spell(character)
-    if not grant_missing(character, "spell", lesser_mysteries) then
-        message(character, ccb.services.translate("You've learned all you can about thaumaturgy for now."), "mixed")
-    end
-    message(character, ccb.services.translate("You learn a secret of the lesser mysteries."), "good")
-end
+hooks.define {
+    id = "xedrawood:hedge_research.discover_spell",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not grant_missing(character, "spell", lesser_mysteries) then
+            message(character, ccb.services.translate("You've learned all you can about thaumaturgy for now."), "mixed")
+        end
+        message(character, ccb.services.translate("You learn a secret of the lesser mysteries."), "good")
+    end,
+}
+
+hooks.define {
+    id = "xedrawood:hedge_research.finish_combined_research",
+    kind = "action",
+    params = { actor = "character", batch = "integer?" },
+    run = function(p)
+        for _ = 1, (p.batch or 1) do
+            hooks.call("xedrawood:hedge_research.discover_spell", { actor = p.actor })
+        end
+    end,
+}
 
 ccb.runtime.handler("finish_combined_hedge_research", function(craft)
-    for _ = 1, craft.batch do
-        discover_spell(craft.character)
-    end
+    hooks.call("xedrawood:hedge_research.finish_combined_research", {
+        actor = craft.character,
+        batch = craft.batch,
+    })
 end, 1)
 
 local function has_effect(character, effect)
@@ -251,29 +306,41 @@ local function recover_from_quest(character, days)
     checked(services.effects.remove(character, id("effect", questing)))
 end
 
-ccb.runtime.handler("start_hedge_spirit_quest", function(craft)
-    local character = craft.character
-    for _ = 1, craft.batch do
-        if checked(services.spells.mana(character)).current > 0 then
-            if has_effect(character, "hallu") or has_effect(character, "datura") then
-                add_effect(character, hallucinations, 9, "hour")
+hooks.define {
+    id = "xedrawood:hedge_research.start_spirit_quest",
+    kind = "action",
+    params = { actor = "character", batch = "integer?" },
+    run = function(p)
+        local character = p.actor
+        for _ = 1, (p.batch or 1) do
+            if checked(services.spells.mana(character)).current > 0 then
+                if has_effect(character, "hallu") or has_effect(character, "datura") then
+                    add_effect(character, hallucinations, 9, "hour")
+                end
+                if checked(services.needs.get(character)).instant_thirst > 240 then
+                    add_effect(character, thirst, 9, "hour")
+                end
+                if has_effect(character, "hunger_near_starving") or has_effect(character, "hunger_starving")
+                    or has_effect(character, "hunger_famished") then
+                    add_effect(character, hunger, 9, "hour")
+                end
+                add_effect(character, questing, 9, "hour")
+                local assigned = services.activities.assign_timed(character, id("activity", activity), time.duration(8, "hour"))
+                if not assigned.ok and assigned.error.code ~= "assignment_rejected" then
+                    checked(assigned)
+                end
+            else
+                message(character, ccb.services.translate("Your spirit has still not recovered.  You must wait before attempting another spirit-quest."), "bad")
             end
-            if checked(services.needs.get(character)).instant_thirst > 240 then
-                add_effect(character, thirst, 9, "hour")
-            end
-            if has_effect(character, "hunger_near_starving") or has_effect(character, "hunger_starving")
-                or has_effect(character, "hunger_famished") then
-                add_effect(character, hunger, 9, "hour")
-            end
-            add_effect(character, questing, 9, "hour")
-            local assigned = services.activities.assign_timed(character, id("activity", activity), time.duration(8, "hour"))
-            if not assigned.ok and assigned.error.code ~= "assignment_rejected" then
-                checked(assigned)
-            end
-        else
-            message(character, ccb.services.translate("Your spirit has still not recovered.  You must wait before attempting another spirit-quest."), "bad")
         end
-    end
+    end,
+}
+
+ccb.runtime.handler("start_hedge_spirit_quest", function(craft)
+    hooks.call("xedrawood:hedge_research.start_spirit_quest", {
+        actor = craft.character,
+        batch = craft.batch,
+    })
 end, 1)
 
 local function quest_check(character)
@@ -289,36 +356,58 @@ local function quest_bonus(character, tracker)
     return checked(effect).intensity > -1 and 1 or 0
 end
 
+hooks.define {
+    id = "xedrawood:hedge_research.finish_spirit_quest",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local first_roll = native_int(1, 10)
+        if first_roll + quest_check(character) <= 14 then
+            -- The finish event applies the interrupted-quest recovery when the first check fails.
+            return
+        end
+        local result = quest_check(character) + quest_bonus(character, hallucinations)
+            + quest_bonus(character, thirst) + quest_bonus(character, hunger)
+        local debug_text = checked(services.text.expand_for(
+            ccb.services.translate("You rolled a <context_val:roll_results> vs difficulty 15."),
+            character, nil, nil, { roll_results = result }, true))
+        services.messages.add(debug_text, "debug")
+        if native_int(1, 10) + result > 15 then
+            hooks.call("xedrawood:hedge_research.discover_spell", { actor = character })
+            message(character, ccb.services.translate("Your spirit returns with knowledge from the Unseen World."), "good")
+        else
+            message(character, ccb.services.translate("Your spirit returns in failure.  You have gained no new knowledge from your quest."), "bad")
+        end
+        recover_from_quest(character, 7)
+    end,
+}
+
 ccb.runtime.handler("finish_hedge_spirit_quest", function(context)
-    local character = context.character
-    local first_roll = native_int(1, 10)
-    if first_roll + quest_check(character) <= 14 then
-        -- The finish event applies the interrupted-quest recovery when the first check fails.
-        return
-    end
-    local result = quest_check(character) + quest_bonus(character, hallucinations)
-        + quest_bonus(character, thirst) + quest_bonus(character, hunger)
-    local debug_text = checked(services.text.expand_for(
-        ccb.services.translate("You rolled a <context_val:roll_results> vs difficulty 15."),
-        character, nil, nil, { roll_results = result }, true))
-    services.messages.add(debug_text, "debug")
-    if native_int(1, 10) + result > 15 then
-        discover_spell(character)
-        message(character, ccb.services.translate("Your spirit returns with knowledge from the Unseen World."), "good")
-    else
-        message(character, ccb.services.translate("Your spirit returns in failure.  You have gained no new knowledge from your quest."), "bad")
-    end
-    recover_from_quest(character, 7)
+    hooks.call("xedrawood:hedge_research.finish_spirit_quest", { actor = context.character })
 end, 1)
 
-ccb.runtime.handler("stop_hedge_spirit_quest", function(event)
-    if event.data.activity == activity then
-        local character = event.actors.character or services.characters.avatar()
-        if has_effect(character, questing) then
-            message(character, ccb.services.translate("You break off your quest into the spirit world."), "mixed")
-            recover_from_quest(character, 2)
+hooks.define {
+    id = "xedrawood:hedge_research.stop_spirit_quest",
+    kind = "action",
+    params = { actor = "character", activity = "string?" },
+    run = function(p)
+        if p.activity == activity then
+            local character = p.actor
+            if has_effect(character, questing) then
+                message(character, ccb.services.translate("You break off your quest into the spirit world."), "mixed")
+                recover_from_quest(character, 2)
+            end
         end
-    end
+    end,
+}
+
+ccb.runtime.handler("stop_hedge_spirit_quest", function(event)
+    local character = event.actors.character or services.characters.avatar()
+    hooks.call("xedrawood:hedge_research.stop_spirit_quest", {
+        actor = character,
+        activity = event.data and event.data.activity or nil,
+    })
 end, 1)
 ccb.runtime.on("game:character_finished_activity", "stop_hedge_spirit_quest")
 

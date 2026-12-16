@@ -494,8 +494,11 @@ std::vector<std::string> optional_vpart_position::extended_description() const
         const mod_manager *const mman =
             ( v.world() != nullptr && v.world()->worlds() != nullptr ) ?
             &v.world()->worlds()->get_mod_manager() : nullptr;
-        ret.emplace_back( get_origin( v.type->src, mman ) );
-        ret.emplace_back( "--" );
+        const std::string origin = get_origin( v.type->src, mman );
+        if( !origin.empty() ) {
+            ret.emplace_back( origin );
+            ret.emplace_back( "--" );
+        }
     }
 
     const faction *owner_fac = ( v.world() != nullptr && v.world()->factions() != nullptr ) ?

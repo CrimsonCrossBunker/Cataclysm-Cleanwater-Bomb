@@ -10,6 +10,7 @@
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
 #include "sim/scripting/domain_content_registries.h"
+#include "domains/worldgen/north_america_ecology.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/rng.h"
 
@@ -39,7 +40,11 @@ const overmap_location &string_id<overmap_location>::obj() const
 
 bool overmap_location::test( const int_id<oter_t> &oter ) const
 {
-    return terrains.count( oter->get_type_id() );
+    if( terrains.count( oter->get_type_id() ) ) {
+        return true;
+    }
+    const oter_id base = north_america::habitat_base_terrain( oter );
+    return base != oter && terrains.count( base->get_type_id() );
 }
 
 oter_type_id overmap_location::get_random_terrain(

@@ -1,5 +1,5 @@
 #include "domains/npc/npc_attack.h"
-#include "domains/npc/npc_attack_split_internal.h"
+#include "domains/npc/npc_attack_internal.h"
 #include "domains/systems/cata_assert.h"
 #include <algorithm>
 #include <cmath>
@@ -272,91 +272,92 @@ void npc_attack_melee::use( npc &source, const tripoint_bub_ms &location ) const
         return;
     }
     int target_distance = rl_dist( source.pos_bub(), location );
-    if( !source.is_adjacent( critter, true ) ) {
-        if( target_distance <= ccb::domains::items::reach_range( weapon,  source ).first ) {
-            add_msg_debug( debugmode::debug_filter::DF_NPC, "%s is attempting a reach attack",
-                           source.disp_name() );
-            // check for friendlies in the line of fire
-            std::vector<tripoint_bub_ms> path = line_to( source.pos_bub(), location );
-            path.pop_back(); // Last point is the target
-            bool can_attack = true;
-            for( const tripoint_bub_ms &path_point : path ) {
-                Creature *inter = rt->creatures()->creature_at( path_point );
-                if( inter != nullptr && source.attitude_to( *inter ) == Creature::Attitude::FRIENDLY ) {
-                    add_msg_debug( debugmode::debug_filter::DF_NPC, "%s aborted a reach attack; ally in the way",
-                                   source.disp_name() );
-                    can_attack = false;
-                    break;
-                }
-            }
-            if( can_attack ) {
-                ccb::domains::character::reach_attack( source,  location );
-            } else if( can_move_melee( source ) ) {
-                source.avoid_friendly_fire();
-            } else {
-                cata_assert( rt->primary_character() != nullptr );
-                source.look_for_player( rt->player() );
-            }
+    if( source.is_adjacent( critter, true ) ) {
+        if( source.mem_combat.formation_distance != -1 &&
+            source.mem_combat.formation_distance <= target_distance &&
+            ccb::sim::random::range( source.world(),  NPC_PERSONALITY_MIN,
+                                     NPC_PERSONALITY_MAX ) > source.personality.aggression ) {
+            add_msg_debug( debugmode::DF_NPC_MOVEAI,
+                           "<color_light_gray>%s decided to fall back to formation with allies.</color>", source.identity().name );
+            cata_assert( rt->primary_character() != nullptr );
+            source.look_for_player( rt->player() );
         } else {
-            source.update_path( location );
-            if( source.path.size() > 1 && !source.has_flag( json_flag_CANNOT_MOVE ) ) {
-                bool clear_path = can_move_melee( source );
-                if( clear_path && source.mem_combat.formation_distance == -1 ) {
-                    source.move_to_next();
-                    add_msg_debug( debugmode::DF_NPC_MOVEAI,
-                                   "<color_light_gray>%s has no nearby ranged allies.  Going for attack.</color>", source.identity().name );
-                } else if( clear_path && source.mem_combat.formation_distance > target_distance ) {
-                    source.move_to_next();
-                    add_msg_debug( debugmode::DF_NPC_MOVEAI,
-                                   "<color_light_gray>%s is at least %i away from ranged allies, enemy within %i.  Going for attack.</color>",
-                                   source.identity().name, source.mem_combat.formation_distance, target_distance );
-                } else if( clear_path &&
-                           source.mem_combat.formation_distance > source.closest_enemy_to_friendly_distance() ) {
-                    source.move_to_next();
-                    //add_msg_debug( debugmode::DF_NPC_MOVEAI,
-                    //               "<color_light_gray>%s is at least %i away from allies, enemy within %i of ally.  Going for attack.</color>",
-                    //               source.name, source.mem_combat.formation_distance, source.closest_enemy_to_friendly_distance() );
-                } else if( source.mem_combat.formation_distance <= source.mem_combat.engagement_distance ) {
-                    add_msg_debug( debugmode::DF_NPC_MOVEAI,
-                                   "<color_light_gray>%s can't path to melee target, and is staying close to ranged allies.  Stay in place.</color>",
-                                   source.identity().name );
-                    source.move_pause();
-                } else {
-                    add_msg_debug( debugmode::DF_NPC_MOVEAI,
-                                   "<color_light_gray>%s can't path to melee target, and is not staying close to ranged allies.  Get close to player.</color>",
-                                   source.identity().name );
-                    cata_assert( rt->primary_character() != nullptr );
-                    source.look_for_player( rt->player() );
-                }
-            } else if( source.path.size() == 1 ) {
-                if( critter != nullptr ) {
-                    if( source.can_use_offensive_cbm() ) {
-                        source.activate_bionic_by_id( bio_hydraulics );
-                    }
-                    add_msg_debug( debugmode::debug_filter::DF_NPC, "%s is attempting a melee attack",
-                                   source.disp_name() );
-                    source.melee_attack( *critter, true );
-                }
-            } else if( !source.has_flag( json_flag_CANNOT_MOVE ) ) {
-                cata_assert( rt->primary_character() != nullptr );
-                source.look_for_player( rt->player() );
-            } else {
-                source.move_pause();
+            // may wish to add a break here to see if target is out of formation with allies, and consider running back.
+            add_msg_debug( debugmode::debug_filter::DF_NPC, "%s is attempting a melee attack",
+                           source.disp_name() );
+            source.melee_attack( *critter, true );
+        }
+        return;
+    }
+
+    if( target_distance <= ccb::domains::items::reach_range( weapon,  source ).first ) {
+        add_msg_debug( debugmode::debug_filter::DF_NPC, "%s is attempting a reach attack",
+                       source.disp_name() );
+        // check for friendlies in the line of fire
+        std::vector<tripoint_bub_ms> path = line_to( source.pos_bub(), location );
+        path.pop_back(); // Last point is the target
+        bool can_attack = true;
+        for( const tripoint_bub_ms &path_point : path ) {
+            Creature *inter = rt->creatures()->creature_at( path_point );
+            if( inter != nullptr && source.attitude_to( *inter ) == Creature::Attitude::FRIENDLY ) {
+                add_msg_debug( debugmode::debug_filter::DF_NPC, "%s aborted a reach attack; ally in the way",
+                               source.disp_name() );
+                can_attack = false;
+                break;
             }
         }
-    } else if( source.mem_combat.formation_distance != -1 &&
-               source.mem_combat.formation_distance <= target_distance &&
-               ccb::sim::random::range( source.world(),  NPC_PERSONALITY_MIN,
-                                        NPC_PERSONALITY_MAX ) > source.personality.aggression ) {
-        add_msg_debug( debugmode::DF_NPC_MOVEAI,
-                       "<color_light_gray>%s decided to fall back to formation with allies.</color>", source.identity().name );
+        if( can_attack ) {
+            ccb::domains::character::reach_attack( source,  location );
+        } else if( can_move_melee( source ) ) {
+            source.avoid_friendly_fire();
+        } else {
+            cata_assert( rt->primary_character() != nullptr );
+            source.look_for_player( rt->player() );
+        }
+        return;
+    }
+
+    source.update_path( location );
+    if( source.path.size() > 1 && !source.has_flag( json_flag_CANNOT_MOVE ) ) {
+        bool clear_path = can_move_melee( source );
+        if( clear_path && source.mem_combat.formation_distance == -1 ) {
+            source.move_to_next();
+            add_msg_debug( debugmode::DF_NPC_MOVEAI,
+                           "<color_light_gray>%s has no nearby ranged allies.  Going for attack.</color>", source.identity().name );
+        } else if( clear_path && source.mem_combat.formation_distance > target_distance ) {
+            source.move_to_next();
+            add_msg_debug( debugmode::DF_NPC_MOVEAI,
+                           "<color_light_gray>%s is at least %i away from ranged allies, enemy within %i.  Going for attack.</color>",
+                           source.identity().name, source.mem_combat.formation_distance, target_distance );
+        } else if( clear_path &&
+                   source.mem_combat.formation_distance > source.closest_enemy_to_friendly_distance() ) {
+            source.move_to_next();
+        } else if( source.mem_combat.formation_distance <= source.mem_combat.engagement_distance ) {
+            add_msg_debug( debugmode::DF_NPC_MOVEAI,
+                           "<color_light_gray>%s can't path to melee target, and is staying close to ranged allies.  Stay in place.</color>",
+                           source.identity().name );
+            source.move_pause();
+        } else {
+            add_msg_debug( debugmode::DF_NPC_MOVEAI,
+                           "<color_light_gray>%s can't path to melee target, and is not staying close to ranged allies.  Get close to player.</color>",
+                           source.identity().name );
+            cata_assert( rt->primary_character() != nullptr );
+            source.look_for_player( rt->player() );
+        }
+    } else if( source.path.size() == 1 ) {
+        if( critter != nullptr ) {
+            if( source.can_use_offensive_cbm() ) {
+                source.activate_bionic_by_id( bio_hydraulics );
+            }
+            add_msg_debug( debugmode::debug_filter::DF_NPC, "%s is attempting a melee attack",
+                           source.disp_name() );
+            source.melee_attack( *critter, true );
+        }
+    } else if( !source.has_flag( json_flag_CANNOT_MOVE ) ) {
         cata_assert( rt->primary_character() != nullptr );
         source.look_for_player( rt->player() );
     } else {
-        // may wish to add a break here to see if target is out of formation with allies, and consider running back.
-        add_msg_debug( debugmode::debug_filter::DF_NPC, "%s is attempting a melee attack",
-                       source.disp_name() );
-        source.melee_attack( *critter, true );
+        source.move_pause();
     }
 }
 

@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local id = services.types.id
 local duration = services.time.duration
@@ -268,52 +269,75 @@ register_donor_topic("TALK_FRIEND_FOLLOWER_BLOODFEED_KINDA",
 
 local partial_nourishment = { demihuman_blood = true, mutant_human_blood = true, fae_blood = true }
 
+hooks.define {
+    id = "xedra:vampire_diet.apply_diet",
+    kind = "action",
+    params = { actor = "character", itype = "string?" },
+    run = function(p)
+        local item = p.itype
+        local animal_blood = item == "animal_blood" or item == "blood_tainted"
+        local living_blood = item == "blood" or (item ~= nil and partial_nourishment[item])
+        if item ~= "vampire_blood" and not animal_blood and not living_blood then
+            return
+        end
+        local character = p.actor
+        if item == "vampire_blood" then
+            if has_trait(character, "VAMPIRE") or has_effect(character, "vampire_virus") then
+                drink_vampire_blood(character)
+            end
+            if not has_effect(character, "vampire_virus") then
+                message(character, ccb.services.translate("As you drink, some of the vampire blood enters your gums."), "mixed")
+                value(services.effects.add(character, id("effect", "vampire_virus"), duration(1, "turn"),
+                    { intensity = 1, permanent = true }))
+            end
+        elseif animal_blood then
+            if has_trait(character, "VAMPIRE") or has_effect(character, "vampire_virus") then
+                message(character, ccb.services.translate("You still feel as hungry as before.  This blood cannot sustain you."), "bad")
+            end
+        else
+            if has_trait(character, "DHAMPIR_TRAIT") or has_trait(character, "VAMPIRE") or
+                has_effect(character, "vampire_virus") then
+                if has_trait(character, "DHAMPIR_WEAKNESS_LOWER_KCAL_FROM_FOOD") then
+                    value(services.needs.modify_calories(character, 350 + random.native_int(0, 150), true))
+                end
+                if item == "fae_blood" then
+                    set_number(character, fae_blood, 1)
+                end
+                value(services.morale.remove(character, id("morale", "morale_vw_no_fun")))
+                receive_living_blood(character)
+            end
+            if partial_nourishment[item] and has_trait(character, "VAMPIRE_WEAKNESS_NEED_HUMAN_BLOOD") then
+                change_vitamin(character, "human_blood_vitamin", -200 - random.native_int(0, 50))
+            end
+        end
+    end,
+}
+
 ccb.runtime.handler("apply_vampire_diet", function(event)
-    local item = event.data.itype
-    local animal_blood = item == "animal_blood" or item == "blood_tainted"
-    local living_blood = item == "blood" or partial_nourishment[item]
-    if item ~= "vampire_blood" and not animal_blood and not living_blood then
-        return
-    end
-    local character = event.actors.character or services.characters.avatar()
-    if item == "vampire_blood" then
-        if has_trait(character, "VAMPIRE") or has_effect(character, "vampire_virus") then
-            drink_vampire_blood(character)
-        end
-        if not has_effect(character, "vampire_virus") then
-            message(character, ccb.services.translate("As you drink, some of the vampire blood enters your gums."), "mixed")
-            value(services.effects.add(character, id("effect", "vampire_virus"), duration(1, "turn"),
-                { intensity = 1, permanent = true }))
-        end
-    elseif animal_blood then
-        if has_trait(character, "VAMPIRE") or has_effect(character, "vampire_virus") then
-            message(character, ccb.services.translate("You still feel as hungry as before.  This blood cannot sustain you."), "bad")
-        end
-    else
-        if has_trait(character, "DHAMPIR_TRAIT") or has_trait(character, "VAMPIRE") or
-            has_effect(character, "vampire_virus") then
-            if has_trait(character, "DHAMPIR_WEAKNESS_LOWER_KCAL_FROM_FOOD") then
-                value(services.needs.modify_calories(character, 350 + random.native_int(0, 150), true))
-            end
-            if item == "fae_blood" then
-                set_number(character, fae_blood, 1)
-            end
-            value(services.morale.remove(character, id("morale", "morale_vw_no_fun")))
-            receive_living_blood(character)
-        end
-        if partial_nourishment[item] and has_trait(character, "VAMPIRE_WEAKNESS_NEED_HUMAN_BLOOD") then
-            change_vitamin(character, "human_blood_vitamin", -200 - random.native_int(0, 50))
-        end
-    end
+    hooks.call("xedra:vampire_diet.apply_diet", {
+        actor = event.actors.character or services.characters.avatar(),
+        itype = event.data and event.data.itype or nil,
+    })
 end, 1)
 ccb.runtime.on("game:character_eats_item", "apply_vampire_diet")
 
 -- New vampires receive enough blood to avoid immediate withdrawal.
+hooks.define {
+    id = "xedra:vampire_diet.grant_blood_on_infection",
+    kind = "action",
+    params = { actor = "character", effect = "string?" },
+    run = function(p)
+        if p.effect == "vampire_virus" then
+            change_vitamin(p.actor, "human_blood_vitamin", 1200)
+        end
+    end,
+}
+
 ccb.runtime.handler("grant_blood_on_vampire_infection", function(event)
-    if event.data.effect == "vampire_virus" then
-        local character = event.actors.character or services.characters.avatar()
-        change_vitamin(character, "human_blood_vitamin", 1200)
-    end
+    hooks.call("xedra:vampire_diet.grant_blood_on_infection", {
+        actor = event.actors.character or services.characters.avatar(),
+        effect = event.data and event.data.effect or nil,
+    })
 end, 1)
 ccb.runtime.on("game:character_gains_effect", "grant_blood_on_vampire_infection")
 
@@ -326,12 +350,24 @@ ccb.content.add(ccb.content.ActivityType {
     can_resume = false,
 })
 
+hooks.define {
+    id = "xedra:vampire_diet.interrupt_blood_feeding",
+    kind = "action",
+    params = { actor = "character", activity = "string?", canceled = "boolean?" },
+    run = function(p)
+        if p.activity == feeding_activity and p.canceled then
+            message(p.actor, ccb.services.translate("You cancelled drinking blood and thus get no blood."), "debug")
+            value(services.effects.remove(p.actor, id("effect", "effect_vampire_blood_drinking")))
+        end
+    end,
+}
+
 ccb.runtime.handler("interrupt_blood_feeding", function(event)
-    if event.data.activity == feeding_activity and event.data.canceled then
-        local character = event.actors.character or services.characters.avatar()
-        message(character, ccb.services.translate("You cancelled drinking blood and thus get no blood."), "debug")
-        value(services.effects.remove(character, id("effect", "effect_vampire_blood_drinking")))
-    end
+    hooks.call("xedra:vampire_diet.interrupt_blood_feeding", {
+        actor = event.actors.character or services.characters.avatar(),
+        activity = event.data and event.data.activity or nil,
+        canceled = event.data and event.data.canceled or nil,
+    })
 end, 1)
 ccb.runtime.on("game:character_finished_activity", "interrupt_blood_feeding")
 
@@ -383,13 +419,23 @@ local function handle_holy_symbol(caster, target)
 end
 
 local combat_reward = "finish_combat_blood_feeding"
+
+hooks.define {
+    id = "xedra:vampire_diet.finish_combat_feeding",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if has_effect(character, "effect_vampire_blood_drinking") then
+            receive_living_blood(character)
+            give_feeding_calories(character)
+            message(character, ccb.services.translate("You drink some blood."), "good")
+        end
+    end,
+}
+
 ccb.runtime.handler(combat_reward, function(payload)
-    local character = payload.character
-    if has_effect(character, "effect_vampire_blood_drinking") then
-        receive_living_blood(character)
-        give_feeding_calories(character)
-        message(character, ccb.services.translate("You drink some blood."), "good")
-    end
+    hooks.call("xedra:vampire_diet.finish_combat_feeding", { actor = payload.character })
 end, 1)
 
 local function begin_combat_drinking(caster, target)
@@ -402,86 +448,98 @@ end
 local disgusting_species = { "MIGO", "ZOMBIE", "HORROR", "INSECT", "INSECT_FLYING",
     "CENTIPEDE", "SPIDER", "MOLLUSK", "WORM" }
 
-ccb.runtime.handler("combat_blood_feeding", function(payload)
-    local caster = payload.caster
-    local target = payload.target_creature
-    if not target then
-        return
-    end
-    if not is_incapacitated(target) then
-        message(caster, ccb.services.translate("You can only drink blood from an incapacitated or sleeping target."), "bad")
-        return
-    end
-
-    local is_npc = target.subtype == "npc"
-    local is_character = is_npc or target.subtype == "avatar"
-    local is_fae = is_character and has_trait(target, "FAE_CREATURE")
-    local is_vampire = is_character and has_trait(target, "VAMPIRE")
-    local is_saint = is_character and has_trait(target, "BLOOD_OF_SAINTS")
-    if is_npc and not is_fae and not is_vampire and not is_saint then
-        ccb.tasks.after_character_turn(caster, 2, combat_reward)
-        change_vitamin(target, "blood", -750 - random.native_int(0, 450))
-        change_vitamin(target, "redcells", -750 - random.native_int(0, 450))
-        value(services.npcs.modify_opinion(target, {
-            value = -2 - random.native_int(0, 2),
-            trust = -2 - random.native_int(0, 2),
-            fear = 2 + random.native_int(0, 2),
-            anger = 2 + random.native_int(0, 2),
-        }))
-        begin_combat_drinking(caster, target)
-        services.messages.add(ccb.services.translate("You are drinking from an NPC."), "debug")
-        handle_holy_symbol(caster, target)
-        if value(services.needs.get_vitamin(target, id("vitamin", "blood"))) <= -40000 or
-            value(services.needs.get_vitamin(target, id("vitamin", "redcells"))) <= -40000 then
-            value(services.characters.die(target))
+hooks.define {
+    id = "xedra:vampire_diet.combat_blood_feeding",
+    kind = "action",
+    params = { actor = "character", target = "creature?" },
+    run = function(p)
+        local caster = p.actor
+        local target = p.target
+        if not target then
+            return
         end
-        return
-    end
-
-    local human = has_species(target, "HUMAN")
-    local zombie = has_species(target, "ZOMBIE")
-    local vampire_species = has_species(target, "VAMPIRE")
-    local feral = has_species(target, "FERAL")
-    local renfield = has_species(target, "RENFIELD")
-    local changeling = has_species(target, "CHANGELING")
-    local homullus = has_species(target, "HOMULLUS")
-    if not is_vampire and not is_saint and
-        ((human and not zombie and not vampire_species) or feral or renfield or
-            (changeling and not zombie) or homullus or is_fae) then
-        if changeling or homullus or is_fae then
-            set_number(caster, fae_blood, 1)
+        if not is_incapacitated(target) then
+            message(caster, ccb.services.translate("You can only drink blood from an incapacitated or sleeping target."), "bad")
+            return
         end
-        if is_npc then
+
+        local is_npc = target.subtype == "npc"
+        local is_character = is_npc or target.subtype == "avatar"
+        local is_fae = is_character and has_trait(target, "FAE_CREATURE")
+        local is_vampire = is_character and has_trait(target, "VAMPIRE")
+        local is_saint = is_character and has_trait(target, "BLOOD_OF_SAINTS")
+        if is_npc and not is_fae and not is_vampire and not is_saint then
+            hooks.schedule(2, "xedra:vampire_diet.finish_combat_feeding", { actor = caster })
+            change_vitamin(target, "blood", -750 - random.native_int(0, 450))
+            change_vitamin(target, "redcells", -750 - random.native_int(0, 450))
+            value(services.npcs.modify_opinion(target, {
+                value = -2 - random.native_int(0, 2),
+                trust = -2 - random.native_int(0, 2),
+                fear = 2 + random.native_int(0, 2),
+                anger = 2 + random.native_int(0, 2),
+            }))
+            begin_combat_drinking(caster, target)
+            services.messages.add(ccb.services.translate("You are drinking from an NPC."), "debug")
             handle_holy_symbol(caster, target)
+            if value(services.needs.get_vitamin(target, id("vitamin", "blood"))) <= -40000 or
+                value(services.needs.get_vitamin(target, id("vitamin", "redcells"))) <= -40000 then
+                value(services.characters.die(target))
+            end
+            return
         end
-        ccb.tasks.after_character_turn(caster, 2, combat_reward)
-        add_effect(target, "effect_vampire_drunk_from_in_combat", 48 * 60 * 60)
-        begin_combat_drinking(caster, target)
-        services.messages.add(ccb.services.translate("You are drinking from a human-type monster."), "debug")
-    elseif not is_npc and (not human or zombie or vampire_species) and
-        not feral and not changeling and not renfield and not homullus and not is_fae then
-        if vampire_species then
-            message(caster, ccb.services.translate("The vampire's blood refuses to leave its veins, no matter how hard you try to drain it."), "bad")
+
+        local human = has_species(target, "HUMAN")
+        local zombie = has_species(target, "ZOMBIE")
+        local vampire_species = has_species(target, "VAMPIRE")
+        local feral = has_species(target, "FERAL")
+        local renfield = has_species(target, "RENFIELD")
+        local changeling = has_species(target, "CHANGELING")
+        local homullus = has_species(target, "HOMULLUS")
+        if not is_vampire and not is_saint and
+            ((human and not zombie and not vampire_species) or feral or renfield or
+                (changeling and not zombie) or homullus or is_fae) then
+            if changeling or homullus or is_fae then
+                set_number(caster, fae_blood, 1)
+            end
+            if is_npc then
+                handle_holy_symbol(caster, target)
+            end
+            hooks.schedule(2, "xedra:vampire_diet.finish_combat_feeding", { actor = caster })
+            add_effect(target, "effect_vampire_drunk_from_in_combat", 48 * 60 * 60)
+            begin_combat_drinking(caster, target)
+            services.messages.add(ccb.services.translate("You are drinking from a human-type monster."), "debug")
+        elseif not is_npc and (not human or zombie or vampire_species) and
+            not feral and not changeling and not renfield and not homullus and not is_fae then
+            if vampire_species then
+                message(caster, ccb.services.translate("The vampire's blood refuses to leave its veins, no matter how hard you try to drain it."), "bad")
+            else
+                message(caster, ccb.services.translate("You get a taste of blood but stop drinking when you realize it cannot sustain you."), "bad")
+            end
+            services.messages.add(ccb.services.translate("You are drinking from an inhuman monster."), "debug")
+            for _, species in ipairs(disgusting_species) do
+                if has_species(target, species) then
+                    message(caster, ccb.services.translate("…and it tastes absolutely disgusting!"), "bad")
+                    change_vitamin(caster, "bad_food", math.floor(random.native_float(10, 15)))
+                    break
+                end
+            end
         else
-            message(caster, ccb.services.translate("You get a taste of blood but stop drinking when you realize it cannot sustain you."), "bad")
-        end
-        services.messages.add(ccb.services.translate("You are drinking from an inhuman monster."), "debug")
-        for _, species in ipairs(disgusting_species) do
-            if has_species(target, species) then
-                message(caster, ccb.services.translate("…and it tastes absolutely disgusting!"), "bad")
-                change_vitamin(caster, "bad_food", math.floor(random.native_float(10, 15)))
-                break
+            if is_vampire then
+                message(caster, ccb.services.translate("The vampire's blood refuses to leave its veins, no matter how hard you try to drain it."), "bad")
+            end
+            if is_saint then
+                message(caster, ccb.services.translate("This blood is the foulest thing you ever tasted!"), "bad")
+                change_vitamin(caster, "bad_food", math.floor(random.native_float(20, 25)))
             end
         end
-    else
-        if is_vampire then
-            message(caster, ccb.services.translate("The vampire's blood refuses to leave its veins, no matter how hard you try to drain it."), "bad")
-        end
-        if is_saint then
-            message(caster, ccb.services.translate("This blood is the foulest thing you ever tasted!"), "bad")
-            change_vitamin(caster, "bad_food", math.floor(random.native_float(20, 25)))
-        end
-    end
+    end,
+}
+
+ccb.runtime.handler("combat_blood_feeding", function(payload)
+    hooks.call("xedra:vampire_diet.combat_blood_feeding", {
+        actor = payload.caster,
+        target = payload.target_creature,
+    })
 end, 1)
 
 ccb.content.add(ccb.content.Spell {

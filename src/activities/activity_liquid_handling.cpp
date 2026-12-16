@@ -22,6 +22,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 
 namespace
@@ -144,9 +145,16 @@ bool process_activity_liquids( Character &who, std::vector<item_location> &pendi
                             pending.back()->uid().get_value(), true );
         if( lifetime && context && who.mind().activity.identity_generation() == generation &&
             who.mind().activity.actor.get() == actor ) {
+            const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( wr );
+            if( cs != nullptr && cs->has_pending_choice() ) {
+                return true;
+            }
             if( choice.kind == LD_NULL ) {
                 who.cancel_activity();
             } else if( choice.kind != LD_CONSUME || ccb::domains::character::will_eat( who,  liquid, true ).success() ) {
+                if( cs != nullptr && cs->has_pending_choice() ) {
+                    return true;
+                }
                 apply_activity_liquid_choice( who, pending, choice, true );
             }
         }

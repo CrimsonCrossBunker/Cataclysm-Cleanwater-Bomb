@@ -27,5 +27,6 @@ require("technique_actions")
 require("combat_events")
 
 require("technique_movement")
-require("eoc_runtime")
-require("dialogue_handlers")
+require("logic.melee_perks")
+require("dialogue.perk_menu")
+require("migrations.task_handlers")

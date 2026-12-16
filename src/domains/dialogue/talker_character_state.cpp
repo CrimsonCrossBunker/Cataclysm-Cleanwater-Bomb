@@ -57,7 +57,7 @@
 
 struct bionic;
 
-#include "domains/dialogue/talker_character_split_internal.h"
+#include "domains/dialogue/talker_character_internal.h"
 
 static const flag_id json_flag_FIT( "FIT" );
 static const json_character_flag json_flag_SEESLEEP( "SEESLEEP" );

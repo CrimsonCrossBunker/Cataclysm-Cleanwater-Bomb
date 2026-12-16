@@ -14,7 +14,6 @@
 #include "cata_catch.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/character_id.h"
-#include "domains/dialogue/condition.h"
 #include "domains/dialogue/dialogue.h"
 #include "domains/dialogue/dialogue_helpers.h"
 #include "domains/character/effect.h"
@@ -78,17 +77,12 @@ struct effect_intensity_fixture {
     void apply_native( const int intensity, const int duration = 1 ) {
         dialogue conversation(
             get_talker_for( native_speaker ), get_talker_for( native_interlocutor ) );
-        const std::string source =
-            R"({"npc_add_effect":"catch_up","duration":)" +
-            std::to_string( duration ) + R"(,"intensity":)" +
-            std::to_string( intensity ) + "}";
-        talk_effect_t native_effect;
-        native_effect.parse_sub_effect(
-            json_loader::from_string( source ).get_object(), "effect_intensity_range_test" );
-        finalize_conditions();
-        for( const talk_effect_fun_t &operation : native_effect.effects ) {
-            operation( conversation );
-        }
+        const talk_effect_fun_t::func fn = dialogue_action::add_effect(
+                                               true, str_or_var( std::string( "catch_up" ) ),
+                                               duration_or_var( time_duration::from_turns( duration ) ),
+                                               str_or_var( std::string() ), false, false,
+                                               dbl_or_var( static_cast<double>( intensity ) ) );
+        fn( conversation );
     }
 
     sol::protected_function_result apply_platform( const std::int64_t intensity,

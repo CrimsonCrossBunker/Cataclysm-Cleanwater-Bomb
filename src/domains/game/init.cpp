@@ -35,7 +35,6 @@
 #include "domains/movement/climbing.h"
 #include "domains/crafting/clothing_mod.h"
 #include "domains/map/clzones.h"
-#include "domains/dialogue/condition.h"
 #include "domains/crafting/construction.h"
 #include "domains/crafting/construction_category.h"
 #include "domains/crafting/construction_group.h"
@@ -78,7 +77,6 @@
 #include "domains/worldgen/mapgen_post_process.h"
 #include "domains/character/martialarts.h"
 #include "domains/items/material.h"
-#include "domains/systems/math_parser_jmath.h"
 #include "domains/missions/mission.h"
 #include "domains/systems/mod_manager.h"
 #include "domains/worldgen/mod_tileset.h"
@@ -141,7 +139,7 @@
 #include "domains/character/wound.h"
 
 
-#include "domains/game/init_split_internal.h"
+#include "domains/game/init_internal.h"
 
 namespace
 {
@@ -341,7 +339,13 @@ void DynamicDataLoader::initialize()
 {
     // Initialize loading data that must be in place before any loading functions are called
     init_mapdata();
+    initialize_core_registrations();
+    initialize_world_registrations();
+    initialize_magic_and_misc_registrations();
+}
 
+void DynamicDataLoader::initialize_core_registrations()
+{
     // all of the applicable types that can be loaded, along with their loading functions
     // Add to this as needed with new StaticFunctionAccessors or new ClassFunctionAccessors for new applicable types
     // Static Function Access
@@ -349,7 +353,6 @@ void DynamicDataLoader::initialize()
     add( "EXTERNAL_OPTION", &load_external_option );
     add( "option_slider", &option_slider::load_option_sliders );
     add( "json_flag", &json_flag::load_all );
-    add( "jmath_function", &jmath_func::load_func );
     add( "var_migration", [this]( const JsonObject & jo, std::string_view src ) { global_variables::load_migrations( bound_runtime_, jo, src ); } );
     add( "connect_group", &connect_group::load );
     add( "fault", &faults::load_fault );
@@ -438,7 +441,10 @@ void DynamicDataLoader::initialize()
     // Vehicle part coloring (see hsv_color.h / vehicle_palette.h).
     add( "vehicle_color_palette", &VehiclePalette::load );
     add( "named_color", &RGBColor::load_named_color );
+}
 
+void DynamicDataLoader::initialize_world_registrations()
+{
     add( "requirement", []( const JsonObject & jo, const std::string & src ) {
         requirement_data::load_requirement( jo, requirement_id::NULL_ID(), true, false, src );
     } );
@@ -537,7 +543,10 @@ void DynamicDataLoader::initialize()
     add( "TRAIT_MIGRATION", []( const JsonObject & jo ) {
         mutation_branch::load_trait_migration( jo );
     } );
+}
 
+void DynamicDataLoader::initialize_magic_and_misc_registrations()
+{
     // loaded earlier.
     add( "colordef", &load_ignored_type );
     // mod information, ignored, handled by the mod manager

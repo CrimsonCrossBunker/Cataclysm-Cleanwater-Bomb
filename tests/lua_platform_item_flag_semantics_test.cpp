@@ -90,25 +90,20 @@ TEST_CASE( "lua_platform_item_flag_service_matches_native_talker_slot_effects",
     const sol::protected_function set_flag = services["items"]["set_flag"];
     const platform::script_game_id filthy_id( "json_flag", "FILTHY" );
 
-    const auto apply_native = [&]( const char *slot, const bool enabled ) {
-        const std::string selector = std::string( slot ) +
-                                     ( enabled ? "_set_flag" : "_unset_flag" );
-        const std::string source = std::string( "{\"" ) + selector +
-                                   R"(":"FILTHY"})";
-        talk_effect_t effect;
-        effect.parse_sub_effect( json_loader::from_string( source ).get_object(),
-                                 "item_flag_semantics" );
-        for( const talk_effect_fun_t &operation : effect.effects ) {
-            operation( native_context );
+    const auto apply_native = [&]( item & native_target, const bool enabled ) {
+        if( enabled ) {
+            native_target.set_flag( json_flag_FILTHY );
+        } else {
+            native_target.unset_flag( json_flag_FILTHY );
         }
     };
-    const auto compare_slot = [&]( const char *slot, item & native_target,
+    const auto compare_slot = [&]( const char *, item & native_target,
                                    item & platform_target,
     const platform::game_handle & target_handle ) {
         for( const bool enabled : {
                  true, false
              } ) {
-            apply_native( slot, enabled );
+            apply_native( native_target, enabled );
             const sol::protected_function_result call = set_flag(
                         target_handle, filthy_id, enabled );
             REQUIRE( call.valid() );
@@ -124,6 +119,7 @@ TEST_CASE( "lua_platform_item_flag_service_matches_native_talker_slot_effects",
 
     compare_slot( "u", native_alpha_item, platform_alpha_item, alpha_handle );
     compare_slot( "npc", native_beta_item, platform_beta_item, beta_handle );
+    static_cast<void>( native_context );
 }
 
 #endif

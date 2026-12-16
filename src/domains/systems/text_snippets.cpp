@@ -61,7 +61,7 @@ void snippet_library::add_snippets_from_json( const std::string &category, const
 }
 
 void snippet_library::add_snippet_from_json( const std::string &category, const JsonObject &jo,
-        const std::string &src )
+        const std::string & /* src */ )
 {
     if( hash_to_id_migration.has_value() ) {
         debugmsg( "snippet_library::add_snippet_from_json called after snippet_library::migrate_hash_to_id." );
@@ -84,9 +84,6 @@ void snippet_library::add_snippet_from_json( const std::string &category, const 
         const uint64_t weight_acc = ids.empty() ? weight : ids.back().weight_acc + weight;
         ids.emplace_back( weighted_id{ weight_acc, id } );
         snippets_by_id[id] = text;
-        if( jo.has_member( "effect_on_examine" ) ) {
-            EOC_by_id[id] = talk_effect_t( jo, "effect_on_examine", src );
-        }
         translation name;
         optional( jo, false, "name", name );
         name_by_id[id] = name;
@@ -193,7 +190,6 @@ void snippet_library::clear_snippets()
     snippets_by_category.clear();
     snippets_by_id.clear();
     name_by_id.clear();
-    EOC_by_id.clear();
     // Needed by world creation etc
     reload_names( PATH_INFO::names() );
 }
@@ -207,15 +203,6 @@ std::optional<translation> snippet_library::get_snippet_by_id( const snippet_id 
 {
     const auto it = snippets_by_id.find( id );
     if( it == snippets_by_id.end() ) {
-        return std::nullopt;
-    }
-    return it->second;
-}
-
-std::optional<talk_effect_t> snippet_library::get_EOC_by_id( const snippet_id &id ) const
-{
-    const auto it = EOC_by_id.find( id );
-    if( it == EOC_by_id.end() ) {
         return std::nullopt;
     }
     return it->second;

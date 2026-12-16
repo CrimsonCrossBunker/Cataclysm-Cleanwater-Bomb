@@ -250,9 +250,6 @@ void world_content_transaction::impl::install_npc_api( sol::table &content ) con
                 personality->get_or( "altruism", 0 )
             };
         }
-        value->death_eocs = read_string_vector(
-                                options.get<sol::optional<sol::table>>( "death_eocs" ),
-                                "NPC death EOCs" );
         value->death_handler = options.get_or( "on_death", std::string() );
         return npc_handle{ std::move( value ), owner };
     } );
@@ -278,8 +275,6 @@ void world_content_transaction::impl::install_overmap_terrain_api( sol::table &c
         value->land_use_code = options.get_or( "land_use_code", std::string() );
         value->extras = options.get_or( "extras", std::string( "none" ) );
         value->connect_group = options.get_or( "connect_group", std::string() );
-        value->entry_eoc = options.get_or( "entry_eoc", std::string() );
-        value->exit_eoc = options.get_or( "exit_eoc", std::string() );
         value->entry_handler = options.get_or( "on_entry", std::string() );
         value->exit_handler = options.get_or( "on_exit", std::string() );
         value->uniform_terrain = read_optional<std::string>( options, "uniform_terrain" );

@@ -1,5 +1,7 @@
 #include "scripting/lua_platform/loader/loader_internal.h"
 
+#include "scripting/lua_platform/hook_registry.h"
+
 #include <algorithm>
 #include <cstdint>
 #include <exception>
@@ -121,14 +123,14 @@ void bind_ordered_mutation_lifecycle( mutation_branch &definition, const JsonObj
     }
     const JsonObject handlers = lifecycle->get_object();
     const auto bind = [&]( const char *field, const char *phase,
-    mutation_branch::lifecycle_callback & callback ) {
+                           mutation_branch::lifecycle_callback & callback ) {
         if( handlers.has_member( field ) ) {
             const std::string name = handlers.get_string( field );
             if( name.empty() || name.find( '\0' ) != std::string::npos ) {
                 handlers.throw_error_at( field, "mutation lifecycle requires a registered handler name" );
             }
             callback = [owner = std::string( source ), name, phase]( Character & actor,
-            const trait_id & id ) {
+                const trait_id & id ) {
                 detail::invoke_mutation_lifecycle_handler( owner, id.str(), phase, name, actor );
             };
         }
@@ -236,13 +238,18 @@ bool prepare_mods( const std::vector<mod_source> &sources, std::string &error,
             }
         }
         const auto selected = std::make_shared<const std::set<std::string>>( std::move( all_ids ) );
+        const auto shared_hook_registry = std::make_shared<HookRegistry>();
+        std::size_t mod_load_idx = 0;
         for( const mod_source &source : sources ) {
-            candidate.push_back( loader_detail::load_source( source, selected ) );
+            const std::size_t idx = source.type == mod_source_type::mod ? mod_load_idx++ : mod_load_idx;
+            candidate.push_back( loader_detail::load_source(
+                                     source, selected, shared_hook_registry, idx ) );
             if( !validate_runtime( candidate.back().platform, false, error ) ) {
                 throw std::runtime_error( error );
             }
         }
     } catch( const std::exception &exception ) {
+        loader_detail::discard_and_clear_runtime_states( candidate );
         error = exception.what();
         return false;
     }
@@ -412,7 +419,7 @@ void commit_prepared_mods( ccb::sim::WorldRuntime *const world )
         commit_runtime( state.platform, world );
     }
     stash_baseline_states_if_active( s );
-    s.active_states = std::move( s.prepared_states );
+    loader_detail::replace_runtime_states( s.active_states, std::move( s.prepared_states ) );
     std::vector<std::shared_ptr<runtime>> active;
     active.reserve( s.active_states.size() );
     for( const loader_detail::runtime_state &state : s.active_states ) {
@@ -431,10 +438,7 @@ void commit_prepared_mods( ccb::sim::WorldRuntime *const world )
 void discard_prepared_mods()
 {
     loader_detail::loader_session_state &s = loader_detail::session_state();
-    for( auto it = s.prepared_states.rbegin(); it != s.prepared_states.rend(); ++it ) {
-        discard_runtime( it->platform );
-    }
-    s.prepared_states.clear();
+    loader_detail::discard_and_clear_runtime_states( s.prepared_states );
     s.candidate_is_prepared = false;
     s.candidate_content_is_applied = false;
     s.candidate_content_is_finalized = false;
@@ -472,7 +476,7 @@ void shutdown()
     }
     clear_active_runtimes();
     stash_baseline_states_if_active( s );
-    s.active_states.clear();
+    loader_detail::release_runtime_states( s.active_states );
 }
 
 void protect_baseline_session_for_tests( ccb::sim::WorldRuntime *const world )
@@ -481,7 +485,7 @@ void protect_baseline_session_for_tests( ccb::sim::WorldRuntime *const world )
     loader_detail::test_baseline_stash &stash = s.baseline_stash;
     stash.enabled = true;
     stash.stashed = false;
-    stash.states.clear();
+    loader_detail::release_runtime_states( stash.states );
     stash.generation_counter = s.generation_counter;
     set_active_runtimes( detail::active_runtime_values(), world );
     detail::set_protected_test_baseline_runtimes( detail::active_runtime_values() );
@@ -497,7 +501,7 @@ void restore_baseline_session_for_tests()
     discard_prepared_mods();
     if( stash.stashed ) {
         clear_active_runtimes();
-        s.active_states = std::move( stash.states );
+        loader_detail::replace_runtime_states( s.active_states, std::move( stash.states ) );
         s.generation_counter = stash.generation_counter;
         stash.states.clear();
         stash.stashed = false;
@@ -523,7 +527,7 @@ void release_baseline_session_for_tests()
     stash.enabled = false;
     detail::set_protected_test_baseline_runtimes( {} );
     if( stash.stashed ) {
-        s.active_states = std::move( stash.states );
+        loader_detail::replace_runtime_states( s.active_states, std::move( stash.states ) );
         stash.states.clear();
         stash.stashed = false;
     }
@@ -549,7 +553,7 @@ bool has_primary_mapgen_for( const std::string_view terrain_id )
     const std::vector<loader_detail::runtime_state> &states = s.candidate_is_prepared ?
         s.prepared_states : s.active_states;
     return std::any_of( states.begin(), states.end(),
-    [terrain_id]( const loader_detail::runtime_state & state ) {
+                        [terrain_id]( const loader_detail::runtime_state & state ) {
         return runtime_has_primary_mapgen_for( state.platform, terrain_id );
     } );
 }
@@ -623,7 +627,7 @@ bool reload_active_mods( std::string &error )
         }
     }
     hot_swap_active_runtimes( replacement, reload_world );
-    s.active_states = std::move( s.prepared_states );
+    loader_detail::replace_runtime_states( s.active_states, std::move( s.prepared_states ) );
     ++s.generation_counter;
     s.prepared_states.clear();
     s.candidate_is_prepared = false;
@@ -719,7 +723,7 @@ bool execute_console( const std::string &mod_id, const std::string &source,
         return false;
     }
     const auto found = std::find_if( s.active_states.begin(), s.active_states.end(),
-    [&mod_id]( const loader_detail::runtime_state & state ) {
+                                     [&mod_id]( const loader_detail::runtime_state & state ) {
         return state.type == mod_source_type::mod && state.id == mod_id;
     } );
     if( found == s.active_states.end() ) {
@@ -763,18 +767,30 @@ bool execute_console( const std::string &mod_id, const std::string &source,
     }
 }
 
-void on_world_load_started() { runtime_world_load_started(); }
+void on_world_load_started()
+{
+    runtime_world_load_started();
+}
 void on_world_ready( bool new_game, ccb::sim::WorldRuntime *world,
                      const std::function<void()> &finish_native_load )
 {
     runtime_world_ready( new_game, world, finish_native_load );
 }
-void before_save() { runtime_before_save(); }
+void before_save()
+{
+    runtime_before_save();
+}
 bool save_persistent_state( ccb::sim::WorldRuntime *world, std::string &error )
 {
     return runtime_save( world, error );
 }
-void after_save( bool success, std::string_view error ) { runtime_after_save( success, error ); }
-void on_turn() { runtime_process_tasks(); }
+void after_save( bool success, std::string_view error )
+{
+    runtime_after_save( success, error );
+}
+void on_turn()
+{
+    runtime_process_tasks();
+}
 } // namespace cata::lua_platform
 #endif // CATA_ENABLE_LUA_PLATFORM

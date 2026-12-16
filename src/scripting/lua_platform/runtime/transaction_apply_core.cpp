@@ -508,7 +508,6 @@ void content_transaction::impl::apply_addictions_and_modifiers()
         native._desc = no_translation( source.description );
         native._craving_morale = source.craving_morale.empty() ?
                                  morale_type::NULL_ID() : morale_type( source.craving_morale );
-        native._effect = effect_on_condition_id::NULL_ID();
         native._builtin.clear();
         if( source.sated_turns ) {
             native._sated = time_duration::from_turns( *source.sated_turns );

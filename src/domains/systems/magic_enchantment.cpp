@@ -13,8 +13,7 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/systems/magic_enchantment_split_internal.h"
-#include "domains/dialogue/condition.h"
+#include "domains/systems/magic_enchantment_internal.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
@@ -206,10 +205,10 @@ void load_limb_score_modifiers( enchantment &ench, const JsonObject &jo )
         mandatory( value_obj, false, "score", mod.score );
         optional( value_obj, false, "part", mod.part, bodypart_str_id::NULL_ID() );
         if( value_obj.has_member( "add" ) ) {
-            mod.add = get_dbl_or_var( value_obj, "add" );
+            mandatory( value_obj, false, "add", mod.add );
         }
         if( value_obj.has_member( "multiply" ) ) {
-            mod.mult = get_dbl_or_var( value_obj, "multiply" );
+            mandatory( value_obj, false, "multiply", mod.mult );
         }
         ench.limb_score_mods.emplace_back( mod );
     }
@@ -231,12 +230,24 @@ void load_special_visions( enchantment &ench, const JsonObject &jo, bool was_loa
                 }
                 optional( descriptions_obj, was_loaded, "symbol", desc.symbol );
                 mandatory( descriptions_obj, was_loaded, "text", desc.description );
-                read_condition( descriptions_obj, "text_condition", desc.condition, true );
+                if( descriptions_obj.has_member( "text_condition" ) ) {
+                    descriptions_obj.throw_error_at( "text_condition",
+                                                     "JSON enchantment vision conditions are retired; use Lua handlers" );
+                }
+                desc.condition = []( const const_dialogue & ) {
+                    return true;
+                };
                 vision.special_vision_descriptions_vector.emplace_back( desc );
             }
         }
         mandatory( vision_obj, was_loaded, "distance", vision.range );
-        read_condition( vision_obj, "condition", vision.condition, true );
+        if( vision_obj.has_member( "condition" ) ) {
+            vision_obj.throw_error_at( "condition",
+                                       "JSON enchantment vision conditions are retired; use Lua handlers" );
+        }
+        vision.condition = []( const const_dialogue & ) {
+            return true;
+        };
         optional( vision_obj, was_loaded, "precise", vision.precise );
         optional( vision_obj, was_loaded, "ignores_aiming_cone", vision.ignores_aiming_cone );
         ench.special_vision_vector.emplace_back( vision );
@@ -320,12 +331,14 @@ static void load_add_and_multiply_dbl_or_var( const JsonObject &jo, std::string_
             mandatory( value_obj, false, type_key, value );
 
             if( value_obj.has_member( "add" ) ) {
-                dbl_or_var add = get_dbl_or_var( value_obj, "add" );
+                dbl_or_var add;
+                mandatory( value_obj, false, "add", add );
                 add_map.emplace( value, add );
             }
 
             if( value_obj.has_member( "multiply" ) ) {
-                dbl_or_var mult = get_dbl_or_var( value_obj, "multiply" );
+                dbl_or_var mult;
+                mandatory( value_obj, false, "multiply", mult );
 
                 mult_map.emplace( value, mult );
             }
@@ -575,7 +588,8 @@ void enchantment::load( const JsonObject &jo, std::string_view,
         active_conditions.second = condition::ALWAYS;
     }
     if( active_conditions.second == condition::DIALOG_CONDITION ) {
-        read_condition( jo, "condition", dialog_condition, false );
+        jo.throw_error_at( "condition",
+                           "JSON enchantment dialogue conditions are retired; use Lua enchantment handlers" );
     }
 
     for( JsonObject jsobj : jo.get_array( "ench_effects" ) ) {

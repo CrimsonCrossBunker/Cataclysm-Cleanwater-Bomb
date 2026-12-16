@@ -21,7 +21,6 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/color.h"
-#include "domains/dialogue/condition.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/combat/damage.h"
@@ -32,12 +31,12 @@
 #include "domains/map/field.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
+#include "domains/game/init.h"
 #include "domains/items/inventory.h"
 #include "domains/systems/localized_comparator.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "sim/scripting/domain_script_port.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/systems/math_parser_jmath.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/mongroup.h"
 #include "domains/creatures/monster.h"
@@ -338,7 +337,18 @@ std::pair<float, float> spell_type::calculate_damage_increment() const
     return std::make_pair( min_1 - min_0, max_1 - max_0 );
 }
 
-static std::map<spell_id, std::string> pending_spell_fields;
+struct ccb::domains::registries::pending_spell_fields_state {
+    std::map<spell_id, std::string> pending_spell_fields;
+};
+
+namespace
+{
+std::map<spell_id, std::string> &pending_spell_fields()
+{
+    return DynamicDataLoader::get_instance()
+           .domain_state<ccb::domains::registries::pending_spell_fields_state>().pending_spell_fields;
+}
+} // namespace
 
 void spell_type::load_spell( const JsonObject &jo, const std::string &src )
 {
@@ -347,12 +357,15 @@ void spell_type::load_spell( const JsonObject &jo, const std::string &src )
 
 void spell_type::finalize_all()
 {
-    for( const auto &[sid, field_input] : pending_spell_fields ) {
-        if( sid.is_valid() && !sid.obj().field.has_value() ) {
-            const_cast<spell_type &>( sid.obj() ).field = field_type_id( field_input );
+    if( auto *state = DynamicDataLoader::get_instance()
+                      .find_domain_state<ccb::domains::registries::pending_spell_fields_state>() ) {
+        for( const auto &[sid, field_input] : state->pending_spell_fields ) {
+            if( sid.is_valid() && !sid.obj().field.has_value() ) {
+                const_cast<spell_type &>( sid.obj() ).field = field_type_id( field_input );
+            }
         }
+        state->pending_spell_fields.clear();
     }
-    pending_spell_fields.clear();
     spell_factory.finalize();
 }
 
@@ -412,18 +425,35 @@ void load_spell_effect_and_conditions( spell_type &sp, const JsonObject &jo, std
     mandatory( jo, sp.was_loaded, "valid_targets", sp.valid_targets, trigger_reader );
 
     if( jo.has_member( "caster_condition" ) ) {
-        read_condition( jo, "caster_condition", sp.caster_condition, false );
-        sp.has_caster_condition = true;
+        jo.throw_error_at( "caster_condition",
+                           "Spell JSON caster_condition is retired; use Lua spell condition handlers" );
     }
     optional( jo, sp.was_loaded, "caster_condition_fail_message", sp.caster_condition_fail_message_ );
 
     if( jo.has_member( "target_condition" ) ) {
-        read_condition( jo, "target_condition", sp.target_condition, false );
-        sp.has_target_condition = true;
+        jo.throw_error_at( "target_condition",
+                           "Spell JSON target_condition is retired; use Lua spell condition handlers" );
     }
     optional( jo, sp.was_loaded, "target_condition_fail_message", sp.target_condition_fail_message_ );
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    if( callbacks.has_string( "level_for_experience" ) ||
+        callbacks.has_string( "experience_for_level" ) ) {
+        sp.formula_mod = callbacks.get_string( "formula_mod", std::string( src ) );
+        if( callbacks.has_string( "level_for_experience" ) ) {
+            sp.level_for_experience_handler = callbacks.get_string( "level_for_experience" );
+        }
+        if( callbacks.has_string( "experience_for_level" ) ) {
+            sp.experience_for_level_handler = callbacks.get_string( "experience_for_level" );
+        }
+        if( sp.level_for_experience_handler.empty() ||
+            sp.level_for_experience_handler.find( '\0' ) != std::string::npos ||
+            sp.experience_for_level_handler.empty() ||
+            sp.experience_for_level_handler.find( '\0' ) != std::string::npos ) {
+            callbacks.throw_error(
+                "Spell progression requires both nonempty get_level_formula and exp_for_level_formula handlers" );
+        }
+    }
     const auto bind_condition = [&]( const char *phase, auto & condition, bool & present ) {
         if( callbacks.has_string( phase ) ) {
             condition = [owner = std::string( src ), spell_name = sp.id.str(), phase,
@@ -470,20 +500,21 @@ void load_spell_flags_and_field( spell_type &sp, const JsonObject &jo )
     // the default value will not be supplied when using copy-from if we pass was_loaded
     // So just pass false instead
     optional( jo, false, "field_id", field_input, "none" );
+    auto &pending = pending_spell_fields();
     if( field_input != "none" ) {
         if( field_type_str_id( field_input ).is_valid() ) {
             sp.field = field_type_id( field_input );
-            pending_spell_fields.erase( sp.id );
+            pending.erase( sp.id );
         } else {
-            pending_spell_fields[sp.id] = field_input;
+            pending[sp.id] = field_input;
         }
     } else if( jo.has_member( "field_id" ) ) {
         sp.field.reset();
-        pending_spell_fields.erase( sp.id );
+        pending.erase( sp.id );
     } else if( sp.was_loaded && jo.has_string( "copy-from" ) ) {
-        const auto parent_it = pending_spell_fields.find( spell_id( jo.get_string( "copy-from" ) ) );
-        if( parent_it != pending_spell_fields.end() ) {
-            pending_spell_fields[sp.id] = parent_it->second;
+        const auto parent_it = pending.find( spell_id( jo.get_string( "copy-from" ) ) );
+        if( parent_it != pending.end() ) {
+            pending[sp.id] = parent_it->second;
         }
     }
 }
@@ -592,15 +623,8 @@ void spell_type::load( const JsonObject &jo, std::string_view src )
     }
 
     optional( jo, was_loaded, "damage_type", dmg_type, dmg_type_default );
-    optional( jo, was_loaded, "get_level_formula_id", get_level_formula_id );
-    optional( jo, was_loaded, "exp_for_level_formula_id", exp_for_level_formula_id );
     optional( jo, was_loaded, "magic_type", magic_type );
     optional( jo, was_loaded, "max_book_level", max_book_level );
-    if( ( get_level_formula_id.has_value() && !exp_for_level_formula_id.has_value() ) ||
-        ( !get_level_formula_id.has_value() && exp_for_level_formula_id.has_value() ) ) {
-        debugmsg( "spell id:%s has a get_level_formula_id or exp_for_level_formula_id but not the other!  This breaks the calculations for xp/level!",
-                  id.c_str() );
-    }
     load_stat( "difficulty", difficulty, difficulty_default );
     load_stat( "multiple_projectiles", multiple_projectiles, multiple_projectiles_default );
     load_stat( "max_level", max_level, max_level_default );
@@ -612,99 +636,6 @@ void spell_type::load( const JsonObject &jo, std::string_view src )
     load_spell_channel_and_learn( *this, jo );
 }
 
-static bool spell_infinite_loop_check( std::set<spell_id> spell_effects, const spell_id &sp )
-{
-    if( spell_effects.count( sp ) ) {
-        return true;
-    }
-    spell_effects.emplace( sp );
-
-    std::set<spell_id> unique_spell_list;
-    for( const fake_spell &fake_sp : sp->additional_spells ) {
-        unique_spell_list.emplace( fake_sp.id );
-    }
-
-    for( const spell_id &other_sp : unique_spell_list ) {
-        if( spell_infinite_loop_check( spell_effects, other_sp ) ) {
-            return true;
-        }
-    }
-    return false;
-}
-
-void spell_type::check_consistency()
-{
-    for( const spell_type &sp_t : get_all() ) {
-        if( sp_t.effect_name == "summon_vehicle" ) {
-            if( !sp_t.effect_str.empty() && !vproto_id( sp_t.effect_str ).is_valid() ) {
-                debugmsg( "ERROR %s specifies a vehicle to summon, but vehicle %s is not valid", sp_t.id.c_str(),
-                          sp_t.effect_str );
-            }
-        }
-        std::set<spell_id> spell_effect_list;
-        if( spell_infinite_loop_check( spell_effect_list, sp_t.id ) ) {
-            debugmsg( "ERROR: %s has infinite loop in extra_effects", sp_t.id.c_str() );
-        }
-        if( sp_t.spell_tags[spell_flag::WONDER] && sp_t.additional_spells.empty() ) {
-            debugmsg( "ERROR: %s has WONDER flag but no spells to choose from!", sp_t.id.c_str() );
-        }
-        if( sp_t.get_energy_source() == magic_energy_type::vitamin &&
-            sp_t.vitamin_energy_source() == vitamin_id::NULL_ID() ) {
-            debugmsg( R"(spell %s uses energy_source "VITAMIN", but doesn't specify the "vitamin" id)",
-                      sp_t.id.c_str() );
-        }
-        if( sp_t.get_energy_source() != magic_energy_type::vitamin &&
-            sp_t.vitamin_energy_source() != vitamin_id::NULL_ID() ) {
-            debugmsg( R"(spell %s specifies "vitamin" field, but doesn't use the vitamin energy source)",
-                      sp_t.id.c_str() );
-        }
-
-        if( !sp_t.spell_class.is_valid() && sp_t.spell_class.str() != "NONE" ) {
-            debugmsg( R"(ERROR: %s has invalid spell class "%s"!)", sp_t.id.c_str(), sp_t.spell_class.c_str() );
-        }
-
-        if( !sp_t.targeted_monster_ids.empty() ) {
-            for( const auto &targeted_monster : sp_t.targeted_monster_ids ) {
-                if( !targeted_monster.is_valid() ) {
-                    debugmsg( R"(ERROR: %s target monster with invalid id "%s"!)", sp_t.id.c_str(),
-                              targeted_monster.str() );
-                }
-            }
-        }
-
-        if( sp_t.spell_tags[spell_flag::TOUCH_REQUIRED] && sp_t.spell_tags[spell_flag::NO_HANDS] ) {
-            debugmsg( "ERROR: %s has both TOUCH_REQUIRED and NO_HANDS flags!", sp_t.id.c_str() );
-        }
-
-        if( !sp_t.targeted_species_ids.empty() ) {
-            for( const auto &targeted_species : sp_t.targeted_species_ids ) {
-                if( !targeted_species.is_valid() ) {
-                    debugmsg( R"(ERROR: %s target species with invalid id "%s"!)", sp_t.id.c_str(),
-                              targeted_species.str() );
-                }
-            }
-        }
-
-        if( ( sp_t.effect_name == "summon" || sp_t.effect_name == "spawn_item" ||
-              sp_t.effect_name == "summon_monster" ) &&
-            !sp_t.spell_tags[spell_flag::PERMANENT] &&
-            !sp_t.spell_tags[spell_flag::PERMANENT_ALL_LEVELS] &&
-            sp_t.max_duration.is_constant() && sp_t.max_duration.constant() == 0 &&
-            sp_t.min_duration.is_constant() && sp_t.min_duration.constant() == 0 ) {
-            debugmsg( "spell %s uses effect \"%s\" but has zero duration without PERMANENT flag",
-                      sp_t.id.c_str(), sp_t.effect_name );
-        }
-
-        if( sp_t.exp_for_level_formula_id.has_value() &&
-            sp_t.exp_for_level_formula_id.value()->num_params != 1 ) {
-            debugmsg( "ERROR: %s exp_for_level_formula_id has params that != 1!", sp_t.id.c_str() );
-        }
-        if( sp_t.get_level_formula_id.has_value() && sp_t.get_level_formula_id.value()->num_params != 1 ) {
-            debugmsg( "ERROR: %s get_level_formula_id has params that != 1!", sp_t.id.c_str() );
-        }
-    }
-}
-
 const std::vector<spell_type> &spell_type::get_all()
 {
     return spell_factory.get_all();
@@ -712,7 +643,10 @@ const std::vector<spell_type> &spell_type::get_all()
 
 void spell_type::reset_all()
 {
-    pending_spell_fields.clear();
+    if( auto *state = DynamicDataLoader::get_instance()
+                      .find_domain_state<ccb::domains::registries::pending_spell_fields_state>() ) {
+        state->pending_spell_fields.clear();
+    }
     spell_factory.reset();
 }
 
@@ -731,12 +665,14 @@ void spell_type::set_platform_energy_source(
 }
 
 void spell_type::set_platform_progression(
-    const std::optional<jmath_func_id> get_level,
-    const std::optional<jmath_func_id> exp_for_level,
+    std::string owner_mod,
+    std::string level_for_experience,
+    std::string experience_for_level,
     const std::optional<int> maximum_book_level )
 {
-    get_level_formula_id = get_level;
-    exp_for_level_formula_id = exp_for_level;
+    formula_mod = std::move( owner_mod );
+    level_for_experience_handler = std::move( level_for_experience );
+    experience_for_level_handler = std::move( experience_for_level );
     max_book_level = maximum_book_level;
 }
 

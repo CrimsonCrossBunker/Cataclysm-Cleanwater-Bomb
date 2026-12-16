@@ -2,210 +2,214 @@ local ccb = require("ccb")
 local content = ccb.content
 
 -- Native global mutation-overlay ordering
-do
-local definition = content.OverlayOrder()
-definition:mutation("eye_color", 250)
-definition:mutation("THRESH_CATTLE", 500)
-definition:mutation("THRESH_CEPHALOPOD", 500)
-definition:mutation("THRESH_SLIME", 500)
-definition:mutation("WEB_RAPPEL", 500)
-definition:mutation("WEB_ROPE", 500)
-definition:mutation("WEB_SPINNER", 500)
-definition:mutation("WEB_WALKER", 500)
-definition:mutation("WEB_WEAVER", 500)
-definition:mutation("WINGS_BAT", 500)
-definition:mutation("WINGS_BIRD", 500)
-definition:mutation("WINGS_BUTTERFLY", 500)
-definition:mutation("WINGS_INSECT", 500)
-definition:mutation("bio_armor_arms", 500)
-definition:mutation("bio_armor_legs", 500)
-definition:mutation("bio_armor_torso", 500)
-definition:mutation("bio_armor_head", 500)
-definition:mutation("bio_armor_eyes", 500)
-definition:mutation("bio_sunglasses", 500)
-definition:mutation("bio_blindfold", 500)
-definition:mutation("BEAUTIFUL", 1000)
-definition:mutation("BEAUTIFUL2", 1000)
-definition:mutation("BEAUTIFUL3", 1000)
-definition:mutation("LARGE", 1000)
-definition:mutation("PRETTY", 1000)
-definition:mutation("RADIOACTIVE1", 1000)
-definition:mutation("RADIOACTIVE2", 1000)
-definition:mutation("RADIOACTIVE3", 1000)
-definition:mutation("REGEN", 1000)
-definition:mutation("bio_deformity", 1000)
-definition:mutation("bio_face_mask", 1000)
-definition:mutation("PALE", 1100)
-definition:mutation("SKIN_DARK", 1100)
-definition:mutation("SKIN_LIGHT", 1100)
-definition:mutation("SKIN_MEDIUM", 1100)
-definition:mutation("SKIN_PINK", 1100)
-definition:mutation("SKIN_TAN", 1100)
-definition:mutation("ALBINO", 1100)
-definition:mutation("SUNBURN", 1100)
-definition:mutation("BARK", 1500)
-definition:mutation("CHITIN", 1500)
-definition:mutation("CHITIN2", 1500)
-definition:mutation("CHITIN3", 1500)
-definition:mutation("CHITIN_FUR", 1500)
-definition:mutation("CHITIN_FUR2", 1500)
-definition:mutation("CHITIN_FUR3", 1500)
-definition:mutation("FEATHERS", 1500)
-definition:mutation("FELINE_FUR", 1500)
-definition:mutation("FUR", 1500)
-definition:mutation("LIGHT_FUR", 1500)
-definition:mutation("LUPINE_FUR", 1500)
-definition:mutation("M_SKIN", 1500)
-definition:mutation("M_SKIN2", 1500)
-definition:mutation("M_SKIN3", 1500)
-definition:mutation("PATCHSKIN1", 1500)
-definition:mutation("PATCHSKIN2", 1500)
-definition:mutation("PLANTSKIN", 1500)
-definition:mutation("RABBIT_FUR", 1500)
-definition:mutation("SCALES", 1500)
-definition:mutation("SKIN_ROUGH", 1500)
-definition:mutation("SLIMY", 1500)
-definition:mutation("SLEEK_SCALES", 1500)
-definition:mutation("SORES", 1500)
-definition:mutation("THICK_SCALES", 1500)
-definition:mutation("THORNS", 1500)
-definition:mutation("TROGLO2", 1500)
-definition:mutation("TROGLO3", 1500)
-definition:mutation("URSINE_FUR", 1500)
-definition:mutation("VISCOUS", 1500)
-definition:mutation("SHELL", 1520)
-definition:mutation("SHELL2", 1520)
-definition:mutation("SHELL3", 1520)
-definition:mutation("FACIAL_HAIR_NONE", 1550)
-definition:mutation("FACIAL_HAIR_GOATEE", 1550)
-definition:mutation("FACIAL_HAIR_CIRCLE", 1550)
-definition:mutation("FACIAL_HAIR_ROYALE", 1550)
-definition:mutation("FACIAL_HAIR_ANCHOR", 1550)
-definition:mutation("FACIAL_HAIR_SHORTBOXED", 1550)
-definition:mutation("FACIAL_HAIR_CHEVRON", 1550)
-definition:mutation("FACIAL_HAIR_3DAYSTUBBLE", 1550)
-definition:mutation("FACIAL_HAIR_HORSESHOE", 1550)
-definition:mutation("FACIAL_HAIR_MUSTACHE", 1550)
-definition:mutation("FACIAL_HAIR_MUTTONCHOPS", 1550)
-definition:mutation("FACIAL_HAIR_GUNSLINGER", 1550)
-definition:mutation("FACIAL_HAIR_CHIN_STRIP", 1550)
-definition:mutation("FACIAL_HAIR_CHIN_CURTAIN", 1550)
-definition:mutation("FACIAL_HAIR_CHIN_STRAP", 1550)
-definition:mutation("FACIAL_HAIR_BEARD", 1550)
-definition:mutation("FACIAL_HAIR_HANDLEBAR", 1550)
-definition:mutation("FACIAL_HAIR_NECKBEARD", 1550)
-definition:mutation("FACIAL_HAIR_PENCIL", 1550)
-definition:mutation("FACIAL_HAIR_SHENANDOAH", 1550)
-definition:mutation("FACIAL_HAIR_SIDEBURNS", 1550)
-definition:mutation("FACIAL_HAIR_SOUL_PATCH", 1550)
-definition:mutation("FACIAL_HAIR_TOOTHBRUSH", 1550)
-definition:mutation("FACIAL_HAIR_VANDYKE", 1550)
-definition:mutation("FACIAL_HAIR_WALRUS", 1550)
-definition:mutation("FACIAL_HAIR_ZAPPA", 1550)
-definition:mutation("hair_bald", 1600)
-definition:mutation("hair_beaded", 1600)
-definition:mutation("hair_body_length", 1600)
-definition:mutation("hair_braid", 1600)
-definition:mutation("hair_bun", 1600)
-definition:mutation("hair_buzzcut", 1600)
-definition:mutation("hair_crewcut", 1600)
-definition:mutation("hair_curls", 1600)
-definition:mutation("hair_detective", 1600)
-definition:mutation("hair_extremely_long", 1600)
-definition:mutation("hair_fro", 1600)
-definition:mutation("hair_long", 1600)
-definition:mutation("hair_long_mohawk", 1600)
-definition:mutation("hair_long_over_eye", 1600)
-definition:mutation("hair_medium", 1600)
-definition:mutation("hair_messy", 1600)
-definition:mutation("hair_modern", 1600)
-definition:mutation("hair_mohawk", 1600)
-definition:mutation("hair_mullet", 1600)
-definition:mutation("hair_ponytail", 1600)
-definition:mutation("hair_puff", 1600)
-definition:mutation("hair_punk_long", 1600)
-definition:mutation("hair_short", 1600)
-definition:mutation("hair_short_no_fringe", 1600)
-definition:mutation("hair_short_over_eye", 1600)
-definition:mutation("hair_super_princess", 1600)
-definition:mutation("hair_twintails", 1600)
-definition:mutation("hair_very_long", 1600)
-definition:mutation("LEAVES", 1900)
-definition:mutation("ARACHNID_ARMS", 2000)
-definition:mutation("ARACHNID_ARMS_OK", 2000)
-definition:mutation("ARM_FEATHERS", 2000)
-definition:mutation("ARM_TENTACLES", 2000)
-definition:mutation("ARM_TENTACLES_4", 2000)
-definition:mutation("ARM_TENTACLES_8", 2000)
-definition:mutation("PAWS", 2500)
-definition:mutation("PAWS_LARGE", 2500)
-definition:mutation("SLIME_HANDS", 2500)
-definition:mutation("CLAWS", 3000)
-definition:mutation("CLAWS_RAT", 3000)
-definition:mutation("CLAWS_RETRACT", 3000)
-definition:mutation("LONG_FINGERNAILS", 3000)
-definition:mutation("VINES1", 3000)
-definition:mutation("VINES2", 3000)
-definition:mutation("VINES3", 3000)
-definition:mutation("bio_claws", 3000)
-definition:mutation("bio_blade", 3250)
-definition:mutation("bio_blaster", 3250)
-definition:mutation("bio_emp_armgun", 3250)
-definition:mutation("TAIL_CATTLE", 3500)
-definition:mutation("TAIL_CLUB", 3500)
-definition:mutation("TAIL_FIN", 3500)
-definition:mutation("TAIL_LONG", 3500)
-definition:mutation("TAIL_RABBIT", 3500)
-definition:mutation("TAIL_RAPTOR", 3500)
-definition:mutation("TAIL_RAT", 3500)
-definition:mutation("TAIL_STING", 3500)
-definition:mutation("TAIL_STUB", 3500)
-definition:mutation("TAIL_THICK", 3500)
-definition:mutation("LEG_TENTACLES", 4000)
-definition:mutation("HOOVES", 4500)
-definition:mutation("ROOTS1", 4500)
-definition:mutation("ROOTS2", 4500)
-definition:mutation("ROOTS3", 4500)
-definition:mutation("TALONS", 4500)
-definition:mutation("FLOWERS", 5000)
-definition:mutation("ELFA_EARS", 5500)
-definition:mutation("FELINE_EARS", 5500)
-definition:mutation("LUPINE_EARS", 5500)
-definition:mutation("RABBIT_EARS", 5500)
-definition:mutation("URSINE_EARS", 5500)
-definition:mutation("ANTENNAE", 6000)
-definition:mutation("ANTLERS", 6000)
-definition:mutation("HORNS_CURLED", 6000)
-definition:mutation("HORNS", 6000)
-definition:mutation("HORNS_POINTED", 6000)
-definition:mutation("COMPOUND_EYES", 6500)
-definition:mutation("ELFAEYES", 6500)
-definition:mutation("FEL_EYE", 6500)
-definition:mutation("LIZ_EYE", 6500)
-definition:mutation("BEAK", 7000)
-definition:mutation("BEAK_HUM", 7000)
-definition:mutation("BEAK_PECK", 7000)
-definition:mutation("LYNX_FUR", 7000)
-definition:mutation("MUZZLE", 7000)
-definition:mutation("MUZZLE_BEAR", 7000)
-definition:mutation("MUZZLE_LONG", 7000)
-definition:mutation("MUZZLE_RAT", 7000)
-definition:mutation("MINOTAUR", 7000)
-definition:mutation("RABBIT_NOSE", 7000)
-definition:mutation("SLIT_NOSTRILS", 7000)
-definition:mutation("SNOUT", 7000)
-definition:mutation("WHISKERS", 7000)
-definition:mutation("WHISKERS_RAT", 7000)
-definition:mutation("FANGS", 7500)
-definition:mutation("MANDIBLES", 7500)
-definition:mutation("SABER_TEETH", 7500)
-definition:mutation("FORKED_TONGUE", 8000)
-definition:mutation("PROF_FED", 8500)
-definition:mutation("PROF_PD_DET", 8500)
-definition:mutation("PROF_POLICE", 8500)
-definition:mutation("PROF_SWAT", 8500)
-definition:mutation("PHEROMONE_INSECT", 8500)
-definition:mutation("EXODII_BODY_1", 10000)
-definition:mutation("EXODII_BODY_2", 10000)
-content.add(definition)
+local OVERLAY_MUTATIONS = {
+    { "eye_color", 250 },
+    { "THRESH_CATTLE", 500 },
+    { "THRESH_CEPHALOPOD", 500 },
+    { "THRESH_SLIME", 500 },
+    { "WEB_RAPPEL", 500 },
+    { "WEB_ROPE", 500 },
+    { "WEB_SPINNER", 500 },
+    { "WEB_WALKER", 500 },
+    { "WEB_WEAVER", 500 },
+    { "WINGS_BAT", 500 },
+    { "WINGS_BIRD", 500 },
+    { "WINGS_BUTTERFLY", 500 },
+    { "WINGS_INSECT", 500 },
+    { "bio_armor_arms", 500 },
+    { "bio_armor_legs", 500 },
+    { "bio_armor_torso", 500 },
+    { "bio_armor_head", 500 },
+    { "bio_armor_eyes", 500 },
+    { "bio_sunglasses", 500 },
+    { "bio_blindfold", 500 },
+    { "BEAUTIFUL", 1000 },
+    { "BEAUTIFUL2", 1000 },
+    { "BEAUTIFUL3", 1000 },
+    { "LARGE", 1000 },
+    { "PRETTY", 1000 },
+    { "RADIOACTIVE1", 1000 },
+    { "RADIOACTIVE2", 1000 },
+    { "RADIOACTIVE3", 1000 },
+    { "REGEN", 1000 },
+    { "bio_deformity", 1000 },
+    { "bio_face_mask", 1000 },
+    { "PALE", 1100 },
+    { "SKIN_DARK", 1100 },
+    { "SKIN_LIGHT", 1100 },
+    { "SKIN_MEDIUM", 1100 },
+    { "SKIN_PINK", 1100 },
+    { "SKIN_TAN", 1100 },
+    { "ALBINO", 1100 },
+    { "SUNBURN", 1100 },
+    { "BARK", 1500 },
+    { "CHITIN", 1500 },
+    { "CHITIN2", 1500 },
+    { "CHITIN3", 1500 },
+    { "CHITIN_FUR", 1500 },
+    { "CHITIN_FUR2", 1500 },
+    { "CHITIN_FUR3", 1500 },
+    { "FEATHERS", 1500 },
+    { "FELINE_FUR", 1500 },
+    { "FUR", 1500 },
+    { "LIGHT_FUR", 1500 },
+    { "LUPINE_FUR", 1500 },
+    { "M_SKIN", 1500 },
+    { "M_SKIN2", 1500 },
+    { "M_SKIN3", 1500 },
+    { "PATCHSKIN1", 1500 },
+    { "PATCHSKIN2", 1500 },
+    { "PLANTSKIN", 1500 },
+    { "RABBIT_FUR", 1500 },
+    { "SCALES", 1500 },
+    { "SKIN_ROUGH", 1500 },
+    { "SLIMY", 1500 },
+    { "SLEEK_SCALES", 1500 },
+    { "SORES", 1500 },
+    { "THICK_SCALES", 1500 },
+    { "THORNS", 1500 },
+    { "TROGLO2", 1500 },
+    { "TROGLO3", 1500 },
+    { "URSINE_FUR", 1500 },
+    { "VISCOUS", 1500 },
+    { "SHELL", 1520 },
+    { "SHELL2", 1520 },
+    { "SHELL3", 1520 },
+    { "FACIAL_HAIR_NONE", 1550 },
+    { "FACIAL_HAIR_GOATEE", 1550 },
+    { "FACIAL_HAIR_CIRCLE", 1550 },
+    { "FACIAL_HAIR_ROYALE", 1550 },
+    { "FACIAL_HAIR_ANCHOR", 1550 },
+    { "FACIAL_HAIR_SHORTBOXED", 1550 },
+    { "FACIAL_HAIR_CHEVRON", 1550 },
+    { "FACIAL_HAIR_3DAYSTUBBLE", 1550 },
+    { "FACIAL_HAIR_HORSESHOE", 1550 },
+    { "FACIAL_HAIR_MUSTACHE", 1550 },
+    { "FACIAL_HAIR_MUTTONCHOPS", 1550 },
+    { "FACIAL_HAIR_GUNSLINGER", 1550 },
+    { "FACIAL_HAIR_CHIN_STRIP", 1550 },
+    { "FACIAL_HAIR_CHIN_CURTAIN", 1550 },
+    { "FACIAL_HAIR_CHIN_STRAP", 1550 },
+    { "FACIAL_HAIR_BEARD", 1550 },
+    { "FACIAL_HAIR_HANDLEBAR", 1550 },
+    { "FACIAL_HAIR_NECKBEARD", 1550 },
+    { "FACIAL_HAIR_PENCIL", 1550 },
+    { "FACIAL_HAIR_SHENANDOAH", 1550 },
+    { "FACIAL_HAIR_SIDEBURNS", 1550 },
+    { "FACIAL_HAIR_SOUL_PATCH", 1550 },
+    { "FACIAL_HAIR_TOOTHBRUSH", 1550 },
+    { "FACIAL_HAIR_VANDYKE", 1550 },
+    { "FACIAL_HAIR_WALRUS", 1550 },
+    { "FACIAL_HAIR_ZAPPA", 1550 },
+    { "hair_bald", 1600 },
+    { "hair_beaded", 1600 },
+    { "hair_body_length", 1600 },
+    { "hair_braid", 1600 },
+    { "hair_bun", 1600 },
+    { "hair_buzzcut", 1600 },
+    { "hair_crewcut", 1600 },
+    { "hair_curls", 1600 },
+    { "hair_detective", 1600 },
+    { "hair_extremely_long", 1600 },
+    { "hair_fro", 1600 },
+    { "hair_long", 1600 },
+    { "hair_long_mohawk", 1600 },
+    { "hair_long_over_eye", 1600 },
+    { "hair_medium", 1600 },
+    { "hair_messy", 1600 },
+    { "hair_modern", 1600 },
+    { "hair_mohawk", 1600 },
+    { "hair_mullet", 1600 },
+    { "hair_ponytail", 1600 },
+    { "hair_puff", 1600 },
+    { "hair_punk_long", 1600 },
+    { "hair_short", 1600 },
+    { "hair_short_no_fringe", 1600 },
+    { "hair_short_over_eye", 1600 },
+    { "hair_super_princess", 1600 },
+    { "hair_twintails", 1600 },
+    { "hair_very_long", 1600 },
+    { "LEAVES", 1900 },
+    { "ARACHNID_ARMS", 2000 },
+    { "ARACHNID_ARMS_OK", 2000 },
+    { "ARM_FEATHERS", 2000 },
+    { "ARM_TENTACLES", 2000 },
+    { "ARM_TENTACLES_4", 2000 },
+    { "ARM_TENTACLES_8", 2000 },
+    { "PAWS", 2500 },
+    { "PAWS_LARGE", 2500 },
+    { "SLIME_HANDS", 2500 },
+    { "CLAWS", 3000 },
+    { "CLAWS_RAT", 3000 },
+    { "CLAWS_RETRACT", 3000 },
+    { "LONG_FINGERNAILS", 3000 },
+    { "VINES1", 3000 },
+    { "VINES2", 3000 },
+    { "VINES3", 3000 },
+    { "bio_claws", 3000 },
+    { "bio_blade", 3250 },
+    { "bio_blaster", 3250 },
+    { "bio_emp_armgun", 3250 },
+    { "TAIL_CATTLE", 3500 },
+    { "TAIL_CLUB", 3500 },
+    { "TAIL_FIN", 3500 },
+    { "TAIL_LONG", 3500 },
+    { "TAIL_RABBIT", 3500 },
+    { "TAIL_RAPTOR", 3500 },
+    { "TAIL_RAT", 3500 },
+    { "TAIL_STING", 3500 },
+    { "TAIL_STUB", 3500 },
+    { "TAIL_THICK", 3500 },
+    { "LEG_TENTACLES", 4000 },
+    { "HOOVES", 4500 },
+    { "ROOTS1", 4500 },
+    { "ROOTS2", 4500 },
+    { "ROOTS3", 4500 },
+    { "TALONS", 4500 },
+    { "FLOWERS", 5000 },
+    { "ELFA_EARS", 5500 },
+    { "FELINE_EARS", 5500 },
+    { "LUPINE_EARS", 5500 },
+    { "RABBIT_EARS", 5500 },
+    { "URSINE_EARS", 5500 },
+    { "ANTENNAE", 6000 },
+    { "ANTLERS", 6000 },
+    { "HORNS_CURLED", 6000 },
+    { "HORNS", 6000 },
+    { "HORNS_POINTED", 6000 },
+    { "COMPOUND_EYES", 6500 },
+    { "ELFAEYES", 6500 },
+    { "FEL_EYE", 6500 },
+    { "LIZ_EYE", 6500 },
+    { "BEAK", 7000 },
+    { "BEAK_HUM", 7000 },
+    { "BEAK_PECK", 7000 },
+    { "LYNX_FUR", 7000 },
+    { "MUZZLE", 7000 },
+    { "MUZZLE_BEAR", 7000 },
+    { "MUZZLE_LONG", 7000 },
+    { "MUZZLE_RAT", 7000 },
+    { "MINOTAUR", 7000 },
+    { "RABBIT_NOSE", 7000 },
+    { "SLIT_NOSTRILS", 7000 },
+    { "SNOUT", 7000 },
+    { "WHISKERS", 7000 },
+    { "WHISKERS_RAT", 7000 },
+    { "FANGS", 7500 },
+    { "MANDIBLES", 7500 },
+    { "SABER_TEETH", 7500 },
+    { "FORKED_TONGUE", 8000 },
+    { "PROF_FED", 8500 },
+    { "PROF_PD_DET", 8500 },
+    { "PROF_POLICE", 8500 },
+    { "PROF_SWAT", 8500 },
+    { "PHEROMONE_INSECT", 8500 },
+    { "EXODII_BODY_1", 10000 },
+    { "EXODII_BODY_2", 10000 },
+}
+
+local entry = content.OverlayOrder()
+for _, spec in ipairs(OVERLAY_MUTATIONS) do
+    entry:mutation(table.unpack(spec))
 end
+content.add(entry)

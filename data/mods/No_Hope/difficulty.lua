@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 
 local difficulty = {}
@@ -82,15 +83,27 @@ function difficulty.choose()
     end
 end
 
+hooks.define {
+    id = "no_hope:difficulty.initialize_item_difficulty",
+    kind = "action",
+    params = {},
+    run = function()
+        local current = checked(services.variables.get_global_number(setting, { strict = true }))
+        if not current.exists then
+            difficulty.choose()
+            return true
+        elseif current.value >= 0 then
+            -- The previous selector used the last threshold not greater than the saved value.
+            local index = math.floor(math.min(current.value, #levels - 1)) + 1
+            apply_level(index, false)
+            return true
+        end
+        return false
+    end,
+}
+
 ccb.runtime.handler("initialize_item_difficulty", function()
-    local current = checked(services.variables.get_global_number(setting, { strict = true }))
-    if not current.exists then
-        difficulty.choose()
-    elseif current.value >= 0 then
-        -- The previous selector used the last threshold not greater than the saved value.
-        local index = math.floor(math.min(current.value, #levels - 1)) + 1
-        apply_level(index, false)
-    end
+    return hooks.call("no_hope:difficulty.initialize_item_difficulty", {})
 end, 1)
 ccb.runtime.on("game:game_start", "initialize_item_difficulty")
 ccb.runtime.on("game:game_load", "initialize_item_difficulty")

@@ -29,6 +29,7 @@
 #include "domains/character/player_control.h"
 #include "domains/map/point.h"
 #include "domains/crafting/requirements.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/systems/translation.h"
@@ -46,6 +47,8 @@
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+
+static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
 
 namespace veh_utils
 {
@@ -145,20 +148,47 @@ bool repair_part( map &here, vehicle &veh, vehicle_part &pt, Character &who )
         return false;
     }
 
-    // consume items extracting any base item (which we will need if replacing broken part)
-    item base( vp.base_item );
+    // Select all required components and tools before consuming anything so a pending
+    // or cancelled ChoiceSession prompt never repairs or replaces parts for free.
+    std::vector<comp_selection<item_comp>> selected_items;
+    selected_items.reserve( reqs.get_components().size() );
     for( const auto &e : reqs.get_components() ) {
-        for( item &obj : who.consume_items( ccb::domains::character::select_item_component( who, e, 1,
-                                            map_inv, false, component_filter ),
-                                            1, component_filter, true, false, pt.is_broken() ) ) {
+        comp_selection<item_comp> sel = ccb::domains::character::select_item_component(
+                                            who, e, 1, map_inv, false, component_filter );
+        if( sel.use_from == usage_from::cancel ) {
+            return false;
+        }
+        selected_items.push_back( std::move( sel ) );
+    }
+    std::vector<comp_selection<tool_comp>> selected_tools;
+    selected_tools.reserve( reqs.get_tools().size() );
+    for( const auto &e : reqs.get_tools() ) {
+        comp_selection<tool_comp> sel =
+            ccb::domains::character::select_tool_component( who, e, 1, map_inv );
+        if( sel.use_from == usage_from::cancel ) {
+            return false;
+        }
+        selected_tools.push_back( std::move( sel ) );
+    }
+
+    // Consume items, extracting any base item needed to replace a broken part.
+    item base;
+    if( who.has_trait( trait_DEBUG_HS ) ) {
+        base = item( vp.base_item );
+    }
+    for( const comp_selection<item_comp> &sel : selected_items ) {
+        for( item &obj : who.consume_items( sel, 1, component_filter, true, false, pt.is_broken() ) ) {
             if( obj.typeId() == vp.base_item ) {
                 base = obj;
             }
         }
     }
+    if( pt.is_broken() && base.is_null() ) {
+        return false;
+    }
 
-    for( const auto &e : reqs.get_tools() ) {
-        ccb::domains::character::consume_tools( who,  ccb::domains::character::select_tool_component( who,  e, 1, map_inv ), 1 );
+    for( const comp_selection<tool_comp> &sel : selected_tools ) {
+        ccb::domains::character::consume_tools( who, sel, 1 );
     }
 
     who.invalidate_crafting_inventory();

@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local state = require("portal_storm_state")
 local travel = require("dimension_travel")
@@ -55,7 +56,7 @@ local function locate(character, item, position)
         item = stop(item, character)
         travel.set(item, "cooldown", services.time.now().turn + 86400 + 28800 * services.random.native_int(0, 4))
         if travel.reverberation_entry(character) then
-            ccb.tasks.after_character_turn(character, 2, "portal_reverberation_enter_due")
+            hooks.schedule(2, "dda:dimension_travel.reverberation", { actor = character })
         elseif scarlet_storm() then
             travel.scarlet(character)
         elseif shallow_water(character) then
@@ -93,22 +94,31 @@ local function ping(character, item)
     return item
 end
 
-ccb.runtime.handler("anomalous_mp3_tick", function(context)
-    local character, item = context.character, context.item
-    if services.random.native_int(0, 499) == 0 then snippet(character, item, "<anomalous_mp3_player_ambient_music>") end
-    morale(character, 5, 5)
-    local stored = state.checked(services.variables.get(item, "mp3_timer"))
-    if stored.value ~= nil then
-        local timer = travel.number(item, "mp3_timer")
-        if timer < 0 then
-            item = ping(character, item)
-            travel.set(item, "mp3_timer", services.random.native_int(0, 10) + 10)
+hooks.define {
+    id = "dda:anomalous_mp3.tick",
+    kind = "action",
+    params = { actor = "character?", item = "item" },
+    run = function(p)
+        local character, item = p.actor, p.item
+        if services.random.native_int(0, 499) == 0 then snippet(character, item, "<anomalous_mp3_player_ambient_music>") end
+        morale(character, 5, 5)
+        local stored = state.checked(services.variables.get(item, "mp3_timer"))
+        if stored.value ~= nil then
+            local timer = travel.number(item, "mp3_timer")
+            if timer < 0 then
+                item = ping(character, item)
+                travel.set(item, "mp3_timer", services.random.native_int(0, 10) + 10)
+            else
+                travel.set(item, "mp3_timer", timer - 1)
+            end
         else
-            travel.set(item, "mp3_timer", timer - 1)
+            travel.set(item, "mp3_timer", services.random.native_int(0, 10) + 10)
         end
-    else
-        travel.set(item, "mp3_timer", services.random.native_int(0, 10) + 10)
-    end
+    end,
+}
+
+ccb.runtime.handler("anomalous_mp3_tick", function(context)
+    hooks.call("dda:anomalous_mp3.tick", { actor = context.character, item = context.item })
     return 0
 end)
 

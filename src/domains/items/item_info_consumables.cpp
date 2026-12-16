@@ -419,14 +419,17 @@ void ccb::domains::items::magazine_info( const item &item_self,  std::vector<ite
         return;
     }
 
-    if( parts->test( iteminfo_parts::MAGAZINE_COMPATIBLE_GUNS ) &&
-        islot_magazine::compatible_guns.find( item_self.typeId() ) != islot_magazine::compatible_guns.end() ) {
+    const std::set<itype_id> *compat_gun_ids =
+        parts->test( iteminfo_parts::MAGAZINE_COMPATIBLE_GUNS )
+        ? islot_magazine::find_compatible_guns( item_self.typeId() )
+        : nullptr;
+    if( compat_gun_ids != nullptr ) {
         const auto compare = []( const auto & lhs, const auto & rhs ) {
             return localized_compare( lhs, rhs );
         };
         std::set<std::string, decltype( compare )> compatible_guns( compare );
 
-        for( const itype_id &gun_type_id : islot_magazine::compatible_guns[item_self.typeId()] ) {
+        for( const itype_id &gun_type_id : *compat_gun_ids ) {
             const itype &gun_type = gun_type_id.obj();
             if( options_manager::get_option<bool>( ( world != nullptr ? world->options() : nullptr ),
                                                    "SHOW_GUN_VARIANTS" ) ) {
@@ -536,6 +539,57 @@ static std::string ammo_by_barrel_info( const islot_ammo &ammo )
     return info;
 }
 
+namespace
+{
+void append_ammo_fx_info( const islot_ammo &ammo, const iteminfo_query *parts,
+                          std::vector<iteminfo> &info )
+{
+    std::vector<std::string> fx;
+    if( ammo.ammo_effects.count( ammo_effect_RECYCLED ) &&
+        parts->test( iteminfo_parts::AMMO_FX_RECYCLED ) ) {
+        fx.emplace_back(
+            _( "This ammo has been <bad>hand-loaded</bad>, "
+               "which resulted in slightly inferior performance compared to factory-produced ammo." ) );
+    }
+    if( ammo.ammo_effects.count( ammo_effect_MATCHHEAD ) &&
+        parts->test( iteminfo_parts::AMMO_FX_BLACKPOWDER ) ) {
+        fx.emplace_back(
+            _( "This ammo has been loaded with <bad>matchhead powder</bad>, and will quickly "
+               "clog and rust most guns like blackpowder, but will also rarely cause the gun damage from pressure spikes." ) );
+    } else if( ammo.ammo_effects.count( ammo_effect_BLACKPOWDER ) &&
+               parts->test( iteminfo_parts::AMMO_FX_BLACKPOWDER ) ) {
+        fx.emplace_back(
+            _( "This ammo has been loaded with <bad>blackpowder</bad>, and will quickly "
+               "clog up most guns, and cause rust if the gun is not cleaned." ) );
+    }
+    if( ammo.recovery_chance > 0 && parts->test( iteminfo_parts::AMMO_FX_RECOVER ) ) {
+        if( ammo.recovery_chance <= 25 ) {
+            fx.emplace_back( _( "Stands a <bad>very low</bad> chance of remaining intact once fired." ) );
+        } else if( ammo.recovery_chance <= 50 ) {
+            fx.emplace_back( _( "Stands a <bad>low</bad> chance of remaining intact once fired." ) );
+        } else if( ammo.recovery_chance <= 75 ) {
+            fx.emplace_back( _( "Stands a <bad>somewhat low</bad> chance of remaining intact once fired." ) );
+        } else if( ammo.recovery_chance <= 99 ) {
+            fx.emplace_back( _( "Stands a <good>decent</good> chance of remaining intact once fired." ) );
+        } else if( ammo.recovery_chance == 100 ) {
+            fx.emplace_back( _( "Will remaining intact once fired." ) );
+        }
+    }
+    if( ( ammo.ammo_effects.count( ammo_effect_INCENDIARY ) ||
+          ammo.ammo_effects.count( ammo_effect_IGNITE ) ) &&
+        parts->test( iteminfo_parts::AMMO_FX_INCENDIARY ) ) {
+        fx.emplace_back( _( "This ammo <neutral>may start fires</neutral>." ) );
+    }
+    if( fx.empty() ) {
+        return;
+    }
+    insert_separation_line( info );
+    for( const std::string &e : fx ) {
+        info.emplace_back( "AMMO", e );
+    }
+}
+} // namespace
+
 void ccb::domains::items::ammo_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /* batch */,
                       bool /* debug */ )
 {
@@ -620,47 +674,6 @@ void ccb::domains::items::ammo_info( const item &item_self,  std::vector<iteminf
         }
     }
 
-    std::vector<std::string> fx;
-    if( ammo.ammo_effects.count( ammo_effect_RECYCLED ) &&
-        parts->test( iteminfo_parts::AMMO_FX_RECYCLED ) ) {
-        fx.emplace_back(
-            _( "This ammo has been <bad>hand-loaded</bad>, "
-               "which resulted in slightly inferior performance compared to factory-produced ammo." ) );
-    }
-    if( ammo.ammo_effects.count( ammo_effect_MATCHHEAD ) &&
-        parts->test( iteminfo_parts::AMMO_FX_BLACKPOWDER ) ) {
-        fx.emplace_back(
-            _( "This ammo has been loaded with <bad>matchhead powder</bad>, and will quickly "
-               "clog and rust most guns like blackpowder, but will also rarely cause the gun damage from pressure spikes." ) );
-    } else if( ammo.ammo_effects.count( ammo_effect_BLACKPOWDER ) &&
-               parts->test( iteminfo_parts::AMMO_FX_BLACKPOWDER ) ) {
-        fx.emplace_back(
-            _( "This ammo has been loaded with <bad>blackpowder</bad>, and will quickly "
-               "clog up most guns, and cause rust if the gun is not cleaned." ) );
-    }
-    if( ammo.recovery_chance > 0 && parts->test( iteminfo_parts::AMMO_FX_RECOVER ) ) {
-        if( ammo.recovery_chance <= 25 ) {
-            fx.emplace_back( _( "Stands a <bad>very low</bad> chance of remaining intact once fired." ) );
-        } else if( ammo.recovery_chance <= 50 ) {
-            fx.emplace_back( _( "Stands a <bad>low</bad> chance of remaining intact once fired." ) );
-        } else if( ammo.recovery_chance <= 75 ) {
-            fx.emplace_back( _( "Stands a <bad>somewhat low</bad> chance of remaining intact once fired." ) );
-        } else if( ammo.recovery_chance <= 99 ) {
-            fx.emplace_back( _( "Stands a <good>decent</good> chance of remaining intact once fired." ) );
-        } else  if( ammo.recovery_chance == 100 ) {
-            fx.emplace_back( _( "Will remaining intact once fired." ) );
-        }
-    }
-    if( ( ammo.ammo_effects.count( ammo_effect_INCENDIARY ) ||
-          ammo.ammo_effects.count( ammo_effect_IGNITE ) ) &&
-        parts->test( iteminfo_parts::AMMO_FX_INCENDIARY ) ) {
-        fx.emplace_back( _( "This ammo <neutral>may start fires</neutral>." ) );
-    }
-    if( !fx.empty() ) {
-        insert_separation_line( info );
-        for( const std::string &e : fx ) {
-            info.emplace_back( "AMMO", e );
-        }
-    }
+    append_ammo_fx_info( ammo, parts, info );
 }
 

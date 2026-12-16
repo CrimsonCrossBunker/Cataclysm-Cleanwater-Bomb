@@ -3,8 +3,9 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include "scripting/lua_platform/content_creatures/impl.h"
-#include "scripting/lua_platform/content_creatures/handles_a.h"
-#include "scripting/lua_platform/content_creatures/handles_b.h"
+#include "scripting/lua_platform/content_creatures/handles_effects.h"
+#include "scripting/lua_platform/content_creatures/handles_combat_wounds.h"
+#include "scripting/lua_platform/content_creatures/handles_body.h"
 #include "scripting/lua_platform/content_creatures/handles_c.h"
 #include "scripting/lua_platform/content_creatures/handles_d.h"
 
@@ -22,6 +23,26 @@ namespace
 
 void install_creatures_usertypes_monsters_mutations( sol::table &ccb )
 {
+    ccb.new_usertype<wound_fix_definition_handle>(
+        "WoundFixDefinition", sol::no_constructor,
+        "id", sol::property( &wound_fix_definition_handle::id ),
+        "name", &wound_fix_definition_handle::name,
+        "description", &wound_fix_definition_handle::description,
+        "success_message", &wound_fix_definition_handle::success_message,
+        "skill", &wound_fix_definition_handle::skill,
+        "proficiency", &wound_fix_definition_handle::proficiency,
+        "removes", &wound_fix_definition_handle::removes,
+        "adds", &wound_fix_definition_handle::adds,
+        "requires", &wound_fix_definition_handle::requires );
+    ccb.new_usertype<anatomy_definition_handle>(
+        "AnatomyDefinition", sol::no_constructor,
+        "id", sol::property( &anatomy_definition_handle::id ),
+        "part", &anatomy_definition_handle::part );
+    ccb.new_usertype<body_graph_definition_handle>(
+        "BodyGraphDefinition", sol::no_constructor,
+        "id", sol::property( &body_graph_definition_handle::id ),
+        "row", &body_graph_definition_handle::row,
+        "part", &body_graph_definition_handle::part );
     ccb.new_usertype<monster_definition_handle>(
         "MonsterDefinition", sol::no_constructor,
         "id", sol::property( &monster_definition_handle::id ),
@@ -208,26 +229,6 @@ void creatures_content_transaction::install_lua_api( sol::state &lua, sol::table
         "hit_effect", &body_part_definition_handle::hit_effect,
         "limb_score", &body_part_definition_handle::limb_score,
         "quality", &body_part_definition_handle::quality );
-    ccb.new_usertype<wound_fix_definition_handle>(
-        "WoundFixDefinition", sol::no_constructor,
-        "id", sol::property( &wound_fix_definition_handle::id ),
-        "name", &wound_fix_definition_handle::name,
-        "description", &wound_fix_definition_handle::description,
-        "success_message", &wound_fix_definition_handle::success_message,
-        "skill", &wound_fix_definition_handle::skill,
-        "proficiency", &wound_fix_definition_handle::proficiency,
-        "removes", &wound_fix_definition_handle::removes,
-        "adds", &wound_fix_definition_handle::adds,
-        "requires", &wound_fix_definition_handle::requires );
-    ccb.new_usertype<anatomy_definition_handle>(
-        "AnatomyDefinition", sol::no_constructor,
-        "id", sol::property( &anatomy_definition_handle::id ),
-        "part", &anatomy_definition_handle::part );
-    ccb.new_usertype<body_graph_definition_handle>(
-        "BodyGraphDefinition", sol::no_constructor,
-        "id", sol::property( &body_graph_definition_handle::id ),
-        "row", &body_graph_definition_handle::row,
-        "part", &body_graph_definition_handle::part );
     install_creatures_usertypes_monsters_mutations( ccb );
     pimpl_->install_builders( content );
     static_cast<void>( lua );

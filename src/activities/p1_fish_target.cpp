@@ -57,6 +57,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 
 static const activity_id ACT_MULTIPLE_FISH( "ACT_MULTIPLE_FISH" );
@@ -355,42 +356,48 @@ bool target_practice_activity_actor::check_target_valid( Character &who )
     return true;
 }
 
-void target_practice_activity_actor::start( player_activity &act, Character &who )
+bool target_practice_activity_actor::finish_setup( player_activity &act, Character &who )
 {
-    // if( gun_loc->ammo_remaining() == 0 ) {
-    //     who.add_msg_if_player( m_bad,
-    //                            _( "You need a loaded gun to start target practice." ) );
-    //     return act.set_to_null();
-    //     return;
-    // }
-
-    if( !check_character( who ) ) {
-        act.set_to_null();
-        return;
+    const auto is_pending = [&]() {
+        const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( who.world() );
+        return cs != nullptr && cs->has_pending_choice();
+    };
+    if( !gun_loc ) {
+        if( !get_gun( who ) ) {
+            if( !is_pending() ) {
+                act.set_to_null();
+            }
+            return false;
+        }
+        if( !check_character_and_gun( who ) ) {
+            act.set_to_null();
+            return false;
+        }
     }
-
-    if( !get_gun( who ) ) {
-        act.set_to_null();
-        return;
+    if( rounds_planned <= 0 ) {
+        if( !get_round_qty() ) {
+            if( !is_pending() ) {
+                act.set_to_null();
+            }
+            return false;
+        }
     }
-
-    if( !check_character_and_gun( who ) ) {
-        act.set_to_null();
-        return;
+    if( !trajectory_chosen ) {
+        if( !get_trajectory( who ) ) {
+            if( !is_pending() ) {
+                act.set_to_null();
+            }
+            return false;
+        }
+        trajectory_chosen = true;
     }
-
-    if( !get_round_qty() ) {
-        act.set_to_null();
-        return;
-    }
-
-    if( !get_trajectory( who ) ) {
-        act.set_to_null();
-        return;
-    }
-
     if( !who.is_wielding( *gun_loc ) ) {
-        who.wield( gun_loc );
+        if( !who.wield( gun_loc ) ) {
+            if( !is_pending() ) {
+                act.set_to_null();
+            }
+            return false;
+        }
         // who.wield() invalidates location, so locate it back
         gun_loc = who.get_wielded_item();
     }
@@ -406,16 +413,27 @@ void target_practice_activity_actor::start( player_activity &act, Character &who
         who.add_msg_if_player( m_info, _( "You begin practicing your marksmanship." ) );
     }
 
-
     // Try to employ a follower as a coach
-    const skill_id weapon_skill = ccb::domains::items::gun_skill( *(gun_loc.get_item()) );
+    const skill_id weapon_skill = ccb::domains::items::gun_skill( *( gun_loc.get_item() ) );
     npc *found_coach = find_coach( who, weapon_skill );
     if( found_coach ) {
         coach_id = found_coach->getID();
         who.add_msg_if_player( m_good, _( "%s offers to coach you during your practice." ),
                                found_coach->get_name() );
     }
+    setup_complete = true;
+    return true;
+}
 
+void target_practice_activity_actor::start( player_activity &act, Character &who )
+{
+    act.moves_total = 1;
+    act.moves_left = 1;
+    if( !check_character( who ) ) {
+        act.set_to_null();
+        return;
+    }
+    finish_setup( act, who );
 }
 
 bool target_practice_activity_actor::check_weapon_valid( Character &who )
@@ -628,6 +646,9 @@ void target_practice_activity_actor::apply_skill_modifiers( Character &who,
 
 void target_practice_activity_actor::do_turn( player_activity &act, Character &who )
 {
+    if( !setup_complete && !finish_setup( act, who ) ) {
+        return;
+    }
     if( !check_weapon_valid( who ) ) {
         finish( act, who );
         who.add_msg_if_player( m_bad, _( "Your weapon is gone!" ) );
@@ -728,6 +749,8 @@ std::unique_ptr<activity_actor> target_practice_activity_actor::deserialize( Jso
     data.read( "delay_between_shots", actor.delay_between_shots );
     data.read( "coach_id", actor.coach_id );
     data.read( "is_spinner_target", actor.is_spinner_target );
+    actor.trajectory_chosen = true;
+    actor.setup_complete = true;
 
     return actor.clone();
 }

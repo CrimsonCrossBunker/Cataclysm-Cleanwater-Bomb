@@ -93,7 +93,6 @@ class mon_action_actor : public mattack_actor
     public:
         int range = 1;
         bool allow_no_target = false;
-        std::vector<effect_on_condition_id> eoc;
         std::string lua_action_owner;
         std::string lua_action_handler;
 
@@ -177,10 +176,8 @@ class melee_actor : public mattack_actor
         std::pair<int, int> attack_amount = {1, 1};
         bool spread_damage = false;
 
-        std::vector<effect_on_condition_id> eoc;
         std::string lua_hit_owner;
         std::string lua_hit_handler;
-        bool lua_hit_replaces_eoc = false;
 
         /**
          * If empty, regular melee roll body part selection is used.

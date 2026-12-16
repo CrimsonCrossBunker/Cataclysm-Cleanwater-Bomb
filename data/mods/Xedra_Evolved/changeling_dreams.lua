@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local id = services.types.id
 local choices = require("changeling_dream_choices")
@@ -210,18 +211,73 @@ local function upgrade_dreamsparks(character)
     end
 end
 
+hooks.define {
+    id = "xedra:changeling_dreams.noble_starting_dream",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = (p and p.actor) or services.characters.avatar()
+        if has(character, lineage_trait("NOBLE")) then set(character, dreams, number(character, dreams) + 1) end
+    end,
+}
+
 ccb.runtime.handler("changeling_noble_starting_dream", function()
-    local character = services.characters.avatar()
-    if has(character, lineage_trait("NOBLE")) then set(character, dreams, number(character, dreams) + 1) end
+    hooks.call("xedra:changeling_dreams.noble_starting_dream", { actor = services.characters.avatar() })
 end)
 ccb.runtime.on("game:game_start", "changeling_noble_starting_dream")
 
+hooks.define {
+    id = "xedra:changeling_dreams.dream_of_heritage",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        dream_of_heritage(p.actor)
+    end,
+}
+
+hooks.define {
+    id = "xedra:changeling_dreams.remember_home_and_forge",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        remember_home_and_forge(p.actor)
+    end,
+}
+
+hooks.define {
+    id = "xedra:changeling_dreams.dream_of_court",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        dream_of_court(p.actor)
+    end,
+}
+
+hooks.define {
+    id = "xedra:changeling_dreams.upgrade_dreamsparks",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        upgrade_dreamsparks(p.actor)
+    end,
+}
+
+hooks.define {
+    id = "xedra:changeling_dreams.waking_dreams",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local args = { actor = p.actor }
+        hooks.call("xedra:changeling_dreams.dream_of_heritage", args)
+        hooks.call("xedra:changeling_dreams.remember_home_and_forge", args)
+        hooks.call("xedra:changeling_dreams.dream_of_court", args)
+        hooks.call("xedra:changeling_dreams.upgrade_dreamsparks", args)
+    end,
+}
+
 ccb.runtime.handler("changeling_waking_dreams", function(event)
     local character = event.actors.speaker or event.actors.character or services.characters.avatar()
-    dream_of_heritage(character)
-    remember_home_and_forge(character)
-    dream_of_court(character)
-    upgrade_dreamsparks(character)
+    hooks.call("xedra:changeling_dreams.waking_dreams", { actor = character })
 end)
 ccb.runtime.on("game:character_wakes_up", "changeling_waking_dreams")
 

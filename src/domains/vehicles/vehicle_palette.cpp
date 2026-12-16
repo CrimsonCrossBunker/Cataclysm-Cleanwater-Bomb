@@ -13,23 +13,22 @@
 #include "domains/systems/debug.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/hsv_color.h"
+#include "domains/game/init.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/rng.h"
 #include "sim/world/opaque_sync.h"
 
-namespace
-{
-struct vehicle_palette_registry {
+struct ccb::domains::registries::vehicle_palette_registry {
     ccb::sim::OpaqueMutex mutex;
     std::unordered_map<vpalette_id, VehiclePalette> entries;
 };
 
-vehicle_palette_registry &vehicle_color_palettes()
+namespace
 {
-    // Process-level read-only game-data dictionary populated at load and cleared
-    // in DynamicDataLoader::unload_data() via VehiclePalette::reset().
-    static vehicle_palette_registry instance;
-    return instance;
+ccb::domains::registries::vehicle_palette_registry &vehicle_color_palettes()
+{
+    return DynamicDataLoader::get_instance()
+           .domain_state<ccb::domains::registries::vehicle_palette_registry>();
 }
 } // namespace
 
@@ -150,6 +149,9 @@ std::vector<std::optional<RGBColor>> VehiclePalette::pick_colors(
 
 void VehiclePalette::reset()
 {
-    ccb::sim::OpaqueLock lock( vehicle_color_palettes().mutex );
-    vehicle_color_palettes().entries.clear();
+    if( auto *reg = DynamicDataLoader::get_instance()
+                    .find_domain_state<ccb::domains::registries::vehicle_palette_registry>() ) {
+        ccb::sim::OpaqueLock lock( reg->mutex );
+        reg->entries.clear();
+    }
 }

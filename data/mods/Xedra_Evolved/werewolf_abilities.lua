@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local id = services.types.id
 local mutations = services.mutations
@@ -49,22 +50,49 @@ local function assign_shift_activity(character, turns)
 end
 
 -- Silver claws
+hooks.define {
+    id = "xedra:werewolf_abilities.silver_claws_on",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if has_trait(character, "WEREWOLF_HYBRID_FORM_TRAITS") then
+            value(mutations.replace(character, id("mutation", "WEREWOLF_SILVER_CLAWS_ACTIVE")))
+            player_message(character, "Your claws shine like the moon.", "good")
+        else
+            hooks.schedule(1, "xedra:werewolf_abilities.silver_claws_deactivate", { actor = character })
+        end
+    end,
+}
+
 ccb.runtime.handler("werewolf_silver_claws_on", function(context)
-    local character = context.character
-    if has_trait(character, "WEREWOLF_HYBRID_FORM_TRAITS") then
-        value(mutations.replace(character, id("mutation", "WEREWOLF_SILVER_CLAWS_ACTIVE")))
-        player_message(character, "Your claws shine like the moon.", "good")
-    else
-        ccb.tasks.after_character_turn(character, 0, "werewolf_silver_claws_deactivate")
-    end
+    hooks.call("xedra:werewolf_abilities.silver_claws_on", { actor = context.character })
 end)
+
+hooks.define {
+    id = "xedra:werewolf_abilities.silver_claws_off",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        value(mutations.erase(p.actor, id("mutation", "WEREWOLF_SILVER_CLAWS_ACTIVE")))
+    end,
+}
 
 ccb.runtime.handler("werewolf_silver_claws_off", function(context)
-    value(mutations.erase(context.character, id("mutation", "WEREWOLF_SILVER_CLAWS_ACTIVE")))
+    hooks.call("xedra:werewolf_abilities.silver_claws_off", { actor = context.character })
 end)
 
+hooks.define {
+    id = "xedra:werewolf_abilities.silver_claws_deactivate",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        deactivate_trait(p.actor, "WEREWOLF_SILVER_CLAWS")
+    end,
+}
+
 ccb.runtime.handler("werewolf_silver_claws_deactivate", function(context)
-    deactivate_trait(context.character, "WEREWOLF_SILVER_CLAWS")
+    hooks.call("xedra:werewolf_abilities.silver_claws_deactivate", { actor = context.character })
 end)
 
 -- Cure outside effects
@@ -167,28 +195,37 @@ local function cure_outside_effects_mana_cost(character)
     return cost
 end
 
-ccb.runtime.handler("werewolf_cure_outside_effects", function(context)
-    local character = context.character
-    local cost = cure_outside_effects_mana_cost(character)
-    local mana = value(spells.mana(character)).current
-    if mana < cost then
+hooks.define {
+    id = "xedra:werewolf_abilities.cure_outside_effects",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local cost = cure_outside_effects_mana_cost(character)
+        local mana = value(spells.mana(character)).current
+        if mana < cost then
+            player_message(character,
+                "You try to focus your mana, but you don't have enough to purge yourself from the Outsiders' ailments.",
+                "bad")
+            return
+        end
+        value(spells.set_mana_raw(character, math.modf(mana - cost)))
         player_message(character,
-            "You try to focus your mana, but you don't have enough to purge yourself from the Outsiders' ailments.",
-            "bad")
-        return
-    end
-    value(spells.set_mana_raw(character, math.modf(mana - cost)))
-    player_message(character,
-        "You focus your mana within your body, using it to destroy your ailments like you use your claws to destroy the Outsiders.",
-        "good")
-    for _, effect_name in ipairs(outside_ailment_effects) do
-        value(effects.remove(character, id("effect", effect_name)))
-    end
-    for _, trait_name in ipairs(outside_vampire_traits) do
-        value(mutations.erase(character, id("mutation", trait_name)))
-    end
-    value(services.needs.remove_morale(character, id("morale", "morale_vw_no_fun")))
-    value(services.needs.set_vitamin(character, id("vitamin", "human_blood_vitamin"), 0))
+            "You focus your mana within your body, using it to destroy your ailments like you use your claws to destroy the Outsiders.",
+            "good")
+        for _, effect_name in ipairs(outside_ailment_effects) do
+            value(effects.remove(character, id("effect", effect_name)))
+        end
+        for _, trait_name in ipairs(outside_vampire_traits) do
+            value(mutations.erase(character, id("mutation", trait_name)))
+        end
+        value(services.needs.remove_morale(character, id("morale", "morale_vw_no_fun")))
+        value(services.needs.set_vitamin(character, id("vitamin", "human_blood_vitamin"), 0))
+    end,
+}
+
+ccb.runtime.handler("werewolf_cure_outside_effects", function(context)
+    hooks.call("xedra:werewolf_abilities.cure_outside_effects", { actor = context.character })
 end)
 
 -- Regeneration
@@ -265,26 +302,44 @@ local function count_traits(character, list)
     return total
 end
 
+hooks.define {
+    id = "xedra:werewolf_abilities.super_fast_regeneration",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local tier4 = count_traits(character, tier_four_traits)
+        local tier5 = count_traits(character, tier_five_traits)
+        local heal_delta = 1 + math.min(tier4 * 0.1 + tier5 * 0.2, 3)
+        apply_werewolf_regeneration(character, heal_delta, 15, 65)
+    end,
+}
+
 ccb.runtime.handler("werewolf_super_fast_regeneration", function(context)
-    local character = context.character
-    local tier4 = count_traits(character, tier_four_traits)
-    local tier5 = count_traits(character, tier_five_traits)
-    local heal_delta = 1 + math.min(tier4 * 0.1 + tier5 * 0.2, 3)
-    apply_werewolf_regeneration(character, heal_delta, 15, 65)
+    hooks.call("xedra:werewolf_abilities.super_fast_regeneration", { actor = context.character })
 end)
 
+hooks.define {
+    id = "xedra:werewolf_abilities.hybrid_form_healing",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not has_trait(character, "WEREWOLF_HYBRID_FORM_TRAITS") then
+            return
+        end
+        local ticks = read_char_number(character, "werewolf_healing_tick_counter") + 1
+        if ticks >= 6 then
+            value(variables.set(character, "werewolf_healing_tick_counter", ticks - 6, { include_before = false }))
+            apply_werewolf_regeneration(character, 1, 100, 250)
+        else
+            value(variables.set(character, "werewolf_healing_tick_counter", ticks, { include_before = false }))
+        end
+    end,
+}
+
 ccb.runtime.handler("werewolf_hybrid_form_healing", function(context)
-    local character = context.character
-    if not has_trait(character, "WEREWOLF_HYBRID_FORM_TRAITS") then
-        return
-    end
-    local ticks = read_char_number(character, "werewolf_healing_tick_counter") + 1
-    if ticks >= 6 then
-        value(variables.set(character, "werewolf_healing_tick_counter", ticks - 6, { include_before = false }))
-        apply_werewolf_regeneration(character, 1, 100, 250)
-    else
-        value(variables.set(character, "werewolf_healing_tick_counter", ticks, { include_before = false }))
-    end
+    hooks.call("xedra:werewolf_abilities.hybrid_form_healing", { actor = context.character })
 end)
 
 -- Shapeshifting forms
@@ -322,111 +377,192 @@ local function leave_primal_form(character)
     scale_calories(character, 1 / 3)
 end
 
-ccb.runtime.handler("werewolf_wolf_form_on", function(context)
-    local character = context.character
-    if has_trait(character, "WEREWOLF_HYBRID_FORM_TRAITS") or has_trait(character, "WEREWOLF_PRIMAL_FORM_TRAITS") then
-        deactivate_trait(character, "WEREWOLF_HYBRID_FORM")
-        if has_trait(character, "WEREWOLF_TRANSFORM_INTO_PRIMAL_FORM") then
-            deactivate_trait(character, "WEREWOLF_TRANSFORM_INTO_PRIMAL_FORM")
+hooks.define {
+    id = "xedra:werewolf_abilities.wolf_form_on",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if has_trait(character, "WEREWOLF_HYBRID_FORM_TRAITS") or has_trait(character, "WEREWOLF_PRIMAL_FORM_TRAITS") then
+            deactivate_trait(character, "WEREWOLF_HYBRID_FORM")
+            if has_trait(character, "WEREWOLF_TRANSFORM_INTO_PRIMAL_FORM") then
+                deactivate_trait(character, "WEREWOLF_TRANSFORM_INTO_PRIMAL_FORM")
+            end
         end
-    end
-    if has_trait(character, "VAMPIRE_WOLF_FORM_TRAITS") then
-        leave_wolf_form(character)
-        return
-    end
-    local mana = value(spells.mana(character)).current
-    if mana >= 20 then
-        assign_shift_activity(character, 1.5)
-        value(spells.set_mana_raw(character, mana - 20))
-        shapeshift_armor.subsume(character)
-        value(mutations.replace(character, id("mutation", "VAMPIRE_WOLF_FORM_TRAITS")))
-        value(mutations.replace(character, id("mutation", "CARNIVORE")))
-        player_message(character,
-            "Your body shifts and you fall on all fours as fur sprouts from your skin and your mouth and teeth lengthen.",
-            "good")
-    else
-        player_message(character, "You don't have enough mana to transform into a wolf.", "bad")
-        ccb.tasks.after_character_turn(character, 0, "werewolf_wolf_form_deactivate")
-    end
+        if has_trait(character, "VAMPIRE_WOLF_FORM_TRAITS") then
+            leave_wolf_form(character)
+            return
+        end
+        local mana = value(spells.mana(character)).current
+        if mana >= 20 then
+            assign_shift_activity(character, 1.5)
+            value(spells.set_mana_raw(character, mana - 20))
+            shapeshift_armor.subsume(character)
+            value(mutations.replace(character, id("mutation", "VAMPIRE_WOLF_FORM_TRAITS")))
+            value(mutations.replace(character, id("mutation", "CARNIVORE")))
+            player_message(character,
+                "Your body shifts and you fall on all fours as fur sprouts from your skin and your mouth and teeth lengthen.",
+                "good")
+        else
+            player_message(character, "You don't have enough mana to transform into a wolf.", "bad")
+            hooks.schedule(1, "xedra:werewolf_abilities.wolf_form_deactivate", { actor = character })
+        end
+    end,
+}
+
+ccb.runtime.handler("werewolf_wolf_form_on", function(context)
+    hooks.call("xedra:werewolf_abilities.wolf_form_on", { actor = context.character })
 end)
+
+hooks.define {
+    id = "xedra:werewolf_abilities.wolf_form_off",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        leave_wolf_form(p.actor)
+    end,
+}
 
 ccb.runtime.handler("werewolf_wolf_form_off", function(context)
-    leave_wolf_form(context.character)
+    hooks.call("xedra:werewolf_abilities.wolf_form_off", { actor = context.character })
 end)
+
+hooks.define {
+    id = "xedra:werewolf_abilities.wolf_form_deactivate",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        deactivate_trait(p.actor, "WEREWOLF_ANIMAL_FORM")
+    end,
+}
 
 ccb.runtime.handler("werewolf_wolf_form_deactivate", function(context)
-    deactivate_trait(context.character, "WEREWOLF_ANIMAL_FORM")
+    hooks.call("xedra:werewolf_abilities.wolf_form_deactivate", { actor = context.character })
 end)
+
+hooks.define {
+    id = "xedra:werewolf_abilities.hybrid_form_on",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if has_trait(character, "VAMPIRE_WOLF_FORM_TRAITS") or has_trait(character, "WEREWOLF_PRIMAL_FORM_TRAITS") then
+            deactivate_trait(character, "WEREWOLF_ANIMAL_FORM")
+            if has_trait(character, "WEREWOLF_TRANSFORM_INTO_PRIMAL_FORM") then
+                deactivate_trait(character, "WEREWOLF_TRANSFORM_INTO_PRIMAL_FORM")
+            end
+        end
+        if has_trait(character, "WEREWOLF_HYBRID_FORM_TRAITS") then
+            leave_hybrid_form(character)
+            return
+        end
+        local mana = value(spells.mana(character)).current
+        if mana >= 20 then
+            assign_shift_activity(character, 1.5)
+            value(spells.set_mana_raw(character, mana - 20))
+            scale_calories(character, 3)
+            value(variables.set(character, "werewolf_healing_tick_counter", 0, { include_before = false }))
+            shapeshift_armor.subsume(character)
+            value(mutations.replace(character, id("mutation", "WEREWOLF_HYBRID_FORM_TRAITS")))
+            value(mutations.replace(character, id("mutation", "CARNIVORE")))
+            player_message(character,
+                "Your body shifts and grows as enormous fangs and claws erupt from your skin and your mouth lengthens into a muzzle.",
+                "good")
+        else
+            player_message(character, "You don't have enough mana to transform into your war form.", "bad")
+            hooks.schedule(1, "xedra:werewolf_abilities.hybrid_form_deactivate", { actor = character })
+        end
+    end,
+}
 
 ccb.runtime.handler("werewolf_hybrid_form_on", function(context)
-    local character = context.character
-    if has_trait(character, "VAMPIRE_WOLF_FORM_TRAITS") or has_trait(character, "WEREWOLF_PRIMAL_FORM_TRAITS") then
-        deactivate_trait(character, "WEREWOLF_ANIMAL_FORM")
-        if has_trait(character, "WEREWOLF_TRANSFORM_INTO_PRIMAL_FORM") then
-            deactivate_trait(character, "WEREWOLF_TRANSFORM_INTO_PRIMAL_FORM")
-        end
-    end
-    if has_trait(character, "WEREWOLF_HYBRID_FORM_TRAITS") then
-        leave_hybrid_form(character)
-        return
-    end
-    local mana = value(spells.mana(character)).current
-    if mana >= 20 then
-        assign_shift_activity(character, 1.5)
-        value(spells.set_mana_raw(character, mana - 20))
-        scale_calories(character, 3)
-        value(variables.set(character, "werewolf_healing_tick_counter", 0, { include_before = false }))
-        shapeshift_armor.subsume(character)
-        value(mutations.replace(character, id("mutation", "WEREWOLF_HYBRID_FORM_TRAITS")))
-        value(mutations.replace(character, id("mutation", "CARNIVORE")))
-        player_message(character,
-            "Your body shifts and grows as enormous fangs and claws erupt from your skin and your mouth lengthens into a muzzle.",
-            "good")
-    else
-        player_message(character, "You don't have enough mana to transform into your war form.", "bad")
-        ccb.tasks.after_character_turn(character, 0, "werewolf_hybrid_form_deactivate")
-    end
+    hooks.call("xedra:werewolf_abilities.hybrid_form_on", { actor = context.character })
 end)
+
+hooks.define {
+    id = "xedra:werewolf_abilities.hybrid_form_off",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        leave_hybrid_form(p.actor)
+    end,
+}
 
 ccb.runtime.handler("werewolf_hybrid_form_off", function(context)
-    leave_hybrid_form(context.character)
+    hooks.call("xedra:werewolf_abilities.hybrid_form_off", { actor = context.character })
 end)
+
+hooks.define {
+    id = "xedra:werewolf_abilities.hybrid_form_deactivate",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        deactivate_trait(p.actor, "WEREWOLF_HYBRID_FORM")
+    end,
+}
 
 ccb.runtime.handler("werewolf_hybrid_form_deactivate", function(context)
-    deactivate_trait(context.character, "WEREWOLF_HYBRID_FORM")
+    hooks.call("xedra:werewolf_abilities.hybrid_form_deactivate", { actor = context.character })
 end)
+
+hooks.define {
+    id = "xedra:werewolf_abilities.primal_form_on",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if has_trait(character, "VAMPIRE_WOLF_FORM_TRAITS") or has_trait(character, "WEREWOLF_HYBRID_FORM_TRAITS") then
+            deactivate_trait(character, "WEREWOLF_HYBRID_FORM")
+            deactivate_trait(character, "WEREWOLF_ANIMAL_FORM")
+        end
+        if has_trait(character, "WEREWOLF_PRIMAL_FORM_TRAITS") then
+            leave_primal_form(character)
+            return
+        end
+        local mana = value(spells.mana(character)).current
+        if mana >= 50 then
+            assign_shift_activity(character, 2.5)
+            value(spells.set_mana_raw(character, mana - 50))
+            scale_calories(character, 3)
+            value(variables.set(character, "werewolf_healing_tick_counter", 0, { include_before = false }))
+            value(mutations.replace(character, id("mutation", "WEREWOLF_PRIMAL_FORM_TRAITS")))
+            value(mutations.replace(character, id("mutation", "CARNIVORE")))
+            player_message(character,
+                "Your body shifts and grows as you fall on all fours, and enormous fangs and claws erupt from your skin and your mouth lengthens into a muzzle as you transform into an atavistic terror.",
+                "good")
+        else
+            player_message(character, "You don't have enough mana to transform into the primal form.", "bad")
+            hooks.schedule(1, "xedra:werewolf_abilities.primal_form_deactivate", { actor = character })
+        end
+    end,
+}
 
 ccb.runtime.handler("werewolf_primal_form_on", function(context)
-    local character = context.character
-    if has_trait(character, "VAMPIRE_WOLF_FORM_TRAITS") or has_trait(character, "WEREWOLF_HYBRID_FORM_TRAITS") then
-        deactivate_trait(character, "WEREWOLF_HYBRID_FORM")
-        deactivate_trait(character, "WEREWOLF_ANIMAL_FORM")
-    end
-    if has_trait(character, "WEREWOLF_PRIMAL_FORM_TRAITS") then
-        leave_primal_form(character)
-        return
-    end
-    local mana = value(spells.mana(character)).current
-    if mana >= 50 then
-        assign_shift_activity(character, 2.5)
-        value(spells.set_mana_raw(character, mana - 50))
-        scale_calories(character, 3)
-        value(variables.set(character, "werewolf_healing_tick_counter", 0, { include_before = false }))
-        value(mutations.replace(character, id("mutation", "WEREWOLF_PRIMAL_FORM_TRAITS")))
-        value(mutations.replace(character, id("mutation", "CARNIVORE")))
-        player_message(character,
-            "Your body shifts and grows as you fall on all fours, and enormous fangs and claws erupt from your skin and your mouth lengthens into a muzzle as you transform into an atavistic terror.",
-            "good")
-    else
-        player_message(character, "You don't have enough mana to transform into the primal form.", "bad")
-        ccb.tasks.after_character_turn(character, 0, "werewolf_primal_form_deactivate")
-    end
+    hooks.call("xedra:werewolf_abilities.primal_form_on", { actor = context.character })
 end)
+
+hooks.define {
+    id = "xedra:werewolf_abilities.primal_form_off",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        leave_primal_form(p.actor)
+    end,
+}
 
 ccb.runtime.handler("werewolf_primal_form_off", function(context)
-    leave_primal_form(context.character)
+    hooks.call("xedra:werewolf_abilities.primal_form_off", { actor = context.character })
 end)
 
+hooks.define {
+    id = "xedra:werewolf_abilities.primal_form_deactivate",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        deactivate_trait(p.actor, "WEREWOLF_TRANSFORM_INTO_PRIMAL_FORM")
+    end,
+}
+
 ccb.runtime.handler("werewolf_primal_form_deactivate", function(context)
-    deactivate_trait(context.character, "WEREWOLF_TRANSFORM_INTO_PRIMAL_FORM")
+    hooks.call("xedra:werewolf_abilities.primal_form_deactivate", { actor = context.character })
 end)

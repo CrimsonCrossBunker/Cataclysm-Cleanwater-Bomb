@@ -17,6 +17,9 @@
 #include "domains/creatures/creature_tracker.h" // IWYU pragma: export
 #include "domains/items/item_location.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_activities.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_activities_helpers.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_bindings_coords.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_bindings_values.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_handle.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_sol.h" // IWYU pragma: export
 #include "domains/systems/memory_fast.h" // IWYU pragma: export
@@ -98,6 +101,14 @@ std::optional<item_location> resolve_owned_item_location(
     std::optional<game_handle_error> &error );
 talk_function::teach_domain checked_teach_domain(
     const script_game_id &subject );
+sol::table handle_drop_item(
+    const activity_api_context &ctx,
+    sol::this_state lua,
+    const game_handle &character_handle,
+    const game_handle &item_handle,
+    std::int64_t quantity,
+    const sol::optional<script_tripoint_coord> &placement,
+    const sol::optional<bool> &force_ground );
 void install_activity_api_extended(
     sol::table &activities,
     const std::function<game_handle_runtime()> &current_runtime_generation,

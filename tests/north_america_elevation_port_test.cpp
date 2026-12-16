@@ -23,7 +23,7 @@
 #include "domains/worldgen/north_america_transport.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
-#include "domains/worldgen/overmap_hdr_types.h"
+#include "domains/worldgen/overmap_structures.h"
 #include "overmap_test_helpers.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/map/point.h"

@@ -216,6 +216,41 @@ void parse_mutable_special_overmaps( const sol::table &options, overmap_special_
     }
 }
 
+mutable_special_rule_data parse_mutable_special_rule( const sol::table &rule )
+{
+    mutable_special_rule_data parsed_rule;
+    parsed_rule.name = rule.get_or( "name", std::string() );
+    const sol::object maximum = rule.raw_get<sol::object>( "max" );
+    if( maximum.valid() && maximum.get_type() != sol::type::nil ) {
+        parsed_rule.maximum = read_integer_distribution(
+                                  maximum, "mutable special rule maximum" );
+    }
+    parsed_rule.weight = read_optional<int>( rule, "weight" );
+    const std::string single = rule.get_or( "overmap", std::string() );
+    if( !single.empty() ) {
+        parsed_rule.pieces.push_back( { single, tripoint::zero, "north" } );
+        return parsed_rule;
+    }
+    const sol::optional<sol::table> chunk = rule.get<sol::optional<sol::table>>( "chunk" );
+    if( !chunk ) {
+        return parsed_rule;
+    }
+    for( const sol::table &piece : read_dense_array<sol::table>(
+             *chunk, "mutable special rule pieces" ) ) {
+        std::array<int, 3> point = { 0, 0, 0 };
+        if( const sol::optional<sol::table> position =
+                piece.get<sol::optional<sol::table>>( "pos" ) ) {
+            point = read_point( *position, "mutable special rule piece position" );
+        }
+        parsed_rule.pieces.push_back( {
+            piece.get_or( "overmap", std::string() ),
+            tripoint( point[0], point[1], point[2] ),
+            piece.get_or( "rotation", piece.get_or( "rot", std::string( "north" ) ) )
+        } );
+    }
+    return parsed_rule;
+}
+
 void parse_mutable_special_phases( const sol::table &options, overmap_special_data &value )
 {
     value.root = options.get_or( "root", std::string() );
@@ -228,34 +263,7 @@ void parse_mutable_special_phases( const sol::table &options, overmap_special_da
         std::vector<mutable_special_rule_data> parsed_phase;
         for( const sol::table &rule : read_dense_array<sol::table>(
                  phase, "mutable special phase rules" ) ) {
-            mutable_special_rule_data parsed_rule;
-            parsed_rule.name = rule.get_or( "name", std::string() );
-            const sol::object maximum = rule.raw_get<sol::object>( "max" );
-            if( maximum.valid() && maximum.get_type() != sol::type::nil ) {
-                parsed_rule.maximum = read_integer_distribution(
-                                          maximum, "mutable special rule maximum" );
-            }
-            parsed_rule.weight = read_optional<int>( rule, "weight" );
-            const std::string single = rule.get_or( "overmap", std::string() );
-            if( !single.empty() ) {
-                parsed_rule.pieces.push_back( { single, tripoint::zero, "north" } );
-            } else if( const sol::optional<sol::table> chunk =
-                           rule.get<sol::optional<sol::table>>( "chunk" ) ) {
-                for( const sol::table &piece : read_dense_array<sol::table>(
-                         *chunk, "mutable special rule pieces" ) ) {
-                    std::array<int, 3> point = { 0, 0, 0 };
-                    if( const sol::optional<sol::table> position =
-                            piece.get<sol::optional<sol::table>>( "pos" ) ) {
-                        point = read_point( *position, "mutable special rule piece position" );
-                    }
-                    parsed_rule.pieces.push_back( {
-                        piece.get_or( "overmap", std::string() ),
-                        tripoint( point[0], point[1], point[2] ),
-                        piece.get_or( "rotation", piece.get_or( "rot", std::string( "north" ) ) )
-                    } );
-                }
-            }
-            parsed_phase.push_back( std::move( parsed_rule ) );
+            parsed_phase.push_back( parse_mutable_special_rule( rule ) );
         }
         value.phases.push_back( std::move( parsed_phase ) );
     }
@@ -266,7 +274,6 @@ std::shared_ptr<overmap_special_data> parse_overmap_special_options( const sol::
     auto value = std::make_shared<overmap_special_data>();
     value->id = options.get_or( "id", std::string() );
     value->subtype = options.get_or( "subtype", std::string( "fixed" ) );
-    value->eoc = options.get_or( "eoc", std::string() );
     value->condition_handler = options.get_or( "condition_handler", std::string() );
     value->placement_handler = options.get_or( "on_place", std::string() );
     value->default_locations = read_string_set(

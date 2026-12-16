@@ -10,6 +10,7 @@
 
 #include "domains/systems/coordinates.h"
 #include "domains/dialogue/dialogue.h"
+#include "scripting/lua_platform/hook_cli.h"
 #include "scripting/lua_platform/lua_platform_hooks.h"
 #include "scripting/lua_platform/lua_platform_loader.h"
 #include "scripting/lua_platform/lua_platform_mapgen_dispatch.h"
@@ -196,6 +197,13 @@ bool LuaDomainScriptPortAdapter::validate_mods(
     const std::vector<ccb::sim::scripting::ModSource> &sources, std::string &error )
 {
     return cata::lua_platform::validate_mods( to_native_mod_sources( sources ), error );
+}
+
+bool LuaDomainScriptPortAdapter::list_registered_hooks(
+    const std::vector<std::string> &filter_mods,
+    const bool json_output, std::ostream &out, std::string &error )
+{
+    return cata::lua_platform::execute_list_hooks_cli( filter_mods, json_output, out, error );
 }
 
 std::vector<std::string> LuaDomainScriptPortAdapter::loaded_mod_ids() const

@@ -616,13 +616,15 @@ void shopkeeper_entry( const std::shared_ptr<owner_token> &token,
                        shopkeeper_blacklist_definition_data &def,
                        const std::string &item, const std::string &category,
                        const std::string &item_group, const sol::object &message,
-                       const sol::optional<std::int64_t> &rate )
+                       const sol::optional<std::int64_t> &rate,
+                       const sol::optional<std::string> &condition_handler )
 {
     require_building_handle( token, def, "shopkeeper entry" );
     def.entries.push_back( shopkeeper_entry_definition_data{
         item, category, item_group,
         detail::read_singular_text( message, {}, "shopkeeper entry message" ),
-        rate.value_or( 0 )
+        rate.value_or( 0 ),
+        condition_handler.value_or( std::string() )
     } );
 }
 

@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 
@@ -34,29 +35,38 @@ local function checked(result)
     return result.value
 end
 
+hooks.define {
+    id = "mom:activity_types.wakeful_rest_turn",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local needs = checked(services.needs.get(character))
+        if needs.sleepiness + needs.sleep_deprivation < 0 then
+            if character.subtype == "avatar" then
+                services.messages.add(ccb.services.translate("You are fully refreshed, and end your meditations."), "good")
+            end
+            checked(services.activities.cancel(character))
+            checked(services.effects.remove(character, services.types.id("effect", "effect_vitakin_wakeful_resting")))
+            return
+        end
+        local sleep_deprivation = needs.sleep_deprivation
+        if needs.sleepiness >= 0 then
+            local level = checked(services.spells.effective_level(character, "vita_sleeping_trance"))
+            local skill = checked(services.skills.level(character, "metaphysics"))
+            if services.random.native_probability(1, math.max(55 - level * 2 - skill, 15)) then
+                local updated = checked(services.needs.set(character, { sleepiness = needs.sleepiness - 1 }))
+                sleep_deprivation = updated.after.sleep_deprivation
+            end
+        end
+        if sleep_deprivation >= 0 then
+            checked(services.needs.set(character, { sleep_deprivation = sleep_deprivation - 1 }))
+        end
+    end,
+}
+
 ccb.runtime.handler("wakeful_rest_turn", function(activity)
-    local character = activity.character
-    local needs = checked(services.needs.get(character))
-    if needs.sleepiness + needs.sleep_deprivation < 0 then
-        if character.subtype == "avatar" then
-            services.messages.add(ccb.services.translate("You are fully refreshed, and end your meditations."), "good")
-        end
-        checked(services.activities.cancel(character))
-        checked(services.effects.remove(character, services.types.id("effect", "effect_vitakin_wakeful_resting")))
-        return
-    end
-    local sleep_deprivation = needs.sleep_deprivation
-    if needs.sleepiness >= 0 then
-        local level = checked(services.spells.effective_level(character, "vita_sleeping_trance"))
-        local skill = checked(services.skills.level(character, "metaphysics"))
-        if services.random.native_probability(1, math.max(55 - level * 2 - skill, 15)) then
-            local updated = checked(services.needs.set(character, { sleepiness = needs.sleepiness - 1 }))
-            sleep_deprivation = updated.after.sleep_deprivation
-        end
-    end
-    if sleep_deprivation >= 0 then
-        checked(services.needs.set(character, { sleep_deprivation = sleep_deprivation - 1 }))
-    end
+    hooks.call("mom:activity_types.wakeful_rest_turn", { actor = activity.character })
 end, 1)
 
 content.add(content.ActivityType {
@@ -83,23 +93,44 @@ local trance_activities = {
     },
 }
 
-local function end_trance(character, trance)
-    checked(services.effects.remove(character, services.types.id("effect", trance.effect)))
-    if character.subtype == "avatar" then
-        services.messages.add(trance.message(), "good")
-    end
-end
+hooks.define {
+    id = "mom:activity_types.end_trance",
+    kind = "action",
+    params = { actor = "character", activity = "string" },
+    run = function(p)
+        local trance = trance_activities[p.activity]
+        if not trance then
+            return
+        end
+        checked(services.effects.remove(p.actor, services.types.id("effect", trance.effect)))
+        if p.actor.subtype == "avatar" then
+            services.messages.add(trance.message(), "good")
+        end
+    end,
+}
+
+hooks.define {
+    id = "mom:activity_types.cleanup_psionic_trance",
+    kind = "action",
+    params = { actor = "character?", activity = "string?" },
+    run = function(p)
+        local character = p.actor
+        local trance = p.activity and trance_activities[p.activity] or nil
+        if character and trance and checked(services.effects.has(character, services.types.id("effect", trance.effect))) then
+            hooks.call("mom:activity_types.end_trance", { actor = character, activity = p.activity })
+        end
+    end,
+}
 
 ccb.runtime.handler("finish_psionic_trance", function(activity)
-    end_trance(activity.character, trance_activities[activity.activity_type_id])
+    hooks.call("mom:activity_types.end_trance", { actor = activity.character, activity = activity.activity_type_id })
 end, 1)
 
 ccb.runtime.handler("cleanup_psionic_trance", function(event)
-    local character = event.actors.character
-    local trance = trance_activities[event.data.activity]
-    if character and trance and checked(services.effects.has(character, services.types.id("effect", trance.effect))) then
-        end_trance(character, trance)
-    end
+    hooks.call("mom:activity_types.cleanup_psionic_trance", {
+        actor = event.actors.character,
+        activity = event.data.activity,
+    })
 end, 1)
 ccb.runtime.on("game:character_finished_activity", "cleanup_psionic_trance")
 
@@ -116,31 +147,51 @@ end
 
 local sterilization_activity = "ACT_PSI_PHOTOKIN_RADIATION_STERILIZATION"
 
-ccb.runtime.handler("finish_photokinetic_sterilization", function(activity)
-    local character = activity.character
-    local id = services.types.id
-    if not checked(services.effects.has(character, id("effect", "effect_photokin_sterilization"))) then
-        return
-    end
-    local pending = id("json_flag", "PHOTOKIN_IRRADIATION_READY")
-    local finished = id("json_flag", "IRRADIATED")
-    for _, item in ipairs(checked(services.inventory.items_with_flag(character, pending))) do
-        if item:is_valid() then
-            checked(services.items.set_flag(item, pending, false))
-            checked(services.items.set_flag(item, finished, true))
-            local state = checked(services.items.snapshot(item, 0))
-            if state.goes_bad and state.relative_rot >= 0 then
-                checked(services.items.update(item, { relative_rot = state.relative_rot * 0.25 }))
+hooks.define {
+    id = "mom:activity_types.finish_photokinetic_sterilization",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local id = services.types.id
+        if not checked(services.effects.has(character, id("effect", "effect_photokin_sterilization"))) then
+            return
+        end
+        local pending = id("json_flag", "PHOTOKIN_IRRADIATION_READY")
+        local finished = id("json_flag", "IRRADIATED")
+        for _, item in ipairs(checked(services.inventory.items_with_flag(character, pending))) do
+            if item:is_valid() then
+                checked(services.items.set_flag(item, pending, false))
+                checked(services.items.set_flag(item, finished, true))
+                local state = checked(services.items.snapshot(item, 0))
+                if state.goes_bad and state.relative_rot >= 0 then
+                    checked(services.items.update(item, { relative_rot = state.relative_rot * 0.25 }))
+                end
             end
         end
-    end
+    end,
+}
+
+hooks.define {
+    id = "mom:activity_types.cleanup_photokinetic_sterilization",
+    kind = "action",
+    params = { actor = "character?", activity = "string?" },
+    run = function(p)
+        if p.actor and p.activity == sterilization_activity then
+            checked(services.effects.remove(p.actor, services.types.id("effect", "effect_photokin_sterilization")))
+        end
+    end,
+}
+
+ccb.runtime.handler("finish_photokinetic_sterilization", function(activity)
+    hooks.call("mom:activity_types.finish_photokinetic_sterilization", { actor = activity.character })
 end, 1)
 
 ccb.runtime.handler("cleanup_photokinetic_sterilization", function(event)
-    local character = event.actors.character
-    if character and event.data.activity == sterilization_activity then
-        checked(services.effects.remove(character, services.types.id("effect", "effect_photokin_sterilization")))
-    end
+    hooks.call("mom:activity_types.cleanup_photokinetic_sterilization", {
+        actor = event.actors.character,
+        activity = event.data.activity,
+    })
 end, 1)
 ccb.runtime.on("game:character_finished_activity", "cleanup_photokinetic_sterilization")
 

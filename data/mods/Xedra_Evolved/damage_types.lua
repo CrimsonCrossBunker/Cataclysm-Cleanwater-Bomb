@@ -55,147 +55,176 @@ ccb.runtime.handler("xe_withering_on_damage", function(payload)
     end
 end, 1)
 
--- Native damage-type definitions
-do
-local definition = content.DamageType {
-    id = "xe_cold_iron_cut_damage",
-    name = ccb.content.text("cold iron cut"),
-    skill = "cutting",
-    magic_color = "light_gray",
-    bash_conversion_factor = 0.75,
-    melee_crit_dmg_mult = 0.25,
-    melee_crit_dmg_mult_per_skill = 0.02,
-    melee_crit_armor_mult = 0.75,
-    melee_crit_armor_penetration = 5,
-    physical = true,
-}
-definition:derived("cut", 1)
-definition:immune_character_flag("IRONSWORN")
-definition:immune_monster_flag("IRONWROUGHT")
-content.add(definition)
+local function add_damage_types(entries)
+    for _, spec in ipairs(entries) do
+        local fields = {}
+        for key, value in pairs(spec) do
+            if key ~= "calls" then
+                fields[key] = value
+            end
+        end
+        local entry = content.DamageType(fields)
+        if spec.calls then
+            for _, call in ipairs(spec.calls) do
+                entry[call[1]](entry, table.unpack(call, 2))
+            end
+        end
+        content.add(entry)
+    end
 end
-do
-local definition = content.DamageType {
-    id = "xe_cold_iron_bash_damage",
-    name = ccb.content.text("cold iron bash"),
-    skill = "bashing",
-    magic_color = "light_gray",
-    bash_conversion_factor = 1.0,
-    melee_crit_dmg_mult = 0.5,
-    melee_crit_armor_mult = 0.5,
-    physical = true,
+
+add_damage_types {
+    {
+        id = "xe_cold_iron_cut_damage",
+        name = ccb.content.text("cold iron cut"),
+        skill = "cutting",
+        magic_color = "light_gray",
+        bash_conversion_factor = 0.75,
+        melee_crit_dmg_mult = 0.25,
+        melee_crit_dmg_mult_per_skill = 0.02,
+        melee_crit_armor_mult = 0.75,
+        melee_crit_armor_penetration = 5,
+        physical = true,
+        calls = {
+            { "derived", "cut", 1 },
+            { "immune_character_flag", "IRONSWORN" },
+            { "immune_monster_flag", "IRONWROUGHT" },
+        },
+    },
+    {
+        id = "xe_cold_iron_bash_damage",
+        name = ccb.content.text("cold iron bash"),
+        skill = "bashing",
+        magic_color = "light_gray",
+        bash_conversion_factor = 1.0,
+        melee_crit_dmg_mult = 0.5,
+        melee_crit_armor_mult = 0.5,
+        physical = true,
+        calls = {
+            { "derived", "bash", 1 },
+            { "immune_character_flag", "IRONSWORN" },
+            { "immune_monster_flag", "IRONWROUGHT" },
+        },
+    },
+    {
+        id = "xe_cold_iron_stab_damage",
+        name = ccb.content.text("cold iron stab"),
+        skill = "stabbing",
+        magic_color = "light_gray",
+        bash_conversion_factor = 0.6,
+        melee_crit_dmg_mult_per_skill = 0.1,
+        melee_crit_armor_mult = 0.66,
+        physical = true,
+        calls = {
+            { "derived", "stab", 1 },
+            { "immune_character_flag", "IRONSWORN" },
+            { "immune_monster_flag", "IRONWROUGHT" },
+        },
+    },
+    {
+        id = "xe_shadow_damage",
+        name = ccb.content.text("sharp edged shadows"),
+        skill = "cutting",
+        magic_color = "dark_gray",
+        physical = false,
+        calls = {
+            { "derived", "cut", 0.8 },
+            { "immune_character_flag", "SHADOW_CHAR_IMMUNE" },
+            { "immune_monster_flag", "SHADOW_MONSTER_IMMUNE" },
+            { "on_damage", "xe_shadow_on_damage" },
+        },
+    },
+    {
+        id = "withering_damage",
+        name = ccb.content.text("withering"),
+        skill = "deduction",
+        magic_color = "light_gray",
+        physical = false,
+        calls = {
+            { "immune_character_flag", "WITHERING_IMMUNE" },
+            { "immune_monster_flag", "WITHERINGPROOF" },
+            { "on_damage", "xe_withering_on_damage" },
+        },
+    },
 }
-definition:derived("bash", 1)
-definition:immune_character_flag("IRONSWORN")
-definition:immune_monster_flag("IRONWROUGHT")
-content.add(definition)
+
+local function add_damage_info_orders(entries)
+    for _, spec in ipairs(entries) do
+        local fields = {}
+        for key, value in pairs(spec) do
+            if key ~= "calls" then
+                fields[key] = value
+            end
+        end
+        local entry = content.DamageInfoOrder(fields)
+        if spec.calls then
+            for _, call in ipairs(spec.calls) do
+                entry[call[1]](entry, table.unpack(call, 2))
+            end
+        end
+        content.add(entry)
+    end
 end
-do
-local definition = content.DamageType {
-    id = "xe_cold_iron_stab_damage",
-    name = ccb.content.text("cold iron stab"),
-    skill = "stabbing",
-    magic_color = "light_gray",
-    bash_conversion_factor = 0.6,
-    melee_crit_dmg_mult_per_skill = 0.1,
-    melee_crit_armor_mult = 0.66,
-    physical = true,
+
+add_damage_info_orders {
+    {
+        id = "xe_cold_iron_cut_damage",
+        display = "detailed",
+        verb = ccb.content.text("cutting"),
+        calls = {
+            { "section", "bionic", 999999, false },
+            { "section", "protection", 999999, false },
+            { "section", "pet_protection", 999999, false },
+            { "section", "melee", 999999, false },
+            { "section", "ablative", 999999, false },
+        },
+    },
+    {
+        id = "xe_cold_iron_bash_damage",
+        display = "detailed",
+        verb = ccb.content.text("bashing"),
+        calls = {
+            { "section", "bionic", 999999, false },
+            { "section", "protection", 999999, false },
+            { "section", "pet_protection", 999999, false },
+            { "section", "melee", 999999, false },
+            { "section", "ablative", 999999, false },
+        },
+    },
+    {
+        id = "xe_cold_iron_stab_damage",
+        display = "detailed",
+        verb = ccb.content.text("piercing"),
+        calls = {
+            { "section", "bionic", 999999, false },
+            { "section", "protection", 999999, false },
+            { "section", "pet_protection", 999999, false },
+            { "section", "melee", 999999, false },
+            { "section", "ablative", 999999, false },
+        },
+    },
+    {
+        id = "xe_shadow_damage",
+        display = "detailed",
+        verb = ccb.content.text("umbrous"),
+        calls = {
+            { "section", "bionic", 999903, false },
+            { "section", "protection", 999903, false },
+            { "section", "pet_protection", 999903, false },
+            { "section", "melee", 999903, false },
+            { "section", "ablative", 999903, false },
+        },
+    },
+    {
+        id = "withering_damage",
+        display = "detailed",
+        verb = ccb.content.text("withering"),
+        calls = {
+            { "section", "bionic", 999905, false },
+            { "section", "protection", 999905, false },
+            { "section", "pet_protection", 999905, false },
+            { "section", "melee", 999905, false },
+            { "section", "ablative", 999905, false },
+        },
+    },
 }
-definition:derived("stab", 1)
-definition:immune_character_flag("IRONSWORN")
-definition:immune_monster_flag("IRONWROUGHT")
-content.add(definition)
-end
-do
-local definition = content.DamageType {
-    id = "xe_shadow_damage",
-    name = ccb.content.text("sharp edged shadows"),
-    skill = "cutting",
-    magic_color = "dark_gray",
-    physical = false,
-}
-definition:derived("cut", 0.8)
-definition:immune_character_flag("SHADOW_CHAR_IMMUNE")
-definition:immune_monster_flag("SHADOW_MONSTER_IMMUNE")
-definition:on_damage("xe_shadow_on_damage")
-content.add(definition)
-end
-do
-local definition = content.DamageType {
-    id = "withering_damage",
-    name = ccb.content.text("withering"),
-    skill = "deduction",
-    magic_color = "light_gray",
-    physical = false,
-}
-definition:immune_character_flag("WITHERING_IMMUNE")
-definition:immune_monster_flag("WITHERINGPROOF")
-definition:on_damage("xe_withering_on_damage")
-content.add(definition)
-end
--- Native damage-info order definitions
-do
-local definition = content.DamageInfoOrder {
-    id = "xe_cold_iron_cut_damage",
-    display = "detailed",
-    verb = ccb.content.text("cutting"),
-}
-definition:section("bionic", 999999, false)
-definition:section("protection", 999999, false)
-definition:section("pet_protection", 999999, false)
-definition:section("melee", 999999, false)
-definition:section("ablative", 999999, false)
-content.add(definition)
-end
-do
-local definition = content.DamageInfoOrder {
-    id = "xe_cold_iron_bash_damage",
-    display = "detailed",
-    verb = ccb.content.text("bashing"),
-}
-definition:section("bionic", 999999, false)
-definition:section("protection", 999999, false)
-definition:section("pet_protection", 999999, false)
-definition:section("melee", 999999, false)
-definition:section("ablative", 999999, false)
-content.add(definition)
-end
-do
-local definition = content.DamageInfoOrder {
-    id = "xe_cold_iron_stab_damage",
-    display = "detailed",
-    verb = ccb.content.text("piercing"),
-}
-definition:section("bionic", 999999, false)
-definition:section("protection", 999999, false)
-definition:section("pet_protection", 999999, false)
-definition:section("melee", 999999, false)
-definition:section("ablative", 999999, false)
-content.add(definition)
-end
-do
-local definition = content.DamageInfoOrder {
-    id = "xe_shadow_damage",
-    display = "detailed",
-    verb = ccb.content.text("umbrous"),
-}
-definition:section("bionic", 999903, false)
-definition:section("protection", 999903, false)
-definition:section("pet_protection", 999903, false)
-definition:section("melee", 999903, false)
-definition:section("ablative", 999903, false)
-content.add(definition)
-end
-do
-local definition = content.DamageInfoOrder {
-    id = "withering_damage",
-    display = "detailed",
-    verb = ccb.content.text("withering"),
-}
-definition:section("bionic", 999905, false)
-definition:section("protection", 999905, false)
-definition:section("pet_protection", 999905, false)
-definition:section("melee", 999905, false)
-definition:section("ablative", 999905, false)
-content.add(definition)
-end

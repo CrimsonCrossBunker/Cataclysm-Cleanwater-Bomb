@@ -178,16 +178,22 @@ void finalize_passive_craft( ccb::sim::WorldRuntime *rt, item &craft, const item
         mut_loc.remove_item();
         return;
     }
-    release_step_resources( craft );
-    end_live_wait_for( rt, loc );
-    item craft_copy = craft;
-    const std::optional < tripoint_bub_ms > finalize_loc = craft_loc_for_complete( rt, loc );
-    if( rt != nullptr ) {
-        rt->item_wakeups()->cancel_all( craft.uid().get_value() );
-    }
+    const std::optional<tripoint_bub_ms> finalize_loc = craft_loc_for_complete( rt, loc );
     item_location mut_loc = loc;
-    mut_loc.remove_item();
-    ccb::domains::character::complete_craft( *(crafter),  craft_copy, finalize_loc );
+    if( !ccb::domains::character::complete_craft_for_workpiece(
+            *crafter, mut_loc, finalize_loc, false ) ) {
+        return;
+    }
+    if( mut_loc ) {
+        release_step_resources( *mut_loc );
+        end_live_wait_for( rt, mut_loc );
+        if( rt != nullptr ) {
+            rt->item_wakeups()->cancel_all( mut_loc->uid().get_value() );
+        }
+        mut_loc.remove_item();
+    } else {
+        end_live_wait_for( rt, loc );
+    }
 }
 
 // Park the in-flight deadlines and turn ready_at into a 1-minute polling cursor

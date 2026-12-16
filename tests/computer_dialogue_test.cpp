@@ -75,9 +75,8 @@ TEST_CASE( "terminal_open_dialogue_effect_without_topics_is_safe",
     REQUIRE( terminal.chat_topics.empty() );
     dialogue conversation( get_talker_for( player ), get_talker_for( terminal ) );
     talk_effect_t effect;
-    effect.load_effect( json_loader::from_string(
-                            R"({"effect":{"open_dialogue":{"topic":""}}})" ).get_object(),
-                        "effect", "terminal dialogue regression" );
+    REQUIRE( dialogue_action::apply_builtin_action(
+                 effect, "open_dialogue", "terminal dialogue regression" ) );
 
     effect.apply( conversation );
 

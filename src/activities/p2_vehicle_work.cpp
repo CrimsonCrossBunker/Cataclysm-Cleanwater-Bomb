@@ -40,6 +40,7 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 
 namespace
@@ -260,6 +261,10 @@ void vehicle_activity_actor::finish( player_activity &act, Character &you )
     if( !lifetime || ( act && act.identity_generation() != identity ) ) {
         return;
     }
+    const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( you.world() );
+    if( cs != nullptr && cs->has_pending_choice() ) {
+        return;
+    }
     // complete_vehicle set activity type to NULL if the vehicle
     // was completely dismantled, otherwise the vehicle still exist and
     // is to be examined again.
@@ -290,6 +295,34 @@ void vehicle_activity_actor::finish( player_activity &act, Character &you )
 
 namespace
 {
+
+bool select_vehicle_reqs( Character &you, const requirement_data &reqs,
+                          const std::function<bool( const item & )> &filter,
+                          std::vector<comp_selection<item_comp>> &items_out,
+                          std::vector<comp_selection<tool_comp>> &tools_out )
+{
+    temp_crafting_inventory map_inv;
+    map_inv.form_from_map( you.pos_bub(), pickup_range, &you );
+    items_out.reserve( reqs.get_components().size() );
+    for( const std::vector<item_comp> &e : reqs.get_components() ) {
+        comp_selection<item_comp> sel =
+            ccb::domains::character::select_item_component( you, e, 1, map_inv, false, filter );
+        if( sel.use_from == usage_from::cancel ) {
+            return false;
+        }
+        items_out.push_back( std::move( sel ) );
+    }
+    tools_out.reserve( reqs.get_tools().size() );
+    for( const std::vector<tool_comp> &e : reqs.get_tools() ) {
+        comp_selection<tool_comp> sel =
+            ccb::domains::character::select_tool_component( you, e, 1, map_inv );
+        if( sel.use_from == usage_from::cancel ) {
+            return false;
+        }
+        tools_out.push_back( std::move( sel ) );
+    }
+    return true;
+}
 
 void complete_vehicle_install( Character &you, map &here, vehicle &veh,
                                const tripoint_rel_ms &deck_mount, const vpart_id &part_id,
@@ -322,11 +355,14 @@ void complete_vehicle_install( Character &you, map &here, vehicle &veh,
     if( you.has_trait( trait_DEBUG_HS ) ) {
         base = item( vpinfo.base_item );
     } else {
-        for( const std::vector<item_comp> &e : reqs.get_components() ) {
-            for( item &obj : you.consume_items( e, 1, veh_utils::is_installable_component,
-            [&vpinfo]( const itype_id & itm ) {
-            return itm == vpinfo.base_item;
-        }, false, true, true ) ) {
+        std::vector<comp_selection<item_comp>> sel_items;
+        std::vector<comp_selection<tool_comp>> sel_tools;
+        if( !select_vehicle_reqs( you, reqs, veh_utils::is_installable_component, sel_items, sel_tools ) ) {
+            return;
+        }
+        for( const comp_selection<item_comp> &sel : sel_items ) {
+            for( item &obj : you.consume_items( sel, 1, veh_utils::is_installable_component,
+                                                sel.comp.type == vpinfo.base_item, true, true ) ) {
                 if( obj.typeId() == vpinfo.base_item ) {
                     base = obj;
                 } else {
@@ -335,12 +371,15 @@ void complete_vehicle_install( Character &you, map &here, vehicle &veh,
             }
         }
         if( base.is_null() ) {
-            ccb::sim::messages::push( you.world(),  m_info,
-                                      _( "Could not find base part in requirements for %s." ), vpinfo.name() );
+            const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( you.world() );
+            if( cs == nullptr || !cs->has_pending_choice() ) {
+                ccb::sim::messages::push( you.world(),  m_info,
+                                          _( "Could not find base part in requirements for %s." ), vpinfo.name() );
+            }
             return;
         }
-        for( const auto &e : reqs.get_tools() ) {
-            ccb::domains::character::consume_tools( you, e );
+        for( const comp_selection<tool_comp> &sel : sel_tools ) {
+            ccb::domains::character::consume_tools( you, sel, 1 );
         }
     }
 
@@ -545,11 +584,16 @@ void complete_vehicle_remove( player_activity &act, Character &you, map &here, v
                                   _( "You don't meet the requirements to remove the %1$s." ), vpi.name() );
         return;
     }
-    for( const auto &e : reqs.get_components() ) {
-        you.consume_items( e, 1, is_crafting_component );
+    std::vector<comp_selection<item_comp>> sel_items;
+    std::vector<comp_selection<tool_comp>> sel_tools;
+    if( !select_vehicle_reqs( you, reqs, is_crafting_component, sel_items, sel_tools ) ) {
+        return;
     }
-    for( const auto &e : reqs.get_tools() ) {
-        ccb::domains::character::consume_tools( you, e );
+    for( const comp_selection<item_comp> &sel : sel_items ) {
+        you.consume_items( sel, 1, is_crafting_component );
+    }
+    for( const comp_selection<tool_comp> &sel : sel_tools ) {
+        ccb::domains::character::consume_tools( you, sel, 1 );
     }
     you.invalidate_crafting_inventory();
 

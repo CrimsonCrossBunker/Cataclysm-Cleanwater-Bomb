@@ -19,5 +19,6 @@ require("map_weights")
 
 require("overmap_connections")
 require("tileset")
-require("eoc_runtime")
-require("eoc_items")
+require("logic.desert_weather")
+require("items")
+require("migrations.task_handlers")

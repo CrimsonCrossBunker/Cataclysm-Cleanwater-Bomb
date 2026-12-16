@@ -164,9 +164,6 @@ void islot_comestible::deserialize( const JsonObject &jo, std::string_view sourc
     optional( jo, was_loaded, "addiction_type", addictions,
               weighted_string_id_reader<addiction_id, int> {default_addict_potential} );
 
-    if( jo.has_member( "consumption_effect_on_conditions" ) ) {
-        static_cast<void>( jo.get_member( "consumption_effect_on_conditions" ) );
-    }
     if( const auto handler = jo.get_member_opt( "//ccb_lua_consume_handler" ) ) {
         if( handler->has_source_file() ) {
             handler->throw_error( "item consumption handler metadata is reserved for ordered Lua definitions" );
@@ -241,54 +238,61 @@ void islot_seed::deserialize( const JsonObject &jo, std::string_view )
     if( jo.has_object( "crop_climate" ) ) {
         climate = crop_climate_profile::load( jo.get_object( "crop_climate" ) );
     }
+}
 
-    for( const char *key : {
-             "eoc_on_plant", "eoc_on_grow", "eoc_on_mature", "eoc_on_overgrow",
-             "eoc_on_harvest", "eoc_on_fertilize", "eoc_on_water"
-         } ) {
-        if( jo.has_member( key ) ) {
-            static_cast<void>( jo.get_member( key ) );
+namespace
+{
+std::vector<flag_id> parse_required_flag_clause( const JsonValue &alternative )
+{
+    if( alternative.test_string() ) {
+        return { flag_id( alternative.get_string() ) };
+    }
+    if( !alternative.test_array() ) {
+        alternative.throw_error( "required_flag alternatives must be strings or arrays "
+                                 "of strings" );
+    }
+    const JsonArray conjunction = alternative.get_array();
+    if( conjunction.empty() ) {
+        alternative.throw_error( "required_flag AND clauses must not be empty" );
+    }
+    std::vector<flag_id> clause;
+    for( const JsonValue flag : conjunction ) {
+        if( !flag.test_string() ) {
+            flag.throw_error( "required_flag AND clauses must contain only strings" );
         }
+        clause.emplace_back( flag.get_string() );
+    }
+    return clause;
+}
+
+void parse_required_flag_groups( const JsonValue &required,
+                                 std::vector<std::vector<flag_id>> &required_flags )
+{
+    required_flags.clear();
+    if( required.test_string() ) {
+        required_flags.push_back( { flag_id( required.get_string() ) } );
+        return;
+    }
+    if( required.test_null() ) {
+        return;
+    }
+    if( !required.test_array() ) {
+        required.throw_error( "required_flag must be a string, an array, or null" );
+    }
+    const JsonArray alternatives = required.get_array();
+    if( alternatives.empty() ) {
+        required.throw_error( "required_flag must contain at least one flag clause" );
+    }
+    for( const JsonValue alternative : alternatives ) {
+        required_flags.push_back( parse_required_flag_clause( alternative ) );
     }
 }
+} // namespace
 
 void throw_correction_data::deserialize( const JsonObject &jo )
 {
     if( jo.has_member( "required_flag" ) ) {
-        const JsonValue required = jo.get_member( "required_flag" );
-        required_flags.clear();
-        if( required.test_string() ) {
-            required_flags.push_back( { flag_id( required.get_string() ) } );
-        } else if( required.test_array() ) {
-            const JsonArray alternatives = required.get_array();
-            if( alternatives.empty() ) {
-                required.throw_error( "required_flag must contain at least one flag clause" );
-            }
-            for( const JsonValue alternative : alternatives ) {
-                if( alternative.test_string() ) {
-                    required_flags.push_back( { flag_id( alternative.get_string() ) } );
-                } else if( alternative.test_array() ) {
-                    const JsonArray conjunction = alternative.get_array();
-                    if( conjunction.empty() ) {
-                        alternative.throw_error( "required_flag AND clauses must not be empty" );
-                    }
-                    std::vector<flag_id> clause;
-                    for( const JsonValue flag : conjunction ) {
-                        if( !flag.test_string() ) {
-                            flag.throw_error( "required_flag AND clauses must contain only "
-                                              "strings" );
-                        }
-                        clause.emplace_back( flag.get_string() );
-                    }
-                    required_flags.push_back( std::move( clause ) );
-                } else {
-                    alternative.throw_error( "required_flag alternatives must be strings or arrays "
-                                             "of strings" );
-                }
-            }
-        } else if( !required.test_null() ) {
-            required.throw_error( "required_flag must be a string, an array, or null" );
-        }
+        parse_required_flag_groups( jo.get_member( "required_flag" ), required_flags );
     }
     optional( jo, was_loaded, "allow_ammotype", allowed_ammo, auto_flags_reader<ammotype> {} );
 

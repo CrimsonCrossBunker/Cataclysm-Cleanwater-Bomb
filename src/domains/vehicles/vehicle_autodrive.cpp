@@ -24,7 +24,7 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
-#include "domains/vehicles/vehicle_autodrive_split_internal.h"
+#include "domains/vehicles/vehicle_autodrive_internal.h"
 
 /*
  * This file contains code that allows a vehicle to be driven by an in-game character (most

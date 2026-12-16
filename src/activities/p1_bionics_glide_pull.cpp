@@ -60,6 +60,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 
 static const activity_id ACT_GLIDE( "ACT_GLIDE" );
@@ -514,6 +515,59 @@ void glide_activity_actor::start( player_activity &act, Character &who )
     who.setpos( here, here.get_bub( entry ) );
 }
 
+namespace
+{
+enum class glide_collision_result {
+    clear,
+    halted,
+    interrupted,
+};
+
+template<typename StillCurrentFn>
+glide_collision_result check_glide_creature_collision(
+    Character &who, creature_tracker &creatures, const tripoint_abs_ms &origin,
+    const tripoint_abs_ms &newpos, const StillCurrentFn &still_current )
+{
+    Creature *ahead = creatures.creature_at( newpos );
+    if( !ahead || ahead->get_size() < creature_size::medium ||
+        who.get_size() < creature_size::medium ) {
+        return glide_collision_result::clear;
+    }
+    const safe_reference<Creature> target = ahead->get_safe_reference();
+    const auto retained_monster = creatures.find( newpos );
+    std::optional<character_action_guard> retained_person;
+    if( Character *person = ahead->as_character() ) {
+        retained_person.emplace( *person );
+    }
+    const auto target_present = [&]() {
+        return target && ( !retained_person || static_cast<bool>( *retained_person ) ) &&
+               creatures.creature_at( newpos ) == ahead;
+    };
+    bool evaded = who.dodge_check( 15, true );
+    if( !still_current() || who.pos_abs() != origin || !target_present() ) {
+        return glide_collision_result::interrupted;
+    }
+    if( evaded && !ahead->in_species( species_ZOMBIE ) ) {
+        evaded = ahead->dodge_check( 15, true );
+        if( !still_current() || who.pos_abs() != origin || !target_present() ) {
+            return glide_collision_result::interrupted;
+        }
+    }
+    if( !evaded ) {
+        who.add_msg_player_or_npc( m_bad,
+                                   _( "You collide with %s, bringing an abrupt halt to your glide." ),
+                                   _( "<npcname> collides with %s, bringing an abrupt halt to their glide." ), ahead->disp_name() );
+        if( ahead->get_size() < creature_size::huge ) {
+            ahead->add_effect( effect_downed, 2_turns, false );
+        }
+        return glide_collision_result::halted;
+    }
+    who.add_msg_player_or_npc( m_good, _( "You deftly maneuver around %s." ),
+                               _( "<npcname> deftly maneuvers around %s." ), ahead->disp_name() );
+    return glide_collision_result::clear;
+}
+} // namespace
+
 void glide_activity_actor::do_turn( player_activity &act, Character &who )
 {
     const character_action_guard lifetime( who );
@@ -573,44 +627,16 @@ void glide_activity_actor::do_turn( player_activity &act, Character &who )
         finish_gliding( act, who );
         return;
     }
-    creature_tracker &creatures = *who.world()->creatures();
-    Creature *ahead = creatures.creature_at( newpos );
-    if( ahead && ahead->get_size() >= creature_size::medium &&
-        who.get_size() >= creature_size::medium ) {
-        const safe_reference<Creature> target = ahead->get_safe_reference();
-        const auto retained_monster = creatures.find( newpos );
-        std::optional<character_action_guard> retained_person;
-        if( Character *person = ahead->as_character() ) {
-            retained_person.emplace( *person );
+    const glide_collision_result collision = check_glide_creature_collision(
+                who, *who.world()->creatures(), origin, newpos, still_current );
+    if( collision == glide_collision_result::interrupted ) {
+        return;
+    }
+    if( collision == glide_collision_result::halted ) {
+        if( still_current() ) {
+            finish_gliding( act, who );
         }
-        const auto target_present = [&]() {
-            return target && ( !retained_person || static_cast<bool>( *retained_person ) ) &&
-                   creatures.creature_at( newpos ) == ahead;
-        };
-        bool evaded = who.dodge_check( 15, true );
-        if( !still_current() || who.pos_abs() != origin || !target_present() ) {
-            return;
-        }
-        if( evaded && !ahead->in_species( species_ZOMBIE ) ) {
-            evaded = ahead->dodge_check( 15, true );
-            if( !still_current() || who.pos_abs() != origin || !target_present() ) {
-                return;
-            }
-        }
-        if( !evaded ) {
-            who.add_msg_player_or_npc( m_bad,
-                                       _( "You collide with %s, bringing an abrupt halt to your glide." ),
-                                       _( "<npcname> collides with %s, bringing an abrupt halt to their glide." ), ahead->disp_name() );
-            if( ahead->get_size() < creature_size::huge ) {
-                ahead->add_effect( effect_downed, 2_turns, false );
-            }
-            if( still_current() ) {
-                finish_gliding( act, who );
-            }
-            return;
-        }
-        who.add_msg_player_or_npc( m_good, _( "You deftly maneuver around %s." ),
-                                   _( "<npcname> deftly maneuvers around %s." ), ahead->disp_name() );
+        return;
     }
     const bool descend = ++moved_tiles >= glide_distance;
     if( descend ) {
@@ -709,6 +735,10 @@ void pull_creature_activity_actor::start( player_activity &act, Character & )
 void pull_creature_activity_actor::finish( player_activity &act, Character &who )
 {
     ccb::domains::character::longpull_interactive( who, who.mutation_name( mutation_pulling ) );
+    const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( who.world() );
+    if( cs != nullptr && cs->has_pending_choice() ) {
+        return;
+    }
     act.set_to_null();
 }
 

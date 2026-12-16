@@ -65,3 +65,31 @@ content.add(content.Bionic {
     flags = { "BIONIC_TOGGLED" },
     occupied_bodyparts = { { bodypart = "torso", slots = 20 } },
 })
+content.add(content.Bionic {
+    id = "mountain_tattoo_two",
+    name = "Base of the Mountain",
+    description = "The second element of the mountain pattern, the lower paths and foothills of a mountain on the lower back.  When activated, your unarmed attacks hit harder.  The damage increases as you complete more of the mountain pattern.",
+    activation_energy_millijoules = 50000,
+    over_time_energy_millijoules = 35000,
+    charge_time_turns = 1,
+    occupied_bodyparts = {
+        { bodypart = "torso", slots = 10 },
+    },
+    flags = { "BIONIC_TOGGLED" },
+    enchantments = { "BIONIC_ENCH_mountain_tattoo_two_0" },
+    required_bionic = "mountain_tattoo_one",
+})
+content.add(content.Bionic {
+    id = "mountain_tattoo_six",
+    name = "The Crown of the Mountain",
+    description = "The sixth element of the mountain pattern, the lofty summit beneath the sky.  You may activate this element to turn your skin into stone, slowing you slightly but greatly increasing your resilience",
+    activation_energy_millijoules = 195000,
+    over_time_energy_millijoules = 195000,
+    charge_time_turns = 1,
+    occupied_bodyparts = {
+        { bodypart = "torso", slots = 25 },
+    },
+    flags = { "BIONIC_TOGGLED" },
+    enchantments = { "BIONIC_ENCH_mountain_tattoo_six_0" },
+    required_bionic = "mountain_tattoo_five",
+})

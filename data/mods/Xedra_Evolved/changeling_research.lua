@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 local id = services.types.id
@@ -44,21 +45,30 @@ local function reached_mortal_limit(character)
     return false
 end
 
+hooks.define {
+    id = "xedra:changeling_research.finish_trait_research",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local avatar = character.subtype == "avatar"
+        if avatar then
+            services.messages.add(services.translate("You sit back with a smile.  It is done."), "good")
+        end
+        local cost = math.modf(number(character, trait_cost))
+        checked(services.inventory.consume_by_type(character, id("item", "scrap_dreamdross"), cost, 0))
+        store(character, trait_cost, number(character, trait_cost) + 35)
+        store(character, dream_counter, number(character, dream_counter) + 1)
+        if reached_mortal_limit(character) and avatar then
+            ccb.presentation.notice(services.translate(
+                "You have reached the pinnacle of power possible in the mortal lands.  For any greater advancements, you'll need to travel Under the Hill."))
+            services.activities.offer_interruption("")
+        end
+    end,
+}
+
 ccb.runtime.handler("finish_changeling_trait_research", function(activity)
-    local character = activity.character
-    local avatar = character.subtype == "avatar"
-    if avatar then
-        services.messages.add(services.translate("You sit back with a smile.  It is done."), "good")
-    end
-    local cost = math.modf(number(character, trait_cost))
-    checked(services.inventory.consume_by_type(character, id("item", "scrap_dreamdross"), cost, 0))
-    store(character, trait_cost, number(character, trait_cost) + 35)
-    store(character, dream_counter, number(character, dream_counter) + 1)
-    if reached_mortal_limit(character) and avatar then
-        ccb.presentation.notice(services.translate(
-            "You have reached the pinnacle of power possible in the mortal lands.  For any greater advancements, you'll need to travel Under the Hill."))
-        services.activities.offer_interruption("")
-    end
+    hooks.call("xedra:changeling_research.finish_trait_research", { actor = activity.character })
 end, 1)
 
 content.add(content.ActivityType {
@@ -249,8 +259,17 @@ end
 
 for _, season in ipairs(seasons) do
     local handler = "finish_changeling_glamour_" .. season.name:lower()
+    local hook_id = "xedra:changeling_research.finish_glamour_" .. season.name:lower()
+    hooks.define {
+        id = hook_id,
+        kind = "action",
+        params = { actor = "character" },
+        run = function(p)
+            learn_glamour(p.actor, season)
+        end,
+    }
     ccb.runtime.handler(handler, function(activity)
-        learn_glamour(activity.character, season)
+        hooks.call(hook_id, { actor = activity.character })
     end, 1)
     content.add(content.ActivityType {
         id = "ACT_CHANGELING_RESEARCH_SEASONAL_MAGIC_" .. season.name,
@@ -282,39 +301,69 @@ local function has_dreamdross(character, amount)
     return checked(services.inventory.has_items(character, id("item", "scrap_dreamdross"), amount, 0))
 end
 
+hooks.define {
+    id = "xedra:changeling_research.has_research_dreamdross",
+    kind = "query",
+    params = { actor = "creature?" },
+    run = function(p)
+        return character_target(p.actor)
+            and has_dreamdross(p.actor, math.modf(number(p.actor, trait_cost))) or false
+    end,
+}
+
 ccb.runtime.handler("has_changeling_research_dreamdross", function(context)
-    return character_target(context.speaker)
-        and has_dreamdross(context.speaker, math.modf(number(context.speaker, trait_cost))) or false
+    return hooks.query("xedra:changeling_research.has_research_dreamdross", { actor = context.speaker })
 end)
+
+hooks.define {
+    id = "xedra:changeling_research.begin_heritage_research",
+    kind = "action",
+    params = { target = "creature?", caster = "creature?" },
+    run = function(p)
+        local character = p.target
+        if not character_target(character) then return end
+        local enough = has_dreamdross(character, math.modf(number(character, trait_cost)))
+        local vampire = checked(services.mutations.has_id_text(character, "VAMPIRE"))
+        if vampire or not enough then
+            if character.subtype == "avatar" then
+                local text = vampire and ccb.services.translate("You try to draw on the dreamdross's power but you can't think about anything but finding some warm, delicious blood to sate your thirst.")
+                    or ccb.services.translate("You don't have enough dreamdross to draw on for power.  You need at least <u_val:changeling_new_trait_dreamdross_research_cost> scraps of dreamdross.")
+                services.messages.add(checked(services.text.expand_for(text, character, p.caster)), "bad")
+            end
+            return
+        end
+        if character.subtype == "avatar" then
+            services.messages.add(ccb.services.translate("You reach into the dreamdross and draw on the dreams of mortals for power."), "good")
+        end
+        local count = 0
+        for _, lineage in ipairs(mortal_limits) do
+            count = count + checked(services.mutations.category_count(character, id("mutation_category", lineage[1]),
+                "ALL", true))
+        end
+        local duration = services.time.duration_from_turns(10800 + math.min(count * 1800, 28800))
+        assign_activity(character, "ACT_CHANGELING_RESEARCH_NEW_POWERS", duration)
+    end,
+}
 
 ccb.runtime.handler("begin_changeling_heritage_research", function(impact)
-    local character = impact.target_creature
-    if not character_target(character) then return end
-    local enough = has_dreamdross(character, math.modf(number(character, trait_cost)))
-    local vampire = checked(services.mutations.has_id_text(character, "VAMPIRE"))
-    if vampire or not enough then
-        if character.subtype == "avatar" then
-            local text = vampire and ccb.services.translate("You try to draw on the dreamdross's power but you can't think about anything but finding some warm, delicious blood to sate your thirst.")
-                or ccb.services.translate("You don't have enough dreamdross to draw on for power.  You need at least <u_val:changeling_new_trait_dreamdross_research_cost> scraps of dreamdross.")
-            services.messages.add(checked(services.text.expand_for(text, character, impact.caster)), "bad")
-        end
-        return
-    end
-    if character.subtype == "avatar" then
-        services.messages.add(ccb.services.translate("You reach into the dreamdross and draw on the dreams of mortals for power."), "good")
-    end
-    local count = 0
-    for _, lineage in ipairs(mortal_limits) do
-        count = count + checked(services.mutations.category_count(character, id("mutation_category", lineage[1]),
-            "ALL", true))
-    end
-    local duration = services.time.duration_from_turns(10800 + math.min(count * 1800, 28800))
-    assign_activity(character, "ACT_CHANGELING_RESEARCH_NEW_POWERS", duration)
+    hooks.call("xedra:changeling_research.begin_heritage_research", {
+        target = impact.target_creature,
+        caster = impact.caster,
+    })
 end)
 
+hooks.define {
+    id = "xedra:changeling_research.has_glamour_dreamdross",
+    kind = "query",
+    params = { actor = "creature?" },
+    run = function(p)
+        return character_target(p.actor)
+            and has_dreamdross(p.actor, math.modf(number(p.actor, glamour_cost))) or false
+    end,
+}
+
 ccb.runtime.handler("has_changeling_glamour_dreamdross", function(context)
-    return character_target(context.speaker)
-        and has_dreamdross(context.speaker, math.modf(number(context.speaker, glamour_cost))) or false
+    return hooks.query("xedra:changeling_research.has_glamour_dreamdross", { actor = context.speaker })
 end)
 
 ccb.runtime.handler("changeling_glamour_energy", function(context)
@@ -344,37 +393,49 @@ local function research_season(character, season)
         services.time.duration_from_turns(turns))
 end
 
-ccb.runtime.handler("begin_changeling_glamour_research", function(impact)
-    local character = impact.target_creature
-    if not character_target(character) then return end
-    local enough = has_dreamdross(character, math.modf(number(character, glamour_cost)))
-    if checked(services.mutations.has_id_text(character, "VAMPIRE")) then
-        tell(character, services.translate("You try to research new magicks but you can't think about anything but finding some warm, delicious blood to sate your thirst."), "bad")
-        return
-    end
-    if not enough then
-        local text = services.translate("You don't have enough dreamdross for your research into new magicks to be effective.  You need at least <u_val:changeling_seasonal_magic_dreamdross_research_cost> scraps of dreamdross.")
-        tell(character, checked(services.text.expand_for(text, character, impact.caster)), "bad")
-        return
-    end
-    tell(character, services.translate("You reach into the dreamdross and draw on the dreams of mortals for inspiration."), "good")
-    local noble = checked(services.mutations.has_id_text(character, "UNKNOWING_CHANGELING_NOBLE"))
-    local entries = {}
-    for index, season in ipairs(seasons) do
-        if checked(services.mutations.has_id_text(character, "CHANGELING_SEASONAL_MAGIC_" .. season.name)) then
-            if noble then
-                entries[#entries + 1] = { id = season.name, label = research_labels[season.name](), hotkey = tostring(index) }
-            else
-                research_season(character, season.name)
+hooks.define {
+    id = "xedra:changeling_research.begin_glamour_research",
+    kind = "action",
+    params = { target = "creature?", caster = "creature?" },
+    run = function(p)
+        local character = p.target
+        if not character_target(character) then return end
+        local enough = has_dreamdross(character, math.modf(number(character, glamour_cost)))
+        if checked(services.mutations.has_id_text(character, "VAMPIRE")) then
+            tell(character, services.translate("You try to research new magicks but you can't think about anything but finding some warm, delicious blood to sate your thirst."), "bad")
+            return
+        end
+        if not enough then
+            local text = services.translate("You don't have enough dreamdross for your research into new magicks to be effective.  You need at least <u_val:changeling_seasonal_magic_dreamdross_research_cost> scraps of dreamdross.")
+            tell(character, checked(services.text.expand_for(text, character, p.caster)), "bad")
+            return
+        end
+        tell(character, services.translate("You reach into the dreamdross and draw on the dreams of mortals for inspiration."), "good")
+        local noble = checked(services.mutations.has_id_text(character, "UNKNOWING_CHANGELING_NOBLE"))
+        local entries = {}
+        for index, season in ipairs(seasons) do
+            if checked(services.mutations.has_id_text(character, "CHANGELING_SEASONAL_MAGIC_" .. season.name)) then
+                if noble then
+                    entries[#entries + 1] = { id = season.name, label = research_labels[season.name](), hotkey = tostring(index) }
+                else
+                    research_season(character, season.name)
+                end
             end
         end
-    end
-    if noble and #entries > 0 then
-        local chosen = services.interaction.choose(entries, {
-            title = services.translate("Which branch of glamour will you research?"), allow_cancel = false,
-        })
-        if chosen.accepted then research_season(character, chosen.id) end
-    end
+        if noble and #entries > 0 then
+            local chosen = services.interaction.choose(entries, {
+                title = services.translate("Which branch of glamour will you research?"), allow_cancel = false,
+            })
+            if chosen.accepted then research_season(character, chosen.id) end
+        end
+    end,
+}
+
+ccb.runtime.handler("begin_changeling_glamour_research", function(impact)
+    hooks.call("xedra:changeling_research.begin_glamour_research", {
+        target = impact.target_creature,
+        caster = impact.caster,
+    })
 end)
 
 local extraction_activity = "ACT_CHANGELING_DREAMDROSS_TO_DREAMSPARKS"
@@ -386,54 +447,84 @@ local spark = id("item", "changeling_dreamspark")
 
 local function queue_extraction(character)
     local turns = math.modf(services.random.native_float(300, 900))
-    ccb.tasks.after_character_turn(character, turns, extraction_due)
+    hooks.schedule(turns, "xedra:changeling_research.process_spark_extraction", { actor = character })
 end
 
+hooks.define {
+    id = "xedra:changeling_research.begin_spark_extraction",
+    kind = "action",
+    params = { target = "creature?" },
+    run = function(p)
+        local character = p.target
+        if not character_target(character) then return end
+        if not has_dreamdross(character, 1) then
+            tell(character, services.translate("You need dreamdross to extract dreamsparks!"), "bad")
+            return
+        end
+        local amount = services.interaction.input_number("How much dreamdross to extract dreamsparks from?", 1)
+        store(character, extraction_counter, amount.value)
+        local duration = services.time.duration(24, "hour")
+        local added = services.effects.add(character, extracting, duration)
+        if not added.ok and added.error.code ~= "rejected" then checked(added) end
+        assign_activity(character, extraction_activity, duration)
+        queue_extraction(character)
+    end,
+}
+
 ccb.runtime.handler("begin_changeling_spark_extraction", function(impact)
-    local character = impact.target_creature
-    if not character_target(character) then return end
-    if not has_dreamdross(character, 1) then
-        tell(character, services.translate("You need dreamdross to extract dreamsparks!"), "bad")
-        return
-    end
-    local amount = services.interaction.input_number("How much dreamdross to extract dreamsparks from?", 1)
-    store(character, extraction_counter, amount.value)
-    local duration = services.time.duration(24, "hour")
-    local added = services.effects.add(character, extracting, duration)
-    if not added.ok and added.error.code ~= "rejected" then checked(added) end
-    assign_activity(character, extraction_activity, duration)
-    queue_extraction(character)
+    hooks.call("xedra:changeling_research.begin_spark_extraction", { target = impact.target_creature })
 end)
 
 local function extracting_sparks(character)
     return checked(services.effects.has(character, extracting, id("body_part", "bp_null"), -1))
 end
 
-ccb.runtime.handler(extraction_due, function(task)
-    local character = task.character
-    if not extracting_sparks(character) then return end
-    if not has_dreamdross(character, 1) or number(character, extraction_counter) <= 0 then
-        checked(services.activities.cancel(character))
-        return
-    end
-    for capacity = 10, 50, 10 do
-        if checked(services.inventory.has_items(character, spark, capacity, 0))
-            and checked(services.mutations.has_id_text(character, "CHANGELING_DREAMSPARK_STORAGE_" .. capacity)) then
+hooks.define {
+    id = "xedra:changeling_research.process_spark_extraction",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not extracting_sparks(character) then return end
+        if not has_dreamdross(character, 1) or number(character, extraction_counter) <= 0 then
             checked(services.activities.cancel(character))
-            tell(character, services.translate("Dreamsparks are evanescent things, and to hold more would be to have them fade away."), "mixed")
             return
         end
-    end
-    checked(services.inventory.consume_by_type(character, dreamdross, 1, 0))
-    checked(services.inventory.receive_item(character, spark, 1))
-    store(character, extraction_counter, number(character, extraction_counter) - 1)
-    queue_extraction(character)
+        for capacity = 10, 50, 10 do
+            if checked(services.inventory.has_items(character, spark, capacity, 0))
+                and checked(services.mutations.has_id_text(character, "CHANGELING_DREAMSPARK_STORAGE_" .. capacity)) then
+                checked(services.activities.cancel(character))
+                tell(character, services.translate("Dreamsparks are evanescent things, and to hold more would be to have them fade away."), "mixed")
+                return
+            end
+        end
+        checked(services.inventory.consume_by_type(character, dreamdross, 1, 0))
+        checked(services.inventory.receive_item(character, spark, 1))
+        store(character, extraction_counter, number(character, extraction_counter) - 1)
+        queue_extraction(character)
+    end,
+}
+
+ccb.runtime.handler(extraction_due, function(task)
+    hooks.call("xedra:changeling_research.process_spark_extraction", { actor = task.character })
 end)
+
+hooks.define {
+    id = "xedra:changeling_research.stop_spark_extraction",
+    kind = "action",
+    params = { actor = "character", activity = "string?" },
+    run = function(p)
+        if p.activity == extraction_activity and extracting_sparks(p.actor) then
+            checked(services.effects.remove(p.actor, extracting))
+        end
+    end,
+}
 
 ccb.runtime.handler("stop_changeling_spark_extraction", function(event)
     local character = event.actors.speaker or event.actors.character or services.characters.avatar()
-    if event.data.activity == extraction_activity and extracting_sparks(character) then
-        checked(services.effects.remove(character, extracting))
-    end
+    hooks.call("xedra:changeling_research.stop_spark_extraction", {
+        actor = character,
+        activity = event.data and event.data.activity or nil,
+    })
 end)
 ccb.runtime.on("game:character_finished_activity", "stop_changeling_spark_extraction")

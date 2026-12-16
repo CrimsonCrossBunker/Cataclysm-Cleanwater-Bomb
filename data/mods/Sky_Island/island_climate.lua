@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local state = require("raid_state")
 local recurring = require("island_timer")
@@ -17,12 +18,23 @@ recurring("sky_island_climate", has_climate_control, function() return 3 end, fu
     end
 end)
 
+hooks.define {
+    id = "skyisland:island_climate.surface_refresh",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = (p and p.actor) or services.creatures.avatar()
+        if has_climate_control(character)
+            and services.overmap.matches_location(state.position(character):project_to("omt"), "sky_island_core") then
+            state.checked(services.weather.refresh())
+            return true
+        end
+        return false
+    end,
+}
+
 ccb.runtime.handler("sky_island_climate_surface", function()
-    local character = services.creatures.avatar()
-    if has_climate_control(character)
-        and services.overmap.matches_location(state.position(character):project_to("omt"), "sky_island_core") then
-        state.checked(services.weather.refresh())
-    end
+    return hooks.call("skyisland:island_climate.surface_refresh", { actor = services.creatures.avatar() })
 end)
 ccb.runtime.on("game:avatar_enters_omt", "sky_island_climate_surface")
 

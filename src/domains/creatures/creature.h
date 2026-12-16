@@ -2,8 +2,8 @@
 #ifndef CATA_SRC_CREATURE_H
 #define CATA_SRC_CREATURE_H
 
-#include "domains/creatures/creature_hdr_types.h" // IWYU pragma: export
-#include "domains/creatures/creature_hdr_hooks.h" // IWYU pragma: export
+#include "domains/creatures/creature_types.h" // IWYU pragma: export
+#include "domains/creatures/creature_hooks.h" // IWYU pragma: export
 #include "domains/systems/color_grading_mask.h"
 
 class Creature : public creature_hooks
@@ -21,70 +21,17 @@ class Creature : public creature_hooks
         virtual std::vector<std::string> get_grammatical_genders() const;
 
         virtual ccb::sim::ActorCapabilities capabilities() const;
-        virtual bool is_controlled_in( const player_control_registry & ) const;
         virtual std::unique_ptr<talker> make_talker();
         virtual std::unique_ptr<const_talker> make_const_talker() const;
         virtual void translocate( const std::set<tripoint_bub_ms> &targets );
 
-        // Polymorphic actor dispatch (WP5.6d)
-        virtual std::string_view script_actor_kind() const;
-        virtual std::optional<int> character_stable_id() const;
-        virtual std::optional<mtype_id> monster_type_id() const;
-        virtual std::optional<uint64_t> ensure_monster_uid();
-        virtual std::string_view creature_bodytype() const;
-        virtual bool has_multi_part_anatomy() const;
-        virtual bool is_limb_broken( const bodypart_id & ) const;
+        // Polymorphic actor dispatch overrides with Creature-specific defaults
         virtual units::volume get_volume() const;
-        virtual bool is_grabbing( bodypart_str_id );
-        virtual bool can_converse_with_player() const;
         virtual std::string stack_display_name() const;
-        virtual bool is_friendly_monster() const;
-        virtual bool is_hostile_monster_to( const Character & ) const;
-        virtual bool yields_stairs_passage() const;
-        virtual bool matches_gun_targeting_mask( bool, bool, bool ) const;
-        virtual bool counts_for_kill_morale() const;
-        virtual bool was_hit_by_player() const;
-        virtual bool is_monster_of_species( const species_id & ) const;
-        virtual bool can_be_recursively_pushed() const;
-        virtual bool uses_hostile_monster_target_power_bonus() const;
-        virtual bool can_embed_projectile() const;
-        virtual bool wields_gun_item() const;
-        virtual float limb_block_score( const bodypart_id & ) const;
         virtual bool ignores_projectile_attacker( const Creature &attacker ) const;
-        virtual std::optional<bool> monster_ignores_this_attacker( const monster & ) const;
-        virtual double ranged_stance_factor() const;
-        virtual float threat_difficulty_rating() const;
-        virtual int sum_character_part_hp() const;
-        virtual bool is_hard_to_hit_character() const;
-        virtual double modify_weakpoint_coverage( double base ) const;
-        virtual float weakpoint_attack_skill( const weakpoint_attack & ) const;
-        virtual float weakpoint_family_proficiency( const Creature & ) const;
-        virtual float character_family_modifier( const weakpoint_families & ) const;
         virtual std::string describe_stairs_blocker() const;
         virtual std::string blocking_gate_message() const;
-        virtual bool blocks_player_automove_npc() const;
-        virtual bool is_swap_character_priority() const;
         virtual std::string display_name_and_activity() const;
-        virtual bool is_guaranteed_hostile_npc() const;
-        virtual double eye_level_stance_multiplier( const map & ) const;
-        virtual bool bypasses_ground_traps() const;
-        virtual bool is_controlling_vehicle( const map &, const vehicle & ) const;
-        virtual bool is_boarded_in_vehicle() const;
-        virtual bool has_dimensional_anchor() const;
-        virtual bool avoids_electric_melee_shock() const;
-        virtual bool apply_blast_character_if_applicable( Creature *, const tripoint_abs_ms &, float );
-        virtual bool check_open_door_schizo_hallucination() const;
-        virtual bool allow_vehicle_door_open_theft( vehicle & ) const;
-        virtual bool is_blocking_other_player_stairs( const Character & ) const;
-
-        virtual bool is_npc() const;
-        virtual bool is_monster() const;
-        virtual Character *as_character();
-        virtual const Character *as_character() const;
-        virtual npc *as_npc();
-        virtual const npc *as_npc() const;
-        virtual monster *as_monster();
-        virtual const monster *as_monster() const;
         virtual mfaction_id get_monster_faction() const = 0;
 
         /// Witness and respond to theft of faction items
@@ -237,9 +184,7 @@ class Creature : public creature_hooks
         // Field dangers
         bool is_dangerous_fields( const field &fld ) const;
         bool is_dangerous_field( const field_entry &entry ) const;
-        virtual bool is_immune_field( const field_type_id & ) const;
         bool is_immune_fields( const std::vector<field_type_id> &fields ) const;
-        virtual bool check_immunity_data( const field_immunity_data & ) const;
 
         virtual float fall_damage_mod() const = 0;
         virtual int impact( int force, const tripoint_bub_ms &pos ) = 0;
@@ -358,11 +303,6 @@ class Creature : public creature_hooks
         static const std::set<material_id> cmat_flameres;
         virtual field_type_id bloodType() const = 0;
         virtual field_type_id gibType() const = 0;
-        // TODO: replumb this to use a std::string along with monster flags.
-        virtual bool has_flag( const mon_flag_id & ) const;
-        virtual bool has_flag( const flag_id & ) const;
-        virtual bool uncanny_dodge();
-        virtual bool check_avoid_friendly_fire() const;
         void set_reachable_zone( int zone );
         int get_reachable_zone() const;
 
@@ -501,78 +441,6 @@ class Creature : public creature_hooks
 
         bool underwater;
 
-        /// Conditional sidebar message helpers (avatar-only, NPC-only, player/NPC, or player/speech).
-        virtual void add_msg_if_player( const std::string &/*msg*/ ) const {}
-        virtual void add_msg_if_player( const game_message_params &/*params*/,
-                                        const std::string &/*msg*/ ) const {}
-        void add_msg_if_player( const translation &/*msg*/ ) const;
-        void add_msg_if_player( const game_message_params &/*params*/, const translation &/*msg*/ ) const;
-        template<typename ...Args> void add_msg_if_player( const char *const msg, Args &&... args ) const;
-        template<typename ...Args> void add_msg_if_player( const std::string &msg, Args &&... args ) const;
-        template<typename ...Args> void add_msg_if_player( const translation &msg, Args &&... args ) const;
-        template<typename ...Args> void add_msg_if_player( const game_message_params &params,
-                const char *const msg, Args &&... args ) const;
-        template<typename ...Args> void add_msg_if_player( const game_message_params &params,
-                const std::string &msg, Args &&... args ) const;
-        template<typename ...Args> void add_msg_if_player( const game_message_params &params,
-                const translation &msg, Args &&... args ) const;
-
-        virtual void add_msg_if_npc( const std::string &/*msg*/ ) const {}
-        virtual void add_msg_if_npc( const game_message_params &/*params*/,
-                                     const std::string &/*msg*/ ) const {}
-        void add_msg_if_npc( const translation &/*msg*/ ) const;
-        void add_msg_if_npc( const game_message_params &/*params*/, const translation &/*msg*/ ) const;
-        template<typename ...Args> void add_msg_if_npc( const char *const msg, Args &&... args ) const;
-        template<typename ...Args> void add_msg_if_npc( const std::string &msg, Args &&... args ) const;
-        template<typename ...Args> void add_msg_if_npc( const translation &msg, Args &&... args ) const;
-        template<typename ...Args> void add_msg_if_npc( const game_message_params &params,
-                const char *const msg, Args &&... args ) const;
-        template<typename ...Args> void add_msg_if_npc( const game_message_params &params,
-                const std::string &msg, Args &&... args ) const;
-        template<typename ...Args> void add_msg_if_npc( const game_message_params &params,
-                const translation &msg, Args &&... args ) const;
-
-        virtual void add_msg_player_or_npc( const std::string &/*player_msg*/,
-                                            const std::string &/*npc_msg*/ ) const {}
-        virtual void add_msg_player_or_npc( const game_message_params &/*params*/,
-                                            const std::string &/*player_msg*/, const std::string &/*npc_msg*/ ) const {}
-        void add_msg_player_or_npc( const translation &/*player_msg*/,
-                                    const translation &/*npc_msg*/ ) const;
-        void add_msg_player_or_npc( const game_message_params &/*params*/,
-                                    const translation &/*player_msg*/, const translation &/*npc_msg*/ ) const;
-        template<typename ...Args> void add_msg_player_or_npc( const char *const player_msg,
-                const char *const npc_msg, const Args &... args ) const;
-        template<typename ...Args> void add_msg_player_or_npc( const std::string &player_msg,
-                const std::string &npc_msg, const Args &... args ) const;
-        template<typename ...Args> void add_msg_player_or_npc( const translation &player_msg,
-                const translation &npc_msg, const Args &... args ) const;
-        template<typename ...Args> void add_msg_player_or_npc( const game_message_params &params,
-                const char *const player_msg, const char *const npc_msg, const Args &... args ) const;
-        template<typename ...Args> void add_msg_player_or_npc( const game_message_params &params,
-                const std::string &player_msg, const std::string &npc_msg, const Args &... args ) const;
-        template<typename ...Args> void add_msg_player_or_npc( const game_message_params &params,
-                const translation &player_msg, const translation &npc_msg, const Args &... args ) const;
-
-        virtual void add_msg_player_or_say( const std::string &/*player_msg*/,
-                                            const std::string &/*npc_speech*/ ) const {}
-        virtual void add_msg_player_or_say( const game_message_params &/*params*/,
-                                            const std::string &/*player_msg*/, const std::string &/*npc_speech*/ ) const {}
-        void add_msg_player_or_say( const translation &/*player_msg*/,
-                                    const translation &/*npc_speech*/ ) const;
-        void add_msg_player_or_say( const game_message_params &/*params*/,
-                                    const translation &/*player_msg*/, const translation &/*npc_speech*/ ) const;
-        template<typename ...Args> void add_msg_player_or_say( const char *const player_msg,
-                const char *const npc_speech, const Args &... args ) const;
-        template<typename ...Args> void add_msg_player_or_say( const std::string &player_msg,
-                const std::string &npc_speech, const Args &... args ) const;
-        template<typename ...Args> void add_msg_player_or_say( const translation &player_msg,
-                const translation &npc_speech, const Args &... args ) const;
-        template<typename ...Args> void add_msg_player_or_say( const game_message_params &params,
-                const char *const player_msg, const char *const npc_speech, const Args &... args ) const;
-        template<typename ...Args> void add_msg_player_or_say( const game_message_params &params,
-                const std::string &player_msg, const std::string &npc_speech, const Args &... args ) const;
-        template<typename ...Args> void add_msg_player_or_say( const game_message_params &params,
-                const translation &player_msg, const translation &npc_speech, const Args &... args ) const;
         virtual std::vector<std::string> extended_description() const = 0;
 
         virtual nc_color symbol_color() const = 0;
@@ -647,55 +515,33 @@ class Creature : public creature_hooks
         void process_damage_over_time();
 
         // Polymorphic domain hooks (combat, effects, vision, traps)
-        virtual bool has_effect_removed_lua_hook() const;
         virtual bool effect_kill_roll( const effect &e, bool reduced ) const;
-        virtual double electric_status_chance_multiplier() const;
-        virtual double apply_electric_pain_multiplier();
-        virtual int get_longpull_strength() const;
-        virtual int attack_air_move_cost();
         virtual bool evaluate_damage_dodge( monster *z, bodypart_id bp, const damage_instance &dam_inst,
                                             float training_level );
         virtual void select_projectile_hit_target( const weakpoint_attack &attack, bool magic,
                 double missed_by, float crit_multiplier, projectile_attack_results &ret, bool &crit_roll,
                 float &crit_mod, bool &fatal_hit ) const;
         virtual std::string reflected_hit_surface_name( const bodypart_id &bp ) const;
-        virtual bool can_dodge_slow_projectile() const;
-        virtual int all_seeing_vision_range() const;
-        virtual bool is_turret_hostile_target( const Character & ) const;
-        virtual std::optional<character_id> summoner_character_id() const;
         virtual int emit_character_melee_attack_event( Character &attacker, const itype_id &weapon,
                 bool hits );
         virtual void apply_character_venom( bool strong );
         virtual void emit_melee_hit_sfx( const item &weapon, const tripoint_bub_ms &attacker_pos ) const;
         virtual void credit_monster_kill_event( monster &victim, int kill_xp );
-        virtual int modify_overkill_damage( int current_hp ) const;
-        virtual bool triggers_monster_character_aggro() const;
-        virtual bool marks_monster_hit_by_player( const Character & ) const;
         virtual void on_monster_melee_outcome( const monster &attacker, const Character &observer,
                                                bool u_see_me, bool u_see_spot, bool u_see_target, bool missed, bool monster_missed, bool dealt_any,
                                                int total_dealt, const bodypart_id &bp_hit );
-        virtual int cut_bleed_bonus_percent() const;
-        virtual bool is_alive_in_range() const;
         virtual bool grab_effect_matches_grabber( const monster &mon, const effect &eff ) const;
-        virtual bool rejects_additional_grab() const;
 
         // Trap response hooks
-        virtual bool on_cot_stumble();
         virtual void on_mounted_trap_step( const tripoint_bub_ms &p );
-        virtual void on_tripwire_trap( map &here, const tripoint_bub_ms &p );
         virtual void on_crossbow_trap_hit( map &here, bool &add_bolt );
         virtual void on_shotgun_trap_hit( map &here, const tripoint_bub_ms &p, int &shots );
-        virtual int heavy_snare_bash_damage() const;
         virtual void on_goo_trap_effect( map &here );
-        virtual bool on_dissector_trap_precheck( map &, const tripoint_bub_ms &, bool );
         virtual void on_pit_fall_trap( const tripoint_bub_ms &p, float eff );
         virtual void on_spiked_pit_fall_trap( const tripoint_bub_ms &p, float eff );
         virtual void on_glass_pit_fall_trap( const tripoint_bub_ms &p, float eff );
         virtual void on_lava_trap_burn();
-        enum class sinkhole_outcome { fell, escaped, ignored };
-        virtual sinkhole_outcome on_sinkhole_trap_escape( map &, const tripoint_bub_ms & );
         virtual void on_glow_trap_effect( const tripoint_bub_ms &p );
-        virtual bool on_map_regen_trap( map &, const tripoint_bub_ms & );
         virtual void apply_life_drain_trap();
 
         static void load_hit_range( const JsonObject & );
@@ -736,6 +582,6 @@ class Creature : public creature_hooks
 };
 std::unique_ptr<const_talker> get_const_talker_for( const Creature &me );
 
-#include "domains/creatures/creature_hdr_inl.h" // IWYU pragma: export
+#include "domains/creatures/creature_inline.h" // IWYU pragma: export
 
 #endif // CATA_SRC_CREATURE_H

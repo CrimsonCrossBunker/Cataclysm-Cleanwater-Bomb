@@ -23,8 +23,6 @@
 #include "scripting/lua_platform/lua_platform_handle.h"
 #include "scripting/lua_platform/lua_platform_values.h"
 #include "domains/systems/math_parser_diag_value.h"
-#include "domains/systems/math_parser_type.h"
-#include "domains/vehicles/vehicle.h"
 
 #include "scripting/lua_platform/variables/variables_internal.h"
 #include "sim/world/world_runtime.h"
@@ -170,52 +168,6 @@ void resolved_variable_remove(
     }
 }
 
-resolved_variable_talker resolve_variable_talker(
-    const game_handle &handle,
-    const game_handle_runtime &runtime_generation,
-    const std::size_t world_generation )
-{
-    resolved_variable_talker result;
-    if( handle.kind() == game_handle_kind::creature ) {
-        const native_handle_result<Creature> creature =
-            handle.resolve_creature(
-                runtime_generation, world_generation );
-        if( !creature ) {
-            result.error = creature.error;
-            return result;
-        }
-        result.value = talker::create( *creature.value );
-        return result;
-    }
-    if( handle.kind() == game_handle_kind::vehicle ) {
-        const native_handle_result<vehicle> target =
-            handle.resolve_vehicle(
-                runtime_generation, world_generation );
-        if( !target ) {
-            result.error = target.error;
-            return result;
-        }
-        result.value = talker::create( *target.value );
-        return result;
-    }
-    if( handle.kind() == game_handle_kind::item ) {
-        const native_handle_result<item> target =
-            handle.resolve_item(
-                runtime_generation, world_generation );
-        if( !target ) {
-            result.error = target.error;
-            return result;
-        }
-        result.item_value = target.value;
-        return result;
-    }
-    result.error = game_handle_error{
-        "wrong_kind",
-        "services.variables requires a creature, item, or vehicle GameHandle"
-    };
-    return result;
-}
-
 sol::table native_variable_number_read(
     sol::state_view state, const diag_value *stored, const bool strict )
 {
@@ -225,7 +177,7 @@ sol::table native_variable_number_read(
         value["value"] = stored != nullptr ?
                          sol::make_object( state, strict ? stored->dbl( const_dialogue{} ) : stored->dbl() ) :
                          sol::make_object( state, sol::nil );
-    } catch( const math::exception &error ) {
+    } catch( const std::runtime_error &error ) {
         // Keep conversion failure distinct from a valid zero or missing key.
         // The caller decides whether to abort a larger calculation; no legacy
         // expression or dialogue is executed by this typed variable read.
@@ -387,7 +339,7 @@ sol::table get_context_variable_number(
     try {
         value["value"] = exists ? sol::make_object( state, context_variable_number( stored, strict ) ) :
                          sol::make_object( state, sol::nil );
-    } catch( const math::exception &error ) {
+    } catch( const std::runtime_error &error ) {
         return make_game_error_result( state, { "variable_type_mismatch", error.what() } );
     }
     return make_game_value_result(
@@ -578,10 +530,13 @@ sol::table resolve_variable(
             return make_game_value_result(
                        state, sol::make_object( state, std::move( result ) ) );
         }
-        sol::optional<game_handle> selected_actor = actor;
+        std::optional<game_handle> selected_actor =
+            actor ? std::optional<game_handle>( *actor ) : std::nullopt;
         if( participants ) {
-            selected_actor = participants->raw_get<sol::optional<game_handle>>(
-                                 current_scope == "npc" ? "beta" : "alpha" );
+            const sol::object participant = participants->raw_get<sol::object>(
+                                                current_scope == "npc" ? "beta" : "alpha" );
+            selected_actor = try_extract_variable_handle(
+                                 participant, runtime_generation, world_generation );
         }
         if( !selected_actor ) {
             sol::table result = state.create_table();
@@ -660,10 +615,13 @@ sol::table set_resolved_variable(
                    lua, key, requested, runtime_generation, include_before );
     }
     if( scope == "u" || scope == "npc" ) {
-        sol::optional<game_handle> selected_actor = actor;
+        std::optional<game_handle> selected_actor =
+            actor ? std::optional<game_handle>( *actor ) : std::nullopt;
         if( participants ) {
-            selected_actor = participants->raw_get<sol::optional<game_handle>>(
-                                 scope == "npc" ? "beta" : "alpha" );
+            const sol::object participant = participants->raw_get<sol::object>(
+                                                scope == "npc" ? "beta" : "alpha" );
+            selected_actor = try_extract_variable_handle(
+                                 participant, runtime_generation, world_generation );
         }
         if( !selected_actor ) {
             sol::state_view state( lua );

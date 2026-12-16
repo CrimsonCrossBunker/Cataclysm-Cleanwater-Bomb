@@ -9,8 +9,8 @@
 #include "domains/items/itype.h"
 #include "domains/systems/magic.h"
 #include "domains/map/map_iterator.h"
+#include <stdexcept>
 #include "domains/systems/math_parser_diag_value.h"
-#include "domains/systems/math_parser_type.h"
 #include "domains/movement/move_mode.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
@@ -62,7 +62,7 @@ static sol::table capture_enchantment_numbers( sol::state &lua, const const_dial
         } else {
             try {
                 values[key] = value->dbl( dialogue );
-            } catch( const math::exception &error ) {
+            } catch( const std::runtime_error &error ) {
                 errors.emplace( key, error.what() );
             }
         }

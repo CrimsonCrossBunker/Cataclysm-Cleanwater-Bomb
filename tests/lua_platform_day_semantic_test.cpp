@@ -11,8 +11,8 @@
 #include "cata_catch.h"
 #include "game.h"
 #include "domains/systems/cata_scope_helpers.h"
-#include "domains/dialogue/condition.h"
 #include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_predicates.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "scripting/lua_platform/lua_platform_runtime.h"
 #include "scripting/lua_platform/lua_platform_sol.h"
@@ -45,7 +45,7 @@ TEST_CASE( "lua_platform_is_day_matches_legacy_calendar_boundaries",
     // This is the migrator's ordinary Lua expression, using the real service.
     sol::protected_function predicate = lua.load(
                                             "return not services.gameplay.environment.is_night()" );
-    conditional_t legacy( "is_day" );
+    const talk_predicate native_daylight = dialogue_data::conversation_state( "daylight" );
     dialogue context;
     if( g != nullptr ) {
         context.bind_world( &g->runtime() );
@@ -73,7 +73,7 @@ TEST_CASE( "lua_platform_is_day_matches_legacy_calendar_boundaries",
                         CAPTURE( eternal_day, eternal_night, season, offset );
                         const sol::protected_function_result actual = predicate();
                         REQUIRE( actual.valid() );
-                        CHECK( actual.get<bool>() == legacy( context ) );
+                        CHECK( actual.get<bool>() == native_daylight( context ) );
                     }
                 }
             }

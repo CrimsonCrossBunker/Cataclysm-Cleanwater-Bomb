@@ -14,7 +14,7 @@
 #include "domains/systems/enum_conversions.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
-#include "domains/worldgen/mapgen_post_process_split_internal.h"
+#include "item.h"
 #include "domains/systems/magic_ter_furn_transform.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/overmapbuffer.h"

@@ -1,11 +1,11 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 local duration = services.time.duration
 local id = services.types.id
 local random = services.random
 local effects = services.effects
-local tasks = ccb.tasks
 
 local function value(result)
     if not result.ok then error(result.error.message) end
@@ -26,14 +26,19 @@ local function add_effect(character, name, turns)
     value(effects.add(character, id("effect", name), duration(math.modf(turns), "turn")))
 end
 
-local function after(character, handler, low, high)
-    tasks.after_character_turn(character, high and random.native_int(low, high) or low, handler)
+local function after(character, hook_id, low, high)
+    hooks.schedule(high and random.native_int(low, high) or low, hook_id, { actor = character })
 end
 
-local function on_due(handler, callback)
-    ccb.runtime.handler(handler, function(payload)
-        callback(payload.character)
-    end, 1)
+local function on_due(hook_id, callback)
+    hooks.define {
+        id = hook_id,
+        kind = "action",
+        params = { actor = "character" },
+        run = function(p)
+            callback(p.actor)
+        end,
+    }
 end
 
 local function one_in(chance)
@@ -70,69 +75,92 @@ local xedra_duration_factors = {
     { "DHAMPIR_WEAKNESS_SLOW_HEALING", 0.75 },
 }
 
-local function duration_factor(character)
-    local factor = 1
-    if content.is_mod_active("xedra_evolved") then
-        for _, entry in ipairs(xedra_duration_factors) do
-            if has_trait(character, entry[1]) then
-                factor = factor * entry[2]
+hooks.define {
+    id = "dda:injection_serums.duration_factor",
+    kind = "query",
+    params = { actor = "character" },
+    run = function(p)
+        local factor = 1
+        if content.is_mod_active("xedra_evolved") then
+            for _, entry in ipairs(xedra_duration_factors) do
+                if has_trait(p.actor, entry[1]) then
+                    factor = factor * entry[2]
+                end
             end
         end
-    end
-    return factor
-end
+        return factor
+    end,
+}
 
 local syringe = id("item", "syringe")
 local bio_syringe = id("bionic", "bio_syringe")
-local function inject(effect, minimum, maximum, on_injected)
-    return function(ctx)
-        local character = ctx.character
-        if not character then return 1 end
-        local supplies = value(services.inventory.resources(character, syringe, 1))
-        if supplies.charges == 0 and not supplies.has_amount
-            and not value(services.bionics.has(character, bio_syringe)) then
-            ctx:message(ccb.services.translate("You need a syringe to inject the liquid."), "bad")
-            return 1
-        end
-        if has_effect(character, "regen_serum_main") or has_effect(character, "regen_serum_crash_cardio")
-            or has_effect(character, "regen_serum_crash_fatigue") then
-            ctx:message(ccb.services.translate("You would not dare to inject two of them at once."), "bad")
-            return 1
-        end
-
-        value(services.inventory.consume_by_type(character, id("item", ctx.item_id), 1, 0))
-        local turns = random.native_float(minimum, maximum) * duration_factor(character)
-        add_effect(character, effect, turns)
-        if on_injected then on_injected(character, turns) end
-        return 1
+local function notify_inject_error(ctx, character, text)
+    if ctx and ctx.message then
+        ctx:message(text, "bad")
+    elseif character.subtype == "avatar" then
+        services.messages.add(text, "bad")
     end
+end
+
+local function register_inject(hook_name, handler_name, effect, minimum, maximum, on_injected)
+    local hook_id = "dda:injection_serums." .. hook_name
+    hooks.define {
+        id = hook_id,
+        kind = "action",
+        params = { actor = "character", item_id = "string", ctx = "any?" },
+        run = function(p)
+            local character = p.actor
+            local supplies = value(services.inventory.resources(character, syringe, 1))
+            if supplies.charges == 0 and not supplies.has_amount
+                and not value(services.bionics.has(character, bio_syringe)) then
+                notify_inject_error(p.ctx, character, ccb.services.translate("You need a syringe to inject the liquid."))
+                return nil
+            end
+            if has_effect(character, "regen_serum_main") or has_effect(character, "regen_serum_crash_cardio")
+                or has_effect(character, "regen_serum_crash_fatigue") then
+                notify_inject_error(p.ctx, character, ccb.services.translate("You would not dare to inject two of them at once."))
+                return nil
+            end
+
+            value(services.inventory.consume_by_type(character, id("item", p.item_id), 1, 0))
+            local turns = random.native_float(minimum, maximum)
+                * hooks.query("dda:injection_serums.duration_factor", { actor = character })
+            add_effect(character, effect, turns)
+            if on_injected then on_injected(character, turns) end
+            return 1
+        end,
+    }
+    ccb.runtime.handler(handler_name, function(ctx)
+        if not ctx.character then return nil end
+        return hooks.call(hook_id, { actor = ctx.character, item_id = ctx.item_id, ctx = ctx })
+    end)
 end
 
 local function after_regeneration(character, turns)
     add_effect(character, "regen_serum_crash_cardio", turns * random.native_float(1.5, 2.5))
-    after(character, "serum_regen_pain", 3600, 21600)
-    after(character, "serum_regen_rejection", 3600, 21600)
+    after(character, "dda:injection_serums.regen_pain", 3600, 21600)
+    after(character, "dda:injection_serums.regen_rejection", 3600, 21600)
 end
 
-local function schedule_first_side_effect(effect, handler, low, high)
+local function schedule_first_side_effect(effect, hook_id, low, high)
     return function(character)
         if intensity(character, effect) <= 1 then
-            after(character, handler, low, high)
+            after(character, hook_id, low, high)
         end
     end
 end
 
-on_due("serum_regen_pain", function(character)
+on_due("dda:injection_serums.regen_pain", function(character)
     if not has_effect(character, "regen_serum_main") then return end
     say_to_player(character, ccb.services.translate(
         "You feel an immense pain, when something within your bloodstream moves eerily."
     ))
     local pain = value(services.creatures.snapshot(character)).perceived_pain
     value(services.characters.adjust(character, { pain = math.floor(pain + random.native_float(15, 55)) }))
-    after(character, "serum_regen_pain", 3600, 21600)
+    after(character, "dda:injection_serums.regen_pain", 3600, 21600)
 end)
 
-on_due("serum_regen_rejection", function(character)
+on_due("dda:injection_serums.regen_rejection", function(character)
     if not one_in(5) then return end
     if one_in(2) then
         value(services.mutations.mutate_category(character, id("mutation_category", "HUMAN"), false, false))
@@ -147,50 +175,59 @@ local resilience_effects = {
     [10] = "resilience_serum_side_effect_hallucinations",
 }
 
-on_due("serum_resilience_side_effects", function(character)
+on_due("dda:injection_serums.resilience_side_effects", function(character)
     if not has_effect(character, "resilience_serum_main") then return end
     local effect = resilience_effects[random.native_int(0, 10)]
     if effect then add_effect(character, effect, 3600 + random.native_int(0, 3600)) end
-    after(character, "serum_resilience_side_effects", 1800, 5400)
+    after(character, "dda:injection_serums.resilience_side_effects", 1800, 5400)
 end)
 
-on_due("serum_resilience_paralysis", function(character)
+on_due("dda:injection_serums.resilience_paralysis", function(character)
     if not has_effect(character, "resilience_serum_crash") then return end
     if random.native_probability(1, 2) then
         add_effect(character, "resilience_serum_side_effect_downed", random.native_int(1, 3))
     end
-    after(character, "serum_resilience_paralysis", 7200, 18000)
+    after(character, "dda:injection_serums.resilience_paralysis", 7200, 18000)
 end)
 
-on_due("serum_learning_hallucinations", function(character)
+on_due("dda:injection_serums.learning_hallucinations", function(character)
     if not has_effect(character, "learning_serum_main") and not has_effect(character, "learning_serum_crash") then
         return
     end
     if random.native_int(0, 3) == 3 then
         add_effect(character, "resilience_serum_side_effect_hallucinations", 1800 + random.native_int(0, 1800))
     end
-    after(character, "serum_learning_hallucinations", 1800, 5400)
+    after(character, "dda:injection_serums.learning_hallucinations", 1800, 5400)
 end)
 
 local slow_time = id("effect", "regen_serum_slow_time")
 local whole_body = id("body_part", "bp_null")
 
+hooks.define {
+    id = "dda:injection_serums.learning_slow_time",
+    kind = "action",
+    params = { actor = "creature" },
+    run = function(p)
+        if not random.native_probability(1, 5) then
+            return
+        end
+
+        local target = p.actor
+        if value(effects.has(target, slow_time, whole_body, -1)) then
+            return
+        end
+
+        local applied = effects.add(target, slow_time, duration(random.native_int(3, 10), "turn"), {
+            body_part = whole_body,
+        })
+        if not applied.ok and applied.error.code ~= "rejected" then
+            error(applied.error.message)
+        end
+    end,
+}
+
 ccb.runtime.handler("serum_learning_slow_time", function(impact)
-    if not random.native_probability(1, 5) then
-        return
-    end
-
-    local target = impact.target_creature
-    if value(effects.has(target, slow_time, whole_body, -1)) then
-        return
-    end
-
-    local applied = effects.add(target, slow_time, duration(random.native_int(3, 10), "turn"), {
-        body_part = whole_body,
-    })
-    if not applied.ok and applied.error.code ~= "rejected" then
-        error(applied.error.message)
-    end
+    hooks.call("dda:injection_serums.learning_slow_time", { actor = impact.target_creature })
 end)
 
 content.add(content.Spell {
@@ -223,9 +260,9 @@ local function loses_balance(character, dexterity)
     return score < 0.6
 end
 
-on_due("serum_speed_side_effects", function(character)
+on_due("dda:injection_serums.speed_side_effects", function(character)
     if not has_effect(character, "speed_serum_main") then return end
-    after(character, "serum_speed_side_effects", 1500, 3900)
+    after(character, "dda:injection_serums.speed_side_effects", 1500, 3900)
 
     if has_effect(character, "valium") then return end
     local roll = random.native_int(0, 5)
@@ -244,47 +281,60 @@ on_due("serum_speed_side_effects", function(character)
     end
 end)
 
-on_due("serum_night_ops_phobia", function(character)
+on_due("dda:injection_serums.night_ops_phobia", function(character)
     if not has_effect(character, "night_ops_serum_crash") then return end
     if random.native_probability(1, 2) and not has_effect(character, "betablock") then
         add_effect(character, "night_ops_serum_crash_nyctophobia", random.native_int(1800, 3600))
     end
-    after(character, "serum_night_ops_phobia", 1200, 7200)
+    after(character, "dda:injection_serums.night_ops_phobia", 1200, 7200)
 end)
 
-local crash_handlers = {}
+local crash_hooks = {}
 
-local function register_crash(main_effect, handler, crash_effect, low, high, aftermath)
-    crash_handlers[main_effect] = handler
-    on_due(handler, function(character)
+local function register_crash(main_effect, hook_id, crash_effect, low, high, aftermath)
+    crash_hooks[main_effect] = hook_id
+    on_due(hook_id, function(character)
         add_effect(character, crash_effect, random.native_int(low, high))
         if aftermath then aftermath(character) end
     end)
 end
 
-register_crash("regen_serum_main", "serum_regen_crash", "regen_serum_crash_fatigue", 432000, 864000)
-register_crash("super_soldier_serum_main", "serum_super_soldier_crash", "super_soldier_serum_crash", 172800, 259200)
-register_crash("resilience_serum_main", "serum_resilience_crash", "resilience_serum_crash", 86400, 172800)
-register_crash("learning_serum_main", "serum_learning_crash", "learning_serum_crash", 10800, 21600)
-register_crash("speed_serum_main", "serum_speed_crash", "speed_serum_crash", 86400, 172800)
-register_crash("night_ops_serum_main", "serum_night_ops_crash", "night_ops_serum_crash", 7200, 14400, function(character)
-    after(character, "serum_night_ops_phobia", 1200, 7200)
+register_crash("regen_serum_main", "dda:injection_serums.regen_crash", "regen_serum_crash_fatigue", 432000, 864000)
+register_crash("super_soldier_serum_main", "dda:injection_serums.super_soldier_crash", "super_soldier_serum_crash", 172800, 259200)
+register_crash("resilience_serum_main", "dda:injection_serums.resilience_crash", "resilience_serum_crash", 86400, 172800)
+register_crash("learning_serum_main", "dda:injection_serums.learning_crash", "learning_serum_crash", 10800, 21600)
+register_crash("speed_serum_main", "dda:injection_serums.speed_crash", "speed_serum_crash", 86400, 172800)
+register_crash("night_ops_serum_main", "dda:injection_serums.night_ops_crash", "night_ops_serum_crash", 7200, 14400, function(character)
+    after(character, "dda:injection_serums.night_ops_phobia", 1200, 7200)
 end)
 
+hooks.define {
+    id = "dda:injection_serums.schedule_crash",
+    kind = "action",
+    params = { actor = "character?", effect = "string?" },
+    run = function(p)
+        local hook_id = crash_hooks[p.effect]
+        if not hook_id then return end
+        local character = p.actor or services.creatures.avatar()
+        if not character then return end
+        -- The removal event fires before the serum is removed from the character.
+        after(character, hook_id, 1)
+        if p.effect == "resilience_serum_main" then
+            value(services.needs.modify_raw_pain(character, 5 + random.native_int(0, 20)))
+            after(character, "dda:injection_serums.resilience_paralysis", 7200, 18000)
+        end
+    end,
+}
+
 ccb.runtime.handler("schedule_serum_crash", function(event)
-    local handler = crash_handlers[event.data.effect]
-    if not handler then return end
-    local character = event.actors.character or services.creatures.avatar()
-    -- The removal event fires before the serum is removed from the character.
-    after(character, handler, 1)
-    if event.data.effect == "resilience_serum_main" then
-        value(services.needs.modify_raw_pain(character, 5 + random.native_int(0, 20)))
-        after(character, "serum_resilience_paralysis", 7200, 18000)
-    end
+    hooks.call("dda:injection_serums.schedule_crash", {
+        actor = event.actors and event.actors.character or services.creatures.avatar(),
+        effect = event.data and event.data.effect or nil,
+    })
 end, 1)
 ccb.runtime.on("game:character_loses_effect", "schedule_serum_crash")
 
-ccb.runtime.handler("inject_serum_regen", inject("regen_serum_main", 86400, 172800, after_regeneration))
+register_inject("inject_regen", "inject_serum_regen", "regen_serum_main", 86400, 172800, after_regeneration)
 
 do
     local item = content.Item {
@@ -304,7 +354,7 @@ do
     content.add(item)
 end
 
-ccb.runtime.handler("inject_serum_super_soldier", inject("super_soldier_serum_main", 604800, 691200))
+register_inject("inject_super_soldier", "inject_serum_super_soldier", "super_soldier_serum_main", 604800, 691200)
 
 do
     local item = content.Item {
@@ -324,7 +374,7 @@ do
     content.add(item)
 end
 
-ccb.runtime.handler("inject_serum_resilience", inject("resilience_serum_main", 86400, 172800, schedule_first_side_effect("resilience_serum_main", "serum_resilience_side_effects", 1800, 5400)))
+register_inject("inject_resilience", "inject_serum_resilience", "resilience_serum_main", 86400, 172800, schedule_first_side_effect("resilience_serum_main", "dda:injection_serums.resilience_side_effects", 1800, 5400))
 
 do
     local item = content.Item {
@@ -344,7 +394,7 @@ do
     content.add(item)
 end
 
-ccb.runtime.handler("inject_serum_learning", inject("learning_serum_main", 43200, 86400, schedule_first_side_effect("learning_serum_main", "serum_learning_hallucinations", 1800, 5400)))
+register_inject("inject_learning", "inject_serum_learning", "learning_serum_main", 43200, 86400, schedule_first_side_effect("learning_serum_main", "dda:injection_serums.learning_hallucinations", 1800, 5400))
 
 do
     local item = content.Item {
@@ -364,7 +414,7 @@ do
     content.add(item)
 end
 
-ccb.runtime.handler("inject_serum_speed", inject("speed_serum_main", 259200, 518400, schedule_first_side_effect("speed_serum_main", "serum_speed_side_effects", 1500, 3900)))
+register_inject("inject_speed", "inject_serum_speed", "speed_serum_main", 259200, 518400, schedule_first_side_effect("speed_serum_main", "dda:injection_serums.speed_side_effects", 1500, 3900))
 
 do
     local item = content.Item {
@@ -384,7 +434,7 @@ do
     content.add(item)
 end
 
-ccb.runtime.handler("inject_serum_night_operations", inject("night_ops_serum_main", 21600, 43200))
+register_inject("inject_night_operations", "inject_serum_night_operations", "night_ops_serum_main", 21600, 43200)
 
 do
     local item = content.Item {

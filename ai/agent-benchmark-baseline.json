@@ -30,7 +30,7 @@
     },
     {
       "errors": [],
-      "estimated_tokens": 3548,
+      "estimated_tokens": 3697,
       "id": "lua-api",
       "passed": true,
       "selected_routes": [

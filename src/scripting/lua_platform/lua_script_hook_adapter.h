@@ -164,6 +164,10 @@ class LuaDomainScriptPortAdapter final : public ccb::sim::scripting::IDomainScri
             std::string_view technique_id, std::string_view mod_id,
             std::string_view handler_id, const Character &attacker,
             ccb::sim::scripting::DomainPoint3 bub_ms, std::string_view phase ) override;
+        std::optional<double> invoke_magic_formula_handler(
+            std::string_view mod_id, std::string_view handler_id,
+            std::string_view magic_type_id, std::string_view phase,
+            std::string_view spell_id, const Creature *caster, double input ) override;
         std::optional<double> invoke_magic_type_number_handler(
             std::string_view magic_type_id, std::string_view phase,
             std::string_view spell_id, const Creature *caster, double input ) override;
@@ -219,6 +223,9 @@ class LuaDomainScriptPortAdapter final : public ccb::sim::scripting::IDomainScri
         bool validate_mods(
             const std::vector<ccb::sim::scripting::ModSource> &sources,
             std::string &error ) override;
+        bool list_registered_hooks(
+            const std::vector<std::string> &filter_mods,
+            bool json_output, std::ostream &out, std::string &error ) override;
         std::vector<std::string> loaded_mod_ids() const override;
         bool has_primary_mapgen_for( std::string_view terrain_id ) const override;
         bool reload_active_mods( std::string &error ) override;

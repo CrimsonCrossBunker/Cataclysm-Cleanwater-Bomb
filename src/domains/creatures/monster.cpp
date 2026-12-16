@@ -228,8 +228,11 @@ void append_monster_status_description( const monster &mon, const map &here, Cha
                                            "SHOW_OVERMAP_MOD_SOURCE" ) ) {
         const mod_manager *const mman = ( wr != nullptr && wr->worlds() != nullptr ) ?
                                         &wr->worlds()->get_mod_manager() : nullptr;
-        tmp.emplace_back( get_origin( mon.type->src, mman ) );
-        tmp.emplace_back( "--" );
+        const std::string origin = get_origin( mon.type->src, mman );
+        if( !origin.empty() ) {
+            tmp.emplace_back( origin );
+            tmp.emplace_back( "--" );
+        }
     }
     if( debug_mode ) {
         tmp.emplace_back( colorize( mon.type->id.str(), c_white ) );

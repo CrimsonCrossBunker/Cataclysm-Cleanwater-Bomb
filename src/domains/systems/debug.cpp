@@ -28,29 +28,7 @@
         #include "domains/systems/platform_win.h"
     #endif
 #endif
-#include "domains/systems/debug_split_internal.h"
-
-#if (defined(DEBUG) || defined(_DEBUG)) && !defined(NDEBUG)
-    static int debugLevel = DL_ALL;
-    static int debugClass = DC_ALL;
-#else
-    static int debugLevel = D_ERROR;
-    static int debugClass = D_MAIN;
-#endif
-
-/** Set to true when any error is logged. */
-static bool error_observed = false;
-
-
-bool debug_has_error_been_observed()
-{
-    return error_observed;
-}
-
-void debug_reset_error_observed()
-{
-    error_observed = false;
-}
+#include "domains/systems/debug_internal.h"
 
 // saved in game::serialize
 bool debug_mode = false;
@@ -119,7 +97,7 @@ std::string filter_name( debug_filter value )
 }
 } // namespace debugmode
 
-namespace
+namespace ccb::internal::debug_split
 {
 struct time_info {
     int hours;
@@ -141,11 +119,11 @@ struct time_info {
         return out;
     }
 };
-} // namespace
+} // namespace ccb::internal::debug_split
 
-static time_info get_time() noexcept;
+static ccb::internal::debug_split::time_info get_time() noexcept;
 
-namespace
+namespace ccb::internal::debug_split
 {
 struct repetition_folder {
     const char *m_filename = nullptr;
@@ -207,18 +185,64 @@ struct repetition_folder {
         return ( now_raw - old_raw ) > timeout_raw;
     }
 };
-} // namespace
 
-static repetition_folder rep_folder;
-static void output_repetitions( std::ostream &out );
-
-
-namespace ccb::internal::debug_split
+class NullStream : public std::ostream
 {
+    public:
+        NullStream() : std::ostream( nullptr ) {}
+        NullStream( const NullStream & ) = delete;
+        NullStream( NullStream && ) = delete;
+};
+
+struct DebugFile {
+    void init( DebugOutput, const cata_path &filename );
+    void deinit( repetition_folder &rep_folder );
+    std::ostream &get_file();
+    // Using shared_ptr for the type-erased deleter support, not because
+    // it needs to be shared.
+    std::shared_ptr<std::ostream> file = std::make_shared<std::ostringstream>();
+#ifdef _WIN32
+    std::shared_ptr<std::ostream> underlying_file;
+#endif
+    cata_path filename;
+};
+
+struct DebugLoggerState {
+#if (defined(DEBUG) || defined(_DEBUG)) && !defined(NDEBUG)
+    int debugLevel = DL_ALL;
+    int debugClass = DC_ALL;
+#else
+    int debugLevel = D_ERROR;
+    int debugClass = D_MAIN;
+#endif
+    /** Set to true when any error is logged. */
+    bool error_observed = false;
+    repetition_folder rep_folder;
+    DebugFile debug_file;
+#if defined(BACKTRACE)
+    // Push the first retrieved value back by a second so it won't match.
+    time_t next_backtrace = time( nullptr ) - 1;
+#endif
+    NullStream null_stream;
+
+    ~DebugLoggerState() {
+        debug_file.deinit( rep_folder );
+    }
+};
+
+static DebugLoggerState &logger_state()
+{
+    DebugProcessState &ps = process_state();
+    if( !ps.logger ) {
+        ps.logger = std::make_shared<DebugLoggerState>();
+    }
+    return *ps.logger;
+}
 
 bool record_or_fold_debugmsg( const char *filename, const char *line, const char *funcname,
                               const std::string &contextual_text )
 {
+    repetition_folder &rep_folder = logger_state().rep_folder;
     if( !rep_folder.test( filename, line, funcname, contextual_text ) ) {
         DebugLog( D_ERROR, D_MAIN ) << filename << ":" << line << " [" << funcname << "] " <<
                                     contextual_text << std::flush;
@@ -231,21 +255,34 @@ bool record_or_fold_debugmsg( const char *filename, const char *line, const char
 
 void refresh_repetition_timer()
 {
-    rep_folder.set_time();
+    logger_state().rep_folder.set_time();
 }
 
 } // namespace ccb::internal::debug_split
 
+static void output_repetitions( std::ostream &out,
+                                ccb::internal::debug_split::repetition_folder &rep_folder );
+
+bool debug_has_error_been_observed()
+{
+    return ccb::internal::debug_split::logger_state().error_observed;
+}
+
+void debug_reset_error_observed()
+{
+    ccb::internal::debug_split::logger_state().error_observed = false;
+}
+
 void limitDebugLevel( int level_bitmask )
 {
     DebugLog( DL_ALL, DC_ALL ) << "Set debug level to: " << level_bitmask;
-    debugLevel = level_bitmask;
+    ccb::internal::debug_split::logger_state().debugLevel = level_bitmask;
 }
 
 void limitDebugClass( int class_bitmask )
 {
     DebugLog( DL_ALL, DC_ALL ) << "Set debug class to: " << class_bitmask;
-    debugClass = class_bitmask;
+    ccb::internal::debug_split::logger_state().debugClass = class_bitmask;
 }
 
 // Debug only                                                       {{{1
@@ -254,36 +291,24 @@ void limitDebugClass( int class_bitmask )
 // Debug Includes                                                   {{{2
 // ---------------------------------------------------------------------
 
-// Null OStream                                                     {{{2
-// ---------------------------------------------------------------------
-
-namespace
-{
-class NullStream : public std::ostream
-{
-    public:
-        NullStream() : std::ostream( nullptr ) {}
-        NullStream( const NullStream & ) = delete;
-        NullStream( NullStream && ) = delete;
-};
-} // namespace
-
 // DebugFile OStream Wrapper                                        {{{2
 // ---------------------------------------------------------------------
 
 #if defined(_WIN32)
-static time_info get_time() noexcept
+static ccb::internal::debug_split::time_info get_time() noexcept
 {
     SYSTEMTIME time {};
 
     GetLocalTime( &time );
 
-    return time_info { static_cast<int>( time.wHour ), static_cast<int>( time.wMinute ),
-                       static_cast<int>( time.wSecond ), static_cast<int>( time.wMilliseconds )
-                     };
+    return ccb::internal::debug_split::time_info { static_cast<int>( time.wHour ),
+            static_cast<int>( time.wMinute ),
+            static_cast<int>( time.wSecond ),
+            static_cast<int>( time.wMilliseconds )
+                                                 };
 }
 #else
-static time_info get_time() noexcept
+static ccb::internal::debug_split::time_info get_time() noexcept
 {
     timeval tv;
     gettimeofday( &tv, nullptr );
@@ -292,9 +317,9 @@ static time_info get_time() noexcept
     tm current;
     localtime_r( &tt, &current );
 
-    return time_info { current.tm_hour, current.tm_min, current.tm_sec,
-                       static_cast<int>( std::lround( tv.tv_usec / 1000.0 ) )
-                     };
+    return ccb::internal::debug_split::time_info { current.tm_hour, current.tm_min, current.tm_sec,
+            static_cast<int>( std::lround( tv.tv_usec / 1000.0 ) )
+                                                 };
 }
 #endif
 
@@ -368,46 +393,30 @@ struct OutputDebugStreamA : public std::ostream {
 };
 #endif
 
-namespace
-{
-struct DebugFile {
-    void init( DebugOutput, const cata_path &filename );
-    void deinit();
-    ~DebugFile() {
-        deinit();
-    }
-    std::ostream &get_file();
-    static DebugFile &instance() {
-        static DebugFile instance;
-        return instance;
-    };
-    // Using shared_ptr for the type-erased deleter support, not because
-    // it needs to be shared.
-    std::shared_ptr<std::ostream> file = std::make_shared<std::ostringstream>();
-    cata_path filename;
-};
-} // namespace
-
 // DebugFile OStream Wrapper                                        {{{2
 // ---------------------------------------------------------------------
 
-void DebugFile::deinit()
+void ccb::internal::debug_split::DebugFile::deinit( repetition_folder &rep_folder )
 {
     if( file && file.get() != &std::cerr ) {
-        output_repetitions( *file );
+        ::output_repetitions( *file, rep_folder );
         *file << "\n";
         *file << get_time() << " : Log shutdown.\n";
         *file << "-----------------------------------------\n\n";
     }
     file.reset();
+#ifdef _WIN32
+    underlying_file.reset();
+#endif
 }
 
-std::ostream &DebugFile::get_file()
+std::ostream &ccb::internal::debug_split::DebugFile::get_file()
 {
     return *file;
 }
 
-void DebugFile::init( DebugOutput output_mode, const cata_path &filename )
+void ccb::internal::debug_split::DebugFile::init( DebugOutput output_mode,
+        const cata_path &filename )
 {
     std::shared_ptr<std::ostringstream> str_buffer = std::dynamic_pointer_cast<std::ostringstream>
         ( file );
@@ -438,8 +447,8 @@ void DebugFile::init( DebugOutput output_mode, const cata_path &filename )
             return;
     }
 #ifdef _WIN32
-    static auto keep_shared_ptr = file;
-    file = std::make_shared<OutputDebugStreamA>( file );
+    underlying_file = file;
+    file = std::make_shared<OutputDebugStreamA>( underlying_file );
 #endif
     *file << "\n\n-----------------------------------------\n";
     *file << get_time() << " : Starting log.";
@@ -502,12 +511,13 @@ void setupDebug( DebugOutput output_mode )
         limitDebugClass( cl );
     }
 
-    DebugFile::instance().init( output_mode, PATH_INFO::debug() );
+    ccb::internal::debug_split::logger_state().debug_file.init( output_mode, PATH_INFO::debug() );
 }
 
 void deinitDebug()
 {
-    DebugFile::instance().deinit();
+    auto &ls = ccb::internal::debug_split::logger_state();
+    ls.debug_file.deinit( ls.rep_folder );
 }
 
 // OStream Operators                                                {{{2
@@ -560,7 +570,8 @@ static std::ostream &operator<<( std::ostream &out, DebugClass cl )
     return out;
 }
 
-void output_repetitions( std::ostream &out )
+static void output_repetitions( std::ostream &out,
+                                ccb::internal::debug_split::repetition_folder &rep_folder )
 {
     // Need to complete the folding
     if( rep_folder.repeat_count > 0 ) {
@@ -581,36 +592,35 @@ void output_repetitions( std::ostream &out )
 
 std::ostream &DebugLog( DebugLevel lev, DebugClass cl )
 {
+    auto &ls = ccb::internal::debug_split::logger_state();
     if( lev & D_ERROR ) {
-        error_observed = true;
+        ls.error_observed = true;
     }
 
     // Error are always logged, they are important,
     // Messages from D_MAIN come from debugmsg and are equally important.
-    if( ( lev & debugLevel && cl & debugClass ) || lev & D_ERROR || cl & D_MAIN ) {
-        std::ostream &out = DebugFile::instance().get_file();
+    if( ( lev & ls.debugLevel && cl & ls.debugClass ) || lev & D_ERROR || cl & D_MAIN ) {
+        std::ostream &out = ls.debug_file.get_file();
 
-        output_repetitions( out );
+        output_repetitions( out, ls.rep_folder );
 
         out << std::endl;
         out << get_time() << " ";
         out << lev;
-        if( cl != debugClass ) {
+        if( cl != ls.debugClass ) {
             out << cl;
         }
         out << ": ";
 
         // Backtrace on error.
 #if defined(BACKTRACE)
-        // Push the first retrieved value back by a second so it won't match.
-        static time_t next_backtrace = time( nullptr ) - 1;
         time_t now = time( nullptr );
-        if( lev == D_ERROR && now >= next_backtrace ) {
+        if( lev == D_ERROR && now >= ls.next_backtrace ) {
             out << "(error message will follow backtrace)";
             debug_write_backtrace( out );
             time_t after = time( nullptr );
             // Cool down for 60s between backtrace emissions.
-            next_backtrace = after + 60;
+            ls.next_backtrace = after + 60;
             out << "Backtrace emission took " << after - now << " seconds." << std::endl;
             out << "(continued from above) " << lev << ": ";
         }
@@ -620,6 +630,5 @@ std::ostream &DebugLog( DebugLevel lev, DebugClass cl )
         return out;
     }
 
-    static NullStream null_stream;
-    return null_stream;
+    return ls.null_stream;
 }

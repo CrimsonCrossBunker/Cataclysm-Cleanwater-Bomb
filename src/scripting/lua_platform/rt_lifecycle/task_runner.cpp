@@ -3,6 +3,7 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include "scripting/lua_platform/lua_platform_values.h"
+#include "scripting/lua_platform/rt_lifecycle/task_migration.h"
 
 #include <algorithm>
 #include <cmath>
@@ -137,7 +138,7 @@ void retire_invalid_tasks( runtime &owner )
     if( !retired_task_keys.empty() ) {
         owner.tasks.erase( std::remove_if(
                                owner.tasks.begin(), owner.tasks.end(),
-        [&retired_task_keys]( const persistent_task & task ) {
+                               [&retired_task_keys]( const persistent_task & task ) {
             return retired_task_keys.count( { task.owner, task.id } ) != 0;
         } ), owner.tasks.end() );
         ccb::sim::messages::push(
@@ -187,7 +188,7 @@ bool resolve_task_actor( runtime &owner, const persistent_task &task, const std:
         const shared_ptr_fast<monster> actor_monster =
             ( owner.world_runtime != nullptr && owner.world_runtime->creatures() != nullptr )
             ? owner.world_runtime->creatures()->find_by_uid( *task.actor_monster_uid )
-            : shared_ptr_fast<monster>{};
+            : shared_ptr_fast<monster> {};
         if( !actor_monster ) {
             if( now > std::numeric_limits<std::int64_t>::max() -
                 persistent_monster_task_retry_turns ) {
@@ -265,7 +266,7 @@ bool resolve_task_participants( runtime &owner, persistent_task &dispatch_task,
                 const shared_ptr_fast<monster> value =
                     ( owner.world_runtime != nullptr && owner.world_runtime->creatures() != nullptr )
                     ? owner.world_runtime->creatures()->find_by_uid( participant.stable_id )
-                    : shared_ptr_fast<monster>{};
+                    : shared_ptr_fast<monster> {};
                 if( value ) {
                     participant_handle = platform_creature_handle( owner, *value );
                 }
@@ -389,7 +390,7 @@ sol::table build_task_dispatch_payload(
 void dispatch_due_task( runtime &owner, const persistent_task &task, const std::int64_t now )
 {
     const auto pending = std::find_if( owner.tasks.begin(), owner.tasks.end(),
-    [&task]( const persistent_task & candidate ) {
+                                       [&task]( const persistent_task & candidate ) {
         return candidate.id == task.id && candidate.owner == task.owner;
     } );
     if( pending == owner.tasks.end() ) {
@@ -456,6 +457,11 @@ void dispatch_due_task( runtime &owner, const persistent_task &task, const std::
     }
     const std::optional<std::int64_t> next_due_turn =
         schedule_recurring_next_turn( owner, task, dispatch_task, actor_handle, now );
+    if( task.handler_id == "__ccb_hook_task" ) {
+        rt_lifecycle_detail::dispatch_persistent_hook_task(
+            owner, task, actor_handle, participant_handles );
+        return;
+    }
     sol::table payload = build_task_dispatch_payload(
                              owner, task, now, next_due_turn,
                              std::move( participant_handles ), actor_handle );
@@ -470,7 +476,7 @@ void dispatch_due_task( runtime &owner, const persistent_task &task, const std::
                result.get_type() == sol::type::boolean && !result.get<bool>() ) {
         owner.tasks.erase( std::remove_if(
                                owner.tasks.begin(), owner.tasks.end(),
-        [&task]( const persistent_task & candidate ) {
+                               [&task]( const persistent_task & candidate ) {
             return candidate.id == task.id && candidate.owner == task.owner;
         } ), owner.tasks.end() );
     }
@@ -480,6 +486,7 @@ void dispatch_due_task( runtime &owner, const persistent_task &task, const std::
 
 void runtime_process_tasks()
 {
+    rt_lifecycle_detail::migrate_registered_task_handlers( detail::active_runtime_values() );
     for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
         if( !owner || !owner->world_is_ready ) {
             continue;
@@ -497,7 +504,7 @@ void runtime_process_tasks()
             }
         }
         std::sort( due.begin(), due.end(), []( const persistent_task & lhs,
-        const persistent_task & rhs ) {
+                                               const persistent_task & rhs ) {
             return std::tie( lhs.due_turn, lhs.id ) < std::tie( rhs.due_turn, rhs.id );
         } );
         for( const persistent_task &task : due ) {

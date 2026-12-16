@@ -35,8 +35,8 @@
 #include "domains/systems/magic.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "domains/map/map.h"
-#include "domains/systems/math_parser.h"
 #include "domains/systems/math_parser_diag_value.h"
+#include "scripting/lua_platform/lua_platform_loader.h"
 #include "domains/npc/npc.h"
 #include "legacy_frontends/output.h"
 #include "domains/character/pimpl.h"
@@ -727,23 +727,24 @@ std::function<std::string()> global_var( std::string vname )
 
 std::function<std::string()> math_expr( std::string expr )
 {
-    auto mp = std::make_shared<math_exp>();
-    if( !mp->parse( expr, false ) ) {
+    if( expr.empty() ) {
         return {};
     }
-    return [mp, expr = std::move( expr )]() {
-        try {
-            dialogue d( get_talker_for( get_avatar() ), nullptr );
-            const double v = mp->eval( d );
-            return string_format( "%s = %g", expr, v );
-        } catch( const std::exception &e ) {
-            std::string what = e.what();
-            const size_t nl = what.find( '\n' );
-            if( nl != std::string::npos ) {
-                what.resize( nl );
-            }
-            return string_format( "%s = ERR: %s", expr, what );
+    return [expr = std::move( expr )]() {
+        if( !cata::lua_platform::is_enabled() ) {
+            return string_format( "%s = ERR: Lua platform disabled", expr );
         }
+        const std::vector<std::string> mods = cata::lua_platform::loaded_mod_ids();
+        if( mods.empty() ) {
+            return string_format( "%s = ERR: no active Lua mods", expr );
+        }
+        std::string output;
+        std::string error;
+        if( cata::lua_platform::execute_console(
+                mods.front(), "return (" + expr + ")", output, error ) ) {
+            return string_format( "%s = %s", expr, output.empty() ? "nil" : output );
+        }
+        return string_format( "%s = ERR: %s", expr, error );
     };
 }
 

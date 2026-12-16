@@ -13,7 +13,7 @@
 #include "domains/game/world_ops.h"
 #include "domains/systems/enums.h"
 #include "domains/combat/explosion.h"
-#include "domains/systems/trapfunc_split_internal.h"
+#include "domains/systems/trapfunc_internal.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/map/mapdata.h"
 #include "domains/worldgen/mapgen_functions.h"

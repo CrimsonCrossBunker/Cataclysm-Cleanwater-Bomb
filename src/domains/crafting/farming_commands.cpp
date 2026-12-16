@@ -1,5 +1,5 @@
 #include "domains/crafting/farming.h"
-#include "domains/crafting/farming_split_internal.h"
+#include "domains/crafting/farming_internal.h"
 
 #include "activities/activity_actor_definitions.h"
 #include "activities/player_activity.h"

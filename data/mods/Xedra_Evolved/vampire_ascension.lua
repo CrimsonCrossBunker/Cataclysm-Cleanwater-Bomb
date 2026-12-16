@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local id = services.types.id
 local cleanup = require("vampire_power_cleanup")
@@ -20,18 +21,38 @@ local function advance_potency(character, effect)
     end
 end
 
+hooks.define {
+    id = "xedra:vampire_ascension.gain_ascendant_potency",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        advance_potency(character, "vampire_virus_ascendant")
+        if character.subtype == "avatar" then
+            services.messages.add(ccb.services.translate("Your eyes redden even more as you pass a point of no return."), "mixed")
+        end
+    end,
+}
+
 local function gain_ascendant_potency(character)
-    advance_potency(character, "vampire_virus_ascendant")
-    if character.subtype == "avatar" then
-        services.messages.add(ccb.services.translate("Your eyes redden even more as you pass a point of no return."), "mixed")
-    end
+    hooks.call("xedra:vampire_ascension.gain_ascendant_potency", { actor = character })
 end
 
+hooks.define {
+    id = "xedra:vampire_ascension.gain_post_mortal_potency",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        advance_potency(character, "vampire_virus_post_mortal")
+        if character.subtype == "avatar" then
+            services.messages.add(ccb.services.translate("Your thirst for blood grows, and so does your power, as you reach the final state of vampirism."), "mixed")
+        end
+    end,
+}
+
 local function gain_post_mortal_potency(character)
-    advance_potency(character, "vampire_virus_post_mortal")
-    if character.subtype == "avatar" then
-        services.messages.add(ccb.services.translate("Your thirst for blood grows, and so does your power, as you reach the final state of vampirism."), "mixed")
-    end
+    hooks.call("xedra:vampire_ascension.gain_post_mortal_potency", { actor = character })
 end
 
 local function first_active_mission(character, mission_id)
@@ -50,33 +71,44 @@ local function first_active_mission(character, mission_id)
     end
 end
 
-ccb.runtime.handler("vampire_sacrifice", function(event)
-    local character = event.actors.killer or services.characters.avatar()
-    if not value(services.mutations.has_id_text(character, "VAMPIRE3")) then
-        return
-    end
-    local mission = first_active_mission(character, "KILL_YOUR_BEST_FRIEND")
-    if not mission then
-        return
-    end
-    local ready = services.effects.get(character, id("effect", "about_to_kill_best_friend"), id("body_part", "bp_null"))
-    if not ready.ok and ready.error.code == "not_found" then
-        return
-    end
-    value(ready)
+hooks.define {
+    id = "xedra:vampire_ascension.vampire_sacrifice",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not value(services.mutations.has_id_text(character, "VAMPIRE3")) then
+            return
+        end
+        local mission = first_active_mission(character, "KILL_YOUR_BEST_FRIEND")
+        if not mission then
+            return
+        end
+        local ready = services.effects.get(character, id("effect", "about_to_kill_best_friend"), id("body_part", "bp_null"))
+        if not ready.ok and ready.error.code == "not_found" then
+            return
+        end
+        value(ready)
 
-    value(services.missions.finish(character, mission))
-    value(services.mutations.replace(character, id("mutation", "VAMPIRE4")))
-    weaknesses.grant(character, 1)
-    value(services.factions.set_reputation(id("faction", "vampire_hunters"),
-        { likes = -100, respects = -100, trusts = -100 }))
-    cleanup.remove_dream_magic(character)
-    cleanup.remove_other_supernatural_powers(character)
-    remove_drowned_morals(character)
-    gain_ascendant_potency(character)
-    if character.subtype == "avatar" then
-        services.messages.add(ccb.services.translate("You feel your thirst for blood deepen as you kill someone who fully trusted you."), "mixed")
-    end
+        value(services.missions.finish(character, mission))
+        value(services.mutations.replace(character, id("mutation", "VAMPIRE4")))
+        weaknesses.grant(character, 1)
+        value(services.factions.set_reputation(id("faction", "vampire_hunters"),
+            { likes = -100, respects = -100, trusts = -100 }))
+        cleanup.remove_dream_magic(character)
+        cleanup.remove_other_supernatural_powers(character)
+        remove_drowned_morals(character)
+        gain_ascendant_potency(character)
+        if character.subtype == "avatar" then
+            services.messages.add(ccb.services.translate("You feel your thirst for blood deepen as you kill someone who fully trusted you."), "mixed")
+        end
+    end,
+}
+
+ccb.runtime.handler("vampire_sacrifice", function(event)
+    hooks.call("xedra:vampire_ascension.vampire_sacrifice", {
+        actor = event.actors.killer or services.characters.avatar(),
+    })
 end)
 ccb.runtime.on("game:character_kills_character", "vampire_sacrifice")
 

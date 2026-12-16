@@ -1,9 +1,9 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local id = services.types.id
 local time = services.time
 local random = services.random
-local tasks = ccb.tasks
 local timers = require("character_timers")
 local weaknesses = require("vampire_weaknesses")
 
@@ -198,9 +198,9 @@ local function tier_three(character)
     end
 end
 
-local function delay_for_intensity(character, days, handler)
-    tasks.after_character_turn(character, random.native_int(time.duration(8, "hour").turns,
-        time.duration(days, "day").turns), handler)
+local function delay_for_intensity(character, days, target_hook)
+    hooks.schedule(random.native_int(time.duration(8, "hour").turns,
+        time.duration(days, "day").turns), target_hook, { actor = character })
 end
 
 local function tier_two(character)
@@ -216,7 +216,7 @@ local function tier_two(character)
         blood_desire(character)
         tier_three(character)
     end
-    delay_for_intensity(character, 15, "vampire_intensity_three_due")
+    delay_for_intensity(character, 15, "xedra:vampire_infection.move_infection_to_three")
 end
 
 local function tier_one(character)
@@ -233,22 +233,32 @@ local function tier_one(character)
         blood_desire(character)
         tier_two(character)
     end
-    delay_for_intensity(character, 5, "vampire_intensity_two_due")
+    delay_for_intensity(character, 5, "xedra:vampire_infection.move_infection_to_two")
 end
 
-local function escalate(character)
-    if intensity(character, "vampire_virus") < 0 or intensity(character, "blood_treatment") >= 0 then
-        return
-    end
-    tier_one(character)
-    tier_two(character)
-    tier_three(character)
-    tier_four(character)
-    if intensity(character, "vampire_virus_post_mortal") >= 1 and not reached_limit(character, tiers[5]) then
-        if not has(character, "BLOOD_DRINKER") or not learn_power(character, tiers[5]) then
-            blood_desire(character)
+hooks.define {
+    id = "xedra:vampire_infection.escalate",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if intensity(character, "vampire_virus") < 0 or intensity(character, "blood_treatment") >= 0 then
+            return
         end
-    end
+        tier_one(character)
+        tier_two(character)
+        tier_three(character)
+        tier_four(character)
+        if intensity(character, "vampire_virus_post_mortal") >= 1 and not reached_limit(character, tiers[5]) then
+            if not has(character, "BLOOD_DRINKER") or not learn_power(character, tiers[5]) then
+                blood_desire(character)
+            end
+        end
+    end,
+}
+
+local function escalate(character)
+    hooks.call("xedra:vampire_infection.escalate", { actor = character })
 end
 
 local function move_infection_to(character, tier)
@@ -262,8 +272,30 @@ local function move_infection_to(character, tier)
     end
 end
 
-ccb.runtime.handler("vampire_intensity_two_due", function(context) move_infection_to(context.character, 2) end)
-ccb.runtime.handler("vampire_intensity_three_due", function(context) move_infection_to(context.character, 3) end)
+hooks.define {
+    id = "xedra:vampire_infection.move_infection_to_two",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        move_infection_to(p.actor, 2)
+    end,
+}
+
+hooks.define {
+    id = "xedra:vampire_infection.move_infection_to_three",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        move_infection_to(p.actor, 3)
+    end,
+}
+
+ccb.runtime.handler("vampire_intensity_two_due", function(context)
+    hooks.call("xedra:vampire_infection.move_infection_to_two", { actor = context.character })
+end)
+ccb.runtime.handler("vampire_intensity_three_due", function(context)
+    hooks.call("xedra:vampire_infection.move_infection_to_three", { actor = context.character })
+end)
 
 local function always()
     return true
@@ -286,22 +318,30 @@ local function storm_interval(key, default_days)
     local stored = value(services.variables.get_global_number(key))
     return math.modf(stored.value or time.duration(default_days, "day").turns)
 end
-local function schedule_avatar_infection()
-    if not tasks.has_avatar_turn(avatar_handler) then
+
+hooks.define {
+    id = "xedra:vampire_infection.avatar_escalation_tick",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        escalate(p.actor)
+    end,
+}
+
+hooks.every {
+    id = "xedra:vampire_infection.avatar_escalation_tick",
+    scope = "character",
+    avatar_only = true,
+    interval = function()
         local earliest = storm_interval("ps_min_woc", 1)
         local latest = storm_interval("ps_max_woc", 2)
-        tasks.ensure_avatar_turn(random.native_int(earliest, latest), avatar_handler)
-    end
-end
+        if latest < earliest then
+            latest = earliest
+        end
+        return math.max(1, random.native_int(earliest, latest))
+    end,
+}
 
 ccb.runtime.handler(avatar_handler, function(context)
-    escalate(context.character)
-    schedule_avatar_infection()
+    hooks.call("xedra:vampire_infection.avatar_escalation_tick", { actor = context.character })
 end)
-
-ccb.runtime.handler("start_avatar_vampire_infection_timer", function(event)
-    if event.actors.character.subtype == "avatar" then
-        schedule_avatar_infection()
-    end
-end)
-ccb.runtime.on("character_ready", "start_avatar_vampire_infection_timer")

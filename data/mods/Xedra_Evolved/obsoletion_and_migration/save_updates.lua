@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local id = services.types.id
 
@@ -63,42 +64,51 @@ local function restore_knowledge(character, skill, proficiency)
     end
 end
 
+hooks.define {
+    id = "xedra:save_updates.recover_on_load",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = (p and p.actor) or services.characters.avatar()
+        if not has(character, "LILIN_TRAITS") then
+            checked(services.effects.remove(character, id("effect", "effect_lilin_no_ruach")))
+        end
+        if has(character, "WEREWOLF_ANIMAL_FORM") then
+            gain(character, "WEREWOLF_SPELLS")
+            gain(character, "WEREWOLF_MANA_TRAIT")
+        end
+        if any(character, seasonal) and not any(character, capacities) then
+            gain(character, "CHANGELING_DREAMSPARK_STORAGE_10")
+            learn(character, "changeling_gain_dreamsparks", 1)
+            set(character, "maximum_dreamdross_storage_value", 10)
+        end
+        migrate_wind_dodge(character)
+        if has(character, "WEREWOLF_ANIMAL_FORM") then
+            if number(character, "werewolf_give_xp_value") ~= 1 then
+                set(character, "werewolf_xp_threshold", 100)
+                set(character, "werewolf_give_xp_value", 1)
+            end
+            if number(character, "werewolf_give_xp_updater_value") ~= 1 then
+                set(character, "werewolf_xp_threshold_updater", 250)
+                set(character, "werewolf_give_xp_updater_value", 1)
+            end
+        end
+        for _, old in ipairs(old_effects) do
+            checked(services.effects.remove(character, id("effect", old)))
+        end
+        if number(character, "paraclesian_technology_update") ~= 1 and any(character, paraclesians) then
+            restore_knowledge(character, "computers", "prof_paraclesian_computer_understanding")
+            restore_knowledge(character, "electronics", "prof_paraclesian_electronics_understanding")
+            set(character, "paraclesian_technology_update", 1)
+        end
+        if any(character, seasonal) then
+            checked(services.recipes.learn(character, id("recipe", "prac_gramarye_changeling")))
+        end
+    end,
+}
+
 ccb.runtime.handler("recover_xedra_character_on_load", function()
-    local character = services.characters.avatar()
-    if not has(character, "LILIN_TRAITS") then
-        checked(services.effects.remove(character, id("effect", "effect_lilin_no_ruach")))
-    end
-    if has(character, "WEREWOLF_ANIMAL_FORM") then
-        gain(character, "WEREWOLF_SPELLS")
-        gain(character, "WEREWOLF_MANA_TRAIT")
-    end
-    if any(character, seasonal) and not any(character, capacities) then
-        gain(character, "CHANGELING_DREAMSPARK_STORAGE_10")
-        learn(character, "changeling_gain_dreamsparks", 1)
-        set(character, "maximum_dreamdross_storage_value", 10)
-    end
-    migrate_wind_dodge(character)
-    if has(character, "WEREWOLF_ANIMAL_FORM") then
-        if number(character, "werewolf_give_xp_value") ~= 1 then
-            set(character, "werewolf_xp_threshold", 100)
-            set(character, "werewolf_give_xp_value", 1)
-        end
-        if number(character, "werewolf_give_xp_updater_value") ~= 1 then
-            set(character, "werewolf_xp_threshold_updater", 250)
-            set(character, "werewolf_give_xp_updater_value", 1)
-        end
-    end
-    for _, old in ipairs(old_effects) do
-        checked(services.effects.remove(character, id("effect", old)))
-    end
-    if number(character, "paraclesian_technology_update") ~= 1 and any(character, paraclesians) then
-        restore_knowledge(character, "computers", "prof_paraclesian_computer_understanding")
-        restore_knowledge(character, "electronics", "prof_paraclesian_electronics_understanding")
-        set(character, "paraclesian_technology_update", 1)
-    end
-    if any(character, seasonal) then
-        checked(services.recipes.learn(character, id("recipe", "prac_gramarye_changeling")))
-    end
+    hooks.call("xedra:save_updates.recover_on_load", { actor = services.characters.avatar() })
 end)
 ccb.runtime.on("game:game_load", "recover_xedra_character_on_load")
 
@@ -107,30 +117,57 @@ local function vampiric(character)
         or checked(services.effects.has(character, id("effect", "vampire_virus"), nil, -1))
 end
 
-ccb.runtime.handler("recover_xedra_character_on_begin", function()
-    local character = services.characters.avatar()
-    if has(character, "COMMUNE_NIGHT") then learn(character, "vampire_commune_with_night_spell", 0) end
-    if number(character, "vampire_blood_scale_updated") ~= 1 then
-        local blood = id("vitamin", "human_blood_vitamin")
-        if vampiric(character) and checked(services.needs.get_vitamin(character, blood)) <= 0 then
-            checked(services.needs.set_vitamin(character, blood, 500))
+hooks.define {
+    id = "xedra:save_updates.recover_on_begin",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = (p and p.actor) or services.characters.avatar()
+        if has(character, "COMMUNE_NIGHT") then learn(character, "vampire_commune_with_night_spell", 0) end
+        if number(character, "vampire_blood_scale_updated") ~= 1 then
+            local blood = id("vitamin", "human_blood_vitamin")
+            if vampiric(character) and checked(services.needs.get_vitamin(character, blood)) <= 0 then
+                checked(services.needs.set_vitamin(character, blood, 500))
+            end
+            set(character, "vampire_blood_scale_updated", 1)
         end
-        set(character, "vampire_blood_scale_updated", 1)
-    end
-    if vampiric(character) then gain(character, "VAMPIRE_BLOOD_ARTS") end
-    if not checked(services.variables.get(character, "timer_xe_RandEnc")).exists then
-        set(character, "timer_xe_RandEnc", services.time.now().turn)
-    end
+        if vampiric(character) then gain(character, "VAMPIRE_BLOOD_ARTS") end
+        if not checked(services.variables.get(character, "timer_xe_RandEnc")).exists then
+            set(character, "timer_xe_RandEnc", services.time.now().turn)
+        end
+    end,
+}
+
+ccb.runtime.handler("recover_xedra_character_on_begin", function()
+    hooks.call("xedra:save_updates.recover_on_begin", { actor = services.characters.avatar() })
 end)
 ccb.runtime.on("game:game_begin", "recover_xedra_character_on_begin")
 
+hooks.define {
+    id = "xedra:save_updates.start_paraclesian_technology",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local character = (p and p.actor) or services.characters.avatar()
+        if any(character, paraclesians) then set(character, "paraclesian_technology_update", 1) end
+    end,
+}
+
 ccb.runtime.handler("start_xedra_paraclesian_technology", function()
-    local character = services.characters.avatar()
-    if any(character, paraclesians) then set(character, "paraclesian_technology_update", 1) end
+    hooks.call("xedra:save_updates.start_paraclesian_technology", { actor = services.characters.avatar() })
 end)
 ccb.runtime.on("game:game_start", "start_xedra_paraclesian_technology")
 
+hooks.define {
+    id = "xedra:save_updates.recover_old_vampire_torpor",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        checked(services.needs.set(p.actor, { sleepiness = 0 }))
+        checked(services.needs.set(p.actor, { sleep_deprivation = 0 }))
+    end,
+}
+
 ccb.runtime.handler("recover_old_vampire_torpor", function(task)
-    checked(services.needs.set(task.character, { sleepiness = 0 }))
-    checked(services.needs.set(task.character, { sleep_deprivation = 0 }))
+    hooks.call("xedra:save_updates.recover_old_vampire_torpor", { actor = task.character })
 end)

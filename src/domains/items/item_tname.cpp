@@ -1,5 +1,5 @@
 #include "domains/items/item_tname.h"
-#include "domains/items/item_tname_split_internal.h"
+#include "domains/items/item_tname_internal.h"
 
 #include <algorithm>
 #include <array>
@@ -501,6 +501,11 @@ std::optional<std::size_t> str_to_segment_idx( std::string const &str )
 }
 
 } // namespace
+struct ccb::domains::registries::tname_segment_cache_state {
+    tname::tname_set tns;
+    int lang_ver = INVALID_LANGUAGE_VERSION;
+};
+
 namespace tname
 {
 std::string print_segment( tname::segments segment, item const &it, unsigned int quantity,
@@ -513,13 +518,15 @@ std::string print_segment( tname::segments segment, item const &it, unsigned int
 
 tname_set const &get_tname_set()
 {
-    static tname_set tns;
-    static int lang_ver = INVALID_LANGUAGE_VERSION;
-    if( int const cur_lang_ver = detail::get_current_language_version(); lang_ver != cur_lang_ver ) {
-        lang_ver = cur_lang_ver;
-        tns.clear();
+    ccb::domains::registries::tname_segment_cache_state &cache =
+        DynamicDataLoader::get_instance()
+        .domain_state<ccb::domains::registries::tname_segment_cache_state>();
+    if( int const cur_lang_ver = detail::get_current_language_version();
+        cache.lang_ver != cur_lang_ver ) {
+        cache.lang_ver = cur_lang_ver;
+        cache.tns.clear();
         for( std::size_t i = 0; i < static_cast<std::size_t>( fixed_pos_segments ); i++ ) {
-            tns.emplace_back( static_cast<tname::segments>( i ) );
+            cache.tns.emplace_back( static_cast<tname::segments>( i ) );
         }
 
         //~ You can use this string to change the order of item name segments. The default order is:
@@ -548,14 +555,14 @@ tname_set const &get_tname_set()
                 }
             }
 
-            std::stable_sort( tns.begin(), tns.end(), segment_order( tna ) );
+            std::stable_sort( cache.tns.begin(), cache.tns.end(), segment_order( tna ) );
         }
         for( std::size_t i = static_cast<std::size_t>( fixed_pos_segments );
              i < static_cast<std::size_t>( tname::segments::last_segment ); i++ ) {
-            tns.emplace_back( static_cast<tname::segments>( i ) );
+            cache.tns.emplace_back( static_cast<tname::segments>( i ) );
         }
     }
 
-    return tns;
+    return cache.tns;
 }
 } // namespace tname

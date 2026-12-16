@@ -212,6 +212,13 @@ std::optional<TechniquePositionPlan> NullDomainScriptPort::invoke_technique_posi
     return std::nullopt;
 }
 
+std::optional<double> NullDomainScriptPort::invoke_magic_formula_handler(
+    std::string_view, std::string_view, std::string_view,
+    std::string_view, std::string_view, const Creature *, double )
+{
+    return std::nullopt;
+}
+
 std::optional<double> NullDomainScriptPort::invoke_magic_type_number_handler(
     std::string_view, std::string_view, std::string_view,
     const Creature *, double )

@@ -434,13 +434,6 @@ void script_mapgen_context::add_computer_failure(
     target->add_failure( *parsed );
 }
 
-void script_mapgen_context::add_computer_eoc(
-    const int, const int, const std::string &eoc_id )
-{
-    require_mapgen_id( eoc_id, "Lua mapgen add_computer_eoc" );
-    require_write_state();
-}
-
 void script_mapgen_context::set_computer_access_handler(
     const int x, const int y, const std::string &handler_id )
 {

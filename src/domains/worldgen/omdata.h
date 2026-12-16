@@ -288,8 +288,8 @@ struct overmap_static_spawns : public overmap_spawns {
     }
 };
 
-#include "domains/worldgen/omdata_hdr_oter.h" // IWYU pragma: export
-#include "domains/worldgen/omdata_hdr_specials.h" // IWYU pragma: export
-#include "domains/worldgen/omdata_hdr_mutable.h" // IWYU pragma: export
+#include "domains/worldgen/omdata_oter.h" // IWYU pragma: export
+#include "domains/worldgen/omdata_specials.h" // IWYU pragma: export
+#include "domains/worldgen/omdata_mutable.h" // IWYU pragma: export
 
 #endif // CATA_SRC_OMDATA_H

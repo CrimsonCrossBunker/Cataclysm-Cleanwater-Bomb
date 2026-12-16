@@ -23,7 +23,6 @@
 #include "domains/systems/cata_utility.h"
 #include "domains/character/character_id.h"
 #include "domains/systems/color.h"
-#include "domains/dialogue/condition.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/combat/damage.h"
@@ -35,11 +34,11 @@
 #include "domains/map/field.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
+#include "domains/game/init.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "domains/items/inventory.h"
 #include "domains/systems/localized_comparator.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/systems/math_parser_jmath.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/output_text.h"
 #include "domains/creatures/mongroup.h"
@@ -66,7 +65,18 @@
 #include "domains/vehicles/vpart_position.h"
 #include "domains/character/char_combat_ops.h"
 
-static std::map<spell_id, spell_migration> spell_migrations;
+struct ccb::domains::registries::spell_migration_catalog_state {
+    std::map<spell_id, spell_migration> spell_migrations;
+};
+
+namespace
+{
+std::map<spell_id, spell_migration> &spell_migrations()
+{
+    return DynamicDataLoader::get_instance()
+           .domain_state<ccb::domains::registries::spell_migration_catalog_state>().spell_migrations;
+}
+} // namespace
 
 static const json_character_flag json_flag_SUBTLE_SPELL( "SUBTLE_SPELL" );
 
@@ -377,17 +387,20 @@ void spell_migration::load( const JsonObject &jo )
     spell_migration migration;
     mandatory( jo, false, "from", migration.id_old );
     optional( jo, false, "to", migration.id_new );
-    spell_migrations[ migration.id_old ] = migration;
+    spell_migrations()[ migration.id_old ] = migration;
 }
 
 void spell_migration::reset()
 {
-    spell_migrations.clear();
+    if( auto *state = DynamicDataLoader::get_instance()
+                      .find_domain_state<ccb::domains::registries::spell_migration_catalog_state>() ) {
+        state->spell_migrations.clear();
+    }
 }
 
 void spell_migration::check()
 {
-    for( const auto &[from_id, pm] : spell_migrations ) {
+    for( const auto &[from_id, pm] : spell_migrations() ) {
         if( pm.id_new.has_value() && !pm.id_new.value().is_valid() ) {
             debugmsg( "spell migration specifies invalid id '%s'", pm.id_new.value().str() );
             continue;
@@ -397,8 +410,9 @@ void spell_migration::check()
 
 const spell_migration *spell_migration::find_migration( const spell_id &original )
 {
-    const auto migration_it = spell_migrations.find( original );
-    if( migration_it == spell_migrations.cend() ) {
+    const auto &migrations = spell_migrations();
+    const auto migration_it = migrations.find( original );
+    if( migration_it == migrations.cend() ) {
         return nullptr;
     }
     return &migration_it->second;
@@ -451,8 +465,7 @@ spell_display_summary build_spell_display_summary( const spell &sp, const Charac
         if( sp.aoe( pc ) > 0 ) {
             out.aoe_line = string_format( "%s: %d", _( "Variance" ), sp.aoe( pc ) );
         }
-    } else if( sp.effect() == "summon" || sp.effect() == "fertilize_plant" ||
-               sp.effect() == "effect_on_condition" ) {
+    } else if( sp.effect() == "summon" || sp.effect() == "fertilize_plant" ) {
         out.aoe_line = string_format( "%s: %d", aoe_string_temp, sp.aoe( pc ) );
     } else if( sp.effect() == "ter_transform" ) {
         out.aoe_line = string_format( "%s: %s", aoe_string_temp, sp.aoe_string( pc ) );

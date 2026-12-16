@@ -209,8 +209,8 @@ void npc::migrate_death_effects()
             continue;
         }
         const auto obsolete = std::remove_if( identity_.death_eocs.begin(), identity_.death_eocs.end(),
-        [legacy_id = entry.first]( const effect_on_condition_id & effect ) {
-            return effect.str() == legacy_id;
+        [legacy_id = entry.first]( const std::string & effect ) {
+            return effect == legacy_id;
         } );
         if( obsolete != identity_.death_eocs.end() ) {
             identity_.death_eocs.erase( obsolete, identity_.death_eocs.end() );

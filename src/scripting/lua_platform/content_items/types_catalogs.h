@@ -389,13 +389,6 @@ struct json_flag_definition_data {
     bool registered = false;
 };
 
-struct math_function_definition_data {
-    std::string id;
-    std::int64_t num_args = 0;
-    std::string expression;
-    bool registered = false;
-};
-
 struct material_burn_definition {
     bool immune = false;
     std::int64_t volume_ml_per_turn = 0;
@@ -583,7 +576,6 @@ using skill_display_registration = catalog_registration<skill_display_definition
 using skill_registration = catalog_registration<skill_definition_data>;
 using vitamin_registration = catalog_registration<vitamin_definition_data>;
 using json_flag_registration = catalog_registration<json_flag_definition_data>;
-using math_function_registration = catalog_registration<math_function_definition_data>;
 using material_registration = catalog_registration<material_definition_data>;
 using damage_type_registration = catalog_registration<damage_type_definition_data>;
 using ammunition_type_registration = catalog_registration<ammunition_type_definition_data>;

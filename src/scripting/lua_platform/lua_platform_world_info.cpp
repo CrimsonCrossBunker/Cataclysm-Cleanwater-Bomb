@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "scripting/lua_platform/hook_registry.h"
 #include "scripting/lua_platform/lua_platform_runtime.h"
 #include "domains/map/lightmap.h"
 #include "domains/systems/messages.h"
@@ -72,9 +73,9 @@ sol::table recent_messages(
     const std::size_t limit = message_limit( requested );
     const std::size_t total = ccb::sim::messages::size( world );
     const std::vector<std::pair<std::string, std::string>> entries =
-                limit == 0 ?
-                std::vector<std::pair<std::string, std::string>>() :
-                ccb::sim::messages::recent( world, limit );
+        limit == 0 ?
+        std::vector<std::pair<std::string, std::string>>() :
+        ccb::sim::messages::recent( world, limit );
 
     sol::state_view state( lua );
     sol::table items = state.create_table(
@@ -229,9 +230,9 @@ void validate_mod_id_text(
 {
     if( id.empty() || id.size() > 256 ||
         std::any_of( id.begin(), id.end(),
-    []( const unsigned char ch ) {
-    return ch < 0x20U || ch == 0x7fU;
-} ) ) {
+                     []( const unsigned char ch ) {
+        return ch < 0x20U || ch == 0x7fU;
+    } ) ) {
         throw std::invalid_argument(
             std::string( api_name ) +
             " id must contain 1 to 256 non-control bytes" );
@@ -350,7 +351,7 @@ void install_world_info_api(
         "recent",
         [require_read, world_runtime](
             sol::this_state lua,
-    const sol::optional<std::int64_t> &limit ) {
+            const sol::optional<std::int64_t> &limit ) {
         require_read();
         return recent_messages( lua, world_runtime ? world_runtime() : nullptr, limit );
     } );
@@ -358,7 +359,7 @@ void install_world_info_api(
         "add",
         [require_actions, has_active_callback, world_runtime](
             const std::string & message,
-    const sol::optional<std::string> &type ) {
+            const sol::optional<std::string> &type ) {
         require_actions();
         require_active_callback(
             has_active_callback, "services.messages.add" );
@@ -369,7 +370,7 @@ void install_world_info_api(
     sol::table constants = state.create_table();
     constants.set_function(
         "snapshot",
-    [require_read]( sol::this_state lua ) {
+        [require_read]( sol::this_state lua ) {
         require_read();
         return constants_snapshot( lua );
     } );
@@ -380,8 +381,9 @@ void install_world_info_api(
         "int",
         [require_read, has_active_callback, world_runtime](
             const std::int64_t minimum,
-    const std::int64_t maximum ) {
+            const std::int64_t maximum ) {
         require_read();
+        require_hook_registry_purity( active_hook_registry().get(), "services.random.int" );
         require_active_callback(
             has_active_callback, "services.random.int" );
         return random_integer( minimum, maximum, world_runtime ? world_runtime() : nullptr );
@@ -390,8 +392,9 @@ void install_world_info_api(
         "chance",
         [require_read, has_active_callback, world_runtime](
             const std::int64_t numerator,
-    const std::int64_t denominator ) {
+            const std::int64_t denominator ) {
         require_read();
+        require_hook_registry_purity( active_hook_registry().get(), "services.random.chance" );
         require_active_callback(
             has_active_callback, "services.random.chance" );
         return random_chance( numerator, denominator, world_runtime ? world_runtime() : nullptr );
@@ -400,8 +403,9 @@ void install_world_info_api(
         "real",
         [require_read, has_active_callback, world_runtime](
             const double minimum,
-    const double maximum ) {
+            const double maximum ) {
         require_read();
+        require_hook_registry_purity( active_hook_registry().get(), "services.random.real" );
         require_active_callback(
             has_active_callback, "services.random.real" );
         return random_real( minimum, maximum, world_runtime ? world_runtime() : nullptr );
@@ -411,7 +415,7 @@ void install_world_info_api(
     sol::table options = state.create_table();
     options.set_function(
         "get",
-    [require_read, world_runtime]( const std::string & name ) {
+        [require_read, world_runtime]( const std::string & name ) {
         require_read();
         return option_string( name, world_runtime ? world_runtime() : nullptr );
     } );
@@ -420,13 +424,13 @@ void install_world_info_api(
     sol::table mods = state.create_table();
     mods.set_function(
         "is_active",
-    [require_read, world_runtime]( const std::string & id ) {
+        [require_read, world_runtime]( const std::string & id ) {
         require_read();
         return mod_is_active( id, world_runtime ? world_runtime() : nullptr );
     } );
     mods.set_function(
         "active",
-    [require_read, world_runtime]( sol::this_state lua ) {
+        [require_read, world_runtime]( sol::this_state lua ) {
         require_read();
         return active_mods( lua, world_runtime ? world_runtime() : nullptr );
     } );
@@ -435,7 +439,7 @@ void install_world_info_api(
     sol::table safety = state.create_table();
     safety.set_function(
         "snapshot",
-    [require_read, world_runtime]( sol::this_state lua ) {
+        [require_read, world_runtime]( sol::this_state lua ) {
         require_read();
         return safety_snapshot( lua, world_runtime ? world_runtime() : nullptr );
     } );

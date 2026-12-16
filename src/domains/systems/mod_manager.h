@@ -241,10 +241,22 @@ template<typename src_id>
 std::string get_origin( const std::vector<std::pair<src_id, mod_id>> &src,
                         const mod_manager *const mman )
 {
-    std::string origin_str = enumerate_as_string( src.begin(),
-    src.end(), [mman]( const std::pair<src_id, mod_id> &source ) {
+    std::vector<std::string> origins;
+    origins.reserve( src.size() );
+    for( const std::pair<src_id, mod_id> &source : src ) {
         const MOD_INFORMATION *const mod = mman != nullptr ? mman->find_mod( source.second ) : nullptr;
-        return string_format( "'%s'", mod != nullptr ? mod->name() : source.second.str() );
+        if( source.second.str() == "ccb" || source.second.str() == "Migrated_Core" ||
+            ( mod != nullptr && mod->core ) ) {
+            continue;
+        }
+        origins.push_back( string_format( "'%s'", mod != nullptr ? mod->name() : source.second.str() ) );
+    }
+    if( origins.empty() ) {
+        return std::string();
+    }
+    std::string origin_str = enumerate_as_string( origins.begin(), origins.end(),
+    []( const std::string & entry ) {
+        return entry;
     }, enumeration_conjunction::arrow );
     return string_format( _( "Origin: %s" ), origin_str );
 }

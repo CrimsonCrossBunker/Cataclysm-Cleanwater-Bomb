@@ -1,31 +1,31 @@
 {
   "schema_version": 1,
-  "git_head": "8d5b6a0709561d1c525404f2ea3d37793565c4b5",
-  "timestamp_utc": "2026-12-11T12:18:33Z",
+  "git_head": "aa2f831f825b4039fba1c73779b33f0fefe6de32",
+  "timestamp_utc": "2026-12-15T18:51:01Z",
   "seed": 20261125,
   "filter": "~[.]",
-  "workers": 8,
+  "workers": 3,
   "batch_size": 60,
   "order": "lex",
   "batches": [
-    "~[.] (8 parallel isolated workers, batch_size=60, --drop-world --rng-seed 20261125)"
+    "~[.] (8 shards in 3 sequential <=3-worker batches 3+3+2, batch_size=60, --drop-world --rng-seed 20261125, dev-tests LOCALIZE=ON)"
   ],
-  "total_listed": 4444,
-  "hidden_dot_tests_excluded": 123,
-  "executed_total": 4444,
+  "total_listed": 4468,
+  "hidden_dot_tests_excluded": 124,
+  "executed_total": 4468,
   "reproducible": true,
   "counts": {
-    "passed": 4407,
-    "failed": 37,
+    "passed": 4432,
+    "failed": 36,
     "skipped": 0,
     "aborted": 0,
     "flaky": 0,
-    "upstream_master_also_fails": 35,
-    "ccb_lua_migration_regression": 2
+    "upstream_master_also_fails": 36,
+    "ccb_lua_migration_regression": 0
   },
   "timings_sec": {
-    "wall_total": 1037.161,
-    "batch_wall_sum": 5500.79
+    "wall_total": 1639.533,
+    "batch_wall_sum": 3758.086
   },
   "failure_classifications": {
     "Racking_and_unracking_tests": {
@@ -66,6 +66,20 @@
         "../tests/north_america_ecology_test.cpp:462: om->ter( { 40, 28, 0 } ) == oter_id( \"road_ns\" ) -> int_id( \"field\" ) == int_id( \"road_ns\" )"
       ],
       "master_ref_total_failed_assertions": 1
+    },
+    "atlas_subsoil_uses_permafrost_and_annual_normals": {
+      "category": "upstream_master_also_fails",
+      "rc4_failure_summary": [
+        "../../../tests/north_america_test.cpp:196: north_america::permafrost_coverage_at( point_abs_ms( -2306833, -4917212 ) ) == 95 -> 100 == 95"
+      ],
+      "rc4_total_failed_assertions": 1,
+      "master_ref_commit": "eee29a1f067d7477f055af0f203c69f0f09504c2",
+      "master_ref_exit_code": 1,
+      "master_ref_failure_summary": [
+        "../../../tests/north_america_test.cpp:196: north_america::permafrost_coverage_at( point_abs_ms( -2306833, -4917212 ) ) == 95 -> 100 == 95"
+      ],
+      "master_ref_total_failed_assertions": 1,
+      "note": "Introduced on upstream master by PR #1431 (d61e97a4784, ported in 8d65937167c) without updating tests/north_america_test.cpp."
     },
     "close_activity_resolves_fake_vehicle_doors": {
       "category": "upstream_master_also_fails",
@@ -187,16 +201,6 @@
       ],
       "master_ref_total_failed_assertions": 41
     },
-    "godco_fungus_mission_clears_preexisting_weeds": {
-      "category": "ccb_lua_migration_regression",
-      "rc4_failure_summary": [
-        "../../../tests/godco_fungus_mapgen_test.cpp:23: Exception: data/json/npcs/godco/godco_missions.json does not exist."
-      ],
-      "rc4_total_failed_assertions": 1,
-      "master_ref_commit": "3d5afece9c0f7a680899e151f659b02e6b8eeb1d",
-      "master_ref_exit_code": 0,
-      "reason": "tests/godco_fungus_mapgen_test.cpp:32-33 calls json_loader::from_path(json/npcs/godco/godco_missions.json) directly on disk; CCB migrated godco_missions.json to data/json/npcs/godco/godco_missions.data.lua (which preserves ERASE_FURNITURE_BEFORE_PLACING_TERRAIN at line 524), so raw .json path lookup throws while master passes."
-    },
     "grenade_vs_vehicle": {
       "category": "upstream_master_also_fails",
       "rc4_failure_summary": [
@@ -223,16 +227,6 @@
         "../tests/mp_inventory_activity_test.cpp:8354: entries.size() == 1 -> 3 == 1"
       ],
       "master_ref_total_failed_assertions": 1
-    },
-    "native_fidget_spinner_inline_eoc_returns_zero_for_avatar_and_null_alpha": {
-      "category": "ccb_lua_migration_regression",
-      "rc4_failure_summary": [
-        "../../../tests/lua_platform_item_use_message_semantics_test.cpp:161: diagnostic, Catch::Contains( \"Tried to use an invalid alpha talker\" ) -> \"\" contains: \"Tried to use an invalid alpha talker\""
-      ],
-      "rc4_total_failed_assertions": 1,
-      "master_ref_commit": "3d5afece9c0f7a680899e151f659b02e6b8eeb1d",
-      "master_ref_exit_code": 0,
-      "reason": "tests/lua_platform_item_use_message_semantics_test.cpp:159-161 expects legacy JSON inline EOC debugmsg \"Tried to use an invalid alpha talker\" on nullptr user; CCB Lua-first item handler safely returns 0 on nil user without emitting the legacy talker debugmsg while master inline EOC passes."
     },
     "north_america_plans_connected_street_classes": {
       "category": "upstream_master_also_fails",
@@ -279,6 +273,22 @@
       ],
       "master_ref_total_failed_assertions": 4
     },
+    "prairie_soil_keeps_its_terrain_through_planting": {
+      "category": "upstream_master_also_fails",
+      "rc4_failure_summary": [
+        "../../../tests/north_america_test.cpp:84: north_america::mapped_soil_at( point_abs_ms( -2341315, -1609560 ) ) == prairie -> string_id( \"t_atlas_soil_heavy_clay\" )\n==\nstring_id( \"t_atlas_soil_prairie\" )",
+        "../../../tests/north_america_test.cpp:86: north_america::mapped_soil_at( point_abs_ms( -2660946, -1974662 ) ) == prairie -> string_id( \"t_atlas_soil_heavy_clay\" )\n==\nstring_id( \"t_atlas_soil_prairie\" )"
+      ],
+      "rc4_total_failed_assertions": 2,
+      "master_ref_commit": "eee29a1f067d7477f055af0f203c69f0f09504c2",
+      "master_ref_exit_code": 2,
+      "master_ref_failure_summary": [
+        "../../../tests/north_america_test.cpp:84: north_america::mapped_soil_at( point_abs_ms( -2341315, -1609560 ) ) == prairie -> string_id( \"t_atlas_soil_heavy_clay\" )\n==\nstring_id( \"t_atlas_soil_prairie\" )",
+        "../../../tests/north_america_test.cpp:86: north_america::mapped_soil_at( point_abs_ms( -2660946, -1974662 ) ) == prairie -> string_id( \"t_atlas_soil_heavy_clay\" )\n==\nstring_id( \"t_atlas_soil_prairie\" )"
+      ],
+      "master_ref_total_failed_assertions": 2,
+      "note": "Introduced on upstream master by PR #1431 (d61e97a4784, ported in 8d65937167c) without updating tests/north_america_test.cpp."
+    },
     "removing_vehicle_part_clears_its_fake_from_map_cache": {
       "category": "upstream_master_also_fails",
       "rc4_failure_summary": [
@@ -306,27 +316,6 @@
         "../tests/vehicle_interact_test.cpp:183: can_repair == expect_craftable -> true == false"
       ],
       "master_ref_total_failed_assertions": 1
-    },
-    "road_vehicle_drives_over_railroad_tracks": {
-      "category": "upstream_master_also_fails",
-      "rc4_failure_summary": [
-        "../../../tests/vehicle_railroad_crossing_test.cpp:124: veh->bub_part_pos( here, part.part_index() ) == original_positions[part.part_index()] + displacement -> (58,59,0) == (57,59,0)",
-        "../../../tests/vehicle_railroad_crossing_test.cpp:124: veh->bub_part_pos( here, part.part_index() ) == original_positions[part.part_index()] + displacement -> (58,61,0) == (57,61,0)",
-        "../../../tests/vehicle_railroad_crossing_test.cpp:124: veh->bub_part_pos( here, part.part_index() ) == original_positions[part.part_index()] + displacement -> (58,60,0) == (57,60,0)",
-        "../../../tests/vehicle_railroad_crossing_test.cpp:124: veh->bub_part_pos( here, part.part_index() ) == original_positions[part.part_index()] + displacement -> (60,59,0) == (59,59,0)",
-        "../../../tests/vehicle_railroad_crossing_test.cpp:124: veh->bub_part_pos( here, part.part_index() ) == original_positions[part.part_index()] + displacement -> (60,61,0) == (59,61,0)"
-      ],
-      "rc4_total_failed_assertions": 200,
-      "master_ref_commit": "3d5afece9c0f7a680899e151f659b02e6b8eeb1d",
-      "master_ref_exit_code": 200,
-      "master_ref_failure_summary": [
-        "../tests/vehicle_railroad_crossing_test.cpp:118: veh->bub_part_pos( here, part.part_index() ) == original_positions[part.part_index()] + displacement -> (58,59,0) == (57,59,0)",
-        "../tests/vehicle_railroad_crossing_test.cpp:118: veh->bub_part_pos( here, part.part_index() ) == original_positions[part.part_index()] + displacement -> (58,61,0) == (57,61,0)",
-        "../tests/vehicle_railroad_crossing_test.cpp:118: veh->bub_part_pos( here, part.part_index() ) == original_positions[part.part_index()] + displacement -> (58,60,0) == (57,60,0)",
-        "../tests/vehicle_railroad_crossing_test.cpp:118: veh->bub_part_pos( here, part.part_index() ) == original_positions[part.part_index()] + displacement -> (60,59,0) == (59,59,0)",
-        "../tests/vehicle_railroad_crossing_test.cpp:118: veh->bub_part_pos( here, part.part_index() ) == original_positions[part.part_index()] + displacement -> (60,61,0) == (59,61,0)"
-      ],
-      "master_ref_total_failed_assertions": 200
     },
     "uncraft_sanity_check": {
       "category": "upstream_master_also_fails",
@@ -603,6 +592,7 @@
     "Racking_and_unracking_tests",
     "atlas_curved_bridge_deck_is_generated_above_water",
     "atlas_highways_reserve_multiple_overmap_columns",
+    "atlas_subsoil_uses_permafrost_and_annual_normals",
     "close_activity_resolves_fake_vehicle_doors",
     "crop_existing_stage_and_missing_timestamp_are_preserved",
     "crop_fertilizing_settles_the_pending_partial_hour",
@@ -611,16 +601,14 @@
     "double_decker_rv_has_usable_stairs",
     "ensure_fake_parts_enable_on_place",
     "ensure_fake_parts_enable_on_turn",
-    "godco_fungus_mission_clears_preexisting_weeds",
     "grenade_vs_vehicle",
     "native_appliance_callback_uses_owned_command_and_stable_hardware_identity",
-    "native_fidget_spinner_inline_eoc_returns_zero_for_avatar_and_null_alpha",
     "north_america_plans_connected_street_classes",
     "open_and_close_fake_doors",
     "owned_dishwasher_preserves_content_rules_and_mixed_source_selection",
+    "prairie_soil_keeps_its_terrain_through_planting",
     "removing_vehicle_part_clears_its_fake_from_map_cache",
     "repair_vehicle_part",
-    "road_vehicle_drives_over_railroad_tracks",
     "uncraft_sanity_check",
     "vehicle_collision_applies_damage_to_fake_parent",
     "vehicle_drag",
@@ -954,7 +942,6 @@
     "atlas_special_placement_does_not_generate_neighbor_overmaps",
     "atlas_start_clearance_measures_from_the_city_edge",
     "atlas_start_reveals_only_existing_overmaps",
-    "atlas_subsoil_uses_permafrost_and_annual_normals",
     "attention_recipe_loads_attention_field",
     "attention_recipe_loads_max_time_and_grace_period",
     "attention_recipe_with_quality_loads_quality_requirement",
@@ -1146,7 +1133,8 @@
     "capacity_mods_on_magazine_well_diagnosed",
     "capacity_mods_reflected_in_item_name",
     "capacity_mods_survive_save_load_roundtrip",
-    "capture_eoc_trace_ring",
+    "capture_hook_trace_from_hook_registry_dispatch",
+    "capture_hook_trace_ring",
     "capture_json_escape_produces_valid_json",
     "capture_json_escape_round_trip",
     "capture_jsonl_byte_counter_rebase_on_existing_file",
@@ -1330,8 +1318,8 @@
     "consume_menu_discards_legacy_item_locations_without_resolving_them",
     "consume_menu_only_persists_cursor_and_filters",
     "consume_shots_and_consume_tool_uses_drain_per_pocket",
-    "consumption_count_math_function",
-    "consumption_count_total_math_function",
+    "consumption_count_lua_service",
+    "consumption_count_total_lua_service",
     "consumption_mods_combine_order_independent",
     "consumption_results_restore_needs_without_client_ingestion_or_stale_overwrite",
     "container_stacking_does_not_discard_liquid_ownership",
@@ -1865,6 +1853,7 @@
     "glide_choice_preview_does_not_try_to_escape_restraints",
     "glide_start_callback_preserves_its_replacement_activity_and_removes_flight_effect",
     "glyph_shelf_packer_fills_rows_then_pages",
+    "godco_fungus_mission_clears_preexisting_weeds",
     "goto_order_beats_generic_follow",
     "gpu_backend_choices_start_with_automatic_and_list_sdl_drivers",
     "gpu_backend_hint_follows_the_option_unless_the_environment_sets_one",
@@ -2259,6 +2248,8 @@
     "lua_first_enchantment_vision_reads_range_and_target_without_live_handles",
     "lua_first_resolves_deferred_native_item_parents_before_validation",
     "lua_first_shopkeeper_whitelist_supports_bounded_item_predicates",
+    "lua_l5_event_hooks_cross_mod_override_and_wrap",
+    "lua_l5_event_hooks_persistent_task_migration_round_trip",
     "lua_migrated_npc_nearby_and_service_conditions_match_native",
     "lua_migrated_social_conditions_match_native_talker_slots",
     "lua_migration_indirect_string_native_pointer_baseline",
@@ -2413,11 +2404,11 @@
     "lua_platform_emitted_indirect_math_reads_match_native_pointer_resolution",
     "lua_platform_emitted_math_random_calls_match_native_rounding_errors_and_game_stream",
     "lua_platform_emitted_math_variables_match_native_expression_failure_and_scopes",
-    "lua_platform_environment_add_field_area_matches_native_f_field",
+    "lua_platform_environment_add_field_area_matches_native_area_logic",
     "lua_platform_environment_line_of_sight_matches_map_semantics",
     "lua_platform_environment_set_furniture_matches_bounded_map_semantics",
-    "lua_platform_environment_set_terrain_matches_native_eoc_area_semantics",
-    "lua_platform_environment_set_trap_area_matches_native_f_set_trap",
+    "lua_platform_environment_set_terrain_matches_native_area_semantics",
+    "lua_platform_environment_set_trap_area_matches_native_area_logic",
     "lua_platform_environment_strings_match_native_predicates",
     "lua_platform_eoc_call_and_vars_dispatch",
     "lua_platform_equipment_atomic_swap",
@@ -2457,6 +2448,18 @@
     "lua_platform_grapple_authoring_validates_and_rolls_back",
     "lua_platform_grapple_execution_uses_plan_without_double_charging",
     "lua_platform_gratitude_matches_native_attitude_topic_and_bounds",
+    "lua_platform_hooks_cross_state_marshalling_and_closure_rejection",
+    "lua_platform_hooks_cross_state_schedule_chain_and_optional_provider",
+    "lua_platform_hooks_depth_freeze_and_purity_enforcement",
+    "lua_platform_hooks_override_onion_sibling_and_lifecycle_order",
+    "lua_platform_hooks_rc5_cross_mod_and_table_payload_regressions",
+    "lua_platform_hooks_rc_save_migration_and_recurring_key_preservation",
+    "lua_platform_hooks_registration_prefix_schema_and_pre_freeze_errors",
+    "lua_platform_hooks_reversed_sibling_order_and_single_state_fast_path",
+    "lua_platform_hooks_stage3_audited_helpers_and_npc_loops",
+    "lua_platform_hooks_stage3_native_queries_and_multi_provider",
+    "lua_platform_hooks_stage3_prevent_death_and_cross_mod_interactions",
+    "lua_platform_hooks_stage3_real_task_handlers_migration",
     "lua_platform_hooks_use_semantic_participant_fields",
     "lua_platform_horde_monsters_native_order",
     "lua_platform_hordes_alert_entity_commits_with_before_and_after",
@@ -2515,6 +2518,7 @@
     "lua_platform_location_revert_matches_native_queue_and_range",
     "lua_platform_location_revert_provider_owns_snapshots_and_runs_synchronously",
     "lua_platform_location_revert_survives_native_save_and_actualizes",
+    "lua_platform_luals_reflection_matches_live_vm_and_usertypes",
     "lua_platform_map_holder_page_and_transfer_require_the_same_token",
     "lua_platform_map_mutation_invalidates_token_cursor_and_quote",
     "lua_platform_map_tile_edits_are_atomic_and_rollback",
@@ -2600,6 +2604,7 @@
     "lua_platform_npc_identity_generation_rejects_id_replacement",
     "lua_platform_npc_identity_generation_rejects_same_id_replacement",
     "lua_platform_npc_jobs_match_native_assignment",
+    "lua_platform_npc_mission_dialogue_predicates_and_stale_missions",
     "lua_platform_npc_mission_provider_lifecycle_is_generation_safe",
     "lua_platform_npc_mission_provider_preflights_exact_owner_and_rollback",
     "lua_platform_npc_mission_reward_calls_native_no_selection_path",
@@ -2651,7 +2656,9 @@
     "lua_platform_preserves_absent_mod_task_counters_and_reads_legacy_records",
     "lua_platform_profession_rejects_invalid_trait_references",
     "lua_platform_profession_resolves_staged_traits",
-    "lua_platform_proficiency_query_matches_native_id_sources",
+    "lua_platform_proficiency_query_matches_literal_and_registry_sources",
+    "lua_platform_proficiency_query_matches_native_variable_sources",
+    "lua_platform_proficiency_technique_sampling_matches_native_rng",
     "lua_platform_progression_grant_random_missing_matches_native_roll_remainder",
     "lua_platform_purchased_pet_matches_native_spawn_and_disposition",
     "lua_platform_pure_math_conditions_match_native_comparison_and_truth",
@@ -2886,10 +2893,6 @@
     "match_include_exclude_excludes_only",
     "match_include_exclude_mixed_rules",
     "material_recipe_preview_matches_the_exhaustive_listing",
-    "math_parser_dialogue_integration",
-    "math_parser_hunger_and_daily_health",
-    "math_parser_limb_score_optional_type",
-    "math_parser_parsing",
     "max_container_volume",
     "max_effective_intensity",
     "max_item_length",
@@ -3196,6 +3199,7 @@
     "native_engine_start_checks_actual_driver_limbs",
     "native_faucet_menu_uses_readonly_queries_and_owned_drinking",
     "native_feedback_survives_full_logs_and_replays_without_advancing_gameplay_rng",
+    "native_fidget_spinner_inline_eoc_returns_zero_for_avatar_and_null_alpha",
     "native_furniture_drag_uses_operator_strength_and_moves_container_contents",
     "native_hauling_setup_and_completion_use_the_operator",
     "native_invalid_legacy_number_diagnostic_names_value_and_requested_type",
@@ -3833,7 +3837,6 @@
     "practice_recipe_description_above_limit",
     "practice_recipe_description_below_limit",
     "practice_recipe_description_non_practice_recipe",
-    "prairie_soil_keeps_its_terrain_through_planting",
     "prefetch_budget_failure_is_a_retryable_cache_miss",
     "prefetch_cancel_and_reissue_do_not_publish_old_request_bytes",
     "prefetch_clear_joins_active_work_and_lazy_restart_preserves_pause",
@@ -4152,6 +4155,7 @@
     "rm13_power_mod_consumes_external_energy",
     "rm13_power_mod_preserves_preexisting_battery",
     "rm13_power_mod_removes_only_battery_well",
+    "road_vehicle_drives_over_railroad_tracks",
     "road_vehicle_railroad_track_collision",
     "roll_remainder_distribution",
     "room_heat_survives_weather_save_load",
@@ -4364,6 +4368,17 @@
     "stacking_cash_cards",
     "stacking_over_time",
     "stacking_preserves_ownership",
+    "stage_e_dual_mode_choice_session_isolation",
+    "stage_e_p0_01_multi_turn_aim_timeout_fire_and_bow_ras",
+    "stage_e_p0_02_multi_ammo_reload_and_mid_aim_reload_requested",
+    "stage_e_p0_03_targeted_and_self_cast_spells",
+    "stage_e_p0_06_nearby_book_recipe_and_batch_crafting",
+    "stage_e_p0_07_p0_08_clean_water_craft_and_unload_container",
+    "stage_e_p0_12_multi_turn_npc_dialogue_no_bounce_or_duplicate_reward",
+    "stage_e_p0_16_hooks_every_eoc_deact_wakeup_on_condition_change",
+    "stage_e_p0_17_intermittent_every_enchantment_save_load_roundtrip",
+    "stage_e_p0_18_p1_15_knockback_monster_furniture_dialogue_and_randenc",
+    "stage_e_p0_19_p1_14_p2_07_display_origin_and_path_info",
     "stair_peek_query_and_payment_never_execute_vertical_movement",
     "stair_search_is_relative_to_operator_not_host",
     "stamina_burn_for_movement",
@@ -4692,8 +4707,6 @@
     "uppercase_string",
     "ups_available_energy_includes_partial_battery_charges",
     "ups_fuel_sources_keep_charge_based_availability",
-    "upstream_hunger_math_preserves_character_scopes",
-    "upstream_morale_math_preserves_ccb_unmodified_morale",
     "upstream_nullable_weight_query_preserves_dropped_weight",
     "upstream_vehicle_iterators_keep_independent_copy_positions",
     "ursine_honey",

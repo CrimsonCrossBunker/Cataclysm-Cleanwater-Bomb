@@ -28,7 +28,7 @@
 #include "domains/systems/rng.h"
 #include "domains/systems/type_id.h"
 #include "domains/worldgen/mapgen.h"
-#include "domains/worldgen/mapgen_hdr_patches_and_helpers.h"
+#include "domains/worldgen/mapgen_patches_helpers.h"
 #include "domains/worldgen/north_america.h"
 #include "domains/worldgen/north_america_ecology.h"
 #include "domains/worldgen/north_america_elevation.h"

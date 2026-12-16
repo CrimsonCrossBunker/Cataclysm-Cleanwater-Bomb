@@ -37,29 +37,63 @@ ccb.runtime.handler("xedrawood_psychic_on_damage", function(payload)
     end
 end, 1)
 
--- Native damage-type definitions
-do
-local definition = content.DamageType {
-    id = "psychic_damage",
-    name = ccb.content.text("psychic"),
-    magic_color = "white",
-    physical = false,
-}
-definition:on_damage("xedrawood_psychic_on_damage")
-content.add(definition)
+local function add_damage_types(entries)
+    for _, spec in ipairs(entries) do
+        local fields = {}
+        for key, value in pairs(spec) do
+            if key ~= "calls" then
+                fields[key] = value
+            end
+        end
+        local entry = content.DamageType(fields)
+        if spec.calls then
+            for _, call in ipairs(spec.calls) do
+                entry[call[1]](entry, table.unpack(call, 2))
+            end
+        end
+        content.add(entry)
+    end
 end
 
--- Native damage-info order definitions
-do
-local definition = content.DamageInfoOrder {
-    id = "psychic_damage",
-    display = "detailed",
-    verb = ccb.content.text("mindblasting"),
+add_damage_types {
+    {
+        id = "psychic_damage",
+        name = ccb.content.text("psychic"),
+        magic_color = "white",
+        physical = false,
+        calls = { { "on_damage", "xedrawood_psychic_on_damage" } },
+    },
 }
-definition:section("bionic", 999900, false)
-definition:section("protection", 999900, false)
-definition:section("pet_protection", 999900, false)
-definition:section("melee", 999900, false)
-definition:section("ablative", 999900, false)
-content.add(definition)
+
+local function add_damage_info_orders(entries)
+    for _, spec in ipairs(entries) do
+        local fields = {}
+        for key, value in pairs(spec) do
+            if key ~= "calls" then
+                fields[key] = value
+            end
+        end
+        local entry = content.DamageInfoOrder(fields)
+        if spec.calls then
+            for _, call in ipairs(spec.calls) do
+                entry[call[1]](entry, table.unpack(call, 2))
+            end
+        end
+        content.add(entry)
+    end
 end
+
+add_damage_info_orders {
+    {
+        id = "psychic_damage",
+        display = "detailed",
+        verb = ccb.content.text("mindblasting"),
+        calls = {
+            { "section", "bionic", 999900, false },
+            { "section", "protection", 999900, false },
+            { "section", "pet_protection", 999900, false },
+            { "section", "melee", 999900, false },
+            { "section", "ablative", 999900, false },
+        },
+    },
+}

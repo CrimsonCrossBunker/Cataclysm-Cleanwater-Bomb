@@ -12,7 +12,7 @@
 
 #include "domains/items/ammo.h"
 #include "domains/systems/cata_assert.h"
-#include "domains/vehicles/veh_type_split_internal.h"
+#include "domains/vehicles/veh_type_internal.h"
 #include "domains/map/clzones.h"
 #include "domains/systems/color.h"
 #include "domains/combat/damage.h"

@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local id = services.types.id
 local runtime = ccb.runtime
@@ -47,42 +48,79 @@ local time_enemies = {
     mon_zombie_monochrome = 5, mon_zombie_master = 5, mon_zombie_necro_boomer = 5, mon_xe_unicorn = 5, mon_xe_unicorn_foal = 5,
 }
 
+hooks.define {
+    id = "xedra:chronomancy.gain_insight_on_kill",
+    kind = "action",
+    params = { actor = "character", victim_type = "string?" },
+    run = function(p)
+        local character = p.actor
+        if has_trait(character, "VAMPIRE") then return end
+        local amount = p.victim_type and time_enemies[p.victim_type] or nil
+        if amount and has_trait(character, "XEDRA_CHRONOMANCER") then
+            add_insight(character, amount)
+            if show_insight(character) then
+                local message
+                if amount == 50 then message = ccb.services.translate("You gain a large amount of insight into the workings of time!")
+                elseif amount == 10 then message = ccb.services.translate("You gain a medium amount of insight into the workings of time.")
+                else message = ccb.services.translate("You gain a small amount of insight into the workings of time.") end
+                services.messages.add(message, "info")
+            end
+        end
+        if has_effect(character, "effect_chronomancy_field") then
+            add_insight(character, 1)
+            if show_insight(character) then
+                services.messages.add(ccb.services.translate("You gain a tiny amount of insight into the workings of time."), "info")
+            end
+        end
+    end,
+}
+
 runtime.handler("gain_chronomantic_insight_on_kill", function(event)
-    local character = event_character(event)
-    if has_trait(character, "VAMPIRE") then return end
-    local amount = time_enemies[event.data.victim_type]
-    if amount and has_trait(character, "XEDRA_CHRONOMANCER") then
-        add_insight(character, amount)
-        if show_insight(character) then
-            local message
-            if amount == 50 then message = ccb.services.translate("You gain a large amount of insight into the workings of time!")
-            elseif amount == 10 then message = ccb.services.translate("You gain a medium amount of insight into the workings of time.")
-            else message = ccb.services.translate("You gain a small amount of insight into the workings of time.") end
-            services.messages.add(message, "info")
-        end
-    end
-    if has_effect(character, "effect_chronomancy_field") then
-        add_insight(character, 1)
-        if show_insight(character) then
-            services.messages.add(ccb.services.translate("You gain a tiny amount of insight into the workings of time."), "info")
-        end
-    end
+    hooks.call("xedra:chronomancy.gain_insight_on_kill", {
+        actor = event_character(event),
+        victim_type = event.data and event.data.victim_type or nil,
+    })
 end)
 runtime.on("game:character_kills_monster", "gain_chronomantic_insight_on_kill")
 
+hooks.define {
+    id = "xedra:chronomancy.maintain_field",
+    kind = "action",
+    params = { actor = "character", school = "string?", difficulty = "number?" },
+    run = function(p)
+        if p.school == "XEDRA_CHRONOMANCER" then
+            local difficulty = p.difficulty or 0
+            apply(p.actor, "effect_chronomancy_field", difficulty * 8,
+                { intensity = math.modf(difficulty * 1.5) })
+        end
+    end,
+}
+
 runtime.handler("maintain_chronomantic_field", function(event)
-    if event.data.school == "XEDRA_CHRONOMANCER" then
-        local difficulty = event.data.difficulty
-        apply(event_character(event), "effect_chronomancy_field", difficulty * 8,
-            { intensity = math.modf(difficulty * 1.5) })
-    end
+    hooks.call("xedra:chronomancy.maintain_field", {
+        actor = event_character(event),
+        school = event.data and event.data.school or nil,
+        difficulty = event.data and event.data.difficulty or nil,
+    })
 end)
 runtime.on("game:spellcasting_finish", "maintain_chronomantic_field")
 
+hooks.define {
+    id = "xedra:chronomancy.learn_location_anchor",
+    kind = "action",
+    params = { actor = "character", spell = "string?" },
+    run = function(p)
+        if p.spell == "xedra_chronomancer_revert_location" then
+            checked(services.spells.set_level(p.actor, id("spell", "xedra_chronomancer_revert_location_attune"), 1))
+        end
+    end,
+}
+
 runtime.handler("learn_chronomantic_location_anchor", function(event)
-    if event.data.spell == "xedra_chronomancer_revert_location" then
-        checked(services.spells.set_level(event_character(event), id("spell", "xedra_chronomancer_revert_location_attune"), 1))
-    end
+    hooks.call("xedra:chronomancy.learn_location_anchor", {
+        actor = event_character(event),
+        spell = event.data and event.data.spell or nil,
+    })
 end)
 runtime.on("game:character_learns_spell", "learn_chronomantic_location_anchor")
 
@@ -104,8 +142,19 @@ runtime.handler("chronomancy_level_limit", function(context)
     return 2 * intelligence(context.speaker)
 end)
 
+hooks.define {
+    id = "xedra:chronomancy.attribute_scaling",
+    kind = "query",
+    params = { attribute = "number" },
+    run = function(p)
+        return (p.attribute + 10) / 20
+    end,
+}
+
 local function scaled(speaker, spell, multiplier)
-    return level(speaker, spell) * multiplier * runtime.call_number("attribute_scaling", intelligence(speaker))
+    return level(speaker, spell) * multiplier * hooks.query("xedra:chronomancy.attribute_scaling", {
+        attribute = intelligence(speaker),
+    })
 end
 
 runtime.handler("chronomantic_paradox_power", function(context)
@@ -119,15 +168,28 @@ runtime.handler("chronomantic_paradox_target", function(context)
     return target ~= nil and not checked(services.creatures.has_flag_text(target, "DIMENSIONAL_ANCHOR"))
         and not checked(services.creatures.has_flag_text(target, "STABILIZED_TIMELINE"))
 end)
+
+hooks.define {
+    id = "xedra:chronomancy.observe_paradox",
+    kind = "action",
+    params = { actor = "creature?", target = "creature?" },
+    run = function(p)
+        local target, caster = p.target, p.actor
+        if not target or not is_character(caster) then return end
+        local gain = checked(services.creatures.snapshot(target)).hp / 6
+        add_insight(caster, gain)
+        if show_insight(caster) then
+            local text = ccb.services.translate("Observing this paradox gave you <context_val:insight_gain> Insight into time")
+            services.messages.add(checked(services.text.expand_for(text, target, caster, nil, { insight_gain = gain })), "info")
+        end
+    end,
+}
+
 runtime.handler("observe_chronomantic_paradox", function(impact)
-    local target, caster = impact.target_creature, impact.caster
-    if not target or not is_character(caster) then return end
-    local gain = checked(services.creatures.snapshot(target)).hp / 6
-    add_insight(caster, gain)
-    if show_insight(caster) then
-        local text = ccb.services.translate("Observing this paradox gave you <context_val:insight_gain> Insight into time")
-        services.messages.add(checked(services.text.expand_for(text, target, caster, nil, { insight_gain = gain })), "info")
-    end
+    hooks.call("xedra:chronomancy.observe_paradox", {
+        actor = impact.caster,
+        target = impact.target_creature,
+    })
 end)
 
 local entropy_spell = "xedra_chronomancer_reverse_entropy"
@@ -170,28 +232,53 @@ local function repair_inventory(character, strength, burn_repair)
     end
 end
 
-local function entropy_pulse(character)
-    if not has_effect(character, toggles[entropy_spell]) then return end
-    local scale = runtime.call_number("attribute_scaling", intelligence(character))
-    local spell_level = level(character, entropy_spell)
-    local interval = math.max((60 - spell_level * 2) * scale, 1)
-    ccb.tasks.after_character_turn(character, math.modf(interval), "renew_reversed_entropy")
-    local strength = (spell_level * 0.1 + 1) * scale
-    recharge_inventory(character, strength)
-    repair_inventory(character, strength, strength)
-end
-runtime.handler("renew_reversed_entropy", function(task) entropy_pulse(task.character) end)
+hooks.define {
+    id = "xedra:chronomancy.renew_reversed_entropy",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not has_effect(character, toggles[entropy_spell]) then return end
+        local scale = hooks.query("xedra:chronomancy.attribute_scaling", {
+            attribute = intelligence(character),
+        })
+        local spell_level = level(character, entropy_spell)
+        local interval = math.max((60 - spell_level * 2) * scale, 1)
+        hooks.schedule(math.modf(interval), "xedra:chronomancy.renew_reversed_entropy", { actor = character })
+        local strength = (spell_level * 0.1 + 1) * scale
+        recharge_inventory(character, strength)
+        repair_inventory(character, strength, strength)
+    end,
+}
+
+runtime.handler("renew_reversed_entropy", function(task)
+    hooks.call("xedra:chronomancy.renew_reversed_entropy", { actor = task.character })
+end)
+
+hooks.define {
+    id = "xedra:chronomancy.toggle_field",
+    kind = "action",
+    params = { target = "creature?", spell = "string" },
+    run = function(p)
+        local target = p.target
+        if not target then return end
+        local effect = toggles[p.spell]
+        if has_effect(target, effect) then
+            remove(target, effect)
+        else
+            apply(target, effect, 1, { permanent = true })
+            if p.spell == entropy_spell and is_character(target) then
+                hooks.call("xedra:chronomancy.renew_reversed_entropy", { actor = target })
+            end
+        end
+    end,
+}
 
 runtime.handler("toggle_chronomantic_field", function(impact)
-    local target = impact.target_creature
-    if not target then return end
-    local effect = toggles[impact.spell.value]
-    if has_effect(target, effect) then
-        remove(target, effect)
-    else
-        apply(target, effect, 1, { permanent = true })
-        if impact.spell.value == entropy_spell and is_character(target) then entropy_pulse(target) end
-    end
+    hooks.call("xedra:chronomancy.toggle_field", {
+        target = impact.target_creature,
+        spell = impact.spell.value,
+    })
 end)
 runtime.handler("chronomantic_toggle_cost", function(context)
     local speaker, spell = context.speaker, context.spell.value
@@ -209,15 +296,24 @@ runtime.handler("destabilizing_strike_duration", function(context)
     return scaled(context.speaker, "xedra_chronomancer_destabilizing_strikes", 100)
 end)
 
-runtime.handler("cement_chronomantic_effects", function(impact)
-    local target = impact.target_creature
-    if not target then return end
-    for _, effect in ipairs({ "effect_xedra_time_freeze", "effect_xedra_chronomancer_stable_timeloop" }) do
-        if has_effect(target, effect) then
-            remove(target, effect)
-            apply(target, effect, 1, { permanent = true })
+hooks.define {
+    id = "xedra:chronomancy.cement_effects",
+    kind = "action",
+    params = { target = "creature?" },
+    run = function(p)
+        local target = p.target
+        if not target then return end
+        for _, effect in ipairs({ "effect_xedra_time_freeze", "effect_xedra_chronomancer_stable_timeloop" }) do
+            if has_effect(target, effect) then
+                remove(target, effect)
+                apply(target, effect, 1, { permanent = true })
+            end
         end
-    end
+    end,
+}
+
+runtime.handler("cement_chronomantic_effects", function(impact)
+    hooks.call("xedra:chronomancy.cement_effects", { target = impact.target_creature })
 end)
 
 runtime.handler("chronomantic_meditation_cast_time", function(context)
@@ -233,65 +329,106 @@ local function register_meditation(subject)
     local xp_handler = "practice_chronomantic_" .. subject
     local repair_handler = "restore_chronomantic_equipment"
 
-    local function delay(character, handler)
+    local begin_hook = "xedra:chronomancy.begin_" .. subject
+    local mana_hook = "xedra:chronomancy.sustain_" .. subject
+    local xp_hook = "xedra:chronomancy.practice_" .. subject
+    local repair_hook = "xedra:chronomancy.restore_equipment"
+
+    local function delay(character, target_hook)
         local current = level(character, spell_name)
-        local turns = handler == mana_handler and 180 + 12 * current or 900 - 12 * current
-        ccb.tasks.after_character_turn(character, turns, handler)
+        local turns = target_hook == mana_hook and 180 + 12 * current or 900 - 12 * current
+        hooks.schedule(turns, target_hook, { actor = character })
     end
 
+    hooks.define {
+        id = begin_hook,
+        kind = "action",
+        params = { target = "creature?" },
+        run = function(p)
+            local character = p.target
+            if not is_character(character) then return end
+            local assigned = services.activities.assign_timed(character, id("activity", "ACT_XEDRA_CHRONOMANCER_MEDITATE"),
+                services.time.duration(200, "day"))
+            if not assigned.ok and assigned.error.code ~= "assignment_rejected" then checked(assigned) end
+            apply(character, effect, 1, { permanent = true })
+            if not wound then delay(character, repair_hook) end
+            delay(character, mana_hook)
+            delay(character, xp_hook)
+        end,
+    }
+
     runtime.handler("begin_chronomantic_" .. subject, function(impact)
-        local character = impact.target_creature
-        if not is_character(character) then return end
-        local assigned = services.activities.assign_timed(character, id("activity", "ACT_XEDRA_CHRONOMANCER_MEDITATE"),
-            services.time.duration(200, "day"))
-        if not assigned.ok and assigned.error.code ~= "assignment_rejected" then checked(assigned) end
-        apply(character, effect, 1, { permanent = true })
-        if not wound then delay(character, repair_handler) end
-        delay(character, mana_handler)
-        delay(character, xp_handler)
+        hooks.call(begin_hook, { target = impact.target_creature })
     end)
 
-    runtime.handler(mana_handler, function(task)
-        local character = task.character
-        if has_effect(character, effect) then
-            local mana = checked(services.spells.mana(character)).current
-            if mana >= 20 then
-                local body = wound and checked(services.creatures.snapshot(character))
-                if not wound or body.hp < body.hp_max then
-                    checked(services.spells.set_mana_raw(character, mana - 20))
-                    delay(character, mana_handler)
-                    return
+    hooks.define {
+        id = mana_hook,
+        kind = "action",
+        params = { actor = "character" },
+        run = function(p)
+            local character = p.actor
+            if has_effect(character, effect) then
+                local mana = checked(services.spells.mana(character)).current
+                if mana >= 20 then
+                    local body = wound and checked(services.creatures.snapshot(character))
+                    if not wound or body.hp < body.hp_max then
+                        checked(services.spells.set_mana_raw(character, mana - 20))
+                        delay(character, mana_hook)
+                        return
+                    end
                 end
             end
-        end
-        checked(services.activities.cancel(character))
+            checked(services.activities.cancel(character))
+        end,
+    }
+
+    runtime.handler(mana_handler, function(task)
+        hooks.call(mana_hook, { actor = task.character })
     end)
 
+    hooks.define {
+        id = xp_hook,
+        kind = "action",
+        params = { actor = "character" },
+        run = function(p)
+            local character = p.actor
+            if not has_effect(character, effect) then return end
+            local known = services.spells.get(character, spell)
+            local experience = not known.ok and known.error.code == "not_known" and -1 or checked(known).experience
+            local current = level(character, spell_name)
+            local delta = services.spells.experience_for_level(spell, current + 1) - services.spells.experience_for_level(spell, current)
+            checked(services.spells.set_experience(character, spell, math.modf(experience + delta / 20), true))
+            delay(character, xp_hook)
+        end,
+    }
+
     runtime.handler(xp_handler, function(task)
-        local character = task.character
-        if not has_effect(character, effect) then return end
-        local known = services.spells.get(character, spell)
-        local experience = not known.ok and known.error.code == "not_known" and -1 or checked(known).experience
-        local current = level(character, spell_name)
-        local delta = services.spells.experience_for_level(spell, current + 1) - services.spells.experience_for_level(spell, current)
-        checked(services.spells.set_experience(character, spell, math.modf(experience + delta / 20), true))
-        delay(character, xp_handler)
+        hooks.call(xp_hook, { actor = task.character })
     end)
 
     if not wound then
+        hooks.define {
+            id = repair_hook,
+            kind = "action",
+            params = { actor = "character" },
+            run = function(p)
+                local character = p.actor
+                if not has_effect(character, effect) then return end
+                local strength = scaled(character, spell_name, 10)
+                -- Burn damage uses Reverse Entropy mastery even during equipment meditation.
+                repair_inventory(character, strength, scaled(character, entropy_spell, 10))
+                for _, item in ipairs(checked(services.inventory.carried_items(character))) do
+                    local condition = checked(services.items.snapshot(item, 0)).condition
+                    local degradation = math.max(0, math.min(condition.max_damage, math.modf(condition.degradation - strength)))
+                    checked(services.items.update(item, { degradation = degradation }))
+                end
+                recharge_inventory(character, strength)
+                delay(character, repair_hook)
+            end,
+        }
+
         runtime.handler(repair_handler, function(task)
-            local character = task.character
-            if not has_effect(character, effect) then return end
-            local strength = scaled(character, spell_name, 10)
-            -- Burn damage uses Reverse Entropy mastery even during equipment meditation.
-            repair_inventory(character, strength, scaled(character, entropy_spell, 10))
-            for _, item in ipairs(checked(services.inventory.carried_items(character))) do
-                local condition = checked(services.items.snapshot(item, 0)).condition
-                local degradation = math.max(0, math.min(condition.max_damage, math.modf(condition.degradation - strength)))
-                checked(services.items.update(item, { degradation = degradation }))
-            end
-            recharge_inventory(character, strength)
-            delay(character, repair_handler)
+            hooks.call(repair_hook, { actor = task.character })
         end)
     end
 end
@@ -299,9 +436,18 @@ end
 register_meditation("wound")
 register_meditation("equipment")
 
+hooks.define {
+    id = "xedra:chronomancy.open_insight_menu",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local insight = checked(services.needs.get_vitamin(character, id("vitamin", "xedra_chronomancer_insight")))
+        checked(services.variables.set(character, "xedra_chronomancer_insight_count", insight, { include_before = false }))
+        checked(services.characters.open_topic(character, id("talk_topic", "TALK_CHRONOMANCER_INSIGHT_MENU_MAIN")))
+    end,
+}
+
 runtime.handler("open_chronomancer_insight_menu", function(context)
-    local character = context.character
-    local insight = checked(services.needs.get_vitamin(character, id("vitamin", "xedra_chronomancer_insight")))
-    checked(services.variables.set(character, "xedra_chronomancer_insight_count", insight, { include_before = false }))
-    checked(services.characters.open_topic(character, id("talk_topic", "TALK_CHRONOMANCER_INSIGHT_MENU_MAIN")))
+    hooks.call("xedra:chronomancy.open_insight_menu", { actor = context.character })
 end)

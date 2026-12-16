@@ -1,284 +1,53 @@
 local ccb = require("ccb")
 local content = ccb.content
 
--- Native score definitions
-do
-local definition = content.Score {
-    id = "score_kills",
-    statistic = "num_avatar_monster_kills",
+-- Native score definitions ({ id, statistic })
+local SCORES = {
+    { "score_kills", "num_avatar_monster_kills" },
+    { "score_moves", "num_moves" },
+    { "score_distance_walked", "num_moves_walked" },
+    { "score_distance_mounted", "num_moves_mounted" },
+    { "score_distance_ran", "num_moves_ran" },
+    { "score_distance_crouched", "num_moves_crouched" },
+    { "score_distance_swam", "num_moves_swam" },
+    { "score_distance_swam_underwater", "num_moves_swam_underwater" },
+    { "score_min_move_z", "min_move_z" },
+    { "score_max_move_z", "max_move_z" },
+    { "score_distance_veh_onboard", "num_moves_veh_onboard" },
+    { "score_distance_gndv_onboard", "num_moves_gndv_onboard" },
+    { "score_distance_rail_onboard", "num_moves_rail_onboard" },
+    { "score_distance_boat_onboard", "num_moves_boat_onboard" },
+    { "score_distance_acft_onboard", "num_moves_acft_onboard" },
+    { "score_distance_veh_ctrl_remote", "num_moves_veh_ctrl_remote" },
+    { "score_max_velocity_gndv", "max_velocity_gndv" },
+    { "score_max_velocity_rail", "max_velocity_rail" },
+    { "score_max_velocity_boat", "max_velocity_boat" },
+    { "score_max_velocity_acft", "max_velocity_acft" },
+    { "score_min_veh_z", "min_move_veh_onboard_z" },
+    { "score_max_veh_z", "max_move_veh_onboard_z" },
+    { "score_max_gndv_z", "max_move_gndv_ctrl_direct_z" },
+    { "score_max_acft_z", "max_move_acft_ctrl_direct_z" },
+    { "score_damage_taken", "avatar_damage_taken" },
+    { "score_damage_healed", "avatar_damage_healed" },
+    { "score_headshots", "avatar_num_headshots" },
+    { "score_cut_trees", "num_cuts_tree" },
+    { "score_buried_corpses", "num_buried_corpses" },
+    { "score_exhumed_graves", "num_exhumed_graves" },
+    { "score_installs_cbm", "num_installs_cbm" },
+    { "score_installs_faulty_cbm", "num_installs_faulty_cbm" },
+    { "score_gains_mutation", "num_gains_mutation" },
+    { "score_crosses_mutation_threshold", "num_crosses_mutation_threshold" },
+    { "score_broken_bones", "num_broken_bone" },
+    { "score_broken_right_leg", "num_broken_right_leg" },
+    { "score_broken_left_leg", "num_broken_left_leg" },
+    { "score_broken_right_arm", "num_broken_right_arm" },
+    { "score_broken_left_arm", "num_broken_left_arm" },
+    { "score_skill_levels_gained", "num_gains_skill_level" },
 }
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_moves",
-    statistic = "num_moves",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_distance_walked",
-    statistic = "num_moves_walked",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_distance_mounted",
-    statistic = "num_moves_mounted",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_distance_ran",
-    statistic = "num_moves_ran",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_distance_crouched",
-    statistic = "num_moves_crouched",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_distance_swam",
-    statistic = "num_moves_swam",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_distance_swam_underwater",
-    statistic = "num_moves_swam_underwater",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_min_move_z",
-    statistic = "min_move_z",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_max_move_z",
-    statistic = "max_move_z",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_distance_veh_onboard",
-    statistic = "num_moves_veh_onboard",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_distance_gndv_onboard",
-    statistic = "num_moves_gndv_onboard",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_distance_rail_onboard",
-    statistic = "num_moves_rail_onboard",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_distance_boat_onboard",
-    statistic = "num_moves_boat_onboard",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_distance_acft_onboard",
-    statistic = "num_moves_acft_onboard",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_distance_veh_ctrl_remote",
-    statistic = "num_moves_veh_ctrl_remote",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_max_velocity_gndv",
-    statistic = "max_velocity_gndv",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_max_velocity_rail",
-    statistic = "max_velocity_rail",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_max_velocity_boat",
-    statistic = "max_velocity_boat",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_max_velocity_acft",
-    statistic = "max_velocity_acft",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_min_veh_z",
-    statistic = "min_move_veh_onboard_z",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_max_veh_z",
-    statistic = "max_move_veh_onboard_z",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_max_gndv_z",
-    statistic = "max_move_gndv_ctrl_direct_z",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_max_acft_z",
-    statistic = "max_move_acft_ctrl_direct_z",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_damage_taken",
-    statistic = "avatar_damage_taken",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_damage_healed",
-    statistic = "avatar_damage_healed",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_headshots",
-    statistic = "avatar_num_headshots",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_cut_trees",
-    statistic = "num_cuts_tree",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_buried_corpses",
-    statistic = "num_buried_corpses",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_exhumed_graves",
-    statistic = "num_exhumed_graves",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_installs_cbm",
-    statistic = "num_installs_cbm",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_installs_faulty_cbm",
-    statistic = "num_installs_faulty_cbm",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_gains_mutation",
-    statistic = "num_gains_mutation",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_crosses_mutation_threshold",
-    statistic = "num_crosses_mutation_threshold",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_broken_bones",
-    statistic = "num_broken_bone",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_broken_right_leg",
-    statistic = "num_broken_right_leg",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_broken_left_leg",
-    statistic = "num_broken_left_leg",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_broken_right_arm",
-    statistic = "num_broken_right_arm",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_broken_left_arm",
-    statistic = "num_broken_left_arm",
-}
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_skill_levels_gained",
-    statistic = "num_gains_skill_level",
-}
-content.add(definition)
+
+for _, spec in ipairs(SCORES) do
+    content.add(content.Score {
+        id = spec[1],
+        statistic = spec[2],
+    })
 end

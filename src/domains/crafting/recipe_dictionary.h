@@ -83,8 +83,8 @@ class recipe_dictionary
          */
         static void delete_if( const std::function<bool( const recipe & )> &pred );
 
-        static recipe &load( const JsonObject &jo, const std::string &src,
-                             std::map<recipe_id, recipe> &out );
+        static void load( const JsonObject &jo, const std::string &src,
+                          std::map<recipe_id, recipe> &out );
 
     private:
         std::map<recipe_id, recipe> recipes;

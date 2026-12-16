@@ -65,6 +65,7 @@
 #include "domains/items/iteminfo_query.h"
 #include "domains/items/itype.h"
 #include "legacy_frontends/map_draw_ui.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 #include "legacy_frontends/menus/creature_ui.h"
 #include "legacy_frontends/frontend_lifecycle.h"
 #include "legacy_frontends/menus/game_tile_info_ui.h"
@@ -86,6 +87,7 @@
 #include "domains/worldgen/north_america_elevation.h"
 #include "domains/creatures/monattack.h"
 #include "domains/creatures/monster.h"
+#include "session/multiplayer/mp_gamestate.h"
 #include "session/multiplayer/mp_world_session.h"
 #include "domains/creatures/mtype.h"
 #include "domains/worldgen/omdata.h"
@@ -679,11 +681,16 @@ std::optional<tripoint_bub_ms> get_terrain_mouse_coordinates(
 
 struct scoped_main_ui_bridge::impl {
     shared_ptr_fast<ui_adaptor> ui;
+    std::optional<ccb::sim::ScopedInteractiveChoiceHandler> interactive_choices;
 };
 
 scoped_main_ui_bridge::scoped_main_ui_bridge()
-    : pimpl_( std::make_unique<impl>( impl{ g->create_or_get_main_ui_adaptor() } ) )
+    : pimpl_( std::make_unique<impl>() )
 {
+    pimpl_->ui = g->create_or_get_main_ui_adaptor();
+    if( g != nullptr && !cata_mp::is_server_mode() ) {
+        pimpl_->interactive_choices.emplace( g->runtime(), present_choice_spec );
+    }
 }
 
 scoped_main_ui_bridge::~scoped_main_ui_bridge() = default;

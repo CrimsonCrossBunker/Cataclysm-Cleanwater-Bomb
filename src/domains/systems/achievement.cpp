@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "domains/systems/cata_assert.h"
-#include "domains/systems/achievement_split_internal.h"
+#include "domains/systems/achievement_internal.h"
 #include "domains/systems/color.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enum_conversions.h"

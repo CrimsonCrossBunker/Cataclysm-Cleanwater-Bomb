@@ -27,8 +27,10 @@ local function message(ctx, text, severity, show_popup)
     end
     local point = ctx.position
     local position = services.coords.tripoint_abs_ms(point.x, point.y, point.z)
+    local examined_id = (ctx.furniture_id ~= nil and ctx.furniture_id ~= "" and ctx.furniture_id ~= "f_null")
+        and ctx.furniture_id or ctx.target_id
     text = checked(services.text.expand_for(text, ctx.character, nil, nil,
-        { this = ctx.furniture_id, pos = position }, true))
+        { this = examined_id, pos = position }, true))
     if show_popup then
         ccb.presentation.notice(text)
         services.activities.offer_interruption("")

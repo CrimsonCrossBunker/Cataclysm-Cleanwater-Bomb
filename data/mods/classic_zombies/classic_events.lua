@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local id = services.types.id
 
@@ -25,10 +26,23 @@ ccb.runtime.handler("examine_f_bulletin_evac_classic", function(ctx)
     end
 end)
 
+hooks.define {
+    id = "classic_zombies:classic_events.remove_zombie_pile_on",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local avatar = (p and p.actor) or services.characters.avatar()
+        if avatar and avatar:is_valid() and checked(services.effects.has(avatar, pile_on)) then
+            checked(services.effects.remove(avatar, pile_on))
+            return true
+        end
+        return false
+    end,
+}
+
 ccb.runtime.handler("classic_remove_zombie_pile_on", function()
-    local avatar = services.characters.avatar()
-    if avatar:is_valid() and checked(services.effects.has(avatar, pile_on)) then
-        checked(services.effects.remove(avatar, pile_on))
-    end
+    return hooks.call("classic_zombies:classic_events.remove_zombie_pile_on", {
+        actor = services.characters.avatar(),
+    })
 end)
 ccb.runtime.on("game:avatar_moves", "classic_remove_zombie_pile_on")

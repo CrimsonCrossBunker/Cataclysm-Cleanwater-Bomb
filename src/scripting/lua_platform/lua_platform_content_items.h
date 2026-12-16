@@ -47,7 +47,6 @@ struct items_content_staged_ids {
     std::set<std::string> skills;
     std::set<std::string> vitamins;
     std::set<std::string> json_flags;
-    std::set<std::string> math_functions;
     std::set<std::string> damage_types;
     std::set<std::string> materials;
     std::set<std::string> proficiencies;
@@ -154,7 +153,6 @@ class items_content_transaction
         bool defines_skill( std::string_view id ) const;
         bool defines_vitamin( std::string_view id ) const;
         bool defines_json_flag( std::string_view id ) const;
-        bool defines_math_function( std::string_view id ) const;
         bool defines_damage_type( std::string_view id ) const;
         bool defines_material( std::string_view id ) const;
         bool defines_proficiency( std::string_view id ) const;

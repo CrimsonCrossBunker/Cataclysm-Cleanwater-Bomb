@@ -9,9 +9,12 @@ import unittest
 from pathlib import Path
 
 try:
-    from check_fast_gate import run_fast_gate
+    from check_fast_gate import find_mechanical_slice_files, run_fast_gate
 except ImportError:  # pragma: no cover
-    from tools.agent.check_fast_gate import run_fast_gate
+    from tools.agent.check_fast_gate import (
+        find_mechanical_slice_files,
+        run_fast_gate,
+    )
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -203,7 +206,7 @@ class FastGateTest(unittest.TestCase):
         self.assertIn("std::thread::id lookup map forbidden", joined)
         self.assertIn("current_thread_token() lookup map forbidden", joined)
         self.assertIn("inside class/struct body is forbidden", joined)
-        self.assertEqual(joined.count("new slice-style filename"), 4, joined)
+        self.assertEqual(joined.count("slice-style filename"), 4, joined)
         self.assertIn(
             "adding new gameplay .json under data/json or data/mods is "
             "forbidden",
@@ -214,7 +217,14 @@ class FastGateTest(unittest.TestCase):
                 "new EOC handler / machine-hashed identifier pattern "
                 "forbidden in Lua"
             ),
-            3,
+            2,
+            joined,
+        )
+        self.assertEqual(
+            joined.count(
+                "legacy EOC pattern forbidden on added/modified Lua line"
+            ),
+            1,
             joined,
         )
         self.assertNotIn("__000111111234", joined)
@@ -241,6 +251,18 @@ class FastGateTest(unittest.TestCase):
             "src/domains/missions/mission_util.cpp",
             AUDITED_PROCESS_STATIC_ALLOWLIST,
         )
+        self.assertNotIn(
+            "src/domains/vehicles/vehicle_palette.cpp",
+            AUDITED_PROCESS_STATIC_ALLOWLIST,
+        )
+        self.assertNotIn(
+            "src/scripting/lua_platform/loader/static_fb_cache.cpp",
+            AUDITED_PROCESS_STATIC_ALLOWLIST,
+        )
+        self.assertEqual(
+            AUDITED_PROCESS_STATIC_ALLOWLIST.get("src/domains/game/init.cpp"),
+            1,
+        )
 
         root = self.make_repo()
         hsv_ok = self.write(
@@ -248,18 +270,28 @@ class FastGateTest(unittest.TestCase):
             "src/domains/systems/hsv_color.cpp",
             "static int table_a = 1;\n",
         )
+        init_ok = self.write(
+            root,
+            "src/domains/game/init.cpp",
+            "static int loader_host = 1;\n",
+        )
         pool_ok = self.write(
             root,
             "src/session/thread_pool.cpp",
             "thread_local int tl_a = 1;\n",
         )
-        ok_report = run_fast_gate(root, files=[hsv_ok, pool_ok])
+        ok_report = run_fast_gate(root, files=[hsv_ok, init_ok, pool_ok])
         self.assertTrue(ok_report.passed, ok_report.errors)
 
         self.write(
             root,
             "src/domains/systems/hsv_color.cpp",
             "static int table_a = 1;\nstatic int table_b = 2;\n",
+        )
+        self.write(
+            root,
+            "src/domains/game/init.cpp",
+            "static int loader_host = 1;\nstatic int leaked_reg = 2;\n",
         )
         self.write(
             root,
@@ -276,12 +308,34 @@ class FastGateTest(unittest.TestCase):
             "src/scripting/lua_platform/loader/mod_lifecycle.cpp",
             "static int leaked = 1;\n",
         )
+        palette_bad = self.write(
+            root,
+            "src/domains/vehicles/vehicle_palette.cpp",
+            "static int leaked_palette = 1;\n",
+        )
+        fb_cache_bad = self.write(
+            root,
+            "src/scripting/lua_platform/loader/static_fb_cache.cpp",
+            "static int leaked_cache = 1;\n",
+        )
         bad_report = run_fast_gate(
-            root, files=[hsv_ok, pool_ok, mission_bad, lifecycle_bad]
+            root,
+            files=[
+                hsv_ok,
+                init_ok,
+                pool_ok,
+                mission_bad,
+                lifecycle_bad,
+                palette_bad,
+                fb_cache_bad,
+            ],
         )
         self.assertFalse(bad_report.passed)
         joined = "\n".join(bad_report.errors)
         self.assertIn("mutable static count 2 exceeds audited cap 1", joined)
+        self.assertIn(
+            "exceeds audited cap 1 in 'src/domains/game/init.cpp'", joined
+        )
         self.assertIn("thread_local count 2 exceeds audited cap 1", joined)
         self.assertIn(
             "src/domains/missions/mission_util.cpp:1: mutable static "
@@ -293,8 +347,18 @@ class FastGateTest(unittest.TestCase):
             "static declaration forbidden",
             joined,
         )
+        self.assertIn(
+            "src/domains/vehicles/vehicle_palette.cpp:1: mutable static "
+            "declaration forbidden",
+            joined,
+        )
+        self.assertIn(
+            "src/scripting/lua_platform/loader/static_fb_cache.cpp:1: "
+            "mutable static declaration forbidden",
+            joined,
+        )
 
-    def test_run_eoc_allows_1_for_1_relocation_only_and_always_rejects_hashes(
+    def test_rejects_all_legacy_eoc_patterns_including_relocations(
         self,
     ) -> None:
         import subprocess
@@ -312,49 +376,352 @@ class FastGateTest(unittest.TestCase):
         old_lua = self.write(
             root,
             "data/mods/dda/eoc_handlers_1.lua",
-            "local function f(ctx) return H.run_eoc('EOC_OLD', ctx) end\n"
-            "local function dlg_p_dda_0123456789ab() return true end\n",
+            "local function f(ctx) return H.run_eoc('EOC_OLD', ctx) end\n",
         )
         subprocess.run(["git", "add", "-A"], cwd=root, check=True)
         subprocess.run(
             ["git", "commit", "-q", "-m", "base"], cwd=root, check=True
         )
 
-        # Verbatim 1-for-1 relocation of H.run_eoc('EOC_OLD', ctx) passes.
         (root / old_lua).unlink()
         self.write(
             root,
             "data/mods/dda/eoc_portal.lua",
-            "local function f(ctx) return H.run_eoc('EOC_OLD', ctx) end\n",
+            "local function f(ctx) return H.run_eoc('EOC_OLD', ctx) end\n"
+            "local function g(ctx) return H.test_eoc('EOC_T', ctx) end\n"
+            "local function h(ctx) return H.schedule_eoc(1, 'eoc:X') end\n"
+            "E.run['A'] = function() end\n"
+            "E.cond['B'] = function() return true end\n"
+            "COND['C'] = function() return true end\n"
+            "EOC['D'] = function(ctx) ctx.vars.x = 1 end\n"
+            'local function s(ctx) H.set_var("context", nil, ctx, "k", 1) '
+            "end\n"
+            "local function s2(ctx) H.set_var('context', nil, ctx, 'k', 2) "
+            "end\n"
+            'local eg = "eoc_glob:TICK"\n',
         )
-        ok_report = run_fast_gate(root, files=None, base="HEAD")
+        report = run_fast_gate(root, files=None, base="HEAD")
+        self.assertFalse(report.passed)
+        self.assertEqual(len(report.errors), 10, report.errors)
+
+        # Comments and non-legacy keys (eoc_glob_started:, eoc_deact:)
+        # must pass.
+        self.write(
+            root,
+            "data/mods/dda/eoc_portal.lua",
+            "-- H.run_eoc('EOC_OLD')\n"
+            "local hooks = require('ccb_hooks')\n"
+            "hooks.every {\n"
+            "    id = 'dda:portal_storm.tick',\n"
+            "    scope = 'world',\n"
+            "    interval = 10,\n"
+            "    start_key = 'eoc_glob_started:PORTAL_TICK',\n"
+            "    deact_key = 'eoc_deact:PORTAL_TICK',\n"
+            "}\n",
+        )
+        clean_report = run_fast_gate(root, files=None, base="HEAD")
+        self.assertTrue(clean_report.passed, clean_report.errors)
+
+    def test_validates_hook_ids_prefixes_params_migrations_and_ratchet(
+        self,
+    ) -> None:
+        import json
+
+        root = self.make_repo()
+        self.write(
+            root,
+            "ai/refactor/ratchet.json",
+            json.dumps(
+                {
+                    "schema_version": 2,
+                    "lua_eoc_ratchet": {
+                        "mods": {"dda": 0},
+                        "lua_helpers": {
+                            "data/lua/ccb_runtime_helpers.lua": 0,
+                        },
+                    },
+                }
+            ),
+        )
+        self.write(
+            root,
+            "data/mods/dda/mod.lua",
+            'local ccb = require("ccb")\n'
+            'return ccb.ModDefinition { id = "ccb" }\n',
+        )
+        valid_dda = self.write(
+            root,
+            "data/mods/dda/logic/portal.lua",
+            "local hooks = require('ccb_hooks')\n"
+            "hooks.define {\n"
+            "    id = 'dda:portal_storm.worsen',\n"
+            "    kind = 'action',\n"
+            "    params = { actor = 'creature' },\n"
+            "    run = function(p) return true end,\n"
+            "}\n"
+            "hooks.override('xedra:fae.stare', "
+            "{ run = function(p) return true end })\n"
+            "hooks.wrap('mom:psi.focus', "
+            "function(next, p) return next(p) end)\n"
+            "hooks.on('isolation_protocol:core.ready', function() end)\n"
+            "hooks.emit('desert_region:sand.blow', { level = 1 })\n"
+            "hooks.call('perk_melee:strike.hit', { actor = nil })\n"
+            "hooks.query('xedrawood:fae.can_sing', { actor = nil })\n"
+            "hooks.schedule(5, 'dda:portal_storm.worsen', { level = 2 })\n",
+        )
+        valid_mig = self.write(
+            root,
+            "data/mods/dda/migrations/task_handlers.lua",
+            "local ccb = require('ccb')\n"
+            "local task_migrations = require('std.task_migrations')\n"
+            "ccb.runtime.migrate_task_handler('ccb', 'eoc:OLD', "
+            "function(old)\n"
+            "    return { handler_id = '__ccb_hook_task', "
+            "payload_version = 1,\n"
+            "             payload = { hook_id = 'dda:portal_storm.worsen', "
+            "args = old } }\n"
+            "end)\n"
+            "task_migrations.migrate_world_every('ccb', 'eoc_glob:TICK', "
+            "'dda:portal_storm.worsen')\n"
+            "task_migrations.retire_tasks("
+            "{ { 'no_hope', 'eoc:SHADOW_OLD' } })\n",
+        )
+        valid_std_mig = self.write(
+            root,
+            "data/lua/std/task_migrations.lua",
+            "local ccb = require('ccb')\n"
+            "local M = {}\n"
+            "function M.install_default_migrations()\n"
+            "    ccb.runtime.migrate_task_handler('ccb', "
+            "'eoc:EOC_RESET_DREAM_COUNTER', function() return {} end)\n"
+            "end\n"
+            "return M\n",
+        )
+        ok_report = run_fast_gate(
+            root,
+            files=[valid_dda, valid_mig, valid_std_mig],
+            added_files=set(),
+        )
         self.assertTrue(ok_report.passed, ok_report.errors)
 
-        # Duplicating the relocated call (2 added vs 1 removed) or adding a new
-        # target fails.
-        self.write(
+        bad_hooks = self.write(
             root,
-            "data/mods/dda/eoc_portal.lua",
-            "local function f(ctx) return H.run_eoc('EOC_OLD', ctx) end\n"
-            "local function g(ctx) return H.run_eoc('EOC_OLD', ctx) end\n"
-            "local function h(ctx) return H.run_eoc('EOC_NEW', ctx) end\n",
+            "data/mods/dda/logic/bad_hooks.lua",
+            "local hk = require('ccb_hooks')\n"
+            "hk.define { id = 'dda:missing_params.act', "
+            "run = function() end }\n"
+            "hk.define { id = 'ccb:bad_alias.act', params = {} }\n"
+            "hk.define { id = 'xedra:wrong_owner.act', params = {} }\n"
+            "hk.call('BadUpper:dom.act', {})\n"
+            "hk.query('dda:no_dot', {})\n"
+            "hk.schedule(10, 'mindovermatter:not_normalized.act', {})\n"
+            "hk.every { id = 'unknown_mod:tick.loop', interval = 10 }\n",
         )
-        dup_report = run_fast_gate(root, files=None, base="HEAD")
-        self.assertFalse(dup_report.passed)
-        self.assertEqual(len(dup_report.errors), 2, dup_report.errors)
-
-        # Relocating a 12-hex hash STILL fails unconditionally.
-        self.write(
+        bad_mig = self.write(
             root,
-            "data/mods/dda/eoc_portal.lua",
-            "local function dlg_p_dda_0123456789ab() return true end\n",
+            "data/mods/Magiclysm/migrations/task_handlers.lua",
+            "local hooks = require('ccb_hooks')\n"
+            "local transition = require('ccb_hooks_transition')\n"
+            "hooks.define { id = 'magiclysm:bad.hook', params = {} }\n"
+            "ccb.tasks.after(1, 'tick', {}, 1, 'world')\n"
+            "H.run_eoc('EOC_BAD')\n"
+            "some_gameplay_fn()\n",
         )
-        hash_report = run_fast_gate(root, files=None, base="HEAD")
-        self.assertFalse(hash_report.passed)
+        bad_ratchet_mod = self.write(
+            root,
+            "data/mods/dda/legacy_existing.lua",
+            "local function x() return H.run_eoc('E1') end\n",
+        )
+        bad_helper = self.write(
+            root,
+            "data/lua/ccb_runtime_helpers.lua",
+            "local function a() return ccb.runtime.call_eoc('EOC_A', {}) "
+            "end\n",
+        )
+        bad_bridge = self.write(
+            root,
+            "data/lua/ccb_hooks_transition.lua",
+            "local function call_old(ctx) return H.run_eoc('EOC_A', ctx) "
+            "end\n",
+        )
+        bad_std_mig = self.write(
+            root,
+            "data/lua/std/task_migrations.lua",
+            "local function f() return ccb.runtime.call_eoc('EOC_X', {}) "
+            "end\n",
+        )
+        bad_report = run_fast_gate(
+            root,
+            files=[
+                bad_hooks,
+                bad_mig,
+                bad_ratchet_mod,
+                bad_helper,
+                bad_bridge,
+                bad_std_mig,
+            ],
+            added_files=set(),
+        )
+        self.assertFalse(bad_report.passed)
+        joined = "\n".join(bad_report.errors)
+        self.assertIn("requires a non-nil 'params' table", joined)
+        self.assertIn("unknown/unnormalized hook prefix 'ccb'", joined)
+        self.assertIn("must use owning mod prefix 'dda:'", joined)
+        self.assertIn("invalid hook ID 'BadUpper:dom.act'", joined)
+        self.assertIn("invalid hook ID 'dda:no_dot'", joined)
         self.assertIn(
-            "new EOC handler / machine-hashed identifier pattern forbidden",
-            "\n".join(hash_report.errors),
+            "unknown/unnormalized hook prefix 'mindovermatter'", joined
         )
+        self.assertIn("unknown/unnormalized hook prefix 'unknown_mod'", joined)
+        self.assertIn(
+            "obsolete 'ccb_hooks_transition' forbidden; "
+            "use 'std.task_migrations'",
+            joined,
+        )
+        self.assertIn(
+            "hooks.define forbidden in migrations/task_handlers.lua", joined
+        )
+        self.assertIn(
+            "'ccb.tasks.after' forbidden in migrations/task_handlers.lua",
+            joined,
+        )
+        self.assertIn(
+            "legacy EOC logic forbidden inside migrations/task_handlers.lua",
+            joined,
+        )
+        self.assertIn(
+            "only allows migrate_task_handler/retirement rules, "
+            "got 'some_gameplay_fn'",
+            joined,
+        )
+        self.assertIn(
+            "data/mods/dda: legacy EOC count 1 exceeds ratchet max 0", joined
+        )
+        self.assertIn(
+            "data/lua/ccb_runtime_helpers.lua: legacy EOC count 1 exceeds "
+            "ratchet max 0",
+            joined,
+        )
+        self.assertIn(
+            "data/lua/ccb_hooks_transition.lua: obsolete transition bridge "
+            "file is forbidden",
+            joined,
+        )
+        self.assertIn(
+            "data/lua/std/task_migrations.lua:1: legacy EOC / transition "
+            "call forbidden",
+            joined,
+        )
+
+    def test_rejects_retired_math_function_and_content_eoc_definitions(
+        self,
+    ) -> None:
+        root = self.make_repo()
+        bad_math = self.write(
+            root,
+            "data/mods/dda/bad_math.lua",
+            "-- content.MathFunction in comment is ignored\n"
+            "local ccb = require('ccb')\n"
+            "ccb.content.MathFunction("
+            "{ id = 'm', arguments = 1, expression = '1' })\n"
+            "local direct = MathFunction\n"
+            "ccb.content.edit_math_function('m')\n",
+        )
+        bad_eoc = self.write(
+            root,
+            "data/mods/dda/bad_eoc.lua",
+            "-- type = 'effect_on_condition' in comment is ignored\n"
+            "local content = require('ccb').content\n"
+            "content.define {\n"
+            "    { type = 'effect_on_condition', id = 'EOC_BAD' },\n"
+            "}\n"
+            "content.define_effect_on_condition({ id = 'EOC_DEF' })\n"
+            "content.effect_on_condition({ id = 'EOC_CALL' })\n",
+        )
+        ok_lua = self.write(
+            root,
+            "data/mods/dda/ok_stage5.lua",
+            "local content = require('ccb').content\n"
+            "local function handler_ok(ctx) return ctx.experience or 0 end\n"
+            "content.MagicType({ id = 'arcane' }):progression('h1', 'h2')\n",
+        )
+        bad_report = run_fast_gate(
+            root, files=[bad_math, bad_eoc], added_files=set()
+        )
+        self.assertFalse(bad_report.passed)
+        joined = "\n".join(bad_report.errors)
+        self.assertEqual(
+            joined.count("retired MathFunction API is forbidden in Lua"),
+            3,
+            joined,
+        )
+        self.assertEqual(
+            joined.count(
+                "content effect_on_condition definition is forbidden in Lua"
+            ),
+            3,
+            joined,
+        )
+        ok_report = run_fast_gate(root, files=[ok_lua], added_files=set())
+        self.assertTrue(ok_report.passed, ok_report.errors)
+
+    def test_enforces_zero_slice_filenames_unconditionally_and_repo_wide(
+        self,
+    ) -> None:
+        root = self.make_repo()
+        clean_cpp = self.write(
+            root,
+            "src/domains/game/clean_module.cpp",
+            "int ok() { return 1; }\n",
+        )
+        vendored_slice = self.write(
+            root,
+            "src/third-party/vendor_split_01.cpp",
+            "int v() { return 0; }\n",
+        )
+        ok_report = run_fast_gate(
+            root, files=[clean_cpp, vendored_slice], added_files=set()
+        )
+        self.assertTrue(ok_report.passed, ok_report.errors)
+
+        existing_src = self.write(
+            root,
+            "src/domains/game/legacy_split_helper.cpp",
+            "int a() { return 1; }\n",
+        )
+        existing_test = self.write(
+            root,
+            "tests/legacy_part2.cpp",
+            'TEST_CASE("x") { CHECK(true); }\n',
+        )
+        # Existing (non-added) slice files are rejected unconditionally.
+        mod_report = run_fast_gate(
+            root, files=[existing_src, existing_test], added_files=set()
+        )
+        self.assertFalse(mod_report.passed)
+        mod_joined = "\n".join(mod_report.errors)
+        self.assertIn(
+            "legacy_split_helper.cpp: slice-style filename", mod_joined
+        )
+        self.assertIn("legacy_part2.cpp: slice-style filename", mod_joined)
+        self.assertNotIn("vendor_split_01.cpp", mod_joined)
+
+        # Whole-repo invariant catches untouched slice files even when only a
+        # clean file (or empty list) is passed.
+        repo_report = run_fast_gate(root, files=[clean_cpp], added_files=set())
+        self.assertFalse(repo_report.passed)
+        repo_joined = "\n".join(repo_report.errors)
+        self.assertIn(
+            "legacy_split_helper.cpp: slice-style filename", repo_joined
+        )
+        self.assertIn("legacy_part2.cpp: slice-style filename", repo_joined)
+
+        empty_report = run_fast_gate(root, files=[], added_files=set())
+        self.assertFalse(empty_report.passed)
+        self.assertEqual(len(empty_report.errors), 2, empty_report.errors)
+
+        # Live repository permanently holds zero mechanical slice files.
+        self.assertEqual(find_mechanical_slice_files(REPO_ROOT), [])
 
 
 if __name__ == "__main__":

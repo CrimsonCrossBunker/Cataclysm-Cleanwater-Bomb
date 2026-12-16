@@ -1,18 +1,11 @@
 local ccb = require("ccb")
 local content = ccb.content
 
--- Native score definitions
-do
-local definition = content.Score {
-    id = "score_spells_learned",
-    statistic = "num_spells_learned",
+local scores = {
+    { id = "score_spells_learned", statistic = "num_spells_learned" },
+    { id = "score_spells_forgotten", statistic = "num_spells_forgotten" },
 }
-content.add(definition)
-end
-do
-local definition = content.Score {
-    id = "score_spells_forgotten",
-    statistic = "num_spells_forgotten",
-}
-content.add(definition)
+
+for _, spec in ipairs(scores) do
+    content.add(content.Score(spec))
 end

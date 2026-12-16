@@ -85,7 +85,7 @@
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
-#include "domains/vehicles/vehicle_use_split_internal.h"
+#include "domains/vehicles/vehicle_use_internal.h"
 
 static const ammotype ammo_battery( "battery" );
 static const fault_id fault_engine_starter( "fault_engine_starter" );

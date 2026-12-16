@@ -13,7 +13,7 @@
 #include <type_traits>
 #include <utility>
 
-#include "domains/creatures/creature_tracker_split_internal.h"
+#include "domains/creatures/creature_tracker_internal.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/map/current_map.h"
 #include "domains/systems/debug.h"

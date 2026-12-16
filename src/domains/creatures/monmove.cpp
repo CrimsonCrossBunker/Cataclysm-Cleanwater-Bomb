@@ -63,7 +63,7 @@
 #include "domains/worldgen/north_america_elevation.h"
 #include "sim/world/world_runtime.h"
 
-#include "domains/creatures/monmove_split_internal.h"
+#include "domains/creatures/monmove_internal.h"
 
 namespace ccb::internal::monmove_split
 {

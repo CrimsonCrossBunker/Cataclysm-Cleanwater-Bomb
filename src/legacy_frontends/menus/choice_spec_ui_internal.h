@@ -1,0 +1,36 @@
+#pragma once
+#ifndef CATA_SRC_LEGACY_FRONTENDS_MENUS_CHOICE_SPEC_UI_INTERNAL_H
+#define CATA_SRC_LEGACY_FRONTENDS_MENUS_CHOICE_SPEC_UI_INTERNAL_H
+
+#include <optional>
+#include <string>
+
+#include "protocol/command.h"
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
+namespace ccb::legacy_frontends::menus::choice_ui_detail
+{
+
+bool use_full_interactive_l3_ui( const sim::WorldRuntime *rt ) noexcept;
+
+bool is_free_tile_look_around_choice( const std::string &choice_id ) noexcept;
+
+protocol::ChoiceAnswer present_ranged_target_spec( const protocol::ChoiceSpec &spec,
+        const std::string &prompt );
+
+protocol::ChoiceAnswer present_overmap_coord_spec( const protocol::ChoiceSpec &spec,
+        const std::string &prompt );
+
+protocol::ChoiceAnswer present_look_around_spec( const protocol::ChoiceSpec &spec,
+        const std::string &prompt );
+
+std::optional<protocol::ChoiceAnswer> try_present_rich_select_one(
+    const protocol::ChoiceSpec &spec, const std::string &prompt );
+
+} // namespace ccb::legacy_frontends::menus::choice_ui_detail
+
+#endif // CATA_SRC_LEGACY_FRONTENDS_MENUS_CHOICE_SPEC_UI_INTERNAL_H

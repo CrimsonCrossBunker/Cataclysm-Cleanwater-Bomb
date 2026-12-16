@@ -4,6 +4,7 @@
 
 #include "scripting/lua_platform/lua_platform_creatures.h"
 #include "scripting/lua_platform/lua_platform_missions.h"
+#include "domains/computer/computer.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster_uid.h"
 #include "domains/vehicles/vehicle_uid.h"
@@ -130,6 +131,21 @@ static sol::object platform_callback_entity_to_lua(
     return sol::make_object( lua, sol::lua_nil );
 }
 
+static void attach_computer_talker_handle(
+    sol::state_view lua, sol::table &snapshot, runtime &owner,
+    computer *const comp, const tripoint_abs_ms &pos )
+{
+    if( comp == nullptr ) {
+        return;
+    }
+    sol::table mt = lua.create_table();
+    mt["__ccb_handle"] = cata::lua_platform::game_handle::from_computer(
+    *comp, {
+        "computer", 0, pos.x(), pos.y(), pos.z(), {}
+    }, owner.handle_runtime(), runtime_world_generation_storage() );
+    snapshot[sol::metatable_key] = std::move( mt );
+}
+
 sol::object platform_callback_talker_to_lua(
     runtime &owner, const cata::lua_platform::native_callback_talker &talker )
 {
@@ -146,6 +162,8 @@ sol::object platform_callback_talker_to_lua(
     position["y"] = talker.pos.y();
     position["z"] = talker.pos.z();
     snapshot["position"] = std::move( position );
+    attach_computer_talker_handle(
+        lua, snapshot, owner, talker.computer_ref.get(), talker.pos );
     return sol::make_object( lua, std::move( snapshot ) );
 }
 
@@ -522,6 +540,10 @@ sol::object platform_talker_to_lua( runtime &owner, const const_talker &talker )
     position_value["y"] = position.y();
     position_value["z"] = position.z();
     snapshot["position"] = std::move( position_value );
+    if( const computer *comp = talker.get_const_computer() ) {
+        attach_computer_talker_handle(
+            lua, snapshot, owner, const_cast<computer *>( comp ), position );
+    }
     return sol::make_object( lua, std::move( snapshot ) );
 }
 

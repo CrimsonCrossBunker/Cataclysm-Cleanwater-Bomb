@@ -2,73 +2,21 @@
 #ifndef CATA_SRC_OVERMAP_H
 #define CATA_SRC_OVERMAP_H
 
-#include <cstdint>
-#include <algorithm>
-#include <array>
 #include <bitset>
-#include <climits>
 #include <cstdlib>
 #include <functional>
 #include <iosfwd>
-#include <iterator>
-#include <map>
-#include <memory>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <tuple>
-#include <unordered_map>
-#include <unordered_set>
-#include <utility>
-#include <vector>
 
-#include "domains/camp/basecamp.h"
-#include "domains/systems/catacharset.h"
 #include "domains/systems/cata_variant.h"
 #include "domains/worldgen/city.h"
 #include "domains/systems/colony.h"
-#include "domains/systems/color.h"
-#include "domains/systems/coordinates.h"
 #include "domains/map/cube_direction.h"
-#include "domains/systems/enums.h"
 #include "domains/systems/flat_set.h"
-#include "domains/systems/hash_utils.h"
 #include "domains/creatures/horde_map.h"
-#include "domains/map/map_scale_constants.h"
-#include "domains/systems/mapgendata.h"
-#include "domains/systems/mdarray.h"
 #include "domains/systems/memory_fast.h"
 #include "domains/creatures/mongroup.h"
-#include "domains/worldgen/omdata.h"
-#include "domains/systems/output_text.h"
-#include "domains/worldgen/overmap_hdr_display.h" // IWYU pragma: export
-#include "domains/worldgen/overmap_hdr_types.h" // IWYU pragma: export
-#include "domains/worldgen/overmap_location.h"
-#include "domains/worldgen/overmap_types.h" // IWYU pragma: keep
-#include "domains/map/point.h"
-#include "domains/systems/rng.h"
-#include "domains/map/simple_pathfinding.h"
-#include "domains/systems/type_id.h"
-
-class JsonArray;
-class JsonObject;
-class JsonOut;
-class JsonValue;
-class cata_path;
-class character_id;
-class monster;
-class npc;
-class overmap_connection;
-struct horde_entity;
-struct pp_resolved_generator;
-struct map_data_summary;
-struct region_settings;
-namespace north_america
-{
-enum class terrain;
-struct road_cell;
-} // namespace north_america
-template <typename T> struct enum_traits;
+#include "domains/worldgen/overmap_display.h" // IWYU pragma: export
+#include "domains/worldgen/overmap_structures.h" // IWYU pragma: export
 
 class overmap
 {
@@ -80,9 +28,7 @@ class overmap
 
         overmap &operator=( const overmap & ) = default;
 
-        /**
-         * Create content in the overmap.
-         **/
+        // Create content in the overmap.
         void populate( overmap_special_batch &enabled_specials );
         void populate();
 
@@ -103,11 +49,7 @@ class overmap
 
         void save() const;
 
-        /**
-         * @return The (local) overmap terrain coordinates of a randomly
-         * chosen place on the overmap with the specific overmap terrain.
-         * Returns @ref tripoint_om_omt::invalid if no suitable place has been found.
-         */
+        // Return local OMT of a random matching terrain, or tripoint_om_omt::invalid.
         tripoint_om_omt find_random_omt( const std::pair<std::string, ot_match_type> &target,
                                          std::optional<city> target_city = std::nullopt ) const;
         bool is_far_from_city( const tripoint_om_omt &p ) const;
@@ -119,12 +61,7 @@ class overmap
                                          std::optional<city> target_city = std::nullopt ) const {
             return find_random_omt( std::make_pair( omt_base_type, match_type ), std::move( target_city ) );
         }
-        /**
-         * Return a vector containing the absolute coordinates of
-         * every matching terrain on the current z level of the current overmap.
-         * @returns A vector of terrain coordinates (absolute overmap terrain
-         * coordinates), or empty vector if no matching terrain is found.
-         */
+        // Return absolute OMT coords of every matching terrain on zlevel.
         std::vector<point_abs_omt> find_terrain( std::string_view term, int zlevel ) const;
 
         void ter_set( const tripoint_om_omt &p, const oter_id &id );
@@ -162,9 +99,7 @@ class overmap
         void add_extra_note( const tripoint_om_omt &p, bool force_add = false );
         void delete_extra( const tripoint_om_omt &p );
 
-        /**
-         * Access cache of map data for agents operating at overmap scale.
-         */
+        // Access cache of map data for agents operating at overmap scale.
         bool passable( const tripoint_om_ms &p );
         std::shared_ptr<map_data_summary> get_omt_summary( const tripoint_om_omt &p );
         void set_passable( const tripoint_om_ms &p, bool new_passable );
@@ -185,46 +120,22 @@ class overmap
         std::vector<std::unordered_map<tripoint_abs_ms, horde_entity>*> hordes_at(
             const tripoint_om_omt &p, int filter );
 
-        /**
-         * Getter for overmap scents.
-         * @returns a reference to a scent_trace from the requested location.
-         */
+        // Overmap scent getter and setter.
         const scent_trace &scent_at( const tripoint_abs_omt &loc ) const;
-        /**
-         * Setter for overmap scents, stores the provided scent at the provided location.
-         */
         void set_scent( const tripoint_abs_omt &loc, const scent_trace &new_scent );
 
-        /**
-         * @returns Whether @param p is within desired bounds of the overmap
-         * @param clearance Minimal distance from the edges of the overmap
-         */
+        // Whether p is within overmap bounds with optional edge clearance.
         static bool inbounds( const tripoint_om_omt &p, int clearance = 0 );
         static bool inbounds( const point_om_omt &p, int clearance = 0 ) {
             return inbounds( tripoint_om_omt( p, 0 ), clearance );
         }
         bool inbounds( const tripoint_abs_ms &p );
 
-        /**
-         * Return a vector containing the absolute coordinates of
-         * every matching note on the current z level of the current overmap.
-         * @returns A vector of note coordinates (absolute overmap terrain
-         * coordinates), or empty vector if no matching notes are found.
-         */
+        // Absolute OMT coords of matching notes/extras on z.
         std::vector<point_abs_omt> find_notes( int z, const std::string &text );
-        /**
-         * Return a vector containing the absolute coordinates of
-         * every matching map extra on the current z level of the current overmap.
-         * @returns A vector of map extra coordinates (absolute overmap terrain
-         * coordinates), or empty vector if no matching map extras are found.
-         */
         std::vector<point_abs_omt> find_extras( int z, const std::string &text );
 
-        /**
-         * Returns whether or not the location has been generated (e.g. mapgen has run).
-         * @param loc Location to check.
-         * @returns True if param @loc has been generated.
-         */
+        // Whether mapgen has run for loc.
         bool is_omt_generated( const tripoint_om_omt &loc ) const;
 
         /* Returns true if position is an entry/exit position of a river node. */
@@ -368,13 +279,7 @@ class overmap
         // Set a value in omt_stack_arguments_map
         void add_omt_stack_argument( const point_abs_omt &p, const std::string &param_name,
                                      const cata_variant &value );
-        /**
-         * Monster entries live here so they can move around at overmap scales.
-         * When monsters despawn during map-shifting they will also be added here.
-         * map::spawn_monsters will load them and place them into the reality bubble
-         * (adding it to the creature tracker and putting it onto the map).
-         * This stores each submap worth of monsters in a separate tree.
-         */
+        // Overmap-scale monster entries, stored per submap.
         horde_map hordes;
 
         // parse data in an opened overmap file
@@ -440,78 +345,51 @@ class overmap
 
         void place_roads( const std::vector<const overmap *> &neighbor_overmaps,
                           const std::vector<north_america::road_cell> &atlas_streets );
-        /**
-        * Draws paths for highways, placing reserved highway terrain and non-highway-segment specials
-        * @return all highway paths from edges of overmaps to intersections or other overmap edges (up to 4 paths)
-        */
+        // Draws highway paths, reserved terrain, and non-segment specials (up to 4 paths).
         std::vector<Highway_path> place_highways( const std::vector<const overmap *>
                 &neighbor_overmaps );
-        /**
-        * sub-function for place_highway_reserved_path
-        * draws a single line segment of highway, placing slants
-        * draw_direction is from sp1 to sp2
-        */
+        // Sub-function: single line segment of highway with slants from sp1 to sp2.
         Highway_path place_highway_line(
             const tripoint_om_omt &sp1, const tripoint_om_omt &sp2,
             const om_direction::type &draw_direction, int base_z );
-        /**
-        * sub-function for place_highway_reserved_path
-        * draws multiple line segments of highway, connected by bends
-        * draw_direction is from sp1 to sp2
-        */
+        // Sub-function: multiple highway segments connected by bends.
         void place_highway_lines_with_bends( Highway_path &highway_path,
                                              const std::vector<std::pair<tripoint_om_omt, om_direction::type>> &bend_points,
                                              const tripoint_om_omt &start_point, const tripoint_om_omt &end_point,
                                              om_direction::type direction, int base_z );
-        /**
-        * sub-function for place_highways
-        * lays out reserved OMTs for highway segments, and places non-segment specials
-        */
+        // Sub-function: lay out reserved OMTs for highway segments and non-segment specials.
         Highway_path place_highway_reserved_path( const tripoint_om_omt &p1,
                 const tripoint_om_omt &p2,
                 int dir1, int dir2, int base_z );
-        /**
-        * Places some guaranteed interchange specials on the given path if possible
-        */
+        // Places guaranteed interchange specials on the path if possible.
         void place_highway_interchanges( std::vector<Highway_path> &highway_path );
-        /*
-        * tries to find a point to place an intersection special where it isn't on water
-        * @return point in radius of center without water; invalid if none found
-        */
+        // Find non-water placement point for an intersection special, or invalid.
         tripoint_om_omt find_highway_intersection_point( const overmap_special_id &special,
                 const tripoint_om_omt &center, const om_direction::type &dir, int border ) const;
-        /* @return whether the intersection is far enough away (using border) to the edge of the map */
+        // Whether the intersection is far enough (using border) from the map edge.
         bool check_intersection_inbounds( const overmap_special_id &special,
                                           const tripoint_om_omt &center, int border ) const;
-        //segments adjacent to specials must have the special's z-value for correct ramp handling
+        // Segments adjacent to specials inherit the special's z-value for ramp handling.
         void highway_handle_special_z( Highway_path &highway_path, int base_z );
-        // determine which overmaps have adjacent oceans (if applicable)
-        // @return { abort highway generation, adjacent ocean overmaps }
+        // Returns { abort highway generation, adjacent ocean overmaps }.
         std::pair<bool, std::bitset<HIGHWAY_MAX_CONNECTIONS>> highway_handle_oceans();
-        // determine end points for a highway in this overmap, given existing neighboring overmaps/oceans
-        // @return success, selected end points in corresponding parameter
+        // Select highway end points given neighboring overmaps/oceans.
         bool highway_select_end_points( const std::vector<const overmap *> &neighbor_overmaps,
                                         std::array<tripoint_om_omt, HIGHWAY_MAX_CONNECTIONS> &end_points,
                                         std::bitset<HIGHWAY_MAX_CONNECTIONS> &neighbor_connections,
                                         const std::bitset<HIGHWAY_MAX_CONNECTIONS> &ocean_neighbors, int base_z );
-        //given a path of highway nodes, remove small gaps of land in raised segments
+        // Remove small gaps of land in raised highway segments.
         void highway_handle_ramps( Highway_path &path, int base_z );
-        //places highway special, replacing fallback supports with mutable supports that extend downwards
+        // Place highway special with mutable downward supports.
         void place_highway_supported_special( const overmap_special_id &special,
                                               const tripoint_om_omt &placement,
                                               const om_direction::type &dir );
-        // Replace reserved OMTs with necessary specials given what has drawn over them since place_highways()
+        // Replace reserved OMTs with concrete highway specials.
         void finalize_highways( std::vector<Highway_path> &paths );
         bool highway_intersection_exists( const point_abs_om &intersection_om ) const;
-        /**
-        * is this an overmap containing a highway?
-        * @return adjacent N/E/S/W overmaps containing highways, if applicable
-        */
+        // Adjacent N/E/S/W overmaps containing highways, if this overmap has one.
         std::optional<std::bitset<4>> is_highway_overmap() const;
-        /*
-        * gets all points drawn for exactly one highway segment special, given a highway path node
-        * @return { set of points, offset direction from initial node point }
-        */
+        // Points drawn for one highway segment special and its offset direction.
         std::pair<std::vector<tripoint_om_omt>, om_direction::type >
         get_highway_segment_points( const pf::directed_node<tripoint_om_omt> &node ) const;
 
@@ -523,14 +401,7 @@ class overmap
         void log_unique_special( const overmap_special_id &id );
         bool contains_unique_special( const overmap_special_id &id ) const;
 
-        /*
-        * checks adjacent overmap in direction for river terrain bordering this overmap
-        * will not generate the adjacent overmap!
-        * @param border -- don't check this much from the corners
-        * @param is_river_node -- additionally check if the river is a river node
-        * @return { list of points on *calling* overmap that border rivers,
-        list of points on *neighbor* overmap that contain river nodes }
-        */
+        // Check adjacent overmap for bordering river terrain without generating it.
         overmap_river_border setup_adjacent_river( const point_rel_om &adjacent_om, int border );
 
         // City Building
@@ -632,12 +503,7 @@ class overmap
         void debug_force_add_group( const mongroup &group );
         std::vector<std::reference_wrapper<mongroup>> debug_unsafe_get_groups_at( tripoint_abs_omt &loc );
     private:
-        /**
-         * Iterate over the overmap and place the quota of specials.
-         * If the stated minimums are not reached, it will spawn a new nearby overmap
-         * and continue placing specials there.
-         * @param enabled_specials specifies what specials to place, and tracks how many have been placed.
-         **/
+        // Iterate over the overmap and place the quota of specials.
         void place_specials( overmap_special_batch &enabled_specials );
         // Atlas road, campus, and road-link reconciliation declarations.
         void reconcile_road_links( const std::vector<north_america::road_cell>
@@ -653,21 +519,10 @@ class overmap
                 cube_direction initial_dir );
         void connect_atlas_closest_points( const std::vector<point_om_omt> &points, int z,
                                            const overmap_connection &connection );
-        /**
-         * Walk over the overmap and attempt to place specials.
-         * @param enabled_specials vector of objects that track specials being placed.
-         * @param sectors sectors in which to attempt placement.
-         * @param place_optional restricts attempting to place specials that have met their minimum count in the first pass.
-         */
+        // Walk sectors to attempt placing specials (optionally including optional specials).
         void place_specials_pass( overmap_special_batch &enabled_specials,
                                   om_special_sectors &sectors, bool place_optional, bool must_be_unexplored );
-
-        /**
-         * Attempts to place specials within a sector.
-         * @param enabled_specials vector of objects that track specials being placed.
-         * @param sector sector identifies the location where specials are being placed.
-         * @param place_optional restricts attempting to place specials that have met their minimum count in the first pass.
-         */
+        // Attempt to place specials within one sector.
         bool place_special_attempt(
             overmap_special_batch &enabled_specials, const point_om_omt &sector, int sector_width,
             bool place_optional, bool must_be_unexplored );

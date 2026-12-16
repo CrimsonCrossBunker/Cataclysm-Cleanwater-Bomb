@@ -15,7 +15,6 @@
 #include "domains/systems/catacharset.h"
 #include "domains/character/character.h"
 #include "domains/systems/color.h"
-#include "domains/dialogue/condition.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
 #include "domains/dialogue/dialogue_helpers.h"
@@ -34,6 +33,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/dialogue/talker.h"
 #include "domains/systems/translation.h"
+#include "domains/systems/units.h"
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/vpart_position.h"
 
@@ -293,8 +293,10 @@ void widget::load( const JsonObject &jo, const std::string_view source )
 }
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-widget::reading widget::make_reading( const std::string &name,
-                                      const std::optional<std::string> &argument )
+namespace
+{
+
+widget::reading make_no_arg_widget_reading( const std::string &name )
 {
     using actor_getter = int ( const_talker::* )() const;
     static const std::map<std::string, actor_getter> attributes = {
@@ -306,137 +308,169 @@ widget::reading widget::make_reading( const std::string &name,
         { "mana_max", &const_talker::mana_max },
         { "pain", &const_talker::pain_cur },
         { "sleepiness", &const_talker::get_sleepiness },
+        { "thirst", &const_talker::get_thirst },
     };
-    if( !argument ) {
-        if( const auto it = attributes.find( name ); it != attributes.end() ) {
-            return [get = it->second]( const const_dialogue & d ) {
-                return ( d.const_actor( false )->*get )();
-            };
-        }
-        if( name == "moon_phase" ) {
-            return []( const const_dialogue & d ) {
-                const ccb::sim::WorldRuntime *const wr = widget_runtime( &d );
-                return static_cast<int>( get_moon_phase( wr, calendar::now( wr ) ) );
-            };
-        }
-        if( name == "bodypart_health" ) {
-            return []( const const_dialogue & d ) {
-                return d.const_actor( false )->get_cur_hp( bodypart_id( d.reason ) );
-            };
-        }
-        if( name == "oxygen_not_full" ) {
-            return []( const const_dialogue & d ) {
-                const const_talker *actor = d.const_actor( false );
-                return actor->get_oxygen() != actor->get_oxygen_max();
-            };
-        }
-        if( name == "has_bionics" ) {
-            return []( const const_dialogue & d ) {
-                const const_talker *actor = d.const_actor( false );
-                return actor->num_bionics() > 0 || actor->has_max_power();
-            };
-        }
-        if( name == "controlling_vehicle" ) {
-            return []( const const_dialogue & d ) {
-                const const_talker *actor = d.const_actor( false );
-                const ccb::sim::WorldRuntime *const rt = widget_runtime( &d );
-                if( rt == nullptr || rt->active_map_context() == nullptr ) {
-                    return false;
-                }
-                const map &here = rt->current_map();
-                const optional_vpart_position vp = ccb::domains::maps::veh_at( here, actor->pos_bub( here ) );
-                return vp && actor->is_in_control_of( vp->vehicle() );
-            };
-        }
-        if( name == "body_temp" || name == "body_temp_delta" || name == "power_max" ||
-            name == "power_percentage" ) {
-            return [name]( const const_dialogue & d ) {
-                return conditional_t::get_legacy_dbl( d, name, 'u' );
-            };
-        }
-    } else {
-        if( name == "global_variable" || name == "character_variable" ) {
-            return [var = var_info( name == "global_variable" ? var_type::global : var_type::u, *argument )](
-            const const_dialogue & d ) {
-                const diag_value *value = maybe_read_var_value( var, d );
-                return value ? value->dbl( d ) : 0.0;
-            };
-        }
-        if( name == "effect_intensity" || name == "bodypart_effect_intensity" ) {
-            return [id = efftype_id( *argument ), use_part = name == "bodypart_effect_intensity"](
-            const const_dialogue & d ) {
-                const bodypart_id bp = use_part && !d.reason.empty() ? bodypart_id( d.reason ) :
-                                       bodypart_str_id::NULL_ID().id();
-                const effect value = d.const_actor( false )->get_effect( id, bp );
-                return value.is_null() ? -1 : value.get_intensity();
-            };
-        }
-        if( name == "vitamin" ) {
-            return [id = vitamin_id( *argument )]( const const_dialogue & d ) {
-                const ccb::sim::WorldRuntime *const rt = widget_runtime( &d );
-                const Character *const u = ( rt != nullptr && rt->primary_avatar() != nullptr ) ?
-                                           static_cast<const Character *>( rt->primary_avatar() ) :
-                                           d.const_actor( false )->get_const_character();
-                return u != nullptr ? u->vitamin_get( id ) : 0;
-            };
-        }
-        if( name == "spell_level" ) {
-            return [id = spell_id( *argument )]( const const_dialogue & d ) {
-                return d.const_actor( false )->get_spell_level( id );
-            };
-        }
-        if( name == "item_radiation" ) {
-            return [id = flag_id( *argument )]( const const_dialogue & d ) {
-                return d.const_actor( false )->item_rads( id, aggregate_type::MIN );
-            };
-        }
-        if( name == "movement_mode" ) {
-            return [id = move_mode_id( *argument )]( const const_dialogue & d ) {
-                return d.const_actor( false )->get_move_mode() == id;
-            };
-        }
-        if( name == "safe_mode_trigger" || name == "visible_monsters" ) {
-            const auto direction = static_cast<std::size_t>( io::string_to_enum<cardinal_direction>
-                                   ( *argument ) );
-            if( name == "safe_mode_trigger" &&
-                direction >= static_cast<std::size_t>( cardinal_direction::LOCAL ) ) {
-                throw std::invalid_argument( "safe mode triggers require a compass direction" );
+    if( const auto it = attributes.find( name ); it != attributes.end() ) {
+        return [get = it->second]( const const_dialogue & d ) {
+            return ( d.const_actor( false )->*get )();
+        };
+    }
+    if( name == "moon_phase" ) {
+        return []( const const_dialogue & d ) {
+            const ccb::sim::WorldRuntime *const wr = widget_runtime( &d );
+            return static_cast<int>( get_moon_phase( wr, calendar::now( wr ) ) );
+        };
+    }
+    if( name == "bodypart_health" ) {
+        return []( const const_dialogue & d ) {
+            return d.const_actor( false )->get_cur_hp( bodypart_id( d.reason ) );
+        };
+    }
+    if( name == "oxygen_not_full" ) {
+        return []( const const_dialogue & d ) {
+            const const_talker *actor = d.const_actor( false );
+            return actor->get_oxygen() != actor->get_oxygen_max();
+        };
+    }
+    if( name == "has_bionics" ) {
+        return []( const const_dialogue & d ) {
+            const const_talker *actor = d.const_actor( false );
+            return actor->num_bionics() > 0 || actor->has_max_power();
+        };
+    }
+    if( name == "controlling_vehicle" ) {
+        return []( const const_dialogue & d ) {
+            const const_talker *actor = d.const_actor( false );
+            const ccb::sim::WorldRuntime *const rt = widget_runtime( &d );
+            if( rt == nullptr || rt->active_map_context() == nullptr ) {
+                return false;
             }
-            return [direction, danger = name == "safe_mode_trigger"]( const const_dialogue & d ) {
-                const ccb::sim::WorldRuntime *const rt = widget_runtime( &d );
-                const Character *const u = rt != nullptr ? rt->primary_avatar() : nullptr;
-                if( u == nullptr || !ccb::domains::character::has_player_session( *u ) ) {
-                    return false;
-                }
-                const auto &visible = ccb::domains::character::get_mon_visible( *u );
-                return danger ? visible.dangerous[direction] : !visible.unique_mons[direction].empty();
-            };
-        }
-        if( name == "wielded_flag" ) {
-            return [id = flag_id( *argument )]( const const_dialogue & d ) {
-                return d.const_actor( false )->wielded_with_flag( id );
-            };
-        }
-        if( name == "worn_flag" ) {
-            return [id = flag_id( *argument )]( const const_dialogue & d ) {
-                const bodypart_str_id bp( d.reason );
-                return d.const_actor( false )->worn_with_flag( id,
-                        bp.is_valid() ? bp.id() : bodypart_str_id::NULL_ID().id() );
-            };
-        }
-        if( name == "terrain_type" ) {
-            return [terrain = *argument]( const const_dialogue & d ) {
-                const ccb::sim::WorldRuntime *const rt = widget_runtime( &d );
-                overmapbuffer *omb = rt != nullptr ? rt->overmaps() : nullptr;
-                if( omb == nullptr ) {
-                    return false;
-                }
-                return oter_no_dir_or_connections( omb->ter( d.const_actor( false )->pos_abs_omt() ) ) ==
-                       terrain;
-            };
-        }
+            const map &here = rt->current_map();
+            const optional_vpart_position vp = ccb::domains::maps::veh_at( here, actor->pos_bub( here ) );
+            return vp && actor->is_in_control_of( vp->vehicle() );
+        };
+    }
+    if( name == "body_temp" ) {
+        return []( const const_dialogue & d ) {
+            return units::to_legacy_bodypart_temp( d.const_actor( false )->get_body_temp() );
+        };
+    }
+    if( name == "body_temp_delta" ) {
+        return []( const const_dialogue & d ) {
+            return units::to_legacy_bodypart_temp_delta(
+                       d.const_actor( false )->get_body_temp_delta() );
+        };
+    }
+    if( name == "power_max" ) {
+        return []( const const_dialogue & d ) {
+            return static_cast<double>( d.const_actor( false )->power_max().value() );
+        };
+    }
+    if( name == "power_percentage" ) {
+        return []( const const_dialogue & d ) {
+            const const_talker *actor = d.const_actor( false );
+            const units::energy::value_type max_power = actor->power_max().value();
+            return max_power == 0 ? 0.0 :
+                   static_cast<double>( actor->power_cur().value() * 100.0L / max_power );
+        };
     }
     throw std::invalid_argument( "unknown widget reading or incorrect argument for '" + name + "'" );
+}
+
+widget::reading make_arg_widget_reading( const std::string &name, const std::string &argument )
+{
+    if( name == "global_variable" || name == "character_variable" ) {
+        return [var = var_info( name == "global_variable" ? var_type::global : var_type::u, argument )](
+        const const_dialogue & d ) {
+            const diag_value *value = maybe_read_var_value( var, d );
+            return value ? value->dbl( d ) : 0.0;
+        };
+    }
+    if( name == "effect_intensity" || name == "bodypart_effect_intensity" ) {
+        return [id = efftype_id( argument ), use_part = name == "bodypart_effect_intensity"](
+        const const_dialogue & d ) {
+            const bodypart_id bp = use_part && !d.reason.empty() ? bodypart_id( d.reason ) :
+                                   bodypart_str_id::NULL_ID().id();
+            const effect value = d.const_actor( false )->get_effect( id, bp );
+            return value.is_null() ? -1 : value.get_intensity();
+        };
+    }
+    if( name == "vitamin" ) {
+        return [id = vitamin_id( argument )]( const const_dialogue & d ) {
+            const ccb::sim::WorldRuntime *const rt = widget_runtime( &d );
+            const Character *const u = ( rt != nullptr && rt->primary_avatar() != nullptr ) ?
+                                       static_cast<const Character *>( rt->primary_avatar() ) :
+                                       d.const_actor( false )->get_const_character();
+            return u != nullptr ? u->vitamin_get( id ) : 0;
+        };
+    }
+    if( name == "spell_level" ) {
+        return [id = spell_id( argument )]( const const_dialogue & d ) {
+            return d.const_actor( false )->get_spell_level( id );
+        };
+    }
+    if( name == "item_radiation" ) {
+        return [id = flag_id( argument )]( const const_dialogue & d ) {
+            return d.const_actor( false )->item_rads( id, aggregate_type::MIN );
+        };
+    }
+    if( name == "movement_mode" ) {
+        return [id = move_mode_id( argument )]( const const_dialogue & d ) {
+            return d.const_actor( false )->get_move_mode() == id;
+        };
+    }
+    if( name == "safe_mode_trigger" || name == "visible_monsters" ) {
+        const auto direction = static_cast<std::size_t>( io::string_to_enum<cardinal_direction>
+                               ( argument ) );
+        if( name == "safe_mode_trigger" &&
+            direction >= static_cast<std::size_t>( cardinal_direction::LOCAL ) ) {
+            throw std::invalid_argument( "safe mode triggers require a compass direction" );
+        }
+        return [direction, danger = name == "safe_mode_trigger"]( const const_dialogue & d ) {
+            const ccb::sim::WorldRuntime *const rt = widget_runtime( &d );
+            const Character *const u = rt != nullptr ? rt->primary_avatar() : nullptr;
+            if( u == nullptr || !ccb::domains::character::has_player_session( *u ) ) {
+                return false;
+            }
+            const auto &visible = ccb::domains::character::get_mon_visible( *u );
+            return danger ? visible.dangerous[direction] : !visible.unique_mons[direction].empty();
+        };
+    }
+    if( name == "wielded_flag" ) {
+        return [id = flag_id( argument )]( const const_dialogue & d ) {
+            return d.const_actor( false )->wielded_with_flag( id );
+        };
+    }
+    if( name == "worn_flag" ) {
+        return [id = flag_id( argument )]( const const_dialogue & d ) {
+            const bodypart_str_id bp( d.reason );
+            return d.const_actor( false )->worn_with_flag( id,
+                    bp.is_valid() ? bp.id() : bodypart_str_id::NULL_ID().id() );
+        };
+    }
+    if( name == "terrain_type" ) {
+        return [terrain = argument]( const const_dialogue & d ) {
+            const ccb::sim::WorldRuntime *const rt = widget_runtime( &d );
+            overmapbuffer *omb = rt != nullptr ? rt->overmaps() : nullptr;
+            if( omb == nullptr ) {
+                return false;
+            }
+            return oter_no_dir_or_connections( omb->ter( d.const_actor( false )->pos_abs_omt() ) ) ==
+                   terrain;
+        };
+    }
+    throw std::invalid_argument( "unknown widget reading or incorrect argument for '" + name + "'" );
+}
+
+} // namespace
+
+widget::reading widget::make_reading( const std::string &name,
+                                      const std::optional<std::string> &argument )
+{
+    if( !argument ) {
+        return make_no_arg_widget_reading( name );
+    }
+    return make_arg_widget_reading( name, *argument );
 }
 
 void widget::set_platform_custom_handler( const std::string &owner, const std::string &handler )

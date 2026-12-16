@@ -411,7 +411,7 @@ struct shopkeeper_definition_handle {
     std::shared_ptr<shopkeeper_blacklist_definition_data> definition;
     std::shared_ptr<owner_token> token;
     RT_SELF_ID( shopkeeper_definition_handle, "shopkeeper rule" )
-    RT_C5( entry, shopkeeper_entry, cstr, cstr, cstr, cobj, opt_i64 )
+    RT_C6( entry, shopkeeper_entry, cstr, cstr, cstr, cobj, opt_i64, opt_str )
 };
 struct achievement_definition_handle {
     std::shared_ptr<achievement_definition_data> definition;

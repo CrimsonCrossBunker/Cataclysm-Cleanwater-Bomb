@@ -1,7 +1,7 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local services = ccb.services
 local profiles = require("paraclesian_training_catalog")
-local tasks = ccb.tasks
 local state = ccb.state.character
 local id = services.types.id
 
@@ -181,34 +181,76 @@ local function register_timer(profile)
     local timer = profile.family .. "_practice_timer"
     local ready = profile.family .. "_practice_start"
     local wake = profile.family .. "_practice_wake"
+    local due_hook = "xedra:paraclesian_training." .. profile.family .. "_practice_due"
+    local ready_hook = "xedra:paraclesian_training." .. profile.family .. "_practice_start"
+    local wake_hook = "xedra:paraclesian_training." .. profile.family .. "_practice_wake"
+
     local function schedule(character)
-        tasks.after_character_turn(character, services.random.native_int(6 * 3600, 36 * 3600), task)
+        hooks.schedule(services.random.native_int(6 * 3600, 36 * 3600), due_hook, { actor = character })
         state.set(timer, "scheduled")
     end
 
+    hooks.define {
+        id = due_hook,
+        kind = "action",
+        params = { actor = "character" },
+        run = function(p)
+            local character = p.actor
+            local has_element = has_trait(character, profile.trait)
+            local can_train = has_element
+                or (profile.family == "arvore" and has_trait(character, "BLOODTHORNE_DRUID_SYMBIOTIC_PLANT"))
+            local applies = can_train and has_ability(character, profile.abilities)
+                and can_practice_in_environment(character, profile.family, true)
+            if applies then practice(character, profile) end
+            if applies or has_element then
+                schedule(character)
+            else
+                state.set(timer, "dormant")
+            end
+        end,
+    }
+
     ccb.runtime.handler(task, function(payload)
-        local character = payload.character
-        local has_element = has_trait(character, profile.trait)
-        local can_train = has_element
-            or (profile.family == "arvore" and has_trait(character, "BLOODTHORNE_DRUID_SYMBIOTIC_PLANT"))
-        local applies = can_train and has_ability(character, profile.abilities)
-            and can_practice_in_environment(character, profile.family, true)
-        if applies then practice(character, profile) end
-        if applies or has_element then
-            schedule(character)
-        else
-            state.set(timer, "dormant")
-        end
+        hooks.call(due_hook, { actor = payload.character })
     end, 1)
 
+    local function is_eligible_family(character)
+        return has_trait(character, profile.trait)
+            or (profile.family == "arvore" and has_trait(character, "BLOODTHORNE_DRUID_SYMBIOTIC_PLANT"))
+    end
+
+    hooks.define {
+        id = ready_hook,
+        kind = "action",
+        params = { actor = "character" },
+        run = function(p)
+            if state.get(timer) == nil then
+                if is_eligible_family(p.actor) then
+                    schedule(p.actor)
+                else
+                    state.set(timer, "dormant")
+                end
+            end
+        end,
+    }
+
     ccb.runtime.handler(ready, function(event)
-        if state.get(timer) == nil then schedule(event.actors.character) end
+        hooks.call(ready_hook, { actor = event.actors.character })
     end, 1)
     ccb.runtime.on("character_ready", ready)
 
+    hooks.define {
+        id = wake_hook,
+        kind = "action",
+        params = { actor = "character" },
+        run = function(p)
+            local character = p.actor
+            if state.get(timer) == "dormant" and is_eligible_family(character) then schedule(character) end
+        end,
+    }
+
     ccb.runtime.handler(wake, function(event)
-        local character = event.actors.character
-        if state.get(timer) == "dormant" and has_trait(character, profile.trait) then schedule(character) end
+        hooks.call(wake_hook, { actor = event.actors.character })
     end, 1)
     ccb.runtime.on("character_conditions_changed", wake)
 end
@@ -229,14 +271,24 @@ local function register_draught(family, element, message)
         checked(services.needs.set_vitamin(character, vitamin, current + 550))
     end
 
+    local draught_hook = "xedra:paraclesian_training.drink_" .. family .. "_destiny_draught"
+    hooks.define {
+        id = draught_hook,
+        kind = "action",
+        params = { actor = "character" },
+        run = function(p)
+            local character = p.actor
+            restore_mutagen(character, id("vitamin", element))
+            restore_mutagen(character, id("vitamin", "mutagen"))
+            if character.subtype == "avatar" then services.messages.add(message(), "info") end
+            for _ = 1, 3 do
+                practice(character, by_family[family])
+            end
+        end,
+    }
+
     ccb.runtime.handler("drink_" .. family .. "_destiny_draught", function(context)
-        local character = context.character
-        restore_mutagen(character, id("vitamin", element))
-        restore_mutagen(character, id("vitamin", "mutagen"))
-        if character.subtype == "avatar" then services.messages.add(message(), "info") end
-        for _ = 1, 3 do
-            practice(character, by_family[family])
-        end
+        hooks.call(draught_hook, { actor = context.character })
     end)
 end
 

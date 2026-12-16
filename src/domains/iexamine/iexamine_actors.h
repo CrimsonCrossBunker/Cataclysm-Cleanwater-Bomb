@@ -96,21 +96,6 @@ class cardreader_examine_actor : public iexamine_actor
 std::unique_ptr<iexamine_actor> make_lua_examine_actor( std::string target_kind,
         std::string target_id, std::string owner, std::string handler, std::string label = {} );
 
-class eoc_examine_actor : public iexamine_actor
-{
-    private:
-        std::vector<effect_on_condition_id> eocs;
-    public:
-        explicit eoc_examine_actor( const std::string &type = "effect_on_condition" )
-            : iexamine_actor( type ) {}
-
-        void load( const JsonObject &jo, const std::string &src ) override;
-        void call( Character &you, const tripoint_bub_ms &examp ) const override;
-        void finalize() const override;
-
-        std::unique_ptr<iexamine_actor> clone() const override;
-};
-
 class mortar_examine_actor : public iexamine_actor
 {
     private:
@@ -122,7 +107,6 @@ class mortar_examine_actor : public iexamine_actor
         dbl_or_var aim_deviation;
         duration_or_var aim_duration;
         duration_or_var flight_time;
-        std::vector<effect_on_condition_id> eocs;
 
     public:
         explicit mortar_examine_actor( const std::string &type = "mortar" ): iexamine_actor( type ) {}

@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 local id = services.types.id
@@ -11,9 +12,29 @@ local function checked(result)
 end
 
 local function register_scenario_startup(start_handler, due_handler, callback)
-    ccb.runtime.handler(due_handler, callback)
+    local start_hook = "xedra:scenarios." .. string.gsub(start_handler, "^scenario_", "")
+    local due_hook = "xedra:scenarios." .. string.gsub(due_handler, "^scenario_", "")
+    hooks.define {
+        id = due_hook,
+        kind = "action",
+        params = { actor = "character" },
+        run = function(p)
+            callback({ character = p.actor })
+        end,
+    }
+    hooks.define {
+        id = start_hook,
+        kind = "action",
+        params = { actor = "character" },
+        run = function(p)
+            hooks.schedule(1, due_hook, { actor = p.actor })
+        end,
+    }
+    ccb.runtime.handler(due_handler, function(payload)
+        hooks.call(due_hook, { actor = payload.character })
+    end)
     ccb.runtime.handler(start_handler, function(payload)
-        ccb.tasks.after_character_turn(payload.character, 0, due_handler)
+        hooks.call(start_hook, { actor = payload.character })
     end)
 end
 

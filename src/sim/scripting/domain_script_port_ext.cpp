@@ -78,6 +78,13 @@ bool IDomainScriptPortExt::validate_mods( const std::vector<ModSource> &sources,
     return prepare_mods( sources, error, {} );
 }
 
+bool IDomainScriptPortExt::list_registered_hooks(
+    const std::vector<std::string> &, bool, std::ostream &, std::string &error )
+{
+    error = inactive_platform_error;
+    return false;
+}
+
 std::vector<std::string> IDomainScriptPortExt::loaded_mod_ids() const
 {
     return {};
@@ -398,7 +405,8 @@ bool NullDomainScriptPort::prepare_mods( const std::vector<ModSource> &sources,
 {
     return IDomainScriptPortExt::prepare_mods( sources, error, selected_mod_ids );
 }
-bool NullDomainScriptPort::apply_prepared_content( std::string &error, ccb::sim::WorldRuntime *world )
+bool NullDomainScriptPort::apply_prepared_content( std::string &error,
+        ccb::sim::WorldRuntime *world )
 {
     return IDomainScriptPortExt::apply_prepared_content( error, world );
 }
@@ -414,9 +422,16 @@ void NullDomainScriptPort::discard_prepared_mods()
 {
     IDomainScriptPortExt::discard_prepared_mods();
 }
-bool NullDomainScriptPort::validate_mods( const std::vector<ModSource> &sources, std::string &error )
+bool NullDomainScriptPort::validate_mods( const std::vector<ModSource> &sources,
+        std::string &error )
 {
     return IDomainScriptPortExt::validate_mods( sources, error );
+}
+bool NullDomainScriptPort::list_registered_hooks(
+    const std::vector<std::string> &filter_mods, bool json_output,
+    std::ostream &out, std::string &error )
+{
+    return IDomainScriptPortExt::list_registered_hooks( filter_mods, json_output, out, error );
 }
 std::vector<std::string> NullDomainScriptPort::loaded_mod_ids() const
 {
@@ -452,7 +467,8 @@ void NullDomainScriptPort::before_save()
 {
     IDomainScriptPortExt::before_save();
 }
-bool NullDomainScriptPort::save_persistent_state( ccb::sim::WorldRuntime *world, std::string &error )
+bool NullDomainScriptPort::save_persistent_state( ccb::sim::WorldRuntime *world,
+        std::string &error )
 {
     return IDomainScriptPortExt::save_persistent_state( world, error );
 }
@@ -496,13 +512,13 @@ std::optional<bool> NullDomainScriptPort::invoke_addiction_type_handler(
     int intensity, std::int64_t sated_turns )
 {
     return IDomainScriptPortExt::invoke_addiction_type_handler(
-        addiction_type_id, character, intensity, sated_turns );
+               addiction_type_id, character, intensity, sated_turns );
 }
 std::optional<double> NullDomainScriptPort::invoke_character_modifier_handler(
     std::string_view modifier_id, const Character &character, std::string_view skill_id )
 {
     return IDomainScriptPortExt::invoke_character_modifier_handler(
-        modifier_id, character, skill_id );
+               modifier_id, character, skill_id );
 }
 std::optional<bool> NullDomainScriptPort::invoke_shop_condition_handler(
     std::string_view mod_id, std::string_view owner_id, std::string_view policy_kind,
@@ -510,8 +526,8 @@ std::optional<bool> NullDomainScriptPort::invoke_shop_condition_handler(
     const item *candidate, const npc &shopkeeper, const Character &customer )
 {
     return IDomainScriptPortExt::invoke_shop_condition_handler(
-        mod_id, owner_id, policy_kind, selector_kind, selector_id, handler_id,
-        candidate, shopkeeper, customer );
+               mod_id, owner_id, policy_kind, selector_kind, selector_id, handler_id,
+               candidate, shopkeeper, customer );
 }
 void NullDomainScriptPort::invoke_overmap_special_placement_handler(
     std::string_view special_id, DomainPoint3 position, int rotation,
@@ -531,7 +547,7 @@ std::optional<bool> NullDomainScriptPort::invoke_trap_trigger_handler(
     DomainPoint3 position, Creature *creature, const item *triggering_item )
 {
     return IDomainScriptPortExt::invoke_trap_trigger_handler(
-        trap_id, mod_id, handler_id, position, creature, triggering_item );
+               trap_id, mod_id, handler_id, position, creature, triggering_item );
 }
 void NullDomainScriptPort::invoke_martial_art_handler(
     std::string_view martial_art_id, std::string_view phase, std::string_view mod_id,
@@ -545,21 +561,21 @@ bool NullDomainScriptPort::invoke_technique_combat_predicate(
     const Character &attacker, const Creature &target )
 {
     return IDomainScriptPortExt::invoke_technique_combat_predicate(
-        mod_id, handler_id, attacker, target );
+               mod_id, handler_id, attacker, target );
 }
 std::optional<double> NullDomainScriptPort::invoke_technique_cooldown_handler(
     std::string_view technique_id, std::string_view mod_id, std::string_view handler_id,
     const Character &character, double base_cooldown_seconds )
 {
     return IDomainScriptPortExt::invoke_technique_cooldown_handler(
-        technique_id, mod_id, handler_id, character, base_cooldown_seconds );
+               technique_id, mod_id, handler_id, character, base_cooldown_seconds );
 }
 std::optional<bool> NullDomainScriptPort::invoke_technique_condition_handler(
     std::string_view technique_id, std::string_view mod_id, std::string_view handler_id,
     const Character &character, std::string_view phase, const Creature *target )
 {
     return IDomainScriptPortExt::invoke_technique_condition_handler(
-        technique_id, mod_id, handler_id, character, phase, target );
+               technique_id, mod_id, handler_id, character, phase, target );
 }
 std::optional<double> NullDomainScriptPort::invoke_mounted_charge_damage_handler(
     std::string_view technique_id, std::string_view mod_id, std::string_view handler_id,
@@ -567,7 +583,7 @@ std::optional<double> NullDomainScriptPort::invoke_mounted_charge_damage_handler
     int completed_steps, double mount_speed )
 {
     return IDomainScriptPortExt::invoke_mounted_charge_damage_handler(
-        technique_id, mod_id, handler_id, character, profile, completed_steps, mount_speed );
+               technique_id, mod_id, handler_id, character, profile, completed_steps, mount_speed );
 }
 void NullDomainScriptPort::invoke_weakpoint_effect_handler(
     std::string_view set_id, std::string_view weakpoint_id, std::string_view mod_id,
@@ -581,28 +597,28 @@ std::optional<bool> NullDomainScriptPort::invoke_behavior_condition_handler(
     const Creature *subject, std::string_view argument )
 {
     return IDomainScriptPortExt::invoke_behavior_condition_handler(
-        mod_id, behavior_id, handler_id, subject, argument );
+               mod_id, behavior_id, handler_id, subject, argument );
 }
 std::optional<bool> NullDomainScriptPort::invoke_shopkeeper_whitelist_handler(
     std::string_view mod_id, std::string_view handler_id,
     const item &candidate, const npc &shopkeeper )
 {
     return IDomainScriptPortExt::invoke_shopkeeper_whitelist_handler(
-        mod_id, handler_id, candidate, shopkeeper );
+               mod_id, handler_id, candidate, shopkeeper );
 }
 std::optional<double> NullDomainScriptPort::invoke_behavior_score_handler(
     std::string_view mod_id, std::string_view behavior_id, std::string_view handler_id,
     const Creature *subject, std::string_view argument )
 {
     return IDomainScriptPortExt::invoke_behavior_score_handler(
-        mod_id, behavior_id, handler_id, subject, argument );
+               mod_id, behavior_id, handler_id, subject, argument );
 }
 std::optional<bool> NullDomainScriptPort::invoke_monster_attack_handler(
     std::string_view mod_id, std::string_view attack_id, std::string_view handler_id,
     const Creature &attacker, const Creature *target )
 {
     return IDomainScriptPortExt::invoke_monster_attack_handler(
-        mod_id, attack_id, handler_id, attacker, target );
+               mod_id, attack_id, handler_id, attacker, target );
 }
 void NullDomainScriptPort::invoke_monster_attack_result_handler(
     std::string_view monster_type_id, std::string_view attack_id, std::string_view mod_id,
@@ -637,13 +653,13 @@ std::optional<bool> NullDomainScriptPort::invoke_weather_type_handler(
     std::string_view weather_type_id, const w_point &sample, std::optional<bool> climate_match )
 {
     return IDomainScriptPortExt::invoke_weather_type_handler(
-        weather_type_id, sample, climate_match );
+               weather_type_id, sample, climate_match );
 }
 bool NullDomainScriptPort::invoke_weather_debug_handler(
     std::string_view weather_type_id, bool entering, Character &character )
 {
     return IDomainScriptPortExt::invoke_weather_debug_handler(
-        weather_type_id, entering, character );
+               weather_type_id, entering, character );
 }
 std::optional<bool> NullDomainScriptPort::invoke_end_screen_handler(
     std::string_view end_screen_id, const Character &character )
@@ -655,40 +671,40 @@ bool NullDomainScriptPort::invoke_activity_type_handler(
     player_activity &activity, Character &character )
 {
     return IDomainScriptPortExt::invoke_activity_type_handler(
-        activity_type_id, phase, activity, character );
+               activity_type_id, phase, activity, character );
 }
 bool NullDomainScriptPort::invoke_snippet_examine_handler(
     std::string_view snippet_id, std::string_view item_type_id, Character &character )
 {
     return IDomainScriptPortExt::invoke_snippet_examine_handler(
-        snippet_id, item_type_id, character );
+               snippet_id, item_type_id, character );
 }
 std::optional<EmissionProfile> NullDomainScriptPort::invoke_emission_profile_handler(
     std::string_view emission_id, DomainPoint3 position, const EmissionProfile &fallback )
 {
     return IDomainScriptPortExt::invoke_emission_profile_handler(
-        emission_id, position, fallback );
+               emission_id, position, fallback );
 }
 std::optional<bool> NullDomainScriptPort::invoke_mission_condition_handler(
     std::string_view mod_id, std::string_view mission_type, std::string_view phase,
     std::string_view handler_id, const const_dialogue &dialogue )
 {
     return IDomainScriptPortExt::invoke_mission_condition_handler(
-        mod_id, mission_type, phase, handler_id, dialogue );
+               mod_id, mission_type, phase, handler_id, dialogue );
 }
 std::optional<std::int64_t> NullDomainScriptPort::invoke_mission_deadline_handler(
     std::string_view mod_id, std::string_view mission_type, std::string_view handler_id,
     const const_dialogue &dialogue )
 {
     return IDomainScriptPortExt::invoke_mission_deadline_handler(
-        mod_id, mission_type, handler_id, dialogue );
+               mod_id, mission_type, handler_id, dialogue );
 }
 std::optional<bool> NullDomainScriptPort::invoke_mission_place_handler(
     std::string_view mod_id, std::string_view mission_type, std::string_view handler_id,
     DomainPoint3 position )
 {
     return IDomainScriptPortExt::invoke_mission_place_handler(
-        mod_id, mission_type, handler_id, position );
+               mod_id, mission_type, handler_id, position );
 }
 void NullDomainScriptPort::invoke_mission_phase_handler(
     std::string_view mod_id, std::string_view mission_type, std::string_view phase,
@@ -709,7 +725,7 @@ std::optional<bool> NullDomainScriptPort::invoke_mutation_condition_handler(
     const const_dialogue &dialogue )
 {
     return IDomainScriptPortExt::invoke_mutation_condition_handler(
-        mod_id, mutation_id, handler_id, dialogue );
+               mod_id, mutation_id, handler_id, dialogue );
 }
 void NullDomainScriptPort::invoke_spell_effect_handler(
     std::string_view mod_id, std::string_view spell_id_value, std::string_view handler_id,
@@ -722,7 +738,7 @@ bool NullDomainScriptPort::invoke_ordered_dialogue_predicate(
     std::string_view mod_id, std::string_view handler_id, const const_dialogue &dialogue )
 {
     return IDomainScriptPortExt::invoke_ordered_dialogue_predicate(
-        mod_id, handler_id, dialogue );
+               mod_id, handler_id, dialogue );
 }
 void NullDomainScriptPort::invoke_ordered_dialogue_action(
     std::string_view mod_id, std::string_view handler_id, ::dialogue &dialogue )
@@ -751,7 +767,7 @@ bool NullDomainScriptPort::dispatch_befor_installs_cbm(
     std::string_view bionic, bool autodoc )
 {
     return IDomainScriptPortExt::dispatch_befor_installs_cbm(
-        character, installer, bionic, autodoc );
+               character, installer, bionic, autodoc );
 }
 
 void NullDomainScriptPort::dispatch_character_gender_changed(

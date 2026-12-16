@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 local id = services.types.id
@@ -226,22 +227,28 @@ local function research_score(character)
     return intelligence / 2 + deduction + random.native_int(0, 9) + 1 + random.native_int(0, 9) + 1
 end
 
-local function queue_roll(character, handler, minimum, maximum)
+local function queue_roll(character, target_hook, minimum, maximum)
     local turns = random.native_int(time.duration(minimum, "minute").turns,
         time.duration(maximum, "minute").turns)
-    ccb.tasks.after_character_turn(character, turns, handler)
+    hooks.schedule(turns, target_hook, { actor = character })
 end
 
-local function research_finished(character)
-    local all_gifts_learned = has_effect(character, all_gifts_check)
-    remove_effect(character, studying)
-    remove_effect(character, all_gifts_check)
-    if all_gifts_learned then
-        message(character, ccb.services.translate("You possess every single gift of the blood.  Nothing will be gained from further attempts.  However, there may still be further refinements of your existing gifts to discover."), "neutral")
-    else
-        message(character, ccb.services.translate("Your experiments are fruitless.  You'll have to try again."), "neutral")
-    end
-end
+hooks.define {
+    id = "xedra:vampire_blood_research.finish_research",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        local all_gifts_learned = has_effect(character, all_gifts_check)
+        remove_effect(character, studying)
+        remove_effect(character, all_gifts_check)
+        if all_gifts_learned then
+            message(character, ccb.services.translate("You possess every single gift of the blood.  Nothing will be gained from further attempts.  However, there may still be further refinements of your existing gifts to discover."), "neutral")
+        else
+            message(character, ccb.services.translate("Your experiments are fruitless.  You'll have to try again."), "neutral")
+        end
+    end,
+}
 
 local function roll_gifts(character, highest_tier)
     for tier = highest_tier, 1, -1 do
@@ -250,77 +257,94 @@ local function roll_gifts(character, highest_tier)
             return
         end
     end
-    research_finished(character)
+    hooks.call("xedra:vampire_blood_research.finish_research", { actor = character })
 end
 
-ccb.runtime.handler(research_due, function(event)
-    local character = event.character
-    if not eligible_for_roll(character) then
-        return
-    end
-
-    -- The native switch uses the highest tier threshold the roll reaches.
-    local score = research_score(character)
-    if score >= 29 then
-        if has_trait(character, "BLOOD_DRINKER") then
-            add_effect(character, all_gifts_check, 1, "minute")
-            roll_gifts(character, 5)
-        else
-            roll_gifts(character, 4)
-            message(character, ccb.services.translate("Your vampirism isn't potent enough to unlock a gift of this level, so you have to settle for a weaker gift."), "bad")
+hooks.define {
+    id = "xedra:vampire_blood_research.research_due",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not eligible_for_roll(character) then
+            return
         end
-    elseif score >= 17 then
-        roll_gifts(character, 1 + math.floor((score - 17) / 3))
-    elseif score >= 0 then
-        queue_roll(character, research_due, 90, 150)
-    end
+
+        -- The native switch uses the highest tier threshold the roll reaches.
+        local score = research_score(character)
+        if score >= 29 then
+            if has_trait(character, "BLOOD_DRINKER") then
+                add_effect(character, all_gifts_check, 1, "minute")
+                roll_gifts(character, 5)
+            else
+                roll_gifts(character, 4)
+                message(character, ccb.services.translate("Your vampirism isn't potent enough to unlock a gift of this level, so you have to settle for a weaker gift."), "bad")
+            end
+        elseif score >= 17 then
+            roll_gifts(character, 1 + math.floor((score - 17) / 3))
+        elseif score >= 0 then
+            queue_roll(character, "xedra:vampire_blood_research.research_due", 90, 150)
+        end
+    end,
+}
+
+ccb.runtime.handler(research_due, function(event)
+    hooks.call("xedra:vampire_blood_research.research_due", { actor = event.character })
 end, 1)
+
+hooks.define {
+    id = "xedra:vampire_blood_research.refinement_due",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        local character = p.actor
+        if not eligible_for_roll(character) then
+            return
+        end
+        if research_score(character) <= 26 then
+            message(character, ccb.services.translate("Your experiments are fruitless.  You'll have to try again."), "bad")
+            return
+        end
+        local entries = {}
+        for index, refinement in ipairs(refinements) do
+            local enabled = not has_trait(character, refinement.trait)
+            for _, prerequisite in ipairs(refinement.requires) do
+                enabled = enabled and has_trait(character, prerequisite)
+            end
+            entries[index] = {
+                id = refinement.trait,
+                label = refinement.label(),
+                description = refinement.description(),
+                enabled = enabled,
+            }
+        end
+        entries[#entries + 1] = {
+            id = "nothing",
+            label = ccb.services.translate("Nothing"),
+            description = ccb.services.translate("End your research."),
+        }
+        local choice = services.interaction.choose(entries, {
+            title = ccb.services.translate("Your research uncovers…"),
+            allow_cancel = true,
+            highlight_disabled = false,
+            show_descriptions = true,
+        })
+        local refinement = refinements[choice.index]
+        if refinement then
+            value(services.mutations.replace(character, id("mutation", refinement.trait)))
+            message(character, refinement.learned(), "good")
+            add_effect(character, cooldown, 12, "day")
+        end
+    end,
+}
 
 ccb.runtime.handler(refinement_due, function(event)
-    local character = event.character
-    if not eligible_for_roll(character) then
-        return
-    end
-    if research_score(character) <= 26 then
-        message(character, ccb.services.translate("Your experiments are fruitless.  You'll have to try again."), "bad")
-        return
-    end
-    local entries = {}
-    for index, refinement in ipairs(refinements) do
-        local enabled = not has_trait(character, refinement.trait)
-        for _, prerequisite in ipairs(refinement.requires) do
-            enabled = enabled and has_trait(character, prerequisite)
-        end
-        entries[index] = {
-            id = refinement.trait,
-            label = refinement.label(),
-            description = refinement.description(),
-            enabled = enabled,
-        }
-    end
-    entries[#entries + 1] = {
-        id = "nothing",
-        label = ccb.services.translate("Nothing"),
-        description = ccb.services.translate("End your research."),
-    }
-    local choice = services.interaction.choose(entries, {
-        title = ccb.services.translate("Your research uncovers…"),
-        allow_cancel = true,
-        highlight_disabled = false,
-        show_descriptions = true,
-    })
-    local refinement = refinements[choice.index]
-    if refinement then
-        value(services.mutations.replace(character, id("mutation", refinement.trait)))
-        message(character, refinement.learned(), "good")
-        add_effect(character, cooldown, 12, "day")
-    end
+    hooks.call("xedra:vampire_blood_research.refinement_due", { actor = event.character })
 end, 1)
 
-local function begin_research(craft, cost, handler, minimum, maximum)
-    local character = craft.character
+local function begin_research(character, batch, cost, target_hook, minimum, maximum)
     local blood = id("vitamin", "human_blood_vitamin")
-    for _ = 1, craft.batch do
+    for _ = 1, (batch or 1) do
         local available = value(services.needs.get_vitamin(character, blood))
         if available >= cost then
             value(services.needs.set_vitamin(character, blood, available - cost))
@@ -330,32 +354,65 @@ local function begin_research(craft, cost, handler, minimum, maximum)
             if not assigned.ok and assigned.error.code ~= "assignment_rejected" then
                 value(assigned)
             end
-            queue_roll(character, handler, minimum, maximum)
+            queue_roll(character, target_hook, minimum, maximum)
         else
             message(character, ccb.services.translate("You do not have enough blood to experiment with your gifts."), "bad")
         end
     end
 end
 
+hooks.define {
+    id = "xedra:vampire_blood_research.begin_research",
+    kind = "action",
+    params = { actor = "character", batch = "integer?" },
+    run = function(p)
+        begin_research(p.actor, p.batch, 3000, "xedra:vampire_blood_research.research_due", 120, 180)
+    end,
+}
+
 ccb.runtime.handler("begin_vampire_blood_research", function(craft)
-    begin_research(craft, 3000, research_due, 120, 180)
+    hooks.call("xedra:vampire_blood_research.begin_research", {
+        actor = craft.character,
+        batch = craft.batch,
+    })
 end, 1)
 
+hooks.define {
+    id = "xedra:vampire_blood_research.begin_refinement",
+    kind = "action",
+    params = { actor = "character", batch = "integer?" },
+    run = function(p)
+        begin_research(p.actor, p.batch, 4500, "xedra:vampire_blood_research.refinement_due", 240, 360)
+    end,
+}
+
 ccb.runtime.handler("begin_vampire_blood_refinement", function(craft)
-    begin_research(craft, 4500, refinement_due, 240, 360)
+    hooks.call("xedra:vampire_blood_research.begin_refinement", {
+        actor = craft.character,
+        batch = craft.batch,
+    })
 end, 1)
 
 ccb.runtime.handler("finish_vampire_blood_research", function(event)
-    research_finished(event.character)
+    hooks.call("xedra:vampire_blood_research.finish_research", { actor = event.character })
 end, 1)
 
-ccb.runtime.handler("stop_vampire_blood_research", function(event)
-    if event.data.activity == activity then
-        local character = event.actors.character or services.characters.avatar()
-        if has_effect(character, studying) then
-            remove_effect(character, studying)
+hooks.define {
+    id = "xedra:vampire_blood_research.stop_research",
+    kind = "action",
+    params = { actor = "character", activity = "string?" },
+    run = function(p)
+        if p.activity == activity and has_effect(p.actor, studying) then
+            remove_effect(p.actor, studying)
         end
-    end
+    end,
+}
+
+ccb.runtime.handler("stop_vampire_blood_research", function(event)
+    hooks.call("xedra:vampire_blood_research.stop_research", {
+        actor = event.actors.character or services.characters.avatar(),
+        activity = event.data and event.data.activity or nil,
+    })
 end, 1)
 ccb.runtime.on("game:character_finished_activity", "stop_vampire_blood_research")
 

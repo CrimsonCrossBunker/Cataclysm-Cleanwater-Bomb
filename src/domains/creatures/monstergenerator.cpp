@@ -11,7 +11,6 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/color.h"
-#include "domains/dialogue/condition.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
@@ -33,7 +32,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/combat/weakpoint.h"
-#include "domains/creatures/monstergenerator_split_internal.h"
+#include "domains/creatures/monstergenerator_internal.h"
 #include "sim/world/world_runtime.h"
 
 struct itype;
@@ -350,11 +349,25 @@ void monster_adjustment::apply( mtype &mon ) const
     }
 }
 
-static std::vector<monster_adjustment> adjustments;
+struct ccb::domains::registries::monster_adjustment_state {
+    std::vector<monster_adjustment> adjustments;
+};
+
+namespace
+{
+std::vector<monster_adjustment> &monster_adjustments()
+{
+    return DynamicDataLoader::get_instance()
+           .domain_state<ccb::domains::registries::monster_adjustment_state>().adjustments;
+}
+} // namespace
 
 void reset_monster_adjustment()
 {
-    adjustments.clear();
+    if( auto *state = DynamicDataLoader::get_instance()
+                      .find_domain_state<ccb::domains::registries::monster_adjustment_state>() ) {
+        state->adjustments.clear();
+    }
 }
 
 void load_monster_adjustment( const JsonObject &jsobj )
@@ -374,7 +387,7 @@ void load_monster_adjustment( const JsonObject &jsobj )
     if( jsobj.has_member( "special" ) ) {
         jsobj.read( "special", adj.special );
     }
-    adjustments.push_back( adj );
+    monster_adjustments().push_back( adj );
 }
 
 void ccb::domains::registries::append_platform_monster_adjustment(
@@ -389,17 +402,18 @@ void ccb::domains::registries::append_platform_monster_adjustment(
     adj.flag = flag;
     adj.flag_val = flag_val;
     adj.special = special;
-    adjustments.push_back( adj );
+    monster_adjustments().push_back( adj );
 }
 
 std::size_t ccb::domains::registries::platform_monster_adjustment_count()
 {
-    return adjustments.size();
+    return monster_adjustments().size();
 }
 
 void ccb::domains::registries::truncate_platform_monster_adjustments(
     const std::size_t count )
 {
+    auto &adjustments = monster_adjustments();
     if( count <= adjustments.size() ) {
         adjustments.resize( count );
     }
@@ -409,7 +423,7 @@ namespace ccb::internal::monstergenerator_split
 {
 void apply_monster_adjustments( mtype &mon )
 {
-    for( const monster_adjustment &adj : adjustments ) {
+    for( const monster_adjustment &adj : monster_adjustments() ) {
         adj.apply( mon );
     }
 }

@@ -360,7 +360,8 @@ void shopkeeper_entry( const std::shared_ptr<owner_token> &token,
                        shopkeeper_blacklist_definition_data &def,
                        const std::string &item, const std::string &category,
                        const std::string &item_group, const sol::object &message,
-                       const sol::optional<std::int64_t> &rate );
+                       const sol::optional<std::int64_t> &rate,
+                       const sol::optional<std::string> &condition_handler );
 
 // Systems/UI/event/procgen handle mutators (handles_systems.cpp)
 void speed_description_value( const std::shared_ptr<owner_token> &token,
@@ -462,7 +463,7 @@ void blacklist_species( const std::shared_ptr<owner_token> &token,
 void achievement_hidden_by( const std::shared_ptr<owner_token> &token,
                             achievement_definition_data &def, const std::string &value );
 
-// Builders (constructors_a.cpp)
+// Builders (constructors_catalogs.cpp)
 std::shared_ptr<terrain_transform_definition_data> build_terrain_transform(
     const sol::table &options );
 std::shared_ptr<post_process_generator_definition_data> build_post_process_generator(
@@ -526,7 +527,7 @@ std::shared_ptr<fault_group_definition_data> build_fault_group(
 std::shared_ptr<explosion_light_definition_data> build_explosion_light(
     const sol::table &options );
 
-// Builders (constructors_b.cpp)
+// Builders (constructors_world_systems.cpp)
 std::shared_ptr<addiction_type_definition_data> build_addiction_type(
     const sol::table &options );
 std::shared_ptr<character_modifier_definition_data> build_character_modifier(
@@ -582,7 +583,7 @@ std::shared_ptr<monster_adjustment_definition_data> build_monster_adjustment(
 
 } // namespace cata::lua_platform::rt_core_detail
 
-#include "scripting/lua_platform/rt_core/rt_core_internal_hdr_macros.h" // IWYU pragma: export
+#include "scripting/lua_platform/rt_core/rt_core_dispatch_macros.h" // IWYU pragma: export
 
 #endif // CATA_ENABLE_LUA_PLATFORM
 #endif // CATA_SRC_SCRIPTING_LUA_PLATFORM_RT_CORE_RT_CORE_INTERNAL_H

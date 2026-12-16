@@ -1,148 +1,36 @@
 local ccb = require("ccb")
 local content = ccb.content
 
--- Native rotatable-symbol groups
-do
-local definition = content.RotatableSymbol {
-    symbols = { "<", "^", ">", "v" },
-}
-content.add(definition)
+local function register_entries(entries)
+    for _, spec in ipairs(entries) do
+        content.add(content.RotatableSymbol(spec))
+    end
 end
-do
-local definition = content.RotatableSymbol {
-    symbols = { "┘", "└", "┌", "┐" },
+
+register_entries {
+    -- Native rotatable-symbol groups
+    { symbols = { "<", "^", ">", "v" }, },
+    { symbols = { "┘", "└", "┌", "┐" }, },
+    { symbols = { "│", "─" }, },
+    { symbols = { "├", "┬", "┤", "┴" }, },
+    { symbols = { "╝", "╚", "╔", "╗" }, },
+    { symbols = { "║", "═" }, },
+    { symbols = { "╠", "╦", "╣", "╩" }, },
+    { symbols = { "╛", "╘", "╒", "╕" }, },
+    { symbols = { "╫", "╪" }, },
+    { symbols = { "╞", "╤", "╡", "╧" }, },
+    { symbols = { "╜", "╙", "╓", "╖" }, },
+    { symbols = { "╟", "╥", "╢", "╨" }, },
+    { symbols = { "┃", "━" }, },
+    { symbols = { "┆", "┄" }, },
+    { symbols = { "┇", "┅" }, },
+    { symbols = { "┊", "┈" }, },
+    { symbols = { "┋", "┉" }, },
+    { symbols = { "╎", "╌" }, },
+    { symbols = { "╏", "╍" }, },
+    { symbols = { "╯", "╰", "╭", "╮" }, },
+    { symbols = { "▟", "▙", "▛", "▜" }, },
+    { symbols = { "▚", "▞" }, },
+    { symbols = { "▘", "▝", "▗", "▖" }, },
+    { symbols = { "▁", "▏", "▔", "▕" }, },
 }
-content.add(definition)
-end
-do
-local definition = content.RotatableSymbol {
-    symbols = { "│", "─" },
-}
-content.add(definition)
-end
-do
-local definition = content.RotatableSymbol {
-    symbols = { "├", "┬", "┤", "┴" },
-}
-content.add(definition)
-end
-do
-local definition = content.RotatableSymbol {
-    symbols = { "╝", "╚", "╔", "╗" },
-}
-content.add(definition)
-end
-do
-local definition = content.RotatableSymbol {
-    symbols = { "║", "═" },
-}
-content.add(definition)
-end
-do
-local definition = content.RotatableSymbol {
-    symbols = { "╠", "╦", "╣", "╩" },
-}
-content.add(definition)
-end
-do
-local definition = content.RotatableSymbol {
-    symbols = { "╛", "╘", "╒", "╕" },
-}
-content.add(definition)
-end
-do
-local definition = content.RotatableSymbol {
-    symbols = { "╫", "╪" },
-}
-content.add(definition)
-end
-do
-local definition = content.RotatableSymbol {
-    symbols = { "╞", "╤", "╡", "╧" },
-}
-content.add(definition)
-end
-do
-local definition = content.RotatableSymbol {
-    symbols = { "╜", "╙", "╓", "╖" },
-}
-content.add(definition)
-end
-do
-local definition = content.RotatableSymbol {
-    symbols = { "╟", "╥", "╢", "╨" },
-}
-content.add(definition)
-end
-do
-local definition = content.RotatableSymbol {
-    symbols = { "┃", "━" },
-}
-content.add(definition)
-end
-do
-local definition = content.RotatableSymbol {
-    symbols = { "┆", "┄" },
-}
-content.add(definition)
-end
-do
-local definition = content.RotatableSymbol {
-    symbols = { "┇", "┅" },
-}
-content.add(definition)
-end
-do
-local definition = content.RotatableSymbol {
-    symbols = { "┊", "┈" },
-}
-content.add(definition)
-end
-do
-local definition = content.RotatableSymbol {
-    symbols = { "┋", "┉" },
-}
-content.add(definition)
-end
-do
-local definition = content.RotatableSymbol {
-    symbols = { "╎", "╌" },
-}
-content.add(definition)
-end
-do
-local definition = content.RotatableSymbol {
-    symbols = { "╏", "╍" },
-}
-content.add(definition)
-end
-do
-local definition = content.RotatableSymbol {
-    symbols = { "╯", "╰", "╭", "╮" },
-}
-content.add(definition)
-end
-do
-local definition = content.RotatableSymbol {
-    symbols = { "▟", "▙", "▛", "▜" },
-}
-content.add(definition)
-end
-do
-local definition = content.RotatableSymbol {
-    symbols = { "▚", "▞" },
-}
-content.add(definition)
-end
-do
-local definition = content.RotatableSymbol {
-    symbols = { "▘", "▝", "▗", "▖" },
-}
-content.add(definition)
-end
-do
-local definition = content.RotatableSymbol {
-    symbols = { "▁", "▏", "▔", "▕" },
-}
-content.add(definition)
-end

@@ -45,7 +45,7 @@
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/game/init.h"
-#include "domains/map/lightmap_split_internal.h"
+#include "domains/map/lightmap_internal.h"
 
 static const dimension_id dimension_world_default( "default" );
 static const efftype_id effect_onfire( "onfire" );

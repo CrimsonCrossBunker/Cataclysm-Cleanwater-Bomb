@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 local id = services.types.id
@@ -37,21 +38,30 @@ ccb.runtime.handler("unity_nature_max_duration", function(context)
     return 85815 + level * 38044 + skill * 56085
 end)
 
+hooks.define {
+    id = "xedrawood:forest_rituals.unity_nature_impact",
+    kind = "action",
+    params = { actor = "creature" },
+    run = function(p)
+        local actor = p.actor
+        local level, skill = unity_levels(actor)
+        local turns = services.random.native_float(355.01 + level * 126.81 + skill * 230.85,
+            858.15 + level * 380.44 + skill * 560.85)
+        local length = duration(math.modf(turns), "turn")
+        local applied = services.effects.add(actor, commune, length)
+        if not applied.ok and applied.error.code ~= "rejected" then error(applied.error.message) end
+        if is_character(actor) then
+            checked(services.morale.remove(actor, unity_morale))
+            checked(services.morale.add(actor, unity_morale, 5 + level * 3, 50, {
+                duration = length,
+                decay_start = duration(math.modf(turns / 2), "turn"),
+            }))
+        end
+    end,
+}
+
 ccb.runtime.handler("unity_nature_impact", function(impact)
-    local actor = impact.target_creature
-    local level, skill = unity_levels(actor)
-    local turns = services.random.native_float(355.01 + level * 126.81 + skill * 230.85,
-        858.15 + level * 380.44 + skill * 560.85)
-    local length = duration(math.modf(turns), "turn")
-    local applied = services.effects.add(actor, commune, length)
-    if not applied.ok and applied.error.code ~= "rejected" then error(applied.error.message) end
-    if is_character(actor) then
-        checked(services.morale.remove(actor, unity_morale))
-        checked(services.morale.add(actor, unity_morale, 5 + level * 3, 50, {
-            duration = length,
-            decay_start = duration(math.modf(turns / 2), "turn"),
-        }))
-    end
+    hooks.call("xedrawood:forest_rituals.unity_nature_impact", { actor = impact.target_creature })
 end)
 
 content.add(content.Spell {
@@ -78,31 +88,60 @@ content.add(content.Spell {
     :dynamic_stat("max_duration", "unity_nature_max_duration")
     :lua_impact("unity_nature_impact"))
 
+hooks.define {
+    id = "xedrawood:forest_rituals.whisper_leaves_in_forest",
+    kind = "query",
+    params = { actor = "creature" },
+    run = function(p)
+        local position = checked(services.creatures.snapshot(p.actor)).position:project_to("omt")
+        return services.overmap.matches_location(position, "forest")
+            or services.overmap.matches_location(position, "forest_thick")
+    end,
+}
+
 ccb.runtime.handler("whisper_leaves_in_forest", function(context)
-    local position = checked(services.creatures.snapshot(context.speaker)).position:project_to("omt")
-    return services.overmap.matches_location(position, "forest")
-        or services.overmap.matches_location(position, "forest_thick")
+    return hooks.query("xedrawood:forest_rituals.whisper_leaves_in_forest", { actor = context.speaker })
 end)
 
+hooks.define {
+    id = "xedrawood:forest_rituals.lose_whisper_leaves",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        checked(services.mutations.erase(p.actor, tree_communion))
+    end,
+}
+
 ccb.runtime.handler(lose_whisper_due, function(payload)
-    checked(services.mutations.erase(payload.character, tree_communion))
+    hooks.call("xedrawood:forest_rituals.lose_whisper_leaves", { actor = payload.character })
 end, 1)
 
-ccb.runtime.handler("whisper_leaves_impact", function(impact)
-    local actor = impact.target_creature
-    local character = is_character(actor)
-    if character and checked(services.mutations.has_id_text(actor, "TREE_COMMUNION")) then
-        if actor.subtype == "avatar" then
-            services.messages.add(ccb.services.translate("You are already in tune with the rhythms of the forest.  Further magic cannot deepen your bond."), "good")
+hooks.define {
+    id = "xedrawood:forest_rituals.whisper_leaves_impact",
+    kind = "action",
+    params = { actor = "creature" },
+    run = function(p)
+        local actor = p.actor
+        local character = is_character(actor)
+        if character and checked(services.mutations.has_id_text(actor, "TREE_COMMUNION")) then
+            if actor.subtype == "avatar" then
+                services.messages.add(ccb.services.translate("You are already in tune with the rhythms of the forest.  Further magic cannot deepen your bond."), "good")
+            end
+            return
         end
-        return
-    end
-    if character then
-        checked(services.mutations.replace(actor, tree_communion))
-        checked(services.mutations.invoke_activation(actor, tree_communion, true))
-    end
-    local delay = services.random.native_int(1, 1)
-    if character then ccb.tasks.after_character_turn(actor, delay, lose_whisper_due) end
+        if character then
+            checked(services.mutations.replace(actor, tree_communion))
+            checked(services.mutations.invoke_activation(actor, tree_communion, true))
+        end
+        local delay = services.random.native_int(1, 1)
+        if character then
+            hooks.schedule(delay, "xedrawood:forest_rituals.lose_whisper_leaves", { actor = actor })
+        end
+    end,
+}
+
+ccb.runtime.handler("whisper_leaves_impact", function(impact)
+    hooks.call("xedrawood:forest_rituals.whisper_leaves_impact", { actor = impact.target_creature })
 end)
 
 content.add(content.Spell {

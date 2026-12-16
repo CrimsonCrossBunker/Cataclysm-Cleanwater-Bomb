@@ -3,7 +3,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/combat/fragment_cloud.h" // IWYU pragma: associated
 
-#include "domains/combat/explosion_split_internal.h"
+#include "domains/combat/explosion_internal.h"
 #include "domains/systems/safe_reference.h"
 #include <algorithm>
 #include <memory>

@@ -5,6 +5,7 @@
 #include <string>
 
 #include "domains/systems/debug.h"
+#include "domains/systems/debug_internal.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/filesystem.h" // IWYU pragma: keep
 #include "domains/game/init.h"
@@ -36,35 +37,52 @@ static std::string find_translated_file( const std::string &path, const std::str
 static cata_path find_translated_file( const cata_path &base_path, const std::string &extension,
                                        const cata_path &fallback );
 
-static const std::string empty_path;
-static std::string motd_value;
-static std::string gfxdir_value;
-static std::string config_dir_value;
-static std::string user_dir_value;
-static std::string datadir_value;
-static std::string base_path_value;
-static std::string savedir_value;
-static std::string autopickup_value;
-static std::string autonote_value;
-static std::string keymap_value;
-static std::string options_value;
-static std::string memorialdir_value;
-static std::string achievementdir_value;
-static std::string langdir_value;
-static cata_path autonote_path_value;
-static cata_path autopickup_path_value;
-static cata_path base_path_path_value;
-static cata_path config_dir_path_value;
-static cata_path datadir_path_value;
-static cata_path gfxdir_path_value;
-static cata_path keymap_path_value;
-static cata_path langdir_path_value;
-static cata_path memorialdir_path_value;
-static cata_path achievementdir_path_value;
-static cata_path motd_path_value;
-static cata_path options_path_value;
-static cata_path savedir_path_value;
-static cata_path user_dir_path_value;
+namespace ccb::internal::debug_split
+{
+struct PathInfoState {
+    const std::string empty_path;
+    std::string motd_value;
+    std::string gfxdir_value;
+    std::string config_dir_value;
+    std::string user_dir_value;
+    std::string datadir_value;
+    std::string base_path_value;
+    std::string savedir_value;
+    std::string autopickup_value;
+    std::string autonote_value;
+    std::string keymap_value;
+    std::string options_value;
+    std::string memorialdir_value;
+    std::string achievementdir_value;
+    std::string langdir_value;
+    cata_path autonote_path_value;
+    cata_path autopickup_path_value;
+    cata_path base_path_path_value;
+    cata_path config_dir_path_value;
+    cata_path datadir_path_value;
+    cata_path gfxdir_path_value;
+    cata_path keymap_path_value;
+    cata_path langdir_path_value;
+    cata_path memorialdir_path_value;
+    cata_path achievementdir_path_value;
+    cata_path motd_path_value;
+    cata_path options_path_value;
+    cata_path savedir_path_value;
+    cata_path user_dir_path_value;
+};
+} // namespace ccb::internal::debug_split
+
+namespace
+{
+ccb::internal::debug_split::PathInfoState &paths()
+{
+    auto &slot = ccb::internal::debug_split::process_state().path_info;
+    if( !slot ) {
+        slot = std::make_shared<ccb::internal::debug_split::PathInfoState>();
+    }
+    return *slot;
+}
+} // namespace
 
 // Get the given env var, or abort the program if it is not set
 #if !defined(__ANDROID__)
@@ -80,8 +98,9 @@ static const char *getenv_or_abort( const char *name )
 
 void PATH_INFO::init_base_path( const std::string &path )
 {
-    base_path_value = as_norm_dir( path );
-    base_path_path_value = cata_path{ cata_path::root_path::base, std::filesystem::path{} };
+    auto &p = paths();
+    p.base_path_value = as_norm_dir( path );
+    p.base_path_path_value = cata_path{ cata_path::root_path::base, std::filesystem::path{} };
 }
 
 void PATH_INFO::init_user_dir( std::string dir )
@@ -123,52 +142,54 @@ void PATH_INFO::init_user_dir( std::string dir )
     }
 #endif
 
-    user_dir_value = as_norm_dir( dir );
-    user_dir_path_value = cata_path{ cata_path::root_path::user, std::filesystem::path{} };
+    auto &p = paths();
+    p.user_dir_value = as_norm_dir( dir );
+    p.user_dir_path_value = cata_path{ cata_path::root_path::user, std::filesystem::path{} };
 }
 
 void PATH_INFO::set_standard_filenames()
 {
+    auto &p = paths();
     // Special: data_dir and gfx_dir
     std::string prefix;
     cata_path prefix_path;
 
     // Data is always relative to itself. Also, the base path might not be writeable.
-    datadir_path_value = cata_path{ cata_path::root_path::data, std::filesystem::path{} };
+    p.datadir_path_value = cata_path{ cata_path::root_path::data, std::filesystem::path{} };
 
-    if( !base_path_value.empty() ) {
+    if( !p.base_path_value.empty() ) {
 #if defined(DATA_DIR_PREFIX)
-        datadir_value = base_path_value + "share/cataclysm-dda/";
-        prefix = datadir_value;
-        prefix_path = datadir_path_value;
+        p.datadir_value = p.base_path_value + "share/cataclysm-dda/";
+        prefix = p.datadir_value;
+        prefix_path = p.datadir_path_value;
 #else
-        datadir_value = base_path_value + "data/";
-        prefix = base_path_value;
-        prefix_path = base_path_path_value;
+        p.datadir_value = p.base_path_value + "data/";
+        prefix = p.base_path_value;
+        prefix_path = p.base_path_path_value;
 #endif
     } else {
-        datadir_value = "data/";
+        p.datadir_value = "data/";
         // Base path is empty here but everything else is still relative to base, which is empty.
-        prefix_path = base_path_path_value;
+        prefix_path = p.base_path_path_value;
     }
 
-    gfxdir_value = prefix + "gfx/";
-    gfxdir_path_value = prefix_path / "gfx";
-    langdir_value = prefix + "lang/mo/";
-    langdir_path_value = prefix_path / "lang" / "mo";
+    p.gfxdir_value = prefix + "gfx/";
+    p.gfxdir_path_value = prefix_path / "gfx";
+    p.langdir_value = prefix + "lang/mo/";
+    p.langdir_path_value = prefix_path / "lang" / "mo";
 
     // Shared dirs
 
     // Shared files
-    motd_value = datadir_value + "motd/" + "en.motd";
+    p.motd_value = p.datadir_value + "motd/" + "en.motd";
 
-    savedir_value = user_dir_value + "save/";
+    p.savedir_value = p.user_dir_value + "save/";
     // Special: savedir is always relative to itself even if in the user dir location.
-    savedir_path_value = cata_path{ cata_path::root_path::save, std::filesystem::path{} };
-    memorialdir_value = user_dir_value + "memorial/";
-    memorialdir_path_value = user_dir_path_value / "memorial";
-    achievementdir_value = user_dir_value + "achievements/";
-    achievementdir_path_value = user_dir_path_value / "achievements";
+    p.savedir_path_value = cata_path{ cata_path::root_path::save, std::filesystem::path{} };
+    p.memorialdir_value = p.user_dir_value + "memorial/";
+    p.memorialdir_path_value = p.user_dir_path_value / "memorial";
+    p.achievementdir_value = p.user_dir_value + "achievements/";
+    p.achievementdir_path_value = p.user_dir_path_value / "achievements";
 
 #if defined(USE_XDG_DIR)
     const char *user_dir;
@@ -179,19 +200,19 @@ void PATH_INFO::set_standard_filenames()
         user_dir = getenv_or_abort( "HOME" );
         dir = std::string( user_dir ) + "/.config/cataclysm-dda/";
     }
-    config_dir_value = dir;
-    config_dir_path_value = cata_path{ cata_path::root_path::config, std::filesystem::path{} };
+    p.config_dir_value = dir;
+    p.config_dir_path_value = cata_path{ cata_path::root_path::config, std::filesystem::path{} };
 #else
-    config_dir_value = user_dir_value + "config/";
-    config_dir_path_value = user_dir_path_value / "config";
+    p.config_dir_value = p.user_dir_value + "config/";
+    p.config_dir_path_value = p.user_dir_path_value / "config";
 #endif
-    options_value = config_dir_value + "options.json";
-    options_path_value = config_dir_path_value / "options.json";
-    keymap_value = config_dir_value + "keymap.txt";
-    autopickup_value = config_dir_value + "auto_pickup.json";
-    autopickup_path_value = config_dir_path_value / "auto_pickup.json";
-    autonote_value = config_dir_value + "auto_note.json";
-    autonote_path_value = config_dir_path_value / "auto_note.json";
+    p.options_value = p.config_dir_value + "options.json";
+    p.options_path_value = p.config_dir_path_value / "options.json";
+    p.keymap_value = p.config_dir_value + "keymap.txt";
+    p.autopickup_value = p.config_dir_value + "auto_pickup.json";
+    p.autopickup_path_value = p.config_dir_path_value / "auto_pickup.json";
+    p.autonote_value = p.config_dir_value + "auto_note.json";
+    p.autonote_path_value = p.config_dir_path_value / "auto_note.json";
 }
 
 std::string find_translated_file( const std::string &base_path, const std::string &extension,
@@ -240,63 +261,63 @@ cata_path find_translated_file( const cata_path &base_path, const std::string &e
 
 cata_path PATH_INFO::autopickup()
 {
-    return autopickup_path_value;
+    return paths().autopickup_path_value;
 }
 cata_path PATH_INFO::autonote()
 {
-    return autonote_path_value;
+    return paths().autonote_path_value;
 }
 cata_path PATH_INFO::base_colors()
 {
-    return config_dir_path_value / "base_colors.json";
+    return paths().config_dir_path_value / "base_colors.json";
 }
 cata_path PATH_INFO::base_path()
 {
-    return base_path_path_value;
+    return paths().base_path_path_value;
 }
 std::string PATH_INFO::cache_dir()
 {
-    return datadir_value + "cache/";
+    return paths().datadir_value + "cache/";
 }
 cata_path PATH_INFO::colors()
 {
-    return datadir_path_value / "raw" / "colors.json";
+    return paths().datadir_path_value / "raw" / "colors.json";
 }
 cata_path PATH_INFO::color_templates()
 {
-    return datadir_path_value / "raw" / "color_templates";
+    return paths().datadir_path_value / "raw" / "color_templates";
 }
 cata_path PATH_INFO::color_themes()
 {
-    return datadir_path_value / "raw" / "color_themes";
+    return paths().datadir_path_value / "raw" / "color_themes";
 }
 std::string PATH_INFO::config_dir()
 {
-    return config_dir_value;
+    return paths().config_dir_value;
 }
 cata_path PATH_INFO::config_dir_path()
 {
-    return config_dir_path_value;
+    return paths().config_dir_path_value;
 }
 cata_path PATH_INFO::custom_colors()
 {
-    return config_dir_path_value / "custom_colors.json";
+    return paths().config_dir_path_value / "custom_colors.json";
 }
 std::string PATH_INFO::datadir()
 {
-    return datadir_value;
+    return paths().datadir_value;
 }
 cata_path PATH_INFO::datadir_path()
 {
-    return datadir_path_value;
+    return paths().datadir_path_value;
 }
 cata_path PATH_INFO::debug()
 {
-    return config_dir_path_value / "debug.log";
+    return paths().config_dir_path_value / "debug.log";
 }
 cata_path PATH_INFO::defaultsounddir()
 {
-    return datadir_path_value / "sound";
+    return paths().datadir_path_value / "sound";
 }
 std::string PATH_INFO::defaulttilejson()
 {
@@ -312,131 +333,131 @@ std::string PATH_INFO::defaulttilepng()
 }
 cata_path PATH_INFO::fontdata()
 {
-    return config_dir_path_value / "fonts.json";
+    return paths().config_dir_path_value / "fonts.json";
 }
 std::string PATH_INFO::fontdir()
 {
-    return datadir_value + "font/";
+    return paths().datadir_value + "font/";
 }
 std::string PATH_INFO::user_font()
 {
-    return user_dir_value + "font/";
+    return paths().user_dir_value + "font/";
 }
 cata_path PATH_INFO::graveyarddir_path()
 {
-    return user_dir_path_value / "graveyard";
+    return paths().user_dir_path_value / "graveyard";
 }
 cata_path PATH_INFO::keybindings()
 {
-    return datadir_path_value / "raw" / "keybindings.json";
+    return paths().datadir_path_value / "raw" / "keybindings.json";
 }
 cata_path PATH_INFO::keybindings_vehicle()
 {
-    return datadir_path_value / "raw" / "keybindings" / "vehicle.json";
+    return paths().datadir_path_value / "raw" / "keybindings" / "vehicle.json";
 }
 std::string PATH_INFO::keymap()
 {
-    return keymap_value;
+    return paths().keymap_value;
 }
 cata_path PATH_INFO::lastworld()
 {
-    return config_dir_path_value / "lastworld.json";
+    return paths().config_dir_path_value / "lastworld.json";
 }
 cata_path PATH_INFO::legacy_fontdata()
 {
-    return datadir_path_value / "fontdata.json";
+    return paths().datadir_path_value / "fontdata.json";
 }
 std::string PATH_INFO::memorialdir()
 {
-    return memorialdir_value;
+    return paths().memorialdir_value;
 }
 std::string PATH_INFO::achievementdir()
 {
-    return achievementdir_value;
+    return paths().achievementdir_value;
 }
 cata_path PATH_INFO::memorialdir_path()
 {
-    return memorialdir_path_value;
+    return paths().memorialdir_path_value;
 }
 cata_path PATH_INFO::achievementdir_path()
 {
-    return achievementdir_path_value;
+    return paths().achievementdir_path_value;
 }
 cata_path PATH_INFO::jsondir()
 {
-    return datadir_path_value / "core";
+    return paths().datadir_path_value / "core";
 }
 cata_path PATH_INFO::compression_folder_path()
 {
-    return datadir_path_value / "raw" / "compression";
+    return paths().datadir_path_value / "raw" / "compression";
 }
 cata_path PATH_INFO::moddir()
 {
-    return datadir_path_value / "mods";
+    return paths().datadir_path_value / "mods";
 }
 cata_path PATH_INFO::options()
 {
-    return options_path_value;
+    return paths().options_path_value;
 }
 cata_path PATH_INFO::panel_options()
 {
-    return config_dir_path_value / "panel_options.json";
+    return paths().config_dir_path_value / "panel_options.json";
 }
 cata_path PATH_INFO::pocket_presets()
 {
-    return config_dir_path_value / "pocket_presets.json";
+    return paths().config_dir_path_value / "pocket_presets.json";
 }
 cata_path PATH_INFO::safemode()
 {
-    return config_dir_path_value / "safemode.json";
+    return paths().config_dir_path_value / "safemode.json";
 }
 std::string PATH_INFO::savedir()
 {
-    return savedir_value;
+    return paths().savedir_value;
 }
 cata_path PATH_INFO::savedir_path()
 {
-    return savedir_path_value;
+    return paths().savedir_path_value;
 }
 std::string PATH_INFO::sokoban()
 {
-    return datadir_value + "raw/" + "sokoban.txt";
+    return paths().datadir_value + "raw/" + "sokoban.txt";
 }
 std::string PATH_INFO::templatedir()
 {
-    return user_dir_value + "templates/";
+    return paths().user_dir_value + "templates/";
 }
 cata_path PATH_INFO::templatedir_path()
 {
-    return user_dir_path_value / "templates";
+    return paths().user_dir_path_value / "templates";
 }
 std::string PATH_INFO::user_dir()
 {
-    return user_dir_value;
+    return paths().user_dir_value;
 }
 cata_path PATH_INFO::user_dir_path()
 {
-    return user_dir_path_value;
+    return paths().user_dir_path_value;
 }
 cata_path PATH_INFO::user_gfx()
 {
-    return user_dir_path_value / "gfx";
+    return paths().user_dir_path_value / "gfx";
 }
 cata_path PATH_INFO::user_keybindings()
 {
-    return config_dir_path_value / "keybindings.json";
+    return paths().config_dir_path_value / "keybindings.json";
 }
 std::string PATH_INFO::user_moddir()
 {
-    return user_dir_value + "mods/";
+    return paths().user_dir_value + "mods/";
 }
 cata_path PATH_INFO::user_moddir_path()
 {
-    return user_dir_path_value / "mods";
+    return paths().user_dir_path_value / "mods";
 }
 cata_path PATH_INFO::user_sound()
 {
-    return user_dir_path_value / "sound";
+    return paths().user_dir_path_value / "sound";
 }
 std::string PATH_INFO::worldoptions()
 {
@@ -452,7 +473,7 @@ std::string PATH_INFO::world_timestamp()
 }
 std::string PATH_INFO::crash()
 {
-    return config_dir_value + "crash.log";
+    return paths().config_dir_value + "crash.log";
 }
 std::string PATH_INFO::tileset_conf()
 {
@@ -460,11 +481,11 @@ std::string PATH_INFO::tileset_conf()
 }
 cata_path PATH_INFO::mods_dev_default()
 {
-    return datadir_path_value / "mods" / "default.json";
+    return paths().datadir_path_value / "mods" / "default.json";
 }
 cata_path PATH_INFO::mods_user_default()
 {
-    return config_dir_path_value / "user-default-mods.json";
+    return paths().config_dir_path_value / "user-default-mods.json";
 }
 std::string PATH_INFO::soundpack_conf()
 {
@@ -472,15 +493,15 @@ std::string PATH_INFO::soundpack_conf()
 }
 cata_path PATH_INFO::gfxdir()
 {
-    return gfxdir_path_value;
+    return paths().gfxdir_path_value;
 }
 std::string PATH_INFO::langdir()
 {
-    return langdir_value;
+    return paths().langdir_value;
 }
 cata_path PATH_INFO::langdir_path()
 {
-    return langdir_path_value;
+    return paths().langdir_path_value;
 }
 std::string PATH_INFO::lang_file()
 {
@@ -488,18 +509,20 @@ std::string PATH_INFO::lang_file()
 }
 cata_path PATH_INFO::data_sound()
 {
-    return datadir_path_value / "sound";
+    return paths().datadir_path_value / "sound";
 }
 
 std::string PATH_INFO::credits()
 {
-    return find_translated_file( datadir_value + "credits/", ".credits",
-                                 datadir_value + "credits/" + "en.credits" );
+    const std::string &datadir = paths().datadir_value;
+    return find_translated_file( datadir + "credits/", ".credits",
+                                 datadir + "credits/" + "en.credits" );
 }
 
 std::string PATH_INFO::motd()
 {
-    return find_translated_file( datadir_value + "motd/", ".motd", motd_value );
+    const auto &p = paths();
+    return find_translated_file( p.datadir_value + "motd/", ".motd", p.motd_value );
 }
 
 std::string PATH_INFO::title( const holiday current_holiday )
@@ -513,7 +536,8 @@ std::string PATH_INFO::title( const holiday current_holiday )
 
 std::string PATH_INFO::title( const holiday current_holiday, const bool alternate )
 {
-    std::string theme_basepath = datadir_value + "title/";
+    const std::string &datadir = paths().datadir_value;
+    std::string theme_basepath = datadir + "title/";
     std::string theme_extension = ".title";
     std::string theme_fallback = theme_basepath + "en.title";
 
@@ -524,7 +548,7 @@ std::string PATH_INFO::title( const holiday current_holiday, const bool alternat
 
     if( alternate ) {
         theme_extension = ".alt1";
-        theme_fallback = datadir_value + "title/" + "en.alt1";
+        theme_fallback = datadir + "title/" + "en.alt1";
     }
 
     if( !options_manager::get_option<bool>( opts, "SEASONAL_TITLE" ) ) {
@@ -534,27 +558,27 @@ std::string PATH_INFO::title( const holiday current_holiday, const bool alternat
     switch( current_holiday ) {
         case holiday::new_year:
             theme_extension = ".new_year";
-            theme_fallback = datadir_value + "title/" + "en.new_year";
+            theme_fallback = datadir + "title/" + "en.new_year";
             break;
         case holiday::easter:
             theme_extension = ".easter";
-            theme_fallback = datadir_value + "title/" + "en.easter";
+            theme_fallback = datadir + "title/" + "en.easter";
             break;
         case holiday::independence_day:
             theme_extension = ".independence_day";
-            theme_fallback = datadir_value + "title/" + "en.independence_day";
+            theme_fallback = datadir + "title/" + "en.independence_day";
             break;
         case holiday::halloween:
             theme_extension = ".halloween";
-            theme_fallback = datadir_value + "title/" + "en.halloween";
+            theme_fallback = datadir + "title/" + "en.halloween";
             break;
         case holiday::thanksgiving:
             theme_extension = ".thanksgiving";
-            theme_fallback = datadir_value + "title/" + "en.thanksgiving";
+            theme_fallback = datadir + "title/" + "en.thanksgiving";
             break;
         case holiday::christmas:
             theme_extension = ".christmas";
-            theme_fallback = datadir_value + "title/" + "en.christmas";
+            theme_fallback = datadir + "title/" + "en.christmas";
             break;
         case holiday::none:
         case holiday::num_holiday:
@@ -566,89 +590,99 @@ std::string PATH_INFO::title( const holiday current_holiday, const bool alternat
 
 cata_path PATH_INFO::names()
 {
-    return find_translated_file( datadir_path_value / "names", ".json",
-                                 datadir_path_value / "names" / "en.json" );
+    const cata_path &datadir_path = paths().datadir_path_value;
+    return find_translated_file( datadir_path / "names", ".json",
+                                 datadir_path / "names" / "en.json" );
 }
 
 void PATH_INFO::set_datadir( const std::string &datadir )
 {
-    datadir_value = datadir;
-    datadir_path_value = cata_path{ cata_path::root_path::data, std::filesystem::path{} };
+    auto &p = paths();
+    p.datadir_value = as_norm_dir( datadir );
+    p.datadir_path_value = cata_path{ cata_path::root_path::data, std::filesystem::path{} };
     // Shared dirs
-    gfxdir_value = datadir_value + "gfx/";
-    gfxdir_path_value = datadir_path_value / "gfx";
+    p.gfxdir_value = p.datadir_value + "gfx/";
+    p.gfxdir_path_value = p.datadir_path_value / "gfx";
 
     // Shared files
-    motd_value = datadir_value + "motd/" + "en.motd";
-    motd_path_value = datadir_path_value / "motd" / "en.motd";
+    p.motd_value = p.datadir_value + "motd/" + "en.motd";
+    p.motd_path_value = p.datadir_path_value / "motd" / "en.motd";
 }
 
 void PATH_INFO::set_config_dir( const std::string &config_dir )
 {
-    config_dir_value = config_dir;
-    config_dir_path_value = cata_path{ cata_path::root_path::config, std::filesystem::path{} };
-    options_value = config_dir_value + "options.json";
-    options_path_value = config_dir_path_value / "options.json";
-    keymap_value = config_dir_value + "keymap.txt";
-    keymap_path_value = config_dir_path_value / "keymap.txt";
-    autopickup_value = config_dir_value + "auto_pickup.json";
-    autopickup_path_value = config_dir_path_value / "auto_pickup.json";
+    auto &p = paths();
+    p.config_dir_value = as_norm_dir( config_dir );
+    p.config_dir_path_value = cata_path{ cata_path::root_path::config, std::filesystem::path{} };
+    p.options_value = p.config_dir_value + "options.json";
+    p.options_path_value = p.config_dir_path_value / "options.json";
+    p.keymap_value = p.config_dir_value + "keymap.txt";
+    p.keymap_path_value = p.config_dir_path_value / "keymap.txt";
+    p.autopickup_value = p.config_dir_value + "auto_pickup.json";
+    p.autopickup_path_value = p.config_dir_path_value / "auto_pickup.json";
+    p.autonote_value = p.config_dir_value + "auto_note.json";
+    p.autonote_path_value = p.config_dir_path_value / "auto_note.json";
 }
 
 void PATH_INFO::set_savedir( const std::string &savedir )
 {
-    savedir_value = savedir;
-    savedir_path_value = cata_path{ cata_path::root_path::save, std::filesystem::path{} };
+    auto &p = paths();
+    p.savedir_value = as_norm_dir( savedir );
+    p.savedir_path_value = cata_path{ cata_path::root_path::save, std::filesystem::path{} };
 }
 
 void PATH_INFO::set_memorialdir( const std::string &memorialdir )
 {
-    memorialdir_value = memorialdir;
-    memorialdir_path_value = cata_path{ cata_path::root_path::memorial, std::filesystem::path{} };
+    auto &p = paths();
+    p.memorialdir_value = as_norm_dir( memorialdir );
+    p.memorialdir_path_value = cata_path{ cata_path::root_path::memorial, std::filesystem::path{} };
 }
 
 void PATH_INFO::set_options( const std::string &options )
 {
-    options_value = options;
-    options_path_value = cata_path{cata_path::root_path::unknown, options_value};
+    auto &p = paths();
+    p.options_value = options;
+    p.options_path_value = cata_path{ cata_path::root_path::unknown, p.options_value };
 }
 
 void PATH_INFO::set_keymap( const std::string &keymap )
 {
-    keymap_value = keymap;
+    paths().keymap_value = keymap;
 }
 
 void PATH_INFO::set_autopickup( const std::string &autopickup )
 {
-    autopickup_value = autopickup;
-    autopickup_path_value = cata_path{ cata_path::root_path::unknown, autopickup_value };
+    auto &p = paths();
+    p.autopickup_value = autopickup;
+    p.autopickup_path_value = cata_path{ cata_path::root_path::unknown, p.autopickup_value };
 }
 
 void PATH_INFO::set_motd( const std::string &motd )
 {
-    motd_value = motd;
+    paths().motd_value = motd;
 }
 
 std::filesystem::path cata_path::get_logical_root_path() const
 {
-    const std::string &path_value = ( []( cata_path::root_path root ) -> const std::string& {
+    const auto &p = paths();
+    const std::string &path_value = ( [&p]( cata_path::root_path root ) -> const std::string& {
         switch( root )
         {
             case cata_path::root_path::base:
-                return base_path_value;
+                return p.base_path_value;
             case cata_path::root_path::config:
-                return config_dir_value;
+                return p.config_dir_value;
             case cata_path::root_path::data:
-                return datadir_value;
+                return p.datadir_value;
             case cata_path::root_path::memorial:
-                return memorialdir_value;
+                return p.memorialdir_value;
             case cata_path::root_path::save:
-                return savedir_value;
+                return p.savedir_value;
             case cata_path::root_path::user:
-                return user_dir_value;
+                return p.user_dir_value;
             case cata_path::root_path::unknown:
             default:
-                return empty_path;
+                return p.empty_path;
         }
     } )( logical_root_ );
     return std::filesystem::u8path( path_value );

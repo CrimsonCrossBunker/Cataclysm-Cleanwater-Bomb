@@ -1,5 +1,5 @@
 #include "legacy_frontends/menus/crafting_gui.h"
-#include "legacy_frontends/menus/crafting_gui_split_internal.h"
+#include "legacy_frontends/menus/crafting_gui_internal.h"
 
 #include <imgui/imgui.h>
 #include <algorithm>

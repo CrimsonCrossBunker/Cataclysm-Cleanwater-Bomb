@@ -22,6 +22,152 @@ using namespace ccb::internal::item_sub_split;
 static const item_category_id item_category_container( "container" );
 static const itype_id itype_disassembly( "disassembly" );
 
+namespace
+{
+void append_item_description_info( const item &item_self, std::vector<iteminfo> &info,
+                                   const ccb::sim::WorldRuntime *world )
+{
+    insert_separation_line( info );
+    global_variables::impl_t::const_iterator const idescription =
+        item_self.tags_state().item_vars.find( "description" );
+    const std::optional<translation> snippet = SNIPPET.get_snippet_by_id( item_self.snip_id );
+    if( snippet.has_value() ) {
+        // Just use the dynamic description
+        info.emplace_back( "DESCRIPTION", snippet.value().translated() );
+
+        // only ever do the effect for a snippet the first time you see it
+        if( world != nullptr && world->primary_avatar() != nullptr ) {
+            Character &player_character = world->u();
+            if( !ccb::domains::character::has_seen_snippet( player_character, item_self.snip_id ) ) {
+                // Lua-first snippets dispatch their named policy directly and
+                // never store an EOC.  Legacy snippets retain their old path.
+                static_cast<void>(
+                    ccb::sim::scripting::domain_script_port( world ).invoke_snippet_examine_handler(
+                        item_self.snip_id.str(), item_self.typeId().str(), player_character ) );
+
+                // note that you have seen the snippet
+                ccb::domains::character::add_snippet( player_character, item_self.snip_id );
+            }
+        }
+    } else if( idescription != item_self.tags_state().item_vars.end() ) {
+        info.emplace_back( "DESCRIPTION", idescription->second.str() );
+    } else if( ccb::domains::items::has_itype_variant( item_self ) ) {
+        info.emplace_back( "DESCRIPTION", ccb::domains::items::variant_description( item_self ) );
+    } else {
+        if( item_self.has_flag( flag_MAGIC_FOCUS ) ) {
+            info.emplace_back( "DESCRIPTION",
+                               _( "This item is a <info>magical focus</info>.  "
+                                  "You can cast spells with it in your hand." ) );
+        }
+        if( item_self.is_craft() ) {
+            const std::string desc = ( item_self.typeId() == itype_disassembly ) ?
+                                     _( "This is an in progress disassembly of %s.  "
+                                        "It is %d percent complete." ) : _( "This is an in progress %s.  "
+                                                "It is %d percent complete." );
+            const int percent_progress = item_self.item_counter / 100000;
+            info.emplace_back( "DESCRIPTION", string_format( desc,
+                               item_self.runtime_state().craft_data_->making->result_name(),
+                               percent_progress ) );
+        } else {
+            info.emplace_back( "DESCRIPTION", item_self.type->description.translated() );
+        }
+    }
+    insert_separation_line( info );
+}
+
+void append_item_requirements_info( const item &item_self, std::vector<iteminfo> &info,
+                                    const ccb::sim::WorldRuntime *world )
+{
+    // Display any minimal stat or skill requirements for the item
+    std::vector<std::string> req;
+    const int req_str = ccb::domains::items::get_min_str( item_self, world );
+    if( req_str > 0 ) {
+        int min_str = 0;
+        for( const item *mod : ccb::domains::items::gunmods( item_self ) ) {
+            min_str += mod->type->gunmod->min_str_required_mod_if_prone;
+        }
+        if( min_str != 0 && world != nullptr && world->primary_avatar() != nullptr &&
+            !world->player().is_prone() ) {
+            req.push_back( string_format( "%s %d (%d %s)", _( "strength" ), req_str,
+                                          req_str + min_str, _( "if prone" ) ) );
+        } else {
+            req.push_back( string_format( "%s %d", _( "strength" ), req_str ) );
+        }
+    }
+    if( item_self.type->min_dex > 0 ) {
+        req.push_back( string_format( "%s %d", _( "dexterity" ), item_self.type->min_dex ) );
+    }
+    if( item_self.type->min_int > 0 ) {
+        req.push_back( string_format( "%s %d", _( "intelligence" ), item_self.type->min_int ) );
+    }
+    if( item_self.type->min_per > 0 ) {
+        req.push_back( string_format( "%s %d", _( "perception" ), item_self.type->min_per ) );
+    }
+    for( const std::pair<skill_id, int> &sk : sorted_lex( item_self.type->min_skills ) ) {
+        req.push_back( string_format( "%s %d", sk.first->name(), sk.second ) );
+    }
+    if( !req.empty() ) {
+        info.emplace_back( "BASE", _( "<bold>Minimum requirements</bold>:" ) );
+        info.emplace_back( "BASE", enumerate_as_string( req ) );
+        insert_separation_line( info );
+    }
+}
+
+void append_big_info_block( const item &item_self, std::vector<iteminfo> &info,
+                            const iteminfo_query *parts, int batch, bool debug,
+                            const ccb::sim::WorldRuntime *world, const Character *viewer )
+{
+    if( item_self.is_medication() ) {
+        ccb::domains::items::med_info( item_self, ( &item_self ), info, parts, batch, debug, world );
+    }
+    if( item_self.is_food() ) {
+        ccb::domains::items::food_info( item_self, ( &item_self ), info, parts, batch, debug, world );
+    }
+    ccb::domains::items::magazine_info( item_self, info, parts, batch, debug, world );
+    ccb::domains::items::ammo_info( item_self, info, parts, batch, debug );
+
+    const item *gun = nullptr;
+    if( item_self.is_gun() ) {
+        gun = ( &item_self );
+        const gun_mode aux = ccb::domains::items::gun_current_mode( item_self );
+        // if we have an active auxiliary gunmod display stats for this instead
+        if( aux && aux->is_gunmod() && aux->is_gun() &&
+            parts->test( iteminfo_parts::DESCRIPTION_AUX_GUNMOD_HEADER ) ) {
+            gun = &*aux;
+            info.emplace_back( "DESCRIPTION",
+                               string_format( _( "Stats of the active <info>gunmod (%s)</info> "
+                                                 "are shown." ), gun->tname() ) );
+        }
+    }
+    if( gun != nullptr ) {
+        ccb::domains::items::gun_info( item_self, gun, info, parts, batch, debug, world );
+    }
+    ccb::domains::items::gunmod_info( item_self, info, parts, batch, debug );
+    ccb::domains::items::armor_info( item_self, info, parts, batch, debug, world );
+    ccb::domains::items::animal_armor_info( item_self, info, parts, batch, debug );
+    ccb::domains::items::book_info( item_self, info, parts, batch, debug, world );
+    ccb::domains::items::battery_info( item_self, info, parts, batch, debug );
+    ccb::domains::items::tool_info( item_self, info, parts, batch, debug, world );
+    ccb::domains::items::actions_info( item_self, info, parts, batch, debug );
+    ccb::domains::items::throwing_info( item_self, info, parts, batch, debug );
+    ccb::domains::items::component_info( item_self, info, parts, batch, debug );
+    ccb::domains::items::qualities_info( item_self, info, parts, batch, debug, world );
+
+    // Uses for item (bandaging quality, holster capacity, grenade activation)
+    if( parts->test( iteminfo_parts::DESCRIPTION_USE_METHODS ) ) {
+        for( const std::pair<const std::string, use_function> &method : item_self.type->use_methods ) {
+            insert_separation_line( info );
+            method.second.dump_info( item_self, info, viewer );
+        }
+    }
+    ccb::domains::items::repair_info( item_self, info, parts, batch, debug );
+    ccb::domains::items::enchantment_info( item_self, info, parts, batch, debug );
+    ccb::domains::items::disassembly_info( item_self, info, parts, batch, debug, world );
+    ccb::domains::items::properties_info( item_self, info, parts, batch, debug, world );
+    ccb::domains::items::bionic_info( item_self, info, parts, batch, debug, world );
+}
+} // namespace
+
 void ccb::domains::items::basic_info( const item &item_self,  std::vector<iteminfo> &info,
                                       const iteminfo_query *parts, int batch,
                                       bool /* debug */, const ccb::sim::WorldRuntime *world )
@@ -31,8 +177,11 @@ void ccb::domains::items::basic_info( const item &item_self,  std::vector<itemin
         parts->test( iteminfo_parts::BASE_MOD_SRC ) ) {
         const mod_manager *const mman =
             ( world != nullptr && world->worlds() != nullptr ) ? &world->worlds()->get_mod_manager() : nullptr;
-        info.emplace_back( "BASE", get_origin( item_self.type->src, mman ) );
-        insert_separation_line( info );
+        const std::string origin = get_origin( item_self.type->src, mman );
+        if( !origin.empty() ) {
+            info.emplace_back( "BASE", origin );
+            insert_separation_line( info );
+        }
     }
 
     const std::string space = "  ";
@@ -73,98 +222,13 @@ void ccb::domains::items::basic_info( const item &item_self,  std::vector<itemin
     }
 
     if( parts->test( iteminfo_parts::DESCRIPTION ) ) {
-        insert_separation_line( info );
-        global_variables::impl_t::const_iterator const idescription =
-            item_self.tags_state().item_vars.find( "description" );
-        const std::optional<translation> snippet = SNIPPET.get_snippet_by_id( item_self.snip_id );
-        if( snippet.has_value() ) {
-            // Just use the dynamic description
-            info.emplace_back( "DESCRIPTION", snippet.value().translated() );
-
-            // only ever do the effect for a snippet the first time you see it
-            if( world != nullptr && world->primary_avatar() != nullptr ) {
-                Character &player_character = world->u();
-                if( !ccb::domains::character::has_seen_snippet( player_character, item_self.snip_id ) ) {
-                    // Lua-first snippets dispatch their named policy directly and
-                    // never store an EOC.  Legacy snippets retain their old path.
-                    const bool lua_first_snippet =
-                        ccb::sim::scripting::domain_script_port( world ).invoke_snippet_examine_handler(
-                            item_self.snip_id.str(), item_self.typeId().str(), player_character );
-                    if( !lua_first_snippet ) {
-                        const std::optional<talk_effect_t> examine_effect =
-                            SNIPPET.get_EOC_by_id( item_self.snip_id );
-                        if( examine_effect.has_value() ) {
-                            dialogue d( talker::create( player_character ), nullptr );
-                            examine_effect.value().apply( d );
-                        }
-                    }
-
-                    //note that you have seen the snippet
-                    ccb::domains::character::add_snippet( player_character, item_self.snip_id );
-                }
-            }
-        } else if( idescription != item_self.tags_state().item_vars.end() ) {
-            info.emplace_back( "DESCRIPTION", idescription->second.str() );
-        } else if( ccb::domains::items::has_itype_variant( item_self ) ) {
-            info.emplace_back( "DESCRIPTION", ccb::domains::items::variant_description( item_self ) );
-        } else {
-            if( item_self.has_flag( flag_MAGIC_FOCUS ) ) {
-                info.emplace_back( "DESCRIPTION",
-                                   _( "This item is a <info>magical focus</info>.  "
-                                      "You can cast spells with it in your hand." ) );
-            }
-            if( item_self.is_craft() ) {
-                const std::string desc = ( item_self.typeId() == itype_disassembly ) ?
-                                         _( "This is an in progress disassembly of %s.  "
-                   "It is %d percent complete." ) : _( "This is an in progress %s.  "
-                   "It is %d percent complete." );
-                const int percent_progress = item_self.item_counter / 100000;
-                info.emplace_back( "DESCRIPTION", string_format( desc,
-                        item_self.runtime_state().craft_data_->making->result_name(),
-                        percent_progress ) );
-            } else {
-                info.emplace_back( "DESCRIPTION", item_self.type->description.translated() );
-            }
-        }
-        insert_separation_line( info );
+        append_item_description_info( item_self, info, world );
     }
 
     insert_separation_line( info );
 
     if( parts->test( iteminfo_parts::BASE_REQUIREMENTS ) ) {
-        // Display any minimal stat or skill requirements for the item
-        std::vector<std::string> req;
-        const int req_str = ccb::domains::items::get_min_str( item_self, world );
-        if( req_str > 0 ) {
-            int min_str = 0;
-            for( const item *mod : ccb::domains::items::gunmods( item_self ) ) {
-                min_str += mod->type->gunmod->min_str_required_mod_if_prone;
-            }
-            if( min_str != 0 && world != nullptr && world->primary_avatar() != nullptr &&
-                !world->player().is_prone() ) {
-                req.push_back( string_format( "%s %d (%d %s)", _( "strength" ), req_str,
-                                              req_str + min_str, _( "if prone" ) ) );
-            } else {
-                req.push_back( string_format( "%s %d", _( "strength" ), req_str ) );
-            }
-        }
-        if( item_self.type->min_dex > 0 ) {
-            req.push_back( string_format( "%s %d", _( "dexterity" ), item_self.type->min_dex ) );
-        }
-        if( item_self.type->min_int > 0 ) {
-            req.push_back( string_format( "%s %d", _( "intelligence" ), item_self.type->min_int ) );
-        }
-        if( item_self.type->min_per > 0 ) {
-            req.push_back( string_format( "%s %d", _( "perception" ), item_self.type->min_per ) );
-        }
-        for( const std::pair<skill_id, int> &sk : sorted_lex( item_self.type->min_skills ) ) {
-            req.push_back( string_format( "%s %d", sk.first->name(), sk.second ) );
-        }
-        if( !req.empty() ) {
-            info.emplace_back( "BASE", _( "<bold>Minimum requirements</bold>:" ) );
-            info.emplace_back( "BASE", enumerate_as_string( req ) );
-            insert_separation_line( info );
-        }
+        append_item_requirements_info( item_self, info, world );
     }
 
     if( item_self.has_var( "contained_name" ) && parts->test( iteminfo_parts::BASE_CONTENTS ) ) {
@@ -356,60 +420,7 @@ std::vector<iteminfo> ccb::domains::items::get_info( const item &item_self,  con
             ccb::domains::items::melee_combat_info( item_self,  info, parts, batch, debug, world );
 
         } else if( blockname == "big_block_of_stuff" ) {
-
-            if( item_self.is_medication() ) {
-                ccb::domains::items::med_info( item_self,  (&item_self), info, parts, batch, debug, world );
-            }
-
-            if( item_self.is_food() ) {
-                ccb::domains::items::food_info( item_self,  (&item_self), info, parts, batch, debug, world );
-            }
-
-            ccb::domains::items::magazine_info( item_self,  info, parts, batch, debug, world );
-            ccb::domains::items::ammo_info( item_self,  info, parts, batch, debug );
-
-            const item *gun = nullptr;
-            if( item_self.is_gun() ) {
-                gun = (&item_self);
-                const gun_mode aux = ccb::domains::items::gun_current_mode( item_self );
-                // if we have an active auxiliary gunmod display stats for this instead
-                if( aux && aux->is_gunmod() && aux->is_gun() &&
-                    parts->test( iteminfo_parts::DESCRIPTION_AUX_GUNMOD_HEADER ) ) {
-                    gun = &*aux;
-                    info.emplace_back( "DESCRIPTION",
-                                       string_format( _( "Stats of the active <info>gunmod (%s)</info> "
-                                                         "are shown." ), gun->tname() ) );
-                }
-            }
-            if( gun != nullptr ) {
-                ccb::domains::items::gun_info( item_self,  gun, info, parts, batch, debug, world );
-            }
-
-            ccb::domains::items::gunmod_info( item_self,  info, parts, batch, debug );
-            ccb::domains::items::armor_info( item_self,  info, parts, batch, debug, world );
-            ccb::domains::items::animal_armor_info( item_self,  info, parts, batch, debug );
-            ccb::domains::items::book_info( item_self,  info, parts, batch, debug, world );
-            ccb::domains::items::battery_info( item_self,  info, parts, batch, debug );
-            ccb::domains::items::tool_info( item_self,  info, parts, batch, debug, world );
-            ccb::domains::items::actions_info( item_self,  info, parts, batch, debug );
-            ccb::domains::items::throwing_info( item_self,  info, parts, batch, debug );
-            ccb::domains::items::component_info( item_self,  info, parts, batch, debug );
-            ccb::domains::items::qualities_info( item_self,  info, parts, batch, debug, world );
-
-            // Uses for item (bandaging quality, holster capacity, grenade activation)
-            if( parts->test( iteminfo_parts::DESCRIPTION_USE_METHODS ) ) {
-                for( const std::pair<const std::string, use_function> &method : item_self.type->use_methods ) {
-                    insert_separation_line( info );
-                    method.second.dump_info( item_self, info, viewer );
-                }
-            }
-
-            ccb::domains::items::repair_info( item_self,  info, parts, batch, debug );
-            ccb::domains::items::enchantment_info( item_self,  info, parts, batch, debug );
-            ccb::domains::items::disassembly_info( item_self,  info, parts, batch, debug, world );
-            ccb::domains::items::properties_info( item_self,  info, parts, batch, debug, world );
-            ccb::domains::items::bionic_info( item_self,  info, parts, batch, debug, world );
-
+            append_big_info_block( item_self, info, parts, batch, debug, world, viewer );
         } else if( blockname == "contents" ) {
 
             const use_function *action = item_self.type->get_use( "attach_molle" );
@@ -552,118 +563,3 @@ iteminfo weight_to_info( const std::string &type, const std::string &left,
                      converted_weight );
 }
 
-static std::string format_table( std::string_view s )
-{
-    std::string table;
-
-    std::vector<std::string> rows = string_split( s, '\n' );
-
-    if( rows.empty() ) {
-        return table;
-    }
-
-    std::vector<std::string> header = string_split( rows[0], ';' );
-    table += header[0] + ":";
-    for( size_t col = 1; col < header.size(); col++ ) {
-        table += ( col == 1 ? " " : ", " ) + header[col];
-    }
-    if( rows.size() > 1 ) {
-        table += '\n';
-    }
-
-    for( size_t row = 1; row < rows.size(); row++ ) {
-        if( rows[row].empty() ) {
-            continue;
-        }
-        std::vector<std::string> cols = string_split( rows[row], ';' );
-        table += "  " + cols[0] + ":";
-        for( size_t i = 1; i < cols.size(); i++ ) {
-            table += ( i == 1 ? " " : ", " ) + cols[i];
-        }
-        if( row + 1 < rows.size() && !rows[row + 1].empty() ) {
-            table += '\n';
-        }
-    }
-
-    return table;
-}
-
-std::string format_item_info( const std::vector<iteminfo> &vItemDisplay,
-                              const std::vector<iteminfo> &vItemCompare )
-{
-    std::string buffer;
-    bool bIsNewLine = true;
-
-    for( const iteminfo &i : vItemDisplay ) {
-        if( i.isTable ) {
-            buffer += format_table( i.sName );
-        } else if( i.sType == "DESCRIPTION" ) {
-            // Always start a new line for sType == "DESCRIPTION"
-            if( !bIsNewLine ) {
-                buffer += "\n";
-            }
-            if( i.bDrawName ) {
-                buffer += i.sName;
-            }
-        } else {
-            if( i.bDrawName ) {
-                buffer += i.sName;
-            }
-
-            std::string sFmt = i.sFmt;
-            std::string sPost;
-
-            //A bit tricky, find %d and split the string
-            size_t pos = sFmt.find( "<num>" );
-            if( pos != std::string::npos ) {
-                buffer += sFmt.substr( 0, pos );
-                sPost = sFmt.substr( pos + 5 );
-            } else {
-                buffer += sFmt;
-            }
-
-            if( i.sValue != "-999" ) {
-                nc_color thisColor = c_yellow;
-                for( const iteminfo &k : vItemCompare ) {
-                    if( k.sValue != "-999" ) {
-                        if( i.sName == k.sName && i.sType == k.sType ) {
-                            double iVal = i.dValue;
-                            double kVal = k.dValue;
-                            if( i.sFmt != k.sFmt ) {
-                                // Different units, compare unit adjusted vals
-                                iVal = i.dUnitAdjustedVal;
-                                kVal = k.dUnitAdjustedVal;
-                            }
-                            if( iVal > kVal - .01 &&
-                                iVal < kVal + .01 ) {
-                                thisColor = c_light_gray;
-                            } else if( iVal > kVal ) {
-                                if( i.bLowerIsBetter ) {
-                                    thisColor = c_light_red;
-                                } else {
-                                    thisColor = c_light_green;
-                                }
-                            } else if( iVal < kVal ) {
-                                if( i.bLowerIsBetter ) {
-                                    thisColor = c_light_green;
-                                } else {
-                                    thisColor = c_light_red;
-                                }
-                            }
-                            break;
-                        }
-                    }
-                }
-                buffer += colorize( i.sValue, thisColor );
-            }
-            buffer += sPost;
-        }
-
-        // Set bIsNewLine in case the next line should always start in a new line
-        if( ( bIsNewLine = i.bNewLine ) ) {
-            buffer += "\n";
-        }
-    }
-
-    return buffer;
-}

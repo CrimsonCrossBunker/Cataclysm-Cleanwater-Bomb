@@ -83,6 +83,24 @@ def check(path: Path) -> dict[str, int]:
     ):
         raise RuntimeError(f"{path} uses an untyped options table")
 
+    return_matches = list(
+        re.finditer(r"^return\s+ccb\s*$", contents, re.MULTILINE)
+    )
+    if len(return_matches) != 1:
+        raise RuntimeError(
+            f"{path} must end with exactly one 'return ccb' statement"
+        )
+    trailing = contents[return_matches[0].end():]
+    for raw_line in trailing.splitlines():
+        stripped = raw_line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith("---@") or not stripped.startswith("--"):
+            raise RuntimeError(
+                f"{path} has declarations or code after return ccb: "
+                f"{stripped}"
+            )
+
     required = {"CcbPlatformContent", "CcbPlatformRuntime"}
     missing = sorted(required - set(classes))
     if missing:

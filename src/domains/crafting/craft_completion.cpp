@@ -39,6 +39,7 @@
 #include "domains/systems/game_constants.h"
 #include "domains/items/game_inventory.h"
 #include "domains/items/handle_liquid.h"
+#include "sim/world/choice_session.h"
 #include "domains/iexamine/iexamine.h"
 #include "domains/items/inventory.h"
 #include "domains/items/item_components.h"
@@ -336,6 +337,94 @@ void ccb::domains::character::complete_craft( Character &char_self,  item &craft
     } );
 }
 
+namespace
+{
+bool deliver_local_craft_batch(
+    Character &char_self, item_location &workpiece, item &completed,
+    const std::optional<tripoint_bub_ms> &loc, const safe_reference<Creature> &actor_lifetime,
+    std::vector<item> &results, bool allow_wield )
+{
+    while( !results.empty() ) {
+        if( results.front().made_of( phase_id::LIQUID ) ) {
+            liquid_handler::handle_all_or_npc_liquid( char_self, results.front(), pickup_range );
+            if( !actor_lifetime ) {
+                return false;
+            }
+            const ccb::sim::ChoiceSession *const cs =
+                ccb::sim::active_choice_session( char_self.world() );
+            if( cs != nullptr && cs->has_pending_choice() ) {
+                return false;
+            }
+            results.erase( results.begin() );
+            continue;
+        }
+        const auto end = std::find_if( results.begin(), results.end(), []( const item & it ) {
+            return it.made_of( phase_id::LIQUID );
+        } );
+        const bool more_liquids = end != results.end() ||
+                                  ccb::domains::items::get_making( completed ).has_byproducts();
+        if( !loc && allow_wield && workpiece && char_self.is_wielding( *workpiece ) &&
+            char_self.can_wield( results.front() ).success() ) {
+            if( !more_liquids ) {
+                workpiece.remove_item();
+            } else if( can_place_craft( char_self, *workpiece, char_self.pos_bub(), true ) ) {
+                item_location parked = set_item_map_or_vehicle( char_self, char_self.pos_bub(), *workpiece );
+                if( parked ) {
+                    workpiece.remove_item();
+                    workpiece = parked;
+                }
+            }
+        }
+        const auto count = std::distance( results.begin(), end );
+        std::vector<item> solid;
+        solid.reserve( static_cast<size_t>( count ) );
+        std::move( results.begin(), end, std::back_inserter( solid ) );
+        place_craft_results( char_self, solid, loc, allow_wield );
+        if( !actor_lifetime ) {
+            return false;
+        }
+        results.erase( results.begin(), results.begin() + count );
+    }
+    return true;
+}
+} // namespace
+
+bool ccb::domains::character::complete_craft_for_workpiece(
+    Character &char_self, item_location &workpiece,
+    const std::optional<tripoint_bub_ms> &loc, bool remove_on_done )
+{
+    if( !workpiece || !workpiece->is_craft() ) {
+        return true;
+    }
+    const safe_reference<Creature> actor_lifetime = char_self.get_safe_reference();
+    item completed = *workpiece;
+    ccb::domains::items::get_craft_results( completed ) =
+        std::move( ccb::domains::items::get_craft_results( *workpiece ) );
+    const bool done = ccb::domains::character::advance_craft_completion(
+                          char_self, completed, [&]( std::vector<item> &results, bool allow_wield ) {
+                              return deliver_local_craft_batch(
+                                         char_self, workpiece, completed, loc,
+                                         actor_lifetime, results, allow_wield );
+                          } );
+    if( !actor_lifetime ) {
+        return done;
+    }
+    if( done ) {
+        if( workpiece ) {
+            ccb::domains::items::get_craft_results( *workpiece ) =
+                std::move( ccb::domains::items::get_craft_results( completed ) );
+            if( remove_on_done ) {
+                workpiece.remove_item();
+                workpiece = item_location::nowhere;
+            }
+        }
+    } else if( workpiece ) {
+        ccb::domains::items::get_craft_results( *workpiece ) =
+            std::move( ccb::domains::items::get_craft_results( completed ) );
+    }
+    return done;
+}
+
 static void maybe_learn_craft_recipe( Character &char_self, const recipe &making )
 {
     if( char_self.knows_recipe( &making ) ) {
@@ -375,6 +464,34 @@ static void maybe_learn_craft_recipe( Character &char_self, const recipe &making
         }
     }
 }
+
+namespace
+{
+bool dispatch_craft_result_hooks(
+    const Character &char_self, const recipe &making, int batch_size,
+    const std::vector<item> &newits,
+    const safe_reference<Creature> &actor_lifetime,
+    const safe_reference<item> &craft_lifetime )
+{
+    auto &script_port = ccb::sim::scripting::domain_script_port( char_self.world() );
+    if( !script_port.has_native_hook( "on_craft_result" ) ) {
+        return true;
+    }
+    for( const item &craft_result : newits ) {
+        script_port.dispatch_native_hook(
+        "on_craft_result", {
+            { "character", static_cast<const Character *>( &char_self ) },
+            { "recipe", ccb::sim::scripting::DomainCallbackId { "recipe", making.ident().str() } },
+            { "result", static_cast<const item *>( &craft_result ) },
+            { "batch", static_cast<std::int64_t>( batch_size ) }
+        } );
+        if( !actor_lifetime || !craft_lifetime ) {
+            return false;
+        }
+    }
+    return true;
+}
+} // namespace
 
 bool ccb::domains::character::advance_craft_completion( Character &char_self,  item &craft,
         const std::function < bool( std::vector < item> &, bool ) > &deliver )
@@ -416,34 +533,9 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
                     ccb::domains::items::set_random_fault_of_type( craft_result,  "crafting_defect" );
                 }
             }
-            if( ccb::sim::scripting::domain_script_port( char_self.world() ).has_native_hook(
-                    "on_craft_result" ) ) {
-                for( item &craft_result : newits ) {
-                    ccb::sim::scripting::domain_script_port( char_self.world() ).dispatch_native_hook(
-                    "on_craft_result", {
-                        {
-                            "character",
-                            static_cast < const Character * >( (&char_self) )
-                        },
-                        {
-                            "recipe",
-                            ccb::sim::scripting::DomainCallbackId {
-                                "recipe", making.ident().str()
-                            }
-                        },
-                        {
-                            "result",
-                            static_cast < const item * >( &craft_result )
-                        },
-                        {
-                            "batch",
-                            static_cast < std::int64_t >( batch_size )
-                        }
-                    } );
-                    if( !actor_lifetime || !craft_lifetime ) {
-                        return false;
-                    }
-                }
+            if( !dispatch_craft_result_hooks( char_self, making, batch_size, newits,
+                                              actor_lifetime, craft_lifetime ) ) {
+                return false;
             }
             // only wield crafted items if there's only one
             completion.allow_wield = newits.size() == 1;
@@ -461,7 +553,7 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
             }
         }
         // messages, learning of recipe
-        if( !making.is_practice() && ( completion.primary_had_results || !making.result_eocs.empty() ||
+        if( !making.is_practice() && ( completion.primary_had_results ||
                                        making.lua_platform_scripted_output ) ) {
             maybe_learn_craft_recipe( char_self, making );
         }

@@ -3,22 +3,22 @@ local content = ccb.content
 
 -- Native composable start locations
 local function replace_start_location(id, name, calls)
-    local definition = content.StartLocation {
+    local start_loc = content.StartLocation {
         id = id,
         name = name,
     }
     for _, call in ipairs(calls) do
         if type(call) == "string" then
-            definition:terrain(call)
+            start_loc:terrain(call)
         elseif call[1] == "terrain" then
-            definition:terrain(call[2], call[3])
+            start_loc:terrain(call[2], call[3])
         elseif call[1] == "flag" then
-            definition:flag(call[2])
+            start_loc:flag(call[2])
         elseif call[1] == "city_distance" then
-            definition:city_distance(call[2], call[3])
+            start_loc:city_distance(call[2], call[3])
         end
     end
-    content.replace(definition)
+    content.replace(start_loc)
 end
 
 replace_start_location("sloc_fort", "Bastion Fort", { { "terrain", "fort", { match = "prefix", } } })

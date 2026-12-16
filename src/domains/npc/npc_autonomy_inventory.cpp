@@ -1,4 +1,4 @@
-#include "domains/npc/npc_autonomy_inventory_split_internal.h"
+#include "domains/npc/npc_autonomy_inventory_internal.h"
 
 #include <algorithm>
 #include <list>

@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_SIM_WORLD_CHOICE_SESSION_H
 #define CATA_SRC_SIM_WORLD_CHOICE_SESSION_H
 
+#include <functional>
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -12,6 +13,9 @@ namespace ccb::sim
 {
 
 class WorldRuntime;
+
+using InteractiveChoiceHandler =
+    std::function<protocol::ChoiceAnswer( const protocol::ChoiceSpec & )>;
 
 /**
  * Pure L1 non-blocking choice exchange used during CommandDispatcher::dispatch.
@@ -24,6 +28,7 @@ class WorldRuntime;
 class ChoiceSession
 {
     public:
+        ChoiceSession() noexcept = default;
         explicit ChoiceSession( const std::vector<protocol::ChoiceAnswer> &answers ) noexcept;
         explicit ChoiceSession( std::vector<protocol::ChoiceAnswer> &mutable_answers ) noexcept;
 
@@ -85,7 +90,50 @@ class ScopedChoiceSession
         ChoiceSession *prev_ = nullptr;
 };
 
+class ScopedInteractiveChoiceHandler
+{
+    public:
+        ScopedInteractiveChoiceHandler( WorldRuntime &rt,
+                                        InteractiveChoiceHandler handler ) noexcept;
+        ~ScopedInteractiveChoiceHandler() noexcept;
+
+        ScopedInteractiveChoiceHandler( const ScopedInteractiveChoiceHandler & ) = delete;
+        ScopedInteractiveChoiceHandler &operator=( const ScopedInteractiveChoiceHandler & ) = delete;
+
+    private:
+        WorldRuntime *rt_ = nullptr;
+        InteractiveChoiceHandler prev_;
+};
+
+class ScopedNonBlockingChoices
+{
+    public:
+        explicit ScopedNonBlockingChoices( WorldRuntime &rt ) noexcept;
+        ~ScopedNonBlockingChoices() noexcept;
+
+        ScopedNonBlockingChoices( const ScopedNonBlockingChoices & ) = delete;
+        ScopedNonBlockingChoices &operator=( const ScopedNonBlockingChoices & ) = delete;
+
+    private:
+        WorldRuntime *rt_ = nullptr;
+};
+
+class ScopedChoiceContext
+{
+    public:
+        ScopedChoiceContext( WorldRuntime *rt, void *ctx ) noexcept;
+        ~ScopedChoiceContext() noexcept;
+
+        ScopedChoiceContext( const ScopedChoiceContext & ) = delete;
+        ScopedChoiceContext &operator=( const ScopedChoiceContext & ) = delete;
+
+    private:
+        WorldRuntime *rt_ = nullptr;
+        void *prev_ = nullptr;
+};
+
 ChoiceSession *active_choice_session( const WorldRuntime *rt ) noexcept;
+bool can_query_choices( const WorldRuntime *rt ) noexcept;
 
 } // namespace ccb::sim
 

@@ -195,142 +195,170 @@ ccb.runtime.handler("mom_enervation_on_damage", function(payload)
     end
 end, 1)
 
--- Native damage-type definitions
-do
-local definition = content.DamageType {
-    id = "psi_photokinetic_damage",
-    name = ccb.content.text("focused light", { context = "damage_type" }),
-    skill = "metaphysics",
-    magic_color = "yellow",
-    physical = false,
-}
-definition:derived("heat", 0.8)
-definition:immune_character_flag("PHOTOKIN_CHAR_IMMUNE")
-definition:immune_monster_flag("PHOTOKIN_MONSTER_IMMUNE")
-definition:on_damage("mom_photokinetic_on_damage")
-content.add(definition)
-end
-do
-local definition = content.DamageType {
-    id = "psi_telekinetic_damage",
-    name = ccb.content.text("telekinetic", { context = "damage_type" }),
-    skill = "metaphysics",
-    magic_color = "yellow",
-    bash_conversion_factor = 0.9,
-    physical = false,
-}
-definition:derived("bash", 0.9)
-definition:immune_character_flag("TELEKIN_SHIELD")
-definition:immune_monster_flag("TELEKIN_IMMUNE")
-definition:on_damage("mom_telekinetic_on_damage")
-content.add(definition)
-end
-do
-local definition = content.DamageType {
-    id = "psi_telepathic_damage",
-    name = ccb.content.text("telepathic", { context = "damage_type" }),
-    skill = "metaphysics",
-    magic_color = "white",
-    bash_conversion_factor = 0.0,
-    physical = false,
-}
-definition:immune_character_flag("TEEPSHIELD")
-definition:immune_character_flag("PSYSHIELD_PROTECT")
-definition:immune_monster_flag("TEEP_IMMUNE")
-definition:on_damage("mom_telepathic_on_damage")
-content.add(definition)
-end
-do
-local definition = content.DamageType {
-    id = "psi_teleporter_teleporting_damage",
-    name = ccb.content.text("spacial realignment", { context = "damage_type" }),
-    skill = "metaphysics",
-    magic_color = "blue",
-    physical = false,
-}
-definition:immune_character_flag("DIMENSIONAL_ANCHOR")
-definition:immune_character_flag("TELESTOP")
-definition:immune_monster_flag("TELEPORT_IMMUNE")
-definition:on_damage("mom_teleporting_on_damage")
-content.add(definition)
-end
-do
-local definition = content.DamageType {
-    id = "psi_enervation_damage",
-    name = ccb.content.text("enervation", { context = "damage_type" }),
-    skill = "metaphysics",
-    magic_color = "red_green",
-    physical = false,
-}
-definition:immune_character_flag("LIFESHIELD")
-definition:immune_monster_flag("ENERVATE_IMMUNE")
-definition:on_damage("mom_enervation_on_damage")
-content.add(definition)
+local function add_damage_types(entries)
+    for _, spec in ipairs(entries) do
+        local fields = {}
+        for key, value in pairs(spec) do
+            if key ~= "calls" then
+                fields[key] = value
+            end
+        end
+        local entry = content.DamageType(fields)
+        if spec.calls then
+            for _, call in ipairs(spec.calls) do
+                entry[call[1]](entry, table.unpack(call, 2))
+            end
+        end
+        content.add(entry)
+    end
 end
 
--- Native damage-info order definitions
-do
-local definition = content.DamageInfoOrder {
-    id = "psi_photokinetic_damage",
-    display = "detailed",
-    verb = ccb.content.text("dazzling"),
+add_damage_types {
+    {
+        id = "psi_photokinetic_damage",
+        name = ccb.content.text("focused light", { context = "damage_type" }),
+        skill = "metaphysics",
+        magic_color = "yellow",
+        physical = false,
+        calls = {
+            { "derived", "heat", 0.8 },
+            { "immune_character_flag", "PHOTOKIN_CHAR_IMMUNE" },
+            { "immune_monster_flag", "PHOTOKIN_MONSTER_IMMUNE" },
+            { "on_damage", "mom_photokinetic_on_damage" },
+        },
+    },
+    {
+        id = "psi_telekinetic_damage",
+        name = ccb.content.text("telekinetic", { context = "damage_type" }),
+        skill = "metaphysics",
+        magic_color = "yellow",
+        bash_conversion_factor = 0.9,
+        physical = false,
+        calls = {
+            { "derived", "bash", 0.9 },
+            { "immune_character_flag", "TELEKIN_SHIELD" },
+            { "immune_monster_flag", "TELEKIN_IMMUNE" },
+            { "on_damage", "mom_telekinetic_on_damage" },
+        },
+    },
+    {
+        id = "psi_telepathic_damage",
+        name = ccb.content.text("telepathic", { context = "damage_type" }),
+        skill = "metaphysics",
+        magic_color = "white",
+        bash_conversion_factor = 0.0,
+        physical = false,
+        calls = {
+            { "immune_character_flag", "TEEPSHIELD" },
+            { "immune_character_flag", "PSYSHIELD_PROTECT" },
+            { "immune_monster_flag", "TEEP_IMMUNE" },
+            { "on_damage", "mom_telepathic_on_damage" },
+        },
+    },
+    {
+        id = "psi_teleporter_teleporting_damage",
+        name = ccb.content.text("spacial realignment", { context = "damage_type" }),
+        skill = "metaphysics",
+        magic_color = "blue",
+        physical = false,
+        calls = {
+            { "immune_character_flag", "DIMENSIONAL_ANCHOR" },
+            { "immune_character_flag", "TELESTOP" },
+            { "immune_monster_flag", "TELEPORT_IMMUNE" },
+            { "on_damage", "mom_teleporting_on_damage" },
+        },
+    },
+    {
+        id = "psi_enervation_damage",
+        name = ccb.content.text("enervation", { context = "damage_type" }),
+        skill = "metaphysics",
+        magic_color = "red_green",
+        physical = false,
+        calls = {
+            { "immune_character_flag", "LIFESHIELD" },
+            { "immune_monster_flag", "ENERVATE_IMMUNE" },
+            { "on_damage", "mom_enervation_on_damage" },
+        },
+    },
 }
-definition:section("bionic", 999903, false)
-definition:section("protection", 999903, false)
-definition:section("pet_protection", 999903, false)
-definition:section("melee", 999903, false)
-definition:section("ablative", 999903, false)
-content.add(definition)
+
+local function add_damage_info_orders(entries)
+    for _, spec in ipairs(entries) do
+        local fields = {}
+        for key, value in pairs(spec) do
+            if key ~= "calls" then
+                fields[key] = value
+            end
+        end
+        local entry = content.DamageInfoOrder(fields)
+        if spec.calls then
+            for _, call in ipairs(spec.calls) do
+                entry[call[1]](entry, table.unpack(call, 2))
+            end
+        end
+        content.add(entry)
+    end
 end
-do
-local definition = content.DamageInfoOrder {
-    id = "psi_telekinetic_damage",
-    display = "detailed",
-    verb = ccb.content.text("buffeting"),
+
+add_damage_info_orders {
+    {
+        id = "psi_photokinetic_damage",
+        display = "detailed",
+        verb = ccb.content.text("dazzling"),
+        calls = {
+            { "section", "bionic", 999903, false },
+            { "section", "protection", 999903, false },
+            { "section", "pet_protection", 999903, false },
+            { "section", "melee", 999903, false },
+            { "section", "ablative", 999903, false },
+        },
+    },
+    {
+        id = "psi_telekinetic_damage",
+        display = "detailed",
+        verb = ccb.content.text("buffeting"),
+        calls = {
+            { "section", "bionic", 999899, false },
+            { "section", "protection", 999899, false },
+            { "section", "pet_protection", 999899, false },
+            { "section", "melee", 999899, false },
+            { "section", "ablative", 999899, false },
+        },
+    },
+    {
+        id = "psi_telepathic_damage",
+        display = "detailed",
+        verb = ccb.content.text("mindblasting"),
+        calls = {
+            { "section", "bionic", 999900, false },
+            { "section", "protection", 999900, false },
+            { "section", "pet_protection", 999900, false },
+            { "section", "melee", 999900, false },
+            { "section", "ablative", 999900, false },
+        },
+    },
+    {
+        id = "psi_teleporter_teleporting_damage",
+        display = "detailed",
+        verb = ccb.content.text("recalibrating"),
+        calls = {
+            { "section", "bionic", 999901, false },
+            { "section", "protection", 999901, false },
+            { "section", "pet_protection", 999901, false },
+            { "section", "melee", 999901, false },
+            { "section", "ablative", 999901, false },
+        },
+    },
+    {
+        id = "psi_enervation_damage",
+        display = "detailed",
+        verb = ccb.content.text("enervating"),
+        calls = {
+            { "section", "bionic", 999902, false },
+            { "section", "protection", 999902, false },
+            { "section", "pet_protection", 999902, false },
+            { "section", "melee", 999902, false },
+            { "section", "ablative", 999902, false },
+        },
+    },
 }
-definition:section("bionic", 999899, false)
-definition:section("protection", 999899, false)
-definition:section("pet_protection", 999899, false)
-definition:section("melee", 999899, false)
-definition:section("ablative", 999899, false)
-content.add(definition)
-end
-do
-local definition = content.DamageInfoOrder {
-    id = "psi_telepathic_damage",
-    display = "detailed",
-    verb = ccb.content.text("mindblasting"),
-}
-definition:section("bionic", 999900, false)
-definition:section("protection", 999900, false)
-definition:section("pet_protection", 999900, false)
-definition:section("melee", 999900, false)
-definition:section("ablative", 999900, false)
-content.add(definition)
-end
-do
-local definition = content.DamageInfoOrder {
-    id = "psi_teleporter_teleporting_damage",
-    display = "detailed",
-    verb = ccb.content.text("recalibrating"),
-}
-definition:section("bionic", 999901, false)
-definition:section("protection", 999901, false)
-definition:section("pet_protection", 999901, false)
-definition:section("melee", 999901, false)
-definition:section("ablative", 999901, false)
-content.add(definition)
-end
-do
-local definition = content.DamageInfoOrder {
-    id = "psi_enervation_damage",
-    display = "detailed",
-    verb = ccb.content.text("enervating"),
-}
-definition:section("bionic", 999902, false)
-definition:section("protection", 999902, false)
-definition:section("pet_protection", 999902, false)
-definition:section("melee", 999902, false)
-definition:section("ablative", 999902, false)
-content.add(definition)
-end

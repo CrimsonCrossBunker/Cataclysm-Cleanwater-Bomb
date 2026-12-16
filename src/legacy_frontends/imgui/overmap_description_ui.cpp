@@ -26,13 +26,17 @@ void overmapbuffer::display_description_at( const tripoint_abs_sm &where, bool d
     std::string ter_name = colorize( oter->get_name( vision ), ter_color );
 
     auto draw_origin_line = [this, &draw_origin, &oter]() {
-        if( draw_origin ) {
+        if( !draw_origin ) {
+            return;
+        }
+        const ccb::sim::WorldRuntime *const wr = world() != nullptr ? world() :
+                ( g != nullptr ? &g->runtime() : nullptr );
+        const mod_manager *const mman = ( wr != nullptr && wr->worlds() != nullptr ) ?
+                                        &wr->worlds()->get_mod_manager() : nullptr;
+        const std::string origin = get_origin( oter->get_type_id()->src, mman );
+        if( !origin.empty() ) {
             ImGui::NewLine();
-            const ccb::sim::WorldRuntime *const wr = world() != nullptr ? world() :
-                    ( g != nullptr ? &g->runtime() : nullptr );
-            const mod_manager *const mman = ( wr != nullptr && wr->worlds() != nullptr ) ?
-                                            &wr->worlds()->get_mod_manager() : nullptr;
-            cataimgui::TextColoredParagraph( c_light_gray, get_origin( oter->get_type_id()->src, mman ) );
+            cataimgui::TextColoredParagraph( c_light_gray, origin );
         }
     };
 

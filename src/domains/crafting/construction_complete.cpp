@@ -172,6 +172,12 @@ void grave_corpse_rites( map &here, Character &player_character, const item &it 
 
 void construct::done_grave( const tripoint_bub_ms &p, Character &player_character )
 {
+    complete_grave( p, player_character, std::nullopt );
+}
+
+void construct::complete_grave( const tripoint_bub_ms &p, Character &player_character,
+                                const std::optional<std::string> &inscription )
+{
     if( player_character.world() == nullptr || !player_character.world()->active_map_context() ) {
         return;
     }
@@ -182,8 +188,11 @@ void construct::done_grave( const tripoint_bub_ms &p, Character &player_characte
         }
     }
     if( player_character.has_quality( qual_CUT ) ) {
-        iuse::handle_ground_graffiti( player_character, nullptr, _( "Inscribe something on the grave?" ),
-                                      &here, p );
+        if( !inscription.has_value() || !inscription->empty() ) {
+            iuse::handle_ground_graffiti( player_character, nullptr,
+                                          _( "Inscribe something on the grave?" ),
+                                          &here, p, inscription );
+        }
     } else {
         ccb::sim::messages::push( player_character.world(), m_neutral,
             _( "Unfortunately you don't have anything sharp to place an inscription on the grave." ) );
@@ -220,6 +229,10 @@ void construct::done_vehicle( const tripoint_bub_ms &p, Character &who )
             who.world(),
             ccb::protocol::ChoiceSpec::text_input(
                 "construction::done_vehicle", _( "Enter new vehicle name:" ) ) );
+    const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( who.world() );
+    if( ans == nullptr && cs != nullptr && cs->has_pending_choice() ) {
+        return;
+    }
     const std::string name = ( ans != nullptr && !ans->cancelled ) ? ans->text_value : std::string();
     complete_vehicle( who.world()->current_map(), p, name );
 }
@@ -271,10 +284,6 @@ void construct::complete_wiring( const tripoint_bub_ms &p, Character &who,
     if( who.world() == nullptr || !who.world()->active_map_context() ) {
         return;
     }
-    map &here = who.world()->current_map();
-    ccb::domains::maps::partial_con_remove( here,  p );
-
-    place_appliance( here, p, vpart_from_item( itype_wall_wiring ), who );
     bool should_reveal = false;
     if( reveal ) {
         should_reveal = *reveal;
@@ -283,8 +292,16 @@ void construct::complete_wiring( const tripoint_bub_ms &p, Character &who,
                 who.world(),
             ccb::protocol::ChoiceSpec::confirm(
                 "construction::complete_wiring", _( "Also reveal all nearby wirings?" ) ) );
+        const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( who.world() );
+        if( ans == nullptr && cs != nullptr && cs->has_pending_choice() ) {
+            return;
+        }
         should_reveal = ans != nullptr && ans->confirmed && !ans->cancelled;
     }
+    map &here = who.world()->current_map();
+    ccb::domains::maps::partial_con_remove( here,  p );
+
+    place_appliance( here, p, vpart_from_item( itype_wall_wiring ), who );
     if( should_reveal ) {
         // This is a *really* terrible check to ensure we iterate the current OMT and nothing else.
         const tripoint_abs_omt current_omt( coords::project_to<coords::omt>( here.get_abs( p ) ) );

@@ -152,12 +152,12 @@ void populate_definition_relations(
                                  lua, maximum_relation_values, definition.enchantments );
     result["proficiencies"] = detail::make_string_id_page(
                                   lua, maximum_relation_values, definition.proficiencies );
-    const std::vector<effect_on_condition_id> empty_eocs;
-    result["activation_eocs"] = detail::make_string_id_page(
+    const std::vector<std::string> empty_eocs;
+    result["activation_eocs"] = detail::make_string_page(
                                     lua, maximum_relation_values, empty_eocs );
-    result["processing_eocs"] = detail::make_string_id_page(
+    result["processing_eocs"] = detail::make_string_page(
                                     lua, maximum_relation_values, empty_eocs );
-    result["deactivation_eocs"] = detail::make_string_id_page(
+    result["deactivation_eocs"] = detail::make_string_page(
                                       lua, maximum_relation_values, empty_eocs );
 }
 

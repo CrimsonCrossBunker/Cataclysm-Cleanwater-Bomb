@@ -5,13 +5,22 @@
 #include <fstream>
 #include <functional>
 #include <initializer_list>
+#include <memory>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "cata_catch.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/debug_capture.h"
+
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    #include "scripting/lua_platform/hook_registry.h"
+    #include "scripting/lua_platform/lua_platform_runtime.h"
+    #include "scripting/lua_platform/lua_platform_runtime_internal.h"
+    #include "scripting/lua_platform/lua_platform_sol.h"
+#endif
 
 TEST_CASE( "scoped_debug_error_source", "[debug]" )
 {
@@ -75,22 +84,85 @@ TEST_CASE( "capture_ring_trimming", "[debug_capture]" )
     cap.clear_logs();
 }
 
-TEST_CASE( "capture_eoc_trace_ring", "[debug_capture]" )
+TEST_CASE( "capture_hook_trace_ring", "[debug_capture]" )
 {
     debug_menu::debug_capture &cap = debug_menu::debug_capture::instance();
-    cap.clear_eoc_traces();
-    cap.resize_eoc_trace_ring( 3 );
-    cap.settings().eoc_trace_capture = true;
+    cap.clear_hook_traces();
+    cap.resize_hook_trace_ring( 3 );
+    cap.settings().hook_trace_capture = true;
+    CHECK( debug_menu::debug_capture::is_hook_tracing() );
     for( int i = 0; i < 10; i++ ) {
-        cap.push_eoc_trace( "EOC_" + std::to_string( i ), true,
-                            std::chrono::microseconds( 100 ), i );
+        cap.push_hook_trace( "test:demo.hook_" + std::to_string( i ), true,
+                             std::chrono::microseconds( 100 ), i );
     }
-    CHECK( cap.eoc_traces().size() == 3 );
-    CHECK( cap.eoc_traces().back().depth == 9 );
-    cap.resize_eoc_trace_ring( 5000 );
-    cap.clear_eoc_traces();
-    cap.settings().eoc_trace_capture = false;
+    CHECK( cap.hook_traces().size() == 3 );
+    CHECK( cap.hook_traces().back().hook_id == "test:demo.hook_9" );
+    CHECK( cap.hook_traces().back().depth == 9 );
+    cap.resize_hook_trace_ring( 5000 );
+    cap.clear_hook_traces();
+    cap.settings().hook_trace_capture = false;
 }
+
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+TEST_CASE( "capture_hook_trace_from_hook_registry_dispatch", "[debug_capture]" )
+{
+    sol::state lua;
+    lua.open_libraries( sol::lib::base );
+    const auto runtime = cata::lua_platform::make_runtime( "trace_test", 9201, lua );
+    auto registry = std::make_shared<cata::lua_platform::HookRegistry>();
+    runtime->hook_registry = registry;
+    debug_menu::debug_capture &cap = debug_menu::debug_capture::instance();
+    struct TraceCleanup {
+        std::shared_ptr<cata::lua_platform::HookRegistry> reg;
+        debug_menu::debug_capture &capture;
+        ~TraceCleanup() {
+            capture.settings().hook_trace_capture = false;
+            capture.clear_hook_traces();
+            if( reg ) {
+                reg->clear_lua_refs();
+            }
+        }
+    } cleanup{ registry, cap };
+
+    cata::lua_platform::HookDefineSpec ok_spec;
+    ok_spec.id = "trace_test:demo.ping";
+    ok_spec.kind = cata::lua_platform::HookKind::action;
+    ok_spec.run_fn = lua.script(
+                         "return function(p) return (p and p.v or 0) + 1 end" ).get<sol::protected_function>();
+    registry->register_define( runtime, std::move( ok_spec ) );
+
+    cata::lua_platform::HookDefineSpec fail_spec;
+    fail_spec.id = "trace_test:demo.boom";
+    fail_spec.kind = cata::lua_platform::HookKind::action;
+    fail_spec.run_fn = lua.script(
+                           "return function() error('boom') end" ).get<sol::protected_function>();
+    registry->register_define( runtime, std::move( fail_spec ) );
+    registry->freeze( { runtime } );
+
+    cap.clear_hook_traces();
+    cap.settings().main_enabled = true;
+    cap.settings().hook_trace_capture = false;
+    const auto quiet_res = registry->dispatch_value_by_id(
+                               "trace_test:demo.ping", *runtime, cata::lua_platform::HookValue{} );
+    REQUIRE( quiet_res.size() == 1 );
+    CHECK( cap.hook_traces().empty() );
+
+    cap.settings().hook_trace_capture = true;
+    static_cast<void>( registry->dispatch_value_by_id(
+                           "trace_test:demo.ping", *runtime, cata::lua_platform::HookValue{} ) );
+    REQUIRE( cap.hook_traces().size() == 1 );
+    CHECK( cap.hook_traces().back().hook_id == "trace_test:demo.ping" );
+    CHECK( cap.hook_traces().back().success );
+    CHECK( cap.hook_traces().back().depth == 1 );
+
+    CHECK_THROWS( registry->dispatch_value_by_id(
+                      "trace_test:demo.boom", *runtime, cata::lua_platform::HookValue{} ) );
+    REQUIRE( cap.hook_traces().size() == 2 );
+    CHECK( cap.hook_traces().back().hook_id == "trace_test:demo.boom" );
+    CHECK_FALSE( cap.hook_traces().back().success );
+    CHECK( cap.hook_traces().back().depth == 1 );
+}
+#endif // CATA_ENABLE_LUA_PLATFORM
 
 TEST_CASE( "capture_monitor_basic", "[debug_capture]" )
 {

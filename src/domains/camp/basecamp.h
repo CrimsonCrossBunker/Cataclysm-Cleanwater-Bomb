@@ -49,7 +49,7 @@ class recipe;
 enum class farm_ops;
 struct MonsterGroupResult;
 
-#include "domains/camp/basecamp_hdr_types.h" // IWYU pragma: export
+#include "domains/camp/basecamp_map.h" // IWYU pragma: export
 
 class basecamp
 {
@@ -566,6 +566,6 @@ class basecamp
         ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 };
 
-#include "domains/camp/basecamp_hdr_inl.h" // IWYU pragma: export
+#include "domains/camp/basecamp_action_components.h" // IWYU pragma: export
 
 #endif // CATA_SRC_BASECAMP_H

@@ -15,7 +15,7 @@
         #include <mach-o/dyld.h>
     #endif
 #endif
-#include "session/multiplayer/mp_renet_transport_split_internal.h"
+#include "session/multiplayer/mp_renet_transport_internal.h"
 
 namespace cata_mp
 {

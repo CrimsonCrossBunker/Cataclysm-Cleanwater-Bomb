@@ -62,55 +62,7 @@ const std::string type_fac_hash_str = "__FAC__";
 
 extern const std::vector<zone_type_id> ignorable_zone_types;
 
-class zone_type
-{
-    private:
-        friend class cata::lua_platform::content_transaction;
-        friend class cata::lua_platform::presentation_content_transaction;
-        translation name_;
-        translation desc_;
-        field_type_str_id field_;
-    public:
-
-        zone_type_id id;
-        std::vector<std::pair<zone_type_id, mod_id>> src;
-        bool was_loaded = false;
-
-        zone_type() = default;
-        explicit zone_type( const translation &name, const translation &desc,
-                            const field_type_str_id &field ) : name_( name ),
-            desc_( desc ), field_( field ) {}
-
-        std::string name() const;
-        std::string desc() const;
-        field_type_str_id get_field() const;
-
-        bool can_be_personal = false;
-        bool hidden = false;
-
-        static void load_zones( const JsonObject &jo, const std::string &src );
-        static void finalize_all();
-        static void reset();
-        static std::uint64_t revision() noexcept;
-        void load( const JsonObject &jo, std::string_view );
-        /**
-         * All zone types in the game.
-         */
-        static const std::vector<zone_type> &get_all();
-        bool is_valid() const;
-};
-
-enum class zone_options_kind {
-    none,
-    plot,
-    blueprint,
-    loot,
-    unload,
-    study,
-    ignorable,
-};
-
-#include "domains/map/clzones_hdr_options.h" // IWYU pragma: export
+#include "domains/map/clzones_options.h" // IWYU pragma: export
 
 /**
  * These are zones the player can designate.

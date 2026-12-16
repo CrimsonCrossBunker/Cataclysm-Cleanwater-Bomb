@@ -166,6 +166,11 @@ struct ccb::domains::character::craft_resume_access {
                                                char_self, it, batch_size, map_inv, true, filter,
                                                true, false, &rec );
             if( is.use_from == usage_from::cancel ) {
+                const ccb::sim::ChoiceSession *const cs =
+                    ccb::sim::active_choice_session( char_self.world() );
+                if( cs != nullptr && cs->has_pending_choice() ) {
+                    return false;
+                }
                 if( !prepared ) {
                     char_self.cancel_activity();
                 }
@@ -348,6 +353,51 @@ struct component_source_buckets {
     std::optional<comp_selection<item_comp>> infinite_override;
 };
 
+bool classify_charge_component_source(
+    Character &char_self, const item_comp &component, const int count,
+    temp_crafting_inventory &map_inv,
+    const std::function<bool( const item & )> &preferred_filter,
+    const std::function<bool( const item & )> &filter,
+    const bool player_inv, component_source_buckets &out )
+{
+    const itype_id type = component.type;
+    int map_charges = map_inv.charges_of( type, INT_MAX, preferred_filter );
+    if( map_charges == item::INFINITE_CHARGES ) {
+        comp_selection<item_comp> selected;
+        selected.use_from = usage_from::map;
+        selected.comp = component;
+        out.infinite_override = selected;
+        return true;
+    }
+    if( !player_inv ) {
+        if( map_inv.charges_of( type, INT_MAX, filter ) >= count ) {
+            out.map_has.emplace_back( component, std::nullopt );
+        }
+        return false;
+    }
+    int player_charges = char_self.charges_of( type, INT_MAX, preferred_filter );
+    if( player_charges >= count ) {
+        out.player_has.emplace_back( component, std::nullopt );
+    } else if( map_charges >= count ) {
+        out.map_has.emplace_back( component, std::nullopt );
+    } else if( player_charges + map_charges >= count ) {
+        out.mixed.emplace_back( component, std::nullopt );
+    } else {
+        player_charges = char_self.charges_of( type, INT_MAX, filter );
+        if( player_charges >= count ) {
+            out.player_has.emplace_back( component, std::nullopt );
+            return false;
+        }
+        map_charges = map_inv.charges_of( type, INT_MAX, filter );
+        if( map_charges >= count ) {
+            out.map_has.emplace_back( component, std::nullopt );
+        } else if( player_charges + map_charges >= count ) {
+            out.mixed.emplace_back( component, std::nullopt );
+        }
+    }
+    return false;
+}
+
 component_source_buckets classify_item_component_sources(
     Character &char_self, const std::vector<item_comp> &components, int batch,
     temp_crafting_inventory &map_inv, const std::function<bool( const item & )> &filter,
@@ -364,41 +414,9 @@ component_source_buckets classify_item_component_sources(
         const int count = ( component.count > 0 ) ? component.count * batch : std::abs( component.count );
 
         if( item::count_by_charges( type ) && count > 0 ) {
-            int map_charges = map_inv.charges_of( type, INT_MAX, preferred_component_filter );
-            if( map_charges == item::INFINITE_CHARGES ) {
-                comp_selection<item_comp> selected;
-                selected.use_from = usage_from::map;
-                selected.comp = component;
-                out.infinite_override = selected;
+            if( classify_charge_component_source( char_self, component, count, map_inv,
+                                                  preferred_component_filter, filter, player_inv, out ) ) {
                 return out;
-            }
-            if( player_inv ) {
-                int player_charges = char_self.charges_of( type, INT_MAX, preferred_component_filter );
-                if( player_charges >= count ) {
-                    out.player_has.emplace_back( component, std::nullopt );
-                } else if( map_charges >= count ) {
-                    out.map_has.emplace_back( component, std::nullopt );
-                } else if( player_charges + map_charges >= count ) {
-                    out.mixed.emplace_back( component, std::nullopt );
-                } else {
-                    bool found = false;
-                    player_charges = char_self.charges_of( type, INT_MAX, filter );
-                    if( player_charges >= count ) {
-                        out.player_has.emplace_back( component, std::nullopt );
-                        found = true;
-                    } else {
-                        map_charges = map_inv.charges_of( type, INT_MAX, filter );
-                        if( map_charges >= count ) {
-                            out.map_has.emplace_back( component, std::nullopt );
-                            found = true;
-                        }
-                    }
-                    if( !found && player_charges + map_charges >= count ) {
-                        out.mixed.emplace_back( component, std::nullopt );
-                    }
-                }
-            } else if( map_inv.charges_of( type, INT_MAX, filter ) >= count ) {
-                out.map_has.emplace_back( component, std::nullopt );
             }
         } else if( player_inv ) {
             const item item_sought( type );

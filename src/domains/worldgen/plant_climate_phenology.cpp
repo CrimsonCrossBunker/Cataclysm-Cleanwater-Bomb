@@ -1,4 +1,4 @@
-#include "domains/worldgen/plant_climate_split_internal.h"
+#include "domains/worldgen/plant_climate_internal.h"
 
 #include <algorithm>
 #include <array>

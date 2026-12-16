@@ -3,6 +3,7 @@ require("item_migrations")
 require("region_settings")
 
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 
@@ -35,28 +36,47 @@ local function set_starting_variable(key, value)
     end
 end
 
-ccb.runtime.handler("initialize_inventor_difficulty", function()
-    local initialized = variables.get_global_number("XE_INITIALIZATION", { strict = true })
-    if not initialized.ok then
-        error(initialized.error.message)
-    end
-    if initialized.value.value == 1 then
-        return
-    end
+hooks.define {
+    id = "xedra:bootstrap.initialize_inventor_difficulty",
+    kind = "action",
+    params = {},
+    run = function()
+        local initialized = variables.get_global_number("XE_INITIALIZATION", { strict = true })
+        if not initialized.ok then
+            error(initialized.error.message)
+        end
+        if initialized.value.value == 1 then
+            return
+        end
 
-    for _, variable in ipairs(starting_difficulties) do
-        set_starting_variable(variable[1], variable[2])
-    end
-    set_starting_variable("XE_INITIALIZATION", 1)
+        for _, variable in ipairs(starting_difficulties) do
+            set_starting_variable(variable[1], variable[2])
+        end
+        set_starting_variable("XE_INITIALIZATION", 1)
+    end,
+}
+
+ccb.runtime.handler("initialize_inventor_difficulty", function()
+    hooks.call("xedra:bootstrap.initialize_inventor_difficulty", {})
 end, 1)
 ccb.runtime.on("game:game_begin", "initialize_inventor_difficulty")
 
+hooks.define {
+    id = "xedra:bootstrap.initialize_encounter_timer",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        local avatar = (p and p.actor) or services.characters.avatar()
+        local result = variables.set(avatar, "timer_xe_RandEnc",
+            services.time_snapshot().turn, { include_before = false })
+        if not result.ok then
+            error(result.error.message)
+        end
+    end,
+}
+
 ccb.runtime.handler("initialize_encounter_timer", function()
-    local result = variables.set(services.characters.avatar(), "timer_xe_RandEnc",
-        services.time_snapshot().turn, { include_before = false })
-    if not result.ok then
-        error(result.error.message)
-    end
+    hooks.call("xedra:bootstrap.initialize_encounter_timer", { actor = services.characters.avatar() })
 end, 1)
 ccb.runtime.on("game:game_start", "initialize_encounter_timer")
 
@@ -303,14 +323,42 @@ if require("ccb").content.is_mod_active("bombastic_perks") then
     require("mod_interactions.bombastic_perks.runtime_interaction")
 end
 require("spell_math_handlers")
-require("eoc_runtime")
-require("dialogue_handlers")
-require("dialogue_chronomancer")
-require("dialogue_vampire")
-require("dialogue_fae_paraclesians")
-require("dialogue_lilin_dreamer")
-require("dialogue_xedra_generic")
-require("eoc_bionics")
-require("eoc_items")
-require("eoc_monsters")
-require("eoc_spells")
+require("logic.shared.core")
+require("logic.shared.core_actor")
+require("logic.shared.core_magic")
+require("logic.shared.core_world")
+require("logic.shared.formulas")
+require("logic.shared.chronomancer_state")
+require("logic.shared.weather_glamour")
+require("logic.changeling_courts_spring_summer")
+require("logic.changeling_courts_autumn_winter")
+require("logic.changeling_folk_arvore")
+require("logic.changeling_folk_other")
+require("logic.chronomancer")
+require("logic.conditions")
+require("logic.conditions_traits")
+require("logic.dreams_bionics")
+require("logic.dreams_inventors")
+require("logic.dreams_inventors_extras")
+require("logic.hedge_magic")
+require("logic.hedge_magic_spells")
+require("logic.items_bionics")
+require("logic.labyrinth_world")
+require("logic.lilin")
+require("logic.monsters")
+require("logic.paraclesians_earth_fire")
+require("logic.paraclesians_water_air_plant")
+require("logic.spell_stats_a")
+require("logic.spell_stats_b")
+require("logic.spells")
+require("logic.vampire_bloodthorne_dhampir")
+require("logic.vampire_core")
+require("logic.werewolf")
+require("dialogue.chronomancer")
+require("dialogue.fae_paraclesians")
+require("dialogue.lilin_dreamer")
+require("dialogue.vampire")
+require("dialogue.xedra_generic")
+require("logic.event_dispatch")
+require("logic.recurring_tasks")
+require("migrations.task_handlers")

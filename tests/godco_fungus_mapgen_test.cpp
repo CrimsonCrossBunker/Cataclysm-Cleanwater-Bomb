@@ -1,82 +1,111 @@
 #include <functional>
-#include <limits>
-#include <optional>
 #include <string>
 
+#include "avatar.h"
 #include "cata_catch.h"
-#include "domains/systems/cata_path.h"
-#include "domains/systems/coordinates.h"
-#include "domains/systems/debug.h"
-#include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/json_loader.h"
-#include "legacy_frontends/legacy_world_globals.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/character/character_id.h"
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
-#include "domains/worldgen/mapgen.h"
-#include "domains/systems/mapgendata.h"
-#include "domains/systems/path_info.h"
-#include "domains/map/point.h"
-#include "domains/systems/ret_val.h"
+#include "domains/map/mapbuffer.h"
+#include "domains/map/tinymap.h"
+#include "domains/missions/mission.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/overmapbuffer.h"
 #include "domains/systems/type_id.h"
-#include "scripting/lua_platform/loader/static_writers.h"
-#include "scripting/lua_platform/lua_platform_content_text.h"
+#include "domains/worldgen/omdata.h"
+#include "domains/worldgen/overmap.h"
+#include "game.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "map_helpers_tests.h"
+#include "player_helpers.h"
 
 static const furn_str_id furn_f_thistle( "f_thistle" );
+static const mission_type_id mission_godco_greenwood_1( "MISSION_GODCO_GREENWOOD_1" );
+static const oter_str_id oter_field( "field" );
+static const oter_str_id oter_forest( "forest" );
 static const ter_str_id ter_t_grass( "t_grass" );
 
 TEST_CASE( "godco_fungus_mission_clears_preexisting_weeds", "[mapgen][mission]" )
 {
-    clear_map_without_vision();
-    map &here = get_map();
-    const tripoint_bub_ms target( 21, 21, 0 );
-    const tripoint_bub_ms outside( 30, 30, 0 );
-    here.ter_set( target, ter_t_grass );
-    here.furn_set( target, furn_f_thistle );
-    here.furn_set( outside, furn_f_thistle );
-    sol::state lua;
-    lua.open_libraries( sol::lib::base, sol::lib::package );
-    sol::table ccb_mod = lua.create_table();
-    sol::table content = lua.create_table();
-    cata::lua_platform::detail::install_content_text( content );
-    cata::lua_platform::loader_detail::install_static_dialogue_actions( lua, content, "dda" );
-    std::optional<JsonValue> layout_json;
-    content.set_function( "define_mission", [&layout_json]( const sol::table & options ) {
-        if( options.get_or( "id", std::string() ) != "MISSION_GODCO_GREENWOOD_1" ) {
-            return;
+    REQUIRE( g != nullptr );
+    const mission_type *const definition = mission_type::get( mission_godco_greenwood_1 );
+    REQUIRE( definition != nullptr );
+    REQUIRE( definition->id == mission_godco_greenwood_1 );
+    REQUIRE( definition->start );
+
+    const tripoint_abs_omt player_omt( 90, 90, 0 );
+    const tripoint_abs_omt target_omt( 115, 90, 0 );
+    const tripoint_abs_omt outside_omt( 116, 91, 0 );
+
+    const auto reset_clean_world = [player_omt]() {
+        get_missions().clear_all();
+        ccb::domains::character::reset_all_missions( get_avatar() );
+        clear_creatures();
+        clear_npcs();
+        overmap_buffer.clear();
+        MAPBUFFER.clear();
+        get_map() = map();
+        get_map().bind_world( &g->runtime() );
+        overmap_special_batch empty_specials( point_abs_om{} );
+        overmap_buffer.create_custom_overmap( point_abs_om{}, empty_specials );
+        get_map().load( project_to<coords::sm>( player_omt ), false );
+        clear_avatar();
+        get_avatar().move_to( project_to<coords::ms>( player_omt ) );
+    };
+
+    const on_out_of_scope cleanup( [&]() {
+        reset_clean_world();
+    } );
+    reset_clean_world();
+
+    // Ensure target_omt is the sole matching "field" at >= min_distance (20) on the existing overmap.
+    for( int x = 0; x < OMAPX; ++x ) {
+        for( int y = 0; y < OMAPY; ++y ) {
+            overmap_buffer.ter_set( tripoint_abs_omt( x, y, 0 ), oter_forest.id() );
         }
-        const sol::table start = options.get<sol::table>( "start" );
-        const sol::table updates = start.get<sol::table>( "map_updates" );
-        const sol::table first_update = updates.get<sol::table>( 1 );
-        const sol::table layout = first_update.get<sol::table>( "layout" );
-        cata::lua_platform::loader_detail::native_flex_writer writer;
-        writer.start_object();
-        cata::lua_platform::loader_detail::write_static_mapgen_layout_fields(
-            writer, layout, std::numeric_limits<std::size_t>::max() );
-        writer.end_object();
-        layout_json.emplace( writer.finish() );
-    } );
-    ccb_mod["content"] = content;
-    lua["package"]["loaded"]["ccb"] = ccb_mod;
-    const cata_path missions_path =
-        PATH_INFO::datadir_path() / "json/npcs/godco/godco_missions.data.lua";
-    const sol::protected_function_result loaded = lua.safe_script_file(
-                missions_path.generic_u8string(), sol::script_pass_on_error );
-    if( !loaded.valid() ) {
-        const sol::error err = loaded;
-        FAIL_CHECK( err.what() );
     }
-    REQUIRE( loaded.valid() );
-    REQUIRE( layout_json.has_value() );
-    update_mapgen_function_json generator(
-        layout_json->get_object(), "godco fungus mission" );
-    generator.setup();
-    generator.finalize_parameters();
-    mapgendata md( here, mapgendata::dummy_settings );
-    const std::string diagnostics = capture_debugmsg_during( [&generator, &md]() {
-        CHECK( generator.update_map( md ).success() );
+    overmap_buffer.ter_set( target_omt, oter_field.id() );
+
+    const tripoint_omt_ms target( 21, 21, 0 );
+    const tripoint_omt_ms outside( 6, 6, 0 );
+    {
+        tinymap target_map( &g->runtime() );
+        target_map.main_cleanup_override( false );
+        target_map.load( target_omt, false );
+        for( const tripoint_omt_ms &p : target_map.points_on_zlevel() ) {
+            target_map.i_clear( p );
+        }
+        target_map.ter_set( target, ter_t_grass );
+        target_map.furn_set( target, furn_f_thistle );
+
+        tinymap outside_map( &g->runtime() );
+        outside_map.main_cleanup_override( false );
+        outside_map.load( outside_omt, false );
+        outside_map.furn_set( outside, furn_f_thistle );
+    }
+
+    avatar &player = get_avatar();
+    mission *const assigned = get_missions().reserve_new(
+                                  mission_godco_greenwood_1, character_id() );
+    REQUIRE( assigned != nullptr );
+    const std::string diagnostics = capture_debugmsg_during( [&assigned, &player]() {
+        assigned->assign( player );
     } );
+    INFO( diagnostics );
     CHECK( diagnostics.empty() );
-    CHECK( here.furn( target ) != furn_f_thistle );
-    CHECK( here.furn( outside ) == furn_f_thistle );
+    REQUIRE( assigned->has_target() );
+    CHECK( assigned->get_target() == target_omt );
+
+    tinymap target_map( &g->runtime() );
+    target_map.main_cleanup_override( false );
+    target_map.load( target_omt, false );
+    tinymap outside_map( &g->runtime() );
+    outside_map.main_cleanup_override( false );
+    outside_map.load( outside_omt, false );
+    CHECK( target_map.furn( target ) != furn_f_thistle );
+    CHECK( outside_map.furn( outside ) == furn_f_thistle );
 }
 

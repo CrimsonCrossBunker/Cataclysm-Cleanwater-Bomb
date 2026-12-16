@@ -58,9 +58,9 @@ static bool validate_event_type_name( std::string_view s )
     return false;
 }
 
-const std::vector<monitor_target_entry> &all_monitor_targets()
+static void append_avatar_monitor_targets( std::vector<monitor_target_entry> &out )
 {
-    static const std::vector<monitor_target_entry> table = {
+    out.insert( out.end(), {
         {
             "Avatar: needs (hp/hunger/thirst/pain)", "", nullptr,
             []( std::string_view )
@@ -145,6 +145,12 @@ const std::vector<monitor_target_entry> &all_monitor_targets()
                 return snap::proficiency_progress( proficiency_id( input ) );
             }
         },
+    } );
+}
+
+static void append_inventory_and_tile_monitor_targets( std::vector<monitor_target_entry> &out )
+{
+    out.insert( out.end(), {
         {
             "Inventory: charges of item", "item id (e.g. battery)", nullptr,
             []( std::string_view input )
@@ -203,6 +209,12 @@ const std::vector<monitor_target_entry> &all_monitor_targets()
                 return {};
             }
         },
+    } );
+}
+
+static void append_creature_and_world_monitor_targets( std::vector<monitor_target_entry> &out )
+{
+    out.insert( out.end(), {
         {
             "Nearest creature (bound by name)", "", nullptr,
             []( std::string_view )
@@ -280,6 +292,12 @@ const std::vector<monitor_target_entry> &all_monitor_targets()
                 return snap::world_active_items();
             }
         },
+    } );
+}
+
+static void append_diagnostic_monitor_targets( std::vector<monitor_target_entry> &out )
+{
+    out.insert( out.end(), {
         {
             "ImGui FPS", "", nullptr,
             []( std::string_view )
@@ -288,7 +306,7 @@ const std::vector<monitor_target_entry> &all_monitor_targets()
             }
         },
         {
-            "Math expression (math_exp)", "math expression", nullptr,
+            "Lua expression", "Lua expression", nullptr,
             []( std::string_view input )
             {
                 return snap::math_expr( std::string( input ) );
@@ -321,7 +339,19 @@ const std::vector<monitor_target_entry> &all_monitor_targets()
                 return snap::global_var( std::string( input ) );
             }
         },
-    };
+    } );
+}
+
+const std::vector<monitor_target_entry> &all_monitor_targets()
+{
+    static const std::vector<monitor_target_entry> table = [] {
+        std::vector<monitor_target_entry> out;
+        append_avatar_monitor_targets( out );
+        append_inventory_and_tile_monitor_targets( out );
+        append_creature_and_world_monitor_targets( out );
+        append_diagnostic_monitor_targets( out );
+        return out;
+    }();
     return table;
 }
 

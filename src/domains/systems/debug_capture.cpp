@@ -56,7 +56,7 @@ struct debug_capture::impl {
     capture_settings settings;
     std::deque<debug_log_entry> log_ring;
     std::deque<event_log_entry> event_ring;
-    std::deque<eoc_trace_entry> eoc_trace_ring;
+    std::deque<hook_trace_entry> hook_trace_ring;
 
     event_capture_sub event_sub;
     bool event_sub_attached = false;
@@ -87,8 +87,8 @@ void debug_capture::impl::trim_to_max()
     while( event_ring.size() > settings.event_ring_size ) {
         event_ring.pop_front();
     }
-    while( eoc_trace_ring.size() > settings.eoc_trace_ring_size ) {
-        eoc_trace_ring.pop_front();
+    while( hook_trace_ring.size() > settings.hook_trace_ring_size ) {
+        hook_trace_ring.pop_front();
     }
 }
 
@@ -307,27 +307,28 @@ void debug_capture::push_event( const cata::event &e )
     }
 }
 
-void debug_capture::push_eoc_trace( const std::string &eoc_id, bool success,
-                                    std::chrono::microseconds us, int depth )
+void debug_capture::push_hook_trace( const std::string &hook_id, bool success,
+                                     std::chrono::microseconds us, int depth )
 {
     if( !p->settings.main_enabled ) {
         return;
     }
-    const bool ring_on = p->settings.eoc_trace_capture;
-    const bool file_on = p->settings.trace_file.wants( "eoc" );
+    const bool ring_on = p->settings.hook_trace_capture;
+    const bool file_on = p->settings.trace_file.wants( "hooks" ) ||
+                         p->settings.trace_file.wants( "eoc" );
     if( ring_on ) {
         const int turn = to_turns<int>( calendar::now( p->world ) - calendar::turn_zero );
-        p->eoc_trace_ring.push_back( { eoc_id, static_cast<int64_t>( us.count() ),
-                                       turn, depth, success } );
+        p->hook_trace_ring.push_back( { hook_id, static_cast<int64_t>( us.count() ),
+                                        turn, depth, success } );
         p->trim_to_max();
         ++p->feed_gen;
     }
     if( file_on ) {
-        const std::string payload = R"({"id":)" + json_quoted( eoc_id ) + R"(,"ok":)" +
+        const std::string payload = R"({"id":)" + json_quoted( hook_id ) + R"(,"ok":)" +
                                     ( success ? "true" : "false" ) +
                                     R"(,"us":)" + std::to_string( us.count() ) +
                                     R"(,"depth":)" + std::to_string( depth ) + "}";
-        p->append_trace_file( "eoc", payload );
+        p->append_trace_file( "hooks", payload );
     }
 }
 
@@ -341,9 +342,9 @@ const std::deque<event_log_entry> &debug_capture::events() const
     return p->event_ring;
 }
 
-const std::deque<eoc_trace_entry> &debug_capture::eoc_traces() const
+const std::deque<hook_trace_entry> &debug_capture::hook_traces() const
 {
-    return p->eoc_trace_ring;
+    return p->hook_trace_ring;
 }
 
 void debug_capture::clear_logs()
@@ -358,9 +359,9 @@ void debug_capture::clear_events()
     ++p->feed_gen;
 }
 
-void debug_capture::clear_eoc_traces()
+void debug_capture::clear_hook_traces()
 {
-    p->eoc_trace_ring.clear();
+    p->hook_trace_ring.clear();
     ++p->feed_gen;
 }
 
@@ -386,12 +387,12 @@ void debug_capture::resize_event_ring( size_t n )
     }
 }
 
-void debug_capture::resize_eoc_trace_ring( size_t n )
+void debug_capture::resize_hook_trace_ring( size_t n )
 {
-    const size_t before = p->eoc_trace_ring.size();
-    p->settings.eoc_trace_ring_size = n;
+    const size_t before = p->hook_trace_ring.size();
+    p->settings.hook_trace_ring_size = n;
     p->trim_to_max();
-    if( p->eoc_trace_ring.size() != before ) {
+    if( p->hook_trace_ring.size() != before ) {
         ++p->feed_gen;
     }
 }
@@ -482,12 +483,15 @@ void debug_capture::tick_if_active()
     inst.tick_monitors();
 }
 
-bool debug_capture::is_eoc_tracing()
+bool debug_capture::is_hook_tracing()
 {
     if( !capture_initialized.load( std::memory_order_acquire ) ) {
         return false;
     }
-    return instance().p->settings.eoc_trace_capture;
+    const capture_settings &s = instance().p->settings;
+    return s.main_enabled &&
+           ( s.hook_trace_capture || s.trace_file.wants( "hooks" ) ||
+             s.trace_file.wants( "eoc" ) );
 }
 
 void log_debug_msg( debugmode::debug_filter type, const std::string &msg )
@@ -514,10 +518,10 @@ void debug_capture::save_settings( JsonOut &jo ) const
     jo.member( "main_enabled", cs.main_enabled );
     jo.member( "add_msg_debug_capture", cs.add_msg_debug_capture );
     jo.member( "event_bus_capture", cs.event_bus_capture );
-    jo.member( "eoc_trace_capture", cs.eoc_trace_capture );
+    jo.member( "hook_trace_capture", cs.hook_trace_capture );
     jo.member( "log_ring_size", cs.log_ring_size );
     jo.member( "event_ring_size", cs.event_ring_size );
-    jo.member( "eoc_trace_ring_size", cs.eoc_trace_ring_size );
+    jo.member( "hook_trace_ring_size", cs.hook_trace_ring_size );
     // On-disk key is "jsonl" (not trace_file) for back-compat with existing
     // config files.
     jo.member( "jsonl" );
@@ -542,7 +546,9 @@ void debug_capture::load_settings( const JsonObject &jo )
     jo.read( "main_enabled", cs.main_enabled );
     jo.read( "add_msg_debug_capture", cs.add_msg_debug_capture );
     jo.read( "event_bus_capture", cs.event_bus_capture );
-    jo.read( "eoc_trace_capture", cs.eoc_trace_capture );
+    if( !jo.read( "hook_trace_capture", cs.hook_trace_capture ) ) {
+        jo.read( "eoc_trace_capture", cs.hook_trace_capture );
+    }
     uint64_t ring = 0;
     if( jo.read( "log_ring_size", ring ) ) {
         resize_log_ring( static_cast<size_t>( ring ) );
@@ -550,8 +556,8 @@ void debug_capture::load_settings( const JsonObject &jo )
     if( jo.read( "event_ring_size", ring ) ) {
         resize_event_ring( static_cast<size_t>( ring ) );
     }
-    if( jo.read( "eoc_trace_ring_size", ring ) ) {
-        resize_eoc_trace_ring( static_cast<size_t>( ring ) );
+    if( jo.read( "hook_trace_ring_size", ring ) || jo.read( "eoc_trace_ring_size", ring ) ) {
+        resize_hook_trace_ring( static_cast<size_t>( ring ) );
     }
     // On-disk key is "jsonl" for back-compat (see save_settings).
     if( jo.has_object( "jsonl" ) ) {

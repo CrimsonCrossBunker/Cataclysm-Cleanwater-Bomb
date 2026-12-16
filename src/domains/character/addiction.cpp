@@ -519,7 +519,6 @@ void add_type::load( const JsonObject &jo, std::string_view )
     optional( jo, false, "satisfying_effects", _satisfying_effects );
     optional( jo, false, "sated", _sated, 2_hours );
     optional( jo, was_loaded, "craving_morale", _craving_morale, morale_type::NULL_ID() );
-    optional( jo, was_loaded, "effect_on_condition", _effect );
     optional( jo, was_loaded, "builtin", _builtin );
 }
 

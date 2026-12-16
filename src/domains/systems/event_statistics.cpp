@@ -20,7 +20,7 @@
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 
-#include "domains/systems/event_statistics_split_internal.h"
+#include "domains/systems/event_statistics_internal.h"
 
 // event_transformation and event_statistic are both objects defined in json
 // and managed via generic_factory.

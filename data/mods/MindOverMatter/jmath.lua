@@ -1,364 +1,365 @@
 local ccb = require("ccb")
-local content = ccb.content
+local hooks = require("ccb_hooks")
+local helpers = require("logic.shared.helpers")
+local psionics = require("logic.shared.psionics")
 
--- Native jmath functions
-do
-local definition = content.MathFunction {
-    id = "mom_int_to_level",
-    arguments = 0,
-    expression = "(u_val('intelligence') * 1.5)",
+local M = {}
+
+local INT_MAX = 2147483647
+
+local MAX_POWER_CRYSTALS = {
+    biokinesis     = "MATRIX_CRYSTAL_BIOKINESIS",
+    clairsentience = "MATRIX_CRYSTAL_CLAIRSENTIENCE",
+    electrokinesis = "MATRIX_CRYSTAL_ELECTROKINESIS",
+    photokinesis   = "MATRIX_CRYSTAL_PHOTOKINESIS",
+    pyrokinesis    = "MATRIX_CRYSTAL_PYROKINESIS",
+    telekinesis    = "MATRIX_CRYSTAL_TELEKINESIS",
+    telepathy      = "MATRIX_CRYSTAL_TELEPATHY",
+    teleportation  = "MATRIX_CRYSTAL_TELEPORTATION",
+    vitakinesis    = "MATRIX_CRYSTAL_VITAKINESIS",
 }
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "scaling_factor",
-    arguments = 1,
-    expression = "( ( _0 + 10) / 20 )",
+
+local WEARINESS_SUCCESS_TIERS = {
+    { id = "weary_1", delta = -3 },
+    { id = "weary_2", delta = -7 },
+    { id = "weary_3", delta = -11 },
+    { id = "weary_4", delta = -16 },
+    { id = "weary_5", delta = -22 },
+    { id = "weary_6", delta = -30 },
 }
-content.replace(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "mom_biokinesis_max_power_formula",
-    arguments = 0,
-    expression = "mom_int_to_level() + ( u_has_wielded_with_flag('MATRIX_CRYSTAL_BIOKINESIS') ? 6 : 0 )",
+
+local LEARNING_SCHOOLS = {
+    { name = "jmath_biokinesis_learning_eocs_modifiers",     prof = "prof_contemplation_biokinesis" },
+    { name = "jmath_clairsentience_learning_eocs_modifiers", prof = "prof_contemplation_clairsentience" },
+    { name = "jmath_electrokinesis_learning_eocs_modifiers", prof = "prof_contemplation_electrokinesis" },
+    { name = "jmath_photokinesis_learning_eocs_modifiers",   prof = "prof_contemplation_photokinesis" },
+    { name = "jmath_pyrokinesis_learning_eocs_modifiers",    prof = "prof_contemplation_pyrokinesis" },
+    { name = "jmath_telekinesis_learning_eocs_modifiers",    prof = "prof_contemplation_telekinesis" },
+    { name = "jmath_telepathy_learning_eocs_modifiers",      prof = "prof_contemplation_telepathy" },
+    { name = "jmath_teleportation_learning_eocs_modifiers",  prof = "prof_contemplation_teleportation" },
+    { name = "jmath_vitakinesis_learning_eocs_modifiers",    prof = "prof_contemplation_vitakinesis" },
 }
-content.add(definition)
+
+local function clamp(value, lo, hi)
+    if type(value) ~= "number" or value ~= value then
+        return lo
+    end
+    if value < lo then
+        return lo
+    end
+    if value > hi then
+        return hi
+    end
+    return value
 end
-do
-local definition = content.MathFunction {
-    id = "mom_clairsentience_max_power_formula",
-    arguments = 0,
-    expression = "mom_int_to_level() + ( u_has_wielded_with_flag('MATRIX_CRYSTAL_CLAIRSENTIENCE') ? 6 : 0 )",
-}
-content.add(definition)
+
+local function as_char(actor)
+    if actor ~= nil and (actor.subtype == "avatar" or actor.subtype == "npc" or actor.subtype == "character") then
+        return actor
+    end
+    return nil
 end
-do
-local definition = content.MathFunction {
-    id = "mom_electrokinesis_max_power_formula",
-    arguments = 0,
-    expression = "mom_int_to_level() + ( u_has_wielded_with_flag('MATRIX_CRYSTAL_ELECTROKINESIS') ? 6 : 0 )",
-}
-content.add(definition)
+
+local function char_intel(actor)
+    local char = as_char(actor)
+    if not char then
+        return 0
+    end
+    local s = helpers.char_snap(char)
+    return (s and s.stats and s.stats.intelligence) or 0
 end
-do
-local definition = content.MathFunction {
-    id = "mom_photokinesis_max_power_formula",
-    arguments = 0,
-    expression = "mom_int_to_level() + ( u_has_wielded_with_flag('MATRIX_CRYSTAL_PHOTOKINESIS') ? 6 : 0 )",
-}
-content.add(definition)
+
+local function psi_learning_counter_time(actor, base)
+    local char = as_char(actor)
+    local intel = char_intel(char)
+    local meta = char and helpers.skill_level(char, "metaphysics") or 0
+    local intel_mult = math.max(1 - ((intel + 23.33) / 33.33) + 1, 0.4)
+    local meta_mult = clamp(1 - (((meta - 4) + 20) / 21) + 1, 0.75, 1)
+    return (base or 0) * intel_mult * meta_mult
 end
-do
-local definition = content.MathFunction {
-    id = "mom_pyrokinesis_max_power_formula",
-    arguments = 0,
-    expression = "mom_int_to_level() + ( u_has_wielded_with_flag('MATRIX_CRYSTAL_PYROKINESIS') ? 6 : 0 )",
-}
-content.add(definition)
+
+hooks.define({
+    id = "mom:math.scaling_factor",
+    kind = "query",
+    params = { value = "number" },
+    run = function(p)
+        return (p.value + 10) / 20
+    end,
+})
+
+hooks.define({
+    id = "mom:math.int_to_level",
+    kind = "query",
+    params = { actor = "creature?", intelligence = "number?", mult = "number?" },
+    run = function(p)
+        local intel = p.intelligence
+        if intel == nil then
+            intel = char_intel(p.actor)
+        end
+        return (intel * 1.5) * (p.mult or 1)
+    end,
+})
+
+hooks.define({
+    id = "mom:math.psionic_power_success_formula_perks",
+    kind = "query",
+    params = { caster = "creature?" },
+    run = function(_p)
+        return 0
+    end,
+})
+
+hooks.define({
+    id = "mom:math.psionic_power_experience_formula",
+    kind = "query",
+    params = { caster = "creature?" },
+    run = function(p)
+        local char = as_char(p.caster)
+        if not char then
+            return 0
+        end
+        return clamp(psionics.psionic_power_experience_formula(char), 0.0, INT_MAX)
+    end,
+})
+
+hooks.define({
+    id = "mom:math.psionic_power_success_formula",
+    kind = "query",
+    params = { caster = "creature?", spell_id = "string?" },
+    run = function(p)
+        local raw = M.psionic_power_success_formula_convert_to_decimal(p.caster, p.spell_id)
+        return clamp(raw, 0.0, 1.0)
+    end,
+})
+
+function M.mom_int_to_level(actor)
+    return hooks.query("mom:math.int_to_level", { actor = actor, mult = 1 })
 end
-do
-local definition = content.MathFunction {
-    id = "mom_telekinesis_max_power_formula",
-    arguments = 0,
-    expression = "mom_int_to_level() + ( u_has_wielded_with_flag('MATRIX_CRYSTAL_TELEKINESIS') ? 6 : 0 )",
-}
-content.add(definition)
+
+function M.scaling_factor(val)
+    return hooks.query("mom:math.scaling_factor", { value = val or 0 })
 end
-do
-local definition = content.MathFunction {
-    id = "mom_telepathy_max_power_formula",
-    arguments = 0,
-    expression = "mom_int_to_level() + ( u_has_wielded_with_flag('MATRIX_CRYSTAL_TELEPATHY') ? 6 : 0 )",
-}
-content.add(definition)
+
+for school, crystal_flag in pairs(MAX_POWER_CRYSTALS) do
+    local flag = crystal_flag
+    M["mom_" .. school .. "_max_power_formula"] = function(actor)
+        return psionics.max_power_level(as_char(actor), flag)
+    end
 end
-do
-local definition = content.MathFunction {
-    id = "mom_teleportation_max_power_formula",
-    arguments = 0,
-    expression = "mom_int_to_level() + ( u_has_wielded_with_flag('MATRIX_CRYSTAL_TELEPORTATION') ? 6 : 0 )",
-}
-content.add(definition)
+
+function M.weariness_power_scaling(actor)
+    return psionics.weariness_power_scaling(actor)
 end
-do
-local definition = content.MathFunction {
-    id = "mom_vitakinesis_max_power_formula",
-    arguments = 0,
-    expression = "mom_int_to_level() + ( u_has_wielded_with_flag('MATRIX_CRYSTAL_VITAKINESIS') ? 6 : 0 )",
-}
-content.add(definition)
+
+function M.psionic_power_modifiers(actor)
+    local char = as_char(actor)
+    if not char then
+        return 0
+    end
+    return psionics.psionic_power_modifiers(char)
 end
-do
-local definition = content.MathFunction {
-    id = "psionic_power_modifiers",
-    arguments = 0,
-    expression = "scaling_factor(u_val('intelligence') ) * u_nether_attunement_power_scaling * weariness_power_scaling()",
-}
-content.add(definition)
+
+function M.psionic_power_experience_formula_channeling(caster)
+    return hooks.query("mom:math.psionic_power_experience_formula", { caster = caster })
 end
-do
-local definition = content.MathFunction {
-    id = "weariness_power_scaling",
-    arguments = 0,
-    expression = "(u_effect_intensity('weary_1') > -1 ? 0.9 : 1) * (u_effect_intensity('weary_2') > -1 ? 0.75 : 1) * (u_effect_intensity('weary_3') > -1 ? 0.6 : 1) * (u_effect_intensity('weary_4') > -1 ? 0.45 : 1) * (u_effect_intensity('weary_5') > -1 ? 0.25 : 1) * (u_effect_intensity('weary_6') > -1 ? 0.25 : 1)",
-}
-content.add(definition)
+
+function M.psionic_power_experience_formula(caster)
+    return hooks.query("mom:math.psionic_power_experience_formula", { caster = caster })
 end
-do
-local definition = content.MathFunction {
-    id = "psionic_power_experience_formula_channeling",
-    arguments = 0,
-    expression = "(u_val('focus_effective') / 100 ) * 80 * ( ( u_val('intelligence') + 10) / 20 ) * min( ( 0.5 + ( u_skill('metaphysics') / 20) ), 1) * u_nether_attunement_power_scaling * game_option('SKILL_TRAINING_SPEED')",
-}
-content.add(definition)
+
+function M.psionic_power_success_formula_perks(caster)
+    return hooks.query("mom:math.psionic_power_success_formula_perks", { caster = caster })
 end
-do
-local definition = content.MathFunction {
-    id = "psionic_power_experience_formula",
-    arguments = 0,
-    expression = "(u_val('focus_effective') / 100) * 80 * ( ( u_val('intelligence') + 10) / 20 ) * min( ( 0.5 + ( u_skill('metaphysics') / 20) ), 1) * u_nether_attunement_power_scaling * game_option('SKILL_TRAINING_SPEED')",
-}
-content.add(definition)
+
+function M.psionic_power_success_formula_nether_attunement_calculations(caster)
+    local char = as_char(caster)
+    local drain = char and helpers.vitamin(char, "vitamin_psionic_drain") or 0
+    if not (char and helpers.has_proficiency(char, "prof_concentration_basic")) then
+        return drain / 10
+    end
+    if not helpers.has_proficiency(char, "prof_concentration_intermediate") then
+        return drain / 15
+    end
+    if not helpers.has_proficiency(char, "prof_concentration_master") then
+        return drain / 25
+    end
+    return drain / 40
 end
-do
-local definition = content.MathFunction {
-    id = "psionic_power_success_formula",
-    arguments = 0,
-    expression = "psionic_power_success_formula_convert_to_decimal()",
-}
-content.add(definition)
+
+function M.psionic_power_success_formula_torrential_channeling(caster)
+    local char = as_char(caster)
+    local drain_calc = M.psionic_power_success_formula_nether_attunement_calculations(caster)
+    if char and helpers.has_trait(char, "PSI_TORRENTIAL_CHANNELING_active") then
+        return math.max(drain_calc * -2, -35)
+    end
+    return drain_calc * -1
 end
-do
-local definition = content.MathFunction {
-    id = "psionic_power_success_formula_convert_to_decimal",
-    arguments = 0,
-    expression = "( (psionic_power_success_formula_prevent_out_of_bounds() - 40 ) / 40) ^ 2",
-}
-content.add(definition)
+
+function M.psionic_power_success_formula_modifiers(caster)
+    local char = as_char(caster)
+    local torrential = M.psionic_power_success_formula_torrential_channeling(caster)
+    local ext_bonus = (char and helpers.has_trait(char, "PSI_EXTENDED_CHANNELING_active"))
+        and (8 + helpers.skill_level(char, "metaphysics"))
+        or 0
+    return torrential + ext_bonus
 end
-do
-local definition = content.MathFunction {
-    id = "psionic_power_success_formula_prevent_out_of_bounds",
-    arguments = 0,
-    expression = "clamp( psionic_power_success_formula_proficiency_handling(), 0, 40 )",
-}
-content.add(definition)
+
+function M.psionic_power_success_formula_repeated_channeling_modifiers(caster)
+    local char = as_char(caster)
+    local repeated = char and helpers.var_num(char, "nether_conduit_repeated_channeling_value") or 0
+    local torrential = (char and helpers.has_trait(char, "PSI_TORRENTIAL_CHANNELING_active")) and 1 or 0
+    return (repeated / -2) * (1 + (torrential + 0.6))
 end
-do
-local definition = content.MathFunction {
-    id = "psionic_power_success_formula_proficiency_handling",
-    arguments = 0,
-    expression = "u_has_proficiency('prof_concentration_basic') ? ( u_has_proficiency('prof_concentration_intermediate') ? ( u_has_proficiency('prof_concentration_master') ? min( ( psionic_power_success_formula_base_calc() ), 40 ) : min( ( psionic_power_success_formula_base_calc() ), (37 + (u_has_trait('PSI_EXTENDED_CHANNELING_active') * 3) ) ) ) : min( ( psionic_power_success_formula_base_calc() ), 31 + (u_has_trait('PSI_EXTENDED_CHANNELING_active') * 3) ) ) : min( ( psionic_power_success_formula_base_calc() ), 24 + (u_has_trait('PSI_EXTENDED_CHANNELING_active') * 7) )",
-}
-content.add(definition)
+
+function M.psionic_power_success_formula_weariness_modifiers(caster)
+    local total = 3
+    for _, tier in ipairs(WEARINESS_SUCCESS_TIERS) do
+        if helpers.effect_intensity(caster, tier.id) > -1 then
+            total = total + tier.delta
+        end
+    end
+    return total
 end
-do
-local definition = content.MathFunction {
-    id = "psionic_power_success_formula_base_calc",
-    arguments = 0,
-    expression = "(2 * ( ( u_skill('metaphysics') * 2 ) - u_spell_difficulty(_spell_id) ) + ( u_val('intelligence') * 1.5 ) + (u_spell_level(_spell_id) * 0.6666666666) ) + psionic_power_success_formula_channeling_concentration_modifiers() + psionic_power_success_formula_weariness_modifiers() + psionic_power_success_formula_repeated_channeling_modifiers() + psionic_power_success_formula_modifiers() + psionic_power_success_formula_perks()",
-}
-content.add(definition)
+
+function M.psionic_power_success_formula_channeling_concentration_modifiers(caster)
+    local char = as_char(caster)
+    local maintained = char and helpers.vitamin(char, "vitamin_maintained_powers") or 0
+    if maintained <= 0 then
+        return 0
+    end
+    local capacity = psionics.concentration_calculations(char)
+    if maintained > capacity then
+        return (maintained - capacity) * -3
+    end
+    return 0
 end
-do
-local definition = content.MathFunction {
-    id = "psionic_power_success_formula_channeling_concentration_modifiers",
-    arguments = 0,
-    expression = "u_vitamin('vitamin_maintained_powers') > 0 ? ( ( (u_vitamin('vitamin_maintained_powers') > concentration_calculations() ) ? ( ( u_vitamin('vitamin_maintained_powers') - concentration_calculations() ) * 3 ): 0 ) * -1) : 0",
-}
-content.add(definition)
+
+function M.psionic_power_success_formula_base_calc(caster, spell_id)
+    local char = as_char(caster)
+    local metaphysics = char and helpers.skill_level(char, "metaphysics") or 0
+    local has_spell_id = type(spell_id) == "string" and spell_id ~= ""
+    local difficulty = (char and has_spell_id) and helpers.spell_difficulty(char, spell_id, false) or 0
+    local intel = char_intel(char)
+    local level = (char and has_spell_id) and helpers.spell_level(char, spell_id) or -1
+    return (2 * ((metaphysics * 2) - difficulty) + (intel * 1.5) + (level * 0.6666666666))
+        + M.psionic_power_success_formula_channeling_concentration_modifiers(caster)
+        + M.psionic_power_success_formula_weariness_modifiers(caster)
+        + M.psionic_power_success_formula_repeated_channeling_modifiers(caster)
+        + M.psionic_power_success_formula_modifiers(caster)
+        + M.psionic_power_success_formula_perks(caster)
 end
-do
-local definition = content.MathFunction {
-    id = "psionic_power_success_formula_weariness_modifiers",
-    arguments = 0,
-    expression = "3 + (u_effect_intensity('weary_1') > -1 ? -3 : 0) + (u_effect_intensity('weary_2') > -1 ? -7 : 0) + (u_effect_intensity('weary_3') > -1 ? -11 : 0) + (u_effect_intensity('weary_4') > -1 ? -16 : 0) + (u_effect_intensity('weary_5') > -1 ? -22 : 0) + (u_effect_intensity('weary_6') > -1 ? -30 : 0)",
-}
-content.add(definition)
+
+function M.psionic_power_success_formula_proficiency_handling(caster, spell_id)
+    local char = as_char(caster)
+    local base = M.psionic_power_success_formula_base_calc(caster, spell_id)
+    local ext = (char and helpers.has_trait(char, "PSI_EXTENDED_CHANNELING_active")) and 1 or 0
+    if not (char and helpers.has_proficiency(char, "prof_concentration_basic")) then
+        return math.min(base, 24 + (ext * 7))
+    end
+    if not helpers.has_proficiency(char, "prof_concentration_intermediate") then
+        return math.min(base, 31 + (ext * 3))
+    end
+    if not helpers.has_proficiency(char, "prof_concentration_master") then
+        return math.min(base, 37 + (ext * 3))
+    end
+    return math.min(base, 40)
 end
-do
-local definition = content.MathFunction {
-    id = "psionic_power_success_formula_repeated_channeling_modifiers",
-    arguments = 0,
-    expression = "(u_nether_conduit_repeated_channeling_value / -2) * (1 + (u_has_trait('PSI_TORRENTIAL_CHANNELING_active') + 0.6) )",
-}
-content.add(definition)
+
+function M.psionic_power_success_formula_prevent_out_of_bounds(caster, spell_id)
+    return clamp(M.psionic_power_success_formula_proficiency_handling(caster, spell_id), 0, 40)
 end
-do
-local definition = content.MathFunction {
-    id = "psionic_power_success_formula_modifiers",
-    arguments = 0,
-    expression = "psionic_power_success_formula_torrential_channeling() + u_has_trait('PSI_EXTENDED_CHANNELING_active') ? (8 + u_skill('metaphysics') ) ) : 0",
-}
-content.add(definition)
+
+function M.psionic_power_success_formula_convert_to_decimal(caster, spell_id)
+    local bounded = M.psionic_power_success_formula_prevent_out_of_bounds(caster, spell_id)
+    return ((bounded - 40) / 40) ^ 2
 end
-do
-local definition = content.MathFunction {
-    id = "psionic_power_success_formula_torrential_channeling",
-    arguments = 0,
-    expression = "u_has_trait('PSI_TORRENTIAL_CHANNELING_active') ? max( (psionic_power_success_formula_nether_attunement_calculations() * -2), -35) : (psionic_power_success_formula_nether_attunement_calculations() * -1)",
-}
-content.add(definition)
+
+function M.psionic_power_success_formula(caster, spell_id)
+    return hooks.query("mom:math.psionic_power_success_formula", {
+        caster = caster,
+        spell_id = spell_id or "",
+    })
 end
-do
-local definition = content.MathFunction {
-    id = "psionic_power_success_formula_nether_attunement_calculations",
-    arguments = 0,
-    expression = "u_has_proficiency('prof_concentration_basic') ? ( u_has_proficiency('prof_concentration_intermediate') ? ( u_has_proficiency('prof_concentration_master') ? ( u_vitamin('vitamin_psionic_drain') / 40 ) : ( u_vitamin('vitamin_psionic_drain') / 25 ) ) : ( u_vitamin('vitamin_psionic_drain') / 15 ) ) : ( u_vitamin('vitamin_psionic_drain') / 10 )",
-}
-content.add(definition)
+
+function M.nether_attune_difficulty_scaler(arg0)
+    return psionics.nether_attune_difficulty_scaler(arg0 or 0)
 end
-do
-local definition = content.MathFunction {
-    id = "psionic_power_success_formula_perks",
-    arguments = 0,
-    expression = "0",
-}
-content.add(definition)
+
+function M.nether_attune_torrential_channeling_influence(actor)
+    local char = as_char(actor)
+    if not char then
+        return 0
+    end
+    return psionics.nether_attune_torrential_channeling_influence(char)
 end
-do
-local definition = content.MathFunction {
-    id = "nether_attune_difficulty_scaler",
-    arguments = 1,
-    expression = "_0 * _0",
-}
-content.add(definition)
+
+function M.psionics_kcal_cost(actor, difficulty)
+    local char = as_char(actor)
+    if not char then
+        return 0
+    end
+    return psionics.psionics_kcal_cost(char, difficulty or 0)
 end
-do
-local definition = content.MathFunction {
-    id = "nether_attune_torrential_channeling_influence",
-    arguments = 0,
-    expression = "u_has_trait('PSI_TORRENTIAL_CHANNELING_active') * ( clamp( (u_vitamin('vitamin_psionic_drain') / 2), 0,50) + clamp( (u_vitamin('vitamin_psionic_drain') - 100), 0,100) + clamp( ( (u_vitamin('vitamin_psionic_drain') - 200) * 2), 0,100) )",
-}
-content.add(definition)
+
+function M.concentration_trait_bonuses(actor)
+    local char = as_char(actor)
+    if not char then
+        return 0
+    end
+    return psionics.concentration_trait_bonuses(char)
 end
-do
-local definition = content.MathFunction {
-    id = "psionics_kcal_cost",
-    arguments = 1,
-    expression = "(4 * _0) * rng( 0.3, 1.7) * u_nether_attunement_power_scaling * (u_effect_intensity('effect_nether_attunement_extra_kcal') > 0 ? 3 : 1) + (1 * u_has_trait('SCEN_HEART_OF_FIRE') * 0.5)",
-}
-content.add(definition)
+
+function M.concentration_calculations(actor)
+    local char = as_char(actor)
+    if not char then
+        return 0
+    end
+    return psionics.concentration_calculations(char)
 end
-do
-local definition = content.MathFunction {
-    id = "concentration_trait_bonuses",
-    arguments = 0,
-    expression = "(u_has_trait('CONCENTRATION_GOOD')) + (u_has_trait('CONCENTRATION_BAD') ? -1 : 0) + (u_has_trait('INT_ALPHA')) + (u_has_trait('NOMAD2') ? -1 : 0) + (u_has_trait('NOMAD3') ? -1 : 0) + (u_has_trait('PER_SLIME') ? -15 : 0) + (u_has_trait('PER_INTERSTICE') ? 2 : 0) + (u_has_trait('CONCENTRATION_DEBUG') ? 50 : 0) + (u_has_proficiency('prof_concentration_basic')) + (u_has_proficiency('prof_concentration_intermediate')) + (u_has_proficiency('prof_concentration_master') * 2) + (u_effect_intensity('effect_disease_psionic_drain') > 4 ? -1 : 0) + (u_effect_intensity('effect_disease_psionic_drain') > 10 ? -1 : 0) + (u_effect_intensity('effect_psi_studying_power') > 0 ? -2 : 0) + (u_effect_intensity('effect_psi_learning_new_power') > 0 ? -3 : 0) + (u_effect_intensity('hallu') > 0 ? -1 : 0) + (u_effect_intensity('winded') > 0 ? -2 : 0) + (u_effect_intensity('nausea') > 0 ? -1 : 0) + (u_effect_intensity('nausea') > 3 ? -1 : 0) +  (u_effect_intensity('cold') > 1 ? -1 : 0) + (u_effect_intensity('hot') > 1 ? -1 : 0) + (u_effect_intensity('asthma') > 0 ? -3 : 0) + (u_effect_intensity('datura') > 0 ? -3 : 0) + (u_effect_intensity('dazed') > 0 ? -2 : 0) + (u_effect_intensity('psi_dazed') > 0 ? -2 : 0) + (u_effect_intensity('psi_dazed_zap') > 0 ? -1 : 0) + (u_effect_intensity('downed') > 0 ? -2 : 0) + (u_effect_intensity('boomered') > 0 ? -1 : 0) + (u_effect_intensity('conjunctivitis') > 0 ? -1 : 0) + (u_effect_intensity('teargas') > 0 ? -3 : 0) + (u_effect_intensity('smoke_eyes') > 0 ? -1 : 0) + (u_effect_intensity('smoke_lungs') > 0 ? -2 : 0) + (u_effect_intensity('effect_whispering_amalgamation_whispers') > 0 ? -2 : 0)",
-}
-content.add(definition)
+
+function M.concentration_nether_attunement_influences(actor)
+    local char = as_char(actor)
+    if not char then
+        return 0
+    end
+    return psionics.concentration_nether_attunement_influences(char)
 end
-do
-local definition = content.MathFunction {
-    id = "concentration_calculations",
-    arguments = 0,
-    expression = "(u_val('intelligence') / 4) + u_bonus_concentration_powers + concentration_trait_bonuses()",
-}
-content.add(definition)
+
+function M.jmath_psi_learning_counter_time_low(actor, base)
+    return psi_learning_counter_time(actor, base)
 end
-do
-local definition = content.MathFunction {
-    id = "concentration_nether_attunement_influences",
-    arguments = 0,
-    expression = "(concentration_calculations() > 1 ? concentration_calculations(): 1) * (u_has_proficiency('prof_concentration_basic') ? 0.9: 1) + (u_has_proficiency('prof_concentration_intermediate') ? 0.9: 1) + (u_has_proficiency('prof_concentration_master') ? 0.8: 1)",
-}
-content.add(definition)
+
+function M.jmath_psi_learning_counter_time_high(actor, base)
+    return psi_learning_counter_time(actor, base)
 end
-do
-local definition = content.MathFunction {
-    id = "jmath_psi_learning_counter_time_low",
-    arguments = 1,
-    expression = "_0 * max(( 1 - ( ( ( u_val('intelligence') + 23.33) / 33.33 ) ) + 1 ),0.4) * clamp( ( 1 - ( ( (u_skill('metaphysics') - 4) + 20 ) / 21) + 1),0.75,1)",
-}
-content.add(definition)
+
+for _, entry in ipairs(LEARNING_SCHOOLS) do
+    local prof_id = entry.prof
+    M[entry.name] = function(actor, base)
+        local char = as_char(actor)
+        local intel = char_intel(char)
+        local has_prof = (char and helpers.has_proficiency(char, prof_id)) and 1 or 0
+        return (base or 0) * math.max(1 - ((intel + 23.33) / 33.33) + 1, 0.4) * (1 - (0.2 * has_prof))
+    end
 end
-do
-local definition = content.MathFunction {
-    id = "jmath_psi_learning_counter_time_high",
-    arguments = 1,
-    expression = "_0 * max(( 1 - ( ( ( u_val('intelligence') + 23.33) / 33.33 ) ) + 1 ),0.4) * clamp(( 1 - (((u_skill('metaphysics') - 4) + 20 ) / 21) + 1),0.75,1)",
-}
-content.add(definition)
+
+function M.jmath_telepathy_knacks_combined_level(actor)
+    local char = as_char(actor)
+    if not char then
+        return 0
+    end
+    return psionics.telepathy_knacks_combined_level(char)
 end
-do
-local definition = content.MathFunction {
-    id = "jmath_biokinesis_learning_eocs_modifiers",
-    arguments = 1,
-    expression = "_0 * max(( 1 - ( ( ( u_val('intelligence') + 23.33) / 33.33 ) ) + 1 ),0.4) * (1 - (0.2 * u_has_proficiency('prof_contemplation_biokinesis')))",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "jmath_clairsentience_learning_eocs_modifiers",
-    arguments = 1,
-    expression = "_0 * max(( 1 - ( ( ( u_val('intelligence') + 23.33) / 33.33 ) ) + 1 ),0.4) * (1 - (0.2 * u_has_proficiency('prof_contemplation_clairsentience')))",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "jmath_electrokinesis_learning_eocs_modifiers",
-    arguments = 1,
-    expression = "_0 * max(( 1 - ( ( ( u_val('intelligence') + 23.33) / 33.33 ) ) + 1 ),0.4) * (1 - (0.2 * u_has_proficiency('prof_contemplation_electrokinesis')))",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "jmath_photokinesis_learning_eocs_modifiers",
-    arguments = 1,
-    expression = "_0 * max(( 1 - ( ( ( u_val('intelligence') + 23.33) / 33.33 ) ) + 1 ),0.4) * (1 - (0.2 * u_has_proficiency('prof_contemplation_photokinesis')))",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "jmath_pyrokinesis_learning_eocs_modifiers",
-    arguments = 1,
-    expression = "_0 * max(( 1 - ( ( ( u_val('intelligence') + 23.33) / 33.33 ) ) + 1 ),0.4) * (1 - (0.2 * u_has_proficiency('prof_contemplation_pyrokinesis')))",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "jmath_telekinesis_learning_eocs_modifiers",
-    arguments = 1,
-    expression = "_0 * max(( 1 - ( ( ( u_val('intelligence') + 23.33) / 33.33 ) ) + 1 ),0.4) * (1 - (0.2 * u_has_proficiency('prof_contemplation_telekinesis')))",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "jmath_telepathy_learning_eocs_modifiers",
-    arguments = 1,
-    expression = "_0 * max(( 1 - ( ( ( u_val('intelligence') + 23.33) / 33.33 ) ) + 1 ),0.4) * (1 - (0.2 * u_has_proficiency('prof_contemplation_telepathy')))",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "jmath_teleportation_learning_eocs_modifiers",
-    arguments = 1,
-    expression = "_0 * max(( 1 - ( ( ( u_val('intelligence') + 23.33) / 33.33 ) ) + 1 ),0.4) * (1 - (0.2 * u_has_proficiency('prof_contemplation_teleportation')))",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "jmath_vitakinesis_learning_eocs_modifiers",
-    arguments = 1,
-    expression = "_0 * max(( 1 - ( ( ( u_val('intelligence') + 23.33) / 33.33 ) ) + 1 ),0.4) * (1 - (0.2 * u_has_proficiency('prof_contemplation_vitakinesis')))",
-}
-content.add(definition)
-end
-do
-local definition = content.MathFunction {
-    id = "jmath_telepathy_knacks_combined_level",
-    arguments = 0,
-    expression = "u_spell_level('telepathic_shield_knack') + u_spell_level('telepathic_mind_sense_knack') + u_spell_level('telepathic_morale_knack') + u_spell_level('telepathic_blast_knack') + u_spell_level('telepathic_mesmerize_knack') + u_spell_level('telepathic_animal_mind_control_knack') + u_spell_level('telepathic_invisibility_knack') + u_spell_level('telepathic_blast_radius_knack')",
-}
-content.add(definition)
-end
+
+ccb.runtime.handler("psionic_power_experience_formula_channeling", function(ctx)
+    local caster = ctx and ctx.caster or nil
+    return clamp(M.psionic_power_experience_formula_channeling(caster), 0.0, INT_MAX)
+end)
+
+ccb.runtime.handler("psionic_power_success_formula", function(ctx)
+    local caster = ctx and ctx.caster or nil
+    local spell_id = ctx and ctx.spell_id or ""
+    return clamp(M.psionic_power_success_formula(caster, spell_id), 0.0, 1.0)
+end)
+
+return M

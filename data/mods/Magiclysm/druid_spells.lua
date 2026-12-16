@@ -1,4 +1,5 @@
 local ccb = require("ccb")
+local hooks = require("ccb_hooks")
 local content = ccb.content
 local services = ccb.services
 local proficiency = require("spell_proficiencies")
@@ -11,7 +12,7 @@ local function checked(result)
 end
 
 local function is_character(actor)
-    return actor.subtype == "avatar" or actor.subtype == "npc" or actor.subtype == "character"
+    return actor ~= nil and (actor.subtype == "avatar" or actor.subtype == "npc" or actor.subtype == "character")
 end
 
 local function spell_level(actor, spell)
@@ -27,30 +28,60 @@ end
 local grasp_id = "druid_veggrasp"
 local entangled = id("effect", "entangled")
 
-ccb.runtime.handler("vegetative_grasp_impact", function(impact)
-    local target = impact.target_creature
-    if not target then return end
-    local caster = impact.caster
-    local level = spell_level(caster, grasp_id)
-    local modifier = 1
-    if is_character(caster) then
-        for _, rank in ipairs { "beginner", "apprentice", "master" } do
-            if checked(services.proficiencies.has_id_text(caster, "prof_magic_evocation_" .. rank)) then
-                modifier = modifier + 0.1
+hooks.define {
+    id = "magiclysm:druid_spells.vegetative_grasp_impact",
+    kind = "action",
+    params = { caster = "creature?", target = "creature?" },
+    run = function(p)
+        local target = p.target
+        if not target then return end
+        local caster = p.caster
+        local level = spell_level(caster, grasp_id)
+        local modifier = 1
+        if is_character(caster) then
+            for _, rank in ipairs { "beginner", "apprentice", "master" } do
+                if checked(services.proficiencies.has_id_text(caster, "prof_magic_evocation_" .. rank)) then
+                    modifier = modifier + 0.1
+                end
             end
         end
-    end
-    local options = { include_before = false }
-    checked(services.variables.set(target, "vegetative_grasp_affected_level", level, options))
-    checked(services.variables.set(target, "evocation_spell_affected_proficiency", modifier, options))
-    add_effect(target, entangled, 10 + level * 5)
+        local options = { include_before = false }
+        checked(services.variables.set(target, "vegetative_grasp_affected_level", level, options))
+        checked(services.variables.set(target, "evocation_spell_affected_proficiency", modifier, options))
+        add_effect(target, entangled, 10 + level * 5)
+    end,
+}
+
+ccb.runtime.handler("vegetative_grasp_impact", function(impact)
+    hooks.call("magiclysm:druid_spells.vegetative_grasp_impact", {
+        caster = impact.caster,
+        target = impact.target_creature,
+    })
 end)
 
+hooks.define {
+    id = "magiclysm:druid_spells.vegetative_grasp_min_damage",
+    kind = "query",
+    params = { actor = "creature?" },
+    run = function(p)
+        return spell_level(p.actor, grasp_id) * 0.1 + 1
+    end,
+}
+
+hooks.define {
+    id = "magiclysm:druid_spells.vegetative_grasp_max_damage",
+    kind = "query",
+    params = { actor = "creature?" },
+    run = function(p)
+        return spell_level(p.actor, grasp_id) * 0.4 + 2
+    end,
+}
+
 ccb.runtime.handler("vegetative_grasp_min_damage", function(context)
-    return spell_level(context.speaker, grasp_id) * 0.1 + 1
+    return hooks.query("magiclysm:druid_spells.vegetative_grasp_min_damage", { actor = context.speaker })
 end)
 ccb.runtime.handler("vegetative_grasp_max_damage", function(context)
-    return spell_level(context.speaker, grasp_id) * 0.4 + 2
+    return hooks.query("magiclysm:druid_spells.vegetative_grasp_max_damage", { actor = context.speaker })
 end)
 
 content.add(content.Spell {
@@ -95,33 +126,53 @@ local commune_id = "druid_natures_commune"
 local commune = id("effect", "natures_commune")
 local forest_morale = id("morale", "morale_forest_unity")
 
+hooks.define {
+    id = "magiclysm:druid_spells.can_commune_with_nature",
+    kind = "query",
+    params = { actor = "creature?" },
+    run = function(p)
+        if not p.actor then return false end
+        local caster = checked(services.creatures.snapshot(p.actor))
+        if not caster.outside then return false end
+        local position = caster.position
+        local natural = services.gameplay.environment.terrain_has_flag(position, "SHRUB")
+            or services.gameplay.environment.terrain_has_flag(position, "DIGGABLE")
+            or services.gameplay.environment.terrain_has_flag(position, "YOUNG")
+        return natural and not services.overmap.matches_location_near(position:project_to("omt"), "road", 1)
+    end,
+}
+
 ccb.runtime.handler("can_commune_with_nature", function(context)
-    local caster = checked(services.creatures.snapshot(context.speaker))
-    if not caster.outside then return false end
-    local position = caster.position
-    local natural = services.gameplay.environment.terrain_has_flag(position, "SHRUB")
-        or services.gameplay.environment.terrain_has_flag(position, "DIGGABLE")
-        or services.gameplay.environment.terrain_has_flag(position, "YOUNG")
-    return natural and not services.overmap.matches_location_near(position:project_to("omt"), "road", 1)
+    return hooks.query("magiclysm:druid_spells.can_commune_with_nature", { actor = context.speaker })
 end)
 
+hooks.define {
+    id = "magiclysm:druid_spells.commune_with_nature_impact",
+    kind = "action",
+    params = { actor = "creature?" },
+    run = function(p)
+        local actor = p.actor
+        if not actor then return end
+        local level = spell_level(actor, commune_id)
+        local modifier = proficiency.channeling_modifier(actor)
+        local turns = (300 + level * 165) * modifier
+        add_effect(actor, commune, turns)
+        if is_character(actor) then
+            checked(services.morale.remove(actor, forest_morale))
+            level = spell_level(actor, commune_id)
+            modifier = proficiency.channeling_modifier(actor)
+            local base_duration = 300 + level * 165
+            local bonus = math.modf(5 + level * 3 * modifier)
+            checked(services.morale.add(actor, forest_morale, bonus, 50, {
+                duration = duration(math.modf(base_duration * modifier), "turn"),
+                decay_start = duration(math.modf(base_duration / 2 * modifier), "turn"),
+            }))
+        end
+    end,
+}
+
 ccb.runtime.handler("commune_with_nature_impact", function(impact)
-    local actor = impact.target_creature
-    local level = spell_level(actor, commune_id)
-    local modifier = proficiency.channeling_modifier(actor)
-    local turns = (300 + level * 165) * modifier
-    add_effect(actor, commune, turns)
-    if is_character(actor) then
-        checked(services.morale.remove(actor, forest_morale))
-        level = spell_level(actor, commune_id)
-        modifier = proficiency.channeling_modifier(actor)
-        local base_duration = 300 + level * 165
-        local bonus = math.modf(5 + level * 3 * modifier)
-        checked(services.morale.add(actor, forest_morale, bonus, 50, {
-            duration = duration(math.modf(base_duration * modifier), "turn"),
-            decay_start = duration(math.modf(base_duration / 2 * modifier), "turn"),
-        }))
-    end
+    hooks.call("magiclysm:druid_spells.commune_with_nature_impact", { actor = impact.target_creature })
 end)
 
 content.add(content.Spell {
@@ -150,25 +201,49 @@ content.add(content.Spell {
 
 local tree_communion = id("mutation", "TREE_COMMUNION")
 
+hooks.define {
+    id = "magiclysm:druid_spells.whisper_leaves_due",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        checked(services.mutations.erase(p.actor, tree_communion))
+    end,
+}
+
 ccb.runtime.handler("druid_whisper_leaves_due", function(payload)
-    checked(services.mutations.erase(payload.character, tree_communion))
+    hooks.call("magiclysm:druid_spells.whisper_leaves_due", { actor = payload.character })
 end, 1)
 
-ccb.runtime.handler("druid_whisper_leaves_impact", function(impact)
-    local actor = impact.target_creature
-    local character = is_character(actor)
-    if character and checked(services.mutations.has_id_text(actor, "TREE_COMMUNION")) then
-        if actor.subtype == "avatar" then
-            services.messages.add(ccb.services.translate("You are already in tune with the rhythms of the forest.  Further magic cannot deepen your bond."), "good")
+hooks.define {
+    id = "magiclysm:druid_spells.whisper_leaves_impact",
+    kind = "action",
+    params = { actor = "creature?" },
+    run = function(p)
+        local actor = p.actor
+        if not actor then return end
+        local character = is_character(actor)
+        if character and checked(services.mutations.has_id_text(actor, "TREE_COMMUNION")) then
+            if actor.subtype == "avatar" then
+                services.messages.add(ccb.services.translate("You are already in tune with the rhythms of the forest.  Further magic cannot deepen your bond."), "good")
+            end
+            return
         end
-        return
-    end
-    if character then
-        checked(services.mutations.replace(actor, tree_communion))
-        checked(services.mutations.invoke_activation(actor, tree_communion, true))
-    end
-    local delay = services.random.native_int(1, 1)
-    if character then ccb.tasks.after_character_turn(actor, delay, "druid_whisper_leaves_due") end
+        if character then
+            checked(services.mutations.replace(actor, tree_communion))
+            checked(services.mutations.invoke_activation(actor, tree_communion, true))
+        end
+        local delay = services.random.native_int(1, 1)
+        if character then
+            hooks.schedule(delay, "magiclysm:druid_spells.whisper_leaves_due", {}, {
+                scope = "character",
+                actor = actor,
+            })
+        end
+    end,
+}
+
+ccb.runtime.handler("druid_whisper_leaves_impact", function(impact)
+    hooks.call("magiclysm:druid_spells.whisper_leaves_impact", { actor = impact.target_creature })
 end)
 
 content.add(content.Spell {
@@ -196,10 +271,20 @@ content.add(content.Spell {
     :extra_spell { id = "eoc_channeling_setup", hit_self = true })
 
 local goodberry = id("item", "item_druid_goodberry")
+
+hooks.define {
+    id = "magiclysm:druid_spells.goodberry_impact",
+    kind = "action",
+    params = { actor = "creature?" },
+    run = function(p)
+        if is_character(p.actor) then
+            checked(services.inventory.receive_item(p.actor, goodberry, 1))
+        end
+    end,
+}
+
 ccb.runtime.handler("druid_goodberry_impact", function(impact)
-    if is_character(impact.target_creature) then
-        checked(services.inventory.receive_item(impact.target_creature, goodberry, 1))
-    end
+    hooks.call("magiclysm:druid_spells.goodberry_impact", { actor = impact.target_creature })
 end)
 
 content.add(content.Spell {
@@ -227,34 +312,52 @@ local brambles_id = "druid_summon_brambles"
 local brambles_arc = "druid_summon_brambles_arc"
 local brambles_line = "druid_summon_brambles_line"
 
+hooks.define {
+    id = "magiclysm:druid_spells.choose_brambles",
+    kind = "action",
+    params = { actor = "creature?" },
+    run = function(p)
+        local selection = services.interaction.choose({
+            { id = brambles_arc, hotkey = "1", label = ccb.services.translate("Thorny Arc"),
+                description = ccb.services.translate("Summon a spray of brambles to entrap an enemy.") },
+            { id = brambles_line, hotkey = "2", label = ccb.services.translate("Wall of Brambles"),
+                description = ccb.services.translate("Summon a wall of thorns to fortify a location.") },
+        }, { title = ccb.services.translate("Select an option."), allow_cancel = false, show_descriptions = true })
+        if not selection.accepted then return end
+        local actor = p.actor
+        if not actor then return end
+        local spell = id("spell", selection.id)
+        local options = { targeted = true }
+        if is_character(actor) then
+            checked(services.characters.cast_spell(actor, spell, options))
+        elseif actor.subtype == "monster" then
+            checked(services.monsters.cast_spell(actor, spell, options))
+        end
+    end,
+}
+
 ccb.runtime.handler("druid_choose_brambles", function(impact)
-    local selection = services.interaction.choose({
-        { id = brambles_arc, hotkey = "1", label = ccb.services.translate("Thorny Arc"),
-            description = ccb.services.translate("Summon a spray of brambles to entrap an enemy.") },
-        { id = brambles_line, hotkey = "2", label = ccb.services.translate("Wall of Brambles"),
-            description = ccb.services.translate("Summon a wall of thorns to fortify a location.") },
-    }, { title = ccb.services.translate("Select an option."), allow_cancel = false, show_descriptions = true })
-    if not selection.accepted then return end
-    local actor = impact.target_creature
-    local spell = id("spell", selection.id)
-    local options = { targeted = true }
-    if is_character(actor) then
-        checked(services.characters.cast_spell(actor, spell, options))
-    elseif actor.subtype == "monster" then
-        checked(services.monsters.cast_spell(actor, spell, options))
-    end
+    hooks.call("magiclysm:druid_spells.choose_brambles", { actor = impact.target_creature })
 end)
 
 local brambles_stats = {
-    { "druid_brambles_arc_range", 0.6 },
-    { "druid_brambles_line_range", 1 },
-    { "druid_brambles_arc_width", 1.9 },
+    { "druid_brambles_arc_range", "magiclysm:druid_spells.brambles_arc_range", 0.6 },
+    { "druid_brambles_line_range", "magiclysm:druid_spells.brambles_line_range", 1 },
+    { "druid_brambles_arc_width", "magiclysm:druid_spells.brambles_arc_width", 1.9 },
 }
 for _, stat in ipairs(brambles_stats) do
-    local handler, multiplier = stat[1], stat[2]
+    local handler, hook_id, multiplier = stat[1], stat[2], stat[3]
+    hooks.define {
+        id = hook_id,
+        kind = "query",
+        params = { actor = "creature?" },
+        run = function(p)
+            local actor = p.actor
+            return (spell_level(actor, brambles_id) * multiplier) * proficiency.evocation_modifier(actor)
+        end,
+    }
     ccb.runtime.handler(handler, function(context)
-        local actor = context.speaker
-        return (spell_level(actor, brambles_id) * multiplier) * proficiency.evocation_modifier(actor)
+        return hooks.query(hook_id, { actor = context.speaker })
     end)
 end
 
@@ -266,43 +369,63 @@ local body_parts = {
     id("body_part", "leg_r"), id("body_part", "torso"), id("body_part", "head"),
 }
 
+hooks.define {
+    id = "magiclysm:druid_spells.renew_forest_outside",
+    kind = "query",
+    params = { actor = "creature?" },
+    run = function(p)
+        if not p.actor then return false end
+        return checked(services.creatures.snapshot(p.actor)).outside
+    end,
+}
+
 ccb.runtime.handler("druid_renew_forest_outside", function(context)
-    return checked(services.creatures.snapshot(context.speaker)).outside
+    return hooks.query("magiclysm:druid_spells.renew_forest_outside", { actor = context.speaker })
 end)
 
-ccb.runtime.handler("druid_renew_forest_impact", function(impact)
-    local actor = impact.target_creature
-    local creature = checked(services.creatures.snapshot(actor))
-    if creature.position.z ~= 0 then
-        if actor.subtype == "avatar" then
-            services.messages.add(ccb.services.translate("You must be on the surface and not on a building's upper stories to cast Renewing the Forest!"), "bad")
-        end
-        return
-    end
-    local level = spell_level(actor, renew_forest_id)
-    local cost = math.max(25 - level / 2, 15)
-    checked(services.variables.set(actor, renew_forest_cost, cost, { include_before = false }))
-    local character = is_character(actor)
-    for _, part in ipairs(body_parts) do
-        local hp = character and checked(services.characters.hp(actor, part)) or creature.hp
-        if hp <= cost then
+hooks.define {
+    id = "magiclysm:druid_spells.renew_forest_impact",
+    kind = "action",
+    params = { actor = "creature?" },
+    run = function(p)
+        local actor = p.actor
+        if not actor then return end
+        local creature = checked(services.creatures.snapshot(actor))
+        if creature.position.z ~= 0 then
             if actor.subtype == "avatar" then
-                services.messages.add(ccb.services.translate("You do not have enough life force to donate it to renew the forest!"), "bad")
+                services.messages.add(ccb.services.translate("You must be on the surface and not on a building's upper stories to cast Renewing the Forest!"), "bad")
             end
             return
         end
-    end
-    local scale = services.random.native_float(0.8, 1.2)
-    local offset = services.random.native_float(1.5, 4)
-    local radius = math.modf((level * scale + offset) * proficiency.channeling_modifier(actor))
-    checked(services.world.transform_radius(creature.position, radius, renew_forest))
-    if character then
+        local level = spell_level(actor, renew_forest_id)
+        local cost = math.max(25 - level / 2, 15)
+        checked(services.variables.set(actor, renew_forest_cost, cost, { include_before = false }))
+        local character = is_character(actor)
         for _, part in ipairs(body_parts) do
-            local hp = checked(services.characters.hp(actor, part))
-            local current_cost = checked(services.variables.get_number(actor, renew_forest_cost)).value or 0
-            checked(services.characters.set_hp(actor, part, math.modf(hp - current_cost), true))
+            local hp = character and checked(services.characters.hp(actor, part)) or creature.hp
+            if hp <= cost then
+                if actor.subtype == "avatar" then
+                    services.messages.add(ccb.services.translate("You do not have enough life force to donate it to renew the forest!"), "bad")
+                end
+                return
+            end
         end
-    end
+        local scale = services.random.native_float(0.8, 1.2)
+        local offset = services.random.native_float(1.5, 4)
+        local radius = math.modf((level * scale + offset) * proficiency.channeling_modifier(actor))
+        checked(services.world.transform_radius(creature.position, radius, renew_forest))
+        if character then
+            for _, part in ipairs(body_parts) do
+                local hp = checked(services.characters.hp(actor, part))
+                local current_cost = checked(services.variables.get_number(actor, renew_forest_cost)).value or 0
+                checked(services.characters.set_hp(actor, part, math.modf(hp - current_cost), true))
+            end
+        end
+    end,
+}
+
+ccb.runtime.handler("druid_renew_forest_impact", function(impact)
+    hooks.call("magiclysm:druid_spells.renew_forest_impact", { actor = impact.target_creature })
 end)
 
 local function nearby_tiles(position)
@@ -320,59 +443,105 @@ local function choose_terrain(center, flag, message, failure_message)
 end
 
 local log = id("item", "log")
+
+hooks.define {
+    id = "magiclysm:druid_spells.shape_wood_impact",
+    kind = "action",
+    params = { actor = "creature?" },
+    run = function(p)
+        local actor = p.actor
+        if not actor then return end
+        local center = checked(services.creatures.snapshot(actor)).position
+        local tree = choose_terrain(center, "TREE", ccb.services.translate("Select nearby tree"),
+            ccb.services.translate("You must be near a tree to shape it."))
+        if not tree then
+            if actor.subtype == "avatar" then services.messages.add(ccb.services.translate("Never mind.")) end
+            return
+        end
+        if actor.subtype == "avatar" then
+            services.messages.add(ccb.services.translate("The wood of the tree grows and forms as you cast the spell and when it ends, there is a log lying on the ground, entirely covered in bark but otherwise straight and ready to be used in other projects."), "good")
+        end
+        if is_character(actor) then checked(services.inventory.receive_item(actor, log, 1)) end
+    end,
+}
+
 ccb.runtime.handler("druid_shape_wood_impact", function(impact)
-    local actor = impact.target_creature
-    local center = checked(services.creatures.snapshot(actor)).position
-    local tree = choose_terrain(center, "TREE", ccb.services.translate("Select nearby tree"),
-        ccb.services.translate("You must be near a tree to shape it."))
-    if not tree then
-        if actor.subtype == "avatar" then services.messages.add(ccb.services.translate("Never mind.")) end
-        return
-    end
-    if actor.subtype == "avatar" then
-        services.messages.add(ccb.services.translate("The wood of the tree grows and forms as you cast the spell and when it ends, there is a log lying on the ground, entirely covered in bark but otherwise straight and ready to be used in other projects."), "good")
-    end
-    if is_character(actor) then checked(services.inventory.receive_item(actor, log, 1)) end
+    hooks.call("magiclysm:druid_spells.shape_wood_impact", { actor = impact.target_creature })
 end)
 
 local disinfectant = id("item", "item_druid_disinfectant")
+
+hooks.define {
+    id = "magiclysm:druid_spells.disinfectant_cleanup",
+    kind = "action",
+    params = { actor = "character" },
+    run = function(p)
+        checked(services.inventory.remove_type(p.actor, disinfectant))
+    end,
+}
+
 ccb.runtime.handler("druid_disinfectant_cleanup", function(payload)
-    checked(services.inventory.remove_type(payload.character, disinfectant))
+    hooks.call("magiclysm:druid_spells.disinfectant_cleanup", { actor = payload.character })
 end, 1)
 
-ccb.runtime.handler("druid_disinfectant_impact", function(impact)
-    local actor = impact.target_creature
-    local character = is_character(actor)
-    if character then
-        checked(services.inventory.receive_item(actor, disinfectant, 1))
-        local items = checked(services.inventory.items_of_type(actor, disinfectant, true))
-        if #items > 0 then
-            local position = checked(services.creatures.snapshot(actor)).position
-            checked(services.items.activate(items[#items], actor, "heal", { target = position }))
+hooks.define {
+    id = "magiclysm:druid_spells.disinfectant_impact",
+    kind = "action",
+    params = { actor = "creature?" },
+    run = function(p)
+        local actor = p.actor
+        if not actor then return end
+        local character = is_character(actor)
+        if character then
+            checked(services.inventory.receive_item(actor, disinfectant, 1))
+            local items = checked(services.inventory.items_of_type(actor, disinfectant, true))
+            if #items > 0 then
+                local position = checked(services.creatures.snapshot(actor)).position
+                checked(services.items.activate(items[#items], actor, "heal", { target = position }))
+            end
         end
-    end
-    local delay = services.random.native_int(1, 1)
-    if character then ccb.tasks.after_character_turn(actor, delay, "druid_disinfectant_cleanup") end
+        local delay = services.random.native_int(1, 1)
+        if character then
+            hooks.schedule(delay, "magiclysm:druid_spells.disinfectant_cleanup", {}, {
+                scope = "character",
+                actor = actor,
+            })
+        end
+    end,
+}
+
+ccb.runtime.handler("druid_disinfectant_impact", function(impact)
+    hooks.call("magiclysm:druid_spells.disinfectant_impact", { actor = impact.target_creature })
 end)
 
 local spring_id = "druid_create_temporary_spring"
 local create_spring = id("terrain_furniture_transform", "ter_druid_create_spring")
 local remove_spring = id("terrain_furniture_transform", "ter_druid_remove_spring")
 
+hooks.define {
+    id = "magiclysm:druid_spells.create_spring_impact",
+    kind = "action",
+    params = { actor = "creature?" },
+    run = function(p)
+        local actor = p.actor
+        if not actor then return end
+        local center = checked(services.creatures.snapshot(actor)).position
+        local earth = choose_terrain(center, "DIGGABLE", ccb.services.translate("Select natural earth"),
+            ccb.services.translate("You can only call up a spring on natural earth."))
+        if not earth then
+            if actor.subtype == "avatar" then services.messages.add(ccb.services.translate("Canceled")) end
+            return
+        end
+        checked(services.world.transform_radius(earth, 0, create_spring))
+        local turns = (spell_level(actor, spring_id) * 150 + 300) * proficiency.channeling_modifier(actor)
+        checked(services.world.transform_radius(earth, 60, remove_spring, {
+            delay = duration(math.modf(turns), "turn"),
+        }))
+    end,
+}
+
 ccb.runtime.handler("druid_create_spring_impact", function(impact)
-    local actor = impact.target_creature
-    local center = checked(services.creatures.snapshot(actor)).position
-    local earth = choose_terrain(center, "DIGGABLE", ccb.services.translate("Select natural earth"),
-        ccb.services.translate("You can only call up a spring on natural earth."))
-    if not earth then
-        if actor.subtype == "avatar" then services.messages.add(ccb.services.translate("Canceled")) end
-        return
-    end
-    checked(services.world.transform_radius(earth, 0, create_spring))
-    local turns = (spell_level(actor, spring_id) * 150 + 300) * proficiency.channeling_modifier(actor)
-    checked(services.world.transform_radius(earth, 60, remove_spring, {
-        delay = duration(math.modf(turns), "turn"),
-    }))
+    hooks.call("magiclysm:druid_spells.create_spring_impact", { actor = impact.target_creature })
 end)
 
 local awaken_id = "druid_turn_tree_into_treant"
@@ -381,27 +550,46 @@ local treant_type = id("monster", treant)
 local awaken_tree = id("terrain_furniture_transform", "ter_druid_tree_guardian_turn")
 local root_tree = id("terrain_furniture_transform", "ter_druid_tree_guardian_turn_back")
 
-ccb.runtime.handler("druid_awaken_tree_impact", function(impact)
-    local actor = impact.target_creature
-    local center = checked(services.creatures.snapshot(actor)).position
-    for _, tile in ipairs(nearby_tiles(center)) do
-        local position = tile.position
-        if services.gameplay.environment.terrain_has_flag(position, "TREE") then
-            checked(services.world.transform_radius(position, 0, awaken_tree))
-            local turns = (spell_level(actor, awaken_id) * 70 + 150) * proficiency.transformation_modifier(actor)
-            checked(services.spawns.population(treant_type, position, {
-                min_radius = 0, max_radius = 0, temporary_drop_items = true,
-                lifespan = duration(math.modf(turns), "turn"),
-            }))
-            return
+hooks.define {
+    id = "magiclysm:druid_spells.awaken_tree_impact",
+    kind = "action",
+    params = { actor = "creature?" },
+    run = function(p)
+        local actor = p.actor
+        if not actor then return end
+        local center = checked(services.creatures.snapshot(actor)).position
+        for _, tile in ipairs(nearby_tiles(center)) do
+            local position = tile.position
+            if services.gameplay.environment.terrain_has_flag(position, "TREE") then
+                checked(services.world.transform_radius(position, 0, awaken_tree))
+                local turns = (spell_level(actor, awaken_id) * 70 + 150) * proficiency.transformation_modifier(actor)
+                checked(services.spawns.population(treant_type, position, {
+                    min_radius = 0, max_radius = 0, temporary_drop_items = true,
+                    lifespan = duration(math.modf(turns), "turn"),
+                }))
+                return
+            end
         end
-    end
+    end,
+}
+
+ccb.runtime.handler("druid_awaken_tree_impact", function(impact)
+    hooks.call("magiclysm:druid_spells.awaken_tree_impact", { actor = impact.target_creature })
 end)
 
+hooks.define {
+    id = "magiclysm:druid_spells.treant_roots",
+    kind = "action",
+    params = { position = "table|tripoint" },
+    run = function(p)
+        local where = p.position
+        local position = services.coords.tripoint_abs_ms(where.x, where.y, where.z)
+        checked(services.world.transform_radius(position, 0, root_tree))
+    end,
+}
+
 ccb.runtime.handler("druid_treant_roots", function(payload)
-    local where = payload.position
-    local position = services.coords.tripoint_abs_ms(where.x, where.y, where.z)
-    checked(services.world.transform_radius(position, 0, root_tree))
+    hooks.call("magiclysm:druid_spells.treant_roots", { position = payload.position })
 end)
 content.bind_monster_death("mon_treant", "druid_treant_roots")
 content.bind_monster_death(treant, "druid_treant_roots")

@@ -203,7 +203,11 @@ void add_declarative_platform_dialogue_repeat_responses(
                 "dialogue repeat response requires items or categories" );
         }
 
-        const_talker *actor = d.const_actor( beta );
+        const const_talker *actor = ( beta ? d.has_beta : d.has_alpha ) ?
+                                    d.const_actor( beta ) : nullptr;
+        if( actor == nullptr ) {
+            continue;
+        }
         std::set<itype_id> matches;
         for( const std::string &item_id_string : item_ids ) {
             const itype_id item_id( item_id_string );

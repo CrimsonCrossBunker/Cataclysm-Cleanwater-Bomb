@@ -30,7 +30,7 @@ local function apply_lenses(required_flags, effect_name, seconds)
     return function(ctx)
         local character = ctx.character
         if not character then
-            return 1
+            return nil
         end
 
         if #required_flags > 0 and not has_vision_flag(character, required_flags) then
@@ -39,11 +39,11 @@ local function apply_lenses(required_flags, effect_name, seconds)
             else
                 ctx:message(ccb.services.translate("You don't have any sight problems that require lenses."))
             end
-            return 1
+            return nil
         end
         if value(services.characters.is_underwater(character)) then
             ctx:message(ccb.services.translate("Can't apply contact lenses underwater."))
-            return 1
+            return nil
         end
 
         local wearing_lenses = false
@@ -59,7 +59,7 @@ local function apply_lenses(required_flags, effect_name, seconds)
                 ccb.services.translate("You already have lenses applied.  Replace your current lenses?")
             ) then
                 ctx:message(ccb.services.translate("You decide not to open the sealed lenses case."))
-                return 1
+                return nil
             end
             ctx:message(ccb.services.translate("You remove your old contact lenses and apply a new pair."))
         else

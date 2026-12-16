@@ -14,13 +14,12 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include "domains/systems/calendar.h"
-#include "domains/dialogue/condition.h"
+#include "domains/dialogue/dialogue_predicates.h"
 #include "domains/dialogue/dialogue.h"
 #include "domains/systems/enum_conversions.h"
 #include "domains/systems/enums.h"
 #include "scripting/lua_platform/lua_platform_content_text.h"
 #include "scripting/lua_platform/lua_platform_runtime_internal.h"
-#include "domains/systems/math_parser_type.h"
 #include "scripting/lua_platform/loader/static_dialogue_types.h"
 
 namespace cata::lua_platform::loader_detail
@@ -331,38 +330,24 @@ namespace
 
 static_dialogue_action make_give_equipment_dialogue_action( const sol::object &allowance )
 {
-    native_flex_writer json;
-    json.start_object();
-    json.member( "give_equipment" );
-    json.start_object();
-    json.member( "allowance" );
+    int base_allowance = 0;
+    std::vector<trial_mod> modifiers;
     if( allowance.is<int>() ) {
-        json.write( allowance.as<int>() );
+        base_allowance = allowance.as<int>();
     } else if( allowance.get_type() == sol::type::table ) {
-        const sol::table modifiers = allowance.as<sol::table>();
-        const std::size_t count = checked_dense_array_size( modifiers, "give_equipment modifiers",
+        const sol::table entries = allowance.as<sol::table>();
+        const std::size_t count = checked_dense_array_size( entries, "give_equipment modifiers",
                                   std::numeric_limits<std::size_t>::max() );
-        json.start_array();
+        modifiers.reserve( count );
         for( std::size_t i = 1; i <= count; ++i ) {
-            const sol::table modifier = modifiers.raw_get<sol::table>( i );
-            json.start_array();
-            json.write( modifier.get<std::string>( "score" ) );
-            json.write( modifier.get<int>( "scale" ) );
-            json.end_array();
+            const sol::table modifier = entries.raw_get<sol::table>( i );
+            modifiers.emplace_back( modifier.get<std::string>( "score" ),
+                                    modifier.get<int>( "scale" ) );
         }
-        json.end_array();
     } else {
         throw std::invalid_argument( "dialogue give_equipment allowance must be an integer or modifier array" );
     }
-    json.end_object();
-    json.end_object();
-    const JsonObject parsed_json = json.finish().get_object();
-    talk_effect_t parsed;
-    parsed.parse_sub_effect( parsed_json, {} );
-    if( parsed.effects.size() != 1 ) {
-        throw std::invalid_argument( "dialogue give_equipment failed to parse" );
-    }
-    return static_dialogue_action{ std::move( parsed.effects.front() ) };
+    return static_dialogue_action{ dialogue_action::give_equipment( base_allowance, std::move( modifiers ) ) };
 }
 
 std::vector<talk_effect_fun_t> read_conditional_dialogue_branch( const sol::object &value )

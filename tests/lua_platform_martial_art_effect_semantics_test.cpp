@@ -66,16 +66,12 @@ TEST_CASE( "lua_platform_martial_art_effect_service_matches_native_effect_ids",
     cata::lua_platform::runtime_world_generation() );
     sol::table services = ccb["services"];
 
-    const auto apply_native_effect = [&native_dialogue]( const std::string & key,
-    const std::string & id ) {
-        const JsonValue json = json_loader::from_string(
-                                   std::string( "{\"" ) + key + "\":\"" + id + "\"}"
-                               );
-        const JsonObject input = json.get_object();
-        talk_effect_t effect;
-        effect.parse_sub_effect( input, "martial_art_effect_semantics" );
-        for( const talk_effect_fun_t &function : effect.effects ) {
-            function( native_dialogue );
+    const auto apply_native_effect = [&native_avatar]( const std::string & operation,
+    const matype_id & style ) {
+        if( operation == "learn" ) {
+            native_avatar.progression().martial_arts_data->add_martialart( style );
+        } else {
+            native_avatar.progression().martial_arts_data->clear_style( style );
         }
     };
     const auto apply_platform_effect = [&services, &handle, &runtime]( const std::string & operation,
@@ -104,13 +100,12 @@ TEST_CASE( "lua_platform_martial_art_effect_service_matches_native_effect_ids",
             CHECK_FALSE( typed_id.is_valid() );
         }
 
-        const std::string native_learn_key = "u_learn_martial_art";
-        apply_native_effect( native_learn_key, id );
+        apply_native_effect( "learn", style );
         CHECK( apply_platform_effect( "learn", id ) );
         CHECK( native_avatar.has_martialart( style ) );
         CHECK( platform_avatar.has_martialart( style ) );
 
-        apply_native_effect( native_learn_key, id );
+        apply_native_effect( "learn", style );
         CHECK_FALSE( apply_platform_effect( "learn", id ) );
         CHECK( native_avatar.has_martialart( style ) );
         CHECK( platform_avatar.has_martialart( style ) );
@@ -119,10 +114,11 @@ TEST_CASE( "lua_platform_martial_art_effect_service_matches_native_effect_ids",
             native_avatar.progression().martial_arts_data->set_style( style );
             platform_avatar.progression().martial_arts_data->set_style( style );
         }
-        apply_native_effect( "u_forget_martial_art", id );
+        apply_native_effect( "forget", style );
         CHECK( apply_platform_effect( "forget", id ) );
         CHECK_FALSE( native_avatar.has_martialart( style ) );
         CHECK_FALSE( platform_avatar.has_martialart( style ) );
+        static_cast<void>( native_dialogue );
         if( id == "style_karate" ) {
             CHECK( native_avatar.progression().martial_arts_data->selected_style() == style_none );
             CHECK( platform_avatar.progression().martial_arts_data->selected_style() == style_none );

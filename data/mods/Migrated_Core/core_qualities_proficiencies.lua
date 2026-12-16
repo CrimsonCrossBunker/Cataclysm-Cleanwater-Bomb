@@ -4,16 +4,16 @@ local content = ccb.content
 -- Native tool-quality definitions
 local function replace_tool_qualities(entries)
     for _, spec in ipairs(entries) do
-        local definition = content.ToolQuality {
+        local quality = content.ToolQuality {
             id = spec[1],
             name = spec[2],
         }
         if spec[3] then
             for _, usage in ipairs(spec[3]) do
-                definition:usage(usage[1], usage[2])
+                quality:usage(usage[1], usage[2])
             end
         end
-        content.replace(definition)
+        content.replace(quality)
     end
 end
 
@@ -112,15 +112,15 @@ replace_tool_qualities {
 -- Native damage-info presentation order
 local function replace_damage_info_orders(entries)
     for _, spec in ipairs(entries) do
-        local definition = content.DamageInfoOrder {
+        local order = content.DamageInfoOrder {
             id = spec.id,
             display = spec.display,
             verb = spec.verb,
         }
         for _, sec in ipairs(spec.sections) do
-            definition:section(sec[1], sec[2], sec[3])
+            order:section(sec[1], sec[2], sec[3])
         end
-        content.replace(definition)
+        content.replace(order)
     end
 end
 

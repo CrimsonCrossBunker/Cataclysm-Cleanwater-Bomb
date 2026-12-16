@@ -3,8 +3,8 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include "scripting/lua_platform/content_character/impl.h"
-#include "scripting/lua_platform/content_character/handles_a.h"
-#include "scripting/lua_platform/content_character/handles_b.h"
+#include "scripting/lua_platform/content_character/handles_abilities.h"
+#include "scripting/lua_platform/content_character/handles_combat_bionics.h"
 
 namespace cata::lua_platform
 {
@@ -407,6 +407,37 @@ void populate_spell_array_options( spell_definition_handle &handle,
     }
 }
 
+void populate_mission_collections( mission_definition_handle &handle, const sol::table &options )
+{
+    for_each_string_entry( options, "origins", "mission origins", 256,
+    [&handle]( const std::string & value ) {
+        handle.origin( value );
+    } );
+    for_each_array_entry( options, "likely_rewards", "mission likely rewards", 256,
+    [&handle]( const sol::object & value ) {
+        if( !value.is<sol::table>() ) {
+            throw std::runtime_error( "mission likely rewards must contain tables" );
+        }
+        const sol::table reward = value.as<sol::table>();
+        handle.reward( reward.get_or( "value", 0.0 ),
+                       reward.get_or( "description", reward.get_or(
+                                          "text", std::string() ) ) );
+    } );
+    if( const sol::optional<sol::table> dialogue =
+            options.get<sol::optional<sol::table>>( "dialogue" ) ) {
+        std::size_t count = 0;
+        for( const auto &entry : *dialogue ) {
+            if( ++count > 64 || !entry.first.is<std::string>() ||
+                !entry.second.is<std::string>() ) {
+                throw std::runtime_error(
+                    "mission dialogue must map phase names to strings" );
+            }
+            handle.dialogue( entry.first.as<std::string>(),
+                             entry.second.as<std::string>() );
+        }
+    }
+}
+
 } // namespace
 
 void character_content_transaction::impl::install_bionic( sol::table &content )
@@ -522,47 +553,7 @@ void character_content_transaction::impl::install_mission( sol::table &content )
                     "fail", definition->fail_handler ) );
         }
         mission_definition_handle handle{ definition, this->token };
-        const auto each_array_entry = [&options]( const char *key, const char *label,
-        const auto & visitor ) {
-            const sol::optional < sol::table > values =
-                options.get < sol::optional < sol::table>>( key );
-            if( !values ) {
-                return;
-            }
-            const std::size_t count = require_dense_array( *values, label, 0, 256 );
-            for( std::size_t index = 1; index <= count; ++index ) {
-                visitor( values->raw_get < sol::object > ( index ) );
-            }
-        };
-        each_array_entry( "origins", "mission origins", [&handle]( const sol::object & value ) {
-            if( !value.is < std::string > () ) {
-                throw std::runtime_error( "mission origins must contain strings" );
-            }
-            handle.origin( value.as < std::string > () );
-        } );
-        each_array_entry( "likely_rewards", "mission likely rewards",
-        [&handle]( const sol::object & value ) {
-            if( !value.is < sol::table > () ) {
-                throw std::runtime_error( "mission likely rewards must contain tables" );
-            }
-            const sol::table reward = value.as < sol::table > ();
-            handle.reward( reward.get_or( "value", 0.0 ),
-                           reward.get_or( "description", reward.get_or(
-                                              "text", std::string() ) ) );
-        } );
-        if( const sol::optional < sol::table > dialogue =
-                options.get < sol::optional < sol::table>>( "dialogue" ) ) {
-            std::size_t count = 0;
-            for( const auto &entry : *dialogue ) {
-                if( ++count > 64 || !entry.first.is < std::string > () ||
-                    !entry.second.is < std::string > () ) {
-                    throw std::runtime_error(
-                        "mission dialogue must map phase names to strings" );
-                }
-                handle.dialogue( entry.first.as < std::string > (),
-                                 entry.second.as < std::string > () );
-            }
-        }
+        populate_mission_collections( handle, options );
         if( !definition->place_handler.empty() ) {
             handle.place_when( definition->place_handler );
         }

@@ -1,7 +1,7 @@
 #if defined(TILES)
 
 #include "legacy_frontends/sdl/cata_tiles_snow_water.h"
-#include "legacy_frontends/sdl/cata_tiles_split_internal.h"
+#include "legacy_frontends/sdl/cata_tiles_internal.h"
 
 #include <cstdint>
 #include <exception>

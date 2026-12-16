@@ -1374,6 +1374,7 @@ TEST_CASE( "power_network_multiple_independent_grids", "[vehicle][power][grid]" 
 
 TEST_CASE( "power_settlement_reads_live_charge_and_drops_topology_between_calls", "[vehicle][power]" )
 {
+    clear_vehicles();
     clear_avatar();
     clear_map_without_vision();
     map &here = get_map();
@@ -1400,4 +1401,6 @@ TEST_CASE( "power_settlement_reads_live_charge_and_drops_topology_between_calls"
     CHECK_FALSE( lamp.part( consumer ).enabled );
     ccb::domains::vehicles::power_grid::charge_battery( battery, here, 1000, false );
     CHECK( ccb::domains::vehicles::power_grid::battery_left( lamp, here, false ) > 0 );
+    clear_vehicles();
+    clear_map_without_vision();
 }

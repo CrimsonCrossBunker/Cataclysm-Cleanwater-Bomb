@@ -354,9 +354,6 @@ struct CataListener : Catch::TestEventListenerBase {
         if( platform_test ) {
             platform_catalog_dirty = true;
         }
-        if( game_initialized && g != nullptr ) {
-            regional_climate::set_calendar_location( &g->runtime(), std::nullopt );
-        }
         if( !game_initialized && !fail_to_init_game_state ) {
             bool is_nogame = std::find( testInfo.tags.begin(), testInfo.tags.end(),
                                         "nogame" ) != testInfo.tags.end();
@@ -376,6 +373,9 @@ struct CataListener : Catch::TestEventListenerBase {
                 error_during_initialization = debug_has_error_been_observed();
                 DebugLog( D_INFO, DC_ALL ) << "Game data loaded" << std::endl;
             }
+        }
+        if( game_initialized && g != nullptr ) {
+            regional_climate::set_calendar_location( &g->runtime(), std::nullopt );
         }
     }
 

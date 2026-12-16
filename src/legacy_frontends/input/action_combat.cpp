@@ -7,6 +7,7 @@
 #include "legacy_frontends/input/avatar_action_ui.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/choice_spec_ui.h"
+#include "legacy_frontends/menus/inventory_action_ui.h"
 #include "sim/prompts/inventory_prompt_port.h"
 #include "sim/prompts/session_prompt_port.h"
 
@@ -227,7 +228,7 @@ std::optional<bool> handle_action_item_equip_and_mp(
 #endif
         case ACTION_PICK_STYLE:
             ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-                player_character.progression().martial_arts_data->pick_style( player_character );
+                ccb::legacy_frontends::menus::pick_martial_style_interactive( player_character );
             } );
             break;
         case ACTION_ACTIVE_TECHNIQUE:
@@ -457,7 +458,7 @@ std::optional<bool> handle_action_char_craft_and_vehicle(
                 add_msg( m_info, _( "You can't disassemble items while driving." ) );
             } else {
                 ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-                    ccb::domains::character::disassemble( player_character );
+                    ccb::legacy_frontends::menus::disassemble_interactive( player_character );
                 } );
             }
             break;

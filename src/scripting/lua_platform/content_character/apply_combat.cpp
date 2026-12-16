@@ -234,6 +234,13 @@ void character_content_transaction::impl::apply_magic_type()
         }
         native.failure_cost_percent = source.failure_cost_fraction;
         native.failure_exp_percent = source.failure_experience_fraction;
+        native.lua_formula_mod = this->owner;
+        native.lua_level_for_experience_handler = source.level_for_experience_handler;
+        native.lua_experience_for_level_handler = source.experience_for_level_handler;
+        native.lua_casting_experience_handler = source.casting_experience_handler;
+        native.lua_failure_chance_handler = source.failure_chance_handler;
+        native.lua_failure_cost_handler = source.failure_cost_handler;
+        native.lua_failure_experience_handler = source.failure_experience_handler;
         native.lua_failure_mod = this->owner;
         native.lua_failure_handler = source.failure_handler;
         detail::magic_type_registry().restore( native );

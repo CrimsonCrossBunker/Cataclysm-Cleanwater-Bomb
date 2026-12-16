@@ -95,8 +95,6 @@ struct ammo_effect {
         std::vector<aoe_effect> aoe_effects;
         // apply_ammo_effects()
         std::vector<fake_spell> spell_data;
-        // apply_ammo_effects()
-        std::vector<effect_on_condition_id> eoc;
 
         // Used by generic_factory
         ammo_effect_str_id id;
