@@ -50,9 +50,9 @@ bool displace_monster_under_falling_player( map &map_self, const Creature &c,
 
     if( valid.empty() ) {
         critter->setpos( c.pos_abs() );
-        ccb::sim::messages::push( rt,  m_bad, _( "You fall down under %s!" ), critter->disp_name() );
+        ccb::sim::messages::push( rt, m_bad, _( "You fall down under %s!" ), critter->disp_name() );
     } else {
-        critter->setpos( map_self, random_entry( rt,  valid ) );
+        critter->setpos( map_self, random_entry( rt, valid ) );
     }
     return true;
 }
@@ -123,16 +123,124 @@ void resolve_character_fall_landing( map &map_self, Character &you,
     }
 }
 
+void trace_vertical_fall( map &map_self, creature_tracker *creatures,
+                          tripoint_bub_ms &where, int &height )
+{
+    tripoint_bub_ms below( where + tripoint_rel_ms::below );
+    while( ccb::domains::maps::valid_move( map_self, where, below, false, true ) ) {
+        where.z()--;
+        if( creatures != nullptr && creatures->creature_at( where ) != nullptr ) {
+            where.z()++;
+            break;
+        }
+        below.z()--;
+        height++;
+    }
+}
+
+bool resolve_impassable_fall_landing( map &map_self, const Creature &c,
+                                      creature_tracker *creatures,
+                                      tripoint_bub_ms &where, int &height )
+{
+    if( height <= 0 || !map_self.impassable( where ) ) {
+        return true;
+    }
+
+    const double weight_kg = std::max( 0.0, to_kilogram( c.get_weight() ) );
+    const double impact_energy = weight_kg * 9.8 * ( height * 2.5 );
+    const int bash_str = std::max( 1, static_cast<int>( std::sqrt( impact_energy ) / 4.0 ) );
+    ccb::domains::maps::bash( map_self, where, bash_str, false, false, false );
+    if( !map_self.impassable( where ) ) {
+        trace_vertical_fall( map_self, creatures, where, height );
+        if( !map_self.impassable( where ) ) {
+            return true;
+        }
+    }
+
+    std::vector<tripoint_bub_ms> solid_candidates;
+    std::vector<tripoint_bub_ms> open_candidates;
+    for( const tripoint_bub_ms &pt : map_self.points_in_radius( where, 1 ) ) {
+        if( pt == where || !map_self.inbounds( pt ) || map_self.impassable( pt ) ) {
+            continue;
+        }
+        if( creatures != nullptr && creatures->creature_at( pt ) != nullptr ) {
+            continue;
+        }
+        if( ccb::domains::maps::has_floor_or_water( map_self, pt ) ) {
+            solid_candidates.push_back( pt );
+        } else {
+            open_candidates.push_back( pt );
+        }
+    }
+
+    if( !solid_candidates.empty() ) {
+        where = random_entry( map_self.world(), solid_candidates );
+        return true;
+    }
+    if( !open_candidates.empty() ) {
+        where = random_entry( map_self.world(), open_candidates );
+        trace_vertical_fall( map_self, creatures, where, height );
+        if( !map_self.impassable( where ) ) {
+            return true;
+        }
+    }
+
+    // Surrounded by solid walls with no passable landing spot: do not embed the creature
+    // inside an impassable obstacle (stop above it if falling from higher up).
+    where.z()++;
+    height = std::max( 0, height - 1 );
+    return height > 0;
+}
+
+bool complete_character_fall( map &map_self, Character &you,
+                              const tripoint_bub_ms &p, const tripoint_bub_ms &where_in, int height )
+{
+    const character_action_guard lifetime( you );
+    if( !lifetime ) {
+        return false;
+    }
+    tripoint_bub_ms where = where_in;
+    const tripoint_abs_ms landing = map_self.get_abs( where );
+    if( you.has_flag( json_flag_WALL_CLING ) && ccb::domains::maps::is_wall_adjacent( map_self, p ) ) {
+        you.add_msg_player_or_npc( _( "You attach yourself to the nearby wall." ),
+                                   _( "<npcname> clings to the wall." ) );
+        return false;
+    }
+
+    ccb::sim::WorldRuntime *const rt = you.world() != nullptr ? you.world() : map_self.world();
+    if( rt != nullptr && rt->controls() != nullptr ?
+        rt->controls()->controlled( you ) : you.has_native_player_control() ) {
+        you.add_msg_if_player( m_bad, n_gettext( "You fall down %d story!", "You fall down %d stories!",
+                height ),
+                               height );
+        // Remote players use the same vertical costs and move hooks as the host.
+        if( rt != nullptr ) {
+            ccb::domains::game::vertical_move( *rt, you, -height, true );
+        } else {
+            you.setpos( map_self, where );
+        }
+    } else {
+        you.setpos( map_self, where );
+    }
+    if( !lifetime || you.pos_abs() != landing ) {
+        return true;
+    }
+
+    resolve_character_fall_landing( map_self, you, lifetime, where, landing, height );
+    return true;
+}
+
 } // namespace
 
-void ccb::domains::maps::drop_creature( map &map_self,  const tripoint_bub_ms &p )
+void ccb::domains::maps::drop_creature( map &map_self, const tripoint_bub_ms &p )
 {
-    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
+    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() :
+                                        nullptr;
     monster *mon_at_p = creatures != nullptr ? creatures->creature_at<monster>( p ) : nullptr;
     if( mon_at_p ) {
         mon_at_p->gravity_check( ( &map_self ) );
         // Handle character potentially standing on monster ("zed walking")
-        ccb::domains::maps::drop_creature( map_self,  p + tripoint_rel_ms::above );
+        ccb::domains::maps::drop_creature( map_self, p + tripoint_rel_ms::above );
         return;
     }
     Character *char_at_p = creatures != nullptr ? creatures->creature_at<Character>( p ) : nullptr;
@@ -161,26 +269,22 @@ bool ccb::domains::maps::try_fall( map &map_self, const tripoint_bub_ms &p, Crea
 
     int height = 0;
     tripoint_bub_ms where( p );
-    tripoint_bub_ms below( where + tripoint_rel_ms::below );
-    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
-    while( ccb::domains::maps::valid_move( map_self, where, below, false, true ) ) {
-        where.z()--;
-        if( creatures != nullptr && creatures->creature_at( where ) != nullptr ) {
-            where.z()++;
-            break;
-        }
-
-        below.z()--;
-        height++;
-    }
+    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() :
+                                        nullptr;
+    trace_vertical_fall( map_self, creatures, where, height );
 
     if( height == 0 ) {
+        const tripoint_bub_ms below( where + tripoint_rel_ms::below );
         if( creatures == nullptr ||
             !displace_monster_under_falling_player( map_self, *c, *creatures, below ) ) {
             return false;
         }
         height++;
         where.z()--;
+    }
+
+    if( !resolve_impassable_fall_landing( map_self, *c, creatures, where, height ) ) {
+        return false;
     }
 
     c->add_msg_if_npc( _( "<npcname> falls down a level!" ) );
@@ -200,36 +304,5 @@ bool ccb::domains::maps::try_fall( map &map_self, const tripoint_bub_ms &p, Crea
         return true;
     }
 
-    const character_action_guard lifetime( *you );
-    if( !lifetime ) {
-        return false;
-    }
-    const tripoint_abs_ms landing = map_self.get_abs( where );
-    if( you->has_flag( json_flag_WALL_CLING ) && ccb::domains::maps::is_wall_adjacent( map_self, p ) ) {
-        you->add_msg_player_or_npc( _( "You attach yourself to the nearby wall." ),
-                                    _( "<npcname> clings to the wall." ) );
-        return false;
-    }
-
-    ccb::sim::WorldRuntime *const rt = you->world() != nullptr ? you->world() : map_self.world();
-    if( rt != nullptr && rt->controls() != nullptr ?
-        rt->controls()->controlled( *you ) : you->has_native_player_control() ) {
-        you->add_msg_if_player( m_bad, n_gettext( "You fall down %d story!", "You fall down %d stories!",
-                                height ),
-                                height );
-        // Remote players use the same vertical costs and move hooks as the host.
-        if( rt != nullptr ) {
-            ccb::domains::game::vertical_move( *rt, *you, -height, true );
-        } else {
-            you->setpos( map_self, where );
-        }
-    } else {
-        you->setpos( map_self, where );
-    }
-    if( !lifetime || you->pos_abs() != landing ) {
-        return true;
-    }
-
-    resolve_character_fall_landing( map_self, *you, lifetime, where, landing, height );
-    return true;
+    return complete_character_fall( map_self, *you, p, where, height );
 }

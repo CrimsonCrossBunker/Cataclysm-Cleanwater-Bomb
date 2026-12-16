@@ -4,6 +4,7 @@
 #include "domains/character/character.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature_tracker.h"
+#include "domains/game/do_turn_internal.h"
 #include "game.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
@@ -100,4 +101,57 @@ TEST_CASE( "stacked_air_furniture_holds_items_until_support_removed", "[map][zle
     CHECK( here.i_at( shelf_base ).size() == 1 );
     CHECK( here.i_at( safe_top ).empty() );
     CHECK( here.i_at( safe_base ).size() == 1 );
+}
+
+TEST_CASE( "falling_onto_impassable_shelf_slides_or_avoids_embedding", "[map][zlevel][falling]" )
+{
+    clear_map( -2, 1 );
+    clear_avatar();
+    map &here = get_map();
+    Character &you = get_player_character();
+    you.setpos( here, tripoint_bub_ms( 55, 55, 0 ), false );
+
+    for( int tx = 56; tx <= 64; ++tx ) {
+        for( int ty = 56; ty <= 64; ++ty ) {
+            here.ter_set( tripoint_bub_ms( tx, ty, 0 ), ter_id( "t_floor" ) );
+        }
+    }
+    const tripoint_bub_ms pit_top( 60, 60, 0 );
+    const tripoint_bub_ms pit_bottom( 60, 60, -1 );
+    here.ter_set( pit_top, ter_id( "t_open_air" ) );
+
+    SECTION( "open_basement_around_shelf_slides_monster_alive" ) {
+        for( int tx = 58; tx <= 62; ++tx ) {
+            for( int ty = 58; ty <= 62; ++ty ) {
+                here.ter_set( tripoint_bub_ms( tx, ty, -1 ), ter_id( "t_dirt" ) );
+            }
+        }
+        here.furn_set( pit_bottom, furn_id( "f_warehouse_shelf" ) );
+
+        monster &mon = spawn_test_monster( "mon_zombie", pit_top );
+        mon.gravity_check( &here );
+
+        CHECK_FALSE( mon.is_dead() );
+        CHECK( mon.posz() == -1 );
+        CHECK( mon.pos_bub( here ) != pit_bottom );
+        CHECK_FALSE( here.impassable( mon.pos_bub( here ) ) );
+    }
+
+    SECTION( "plugged_1x1_shelf_pit_neither_embeds_nor_drops_loot" ) {
+        for( const tripoint_bub_ms &pt : here.points_in_radius( pit_bottom, 3 ) ) {
+            here.ter_set( pt, ter_id( "t_rock" ) );
+        }
+        here.ter_set( pit_bottom, ter_id( "t_dirt" ) );
+        here.furn_set( pit_bottom, furn_id( "f_warehouse_shelf" ) );
+
+        monster &mon = spawn_test_monster( "mon_zombie", pit_top );
+        mon.gravity_check( &here );
+
+        CHECK_FALSE( mon.is_dead() );
+        CHECK( mon.posz() == 0 );
+        CHECK( here.i_at( pit_bottom ).empty() );
+
+        do_turn_detail::monmove( g->runtime(), you );
+        CHECK( here.i_at( pit_bottom ).empty() );
+    }
 }
