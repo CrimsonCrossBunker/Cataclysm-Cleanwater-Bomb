@@ -537,6 +537,7 @@
     <ClInclude Include="..\src\scripting\lua_platform\lua_platform_creatures.h" />
     <ClInclude Include="..\src\scripting\lua_platform\lua_platform_dialogue.h" />
     <ClInclude Include="..\src\scripting\lua_platform\lua_platform_effects.h" />
+    <ClInclude Include="..\src\scripting\lua_platform\lua_platform_environment_models.h" />
     <ClInclude Include="..\src\scripting\lua_platform\lua_platform_factions.h" />
     <ClInclude Include="..\src\scripting\lua_platform\lua_platform_handle.h" />
     <ClInclude Include="..\src\scripting\lua_platform\lua_platform_hooks.h" />
@@ -1360,6 +1361,7 @@
     <ClCompile Include="..\src\scripting\lua_platform\lua_platform_creatures.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\lua_platform_dialogue.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\lua_platform_effects.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_environment_models.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\lua_platform_factions.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\lua_platform_handle.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\lua_platform_hooks.cpp" />

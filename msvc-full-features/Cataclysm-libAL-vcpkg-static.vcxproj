@@ -739,6 +739,7 @@
     <ClInclude Include="..\src\domains\systems\input_enums.h" />
     <ClInclude Include="..\src\domains\systems\int_id.h" />
     <ClInclude Include="..\src\domains\systems\io_tags.h" />
+    <ClInclude Include="..\src\domains\systems\ionosphere_model.h" />
     <ClInclude Include="..\src\domains\systems\json.h" />
     <ClInclude Include="..\src\domains\systems\json_containers.h" />
     <ClInclude Include="..\src\domains\systems\json_core.h" />
@@ -778,6 +779,7 @@
     <ClInclude Include="..\src\domains\systems\mod_tracker.h" />
     <ClInclude Include="..\src\domains\systems\mod_world_option.h" />
     <ClInclude Include="..\src\domains\systems\native_file_path.h" />
+    <ClInclude Include="..\src\domains\systems\near_earth_orbit_model.h" />
     <ClInclude Include="..\src\domains\systems\ofstream_wrapper.h" />
     <ClInclude Include="..\src\domains\systems\options.h" />
     <ClInclude Include="..\src\domains\systems\ordered_static_globals.h" />
@@ -840,6 +842,7 @@
     <ClInclude Include="..\src\domains\systems\translation_plural_evaluator.h" />
     <ClInclude Include="..\src\domains\systems\translations.h" />
     <ClInclude Include="..\src\domains\systems\trapfunc_internal.h" />
+    <ClInclude Include="..\src\domains\systems\troposphere_model.h" />
     <ClInclude Include="..\src\domains\systems\try_parse_integer.h" />
     <ClInclude Include="..\src\domains\systems\type_id.h" />
     <ClInclude Include="..\src\domains\systems\unicode.h" />
@@ -2095,6 +2098,7 @@
     <ClCompile Include="..\src\domains\systems\help_data.cpp" />
     <ClCompile Include="..\src\domains\systems\hsv_color.cpp" />
     <ClCompile Include="..\src\domains\systems\identity_random.cpp" />
+    <ClCompile Include="..\src\domains\systems\ionosphere_model.cpp" />
     <ClCompile Include="..\src\domains\systems\json.cpp" />
     <ClCompile Include="..\src\domains\systems\json_array.cpp" />
     <ClCompile Include="..\src\domains\systems\json_errors_read.cpp" />
@@ -2134,6 +2138,7 @@
     <ClCompile Include="..\src\domains\systems\mod_id_compat.cpp" />
     <ClCompile Include="..\src\domains\systems\mod_manager.cpp" />
     <ClCompile Include="..\src\domains\systems\mod_manager_lua_io.cpp" />
+    <ClCompile Include="..\src\domains\systems\near_earth_orbit_model.cpp" />
     <ClCompile Include="..\src\domains\systems\options_data.cpp" />
     <ClCompile Include="..\src\domains\systems\options_persistence.cpp" />
     <ClCompile Include="..\src\domains\systems\options_reg_core.cpp" />
@@ -2199,6 +2204,7 @@
     <ClCompile Include="..\src\domains\systems\trapfunc_callbacks.cpp" />
     <ClCompile Include="..\src\domains\systems\trapfunc_hazards.cpp" />
     <ClCompile Include="..\src\domains\systems\trapfunc_pit_callbacks.cpp" />
+    <ClCompile Include="..\src\domains\systems\troposphere_model.cpp" />
     <ClCompile Include="..\src\domains\systems\try_parse_integer.cpp" />
     <ClCompile Include="..\src\domains\systems\unicode.cpp" />
     <ClCompile Include="..\src\domains\systems\units.cpp" />
