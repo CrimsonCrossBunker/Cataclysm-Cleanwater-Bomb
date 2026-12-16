@@ -1,5 +1,8 @@
 #include "npc_internal.h"
+#include "domains/character/char_thermal_wounds_ops.h"
+#include "domains/character/character_action_guard.h"
 #include "domains/systems/cata_assert.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/game/world_ops.h"
 #include "domains/systems/calendar.h"
@@ -18,6 +21,7 @@ static const efftype_id effect_bouldering( "bouldering" );
 static const efftype_id effect_npc_suspend( "npc_suspend" );
 static const efftype_id effect_ridden( "ridden" );
 static const efftype_id effect_riding( "riding" );
+static const efftype_id effect_wet( "wet" );
 static const trait_id trait_HALLUCINATION( "HALLUCINATION" );
 
 namespace
@@ -170,8 +174,9 @@ npc::npc()
     patience = 0;
     attitude = NPCATT_NULL;
 
-    *mind_.path_settings = pathfinding_settings( {}, 1000, 1000, 10, true, true, true, true, false, true,
-                                           get_size() );
+    *mind_.path_settings = pathfinding_settings( {}, 1000, 1000, 10, true, true, true, true, false,
+                           true,
+                           get_size() );
     for( direction threat_dir : npc_threat_dir ) {
         ai_cache.threat_map[ threat_dir ] = 0.0f;
     }
@@ -315,7 +320,7 @@ void npc::spawn_at_precise( const tripoint_abs_ms &p )
 void npc::place_on_map( map *here )
 {
     ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
-                                        ( here != nullptr ? here->world() : nullptr );
+                                       ( here != nullptr ? here->world() : nullptr );
     cata_assert( rt != nullptr );
     if( ccb::domains::game::is_empty( *rt, here, pos_abs() ) || is_mounted() ) {
         return;
@@ -416,7 +421,7 @@ void npc::die( map *here, Creature *nkiller )
     }
     prevent_death_reminder = false;
     ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
-                                        ( here != nullptr ? here->world() : nullptr );
+                                       ( here != nullptr ? here->world() : nullptr );
     cata_assert( rt != nullptr );
     if( !ccb::sim::scripting::domain_script_port( rt ).dispatch_npc_fatal( *this, nkiller ) ) {
         return;
@@ -451,7 +456,7 @@ void npc::die( map *here, Creature *nkiller )
     // Need to unboard from vehicle before dying, otherwise
     // the vehicle code cannot find us
     if( body_state_.in_vehicle ) {
-        ccb::domains::maps::unboard_vehicle( *(here),  pos_bub( *here ), true );
+        ccb::domains::maps::unboard_vehicle( *( here ),  pos_bub( *here ), true );
     }
     if( is_mounted() ) {
         monster *critter = body_state_.mounted_creature.get();
@@ -464,8 +469,8 @@ void npc::die( map *here, Creature *nkiller )
         if( !is_fake() && !is_hallucination() ) {
             if( identity_.my_fac->members.size() == 1 ) {
                 for( const item *elem : inv_dump() ) {
-                    ccb::domains::items::remove_owner( *(elem) );
-                    ccb::domains::items::remove_old_owner( *(elem) );
+                    ccb::domains::items::remove_owner( *( elem ) );
+                    ccb::domains::items::remove_old_owner( *( elem ) );
                 }
             }
             identity_.my_fac->remove_member( getID() );
@@ -494,7 +499,7 @@ void npc::die( map *here, Creature *nkiller )
     }
 
     if( const std::optional<int> killer_id = killer != nullptr ? killer->character_stable_id() :
-        std::nullopt ) {
+            std::nullopt ) {
         if( rt->events() != nullptr ) {
             rt->events()->send<event_type::character_kills_character>( character_id( *killer_id ),
                     getID(), get_name(), myclass.c_str() );
@@ -534,25 +539,35 @@ void npc::on_unload()
     retire_npc_lifetime( *this );
 }
 
-void npc::update_bodytemp_and_wetness()
+bool npc::npc_update_body()
 {
-    if( ccb::domains::character::needs_food( *this ) ) {
-        ccb::domains::character::update_bodytemp( *this );
+    const time_point now = calendar::now( world() );
+    if( activating || last_live_environment_update == now ) {
+        return true;
+    }
+    const bool consecutive_turn = now - last_live_environment_update == 1_turns;
+    last_live_environment_update = now;
+
+    const bool body_tick = calendar::once_every( world(), 10_seconds );
+    if( body_tick ) {
+        update_body( last_updated, now );
+        last_updated = now;
+    }
+
+    if( !update_live_bodytemp( body_tick, consecutive_turn ) ) {
+        return false;
+    }
+    if( is_underwater() || has_effect( effect_wet ) ||
+        has_atleast_one_wet_part() ) {
         const ccb::sim::WorldRuntime *const rt = world();
         cata_assert( rt != nullptr && rt->weather() != nullptr );
         ccb::domains::character::update_body_wetness( *this, *rt->weather()->weather_precise );
     }
-}
 
-// A throtled version of player::update_body since npc's don't need to-the-turn updates.
-void npc::npc_update_body()
-{
-    if( calendar::once_every( world(), 10_seconds ) ) {
-        update_body( last_updated, calendar::now( world() ) );
-        last_updated = calendar::now( world() );
-        update_bodytemp_and_wetness();
+    if( body_tick ) {
         reconcile_schedule();
     }
+    return true;
 }
 
 static void reconcile_npc_load_position_and_camp( npc &who, map *here )
@@ -583,6 +598,8 @@ static void reconcile_npc_load_position_and_camp( npc &who, map *here )
     if( who.has_trait( trait_HALLUCINATION ) ) {
         who.hallucination = true;
     }
+    who.clear_bodytemp_target_environment();
+    ccb::domains::character::refresh_bodytemp( who );
     ccb::domains::character::init_existing_character( who );
 
     const bool legacy_camp_guard = who.assigned_camp &&
@@ -613,6 +630,27 @@ static void reconcile_npc_load_position_and_camp( npc &who, map *here )
 
 void npc::on_load( map *here )
 {
+    if( world() == nullptr && here != nullptr && here->world() != nullptr ) {
+        bind_world( here->world() );
+    }
+    const safe_reference<Creature> activation_actor = get_safe_reference();
+    const character_id activation_id = getID();
+    const auto original_npc = [&activation_actor, activation_id]() -> npc * {
+        Creature *live = activation_actor.get();
+        npc *original = live != nullptr ? live->as_npc() : nullptr;
+        return original != nullptr && original->getID() == activation_id ? original : nullptr;
+    };
+    const bool was_activating = activating;
+    const on_out_of_scope restore_activating( [&original_npc, was_activating]() {
+        if( npc *original = original_npc() ) {
+            original->activating = was_activating;
+        }
+    } );
+    activating = true;
+
+    activate_npc_lifetime( *this );
+    const character_action_guard lifetime( *this );
+
     update_ai_map_origin( *here );
     autonomy = npc_autonomy_state{};
     generate_personality_traits();
@@ -655,13 +693,23 @@ void npc::on_load( map *here )
     }
     for( ; cur < now; cur += 1_turns ) {
         update_body( cur, cur + 1_turns );
-        process_effects();
+        {
+            const bool was_replaying = replaying_effects_on_load;
+            const on_out_of_scope restore_replay( [&original_npc, was_replaying]() {
+                if( npc *original = original_npc() ) {
+                    original->replaying_effects_on_load = was_replaying;
+                }
+            } );
+            replaying_effects_on_load = true;
+            if( !process_effects() || !lifetime ) {
+                return;
+            }
+        }
         if( ( cur - calendar::turn_zero ) % 1_minutes == 0_turns ) {
             ccb::domains::character::update_mental_focus( *this );
         }
     }
 
-    update_bodytemp_and_wetness();
     if( dt > 0_turns ) {
         ccb::domains::character::process_items( *this, here );
         if( has_destination() || mind_.activity ) {
@@ -674,12 +722,11 @@ void npc::on_load( map *here )
     reconcile_schedule_on_load();
     shop_restock();
 
-    if( !getID().is_valid() || is_dead() ) {
+    if( !getID().is_valid() || !lifetime ) {
         return;
     }
-    activate_npc_lifetime( *this );
     ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
-                                        ( here != nullptr ? here->world() : nullptr );
+                                       ( here != nullptr ? here->world() : nullptr );
     cata_assert( rt != nullptr && rt->overmaps() != nullptr );
     overmapbuffer &omb = *rt->overmaps();
     omb.platform_register_npc( *this );

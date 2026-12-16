@@ -252,7 +252,7 @@ void update_nomad_overmap_time( Character &guy )
 
 } // namespace
 
-void Character::process_turn()
+bool Character::process_turn()
 {
     map &here = active_map();
     // Has to happen before reset_stats
@@ -273,7 +273,9 @@ void Character::process_turn()
     }
 
     //Creature::process_turn() cannot be used directly here because Character::speed has not yet been calculated
-    Creature::process_turn_no_moves();
+    if( !Creature::process_turn_no_moves() ) {
+        return false;
+    }
 
     // If we're actively handling something we can't just drop it on the ground
     // in the middle of handling it
@@ -288,11 +290,14 @@ void Character::process_turn()
     // Didn't just pick something up
     inventory_.last_item = itype_id::NULL_ID();
 
-    ccb::domains::character::cache_visit_items_with( *this, "is_relic", &item::is_relic, [this]( item_location & it ) {
+    ccb::domains::character::cache_visit_items_with( *this, "is_relic",
+    &item::is_relic, [this]( item_location & it ) {
         ccb::domains::items::process_relic( *( it ), this, pos_bub() );
     } );
 
-    ccb::domains::character::suffer( *this );
+    if( !ccb::domains::character::suffer( *this ) ) {
+        return false;
+    }
     recalc_speed_bonus();
     //
     if( !has_effect( effect_ridden ) ) {
@@ -331,14 +336,30 @@ void Character::process_turn()
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     ccb::sim::scripting::domain_script_port( world() ).runtime_process_character_recurring( *this );
 #endif
+    return true;
 }
 
-bool ccb::domains::character::practice_combat( Character &char_self,  const skill_id &id, int amount, double training_level )
+bool ccb::domains::character::practice_combat( Character &char_self,  const skill_id &id,
+        int amount, double training_level )
 {
     const double multiplier = combat_training_multiplier( char_self.get_skill_level( id ),
                               training_level );
     return char_self.practice( id, roll_remainder( char_self.world(),  amount * multiplier ),
                                MAX_SKILL );
+}
+
+static int calc_practice_focus_drain( int focus_pool, int amount, int sensitivity )
+{
+    double focus_drain = std::max( focus_pool / 100, amount );
+    if( sensitivity < 50 ) {
+        focus_drain *= 1.0 + std::min( 0.5, ( 50 - sensitivity ) * 0.01 );
+    } else if( sensitivity > 200 ) {
+        focus_drain *= 1.0 - std::min( 0.5, ( sensitivity - 200 ) * 0.001 );
+    }
+    if( focus_drain >= 1000 ) {
+        return static_cast<int>( focus_drain );
+    }
+    return static_cast<int>( ( focus_drain * focus_drain ) / 1000 );
 }
 
 bool Character::practice( const skill_id &id, int amount, int cap, bool suppress_warning,
@@ -358,7 +379,7 @@ bool Character::practice( const skill_id &id, int amount, int cap, bool suppress
     // the two apply to each other.
     float catchup_modifier = 1.0f + ( 2.0f * get_int() + get_per() ) / 24.0f; // 2 for an average person
     catchup_modifier = calculate_by_enchantment( catchup_modifier,
-        enchant_vals::mod::THEORETICAL_SKILL_CATCHUP_BONUS );
+                       enchant_vals::mod::THEORETICAL_SKILL_CATCHUP_BONUS );
     float knowledge_modifier = 1.0f + get_int() /
                                40.0f; // 1.2 for an average person, always a bit higher than base amount
 
@@ -383,7 +404,7 @@ bool Character::practice( const skill_id &id, int amount, int cap, bool suppress
     }
 
     catchup_modifier = enchantment_cache->modify_value( enchant_vals::mod::COMBAT_CATCHUP,
-        catchup_modifier );
+                       catchup_modifier );
 
     if( isSavant && id != savantSkill ) {
         amount *= 0.5f;
@@ -431,32 +452,11 @@ bool Character::practice( const skill_id &id, int amount, int cap, bool suppress
                                skill_name );
         }
 
-        // Apex Predators don't think about much other than killing.
-        // They don't lose Focus when practicing combat skills.
         const bool predator_training_combat = has_flag( json_flag_PRED4 ) && skill.is_combat_skill();
         if( skill.training_consumes_focus() && !predator_training_combat ) {
-            // Base reduction on the larger of 1% of total, or practice amount.
-            // The latter kicks in when long actions like crafting
-            // apply many turns of gains at once.
-            double focus_drain = std::max( mind_.focus_pool / 100, amount );
-
-            // Low sensitivity speeds focus burnout by up to +50%,
-            // high sensitivity slows it down to -50%.
-            const int s = ccb::domains::character::get_sensitive( *this );
-            if( s < 50 ) {
-                focus_drain *= 1.0 + std::min( 0.5, ( 50 - s ) * 0.01 );
-            } else if( s > 200 ) {
-                focus_drain *= 1.0 - std::min( 0.5, ( s - 200 ) * 0.001 );
-            }
-
-            // The purpose of having this squared is that it makes focus drain dramatically slower
-            // as it approaches zero. As such, the square function would not be used if the drain is
-            // larger or equal to 1000 to avoid the runaway, and the original drain gets applied instead.
-            if( focus_drain >= 1000 ) {
-                mind_.focus_pool -= static_cast<int>( focus_drain );
-            } else {
-                mind_.focus_pool -= static_cast<int>( ( focus_drain * focus_drain ) / 1000 );
-            }
+            mind_.focus_pool -= calc_practice_focus_drain(
+                                    mind_.focus_pool, amount,
+                                    ccb::domains::character::get_sensitive( *this ) );
         }
         mind_.focus_pool = std::max( mind_.focus_pool, 0 );
     }
@@ -474,14 +474,16 @@ int ccb::domains::character::get_shout_volume( const Character &char_self )
     int str = char_self.get_str();
 
     base = char_self.enchantment_cache->modify_value( enchant_vals::mod::SHOUT_NOISE, base );
-    shout_multiplier = char_self.enchantment_cache->modify_value( enchant_vals::mod::SHOUT_NOISE_STR_MULT,
-        shout_multiplier );
-    shout_multiplier_latter = char_self.enchantment_cache->modify_value( enchant_vals::mod::SHOUT_NOISE_STR_MULT,
-        shout_multiplier_latter );
+    shout_multiplier = char_self.enchantment_cache->modify_value(
+                           enchant_vals::mod::SHOUT_NOISE_STR_MULT,
+                           shout_multiplier );
+    shout_multiplier_latter = char_self.enchantment_cache->modify_value(
+                                  enchant_vals::mod::SHOUT_NOISE_STR_MULT,
+                                  shout_multiplier_latter );
 
     // You can't shout without your face
     if( char_self.has_trait( trait_PROF_FOODP ) && !( char_self.is_wearing( itype_foodperson_mask ) ||
-                                            char_self.is_wearing( itype_foodperson_mask_on ) ) ) {
+            char_self.is_wearing( itype_foodperson_mask_on ) ) ) {
         base = 0;
         shout_multiplier = 0;
         shout_multiplier_latter = 0;
@@ -516,12 +518,13 @@ void ccb::domains::character::shout( Character &char_self,  std::string msg, boo
 
     // You can't shout without your face
     if( char_self.has_trait( trait_PROF_FOODP ) && !( char_self.is_wearing( itype_foodperson_mask ) ||
-                                            char_self.is_wearing( itype_foodperson_mask_on ) ) ) {
+            char_self.is_wearing( itype_foodperson_mask_on ) ) ) {
         char_self.add_msg_if_player( m_warning, _( "You try to shout, but you have no face!" ) );
         return;
     }
 
-    const bool is_u = char_self.world() != nullptr && char_self.world()->primary_character() == &char_self;
+    const bool is_u = char_self.world() != nullptr &&
+                      char_self.world()->primary_character() == &char_self;
     // Mutations make shouting louder, they also define the default message
     if( char_self.has_trait( trait_SHOUT3 ) ) {
         base = 20;
@@ -561,7 +564,7 @@ void ccb::domains::character::shout( Character &char_self,  std::string msg, boo
     // TODO: indistinct noise descriptions should be handled in the sounds code
     if( noise <= minimum_noise ) {
         char_self.add_msg_if_player( m_warning,
-                           _( "The sound of your voice is almost completely muffled!" ) );
+                                     _( "The sound of your voice is almost completely muffled!" ) );
         msg = is_u ? _( "your muffled shout" ) : _( "an indistinct voice" );
     } else if( char_self.get_limb_score( limb_score_breathing ) < 0.5f ) {
         // The shout's volume is 1/2 or lower of what it would be without the penalty
@@ -588,6 +591,34 @@ void ccb::domains::character::signal_nemesis( Character &char_self )
 }
 
 
+static void pause_smother_fire( Character &char_self, map &here )
+{
+    time_duration total_removed = 0_turns;
+    time_duration total_left = 0_turns;
+    const bool on_ground = char_self.is_prone();
+    for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
+        effect &eff = char_self.get_effect( effect_onfire, bp );
+        if( eff.is_null() ) {
+            continue;
+        }
+        total_left += eff.get_duration();
+        const time_duration dur_removed = on_ground ? eff.get_duration() / 2 + 2_turns : 1_turns;
+        eff.mod_duration( -dur_removed );
+        total_removed += dur_removed;
+    }
+    if( total_left > 1_minutes &&
+        !char_self.is_dangerous_fields( here.field_at( char_self.pos_bub() ) ) ) {
+        char_self.add_effect( effect_downed, 2_turns, false, 0, true );
+        char_self.add_msg_player_or_npc( m_warning,
+                                         _( "You roll on the ground, trying to smother the fire!" ),
+                                         _( "<npcname> rolls on the ground!" ) );
+    } else if( total_removed > 0_turns ) {
+        char_self.add_msg_player_or_npc( m_warning,
+                                         _( "You attempt to put out the fire on you!" ),
+                                         _( "<npcname> attempts to put out the fire on them!" ) );
+    }
+}
+
 void ccb::domains::character::pause( Character &char_self )
 {
     char_self.set_moves( 0 );
@@ -602,47 +633,22 @@ void ccb::domains::character::pause( Character &char_self )
         } else if( here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, char_self.pos_bub() ) ) {
             // TODO: gain "swimming" proficiency but not "athletics" skill
             // Same as above, except no head/eyes/mouth
-            ccb::domains::character::drench( char_self,  100, char_self.get_drenching_body_parts( false ), false );
+            ccb::domains::character::drench( char_self,  100, char_self.get_drenching_body_parts( false ),
+                                             false );
         } else if( here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, char_self.pos_bub() ) ) {
             ccb::domains::character::drench( char_self,  80, char_self.get_drenching_body_parts( false, false ),
-                    false );
+                                             false );
         }
     }
 
     // Try to put out clothing/hair fire
     if( char_self.has_effect( effect_onfire ) ) {
-        time_duration total_removed = 0_turns;
-        time_duration total_left = 0_turns;
-        bool on_ground = char_self.is_prone();
-        for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
-            effect &eff = char_self.get_effect( effect_onfire, bp );
-            if( eff.is_null() ) {
-                continue;
-            }
-
-            // TODO: Tools and skills
-            total_left += eff.get_duration();
-            // Being on the ground will smother the fire much faster because you can roll
-            const time_duration dur_removed = on_ground ? eff.get_duration() / 2 + 2_turns : 1_turns;
-            eff.mod_duration( -dur_removed );
-            total_removed += dur_removed;
-        }
-
-        // Don't drop on the ground when the ground is on fire
-        if( total_left > 1_minutes && !char_self.is_dangerous_fields( here.field_at( char_self.pos_bub() ) ) ) {
-            char_self.add_effect( effect_downed, 2_turns, false, 0, true );
-            char_self.add_msg_player_or_npc( m_warning,
-                                   _( "You roll on the ground, trying to smother the fire!" ),
-                                   _( "<npcname> rolls on the ground!" ) );
-        } else if( total_removed > 0_turns ) {
-            char_self.add_msg_player_or_npc( m_warning,
-                                   _( "You attempt to put out the fire on you!" ),
-                                   _( "<npcname> attempts to put out the fire on them!" ) );
-        }
+        pause_smother_fire( char_self, here );
     }
 
     // put pressure on bleeding wound, prioritizing most severe bleeding that you can compress
-    if( !char_self.body_state().controlling_vehicle && !char_self.is_armed() && char_self.has_effect( effect_bleed ) ) {
+    if( !char_self.body_state().controlling_vehicle && !char_self.is_armed() &&
+        char_self.has_effect( effect_bleed ) ) {
         int max = 0;
         bodypart_id bp_id = ccb::domains::character::most_staunchable_bp( char_self,  max );
 
@@ -650,27 +656,27 @@ void ccb::domains::character::pause( Character &char_self )
         int num_broken_arms = char_self.get_num_broken_body_parts_of_type( bp_type::arm );
         if( num_broken_arms ) {
             char_self.add_msg_player_or_npc( m_warning,
-                                   _( "Your broken limb significantly hampers your efforts to put pressure on a bleeding wound!" ),
-                                   _( "<npcname>'s broken limb significantly hampers their effort to put pressure on a bleeding wound!" ) );
+                                             _( "Your broken limb significantly hampers your efforts to put pressure on a bleeding wound!" ),
+                                             _( "<npcname>'s broken limb significantly hampers their effort to put pressure on a bleeding wound!" ) );
         } else if( max < 10 ) {
             char_self.add_msg_player_or_npc( m_warning,
-                                   _( "Your hands are too encumbered to effectively put pressure on a bleeding wound!" ),
-                                   _( "<npcname>'s hands are too encumbered to effectively put pressure on a bleeding wound!" ) );
+                                             _( "Your hands are too encumbered to effectively put pressure on a bleeding wound!" ),
+                                             _( "<npcname>'s hands are too encumbered to effectively put pressure on a bleeding wound!" ) );
         }
 
         if( bp_id == bodypart_str_id::NULL_ID() ) {
             // We're bleeding, but couldn't find any bp we can staunch
             char_self.add_msg_player_or_npc( m_warning,
-                                   _( "Your bleeding is beyond staunching barehanded!  Bandaging it or using a tourniquet might help." ),
-                                   _( "<npcname>'s bleeding is beyond staunching barehanded!" ) );
+                                             _( "Your bleeding is beyond staunching barehanded!  Bandaging it or using a tourniquet might help." ),
+                                             _( "<npcname>'s bleeding is beyond staunching barehanded!" ) );
         } else {
             // 5 - 20 sec per turn (with standard hands)
             time_duration benefit = 5_turns + 1_turns * max;
             effect &e = char_self.get_effect( effect_bleed, bp_id );
             e.mod_duration( - benefit );
             char_self.add_msg_player_or_npc( m_warning,
-                                   _( "You put pressure on the bleeding wound…" ),
-                                   _( "<npcname> puts pressure on the bleeding wound…" ) );
+                                             _( "You put pressure on the bleeding wound…" ),
+                                             _( "<npcname> puts pressure on the bleeding wound…" ) );
             char_self.practice_proficiency( proficiency_prof_wound_care, 1_turns );
         }
     }

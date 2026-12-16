@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <functional>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -347,7 +348,7 @@ void widget_clause::load( const JsonObject &jo, const std::string_view source,
 }
 
 bool widget_clause::meets_condition( ccb::sim::WorldRuntime *const rt,
-                                     const std::string &opt_var ) const
+                                     std::optional<bodypart_id> bp ) const
 {
     if( !has_condition ) {
         return true;
@@ -355,10 +356,21 @@ bool widget_clause::meets_condition( ccb::sim::WorldRuntime *const rt,
     if( rt == nullptr ) {
         return false;
     }
-    dialogue d( talker::create( rt->u() ), nullptr );
+    Character &actor = rt->u();
+    dialogue d( talker::create( actor ), nullptr );
     d.bind_world( rt );
-    d.reason = opt_var;
-    d.set_value( "widget", opt_var );
+    if( bp ) {
+        const bodypart_str_id &requested = bp->id();
+        d.reason = requested.str(); // Legacy implicit bodypart for dialogue conditions.
+        if( !requested.is_null() ) {
+            // Like the HP graph, use the exact part or an equivalent on the same side.
+            const bodypart_id resolved = actor.get_part_id( *bp, body_part_filter::equivalent, true );
+            if( resolved != bodypart_str_id::NULL_ID() ) {
+                d.set_value( "widget_bodypart", resolved.id().str() );
+            }
+        }
+    }
+    d.set_value( "widget", d.reason );
     return condition( d );
 }
 
@@ -369,7 +381,7 @@ bool widget_clause::meets_condition( ccb::sim::WorldRuntime *const rt,
         return meets_condition( rt );
     }
     for( const bodypart_id &bid : bps ) {
-        if( meets_condition( rt, bid.id().str() ) ) {
+        if( meets_condition( rt, bid ) ) {
             return true;
         }
     }

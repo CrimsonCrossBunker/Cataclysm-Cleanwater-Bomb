@@ -39,6 +39,14 @@ content.add(content.EffectType {
     :enchantment("INLINE_ENCH_effect_pfruit_attack_speed_0"))
 
 content.add(content.EffectType {
+    id = "effect_pfruit_raspberry_relief",
+    maximum_duration_turns = 300,
+    maximum_intensity = 9,
+    rating = "good",
+}
+    :flag("THERMAL_PAIN_RELIEF"))
+
+content.add(content.EffectType {
     id = "effect_pfruit_thorns",
     name = ccb.content.text("Blackberry Thorns"),
     description = ccb.content.text("Anyone who attacks you will regret it."),

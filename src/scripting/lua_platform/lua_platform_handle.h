@@ -83,11 +83,14 @@ class game_handle_runtime_owner final
         ccb::sim::WorldRuntime *world_runtime() const noexcept;
         void set_active_npc_service_dialogue( const void *scope ) const noexcept;
         const void *active_npc_service_dialogue() const noexcept;
+        void set_active_fatal_creature( const Creature *creature ) const noexcept;
+        const Creature *active_fatal_creature() const noexcept;
 
     private:
         mutable std::atomic<bool> active_ { true };
         mutable std::atomic<ccb::sim::WorldRuntime *> world_runtime_ { nullptr };
         mutable std::atomic<const void *> active_npc_service_dialogue_ { nullptr };
+        mutable std::atomic<const Creature *> active_fatal_creature_ { nullptr };
 };
 
 using game_handle_runtime_owner_ptr =

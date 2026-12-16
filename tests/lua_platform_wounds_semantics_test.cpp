@@ -4,13 +4,16 @@
 #include "domains/creatures/creature.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/dialogue/talker.h"
+#include <cstddef>
 #include <functional>
+#include <initializer_list>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "avatar.h"
 #include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/character.h"
@@ -29,6 +32,7 @@
 #include "domains/character/wound.h"
 
 static const bodypart_str_id body_part_head_dragonfly( "head_dragonfly" );
+static const efftype_id effect_incorporeal( "incorporeal" );
 static const trait_id trait_MASOCHIST( "MASOCHIST" );
 static const wound_type_id wound_wound_platform_effect_test( "wound_platform_effect_test" );
 
@@ -39,7 +43,7 @@ class runtime;
 
 
 TEST_CASE( "lua_platform_direct_wound_services_match_native_effects",
-           "[lua][platform][wounds][semantic]" )
+           "[lua][platform][wounds][semantic][thermal_burn]" )
 {
     wound_type::load_wounds(
         json_loader::from_string( R"({
@@ -118,7 +122,7 @@ TEST_CASE( "lua_platform_direct_wound_services_match_native_effects",
 
         const auto add_native_wound = [&]( Character & character ) {
             character.get_part( requested_part )->add_or_worsen_wound(
-                wound_wound_platform_effect_test );
+                character, wound_wound_platform_effect_test );
         };
         const auto remove_native_wound = [&]( Character & character ) {
             character.get_part( requested_part )->remove_all_wounds_of_type(
@@ -177,7 +181,7 @@ TEST_CASE( "lua_platform_direct_wound_services_match_native_effects",
 
         add_native_wound( native_beta );
         CHECK( apply_platform( "add_unbounded", beta_handle ) );
-        CHECK( wound_count( native_beta ) == 1 );
+        REQUIRE( wound_count( native_beta ) == 1 );
         CHECK( wound_count( platform_beta ) == 1 );
         remove_native_wound( native_beta );
         CHECK( apply_platform( "remove_all_direct", beta_handle ) );
@@ -209,6 +213,72 @@ TEST_CASE( "lua_platform_direct_wound_services_match_native_effects",
                     cata::lua_platform::script_game_id( "wound", "wound_not_registered" ) );
         CHECK_FALSE( unknown_remove_call.valid() );
         CHECK( wound_count( platform_alpha ) == 0 );
+
+        const cata::lua_platform::script_game_id hand( "body_part", "hand_l" );
+        const cata::lua_platform::script_game_id arm( "body_part", "arm_l" );
+        const cata::lua_platform::script_game_id blister( "wound", "thermal_blister" );
+        const cata::lua_platform::script_game_id burn( "wound", "thermal_burn" );
+        const auto invoke = [&]( const char *method, const auto & ...args ) {
+            sol::protected_function function = services["wounds"][method];
+            const sol::protected_function_result call = function( alpha_handle, args... );
+            REQUIRE( call.valid() );
+            const sol::table result = call;
+            REQUIRE( result["ok"].get<bool>() );
+            return result["value"].get<sol::table>();
+        };
+        const auto check_snapshot = []( const sol::table & snapshot,
+        std::initializer_list<const char *> expected ) {
+            REQUIRE( snapshot.size() == expected.size() );
+            std::size_t index = 1;
+            for( const char *id : expected ) {
+                const auto actual = snapshot[index]["id"].get<cata::lua_platform::script_game_id>();
+                CHECK( actual.value() == id );
+                ++index;
+            }
+        };
+        const auto check_change = [&]( const sol::table & value, bool changed,
+        std::initializer_list<const char *> before, std::initializer_list<const char *> after ) {
+            CHECK( value["changed"].get<bool>() == changed );
+            check_snapshot( value["before"].get<sol::table>(), before );
+            check_snapshot( value["after"].get<sol::table>(), after );
+        };
+
+        check_change( invoke( "remove_all_direct", arm, burn ), false, {}, {} );
+        CHECK( platform_alpha.get_morale_level() == platform_morale_before_direct_remove );
+
+        const sol::table applied = invoke( "add", hand, blister );
+        check_change( applied, true, {}, { "thermal_blister" } );
+        check_snapshot( invoke( "snapshot", hand ), {} );
+        check_snapshot( invoke( "snapshot", arm ), { "thermal_blister" } );
+        check_change( invoke( "add_unbounded", hand, blister ), false,
+        { "thermal_blister" }, { "thermal_blister" } );
+
+        platform_alpha.add_effect( effect_incorporeal, 1_minutes );
+        REQUIRE( platform_alpha.has_effect( effect_incorporeal ) );
+        check_change( invoke( "add_unbounded", hand, burn ), false,
+        { "thermal_blister" }, { "thermal_blister" } );
+        platform_alpha.remove_effect( effect_incorporeal );
+
+        check_change( invoke( "add_unbounded", hand, burn ), true,
+        { "thermal_blister" }, { "thermal_burn" } );
+        check_change( invoke( "add", hand, blister ), false, { "thermal_burn" }, { "thermal_burn" } );
+        check_change( applied, true, {}, { "thermal_blister" } ); // Detached from the later upgrade.
+
+        const int burn_morale = platform_alpha.get_morale_level();
+        REQUIRE( burn_morale > 0 );
+        check_change( invoke( "remove", hand, burn ), false, {}, {} );
+        check_change( invoke( "remove_all_direct", hand, burn ), false, {}, {} );
+        check_snapshot( invoke( "snapshot", arm ), { "thermal_burn" } );
+        CHECK( platform_alpha.get_morale_level() == burn_morale );
+        check_change( invoke( "remove_all_direct", arm, burn ), true, { "thermal_burn" }, {} );
+        check_snapshot( invoke( "snapshot", arm ), {} );
+        CHECK( platform_alpha.get_morale_level() == 0 );
+
+        check_change( invoke( "add_unbounded", part_id, blister ), true, {}, { "thermal_blister" } );
+        check_snapshot( invoke( "snapshot", exact_part_id ), { "thermal_blister" } );
+        REQUIRE( platform_alpha.get_morale_level() > 0 );
+        check_change( invoke( "remove", exact_part_id, blister ), true, { "thermal_blister" }, {} );
+        CHECK( platform_alpha.get_morale_level() == 0 );
         completed = true;
     } );
     sol::protected_function_result registered = ccb["runtime"]["handler"](

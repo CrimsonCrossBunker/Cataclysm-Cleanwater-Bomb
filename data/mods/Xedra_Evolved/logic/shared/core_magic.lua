@@ -97,16 +97,9 @@ function core.set_char_hp(actor, bp, val, op)
         if op == "=" then
             services.characters.set_hp_group(actor, bp, math.floor(val + 0.5))
         else
-            local s = core.char_snap(actor)
-            if s and s.body_parts then
-                for _, p in ipairs(s.body_parts) do
-                    if bp == "ALL" or (bp == "ALL_MAJOR" and p.is_main) or (bp == "ALL_MINOR" and not p.is_main) then
-                        local cur = p.hp or 0
-                        local nxt = core.apply_op(cur, val, op)
-                        services.characters.set_hp(actor, p.id, math.floor(nxt + 0.5), true)
-                    end
-                end
-            end
+            local cur = core.char_hp(actor, bp, false)
+            local nxt = core.apply_op(cur, val, op)
+            services.characters.set_hp_group(actor, bp, math.floor(nxt + 0.5))
         end
         return
     end
@@ -125,6 +118,47 @@ function core.char_pain(actor)
         return 0
     end
     return s.creature.pain or 0
+end
+
+function core.char_base_pain(actor)
+    if not actor then
+        return 0
+    end
+    local r = services.needs.get_base_pain(actor)
+    return (r.ok and r.value) or 0
+end
+
+function core.set_base_pain(actor, amount)
+    if not actor then
+        return 0
+    end
+    local r = services.needs.set_base_pain(actor, math.floor(tonumber(amount) or 0))
+    return (r.ok and r.value) or 0
+end
+
+function core.mod_base_pain(actor, delta)
+    if not actor then
+        return 0
+    end
+    local r = services.needs.modify_base_pain(actor, math.floor(tonumber(delta) or 0))
+    return (r.ok and r.value) or 0
+end
+
+function core.relieve_pain(actor, amount, thermal_relief_id, duration_turns)
+    if not actor then
+        return false
+    end
+    local budget = math.floor(tonumber(amount) or 0)
+    if budget < 1 then
+        return false
+    end
+    local eff_gid = core.safe_id("effect", thermal_relief_id)
+    if not eff_gid then
+        return false
+    end
+    local dur = services.time.duration_from_turns(math.max(0, math.floor(tonumber(duration_turns) or 0)))
+    local r = services.needs.relieve_pain(actor, budget, eff_gid, dur)
+    return r.ok == true
 end
 
 function core.set_pain(actor, val, op)

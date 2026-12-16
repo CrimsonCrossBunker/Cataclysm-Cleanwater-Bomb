@@ -121,7 +121,8 @@ std::string enum_to_string<blood_type>( blood_type data )
 bool ccb::domains::character::can_recover_oxygen( const Character &char_self )
 {
     return char_self.get_limb_score( limb_score_breathing ) > 0.5f && !char_self.is_underwater() &&
-           !( char_self.has_effect_with_flag( json_flag_GRAB ) && char_self.has_effect( effect_crowd_crushed ) ) &&
+           !( char_self.has_effect_with_flag( json_flag_GRAB ) &&
+              char_self.has_effect( effect_crowd_crushed ) ) &&
            !( char_self.has_bionic( bio_synlungs ) &&
               !ccb::domains::character::has_active_bionic( char_self,  bio_synlungs ) );
 }
@@ -138,7 +139,8 @@ bool Character::is_warm() const
 int ccb::domains::character::get_fat_to_hp( const Character &char_self )
 {
     int fat_to_hp = ( char_self.get_bmi_fat() - character_weight_category::normal );
-    fat_to_hp = char_self.enchantment_cache->modify_value( enchant_vals::mod::FAT_TO_MAX_HP, fat_to_hp );
+    fat_to_hp = char_self.enchantment_cache->modify_value( enchant_vals::mod::FAT_TO_MAX_HP,
+                fat_to_hp );
     return fat_to_hp;
 }
 
@@ -150,16 +152,22 @@ void ccb::domains::character::react_to_felt_pain( Character &char_self,  int int
     ccb::sim::WorldRuntime *const wr = char_self.world();
     if( wr != nullptr && wr->distractions().distraction_pain &&
         wr->primary_avatar() != nullptr && &char_self == &wr->u() && intensity >= 2 ) {
+        const character_action_guard self( char_self, true );
         ccb::domains::game::cancel_activity_or_ignore_query(
             *wr, distraction_type::pain, _( "Ouch, something hurts!" ) );
+        if( !self ) {
+            return;
+        }
     }
     // Only a large pain burst will actually wake people while sleeping.
-    if( char_self.has_effect( effect_sleep ) && char_self.get_effect( effect_sleep ).get_duration() > 0_turns &&
+    if( char_self.has_effect( effect_sleep ) &&
+        char_self.get_effect( effect_sleep ).get_duration() > 0_turns &&
         !char_self.has_effect( effect_narcosis ) ) {
         int pain_thresh = ccb::sim::random::range( char_self.world(),  3, 5 );
 
         // Sensitivity shifts the pain wake-up threshold by up to ±100%.
-        pain_thresh = std::max( 1, pain_thresh + ( 100 - ccb::domains::character::get_sensitive( char_self ) ) / 25 );
+        pain_thresh = std::max( 1, pain_thresh + ( 100 - ccb::domains::character::get_sensitive(
+                                    char_self ) ) / 25 );
 
         if( char_self.has_bionic( bio_sleep_shutdown ) ) {
             pain_thresh += 999;
@@ -221,7 +229,8 @@ void Character::mod_part_hp_cur( const bodypart_id &id, int set )
     }
 }
 
-void ccb::domains::character::expose_to_disease( Character &char_self,  const diseasetype_id &dis_type )
+void ccb::domains::character::expose_to_disease( Character &char_self,
+        const diseasetype_id &dis_type )
 {
     const std::optional<int> &healt_thresh = dis_type->health_threshold;
     if( healt_thresh && healt_thresh.value() < char_self.get_lifestyle() ) {
@@ -249,8 +258,10 @@ void ccb::domains::character::recalc_hp( Character &char_self )
     // Mutated toughness stacks with starting, by design.
     float hp_mod = 1.0f + char_self.enchantment_cache->get_value_multiply( enchant_vals::mod::MAX_HP );
     float hp_adjustment = char_self.enchantment_cache->get_value_add( enchant_vals::mod::MAX_HP );
-    char_self.calc_all_parts_hp( hp_mod, hp_adjustment, char_self.get_str_base(), char_self.get_dex_base(), char_self.get_per_base(),
-                       char_self.get_int_base(), char_self.get_lifestyle(), ccb::domains::character::get_fat_to_hp( char_self ) );
+    char_self.calc_all_parts_hp( hp_mod, hp_adjustment, char_self.get_str_base(),
+                                 char_self.get_dex_base(), char_self.get_per_base(),
+                                 char_self.get_int_base(), char_self.get_lifestyle(),
+                                 ccb::domains::character::get_fat_to_hp( char_self ) );
     char_self.body_state().cached_dead_state.reset();
 }
 
@@ -305,7 +316,8 @@ void Character::conduct_blood_analysis()
     }
 }
 
-int ccb::domains::character::get_standard_stamina_cost( const Character &char_self,  const item *thrown_item )
+int ccb::domains::character::get_standard_stamina_cost( const Character &char_self,
+        const item *thrown_item )
 {
     // Previously calculated as 2_gram * std::max( 1, get_str() )
     // using 16_gram normalizes it to 8 str. Same effort expenditure
@@ -317,7 +329,8 @@ int ccb::domains::character::get_standard_stamina_cost( const Character &char_se
 
     const int weight_cost = ( thrown_item == nullptr ) ? current_weapon.weight() /
                             16_gram : thrown_item->weight() / 16_gram;
-    return ( weight_cost + 50 ) * -1 * ccb::domains::character::get_modifier( char_self,  character_modifier_melee_stamina_cost_mod );
+    return ( weight_cost + 50 ) * -1 * ccb::domains::character::get_modifier( char_self,
+            character_modifier_melee_stamina_cost_mod );
 }
 
 // Actual player death is mostly handled in game::is_game_over
@@ -422,7 +435,8 @@ std::pair<int, int> Character::climate_control_strength() const
     return { power_heat, power_chill };
 }
 
-std::map<bodypart_id, int> ccb::domains::character::get_wind_resistance( const Character &char_self )
+std::map<bodypart_id, int> ccb::domains::character::get_wind_resistance(
+    const Character &char_self )
 {
     std::map<bodypart_id, int> ret = char_self.inventory_state().worn.wind_resistance( char_self );
     const bool in_shell = char_self.has_active_mutation( trait_SHELL2 ) ||
@@ -438,8 +452,9 @@ std::map<bodypart_id, int> ccb::domains::character::get_wind_resistance( const C
 
 
 
-units::temperature ccb::domains::character::temp_corrected_by_climate_control( const Character & /*char_self*/, units::temperature temperature,
-        int heat_strength, int chill_strength )
+units::temperature ccb::domains::character::temp_corrected_by_climate_control(
+    const Character & /*char_self*/, units::temperature temperature,
+    int heat_strength, int chill_strength )
 {
     const units::temperature_delta base_variation = BODYTEMP_NORM - 27_C;
     const units::temperature_delta variation_heat = base_variation * ( heat_strength / 100.0f );

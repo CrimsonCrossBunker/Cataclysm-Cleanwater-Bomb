@@ -375,7 +375,9 @@ std::int64_t schedule_persistent_task_impl(
     }
     if( task.actor_character_id ) {
         task.state_character_id = task.actor_character_id;
-    } else if( owner->callback_character || owner_scope == "character" ) {
+    } else if( owner_scope == "character" ||
+               ( owner->callback_character &&
+                 owner->callback_character->kind() != game_handle_kind::none ) ) {
         task.state_character_id = state_character( *owner ).getID();
     }
     if( participants ) {
@@ -509,7 +511,7 @@ void register_turn_task_functions( const std::weak_ptr<runtime> &weak, sol::tabl
         }
         std::optional<game_handle_error> error;
         Character *actor = resolve_exact_character( handle, owner->handle_runtime(),
-            detail::runtime_world_generation_storage(), error );
+                           detail::runtime_world_generation_storage(), error );
         if( !actor ) {
             throw std::invalid_argument( error->message );
         }
@@ -532,7 +534,7 @@ void register_turn_task_functions( const std::weak_ptr<runtime> &weak, sol::tabl
         }
         std::optional<game_handle_error> error;
         Character *actor = resolve_exact_character( handle, owner->handle_runtime(),
-            detail::runtime_world_generation_storage(), error );
+                           detail::runtime_world_generation_storage(), error );
         if( !actor ) {
             throw std::invalid_argument( error->message );
         }

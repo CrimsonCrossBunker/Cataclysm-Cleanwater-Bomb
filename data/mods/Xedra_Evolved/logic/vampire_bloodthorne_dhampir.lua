@@ -227,9 +227,7 @@ hooks.define({
             or check_arvore_query("xedra:paraclesians.check_arvore_in_the_forest", actor)
         if natural then
             core.notice("You dream of chalices of flowing blood and endless night, of the moon filling half the sky, of red eyes in the dark, when your dream is interrupted with the sensation of dozens of thorns pricking you from the inside.  You wake with a start, in terrible pain…but free of your curse.", actor)
-            if actor then
-                services.characters.adjust(actor, { pain = math.floor(30 + services.random.native_int(0, 30)) })
-            end
+            core.mod_base_pain(actor, 30 + services.random.native_int(0, 30))
             core.remove_effect(actor, "vampire_virus")
             for _, tid in ipairs(PURGE_VAMPIRISM_CORE_TRAITS) do
                 core.lose_trait(actor, tid)
@@ -238,9 +236,7 @@ hooks.define({
             core.add_morale(actor, "morale_nightmare", services.random.native_int(-30, -15), -30, 3600, 1800)
         else
             core.msg("You have terrible dreams of blood and darkness, interrupted by the sensation of prickling thorns.  You need to sleep out in the wild places if you want your curse to be purged.", "mixed", actor)
-            if actor then
-                services.characters.adjust(actor, { pain = math.floor(10 + services.random.native_int(0, 10)) })
-            end
+            core.mod_base_pain(actor, 10 + services.random.native_int(0, 10))
             core.add_morale(actor, "morale_nightmare", services.random.native_int(-30, -15), -30, 3600, 1800)
         end
         return true
@@ -279,9 +275,7 @@ hooks.define({
         for _, bp in ipairs(BODY_PARTS) do
             core.set_char_hp(actor, bp, services.random.native_float(max_dmg / 2, max_dmg), "-=")
         end
-        if actor then
-            services.characters.adjust(actor, { pain = math.floor(30 + services.random.native_int(0, 30)) })
-        end
+        core.mod_base_pain(actor, 30 + services.random.native_int(0, 30))
         core.remove_effect(actor, "vampire_virus")
         for _, tid in ipairs(PURGE_VAMPIRISM_CORE_TRAITS) do
             core.lose_trait(actor, tid)

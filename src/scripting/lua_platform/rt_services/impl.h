@@ -20,11 +20,13 @@
 
 #include "domains/systems/coordinates.h" // IWYU pragma: export
 #include "domains/systems/enums.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_bindings_coords.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_bindings_values.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_sol.h" // IWYU pragma: export
 
 class Character;
+class bodypart;
 class computer;
 class item;
 class item_location;
@@ -203,6 +205,29 @@ void install_services_text_random( sol::state &lua, sol::table &services,
                                    const service_install_context &ctx );
 void install_services_gameplay_events( sol::state &lua, sol::table &services,
                                        const service_install_context &ctx );
+
+sol::table make_wound_snapshot( sol::state_view lua_state, const bodypart &part );
+sol::table add_thermal_wound_result( sol::state_view lua_state, Character &character,
+                                     const bodypart &contact, const wound_type_id &wound_id );
+sol::table wound_count_service( sol::this_state state, const game_handle &handle,
+                                const script_game_id &wound_id,
+                                const sol::optional<script_game_id> &body_part_id,
+                                const service_install_context &ctx );
+sol::table wound_remove_all_parts_service( sol::this_state state, const game_handle &handle,
+        const script_game_id &wound_id,
+        const sol::optional<script_game_id> &body_part_id,
+        const service_install_context &ctx );
+sol::table wound_save_thermal_snapshot_service( sol::this_state state, const game_handle &handle,
+        const std::string &slot, const sol::optional<bool> &include_hp,
+        const service_install_context &ctx );
+sol::table wound_restore_thermal_snapshot_service( sol::this_state state, const game_handle &handle,
+        const std::string &slot, const sol::optional<sol::table> &options,
+        const service_install_context &ctx );
+sol::table wound_record_last_damage_service( sol::this_state state, const game_handle &handle,
+        const script_game_id &body_part_id, int amount, const sol::optional<int> &pain,
+        const service_install_context &ctx );
+sol::table wound_revert_last_damage_service( sol::this_state state, const game_handle &handle,
+        bool revert, const service_install_context &ctx );
 
 } // namespace cata::lua_platform::rt_services_detail
 

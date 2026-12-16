@@ -74,6 +74,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/char_thermal_wounds_ops.h"
 #include "domains/items/item_firearm_ops.h"
 
 static const bionic_id bio_cqb( "bio_cqb" );
@@ -93,7 +94,8 @@ void npc::discharge_cbm_weapon( bool fired, bool stow_real_weapon )
     item *pseudo_gun = get_wielded_item().get_item();
     if( pseudo_gun != nullptr ) {
         if( fired ) {
-            ccb::domains::character::mod_power_level( *this,  -ccb::domains::items::get_gun_bionic_drain( *(pseudo_gun) ) );
+            ccb::domains::character::mod_power_level( *this,
+                    -ccb::domains::items::get_gun_bionic_drain( *( pseudo_gun ) ) );
         }
     } else {
         debugmsg( "NPC tried to use a non-existent bionic gun with UID %d", body_state_.weapon_bionic_uid );
@@ -188,7 +190,8 @@ void npc::check_or_use_weapon_cbm( const bionic_id &cbm_id )
             return;
         }
 
-        if( ccb::domains::character::evaluate_weapon( *this,  weap ) < ccb::domains::character::evaluate_weapon( *this,  cbm_weapon ) ) {
+        if( ccb::domains::character::evaluate_weapon( *this,
+                weap ) < ccb::domains::character::evaluate_weapon( *this,  cbm_weapon ) ) {
             if( real_weapon.is_null() ) {
                 // Prevent replacing real weapon when migrating saves
                 real_weapon = weap;
@@ -208,7 +211,8 @@ void npc::check_or_use_weapon_cbm( const bionic_id &cbm_id )
 
         const item cbm_weapon = bio.get_weapon();
 
-        if( ccb::domains::character::evaluate_weapon( *this,  weap ) < ccb::domains::character::evaluate_weapon( *this,  cbm_weapon ) ) {
+        if( ccb::domains::character::evaluate_weapon( *this,
+                weap ) < ccb::domains::character::evaluate_weapon( *this,  cbm_weapon ) ) {
             if( is_armed() ) {
                 stow_item( *weapon );
             }
@@ -306,6 +310,12 @@ bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
         return false;
     }
 
+    std::optional<ccb::domains::character::pain_reaction_scope> pain_reaction;
+    if( !eff_only && initial_bio.info().has_active_flag(
+            json_character_flag( "POWERED_THERMAL_PAIN_RELIEF" ) ) ) {
+        pain_reaction.emplace( *this );
+    }
+
     // Just do the effect, no stat changing or messages
     if( !eff_only ) {
         //We can actually deactivate now, do deactivation-y things
@@ -385,7 +395,8 @@ bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
     return true;
 }
 
-std::vector<bionic_id> ccb::domains::character::get_bionic_fueled_with_muscle( const Character &char_self )
+std::vector<bionic_id> ccb::domains::character::get_bionic_fueled_with_muscle(
+    const Character &char_self )
 {
     std::vector<bionic_id> bionics;
 
@@ -421,7 +432,8 @@ bionic_id ccb::domains::character::get_remote_fueled_bionic( const Character &ch
     return bionic_id();
 }
 
-std::vector<item *> ccb::domains::character::get_bionic_fuels( Character &char_self,  const bionic_id &bio )
+std::vector<item *> ccb::domains::character::get_bionic_fuels( Character &char_self,
+        const bionic_id &bio )
 {
     std::vector<item *> stored_fuels;
 
@@ -446,12 +458,15 @@ std::vector<item *> cable_power_sources( Character &who, const flag_id &flag, li
     std::set<int64_t> attached;
     std::set<int64_t> connected;
     int legacy_connections = 0;
-    for( const item_location &cable : ccb::domains::character::cache_get_items_with( who,  flag_CABLE_SPOOL ) ) {
-        if( !ccb::domains::items::has_link_data( *(cable) ) || ccb::domains::items::link( *(cable) ).source != supply ) {
+    for( const item_location &cable : ccb::domains::character::cache_get_items_with( who,
+            flag_CABLE_SPOOL ) ) {
+        if( !ccb::domains::items::has_link_data( *( cable ) ) ||
+            ccb::domains::items::link( *( cable ) ).source != supply ) {
             continue;
         }
-        const int64_t uid = ccb::domains::items::link( *(cable) ).s_item_uid;
-        const bool complete = ccb::domains::items::link_has_states( *(cable),  supply, link_state::bio_cable );
+        const int64_t uid = ccb::domains::items::link( *( cable ) ).s_item_uid;
+        const bool complete = ccb::domains::items::link_has_states( *( cable ),  supply,
+                              link_state::bio_cable );
         if( uid > 0 ) {
             attached.insert( uid );
             if( complete ) {
@@ -498,11 +513,12 @@ std::vector<vehicle *> ccb::domains::character::get_cable_vehicle( const Charact
 {
     std::vector<vehicle *> remote_vehicles;
 
-    const std::vector<item_location> cables = ccb::domains::character::cache_get_items_with( char_self,  flag_CABLE_SPOOL,
+    const std::vector<item_location> cables = ccb::domains::character::cache_get_items_with( char_self,
+            flag_CABLE_SPOOL,
     []( const item_location & it ) {
-        return ccb::domains::items::link_has_state( *(it),  link_state::bio_cable ) &&
-               ( ccb::domains::items::link_has_state( *(it),  link_state::vehicle_battery ) ||
-                 ccb::domains::items::link_has_state( *(it),  link_state::vehicle_port ) );
+        return ccb::domains::items::link_has_state( *( it ),  link_state::bio_cable ) &&
+               ( ccb::domains::items::link_has_state( *( it ),  link_state::vehicle_battery ) ||
+                 ccb::domains::items::link_has_state( *( it ),  link_state::vehicle_port ) );
     } );
     int n = cables.size();
     if( n == 0 ) {
@@ -514,10 +530,11 @@ std::vector<vehicle *> ccb::domains::character::get_cable_vehicle( const Charact
                       &char_self.world()->current_map() : nullptr;
 
     for( const item_location &cable : cables ) {
-        if( ccb::domains::items::link( *(cable) ).t_veh ) {
-            remote_vehicles.emplace_back( ccb::domains::items::link( *(cable) ).t_veh.get() );
+        if( ccb::domains::items::link( *( cable ) ).t_veh ) {
+            remote_vehicles.emplace_back( ccb::domains::items::link( *( cable ) ).t_veh.get() );
         } else if( here != nullptr ) {
-            const optional_vpart_position vp = here->veh_at( ccb::domains::items::link( *(cable) ).t_abs_pos );
+            const optional_vpart_position vp = here->veh_at( ccb::domains::items::link( *
+                                               ( cable ) ).t_abs_pos );
             if( vp ) {
                 remote_vehicles.emplace_back( &vp->vehicle() );
             }
@@ -537,7 +554,8 @@ bionic_uid Character::get_weapon_bionic_uid() const
     return body_state_.weapon_bionic_uid;
 }
 
-float ccb::domains::character::bionic_armor_bonus( const Character &char_self,  const bodypart_id &bp, const damage_type_id &dt )
+float ccb::domains::character::bionic_armor_bonus( const Character &char_self,
+        const bodypart_id &bp, const damage_type_id &dt )
 {
     float result = 0.0f;
     for( const bionic_id &bid : ccb::domains::character::get_bionics( char_self ) ) {
@@ -556,7 +574,8 @@ void ccb::domains::character::update_bionic_power_capacity( Character &char_self
     for( const bionic_id &bid : ccb::domains::character::get_bionics( char_self ) ) {
         char_self.body_state().max_power_level_cached += bid->capacity;
     }
-    char_self.body_state().max_power_level_cached = clamp( char_self.body_state().max_power_level_cached, 0_kJ, units::energy::max() );
+    char_self.body_state().max_power_level_cached = clamp(
+                char_self.body_state().max_power_level_cached, 0_kJ, units::energy::max() );
 
     char_self.set_power_level( char_self.get_power_level() );
 }

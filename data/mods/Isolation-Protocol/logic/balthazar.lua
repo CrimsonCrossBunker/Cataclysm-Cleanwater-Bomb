@@ -16,7 +16,6 @@ local HEALEXTRAS_CLEAR_EFFECTS = {
     "stunned",
     "venom_blind",
     "formication",
-    "blisters",
     "frostbite",
     "frostbite_recovery",
     "wet",
@@ -151,6 +150,12 @@ hooks.define({
         local panacea_gid = safe_id("effect", "panacea")
         if panacea_gid then
             services.effects.add(actor, panacea_gid, services.time.duration_from_turns(30), { intensity = 1 })
+        end
+        for _, wound_id in ipairs({ "thermal_blister", "thermal_burn" }) do
+            local wg = safe_id("wound", wound_id)
+            if wg then
+                services.wounds.remove_all_parts(actor, wg)
+            end
         end
         for _, eff_id in ipairs(HEALEXTRAS_CLEAR_EFFECTS) do
             local eg = safe_id("effect", eff_id)

@@ -96,11 +96,10 @@ std::optional<bodypart_id> effect_body_part(
     return bodypart_str_id( requested->value() ).id();
 }
 
-sol::table snapshot_effect(
-    sol::state_view lua, const effect &entry, const time_point &now,
+sol::table snapshot_effect_record(
+    sol::state_view lua, const effect &snapshot, const time_point &now,
     const mod_manager *const mman, const ccb::sim::WorldRuntime *const world )
 {
-    const effect snapshot = entry;
     sol::table result = lua.create_table();
     result["id"] = script_game_id(
                        "effect", snapshot.get_id().str() );
@@ -158,12 +157,20 @@ sol::table snapshot_effect(
     return result;
 }
 
+sol::table snapshot_effect(
+    sol::state_view lua, const effect &entry, const time_point &now,
+    const mod_manager *const mman, const ccb::sim::WorldRuntime *const world )
+{
+    const effect snapshot = entry;
+    return snapshot_effect_record( lua, snapshot, now, mman, world );
+}
+
 const effect *find_effect(
     const Creature &creature, const efftype_id &id,
     const std::optional<bodypart_id> &body_part )
 {
     const std::vector<std::reference_wrapper<const effect>> effects =
-        creature.get_effects();
+                creature.get_effects();
     const auto found = std::find_if(
                            effects.begin(), effects.end(),
     [&id, &body_part]( const std::reference_wrapper<const effect> &candidate ) {
@@ -202,7 +209,7 @@ sol::table list_effects(
         return make_game_error_result( state, *error );
     }
     const std::vector<std::reference_wrapper<const effect>> effects =
-        creature->get_effects();
+                creature->get_effects();
     const std::size_t total = effects.size();
     const std::size_t returned = std::min(
                                      total,

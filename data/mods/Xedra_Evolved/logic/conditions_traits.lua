@@ -2,6 +2,7 @@ local ccb = require("ccb")
 local hooks = require("ccb_hooks")
 local weather_glamour = require("logic.shared.weather_glamour")
 local core = require("logic.shared.core")
+local chrono_state = require("logic.shared.chronomancer_state")
 local services = ccb.services
 
 local SI_PRE_TELEPORT_SPELLS = {
@@ -173,8 +174,11 @@ hooks.define({
         if type(p) ~= "table" or p.effect ~= "effect_xedra_chronomancer_stable_timeloop" then
             return false
         end
+        local actor = core.resolve_actor(p)
+        core.save_thermal_wounds(actor, "xedra_stable_timeloop", false)
+        chrono_state.snapshot_legacy_last_damage(actor, "stable_timeloop", "save")
         hooks.call("xedra:chronomancer.time_save_variables_dynamic", {
-            actor = core.resolve_actor(p),
+            actor = actor,
             xedra_chronomancer_prefix = "stable_timeloop",
         })
         return true
@@ -196,6 +200,15 @@ hooks.define({
             actor = actor,
             xedra_chronomancer_prefix = "stable_timeloop",
         })
+        core.restore_thermal_wounds(actor, "xedra_stable_timeloop", {
+            discard_last_damage_if_missing = true,
+            fallback_hit = {
+                part = core.var_str(actor, "xedra_last_damage_part_before_stable_timeloop", ""),
+                amount = core.var_num(actor, "xedra_last_damage_before_stable_timeloop"),
+                pain = core.var_num(actor, "xedra_last_pain_before_stable_timeloop"),
+            },
+        })
+        chrono_state.snapshot_legacy_last_damage(actor, "stable_timeloop", "restore")
         return true
     end,
 })

@@ -1879,9 +1879,9 @@ content.add(content.EffectType {
     name = "",
     description = "",
 }
+    :flag("THERMAL_BURN_PROTECTION")
     :blocks_effect("smoke_eyes")
-    :blocks_effect("smoke_lungs")
-    :blocks_effect("blisters"))
+    :blocks_effect("smoke_lungs"))
 
 content.add(content.EffectType {
     id = "withering_eff",

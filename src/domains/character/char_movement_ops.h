@@ -36,8 +36,9 @@ bool sight_impaired( const Character &char_self );
 void action_taken( Character &char_self );
 void set_underwater( Character &char_self, bool );
 void update_stomach( Character &char_self, const time_point &from, const time_point &to );
-void update_bodytemp( Character &char_self );
-void update_frostbite( Character &char_self, const bodypart_id &bp, int FBwindPower, const std::map<bodypart_id, int> &warmth_per_bp );
+bool update_bodytemp( Character &char_self, bool sample_heat_exposure = false );
+void update_frostbite( Character &char_self, const bodypart_id &bp, int FBwindPower,
+                       const std::map<bodypart_id, int> &warmth_per_bp );
 void temp_equalizer( Character &char_self, const bodypart_id &bp1, const bodypart_id &bp2 );
 int visibility( const Character &char_self, bool check_color = false, int stillness = 0 );
 float active_light( const Character &char_self );
@@ -69,19 +70,24 @@ void check_mounted_balance( Character &char_self, int damage );
 void dismount( Character &char_self );
 void forced_dismount( Character &char_self );
 bool can_run( const Character &char_self );
-bodypart_id body_window( const Character &char_self, const std::string &menu_header, bool show_all, bool precise, int normal_bonus, int head_bonus, int torso_bonus, int bleed, float bite, float infect, float bandage_power, float disinfectant_power );
+bodypart_id body_window( const Character &char_self, const std::string &menu_header, bool show_all,
+                         bool precise, int normal_bonus, int head_bonus, int torso_bonus, int bleed, float bite,
+                         float infect, float bandage_power, float disinfectant_power );
 bool can_glide( const Character &char_self );
 bool can_fly( Character &char_self );
 bool has_nv_goggles( Character &char_self );
-int climbing_cost( const Character &char_self, const tripoint_bub_ms &from, const tripoint_bub_ms &to );
+int climbing_cost( const Character &char_self, const tripoint_bub_ms &from,
+                   const tripoint_bub_ms &to );
 void pause( Character &char_self );
 void assign_stashed_activity( Character &char_self );
-bool check_outbounds_activity( Character &char_self, const player_activity &act, bool check_only = false );
+bool check_outbounds_activity( Character &char_self, const player_activity &act,
+                               bool check_only = false );
 void process_activity( Character &char_self );
 bool has_sub_bodypart( const Character &char_self, const sub_bodypart_id &sbp );
 void cancel_stashed_activity( Character &char_self );
 player_activity get_stashed_activity( const Character &char_self );
-void set_stashed_activity( Character &char_self, const player_activity &act, const player_activity &act_back = player_activity() );
+void set_stashed_activity( Character &char_self, const player_activity &act,
+                           const player_activity &act_back = player_activity() );
 bool has_stashed_activity( const Character &char_self );
 float get_heartrate_index( const Character &char_self );
 void set_heartrate_effect_mod( Character &char_self, int  mod );
@@ -105,11 +111,14 @@ tripoint_bub_ms adjacent_tile( const Character &char_self );
 int get_shout_volume( const Character &char_self );
 void shout( Character &char_self, std::string msg = "", bool order = false );
 void signal_nemesis( Character &char_self );
-std::vector < run_cost_effect > run_cost_effects( const Character &char_self, float &movecost, const std::optional<tripoint_bub_ms> &destination = std::nullopt );
-int run_cost( const Character &char_self, int base_cost, bool diag = false, const std::optional<tripoint_bub_ms> &destination = std::nullopt );
+std::vector < run_cost_effect > run_cost_effects( const Character &char_self, float &movecost,
+        const std::optional<tripoint_bub_ms> &destination = std::nullopt );
+int run_cost( const Character &char_self, int base_cost, bool diag = false,
+              const std::optional<tripoint_bub_ms> &destination = std::nullopt );
 player_activity get_destination_activity( const Character &char_self );
 const player_activity &peek_destination_activity( const Character &char_self );
-void set_destination_activity( Character &char_self, const player_activity &new_destination_activity );
+void set_destination_activity( Character &char_self,
+                               const player_activity &new_destination_activity );
 void clear_destination_activity( Character &char_self );
 std::map < bodypart_id, int > bonus_item_warmth( const Character &char_self );
 bool can_use_floor_warmth( const Character &char_self );
@@ -118,7 +127,8 @@ units::temperature_delta floor_item_warmth( map &here, const tripoint_bub_ms &po
 units::temperature_delta floor_warmth( const Character &char_self, const tripoint_bub_ms &pos );
 units::temperature_delta bodytemp_modifier_traits( const Character &char_self, bool overheated );
 void shift_destination( Character &char_self, const point_rel_ms &shift );
-void set_destination( Character &char_self, const std::vector < tripoint_bub_ms > &route, const player_activity &new_destination_activity = player_activity() );
+void set_destination( Character &char_self, const std::vector < tripoint_bub_ms > &route,
+                      const player_activity &new_destination_activity = player_activity() );
 void clear_destination( Character &char_self );
 uint64_t destination_generation( const Character &char_self );
 void abort_automove( Character &char_self );

@@ -170,6 +170,15 @@ content.add(content.EffectType {
 
 -- No name or description to hide effect
 content.add(content.EffectType {
+    id = "effect_perk_blood_drinking_thermal_relief",
+    maximum_duration_turns = 120,
+    maximum_intensity = 6,
+    rating = "good",
+}
+    :flag("THERMAL_PAIN_RELIEF"))
+
+-- No name or description to hide effect
+content.add(content.EffectType {
     id = "effect_perk_grit_your_teeth_cooldown",
     name = "",
     description = "",

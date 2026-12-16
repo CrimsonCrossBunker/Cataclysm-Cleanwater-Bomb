@@ -292,6 +292,124 @@ function M.attach(H)
         return s.creature.pain or 0
     end
     end
+    if H.char_base_pain == nil then
+    H.char_base_pain = function(actor)
+        if not actor then return 0 end
+        local r = services.needs.get_base_pain(actor)
+        if not r.ok or r.value == nil then return 0 end
+        return r.value
+    end
+    end
+    if H.set_base_pain == nil then
+    H.set_base_pain = function(actor, amount)
+        if not actor then return 0 end
+        local r = services.needs.set_base_pain(actor, math.floor(tonumber(amount) or 0))
+        if not r.ok or r.value == nil then return 0 end
+        return r.value
+    end
+    end
+    if H.mod_base_pain == nil then
+    H.mod_base_pain = function(actor, delta)
+        if not actor then return 0 end
+        local r = services.needs.modify_base_pain(actor, math.floor(tonumber(delta) or 0))
+        if not r.ok or r.value == nil then return 0 end
+        return r.value
+    end
+    end
+    if H.relieve_pain == nil then
+    H.relieve_pain = function(actor, amount, thermal_relief_id, duration_turns)
+        if not actor then return false end
+        local budget = math.floor(tonumber(amount) or 0)
+        if budget < 1 then return false end
+        local eff_gid = H.safe_id("effect", thermal_relief_id)
+        if not eff_gid then return false end
+        local dur = services.time.duration_from_turns(math.max(0, math.floor(tonumber(duration_turns) or 0)))
+        local r = services.needs.relieve_pain(actor, budget, eff_gid, dur)
+        return r.ok == true
+    end
+    end
+    if H.remove_effect_with_pain_delta == nil then
+    H.remove_effect_with_pain_delta = function(actor, eff_id, delta, target_part, exact_base)
+        if not actor then return false end
+        local eff_gid = H.safe_id("effect", eff_id)
+        if not eff_gid then return false end
+        local opts = { exact_base = exact_base == true }
+        if target_part == "ALL" then
+            opts.body_part = "ALL"
+        elseif target_part and target_part ~= "" and target_part ~= "bp_null" then
+            local bp_gid = H.safe_id("body_part", target_part)
+            if bp_gid then opts.body_part = bp_gid end
+        end
+        local r = services.effects.remove_with_pain_delta(actor, eff_gid, math.floor(tonumber(delta) or 0), opts)
+        return r.ok == true
+    end
+    end
+    if H.wound_count == nil then
+    H.wound_count = function(actor, wound_id, body_part_id)
+        if not actor then return 0 end
+        local wid = H.safe_id("wound", wound_id)
+        if not wid then return 0 end
+        local bpid = nil
+        if body_part_id and body_part_id ~= "" and body_part_id ~= "bp_null" then
+            bpid = H.safe_id("body_part", body_part_id)
+            if not bpid then return 0 end
+        end
+        local r = services.wounds.count(actor, wid, bpid)
+        if not r.ok or r.value == nil then return 0 end
+        return r.value
+    end
+    end
+    if H.remove_wounds_all == nil then
+    H.remove_wounds_all = function(actor, wound_id, body_part_id)
+        if not actor then return false end
+        local wid = H.safe_id("wound", wound_id)
+        if not wid then return false end
+        local bpid = nil
+        if body_part_id and body_part_id ~= "" and body_part_id ~= "ALL" and body_part_id ~= "bp_null" then
+            bpid = H.safe_id("body_part", body_part_id)
+            if not bpid then return false end
+        end
+        local r = services.wounds.remove_all_parts(actor, wid, bpid)
+        return r.ok == true and r.value == true
+    end
+    end
+    if H.save_thermal_wounds == nil then
+    H.save_thermal_wounds = function(actor, slot, include_hp)
+        if not actor then return false end
+        local r = services.wounds.save_thermal_snapshot(actor, tostring(slot or ""), include_hp == true)
+        return r.ok == true
+    end
+    end
+    if H.restore_thermal_wounds == nil then
+    H.restore_thermal_wounds = function(actor, slot, opts)
+        if not actor then return { restored = false, has_hp_baseline = false } end
+        local r = services.wounds.restore_thermal_snapshot(actor, tostring(slot or ""), opts)
+        if not r.ok or not r.value then return { restored = false, has_hp_baseline = false } end
+        return r.value
+    end
+    end
+    if H.record_last_damage == nil then
+    H.record_last_damage = function(actor, part_id, amount, pain)
+        if not actor then return "bp_null" end
+        local bpid = H.safe_id("body_part", tostring(part_id or "bp_null"))
+        if not bpid then return "bp_null" end
+        local r = services.wounds.record_last_damage(actor, bpid, math.floor(tonumber(amount) or 0), math.floor(tonumber(pain) or 0))
+        if not r.ok or r.value == nil then return "bp_null" end
+        return r.value
+    end
+    end
+    if H.revert_last_damage == nil then
+    H.revert_last_damage = function(actor, revert)
+        if not actor then
+            return { recorded = false, amount = 0, pain = 0, body_part = "bp_null", burn_reverted = false }
+        end
+        local r = services.wounds.revert_last_damage(actor, revert == true)
+        if not r.ok or not r.value then
+            return { recorded = false, amount = 0, pain = 0, body_part = "bp_null", burn_reverted = false }
+        end
+        return r.value
+    end
+    end
     if H.char_proficiency == nil then
     H.char_proficiency = function(actor, prof_id, fmt)
         if not actor then return 0 end
@@ -970,18 +1088,12 @@ function M.attach(H)
             return
         end
         if bp == "ALL" or bp == "ALL_MAJOR" or bp == "ALL_MINOR" then
-            local s = H.char_snap(actor)
-            if op == "=" then
-                services.characters.set_hp_group(actor, bp, math.floor(val + 0.5))
-            elseif s and s.body_parts then
-                for _, p in ipairs(s.body_parts) do
-                    if p.id and (bp == "ALL" or (bp == "ALL_MAJOR" and p.is_main) or (bp == "ALL_MINOR" and not p.is_main)) then
-                        local cur = p.hp or 0
-                        local nxt = (op == "+=") and (cur + val) or ((op == "-=") and (cur - val) or ((op == "*=") and (cur * val) or (cur / val)))
-                        services.characters.set_hp(actor, p.id, math.floor(nxt + 0.5), true)
-                    end
-                end
+            local nxt = val
+            if op ~= "=" then
+                local cur = H.char_hp(actor, bp, false)
+                nxt = (op == "+=") and (cur + val) or ((op == "-=") and (cur - val) or ((op == "*=") and (cur * val) or (cur / val)))
             end
+            services.characters.set_hp_group(actor, bp, math.floor(nxt + 0.5))
             return
         end
         local gid = H.safe_id("body_part", bp)

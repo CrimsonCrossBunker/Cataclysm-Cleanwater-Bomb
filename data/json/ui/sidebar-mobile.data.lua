@@ -529,12 +529,23 @@ ccb.content.define_widget {
             color = "h_black",
             when = predicate.negate(predicate.has_effect("speaker", "disinfected")),
         },
-        { id = "5blisters", symbol = "∞", color = "h_red", when = predicate.has_effect("speaker", "blisters") },
+        {
+            id = "5blisters",
+            symbol = "∞",
+            color = "h_red",
+            when = predicate.any {
+                reading.test("bodypart_wound_count", "thermal_blister"),
+                reading.test("bodypart_wound_count", "thermal_burn"),
+            },
+        },
         {
             id = "5notblisters",
             symbol = "▮",
             color = "h_black",
-            when = predicate.negate(predicate.has_effect("speaker", "blisters")),
+            when = predicate.negate(predicate.any {
+                reading.test("bodypart_wound_count", "thermal_blister"),
+                reading.test("bodypart_wound_count", "thermal_burn"),
+            }),
         },
         { id = "6chafing", symbol = "Ξ", color = "h_red", when = predicate.has_effect("speaker", "chafing") },
         {

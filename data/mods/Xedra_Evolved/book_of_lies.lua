@@ -134,7 +134,7 @@ hooks.define {
         store(character, reading_time, 0)
 
         if provoked(character, knowing_lies, 150) and random.native_probability(1, 2) then
-            checked(services.needs.modify_raw_pain(character, 1))
+            checked(services.needs.modify_base_pain(character, 1))
             advance(character, deduction_points, 25)
         end
         if provoked(character, knowing_lies, 150) then

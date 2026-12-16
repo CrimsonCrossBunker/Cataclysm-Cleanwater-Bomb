@@ -1059,7 +1059,7 @@ content.add(content.EffectType {
     maximum_intensity = 95,
 }
     :flag("HEAT_IMMUNE")
-    :blocks_effect("blisters")
+    :flag("THERMAL_BURN_PROTECTION")
     :enchantment("INLINE_ENCH_effect_pyrokinetic_flame_immunity_0"))
 
 content.add(content.EffectType {

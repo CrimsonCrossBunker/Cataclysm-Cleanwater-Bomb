@@ -335,7 +335,7 @@ void simulate_turn_prefix_systems( ccb::sim::WorldRuntime &wr )
     ccb::sim::session::play_active_music();
 
     // starting a new turn, clear out temperature cache
-    weather.temperature_cache.clear();
+    weather.clear_local_temp_cache();
 
     if( sw.npcs_dirty ) {
         load_npcs( wr );
@@ -467,6 +467,9 @@ void simulate_turn_suffix_body( ccb::sim::WorldRuntime &wr )
         ccb::domains::maps::process_items( m );
     }
     explosion_handler::process_explosions( wr );
+    // Activation and item processing may have sampled heat before the map updates
+    // finished. Actors need fresh temperatures after both primary and resident maps.
+    wr.weather()->clear_local_temp_cache();
     ccb::domains::maps::creature_in_field( m,  sw.u );
 
     // Apply sounds from previous turn to monster and NPC AI.
@@ -507,7 +510,9 @@ void simulate_turn_suffix_body( ccb::sim::WorldRuntime &wr )
     mon_info_update( wr );
 
     // Replenish moves through the current local character assignment.
-    sw.local_player_control_ptr->process_turn();
+    if( !sw.local_player_control_ptr->process_turn() ) {
+        return;
+    }
 
     update_avatar_memory( sw.u, wr );
 
@@ -520,7 +525,7 @@ void simulate_turn_suffix_body( ccb::sim::WorldRuntime &wr )
 
     m.invalidate_visibility_cache();
 
-    update_character_environment( sw.u, wr );
+    const bool actor_valid = update_character_environment( sw.u, wr );
     if( calendar::once_every( wr, 1_minutes ) ) {
         for( npc &guy : all_npcs( wr ) ) {
             if( guy.has_native_player_control() ) {
@@ -531,8 +536,10 @@ void simulate_turn_suffix_body( ccb::sim::WorldRuntime &wr )
         }
     }
 
-    finish_character_turn( sw.u );
-    update_avatar_power_display( sw.u );
+    if( actor_valid ) {
+        finish_character_turn( sw.u );
+        update_avatar_power_display( sw.u );
+    }
 }
 
 } // namespace

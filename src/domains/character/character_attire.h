@@ -3,6 +3,7 @@
 #define CATA_SRC_CHARACTER_ATTIRE_H
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <iosfwd>
 #include <list>
@@ -212,7 +213,7 @@ class outfit
         void absorb_damage( Character &guy, damage_unit &elem, bodypart_id bp,
                             std::list<item> &worn_remains, bool &armor_destroyed,
                             const std::optional<sub_bodypart_id> &forced_sbp = std::nullopt,
-                            bool damage_armor = true );
+                            bool damage_armor = true, std::uint64_t thermal_contact_identity = 0 );
         /** Draws the UI and handles player input for the armor re-ordering window */
         void sort_armor( Character &guy );
         /*

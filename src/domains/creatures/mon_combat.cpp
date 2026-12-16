@@ -308,7 +308,8 @@ void monster::deal_projectile_attack( map *here, Creature *source, dealt_project
 }
 
 void monster::deal_damage_handle_type( const effect_source &source, const damage_unit &du,
-                                       bodypart_id bp, int &damage, int &pain )
+                                       bodypart_id bp, int &damage, int &pain,
+                                       std::optional<bodypart_id> ignition_part )
 {
     const int adjusted_damage = du.amount * du.damage_multiplier * du.unconditional_damage_mult;
     if( is_immune_damage( du.type ) ) {
@@ -349,7 +350,7 @@ void monster::deal_damage_handle_type( const effect_source &source, const damage
             warm_frozen_body( adjusted_damage );
         }
     }
-    Creature::deal_damage_handle_type( source, frozen_damage, bp, damage, pain );
+    Creature::deal_damage_handle_type( source, frozen_damage, bp, damage, pain, ignition_part );
 }
 
 int monster::heal( const int delta_hp, bool overheal )

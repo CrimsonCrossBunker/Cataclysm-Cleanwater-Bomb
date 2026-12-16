@@ -261,6 +261,22 @@ content.add(content.EffectType {
     :blocks_effect("shakes"))
 
 content.add(content.EffectType {
+    id = "afs_stimpack_thermal_relief",
+    maximum_duration_turns = 2400,
+    maximum_intensity = 80,
+    rating = "good",
+}
+    :flag("THERMAL_PAIN_RELIEF"))
+
+content.add(content.EffectType {
+    id = "afs_chemhealing_thermal_relief",
+    maximum_duration_turns = 120,
+    maximum_intensity = 5,
+    rating = "good",
+}
+    :flag("POWERED_THERMAL_PAIN_RELIEF"))
+
+content.add(content.EffectType {
     id = "afs_medigel_eff",
     name = ccb.content.text("MediGel"),
     description = ccb.content.text("The medical gel applied to your wounds is slowly healing them."),

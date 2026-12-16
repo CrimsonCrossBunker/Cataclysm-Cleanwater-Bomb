@@ -36,6 +36,7 @@
 #include "domains/systems/units.h"
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/vpart_position.h"
+#include "domains/character/wound.h"
 
 namespace ccb::internal::widget_split
 {
@@ -393,6 +394,25 @@ widget::reading make_arg_widget_reading( const std::string &name, const std::str
                                    bodypart_str_id::NULL_ID().id();
             const effect value = d.const_actor( false )->get_effect( id, bp );
             return value.is_null() ? -1 : value.get_intensity();
+        };
+    }
+    if( name == "bodypart_wound_count" ) {
+        return [id = wound_type_id( argument )]( const const_dialogue & d ) {
+            const Character *const character = d.const_actor( false )->get_const_character();
+            const diag_value *const bp_val = d.maybe_get_value( "widget_bodypart" );
+            if( character == nullptr || bp_val == nullptr ) {
+                return 0;
+            }
+            const auto &body = character->get_body();
+            const auto found = body.find( bodypart_str_id( bp_val->str( d ) ) );
+            if( found == body.end() ) {
+                return 0;
+            }
+            const auto &wounds = found->second.get_wounds();
+            return static_cast<int>( std::count_if( wounds.begin(), wounds.end(),
+            [&id]( const wound & injury ) {
+                return injury.type == id;
+            } ) );
         };
     }
     if( name == "vitamin" ) {

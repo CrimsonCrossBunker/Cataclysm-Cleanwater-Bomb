@@ -164,8 +164,10 @@ void ccb::domains::character::get_sick( Character &char_self,  bool is_flu )
                            to_hours<int>( total_duration ) );
 
             ccb::domains::character::queue_effect( char_self,  "pre_flu", incubation_period, warning_period );
-            ccb::domains::character::queue_effect( char_self,  "flu", incubation_period + warning_period, total_duration - warning_period );
-            ccb::domains::character::queue_effect( char_self,  "flushot", incubation_period + total_duration, immunity_duration );
+            ccb::domains::character::queue_effect( char_self,  "flu", incubation_period + warning_period,
+                                                   total_duration - warning_period );
+            ccb::domains::character::queue_effect( char_self,  "flushot", incubation_period + total_duration,
+                                                   immunity_duration );
 
         } else if( !already_has_cold ) {
             // Total duration of symptoms
@@ -181,9 +183,12 @@ void ccb::domains::character::get_sick( Character &char_self,  bool is_flu )
                            to_hours<int>( warning_period ),
                            to_hours<int>( total_duration ) );
 
-            ccb::domains::character::queue_effect( char_self,  "pre_common_cold", incubation_period, warning_period );
-            ccb::domains::character::queue_effect( char_self,  "common_cold", incubation_period + warning_period, total_duration - warning_period );
-            ccb::domains::character::queue_effect( char_self,  "common_cold_immunity", incubation_period + total_duration, immunity_duration );
+            ccb::domains::character::queue_effect( char_self,  "pre_common_cold", incubation_period,
+                                                   warning_period );
+            ccb::domains::character::queue_effect( char_self,  "common_cold",
+                                                   incubation_period + warning_period, total_duration - warning_period );
+            ccb::domains::character::queue_effect( char_self,  "common_cold_immunity",
+                                                   incubation_period + total_duration, immunity_duration );
         }
     }
 }
@@ -226,7 +231,8 @@ void Character::wake_up()
         return;
     }
 
-    const bool was_sleeping = has_effect( effect_sleep );
+    const bool was_sleeping = get_effect_dur( effect_sleep ) > 0_turns;
+    const character_action_guard self( *this, true );
 
     if( was_sleeping ) {
         // alarm was set and player hasn't slept through the alarm.
@@ -247,17 +253,26 @@ void Character::wake_up()
     // We just set it for later removal (also happening in player::process_effects(), so no side
     // effects) with a duration of 0 turns.
 
-    if( has_effect( effect_sleep ) ) {
+    if( was_sleeping ) {
         get_effect( effect_sleep ).set_duration( 0_turns );
         if( world() != nullptr && world()->events() != nullptr ) {
             world()->events()->send<event_type::character_wakes_up>( getID() );
+        }
+        if( !self ) {
+            return;
         }
     }
     if( has_effect( effect_melatonin_sleep ) ) {
         get_effect( effect_melatonin_sleep ).set_duration( 0_turns );
     }
     remove_effect( effect_slept_through_alarm );
+    if( !self ) {
+        return;
+    }
     remove_effect( effect_lying_down );
+    if( !self ) {
+        return;
+    }
     if( has_effect( effect_alarm_clock ) ) {
         get_effect( effect_alarm_clock ).set_duration( 0_turns );
     }
@@ -341,7 +356,8 @@ void Character::clear_nutrition()
 }
 
 /// Returns a weighted list of all mutation categories with current blood vitamin levels
-weighted_int_list<mutation_category_id> ccb::domains::character::get_vitamin_weighted_categories( const Character &char_self )
+weighted_int_list<mutation_category_id> ccb::domains::character::get_vitamin_weighted_categories(
+    const Character &char_self )
 {
     weighted_int_list<mutation_category_id> weighted_output;
     for( const auto &elem : mutation_category_trait::get_all() ) {
@@ -352,7 +368,8 @@ weighted_int_list<mutation_category_id> ccb::domains::character::get_vitamin_wei
     return weighted_output;
 }
 
-int ccb::domains::character::vitamin_RDA( const Character &char_self,  const vitamin_id &vitamin, int amount )
+int ccb::domains::character::vitamin_RDA( const Character &char_self,  const vitamin_id &vitamin,
+        int amount )
 {
     const double multiplier = char_self.vitamin_rate( vitamin ) * 100 / 1_days;
     return std::lround( amount * multiplier );
@@ -458,7 +475,8 @@ void ccb::domains::character::rooted( Character &char_self )
     }
 }
 
-bool ccb::domains::character::can_hear( const Character &char_self,  const tripoint_bub_ms &source, const int volume )
+bool ccb::domains::character::can_hear( const Character &char_self,  const tripoint_bub_ms &source,
+                                        const int volume )
 {
     if( char_self.is_deaf() ) {
         return false;
@@ -480,7 +498,7 @@ float Character::hearing_ability() const
     float volume_multiplier = 1.0f;
 
     volume_multiplier = enchantment_cache->modify_value( enchant_vals::mod::HEARING_MULT,
-        volume_multiplier );
+                        volume_multiplier );
 
     if( has_effect( effect_deaf ) ) {
         // Scale linearly up to 30 minutes

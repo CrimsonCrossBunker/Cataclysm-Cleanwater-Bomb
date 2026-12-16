@@ -5,6 +5,7 @@
 #include <array>
 #include <climits>
 #include <cstddef>
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <set>
@@ -14,9 +15,11 @@
 #include <utility>
 #include <vector>
 
+#include "domains/systems/calendar.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/flat_set.h"
+#include "domains/systems/object_identity.h"
 #include "domains/character/subbodypart.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
@@ -25,6 +28,7 @@
 #include "domains/systems/weighted_list.h"
 #include "domains/character/wound.h"
 
+class Character;
 class Creature;
 class JsonObject;
 class JsonOut;
@@ -33,7 +37,6 @@ namespace ccb::sim
 class WorldRuntime;
 } // namespace ccb::sim
 
-class time_duration;
 struct body_part_type;
 struct localized_comparator;
 template <typename E> struct enum_traits;
@@ -462,6 +465,9 @@ class bodypart
 {
     private:
         bodypart_str_id id;
+        ccb::domains::systems::object_identity identity; // NOLINT(cata-serialize)
+        // Unlike native handle generations, this stamp follows the limb through a save.
+        std::uint64_t rewind_identity = 0;
 
         int hp_cur = 0;
         int hp_max = 0;
@@ -470,16 +476,22 @@ class bodypart
         units::temperature temp_cur = BODYTEMP_NORM;
         units::temperature temp_conv = BODYTEMP_NORM;
         int frostbite_timer = 0;
+        time_duration heat_exposure = 0_turns;
+        time_point last_heat_exposure_update = calendar::before_time_starts;
 
         int healed_total = 0;
         int damage_bandaged = 0;
         int damage_disinfected = 0;
+        bool thermal_wound_cleared = false;
 
         encumbrance_data encumb_data; // NOLINT(cata-serialize)
 
         std::array<int, NUM_WATER_TOLERANCE> mut_drench; // NOLINT(cata-serialize)
 
         std::vector<wound> wounds;
+
+        bool has_thermal_wound() const;
+        void on_wound_removed( bool thermal );
 
         // adjust any limb "value" based on how wounded the limb is. scaled to 0-75%
         float wound_adjusted_limb_value( float val, const limb_score_id &score ) const;
@@ -493,6 +505,20 @@ class bodypart
             mut_drench() {}
 
         bodypart_id get_id() const;
+        std::uint64_t identity_generation() const {
+            return identity.value();
+        }
+        std::uint64_t ensure_rewind_identity();
+        bool matches_rewind_identity( const JsonObject &identities ) const;
+        struct thermal_state {
+            std::vector<wound> wounds;
+            time_duration exposure = 0_turns;
+            bodypart_str_id exposure_target;
+            bool wound_cleared = false;
+            void deserialize( const JsonObject &jo );
+        };
+        void write_thermal_state( JsonOut &out, const bodypart_str_id &exposure_target ) const;
+        void restore_thermal_state( thermal_state &&state );
 
         void set_hp_to_max();
         bool is_at_max_hp() const;
@@ -521,22 +547,21 @@ class bodypart
         float get_limb_score_max( const limb_score_id &score ) const;
 
         const std::vector<wound> &get_wounds() const;
-        std::vector<wound> &get_wounds();
+        static bool is_thermal_wound( const wound_type_id &type );
 
-        void add_or_worsen_wound( wound_type_id wd,
-                                  const ccb::sim::WorldRuntime *world = nullptr );
-        void add_or_worsen_wound( const wound &wd,
-                                  const ccb::sim::WorldRuntime *world = nullptr );
+        void add_or_worsen_wound( Character &who, wound_type_id wd, bool allow_thermal = true );
 
-        void add_wound( const wound &wd );
+        // Raw insertion; new thermal injuries must go through Character's burn policy.
+        void add_wound( const wound &existing );
         void add_wound( wound_type_id wd );
         bool has_wounds() const;
         bool has_wound( wound_type_id wd ) const;
         wound *get_wound( wound_type_id wd_id );
+        bool erase_wound( const wound_type_id &type );
         void remove_wound( wound wd );
         void remove_wound( wound_type_id wd );
         void remove_all_wounds_of_type( wound_type_id wd );
-        void update_wounds( time_duration time_passed );
+        void update_wounds( time_duration time_passed, bool freeze_thermal = false );
 
         int get_hp_cur() const;
         int get_hp_max() const;
@@ -549,6 +574,19 @@ class bodypart
         int get_frostbite_timer() const;
         units::temperature get_temp_cur() const;
         units::temperature get_temp_conv() const;
+        enum class thermal_burn_tier : int {
+            none,
+            blister,
+            severe
+        };
+        bool try_sample_heat_exposure( time_point now );
+        bool has_heat_exposure() const {
+            return heat_exposure > 0_turns;
+        }
+        void reset_heat_exposure();
+        bool needs_heat_exposure_reset() const;
+        void acknowledge_heat_exposure_reset();
+        thermal_burn_tier update_heat_exposure( int rate );
         int get_bmi_encumbrance_threshold() const;
         float get_bmi_encumbrance_scalar() const;
         int get_power_efficiency() const;

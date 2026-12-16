@@ -32,7 +32,7 @@ local REGEN_BODY_PARTS = {
 
 local function safe_id(kind, name)
     local ok, gid = pcall(services.types.id, kind, name)
-    if ok then
+    if ok and gid and gid:is_valid() then
         return gid
     end
     return nil
@@ -327,20 +327,55 @@ hooks.define({
     end,
 })
 
+local function apply_iso_pain_ceiling(actor)
+    if not actor or has_effect(actor, "iso_thermal_pain_ceiling") then
+        return false
+    end
+    local eg = safe_id("effect", "iso_thermal_pain_ceiling")
+    if not eg then
+        return false
+    end
+    services.effects.add(actor, eg, services.time.duration_from_turns(1), { intensity = 40, permanent = true })
+    return true
+end
+
+hooks.define({
+    id = "isolation_protocol:isolation.iso_apply_pain_ceiling",
+    kind = "action",
+    params = { actor = "character?" },
+    when = function(p)
+        return not has_effect(resolve_actor(p), "iso_thermal_pain_ceiling")
+    end,
+    run = function(p)
+        return apply_iso_pain_ceiling(resolve_actor(p))
+    end,
+})
+
+hooks.define({
+    id = "isolation_protocol:isolation.iso_maintain_pain_ceiling",
+    kind = "action",
+    params = { actor = "character?" },
+    run = function(p)
+        apply_iso_pain_ceiling(resolve_actor(p))
+        return true
+    end,
+})
+
 hooks.define({
     id = "isolation_protocol:isolation.iso_pain_ceiling",
     kind = "action",
     params = { actor = "character?" },
-    when = function(p)
-        return char_pain(resolve_actor(p)) > 40
-    end,
     run = function(p)
         local actor = resolve_actor(p)
-        local pain = char_pain(actor)
-        if pain <= 40 then
+        if not actor then
             return false
         end
-        services.characters.adjust(actor, { pain = math.floor(40 - pain) })
+        local br = services.needs.get_base_pain(actor)
+        local base_pain = (br.ok and br.value) or 0
+        if base_pain > 40 then
+            services.needs.set_base_pain(actor, 40)
+        end
+        apply_iso_pain_ceiling(actor)
         return true
     end,
 })
@@ -461,7 +496,7 @@ hooks.define({
                 services.characters.set_hp(actor, bp_gid, math.floor(cur_hp + 2 + 0.5), true)
             end
         end
-        services.characters.adjust(actor, { pain = -4 })
+        services.needs.modify_base_pain(actor, -4)
         local bleed_gid = safe_id("effect", "bleed")
         if bleed_gid then
             services.effects.remove(actor, bleed_gid, nil)
@@ -628,4 +663,12 @@ hooks.every({
     interval = 300,
     start_key = "eoc_glob_started:ISO_DANGER_LEVEL_SPAWNER",
     deact_key = "eoc_deact:ISO_DANGER_LEVEL_SPAWNER",
+})
+
+hooks.every({
+    id = "isolation_protocol:isolation.iso_maintain_pain_ceiling",
+    scope = "world",
+    interval = 15,
+    start_key = "eoc_glob_started:ISO_MAINTAIN_PAIN_CEILING",
+    deact_key = "eoc_deact:ISO_MAINTAIN_PAIN_CEILING",
 })

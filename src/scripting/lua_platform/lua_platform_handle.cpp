@@ -95,6 +95,16 @@ const void *game_handle_runtime_owner::active_npc_service_dialogue() const noexc
     return active_npc_service_dialogue_.load( std::memory_order_acquire );
 }
 
+void game_handle_runtime_owner::set_active_fatal_creature( const Creature *creature ) const noexcept
+{
+    active_fatal_creature_.store( creature, std::memory_order_release );
+}
+
+const Creature *game_handle_runtime_owner::active_fatal_creature() const noexcept
+{
+    return active_fatal_creature_.load( std::memory_order_acquire );
+}
+
 game_handle_runtime::game_handle_runtime(
     const game_handle_runtime_owner_ptr &owner,
     const std::size_t generation ) : owner_( owner ), generation_( generation )
@@ -194,7 +204,11 @@ std::optional<game_handle_error> game_handle::validate_creature_handle(
     if( !creature_ || creature_.get() == nullptr ) {
         return destroyed_error( kind_ );
     }
-    if( creature_->is_dead_state() ) {
+    const std::shared_ptr<const game_handle_runtime_owner> current_owner =
+        current_runtime.owner_.lock();
+    const bool allow_fatal_creature =
+        current_owner && current_owner->active_fatal_creature() == creature_.get();
+    if( creature_->is_dead_state() && !allow_fatal_creature ) {
         return dead_error( kind_ );
     }
     if( const monster *mon = creature_->as_monster(); mon != nullptr && mon->is_dead() ) {
@@ -217,7 +231,7 @@ std::optional<game_handle_error> game_handle::validate_creature_handle(
                                 current_runtime.world_runtime()->npc_lifetimes() != nullptr )
                             ? current_runtime.world_runtime()->npc_lifetimes()
                             : nullptr;
-        if( !owner || npc_identity_.resolve( *owner ) != creature_.get() ) {
+        if( !owner || npc_identity_.resolve( *owner, allow_fatal_creature ) != creature_.get() ) {
             return stale_npc_identity_error();
         }
     }
@@ -460,12 +474,12 @@ native_handle_result<vehicle_part> game_handle::resolve_vehicle_part_for_vehicle
     const std::size_t current_world_generation ) const
 {
     const native_handle_result<vehicle> owner = owner_handle.resolve_vehicle(
-            current_runtime, current_world_generation );
+                current_runtime, current_world_generation );
     if( !owner ) {
         return { nullptr, owner.error };
     }
     const native_handle_result<vehicle_part> part = resolve_vehicle_part(
-            current_runtime, current_world_generation );
+                current_runtime, current_world_generation );
     if( !part ) {
         return part;
     }
@@ -524,7 +538,7 @@ npc *resolve_exact_npc(
     std::optional<game_handle_error> &error )
 {
     const native_handle_result<Creature> resolved = handle.resolve_creature(
-            current_runtime, current_world_generation );
+                current_runtime, current_world_generation );
     if( !resolved ) {
         error = resolved.error;
         return nullptr;
@@ -563,7 +577,7 @@ Character *resolve_exact_avatar(
     std::optional<game_handle_error> &error )
 {
     const native_handle_result<Creature> resolved = handle.resolve_creature(
-            current_runtime, current_world_generation );
+                current_runtime, current_world_generation );
     if( !resolved ) {
         error = resolved.error;
         return nullptr;
@@ -604,7 +618,7 @@ monster *resolve_exact_monster(
     std::optional<game_handle_error> &error )
 {
     const native_handle_result<Creature> resolved = handle.resolve_creature(
-            current_runtime, current_world_generation );
+                current_runtime, current_world_generation );
     if( !resolved ) {
         error = resolved.error;
         return nullptr;
@@ -654,7 +668,7 @@ bool resolve_exact_item_for_character(
         return false;
     }
     const native_handle_result<item> resolved = item_handle.resolve_item(
-            current_runtime, current_world_generation );
+                current_runtime, current_world_generation );
     if( !resolved ) {
         entry = nullptr;
         error = resolved.error;
@@ -747,9 +761,9 @@ void install_game_handle_api(
 
     sol::table handles = lua.create_table();
     handles.set_function( "avatar", [
-                              current_runtime,
-                              current_world_generation,
-                              require_read
+                           current_runtime,
+                           current_world_generation,
+                           require_read
     ]() {
         require_read();
         const game_handle_runtime rt = current_runtime();

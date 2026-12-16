@@ -38,6 +38,7 @@ void Creature::set_body()
     for( const bodypart_id &bp : get_anatomy()->get_bodyparts() ) {
         body.emplace( bp.id(), bodypart( bp.id() ) );
     }
+    normalize_onfire_effects();
 }
 
 bool Creature::has_part( const bodypart_id &id, body_part_filter filter ) const
@@ -121,11 +122,12 @@ bodypart_id Creature::get_part_id( const bodypart_id &id,
     if( filter >= body_part_filter::next_best ) {
         for( const std::pair<const bodypart_str_id, bodypart> &bp : body ) {
             for( const std::pair<const bp_type, float> &mp : bp.first->limbtypes ) {
-                // if the secondary limb type matches and is better than the current
-                if( mp.first == id->primary_limb_type() && mp.second > best.second ) {
-                    // give an inflated bonus if the part sides match
-                    float bonus = id->part_side == bp.first->part_side ? 1.0f : 0.0f;
-                    best = { bp.first, mp.second + bonus };
+                if( mp.first != id->primary_limb_type() || mp.second <= 0.0f ) {
+                    continue;
+                }
+                const float score = mp.second + ( id->part_side == bp.first->part_side ? 1.0f : 0.0f );
+                if( score > best.second ) {
+                    best = { bp.first, score };
                 }
             }
         }
@@ -231,15 +233,22 @@ float Creature::get_part_wetness_percentage( const bodypart_id &id ) const
 
 void Creature::set_part_hp_cur( const bodypart_id &id, int set )
 {
+    onfire_limb_watch *const fire = onfire_limb_watch::for_creature( *this );
     const ccb::sim::WorldRuntime *const rt = world();
     const bool track_break = rt != nullptr && ( rt->controls() != nullptr ?
                              rt->controls()->controlled( *this ) : this == rt->primary_character() );
-    const bool was_broken = track_break && is_limb_broken( id );
+    const bool check_break = track_break || fire != nullptr;
+    const bool was_broken = check_break && is_limb_broken( id );
     set_part_helper( *this, id, &bodypart::set_hp_cur, set );
-    if( !was_broken && track_break && is_limb_broken( id ) && rt->events() != nullptr ) {
-        const std::optional<int> char_id = character_stable_id();
-        rt->events()->send<event_type::broken_bone>(
-            char_id ? character_id( *char_id ) : character_id(), id );
+    if( check_break && !was_broken && is_limb_broken( id ) ) {
+        if( fire != nullptr ) {
+            fire->record_break( id );
+        }
+        if( track_break && rt->events() != nullptr ) {
+            const std::optional<int> char_id = character_stable_id();
+            rt->events()->send<event_type::broken_bone>(
+                char_id ? character_id( *char_id ) : character_id(), id );
+        }
     }
 }
 
@@ -295,15 +304,22 @@ void Creature::set_part_mut_drench( const bodypart_id &id, std::pair<water_toler
 
 void Creature::mod_part_hp_cur( const bodypart_id &id, int mod )
 {
+    onfire_limb_watch *const fire = onfire_limb_watch::for_creature( *this );
     const ccb::sim::WorldRuntime *const rt = world();
     const bool track_break = rt != nullptr && ( rt->controls() != nullptr ?
                              rt->controls()->controlled( *this ) : this == rt->primary_character() );
-    const bool was_broken = track_break && is_limb_broken( id );
+    const bool check_break = track_break || fire != nullptr;
+    const bool was_broken = check_break && is_limb_broken( id );
     set_part_helper( *this, id, &bodypart::mod_hp_cur, mod );
-    if( !was_broken && track_break && is_limb_broken( id ) && rt->events() != nullptr ) {
-        const std::optional<int> char_id = character_stable_id();
-        rt->events()->send<event_type::broken_bone>(
-            char_id ? character_id( *char_id ) : character_id(), id );
+    if( check_break && !was_broken && is_limb_broken( id ) ) {
+        if( fire != nullptr ) {
+            fire->record_break( id );
+        }
+        if( track_break && rt->events() != nullptr ) {
+            const std::optional<int> char_id = character_stable_id();
+            rt->events()->send<event_type::broken_bone>(
+                char_id ? character_id( *char_id ) : character_id(), id );
+        }
     }
 }
 

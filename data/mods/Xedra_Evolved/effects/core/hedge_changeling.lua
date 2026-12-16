@@ -95,7 +95,7 @@ register_effects {
         remove_message = ccb.content.text("Your charm of protection fades away."),
         calls = {
             { "flag", "HEATPROOF" },
-            { "removes_effect", "blisters" },
+            { "flag", "THERMAL_BURN_PROTECTION" },
             { "removes_effect", "smoke_eyes" },
             { "removes_effect", "smoke_lungs" },
             { "enchantment", "INLINE_ENCH_effect_hedge_extinguish_fire_spell_self_resistance_0" },

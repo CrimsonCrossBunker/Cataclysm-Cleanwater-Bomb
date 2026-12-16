@@ -231,7 +231,8 @@ struct widget_clause {
         // Whether parse tags in this clause
         bool should_parse_tags = false;
         std::function<bool( const_dialogue const & )> condition;
-        bool meets_condition( ccb::sim::WorldRuntime *rt, const std::string &opt_var = "" ) const;
+        bool meets_condition( ccb::sim::WorldRuntime *rt,
+                              std::optional<bodypart_id> bp = std::nullopt ) const;
         bool meets_condition( ccb::sim::WorldRuntime *rt, const std::set<bodypart_id> &bps ) const;
 
         static const widget_clause *get_clause_for_id( ccb::sim::WorldRuntime *rt,

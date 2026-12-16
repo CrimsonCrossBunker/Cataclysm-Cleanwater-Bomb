@@ -71,7 +71,7 @@ hooks.define {
     kind = "action",
     params = { actor = "character" },
     run = function(p)
-        checked(services.needs.modify_raw_pain(p.actor, services.random.native_int(0, 35) + 8))
+        checked(services.needs.modify_base_pain(p.actor, services.random.native_int(0, 35) + 8))
     end,
 }
 

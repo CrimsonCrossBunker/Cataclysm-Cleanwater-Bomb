@@ -93,9 +93,11 @@ static const efftype_id effect_sleep( "sleep" );
 
 namespace do_turn_detail
 {
-void update_character_environment( Character &u, const ccb::sim::WorldRuntime &wr )
+bool update_character_environment( Character &u, const ccb::sim::WorldRuntime &wr )
 {
-    ccb::domains::character::update_bodytemp( u );
+    if( !ccb::domains::character::update_bodytemp( u, true ) ) {
+        return false;
+    }
     {
         weather_manager &weather = *( u.world() != nullptr ? u.world() : &wr )->weather();
         ccb::domains::character::update_body_wetness( u,  *weather.weather_precise );
@@ -105,6 +107,7 @@ void update_character_environment( Character &u, const ccb::sim::WorldRuntime &w
     if( calendar::once_every( u.world(), 1_minutes ) ) {
         ccb::domains::character::update_morale( u );
     }
+    return true;
 }
 } // namespace do_turn_detail
 
@@ -336,9 +339,13 @@ void process_single_monster_turn( ccb::sim::WorldRuntime &wr, Character &u, map 
             metrics.hooks_ms += elapsed_ms_since( hooks_started );
         }
         if( !critter.is_dead() ) {
+            bool keep_acting = true;
             measure( metrics.process_turn_ms, [&]() {
-                critter.process_turn();
+                keep_acting = critter.process_turn();
             } );
+            if( !keep_acting ) {
+                return;
+            }
         }
     }
 
@@ -457,9 +464,11 @@ void process_single_npc_turn( ccb::sim::WorldRuntime &wr, map &m, npc &guy, bool
     }
     ccb::domains::maps::creature_in_field( m, guy );
     if( player_controlled ) {
-        controls.process_turn( guy );
-    } else if( !guy.has_effect( effect_npc_suspend ) ) {
-        guy.process_turn();
+        if( !controls.process_turn( guy ) ) {
+            return;
+        }
+    } else if( !guy.has_effect( effect_npc_suspend ) && !guy.process_turn() ) {
+        return;
     }
     while( !player_controlled && !guy.is_dead() && ( !guy.in_sleep_state() ||
             guy.mind().activity.id() == ACT_OPERATION ||
@@ -497,11 +506,13 @@ void process_single_npc_turn( ccb::sim::WorldRuntime &wr, map &m, npc &guy, bool
                 // Updates last_updated as well, so release/unload cannot
                 // replay this interval through NPC catch-up. AI schedules
                 // must not wake or redirect a player-controlled character.
-                update_character_environment( guy, wr );
+                if( !update_character_environment( guy, wr ) ) {
+                    return;
+                }
                 ccb::domains::game::finish_character_turn( guy );
             }
-        } else {
-            guy.npc_update_body();
+        } else if( !guy.npc_update_body() ) {
+            return;
         }
     }
 

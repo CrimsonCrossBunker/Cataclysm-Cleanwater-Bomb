@@ -374,7 +374,7 @@ class npc : public npc_state_base
         void execute_action( npc_action action );
         bool is_no_go_position( const tripoint_abs_ms &p ) const;
         bool is_valid_sleep_candidate( const tripoint_bub_ms &p ) const;
-        void process_turn() override;
+        bool process_turn() override;
         using Character::invoke_item;
         bool invoke_item( item *, const tripoint_bub_ms &pt, int pre_obtain_moves ) override;
         bool invoke_item( item *used, const std::string &method ) override;
@@ -553,8 +553,20 @@ class npc : public npc_state_base
         // Lifecycle, companion missions, and identity
         void on_unload();
         void on_load( map *here );
-        void npc_update_body();
-        void update_bodytemp_and_wetness();
+        bool is_activating() const {
+            return activating;
+        }
+        bool is_replaying_effects_on_load() const {
+            return replaying_effects_on_load;
+        }
+        void clear_bodytemp_target_environment() {
+            bodytemp_target_environment.reset();
+        }
+        /**
+         * Advance temperature and drying once per active turn; throttle needs and schedule updates.
+         * Returns false if a burn reaction invalidates this NPC.
+         */
+        bool npc_update_body();
         bool get_known_to_u() const;
         void set_known_to_u( bool known );
         static bool theft_witness_compare( const npc *lhs, const npc *rhs );
@@ -585,6 +597,16 @@ class npc : public npc_state_base
         bool sees_dangerous_field( const tripoint_bub_ms &p ) const;
         bool could_move_onto( const tripoint_bub_ms &p ) const;
         std::vector<sphere> find_dangerous_explosives() const;
+        bool activating = false; // NOLINT(cata-serialize)
+        bool replaying_effects_on_load = false; // NOLINT(cata-serialize)
+        time_point last_live_environment_update = calendar::before_time_starts;
+        struct bodytemp_environment_sample {
+            tripoint_abs_ms pos;
+            units::temperature temperature;
+        };
+        std::optional<bodytemp_environment_sample> bodytemp_target_environment; // NOLINT(cata-serialize)
+
+        bool update_live_bodytemp( bool body_tick, bool consecutive_turn );
 };
 
 #endif // CATA_SRC_NPC_ENTITY_H

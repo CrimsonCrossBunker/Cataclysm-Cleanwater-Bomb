@@ -34,6 +34,8 @@
 #include "domains/character/bionics.h"
 #include "domains/combat/bonuses.h"
 #include "domains/systems/calendar.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/cata_small_literal_vector.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/character/character_attire.h"
 #include "domains/character/character_martial_arts.h"
@@ -96,6 +98,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/char_thermal_wounds_ops.h"
 
 
 static const addiction_id addiction_opiate( "opiate" );
@@ -110,6 +113,7 @@ static const efftype_id effect_dermatik( "dermatik" );
 static const efftype_id effect_fungus( "fungus" );
 static const efftype_id effect_infected( "infected" );
 static const efftype_id effect_narcosis( "narcosis" );
+static const efftype_id effect_onfire( "onfire" );
 static const efftype_id effect_paincysts( "paincysts" );
 static const efftype_id effect_recover( "recover" );
 static const efftype_id effect_sleep( "sleep" );
@@ -125,14 +129,11 @@ static const trait_id trait_PARAIMMUNE( "PARAIMMUNE" );
 void Character::on_effect_int_change( const efftype_id &eid, int intensity,
                                       const bodypart_id &bp )
 {
-    // Adrenaline can reduce perceived pain (or increase it when you enter comedown).
-    // See @ref get_perceived_pain()
-    if( eid == effect_adrenaline ) {
-        // Note that calling this does no harm if it wasn't changed.
+    mind_.morale->on_effect_int_change( eid, intensity, bp );
+    if( ( eid == effect_adrenaline || ccb::domains::character::is_pain_relief_effect( eid, bp ) ) &&
+        !ccb::domains::character::pain_reaction_scope::is_active( *this ) ) {
         on_stat_change( "perceived_pain", get_perceived_pain() );
     }
-
-    mind_.morale->on_effect_int_change( eid, intensity, bp );
     ccb::domains::character::notify_conditions_changed( *this );
 }
 
@@ -142,11 +143,11 @@ static void apply_character_bounded_effect_mods( Character &ch, effect &it,
         const bodypart_id &bp )
 {
     const time_point now = calendar::now( ch.world() );
-    const auto get_effect = [&it, is_new]( const std::string &arg, const bool red ) {
+    const auto get_effect = [&it, is_new]( const std::string & arg, const bool red ) {
         return is_new ? it.get_amount( arg, red ) : it.get_mod( arg, red );
     };
-    const auto apply_stat = [&]( const std::string &key, const int current,
-    const auto &applier, const bool skip = false ) {
+    const auto apply_stat = [&]( const std::string & key, const int current,
+    const auto & applier, const bool skip = false ) {
         const int val = get_effect( key, reduced );
         if( val == 0 || skip ) {
             return;
@@ -219,10 +220,10 @@ static void apply_character_pain_hurt_and_vitals( Character &ch, effect &it, con
         const bool reduced, const bodypart_id &bp )
 {
     const time_point now = calendar::now( ch.world() );
-    const auto get_effect = [&it, is_new]( const std::string &arg, const bool red ) {
+    const auto get_effect = [&it, is_new]( const std::string & arg, const bool red ) {
         return is_new ? it.get_amount( arg, red ) : it.get_mod( arg, red );
     };
-    const auto sizing_mod = [&]( const std::string &key ) {
+    const auto sizing_mod = [&]( const std::string & key ) {
         return it.get_sizing( key ) ?
                ccb::sim::effects::PeriodicEffectMath::compute_sizing_modifier(
                    ch.has_trait( trait_FAT ), size_to_effect_class( ch.get_size() ) ) : 1.0;
@@ -234,7 +235,7 @@ static void apply_character_pain_hurt_and_vitals( Character &ch, effect &it, con
         mod = sizing_mod( "PAIN" );
         if( is_new || it.activated( now, "PAIN", val, reduced, mod ) ) {
             const int pain_inc = bound_mod_to_vals( ch.get_pain(), val, it.get_max_val( "PAIN", reduced ), 0 );
-            ch.mod_pain( pain_inc, it.get_bp() );
+            ch.mod_pain( pain_inc, bp );
             if( pain_inc > 0 ) {
                 ccb::domains::character::add_pain_msg( ch, val, bp );
             }
@@ -309,10 +310,11 @@ static void apply_character_pain_hurt_and_vitals( Character &ch, effect &it, con
     }
 }
 
-static void dispatch_new_character_effect_lua_hooks( const Character &ch, const effect &it )
+static void dispatch_new_character_effect_lua_hooks(
+    const Character &ch, const effect &it, bodypart_id bp )
 {
     const std::string body_part =
-        it.get_bp() == bodypart_str_id::NULL_ID() ? std::string() : it.get_bp().id().str();
+        bp == bodypart_str_id::NULL_ID() ? std::string() : bp.id().str();
     const ccb::sim::scripting::DomainCallbackArgs payload = {
         { "character", static_cast<const Character *>( &ch ) },
         { "effect", ccb::sim::scripting::DomainCallbackId{ "effect", it.get_id().str() } },
@@ -334,14 +336,29 @@ static void dispatch_new_character_effect_lua_hooks( const Character &ch, const 
 
 void Character::process_one_effect( effect &it, bool is_new )
 {
+    bodypart_id bp = it.get_bp();
+    if( is_new && bp != bodypart_str_id::NULL_ID() && it.get_id() == effect_onfire ) {
+        bp = resolve_onfire_part( bp );
+        if( bp == bodypart_str_id::NULL_ID() ) {
+            return;
+        }
+    }
+    process_one_effect( it, is_new, bp );
+}
+
+void Character::process_one_effect( effect &it, bool is_new, bodypart_id bp )
+{
     if( has_flag( json_flag_FREEZE_EFFECTS ) ) {
         return;
     }
 
     const bool reduced = resists_effect( it );
-    const bodypart_id &bp = it.get_bp();
-
-    ccb::domains::character::hardcoded_effects( *this, it );
+    const bool is_fire = it.get_id() == effect_onfire;
+    const safe_reference<Creature> self = is_fire ? get_safe_reference() : safe_reference<Creature>();
+    ccb::domains::character::hardcoded_effects( *this, it, bp );
+    if( is_fire && !self ) {
+        return;
+    }
 
     for( const auto &i : it.get_miss_msgs() ) {
         ccb::domains::character::add_miss_reason( *this, i.first.translated(),
@@ -357,11 +374,13 @@ void Character::process_one_effect( effect &it, bool is_new )
     apply_character_pain_hurt_and_vitals( *this, it, is_new, reduced, bp );
 
     if( is_new ) {
-        dispatch_new_character_effect_lua_hooks( *this, it );
+        dispatch_new_character_effect_lua_hooks( *this, it, bp );
     }
 }
 
-static void remove_immune_special_effects( Character &who, map *here )
+namespace
+{
+void clear_immune_character_effects( Character &who, map *here )
 {
     if( who.has_effect( effect_darkness ) && here != nullptr && who.world() != nullptr &&
         ccb::domains::game::is_in_sunlight( *who.world(), who.pos_bub( *here ) ) ) {
@@ -372,11 +391,10 @@ static void remove_immune_special_effects( Character &who, map *here )
         who.remove_effect( effect_fungus );
         who.add_msg_if_player( m_bad, _( "We have mistakenly colonized a local guide!  Purging now." ) );
     }
-    if( who.has_trait( trait_PARAIMMUNE ) && ( who.has_effect( effect_dermatik ) ||
-            who.has_effect( effect_tapeworm ) ||
-            who.has_effect( effect_blood_spiders ) ||
-            who.has_effect( effect_bloodworms ) || who.has_effect( effect_brainworms ) ||
-            who.has_effect( effect_paincysts ) ) ) {
+    if( who.has_trait( trait_PARAIMMUNE ) &&
+        ( who.has_effect( effect_dermatik ) || who.has_effect( effect_tapeworm ) ||
+          who.has_effect( effect_blood_spiders ) || who.has_effect( effect_bloodworms ) ||
+          who.has_effect( effect_brainworms ) || who.has_effect( effect_paincysts ) ) ) {
         who.remove_effect( effect_dermatik );
         who.remove_effect( effect_tapeworm );
         who.remove_effect( effect_bloodworms );
@@ -385,10 +403,9 @@ static void remove_immune_special_effects( Character &who, map *here )
         who.remove_effect( effect_paincysts );
         who.add_msg_if_player( m_good, _( "Something writhes inside of you as it dies." ) );
     }
-    if( who.has_flag( json_flag_ACIDBLOOD ) && ( who.has_effect( effect_dermatik ) ||
-            who.has_effect( effect_bloodworms ) ||
-            who.has_effect( effect_blood_spiders ) ||
-            who.has_effect( effect_brainworms ) ) ) {
+    if( who.has_flag( json_flag_ACIDBLOOD ) &&
+        ( who.has_effect( effect_dermatik ) || who.has_effect( effect_bloodworms ) ||
+          who.has_effect( effect_blood_spiders ) || who.has_effect( effect_brainworms ) ) ) {
         who.remove_effect( effect_dermatik );
         who.remove_effect( effect_bloodworms );
         who.remove_effect( effect_blood_spiders );
@@ -398,24 +415,119 @@ static void remove_immune_special_effects( Character &who, map *here )
         who.remove_effect( effect_tapeworm );
         who.add_msg_if_player( m_good, _( "Your bowels gurgle as something inside them dies." ) );
     }
-    if( who.has_flag( json_flag_INFECTION_IMMUNE ) && ( who.has_effect( effect_bite ) ||
-            who.has_effect( effect_infected ) ||
-            who.has_effect( effect_recover ) ) ) {
+    if( who.has_flag( json_flag_INFECTION_IMMUNE ) &&
+        ( who.has_effect( effect_bite ) || who.has_effect( effect_infected ) ||
+          who.has_effect( effect_recover ) ) ) {
         who.remove_effect( effect_bite );
         who.remove_effect( effect_infected );
         who.remove_effect( effect_recover );
     }
 }
+} // namespace
 
-void Character::process_effects()
+bool Character::process_onfire_effect_group(
+    const std::map<bodypart_id, effect> &parts,
+    const safe_reference<Creature> &lifetime,
+    const std::function<void( const effect &, bodypart_id, bool )> &queue_lua_tick )
+{
+    small_literal_vector<effect_record_key, 4, size_t> fires;
+    for( const auto &[key, fire] : parts ) {
+        fires.push_back( effect_record_key{ key.to_i(), fire.identity_generation() } );
+    }
+    small_literal_vector<int, 4, size_t> ticked_fire_parts;
+    for( effect_record_key &record : fires ) {
+        if( record.generation == 0 ) {
+            continue;
+        }
+        const effect *winner = find_effect_record( effect_onfire, record );
+        if( winner == nullptr ) {
+            continue;
+        }
+        const bodypart_id key( record.part );
+        const bool fire_active = !has_flag( json_flag_FREEZE_EFFECTS );
+        if( key == bodypart_str_id::NULL_ID() ) {
+            effect tick = *winner;
+            process_one_effect( tick, false, key );
+            if( !lifetime ) {
+                return false;
+            }
+            if( effect *live = find_effect_record( effect_onfire, record ) ) {
+                if( fire_active && is_limb_broken( key ) ) {
+                    live->set_duration( 0_turns );
+                }
+                queue_lua_tick( *live, key, false );
+            }
+            continue;
+        }
+
+        bodypart_id contact = key;
+        effect_record_key winner_record = record;
+        small_literal_vector<effect_record_key *, 4, size_t> aliases;
+        if( onfire_normalization_pending ) {
+            contact = resolve_onfire_part( key );
+            const auto resolves_to_contact = [this, contact]( int part ) {
+                return resolve_onfire_part( bodypart_id( part ) ) == contact;
+            };
+            if( contact == bodypart_str_id::NULL_ID() ||
+                std::any_of( ticked_fire_parts.begin(), ticked_fire_parts.end(),
+                             resolves_to_contact ) ) {
+                continue;
+            }
+            winner = nullptr;
+            for( effect_record_key &candidate : fires ) {
+                if( candidate.generation == 0 ||
+                    bodypart_id( candidate.part ) == bodypart_str_id::NULL_ID() ||
+                    !resolves_to_contact( candidate.part ) ) {
+                    continue;
+                }
+                const effect *fire = find_effect_record( effect_onfire, candidate );
+                if( fire == nullptr ) {
+                    continue;
+                }
+                aliases.push_back( &candidate );
+                if( winner == nullptr || stronger_fire( *fire, *winner ) ||
+                    ( candidate.part == contact.to_i() && !stronger_fire( *winner, *fire ) ) ) {
+                    winner = fire;
+                    winner_record = candidate;
+                }
+            }
+        } else {
+            aliases.push_back( &record );
+        }
+        ticked_fire_parts.push_back( contact.to_i() );
+        const onfire_limb_watch limb_watch( *this, contact );
+        effect tick = *winner;
+        process_one_effect( tick, false, contact );
+        if( !lifetime ) {
+            return false;
+        }
+        if( const effect *live = find_effect_record( effect_onfire, winner_record ) ) {
+            queue_lua_tick( *live, contact, false );
+        }
+        if( fire_active && limb_watch.extinguished() ) {
+            for( effect_record_key *alias : aliases ) {
+                if( effect *live = find_effect_record( effect_onfire, *alias ) ) {
+                    live->set_duration( 0_turns );
+                }
+                alias->generation = 0;
+            }
+        } else if( winner_record.part != contact.to_i() ) {
+            ticked_fire_parts.push_back( winner_record.part );
+        }
+    }
+    return true;
+}
+
+bool Character::process_effects()
 {
     map *const here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
                       &active_map() : nullptr;
 
-    remove_immune_special_effects( *this, here );
+    clear_immune_character_effects( *this, here );
 
     // Clear hardcoded bonuses from last turn; recalculated in process_one_effect
     ccb::domains::character::clear_hardcoded_effect_stat_modifiers( *this );
+
     struct lua_effect_tick {
         std::string effect;
         std::string body_part;
@@ -424,73 +536,78 @@ void Character::process_effects()
     const bool has_lua_effect_hook =
         world() != nullptr &&
         ccb::sim::scripting::domain_script_port( world() ).has_native_hook( "on_character_effect" );
-    std::vector < lua_effect_tick > lua_effect_ticks;
-    //Human only effects
-    for( std::pair < const efftype_id, std::map < bodypart_id, effect>> &elem : *effects ) {
-        for( std::pair < const bodypart_id, effect > &_effect_it : elem.second ) {
-            process_one_effect( _effect_it.second, false );
-            if( has_lua_effect_hook &&
-                _effect_it.second.has_flag(
-                    flag_EFFECT_LUA_ON_TICK ) ) {
-                const bodypart_id body_part =
-                    _effect_it.second.get_bp();
-                lua_effect_ticks.push_back( {
-                    _effect_it.second.get_id().str(),
-                    body_part == bodypart_str_id::NULL_ID() ?
-                    std::string() : body_part.id().str(),
-                                             _effect_it.second.get_intensity()
-                } );
+    std::vector<lua_effect_tick> lua_effect_ticks;
+    const auto queue_lua_tick = [has_lua_effect_hook, &lua_effect_ticks]( const effect & e,
+    bodypart_id body_part, bool use_record_part ) {
+        if( has_lua_effect_hook && e.has_flag( flag_EFFECT_LUA_ON_TICK ) ) {
+            if( use_record_part ) {
+                body_part = e.get_bp();
             }
+            lua_effect_ticks.push_back( {
+                e.get_id().str(),
+                body_part == bodypart_str_id::NULL_ID() ? std::string() : body_part.id().str(),
+                e.get_intensity()
+            } );
         }
+    };
+
+    const safe_reference<Creature> lifetime = get_safe_reference();
+    {
+        const bool was_deferred = std::exchange( defer_onfire_normalization, true );
+        const on_out_of_scope restore_defer( [&lifetime, was_deferred]() {
+            Creature *const actor = lifetime.get();
+            if( Character *live = actor != nullptr ? actor->as_character() : nullptr ) {
+                live->defer_onfire_normalization = was_deferred;
+            }
+        } );
+        for( auto group = effects->begin(); group != effects->end(); ) {
+            if( group->first != effect_onfire ) {
+                for( auto &[bp, e] : group->second ) {
+                    process_one_effect( e, false );
+                    queue_lua_tick( e, bp, true );
+                }
+                ++group;
+                continue;
+            }
+            if( !process_onfire_effect_group( group->second, lifetime, queue_lua_tick ) ) {
+                return false;
+            }
+            group = effects->upper_bound( effect_onfire );
+        }
+    }
+    if( onfire_normalization_pending ) {
+        normalize_onfire_effects();
     }
     for( const lua_effect_tick &tick : lua_effect_ticks ) {
         ccb::sim::scripting::domain_script_port( world() ).dispatch_native_hook(
         "on_character_effect", {
-            {
-                "character",
-                static_cast < const Character * >( this )
-            },
-            {
-                "effect", ccb::sim::scripting::DomainCallbackId {
-                    "effect", tick.effect
-                }
-            },
-            {
-                "body_part", ccb::sim::scripting::DomainCallbackId {
-                    "body_part", tick.body_part
-                }
-            },
-            { "intensity", std::int64_t { tick.intensity } }
+            { "character", static_cast<const Character *>( this ) },
+            { "effect", ccb::sim::scripting::DomainCallbackId{ "effect", tick.effect } },
+            { "body_part", ccb::sim::scripting::DomainCallbackId{ "body_part", tick.body_part } },
+            { "intensity", std::int64_t{ tick.intensity } }
         } );
+        if( !lifetime ) {
+            return false;
+        }
     }
 
-    // Apply new effects from effect->effect chains
     while( !scheduled_effects.empty() ) {
         const scheduled_effect_t &effect = scheduled_effects.front();
-
-        add_effect( effect_source::empty(),
-                    effect.eff_id,
-                    effect.dur,
-                    effect.bp,
-                    effect.permanent,
-                    effect.intensity,
-                    effect.force,
-                    effect.deferred );
-
+        add_effect( effect_source::empty(), effect.eff_id, effect.dur, effect.bp,
+                    effect.permanent, effect.intensity, effect.force, effect.deferred );
         scheduled_effects.pop();
     }
 
-    // Perform immediate effect removals
     while( !terminating_effects.empty() ) {
-
         const terminating_effect_t &effect = terminating_effects.front();
-
+        const character_action_guard self( *this, true );
         remove_effect( effect.eff_id, effect.bp );
-
+        if( !self ) {
+            return false;
+        }
         terminating_effects.pop();
     }
 
-    // Being stuck in tight spaces sucks. TODO: could be expanded to apply to non-vehicle conditions.
     if( here != nullptr && will_be_cramped_in_vehicle_tile( *here, pos_abs() ) ) {
         if( !has_effect( effect_narcosis ) ) {
             complain_if_autonomous( "cramped_vehicle", 30_minutes, "<cramped_vehicle>", false );
@@ -499,10 +616,11 @@ void Character::process_effects()
         remove_effect( effect_cramped_space );
     }
 
-    Creature::process_effects();
+    return lifetime && Creature::process_effects();
 }
 
-time_duration ccb::domains::character::estimate_effect_dur( const Character &char_self,  const skill_id &relevant_skill,
+time_duration ccb::domains::character::estimate_effect_dur( const Character &char_self,
+        const skill_id &relevant_skill,
         const efftype_id &effect, const time_duration &error_magnitude,
         const time_duration &minimum_error, int threshold, const Creature &target )
 {
@@ -512,6 +630,6 @@ time_duration ccb::domains::character::estimate_effect_dur( const Character &cha
 
     time_duration estimate = std::max( zero_duration, target.get_effect_dur( effect ) +
                                        rng_float( char_self.world(),  -1, 1 ) * ( minimum_error + ( error_magnitude - minimum_error ) *
-                                           std::max( 0.0, static_cast < double >( threshold - skill_lvl ) / threshold ) ) );
+                                               std::max( 0.0, static_cast < double >( threshold - skill_lvl ) / threshold ) ) );
     return estimate;
 }

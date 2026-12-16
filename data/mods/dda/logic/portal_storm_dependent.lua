@@ -39,7 +39,7 @@ hooks.define {
         local actor = helpers.resolve_actor(p)
         helpers.msg("You suddenly feel a weight you didn't know you had on you, being lifted away.", "good", actor)
         if actor then
-            services.characters.adjust(actor, { pain = -5 })
+            services.needs.modify_base_pain(actor, -5)
         end
         return true
     end,
@@ -323,7 +323,7 @@ hooks.define {
         local actor = helpers.resolve_actor(p)
         helpers.msg("Faint sparks suddenly appear and disappear around you, as if rejecting your very existence.  Pain flares across your body.", "bad", actor)
         if actor then
-            services.characters.adjust(actor, { pain = 10 })
+            services.needs.modify_base_pain(actor, 10)
         end
         return true
     end,

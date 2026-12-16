@@ -305,6 +305,7 @@ void weather_manager::update_weather()
         temperature = w.temperature;
         winddirection = wind_direction_override ? *wind_direction_override : w.winddirection;
         windspeed = windspeed_override ? *windspeed_override : w.windpower;
+        clear_local_temp_cache();
         lightning_active = false;
         nextweather = calendar::now( wr ) + ccb::sim::random::range( player_character.world(),
                       weather_id->duration_min, weather_id->duration_max );
@@ -326,7 +327,7 @@ void weather_manager::update_weather()
         }
 
         if( weather_id->sight_penalty != old_weather->sight_penalty ) {
-            const auto dirty_caches = []( map &terrain ) {
+            const auto dirty_caches = []( map & terrain ) {
                 for( int z = terrain.min_z(); z <= terrain.max_z(); ++z ) {
                     terrain.set_transparency_cache_dirty( z );
                     terrain.set_seen_cache_dirty( z );
@@ -378,7 +379,7 @@ void catch_up_snow( omt_snow_state &pack, const tripoint_abs_omt &cell,
     ccb::sim::WorldRuntime *const wr = weather.world();
     const weather_generator &generator = weather.get_cur_weather_gen();
     const auto position = project_to<coords::ms>( cell + point( snow_cell_width / 2,
-        snow_cell_width / 2 ) );
+                          snow_cell_width / 2 ) );
     const auto climate = generator.climate_at( wr, position );
     const options_manager *const opts = wr != nullptr ? wr->options() :
                                         DynamicDataLoader::get_instance().options();
@@ -390,10 +391,11 @@ void catch_up_snow( omt_snow_state &pack, const tripoint_abs_omt &cell,
     while( start < now ) {
         const time_duration step = std::min( now - start, now - start > 7_days ? 3_hours : 1_hours );
         const w_point sample = generator.sample_weather( position, start + step / 2, seed,
-            false, &climate, wr );
+                               false, &climate, wr );
         const weather_type_id type = forced != WEATHER_NULL ? forced :
                                      generator.get_weather_conditions( wr, sample );
-        const auto climate_rate = forced == WEATHER_NULL ? weather_detail::regional_precipitation_rate( type, sample ) :
+        const auto climate_rate = forced == WEATHER_NULL ? weather_detail::regional_precipitation_rate(
+                                      type, sample ) :
                                   std::nullopt;
         const double rate = climate_rate.value_or( precip_mm_per_hour( type->precip ) );
         advance_snowpack( pack, rate,
@@ -534,7 +536,8 @@ snow_cover weather_manager::get_surface_snow_cover( const map &here,
     }
     const snow_cover cover = classify_snow( get_snow_depth_mm(
             project_to<coords::omt>( here.get_abs( position ) ) ) );
-    if( cover == snow_cover::none || ccb::domains::maps::is_open_air( here,  position ) || ccb::domains::maps::is_roofed( here,  position ) ||
+    if( cover == snow_cover::none || ccb::domains::maps::is_open_air( here,  position ) ||
+        ccb::domains::maps::is_roofed( here,  position ) ||
         here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, position ) ||
         here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, position ) ) {
         return snow_cover::none;
@@ -568,17 +571,21 @@ units::temperature weather_manager::get_temperature( const tripoint_bub_ms &loca
         return *forced_temperature;
     }
 
-    const auto &cached = temperature_cache.find( location );
+    if( !has_map ) {
+        return temperature;
+    }
+    map &here = wr->current_map();
+    const tripoint_abs_sm origin = here.get_abs_sub();
+    if( temperature_cache_map.get() != &here || temperature_cache_origin != origin ) {
+        clear_local_temp_cache();
+        temperature_cache_map = here.get_context_reference();
+        temperature_cache_origin = origin;
+    }
+    const tripoint_abs_ms absolute = here.get_abs( location );
+    const auto cached = temperature_cache.find( absolute );
     if( cached != temperature_cache.end() ) {
         return cached->second;
     }
-
-    if( !has_map ) {
-        const units::temperature temp = temperature;
-        temperature_cache.emplace( location, temp );
-        return temp;
-    }
-    const map &here = wr->current_map();
     units::temperature temp = ambient_temperature_at( here, location );
 
     if( sim_running ) {
@@ -595,7 +602,7 @@ units::temperature weather_manager::get_temperature( const tripoint_bub_ms &loca
         units::temperature_delta temp_mod;
         temp_mod = get_heat_radiation( *wr, location );
         temp_mod += get_convection_temperature( *wr, location );
-        temp_mod += get_room_heat( here.get_abs( location ) );
+        temp_mod += get_room_heat( absolute );
         if( here.inbounds( location ) && location.z() == player.z() &&
             square_dist( location.xy().raw(), player.xy().raw() ) <= 18 ) {
             temp_mod += units::from_kelvin_delta( cabin_temperature_delta( here, location ) );
@@ -608,7 +615,7 @@ units::temperature weather_manager::get_temperature( const tripoint_bub_ms &loca
         temp += temp_mod;
     }
 
-    temperature_cache.emplace( location, temp );
+    temperature_cache.emplace( absolute, temp );
     return temp;
 }
 
@@ -670,8 +677,13 @@ units::temperature weather_manager::get_area_temperature( const tripoint_abs_omt
     return entry->second;
 }
 
-void weather_manager::clear_temp_cache()
+void weather_manager::clear_local_temp_cache()
 {
     temperature_cache.clear();
+}
+
+void weather_manager::clear_temp_cache()
+{
+    clear_local_temp_cache();
     ground_temperature_cache.clear();
 }

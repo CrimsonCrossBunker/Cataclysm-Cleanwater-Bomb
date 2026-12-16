@@ -92,6 +92,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/character/char_thermal_wounds_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -194,10 +195,12 @@ int ccb::domains::character::mutation_height( const Character &char_self,  const
     int height_prereqs = 0;
     int height_prereqs2 = 0;
     for( const trait_id &prereq : mdata.prereqs ) {
-        height_prereqs = std::max( ccb::domains::character::mutation_height( char_self,  prereq ), height_prereqs );
+        height_prereqs = std::max( ccb::domains::character::mutation_height( char_self,  prereq ),
+                                   height_prereqs );
     }
     for( const trait_id &prereq : mdata.prereqs2 ) {
-        height_prereqs2 = std::max( ccb::domains::character::mutation_height( char_self,  prereq ), height_prereqs2 );
+        height_prereqs2 = std::max( ccb::domains::character::mutation_height( char_self,  prereq ),
+                                    height_prereqs2 );
     }
     return std::max( height_prereqs, height_prereqs2 ) + 1;
 }
@@ -268,6 +271,20 @@ void Character::recalculate_bodyparts()
         body_set.set( bp.id() );
     }
     body_set = enchantment_cache->modify_bodyparts( body_set );
+    const bool anatomy_changed = body.size() != body_set.count() ||
+    std::any_of( body.begin(), body.end(), [&body_set]( const auto & entry ) {
+        return !body_set.test( entry.first );
+    } );
+    std::vector<std::pair<bodypart *, bodypart_id>> previous_heat_targets;
+    if( anatomy_changed ) {
+        for( auto &[id, part] : body ) {
+            if( !part.has_heat_exposure() || !body_set.test( id ) ) {
+                continue;
+            }
+            previous_heat_targets.emplace_back(
+                &part, ccb::domains::character::thermal_wound_part( *this, id.id() ) );
+        }
+    }
     // first come up with the bodyparts that need to be removed from body
     for( auto bp_iter = body.begin(); bp_iter != body.end(); ) {
         if( !body_set.test( bp_iter->first ) ) {
@@ -282,6 +299,12 @@ void Character::recalculate_bodyparts()
             body[bp] = bodypart( bp );
         }
     }
+    for( const auto &[contact, previous_main] : previous_heat_targets ) {
+        if( previous_main != ccb::domains::character::thermal_wound_part( *this, contact->get_id() ) ) {
+            contact->reset_heat_exposure();
+        }
+    }
+    normalize_onfire_effects();
     ccb::domains::character::drench_mut_calc( *this );
     ccb::domains::character::tally_organic_size( *this );
     ccb::domains::character::recalc_limb_energy_usage( *this );
@@ -299,23 +322,24 @@ void Character::recalculate_enchantment_cache( bool update_body )
 {
     enchantment_cache->clear();
     std::optional<const_dialogue> context;
-    const auto add_enchantment = [this, &context]( const enchantment &ench ) {
+    const auto add_enchantment = [this, &context]( const enchantment & ench ) {
         if( !context.has_value() ) {
             context.emplace( get_const_talker_for( *this ), nullptr );
         }
         enchantment_cache->force_add_with_dialogue( ench, *context );
     };
 
-    ccb::domains::character::cache_visit_items_with( *this,  "is_relic", &item::is_relic, [this, &add_enchantment]( const item_location & it ) {
+    ccb::domains::character::cache_visit_items_with( *this,  "is_relic", &item::is_relic, [this,
+    &add_enchantment]( const item_location & it ) {
         if( !has_item( *it ) ) {
             return;
         }
-        for( const enchant_cache &ench : ccb::domains::items::get_proc_enchantments( *(it) ) ) {
+        for( const enchant_cache &ench : ccb::domains::items::get_proc_enchantments( *( it ) ) ) {
             if( ench.is_active_for_owned_item( *this, *it ) ) {
                 enchantment_cache->force_add( ench );
             }
         }
-        for( const enchantment &ench : ccb::domains::items::get_defined_enchantments( *(it) ) ) {
+        for( const enchantment &ench : ccb::domains::items::get_defined_enchantments( *( it ) ) ) {
             if( ench.is_active_for_owned_item( *this, *it ) ) {
                 add_enchantment( ench );
             }
@@ -445,8 +469,10 @@ void update_corrupted_on_add( Character &char_self, const trait_id &mut )
 
 void ccb::domains::character::update_cached_mutations( Character &char_self )
 {
-    const std::vector < trait_id > &new_muts = char_self.body_state().new_mutation_cache->get_mutations();
-    const std::vector < trait_id > &old_muts = char_self.body_state().old_mutation_cache->get_mutations();
+    const std::vector < trait_id > &new_muts =
+        char_self.body_state().new_mutation_cache->get_mutations();
+    const std::vector < trait_id > &old_muts =
+        char_self.body_state().old_mutation_cache->get_mutations();
     if( char_self.body_state().my_mutations_dirty.empty() ) {
         if( char_self.body_state().cached_mutations.empty() ) {
             // migration from old save
@@ -495,7 +521,8 @@ void ccb::domains::character::update_cached_mutations( Character &char_self )
     char_self.body_state().my_mutations_dirty.clear();
     char_self.body_state().old_mutation_cache = char_self.body_state().new_mutation_cache;
     char_self.body_state().new_mutation_cache->clear();
-    if( char_self.body_state().mutations_to_add.empty() && char_self.body_state().mutations_to_remove.empty() ) {
+    if( char_self.body_state().mutations_to_add.empty() &&
+        char_self.body_state().mutations_to_remove.empty() ) {
         // Quick bail out as no changes happened.
         return;
     }
@@ -626,12 +653,14 @@ void Character::on_stat_change( const std::string &stat, int value )
     mind_.morale->on_stat_change( stat, value );
 }
 
-bool ccb::domains::character::has_opposite_trait( const Character &char_self,  const trait_id &flag )
+bool ccb::domains::character::has_opposite_trait( const Character &char_self,
+        const trait_id &flag )
 {
     return !ccb::domains::character::get_opposite_traits( char_self,  flag ).empty();
 }
 
-std::unordered_set < trait_id > ccb::domains::character::get_opposite_traits( const Character &char_self,  const trait_id &flag )
+std::unordered_set < trait_id > ccb::domains::character::get_opposite_traits(
+    const Character &char_self,  const trait_id &flag )
 {
     std::unordered_set < trait_id > traits;
     for( const trait_id &i : flag->cancels ) {
@@ -639,7 +668,8 @@ std::unordered_set < trait_id > ccb::domains::character::get_opposite_traits( co
             traits.insert( i );
         }
     }
-    for( const std::pair < const trait_id, Character::trait_data > &mut : char_self.body_state().cached_mutations ) {
+    for( const std::pair < const trait_id, Character::trait_data > &mut :
+         char_self.body_state().cached_mutations ) {
         for( const trait_id &canceled_trait : mut.first->cancels ) {
             if( canceled_trait == flag ) {
                 traits.insert( mut.first );

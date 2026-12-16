@@ -4,7 +4,7 @@
   "inventory_kind": "json_object_types",
   "source": {
     "project": "Cataclysm-Cleanwater-Bomb",
-    "source_fingerprint": "sha256:db06582cf42317197472873c3dd13943802107f15cb6da89a76c0578c9296486",
+    "source_fingerprint": "sha256:20e1611a4e0ab65d8a4d71d91b720a9a95814720e384148e38e5bf5c862b5bf5",
     "contract_roots": [
       "data/core",
       "data/json",
@@ -147,7 +147,7 @@
     ],
     "observed_not_registered": [],
     "tracked_json_files": 92,
-    "top_level_objects": 1018,
+    "top_level_objects": 1020,
     "top_level_objects_without_string_type": 0,
     "schema_complete_types": 0
   },
@@ -1549,7 +1549,7 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 8,
+        "occurrences": 9,
         "examples": [
           {
             "path": "data/mods/TEST_DATA/bionics.json",
@@ -4964,7 +4964,7 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 34,
+        "occurrences": 35,
         "examples": [
           {
             "path": "data/mods/TEST_DATA/container_spawn_test.json",

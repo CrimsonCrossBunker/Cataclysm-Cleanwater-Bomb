@@ -145,7 +145,7 @@ end)
 ccb.runtime.handler("consume_goblin_fruit_no_drunk", function(context)
     local character = context.character
     apply_effect(character, "effect_goblin_fruit_no_drunk", 1)
-    checked(services.needs.modify_raw_pain(character, 10))
+    checked(services.needs.modify_base_pain(character, 10))
 end)
 
 ccb.runtime.handler("consume_goblin_fruit_no_rotten_food", function(context)
@@ -155,7 +155,7 @@ end)
 
 ccb.runtime.handler("consume_goblin_fruit_pain", function(context)
     local character = context.character
-    checked(services.needs.modify_raw_pain(character, -5))
+    checked(services.needs.modify_base_pain(character, -5))
 end)
 
 ccb.runtime.handler("consume_goblin_fruit_perception", function(context)

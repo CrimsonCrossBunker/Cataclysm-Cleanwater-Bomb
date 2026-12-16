@@ -87,6 +87,7 @@ ccb.content.add(ccb.content.Bionic {
     over_time_energy_millijoules = 20000,
     charge_time_turns = 60,
     flags = { "BIONIC_TOGGLED" },
+    active_flags = { "POWERED_THERMAL_PAIN_RELIEF" },
     enchantments = { "BIONIC_ENCH_afs_healing_injection_0" },
 })
 ccb.content.add(ccb.content.Bionic {

@@ -6,6 +6,7 @@
 
 #include "domains/character/avatar_action.h"
 #include "domains/character/bodypart.h"
+#include "domains/character/character_action_guard.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/creatures/creature.h"
 #include "domains/systems/debug.h"
@@ -40,6 +41,52 @@ map &target_map( const Creature &who )
         throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
     return who.world()->current_map();
+}
+
+bool select_wound_fix_requirements(
+    player_activity &act,
+    Character &who,
+    const bodypart_id &part_id,
+    const requirement_data &reqs,
+    std::vector<comp_selection<item_comp>> &sel_items,
+    std::vector<comp_selection<tool_comp>> &sel_tools )
+{
+    const temp_crafting_inventory &inv = who.crafting_inventory();
+    if( !reqs.can_make_with_inventory( &who, inv, is_crafting_component ) ) {
+        ccb::sim::messages::push( who.world(),  m_info, _( "You are currently unable to heal the %s." ),
+                                  part_id->name.translated() );
+        act.set_to_null();
+        return false;
+    }
+    temp_crafting_inventory map_inv;
+    map_inv.form_from_map( who.pos_bub(), pickup_range, &who );
+    sel_items.reserve( reqs.get_components().size() );
+    for( const auto &e : reqs.get_components() ) {
+        comp_selection<item_comp> sel =
+            ccb::domains::character::select_item_component( who, e, 1, map_inv );
+        if( sel.use_from == usage_from::cancel ) {
+            const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( who.world() );
+            if( cs == nullptr || !cs->has_pending_choice() ) {
+                act.set_to_null();
+            }
+            return false;
+        }
+        sel_items.push_back( std::move( sel ) );
+    }
+    sel_tools.reserve( reqs.get_tools().size() );
+    for( const auto &e : reqs.get_tools() ) {
+        comp_selection<tool_comp> sel =
+            ccb::domains::character::select_tool_component( who, e, 1, map_inv );
+        if( sel.use_from == usage_from::cancel ) {
+            const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( who.world() );
+            if( cs == nullptr || !cs->has_pending_choice() ) {
+                act.set_to_null();
+            }
+            return false;
+        }
+        sel_tools.push_back( std::move( sel ) );
+    }
+    return true;
 }
 } // namespace
 
@@ -361,92 +408,112 @@ void fix_wound_activity_actor::start( player_activity &act, Character & )
 
 void fix_wound_activity_actor::finish( player_activity &act, Character &who )
 {
-    bodypart *bp = who.get_part( healed_bp );
+    const bodypart_id part_id = healed_bp;
+    const wound_type_id wound_id = mended_wound;
+    const wound_fix_id method = mending_method;
+    if( !who.has_part( part_id ) ) {
+        act.set_to_null();
+        return;
+    }
+    bodypart *bp = who.get_part( part_id );
 
-    if( !bp->has_wound( mended_wound ) ) {
+    if( !bp->has_wound( wound_id ) ) {
         // wound naturally disappeared while we tried to treat it
         act.set_to_null();
         return;
     }
-    if( mending_method.is_empty() ) {
+    if( method.is_empty() ) {
         debugmsg( "missing wound fix for ACT_TREAT_WOUND." );
         act.set_to_null();
         return;
     }
-    if( !mending_method.is_valid() ) {
-        debugmsg( "invalid wound fix '%s' for ACT_TREAT_WOUND.", mending_method.str() );
+    if( !method.is_valid() ) {
+        debugmsg( "invalid wound fix '%s' for ACT_TREAT_WOUND.", method.str() );
         act.set_to_null();
         return;
     }
-    const wound_fix &fix = *mending_method;
+    const wound_fix &fix = *method;
     const requirement_data &reqs = fix.get_requirements();
-    const temp_crafting_inventory &inv = who.crafting_inventory();
-    if( !reqs.can_make_with_inventory( &who, inv, is_crafting_component ) ) {
-        ccb::sim::messages::push( who.world(),  m_info, _( "You are currently unable to heal the %s." ),
-                                  healed_bp->name.translated() );
-        act.set_to_null();
-        return;
-    }
-    temp_crafting_inventory map_inv;
-    map_inv.form_from_map( who.pos_bub(), pickup_range, &who );
     std::vector<comp_selection<item_comp>> sel_items;
-    sel_items.reserve( reqs.get_components().size() );
-    for( const auto &e : reqs.get_components() ) {
-        comp_selection<item_comp> sel =
-            ccb::domains::character::select_item_component( who, e, 1, map_inv );
-        if( sel.use_from == usage_from::cancel ) {
-            const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( who.world() );
-            if( cs == nullptr || !cs->has_pending_choice() ) {
-                act.set_to_null();
-            }
-            return;
-        }
-        sel_items.push_back( std::move( sel ) );
-    }
     std::vector<comp_selection<tool_comp>> sel_tools;
-    sel_tools.reserve( reqs.get_tools().size() );
-    for( const auto &e : reqs.get_tools() ) {
-        comp_selection<tool_comp> sel =
-            ccb::domains::character::select_tool_component( who, e, 1, map_inv );
-        if( sel.use_from == usage_from::cancel ) {
-            const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( who.world() );
-            if( cs == nullptr || !cs->has_pending_choice() ) {
-                act.set_to_null();
-            }
-            return;
-        }
-        sel_tools.push_back( std::move( sel ) );
+    if( !select_wound_fix_requirements( act, who, part_id, reqs, sel_items, sel_tools ) ) {
+        return;
     }
     act.set_to_null();
+    const character_action_guard lifetime( who );
+    const std::uint64_t activity_identity = act.identity_generation();
+    const std::uint64_t limb_identity = bp->identity_generation();
+    const auto can_finish = [&]() {
+        return lifetime && act.identity_generation() == activity_identity;
+    };
+    const auto find_limb = [&]() -> bodypart * {
+        if( !can_finish() || !who.has_part( part_id ) ) {
+            return nullptr;
+        }
+        bodypart *current = who.get_part( part_id );
+        return current->identity_generation() == limb_identity ? current : nullptr;
+    };
     for( const comp_selection<item_comp> &sel : sel_items ) {
         who.consume_items( sel, 1 );
+        if( !find_limb() ) {
+            return;
+        }
     }
     for( const comp_selection<tool_comp> &sel : sel_tools ) {
         ccb::domains::character::consume_tools( who, sel, 1 );
+        if( !find_limb() ) {
+            return;
+        }
     }
     who.invalidate_crafting_inventory();
+    bp = find_limb();
+    if( bp == nullptr || !bp->has_wound( wound_id ) ) {
+        return;
+    }
+    bool removed_burn = false;
 
     for( const wound_type_id &id : fix.wounds_removed ) {
+        removed_burn |= bodypart::is_thermal_wound( id ) && bp->has_wound( id );
         bp->remove_wound( id );
     }
 
     for( const wound_type_id &id : fix.wounds_added ) {
-        bp->add_wound( id );
+        if( bodypart::is_thermal_wound( id ) ) {
+            who.apply_wound( part_id, id );
+            bp = find_limb();
+            if( bp == nullptr ) {
+                return;
+            }
+        } else {
+            bp->add_wound( id );
+        }
     }
 
     if( fix.mod_hp ) {
         bp->mod_hp_cur( fix.mod_hp );
     }
+    if( removed_burn ) {
+        who.on_stat_change( "perceived_pain", who.get_perceived_pain() );
+        if( !can_finish() ) {
+            return;
+        }
+    }
 
     for( const auto& [skill_id, level] : fix.skills ) {
         who.practice( skill_id, 10, static_cast<int>( level * 1.25 ) );
+        if( !can_finish() ) {
+            return;
+        }
     }
 
     for( const wound_proficiency &wound_prof : fix.proficiencies ) {
         who.practice_proficiency( wound_prof.prof, fix.time );
+        if( !can_finish() ) {
+            return;
+        }
     }
 
-    ccb::sim::messages::push( who.world(),  m_good, fix.success_msg.translated() );
+    ccb::sim::messages::push( who.world(), m_good, fix.success_msg.translated() );
 }
 
 void fix_wound_activity_actor::serialize( JsonOut &jsout ) const

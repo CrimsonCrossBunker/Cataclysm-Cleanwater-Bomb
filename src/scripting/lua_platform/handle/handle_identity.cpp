@@ -280,7 +280,13 @@ game_handle game_handle::from_creature(
                       ? runtime.world_runtime()->npc_lifetimes()
                       : nullptr;
         if( owner != nullptr ) {
-            result.npc_identity_ = owner->acquire( *npc_value );
+            const std::shared_ptr<const game_handle_runtime_owner> current_owner =
+                runtime.owner_.lock();
+            const bool allow_fatal =
+                current_owner && current_owner->active_fatal_creature() == &value;
+            result.npc_identity_ = allow_fatal
+                                   ? owner->track_active( *npc_value, true )
+                                   : owner->acquire( *npc_value );
         }
         result.npc_stable_id_ = npc_value->getID().get_value();
         result.locator_.stable_id = *result.npc_stable_id_;

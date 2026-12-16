@@ -330,7 +330,7 @@ hooks.define({
 local function run_feedback_burn(actor)
     helpers.msg("As you unleash your powers, you feel a burning sensation in your veins!", "bad", actor)
     if actor then
-        services.characters.adjust(actor, { pain = math.floor(helpers.rand_int(0, 4) + 1) })
+        services.needs.modify_base_pain(actor, math.floor(helpers.rand_int(0, 4) + 1))
     end
 end
 
@@ -360,7 +360,7 @@ hooks.define({
            and helpers.prob(helpers.vitamin(actor, "vitamin_psionic_drain"), 250) then
             helpers.msg("As you concentrate on your powers, you feel a burning sensation in your veins!", "bad", actor)
             if actor then
-                services.characters.adjust(actor, { pain = math.floor(helpers.rand_int(0, 4) + 1) })
+                services.needs.modify_base_pain(actor, math.floor(helpers.rand_int(0, 4) + 1))
             end
             return true
         end

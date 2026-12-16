@@ -647,6 +647,20 @@ return {
         calls = { { "modifier", "speed", "amount", { per_intensity = -1 } } },
     },
     {
+        id = "pain_relief",
+        name = "",
+        description = "",
+        maximum_intensity = 2147483647,
+        rating = "good",
+    },
+    {
+        id = "pain_ceiling",
+        name = "",
+        description = "",
+        maximum_intensity = 2147483647,
+        rating = "good",
+    },
+    {
         id = "happy",
         name = ccb.content.text("Happy"),
         description = ccb.content.text("Life is good."),

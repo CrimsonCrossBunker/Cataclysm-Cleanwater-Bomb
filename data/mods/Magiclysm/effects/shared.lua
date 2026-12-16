@@ -74,7 +74,6 @@ content.upsert_effect_type(content.EffectType {
     rating = "good",
     show_in_info = true,
 }
-    :flag("HEAT_IMMUME")
+    :flag("THERMAL_BURN_PROTECTION")
     :removes_effect("onfire")
-    :blocks_effect("blisters")
     :enchantment("INLINE_ENCH_effect_flame_immunity_0"))

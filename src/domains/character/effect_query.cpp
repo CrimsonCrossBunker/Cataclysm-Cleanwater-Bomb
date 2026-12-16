@@ -20,6 +20,7 @@
 #include "domains/game/init.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/mod_manager.h"
+#include "domains/systems/object_identity.h"
 #include "domains/systems/options.h"
 #include "domains/systems/output_text.h"
 #include "domains/systems/rng.h"
@@ -32,7 +33,7 @@ enum class cata_variant_type : int;
 static const efftype_id effect_bandaged( "bandaged" );
 static const efftype_id effect_disinfected( "disinfected" );
 
-effect effect::null_effect;
+const effect effect::null_effect;
 
 bool effect::is_null() const
 {
@@ -83,12 +84,13 @@ static void append_effect_stat_mods( const effect &eff, const bool reduced, std:
         const char *neg_fmt;
     };
     static constexpr std::array<stat_fmt, 5> stats = {{
-        { "STR", translate_marker( "Strength <color_white>+%d</color>; " ), translate_marker( "Strength <color_white>%d</color>; " ) },
-        { "DEX", translate_marker( "Dexterity <color_white>+%d</color>; " ), translate_marker( "Dexterity <color_white>%d</color>; " ) },
-        { "PER", translate_marker( "Perception <color_white>+%d</color>; " ), translate_marker( "Perception <color_white>%d</color>; " ) },
-        { "INT", translate_marker( "Intelligence <color_white>+%d</color>; " ), translate_marker( "Intelligence <color_white>%d</color>; " ) },
-        { "SPEED", translate_marker( "Speed <color_white>+%d</color>; " ), translate_marker( "Speed <color_white>%d</color>; " ) },
-    }};
+            { "STR", translate_marker( "Strength <color_white>+%d</color>; " ), translate_marker( "Strength <color_white>%d</color>; " ) },
+            { "DEX", translate_marker( "Dexterity <color_white>+%d</color>; " ), translate_marker( "Dexterity <color_white>%d</color>; " ) },
+            { "PER", translate_marker( "Perception <color_white>+%d</color>; " ), translate_marker( "Perception <color_white>%d</color>; " ) },
+            { "INT", translate_marker( "Intelligence <color_white>+%d</color>; " ), translate_marker( "Intelligence <color_white>%d</color>; " ) },
+            { "SPEED", translate_marker( "Speed <color_white>+%d</color>; " ), translate_marker( "Speed <color_white>%d</color>; " ) },
+        }
+    };
     for( const stat_fmt &s : stats ) {
         const int tmp = eff.get_avg_mod( s.key, reduced );
         if( tmp > 0 ) {
@@ -111,17 +113,18 @@ static void append_effect_frequency_summary( const effect &eff, const bool reduc
         const char *neg_label;
     };
     static constexpr std::array<freq_spec, 10> specs = {{
-        { "PAIN", translate_marker( "pain" ), translate_marker( "pain" ) },
-        { "HURT", translate_marker( "damage" ), translate_marker( "damage" ) },
-        { "STAMINA", translate_marker( "stamina recovery" ), translate_marker( "sleepiness" ) },
-        { "THIRST", translate_marker( "thirst" ), translate_marker( "quench" ) },
-        { "HUNGER", translate_marker( "hunger" ), translate_marker( "sate" ) },
-        { "SLEEPINESS", translate_marker( "sleepiness" ), translate_marker( "rest" ) },
-        { "FOCUS", translate_marker( "focus" ), translate_marker( "distraction" ) },
-        { "COUGH", translate_marker( "coughing" ), translate_marker( "coughing" ) },
-        { "VOMIT", translate_marker( "vomiting" ), translate_marker( "vomiting" ) },
-        { "SLEEP", translate_marker( "blackouts" ), translate_marker( "blackouts" ) },
-    }};
+            { "PAIN", translate_marker( "pain" ), translate_marker( "pain" ) },
+            { "HURT", translate_marker( "damage" ), translate_marker( "damage" ) },
+            { "STAMINA", translate_marker( "stamina recovery" ), translate_marker( "sleepiness" ) },
+            { "THIRST", translate_marker( "thirst" ), translate_marker( "quench" ) },
+            { "HUNGER", translate_marker( "hunger" ), translate_marker( "sate" ) },
+            { "SLEEPINESS", translate_marker( "sleepiness" ), translate_marker( "rest" ) },
+            { "FOCUS", translate_marker( "focus" ), translate_marker( "distraction" ) },
+            { "COUGH", translate_marker( "coughing" ), translate_marker( "coughing" ) },
+            { "VOMIT", translate_marker( "vomiting" ), translate_marker( "vomiting" ) },
+            { "SLEEP", translate_marker( "blackouts" ), translate_marker( "blackouts" ) },
+        }
+    };
 
     std::vector<std::string> constant;
     std::vector<std::string> frequent;
@@ -245,6 +248,14 @@ std::string effect::disp_mod_source_info( const mod_manager *const mman ) const
     return get_origin( eff_type->src, mman );
 }
 
+std::uint64_t effect::identity_generation() const noexcept
+{
+    if( identity.value == 0 ) {
+        identity.value = ccb::domains::systems::next_object_identity_generation();
+    }
+    return identity.value;
+}
+
 static bool effect_is_blocked( const efftype_id &e, const effects_map &eff_map )
 {
     for( const auto &eff_grp : eff_map ) {
@@ -263,6 +274,16 @@ void effect::decay( std::vector<efftype_id> &rem_ids, std::vector<bodypart_id> &
                     const time_point &time, const bool player, const effects_map &eff_map,
                     const ccb::sim::WorldRuntime *const world )
 {
+    if( decay( time, player, eff_map, world ) ) {
+        rem_ids.push_back( get_id() );
+        rem_bps.push_back( get_bp() );
+    }
+}
+
+bool effect::decay( const time_point &time, const bool player, const effects_map &eff_map,
+                    const ccb::sim::WorldRuntime *const world )
+{
+    bool expired = false;
     // Decay intensity if supposed to do so, removing effects at zero intensity
     if( intensity > 0 && eff_type->int_decay_tick != 0 &&
         to_turn<int>( time ) % eff_type->int_decay_tick == 0 &&
@@ -270,20 +291,16 @@ void effect::decay( std::vector<efftype_id> &rem_ids, std::vector<bodypart_id> &
         if( eff_type->int_decay_step <= 0 || !effect_is_blocked( eff_type->id, eff_map ) ) {
             set_intensity( intensity + eff_type->int_decay_step, player, world );
         }
-        if( intensity <= 0 ) {
-            rem_ids.push_back( get_id() );
-            rem_bps.push_back( bp.id() );
-        }
+        expired = intensity <= 0;
     }
 
-    // Add to removal list if duration is <= 0
-    // Decay duration if not permanent
     if( duration <= 0_turns ) {
-        rem_ids.push_back( get_id() );
-        rem_bps.push_back( bp.id() );
-    } else if( !is_permanent() ) {
+        return true;
+    }
+    if( !is_permanent() ) {
         mod_duration( -1_turns, player );
     }
+    return expired;
 }
 
 bool effect::use_part_descs() const

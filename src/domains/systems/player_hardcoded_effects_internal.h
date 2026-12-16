@@ -11,7 +11,7 @@ class effect;
 namespace ccb::internal::hardcoded_effects_split
 {
 
-void eff_fun_onfire( Character &u, effect &it );
+void eff_fun_onfire( Character &u, const effect &it, bodypart_id bp );
 void eff_fun_spores( Character &u, effect &it );
 void eff_fun_antifungal( Character &u, effect & );
 void eff_fun_fake_common_cold( Character &u, effect & );

@@ -176,67 +176,9 @@ const std::vector<wound> &bodypart::get_wounds() const
     return wounds;
 }
 
-std::vector<wound> &bodypart::get_wounds()
+void bodypart::add_wound( const wound &existing )
 {
-    return wounds;
-}
-
-void bodypart::add_or_worsen_wound( const wound_type_id wd,
-                                    const ccb::sim::WorldRuntime *world )
-{
-    wound wo = wound( wd, world );
-    add_or_worsen_wound( wo, world );
-}
-
-void bodypart::add_or_worsen_wound( const wound &wd,
-                                    const ccb::sim::WorldRuntime *world )
-{
-    const std::vector<wound_progress> &wound_progression = wd.type->wound_progression;
-
-    // todo: move one_in( 2 ) to something more reasonable
-    // maybe checking hit_size of a limb against some new wound size property?
-    if( has_wound( wd.type ) && !wound_progression.empty() && ccb::sim::random::chance( world,  2 ) ) {
-        for( const wound_progress &wdp : wound_progression ) {
-            if( ccb::sim::random::ratio( world,  wdp.chance, 100 ) ) {
-
-                const wound *old_wound = get_wound( wd.type );
-                wound new_wound = wound( wdp.id, world );
-                new_wound += *old_wound;
-
-                add_msg_debug( debugmode::DF_WOUNDS,
-                               "at bodypart %s, wound %s (pain %d, duration %s) progresses to wound %s (pain %d, duration %s).",
-                               id.str(),
-                               wd.type.str(),
-                               wd.get_pain(),
-                               to_string_writable( wd.get_healing_time() ),
-                               new_wound.type.str(),
-                               new_wound.get_pain(),
-                               to_string_writable( new_wound.get_healing_time() )
-                             );
-
-                remove_wound( *old_wound );
-                add_wound( new_wound );
-                return;
-            }
-        }
-
-    } else {
-
-        add_msg_debug( debugmode::DF_WOUNDS,
-                       "at bodypart %s, adding wound %s (pain %d, duration %s).",
-                       id.str(),
-                       wd.type.str(),
-                       wd.get_pain(),
-                       to_string_writable( wd.get_healing_time() )
-                     );
-
-        add_wound( wd );
-    }
-}
-
-void bodypart::add_wound( const wound &wd )
-{
-    wounds.emplace_back( wd );
+    wounds.push_back( existing );
 }
 
 void bodypart::add_wound( const wound_type_id wd )
@@ -278,31 +220,35 @@ void bodypart::remove_wound( const wound wd )
     const auto it = std::find( wounds.begin(), wounds.end(), wd );
     if( it != wounds.end() ) {
         wounds.erase( it );
+        on_wound_removed( is_thermal_wound( wd.type ) );
     }
 }
 
 void bodypart::remove_wound( const wound_type_id wd )
 {
-    const auto it = std::find_if( wounds.begin(), wounds.end(), [wd]( const wound & existing_wound ) {
-        return existing_wound.type == wd;
-    } );
-    if( it != wounds.end() ) {
-        wounds.erase( it );
-    }
+    on_wound_removed( erase_wound( wd ) && is_thermal_wound( wd ) );
 }
 
 void bodypart::remove_all_wounds_of_type( const wound_type_id wd )
 {
+    const std::size_t count_before = wounds.size();
     wounds.erase( std::remove_if( wounds.begin(), wounds.end(), [wd]( const wound & existing_wound ) {
         return existing_wound.type == wd;
     } ), wounds.end() );
+    on_wound_removed( wounds.size() != count_before && is_thermal_wound( wd ) );
 }
 
-void bodypart::update_wounds( time_duration time_passed )
+void bodypart::update_wounds( time_duration time_passed, bool freeze_thermal )
 {
-    wounds.erase( std::remove_if( wounds.begin(), wounds.end(), [time_passed]( wound & wd ) {
-        return wd.update_wound( time_passed );
+    bool removed_thermal_wound = false;
+    wounds.erase( std::remove_if( wounds.begin(), wounds.end(),
+    [time_passed, freeze_thermal, &removed_thermal_wound]( wound & wd ) {
+        const bool thermal = is_thermal_wound( wd.type );
+        const bool healed = !( freeze_thermal && thermal ) && wd.update_wound( time_passed );
+        removed_thermal_wound = removed_thermal_wound || ( healed && thermal );
+        return healed;
     } ), wounds.end() );
+    on_wound_removed( removed_thermal_wound );
 }
 
 int bodypart::get_hp_cur() const
@@ -487,6 +433,9 @@ void bodypart::serialize( JsonOut &json ) const
 {
     json.start_object();
     json.member( "id", id );
+    if( rewind_identity != 0 ) {
+        json.member( "rewind_identity", rewind_identity );
+    }
     json.member( "hp_cur", hp_cur );
     json.member( "hp_max", hp_max );
     json.member( "healed_total", healed_total );
@@ -497,6 +446,15 @@ void bodypart::serialize( JsonOut &json ) const
     json.member( "temp_cur", units::to_legacy_bodypart_temp( temp_cur ) );
     json.member( "temp_conv", units::to_legacy_bodypart_temp( temp_conv ) );
     json.member( "frostbite_timer", frostbite_timer );
+    if( heat_exposure > 0_turns ) {
+        json.member( "heat_exposure", heat_exposure );
+    }
+    if( last_heat_exposure_update != calendar::before_time_starts ) {
+        json.member( "last_heat_exposure_update", last_heat_exposure_update );
+    }
+    if( thermal_wound_cleared ) {
+        json.member( "thermal_wound_cleared", true );
+    }
 
     json.member( "wounds", wounds );
 
@@ -506,6 +464,8 @@ void bodypart::serialize( JsonOut &json ) const
 void bodypart::deserialize( const JsonObject &jo )
 {
     jo.read( "id", id, true );
+    rewind_identity = 0;
+    jo.read( "rewind_identity", rewind_identity, true );
     jo.read( "hp_cur", hp_cur, true );
     jo.read( "hp_max", hp_max, true );
     jo.read( "healed_total", healed_total );
@@ -520,9 +480,15 @@ void bodypart::deserialize( const JsonObject &jo )
         temp_conv = units::from_legacy_bodypart_temp( legacy_temp_conv );
     }
     jo.read( "frostbite_timer", frostbite_timer, true );
+    heat_exposure = 0_turns;
+    jo.read( "heat_exposure", heat_exposure );
+    heat_exposure = std::clamp( heat_exposure, 0_turns, 2_minutes );
+    last_heat_exposure_update = calendar::before_time_starts;
+    jo.read( "last_heat_exposure_update", last_heat_exposure_update );
 
     jo.read( "wounds", wounds );
-
+    thermal_wound_cleared = false;
+    jo.read( "thermal_wound_cleared", thermal_wound_cleared );
 }
 
 void stat_hp_mods::load( const JsonObject &jsobj )

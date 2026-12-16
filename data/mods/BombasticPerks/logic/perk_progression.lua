@@ -314,7 +314,12 @@ hooks.define {
         end
         local actor = helpers.resolve_actor(p.actor)
         if actor then
-            services.characters.adjust(actor, { pain = -2 })
+            services.needs.relieve_pain(
+                actor,
+                2,
+                services.types.id("effect", "effect_perk_blood_drinking_thermal_relief"),
+                services.time.duration_from_turns(120)
+            )
         end
         hooks.call("bombastic_perks:perk_progression.perk_blood_drinking_heal_hp_check", { actor = actor })
         return true

@@ -33,6 +33,10 @@ void require_id_kind( const script_game_id &id, const std::string &kind,
 int effect_limit( const sol::optional<int> &requested, const std::string &api_name );
 std::optional<bodypart_id> effect_body_part( const std::optional<script_game_id> &requested,
         const std::string &api_name );
+sol::table snapshot_effect_record( sol::state_view lua, const effect &snapshot,
+                                   const time_point &now = calendar::turn_zero,
+                                   const mod_manager *mman = nullptr,
+                                   const ccb::sim::WorldRuntime *world = nullptr );
 sol::table snapshot_effect( sol::state_view lua, const effect &entry,
                             const time_point &now = calendar::turn_zero,
                             const mod_manager *mman = nullptr,

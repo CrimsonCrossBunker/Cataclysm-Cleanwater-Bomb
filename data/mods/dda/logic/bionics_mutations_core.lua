@@ -403,7 +403,7 @@ hooks.define({
         end
         H.msg("Your malfunctioning bionic causes you to spasm and fall to the floor!", "bad", actor)
         H.play_sound_if_audible("elec_crackle_high", "bionics", 100)
-        H.adjust_char(actor, { pain = 1 })
+        H.mod_base_pain(actor, 1)
         H.add_effect(actor, "stunned", 1)
         H.add_effect(actor, "downed", 1, nil, nil, true)
         return true

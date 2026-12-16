@@ -14,7 +14,7 @@ class WorldRuntime;
 
 namespace do_turn_detail
 {
-void update_character_environment( Character &u, const ccb::sim::WorldRuntime &wr );
+bool update_character_environment( Character &u, const ccb::sim::WorldRuntime &wr );
 void monmove( ccb::sim::WorldRuntime &wr, Character &u );
 void overmap_npc_move( ccb::sim::WorldRuntime &wr, const Character &u );
 } // namespace do_turn_detail

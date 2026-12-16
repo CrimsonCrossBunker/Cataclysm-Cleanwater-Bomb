@@ -326,7 +326,7 @@ hooks.define {
         end
         local actor = helpers.resolve_actor(p.actor)
         if actor then
-            services.characters.adjust(actor, { pain = -5 })
+            services.needs.modify_base_pain(actor, -5)
         end
         for _, bp in ipairs(HEAL_LIMBS) do
             helpers.set_char_hp(actor, bp, 3 + services.random.native_int(0, 4), "+=")

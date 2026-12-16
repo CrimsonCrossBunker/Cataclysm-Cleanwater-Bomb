@@ -12,8 +12,10 @@
 #include "domains/systems/units.h"
 #include <algorithm>
 #include <climits>
+#include <cstdint>
 #include <iterator>
 #include <optional>
+#include <vector>
 
 #include "domains/character/avatar_action.h"
 #include "domains/character/bodygraph.h"
@@ -45,6 +47,7 @@
 #include "domains/items/pocket_type.h"
 #include "domains/items/relic.h"
 #include "domains/systems/rng.h"
+#include "domains/systems/safe_reference.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translation.h"
@@ -165,7 +168,8 @@ units::volume outfit::remaining_volume_recursive( const std::function<bool( cons
     for( const item &w : worn ) {
         // discarded, currently don't care if a character's entire outfit gets bigger.
         units::volume expansion = 0_ml;
-        result += ccb::domains::items::get_remaining_volume_recursive( w,  include_pocket, check_pocket_tree, expansion );
+        result += ccb::domains::items::get_remaining_volume_recursive( w,  include_pocket,
+                  check_pocket_tree, expansion );
     }
     return result;
 }
@@ -230,7 +234,7 @@ std::list<item> outfit::use_amount( const itype_id &it, int quantity,
     for( auto a = worn.begin(); a != worn.end() && quantity > 0; ) {
         if( !craft_reservation::contains_reserved( wearer.world(), *a ) &&
             a->use_amount( it, quantity, used, filter ) ) {
-            ccb::domains::items::on_takeoff( *(a),  wearer );
+            ccb::domains::items::on_takeoff( *( a ),  wearer );
             a = worn.erase( a );
         } else {
             ++a;
@@ -261,8 +265,9 @@ bool outfit::can_pickVolume( const item &it, const bool ignore_pkt_settings,
                              const bool ignore_non_container_pocket ) const
 {
     for( const item &w : worn ) {
-        if( ccb::domains::items::can_contain( w,  it, false, false, ignore_pkt_settings, ignore_non_container_pocket
-                         ).success() ) {
+        if( ccb::domains::items::can_contain( w,  it, false, false, ignore_pkt_settings,
+                                              ignore_non_container_pocket
+                                            ).success() ) {
             return true;
         }
     }
@@ -277,7 +282,8 @@ static void add_overlay_id_or_override( const item &item,
         overlay_ids.emplace_back( "worn_" + item.get_var( "sprite_override" ),
                                   item.get_var( "sprite_override_variant", "" ) );
     } else {
-        const std::string variant = ccb::domains::items::has_itype_variant( item ) ? ccb::domains::items::itype_variant( item ).id : "";
+        const std::string variant = ccb::domains::items::has_itype_variant( item ) ?
+                                    ccb::domains::items::itype_variant( item ).id : "";
         overlay_ids.emplace_back( "worn_" + item.typeId().str(), variant );
     }
     if( masks ) {
@@ -332,10 +338,89 @@ item &outfit::front()
     return worn.front();
 }
 
+namespace
+{
+
+enum class armor_burn_step {
+    proceed,
+    skip_layer,
+    stop_absorption
+};
+
+bool thermal_contact_live( const Character &guy, const bodypart_id &bp,
+                           std::uint64_t thermal_contact_identity )
+{
+    const auto &body = guy.get_body();
+    const auto contact = body.find( bp.id() );
+    return contact != body.end() &&
+           contact->second.identity_generation() == thermal_contact_identity;
+}
+
+std::list<item>::iterator find_worn_layer_iter(
+    std::list<item> &worn, const safe_reference<item> &layer,
+    std::list<item>::iterator next_outer )
+{
+    const item *const target = layer.get();
+    if( target == nullptr ) {
+        return worn.end();
+    }
+    if( next_outer != worn.begin() ) {
+        const auto inner = std::prev( next_outer );
+        if( &*inner == target ) {
+            return inner;
+        }
+    }
+    return std::find_if( worn.begin(), worn.end(), [target]( const item & candidate ) {
+        return &candidate == target;
+    } );
+}
+
+armor_burn_step apply_outermost_armor_burn(
+    Character &guy, std::list<item> &worn, std::list<item>::iterator &iter,
+    std::optional<std::vector<safe_reference<item>>> &inner_layers,
+    const bodypart_id &bp, std::uint64_t thermal_contact_identity,
+    bool &outermost, bool &destroy )
+{
+    fire_data frd{ 2 };
+    destroy = !iter->has_flag( flag_INTEGRATED ) &&
+              ccb::domains::items::burn( *iter, frd, calendar::now( guy.world() ) );
+    const int fuel = roll_remainder( guy.world(), frd.fuel_produced );
+    if( fuel <= 0 || !thermal_contact_live( guy, bp, thermal_contact_identity ) ) {
+        return armor_burn_step::proceed;
+    }
+    if( !inner_layers ) {
+        inner_layers.emplace();
+        if( iter != worn.begin() ) {
+            inner_layers->reserve( worn.size() - 1 );
+            for( auto inner = worn.begin(); inner != iter; ++inner ) {
+                inner_layers->push_back( inner->get_safe_reference() );
+            }
+        }
+    }
+    const safe_reference<item> current_layer = iter->get_safe_reference();
+    iter = {};
+    guy.add_effect( effect_onfire, time_duration::from_turns( fuel + 1 ), bp, false, 0, false, true );
+    const bool live_contact = thermal_contact_live( guy, bp, thermal_contact_identity );
+    if( !live_contact && !destroy ) {
+        return armor_burn_step::stop_absorption;
+    }
+    iter = find_worn_layer_iter( worn, current_layer, worn.end() );
+    if( iter == worn.end() || ( !destroy && !ccb::domains::items::covers( *iter, bp ) ) ) {
+        if( !live_contact ) {
+            return armor_burn_step::stop_absorption;
+        }
+        outermost = destroy;
+        return armor_burn_step::skip_layer;
+    }
+    return armor_burn_step::proceed;
+}
+
+} // namespace
+
 void outfit::absorb_damage( Character &guy, damage_unit &elem, bodypart_id bp,
                             std::list<item> &worn_remains, bool &armor_destroyed,
                             const std::optional<sub_bodypart_id> &forced_sbp,
-                            bool damage_armor )
+                            bool damage_armor, std::uint64_t thermal_contact_identity )
 {
     cata_assert( guy.world() != nullptr && guy.world()->active_map_context() != nullptr );
     const map &here = guy.world()->current_map();
@@ -345,57 +430,60 @@ void outfit::absorb_damage( Character &guy, damage_unit &elem, bodypart_id bp,
     if( forced_sbp ) {
         sbp = *forced_sbp;
     } else if( !bp->sub_parts.empty() ) {
-        // if this body part has sub part locations roll one
         sbp = bp->random_sub_part( false );
-        // the torso and legs has a second layer of hanging body parts
         secondary_sbp = bp->random_sub_part( true );
     }
 
-    // generate a single roll for determining if hit
-    int roll = ccb::sim::random::range( guy.world(),  1, 100 );
-
-    // Only the outermost armor can be set on fire
+    const int roll = ccb::sim::random::range( guy.world(), 1, 100 );
+    std::optional<std::vector<safe_reference<item>>> inner_layers;
     bool outermost = true;
-    // The worn vector has the innermost item first, so
-    // iterate reverse to damage the outermost (last in worn vector) first.
-    for( auto iter = worn.rbegin(); iter != worn.rend(); ) {
-        item &armor = *iter;
-
-        if( !ccb::domains::items::covers( armor,  bp ) ) {
-            ++iter;
+    auto iter = worn.end();
+    while( true ) {
+        if( inner_layers ) {
+            if( inner_layers->empty() ) {
+                break;
+            }
+            iter = find_worn_layer_iter( worn, inner_layers->back(), iter );
+            inner_layers->pop_back();
+            if( iter == worn.end() ) {
+                continue;
+            }
+        } else {
+            if( iter == worn.begin() ) {
+                break;
+            }
+            --iter;
+        }
+        if( !ccb::domains::items::covers( *iter, bp ) ) {
             continue;
         }
 
-        const std::string pre_damage_name = armor.tname();
+        const std::string pre_damage_name = iter->tname();
         bool destroy = false;
-
-        // Heat damage can set armor on fire
-        // Even though it doesn't cause direct physical damage to it
-        // FIXME: Hardcoded damage type
         if( outermost && elem.type == damage_heat && elem.amount >= 1.0f ) {
-            // TODO: Different fire intensity values based on damage
-            fire_data frd{ 2 };
-            destroy = !armor.has_flag( flag_INTEGRATED ) &&
-                      ccb::domains::items::burn( armor,  frd, calendar::now( guy.world() ) );
-            int fuel = roll_remainder( guy.world(),  frd.fuel_produced );
-            if( fuel > 0 ) {
-                guy.add_effect( effect_onfire, time_duration::from_turns( fuel + 1 ), bp, false, 0, false,
-                                true );
+            const armor_burn_step step = apply_outermost_armor_burn(
+                                             guy, worn, iter, inner_layers, bp,
+                                             thermal_contact_identity, outermost, destroy );
+            if( step == armor_burn_step::stop_absorption ) {
+                break;
+            }
+            if( step == armor_burn_step::skip_layer ) {
+                continue;
             }
         }
 
+        item &armor = *iter;
         if( !destroy ) {
             const sub_bodypart_id armor_sbp = sbp;
-            // if the armor location has ablative armor apply that first
             if( ccb::domains::items::is_ablative( armor ) ) {
-                ccb::domains::character::ablative_armor_absorb( guy,  elem, armor, armor_sbp, roll, damage_armor );
+                ccb::domains::character::ablative_armor_absorb(
+                    guy, elem, armor, armor_sbp, roll, damage_armor );
             }
-
-            // if not already destroyed to an armor absorb
-            destroy = ccb::domains::character::armor_absorb( guy,  elem, armor, bp, armor_sbp, roll, damage_armor );
-            // for the torso we also need to consider if it hits anything hanging off the character or their neck
+            destroy = ccb::domains::character::armor_absorb(
+                          guy, elem, armor, bp, armor_sbp, roll, damage_armor );
             if( secondary_sbp != sub_bodypart_id() && !destroy ) {
-                destroy = ccb::domains::character::armor_absorb( guy,  elem, armor, bp, secondary_sbp, roll, damage_armor );
+                destroy = ccb::domains::character::armor_absorb(
+                              guy, elem, armor, bp, secondary_sbp, roll, damage_armor );
             }
         }
 
@@ -407,23 +495,22 @@ void outfit::absorb_damage( Character &guy, damage_unit &elem, bodypart_id bp,
             }
             destroyed_armor_msg( guy, pre_damage_name );
             armor_destroyed = true;
-            ccb::domains::items::on_takeoff( armor,  guy );
-
+            ccb::domains::items::on_takeoff( armor, guy );
             item_location loc = item_location( guy, &armor );
-            cata::event e = cata::event::make<event_type::character_armor_destroyed>( guy.getID(),
-                armor.typeId() );
+            cata::event e = cata::event::make<event_type::character_armor_destroyed>(
+                                guy.getID(), armor.typeId() );
             if( guy.world() != nullptr && guy.world()->events() != nullptr ) {
                 guy.world()->events()->send_with_talker( &guy, &loc, e );
             }
             for( const item *it : armor.all_items_top( pocket_type::CONTAINER ) ) {
                 worn_remains.push_back( *it );
             }
-            // decltype is the type name of the iterator, note that reverse_iterator::base returns the
-            // iterator to the next element, not the one the revers_iterator points to.
-            // http://stackoverflow.com/questions/1830158/how-to-call-erase-with-a-reverse-iterator
-            iter = decltype( iter )( worn.erase( --iter.base() ) );
+            iter = worn.erase( iter );
+            if( thermal_contact_identity != 0 &&
+                !thermal_contact_live( guy, bp, thermal_contact_identity ) ) {
+                break;
+            }
         } else {
-            ++iter;
             outermost = false;
         }
     }
@@ -446,7 +533,8 @@ int outfit::get_env_resist( bodypart_id bp ) const
     int ret = 0;
     for( const item &i : worn ) {
         // Head protection works on eyes too (e.g. baseball cap)
-        if( ccb::domains::items::covers( i,  bp ) || ( bp == body_part_eyes && ccb::domains::items::covers( i,  body_part_head ) ) ) {
+        if( ccb::domains::items::covers( i,  bp ) || ( bp == body_part_eyes &&
+                ccb::domains::items::covers( i,  body_part_head ) ) ) {
             ret += ccb::domains::items::get_env_resist( i );
         }
     }
@@ -559,7 +647,8 @@ void outfit::fire_options( Character &guy, std::vector<std::string> &options,
 
             actions.emplace_back( [&] { guy.invoke_item( &clothing, "holster" ); } );
 
-        } else if( clothing.is_gun() && ccb::domains::items::gunmod_find_by_flag( clothing,  flag_BELTED ) ) {
+        } else if( clothing.is_gun() &&
+                   ccb::domains::items::gunmod_find_by_flag( clothing,  flag_BELTED ) ) {
             // wield item currently worn using shoulder strap
             options.push_back( clothing.display_name() );
             actions.emplace_back( [&] { guy.wield( clothing ); } );
@@ -700,7 +789,9 @@ item *outfit::current_unarmed_weapon( const sub_bodypart_str_id &contact_area )
         bool covers = ccb::domains::items::covers( worn_item,  contact_area );
         // Uses enum layer_level to make distinction for top layer.
         if( covers ) {
-            if( cur_weapon->is_null() || ( ccb::domains::items::get_layer( worn_item ) >= ccb::domains::items::get_layer( *(cur_weapon) ) ) ) {
+            if( cur_weapon->is_null() ||
+                ( ccb::domains::items::get_layer( worn_item ) >= ccb::domains::items::get_layer( *
+                        ( cur_weapon ) ) ) ) {
                 cur_weapon = &worn_item;
             }
         }

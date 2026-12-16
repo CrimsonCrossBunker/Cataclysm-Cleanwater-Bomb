@@ -27,13 +27,12 @@ hooks.define({
         end
         core.msg("You feel a sharp jolt of pain as a stab wound suddenly opens in your belly!", "bad", actor)
         core.set_char_hp(actor, "torso", 10, "-=")
-        core.set_var(actor, "xedra_last_damage_taken", 10)
-        core.set_var(actor, "xedra_last_damage_taken_bodypart", "torso")
-        if actor then
-            services.characters.adjust(actor, { pain = 30 })
+        core.mod_base_pain(actor, 30)
+        local part = core.record_last_damage(actor, "torso", 10, 30)
+        chrono_state.clear_legacy_last_damage(actor)
+        if part ~= "" and part ~= "bp_null" then
+            core.add_effect(actor, "bleed", 600, part)
         end
-        core.set_var(actor, "xedra_last_pain_taken", 30)
-        core.add_effect(actor, "bleed", 600, "torso")
         hooks.schedule(86400, "xedra:chronomancer.looping_wound_damage", { actor = actor }, actor and {
             scope = "character",
             actor = actor,
@@ -97,27 +96,32 @@ hooks.define({
     params = { actor = "creature?" },
     run = function(p)
         local actor = core.resolve_actor(p)
-        local dmg = core.var_num(actor, "xedra_last_damage_taken")
-        if dmg > 0 then
-            local bp = core.var_str(actor, "xedra_last_damage_taken_bodypart", "")
-            if bp == "" or bp == "bp_null" then
-                core.set_char_hp(actor, "ALL", dmg, "+=")
-                core.set_var(actor, "xedra_last_damage_taken", 0)
-                core.remove_effect(actor, "bleed")
-            else
-                core.set_char_hp(actor, bp, dmg, "+=")
-                if actor then
-                    services.characters.adjust(actor, { pain = math.floor(-core.var_num(actor, "xedra_last_pain_taken")) })
+        local rev = core.revert_last_damage(actor, true)
+        local amount = rev.amount or 0
+        local pain = rev.pain or 0
+        local body_part = rev.body_part or "bp_null"
+        if not rev.recorded and core.var_num(actor, "xedra_last_damage_taken") > 0 then
+            amount = core.var_num(actor, "xedra_last_damage_taken")
+            pain = core.var_num(actor, "xedra_last_pain_taken")
+            body_part = core.var_str(actor, "xedra_last_damage_taken_bodypart", "bp_null")
+        end
+        chrono_state.clear_legacy_last_damage(actor)
+        if amount > 0 or rev.burn_reverted then
+            if amount > 0 then
+                if body_part == "" or body_part == "bp_null" then
+                    core.set_char_hp(actor, "ALL", amount, "+=")
+                    core.remove_effect(actor, "bleed")
+                else
+                    core.set_char_hp(actor, body_part, amount, "+=")
+                    core.mod_base_pain(actor, -pain)
+                    core.remove_effect(actor, "bleed", body_part)
                 end
-                core.set_var(actor, "xedra_last_damage_taken", 0)
-                core.remove_effect(actor, "bleed", bp)
             end
             core.msg("Your wound heals!", "good", actor)
-            return true
         else
             core.msg("You don't have a previous wound to heal.", "neutral", actor)
-            return false
         end
+        return true
     end,
 })
 
@@ -160,24 +164,6 @@ hooks.define({
 })
 
 hooks.define({
-    id = "xedra:chronomancer.track_last_hit",
-    kind = "action",
-    params = {
-        actor = "creature?",
-        damage = "number?",
-        pain = "number?",
-        bodypart = "string?",
-    },
-    run = function(p)
-        local actor = core.resolve_actor(p)
-        core.set_var(actor, "xedra_last_damage_taken", (type(p) == "table" and tonumber(p.damage)) or 0)
-        core.set_var(actor, "xedra_last_pain_taken", (type(p) == "table" and tonumber(p.pain)) or 0)
-        core.set_var(actor, "xedra_last_damage_taken_bodypart", (type(p) == "table" and p.bodypart) or nil)
-        return true
-    end,
-})
-
-hooks.define({
     id = "xedra:chronomancer.looping_wound_begin",
     kind = "action",
     params = { actor = "creature?" },
@@ -213,26 +199,52 @@ hooks.define({
             actor = actor,
             xedra_chronomancer_prefix = "time_loop",
         })
+        core.restore_thermal_wounds(actor, "xedra_time_loop", {
+            discard_last_damage_if_missing = true,
+            fallback_hit = {
+                part = core.var_str(actor, "xedra_last_damage_part_before_time_loop", ""),
+                amount = core.var_num(actor, "xedra_last_damage_before_time_loop"),
+                pain = core.var_num(actor, "xedra_last_pain_before_time_loop"),
+            },
+        })
+        chrono_state.snapshot_legacy_last_damage(actor, "time_loop", "restore")
         return true
     end,
 })
+
+local function time_loop_ready(actor)
+    local now = services.time.calendar().now.turns_since_cataclysm
+    return core.has_effect(actor, "effect_xedra_time_loop") and now >= core.var_num(actor, "xedra_time_loop_next_rewind")
+end
 
 hooks.define({
     id = "xedra:chronomancer.time_loop_loop",
     kind = "action",
     params = { actor = "creature?" },
     when = function(p)
-        return core.has_effect(core.resolve_actor(p), "effect_xedra_time_loop")
+        return time_loop_ready(core.resolve_actor(p))
     end,
     run = function(p)
         local actor = core.resolve_actor(p)
-        if not core.has_effect(actor, "effect_xedra_time_loop") then
+        local now = services.time.calendar().now.turns_since_cataclysm
+        if not (core.has_effect(actor, "effect_xedra_time_loop") and now >= core.var_num(actor, "xedra_time_loop_next_rewind")) then
             return false
         end
+        core.set_var(actor, "xedra_time_loop_next_rewind", now + 5)
         hooks.call("xedra:chronomancer.time_load_variables_dynamic", {
             actor = actor,
             xedra_chronomancer_prefix = "time_loop",
         })
+        core.restore_thermal_wounds(actor, "xedra_time_loop", {
+            keep_snapshot = true,
+            discard_last_damage_if_missing = true,
+            fallback_hit = {
+                part = core.var_str(actor, "xedra_last_damage_part_before_time_loop", ""),
+                amount = core.var_num(actor, "xedra_last_damage_before_time_loop"),
+                pain = core.var_num(actor, "xedra_last_pain_before_time_loop"),
+            },
+        })
+        chrono_state.snapshot_legacy_last_damage(actor, "time_loop", "restore")
         hooks.schedule(5, "xedra:chronomancer.time_loop_loop", { actor = actor }, actor and {
             scope = "character",
             actor = actor,
@@ -313,10 +325,13 @@ hooks.define({
         if type(p) ~= "table" or p.effect ~= "effect_xedra_time_loop" then
             return false
         end
+        core.save_thermal_wounds(actor, "xedra_time_loop", false)
+        chrono_state.snapshot_legacy_last_damage(actor, "time_loop", "save")
         hooks.call("xedra:chronomancer.time_save_variables_dynamic", {
             actor = actor,
             xedra_chronomancer_prefix = "time_loop",
         })
+        core.set_var(actor, "xedra_time_loop_next_rewind", services.time.calendar().now.turns_since_cataclysm + 5)
         hooks.schedule(5, "xedra:chronomancer.time_loop_loop", { actor = actor }, actor and {
             scope = "character",
             actor = actor,

@@ -420,7 +420,7 @@ local CONSEQUENCE_SPECS = {
         apply = function(d, a)
             helpers.msg("You feel a stabbing pain!", "good", a)
             if a then
-                services.characters.adjust(a, { pain = math.floor(helpers.rand_int(0, 7) + 3) })
+                services.needs.modify_base_pain(a, math.floor(helpers.rand_int(0, 7) + 3))
             end
             helpers.add_effect(a, "effect_nether_attunement_feedback", drain_dur(d, 120))
         end,

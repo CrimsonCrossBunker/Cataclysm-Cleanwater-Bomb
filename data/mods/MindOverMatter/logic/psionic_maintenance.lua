@@ -33,7 +33,6 @@ end
 local BANNED_CONCENTRATION_EFFECTS = {
     "winded", "weed_high", "high", "datura", "hallu", "nausea", "meth",
 }
-local FIRE_PARTS = { "head", "torso", "arm_r", "arm_l", "leg_r", "leg_l" }
 
 local CONCENTRATION_TRIGGER_EFFECTS = {
     winded = true,
@@ -104,8 +103,10 @@ hooks.define({
                 return true
             end
         end
-        for i = 1, #FIRE_PARTS do
-            if helpers.has_effect(actor, "onfire", FIRE_PARTS[i]) then
+        local flag_gid = helpers.safe_id("json_flag", "EFFECT_ONFIRE")
+        if actor and flag_gid then
+            local fr = services.creatures.has_flag(actor, flag_gid)
+            if fr.ok and fr.value == true then
                 return true
             end
         end
@@ -573,14 +574,14 @@ hooks.define({
         if helpers.prob(num, 5) then
             helpers.msg("An icy dagger seems to stab into your brain.", "bad", actor)
             if actor then
-                services.characters.adjust(actor, { pain = math.floor(helpers.rand_int(0, 3) + 1) })
+                services.needs.modify_base_pain(actor, math.floor(helpers.rand_int(0, 3) + 1))
             end
             hooks.call("mom:psionic_maintenance.end_psi_powers_maintained", { actor = actor })
             return true
         end
         helpers.msg("Icy fingers crawl across your brain for a moment.", "bad", actor)
         if actor then
-            services.characters.adjust(actor, { pain = 1 })
+            services.needs.modify_base_pain(actor, 1)
         end
         return false
     end,
@@ -598,7 +599,7 @@ hooks.define({
         end
         helpers.msg("Icy fingers crawl across your brain for a moment.", "bad", actor)
         if actor then
-            services.characters.adjust(actor, { pain = 1 })
+            services.needs.modify_base_pain(actor, 1)
         end
         return false
     end,

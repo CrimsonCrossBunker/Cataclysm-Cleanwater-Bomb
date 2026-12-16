@@ -124,7 +124,7 @@ end
 function actions.pain(character)
     if not outside(character) or not portal_proof(character) then return end
     state.message(character, services.translate("You awake with a start from what must have been a violent and horrifying daydream.  Your body aches as if the wounds were real."), "bad")
-    state.checked(services.needs.modify_raw_pain(character, 10))
+    state.checked(services.needs.modify_base_pain(character, 10))
     environment.add_field_area(state.position(character), "fd_blood", { radius = 2 })
     ire(character, -3)
 end

@@ -251,6 +251,7 @@
     <ClInclude Include="..\src\domains\character\char_movement_ops.h" />
     <ClInclude Include="..\src\domains\character\char_mutations_ops.h" />
     <ClInclude Include="..\src\domains\character\char_progression_social_ops.h" />
+    <ClInclude Include="..\src\domains\character\char_thermal_wounds_ops.h" />
     <ClInclude Include="..\src\domains\character\character.h" />
     <ClInclude Include="..\src\domains\character\character_action_guard.h" />
     <ClInclude Include="..\src\domains\character\character_actions.h" />
@@ -787,6 +788,7 @@
     <ClInclude Include="..\src\domains\systems\mod_world_option.h" />
     <ClInclude Include="..\src\domains\systems\native_file_path.h" />
     <ClInclude Include="..\src\domains\systems\near_earth_orbit_model.h" />
+    <ClInclude Include="..\src\domains\systems\object_identity.h" />
     <ClInclude Include="..\src\domains\systems\ofstream_wrapper.h" />
     <ClInclude Include="..\src\domains\systems\options.h" />
     <ClInclude Include="..\src\domains\systems\ordered_static_globals.h" />
@@ -1310,6 +1312,7 @@
     <ClCompile Include="..\src\domains\character\bodypart.cpp" />
     <ClCompile Include="..\src\domains\character\bodypart_load.cpp" />
     <ClCompile Include="..\src\domains\character\bodypart_state.cpp" />
+    <ClCompile Include="..\src\domains\character\bodypart_thermal.cpp" />
     <ClCompile Include="..\src\domains\character\char_actions.cpp" />
     <ClCompile Include="..\src\domains\character\char_activities_sleep.cpp" />
     <ClCompile Include="..\src\domains\character\char_aiming_throw.cpp" />
@@ -1337,11 +1340,14 @@
     <ClCompile Include="..\src\domains\character\char_mount.cpp" />
     <ClCompile Include="..\src\domains\character\char_movement.cpp" />
     <ClCompile Include="..\src\domains\character\char_mutations_limbs.cpp" />
+    <ClCompile Include="..\src\domains\character\char_pain_relief.cpp" />
     <ClCompile Include="..\src\domains\character\char_physics_automove.cpp" />
     <ClCompile Include="..\src\domains\character\char_resources_ups.cpp" />
     <ClCompile Include="..\src\domains\character\char_social_desc.cpp" />
     <ClCompile Include="..\src\domains\character\char_spell_cast.cpp" />
     <ClCompile Include="..\src\domains\character\char_stats_encumb.cpp" />
+    <ClCompile Include="..\src\domains\character\char_thermal_exposure.cpp" />
+    <ClCompile Include="..\src\domains\character\char_thermal_wounds.cpp" />
     <ClCompile Include="..\src\domains\character\char_turn_actions.cpp" />
     <ClCompile Include="..\src\domains\character\char_vision.cpp" />
     <ClCompile Include="..\src\domains\character\character.cpp" />
@@ -1552,6 +1558,7 @@
     <ClCompile Include="..\src\domains\creatures\creature_combat_melee.cpp" />
     <ClCompile Include="..\src\domains\creatures\creature_combat_ranged.cpp" />
     <ClCompile Include="..\src\domains\creatures\creature_effects.cpp" />
+    <ClCompile Include="..\src\domains\creatures\creature_effects_onfire.cpp" />
     <ClCompile Include="..\src\domains\creatures\creature_helpers.cpp" />
     <ClCompile Include="..\src\domains\creatures\creature_render_view.cpp" />
     <ClCompile Include="..\src\domains\creatures\creature_stats.cpp" />
@@ -2153,6 +2160,7 @@
     <ClCompile Include="..\src\domains\systems\mod_manager.cpp" />
     <ClCompile Include="..\src\domains\systems\mod_manager_lua_io.cpp" />
     <ClCompile Include="..\src\domains\systems\near_earth_orbit_model.cpp" />
+    <ClCompile Include="..\src\domains\systems\object_identity.cpp" />
     <ClCompile Include="..\src\domains\systems\options_data.cpp" />
     <ClCompile Include="..\src\domains\systems\options_persistence.cpp" />
     <ClCompile Include="..\src\domains\systems\options_reg_core.cpp" />
