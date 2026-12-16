@@ -109,7 +109,7 @@ int_id<construction>::int_id( const string_id<construction> &id ) : _id( id.id()
 std::vector<const construction *> constructions_by_group( const construction_group_str_id &group )
 {
     return constructions_by_filter(
-    [&group]( construction const & it ) {
+               [&group]( construction const & it ) {
         return it.group == group;
     } );
 }
@@ -146,7 +146,7 @@ struct construction_special_reader : generic_typed_reader < construction_special
             return iter->second;
         } else {
             const std::string list_available = enumerate_as_string( possible.begin(), possible.end(),
-            []( const std::pair < std::string, Fn > &pr ) {
+                []( const std::pair < std::string, Fn > &pr ) {
                 return pr.first;
             } );
             jv.throw_error( string_format( "Unknown function: %s, available values are %s", fun_id.c_str(),
@@ -158,7 +158,8 @@ struct construction_special_reader : generic_typed_reader < construction_special
 
 static const auto &construction_preconditions()
 {
-    static const std::map<std::string, bool ( * )( const ccb::sim::WorldRuntime *, const tripoint_bub_ms & )>
+    static const
+    std::map<std::string, bool ( * )( const ccb::sim::WorldRuntime *, const tripoint_bub_ms & )>
     checks = {
         { "", construct::check_nothing },
         { "check_channel", construct::check_channel },
@@ -181,6 +182,37 @@ static const auto &construction_preconditions()
         { "check_matching_down_above", construct::check_matching_down_above }
     };
     return checks;
+}
+
+static const auto &construction_post_specials()
+{
+    static const std::map<std::string, void( * )( const tripoint_bub_ms &, Character & )> actions = {
+        { "", construct::done_nothing },
+        { "done_trunk_plank", construct::done_trunk_plank },
+        { "done_grave", construct::done_grave },
+        { "done_vehicle", construct::done_vehicle },
+        { "done_appliance", construct::done_appliance },
+        { "done_wiring", construct::done_wiring },
+        { "done_deconstruct", construct::done_deconstruct },
+        { "done_dig_grave", construct::done_dig_grave },
+        { "done_dig_grave_nospawn", construct::done_dig_grave_nospawn },
+        { "done_channel_fill", construct::done_channel_fill },
+        { "done_channel_close", construct::done_channel_close },
+        { "done_dig_stair", construct::done_dig_stair },
+        { "done_dig_pit", construct::done_dig_pit },
+        { "done_mine_downstair", construct::done_mine_downstair },
+        { "done_mine_upstair", construct::done_mine_upstair },
+        { "done_wood_stairs", construct::done_wood_stairs },
+        { "done_window_curtains", construct::done_window_curtains },
+        { "done_extract_maybe_revert_to_dirt", construct::done_extract_maybe_revert_to_dirt },
+        { "done_mark_firewood", construct::done_mark_firewood },
+        { "done_mark_practice_target", construct::done_mark_practice_target },
+        { "done_ramp_low", construct::done_ramp_low },
+        { "done_ramp_high", construct::done_ramp_high },
+        { "add_matching_down_above", construct::add_matching_down_above },
+        { "remove_above", construct::remove_above }
+    };
+    return actions;
 }
 
 construction::construction() :
@@ -271,36 +303,6 @@ void construction::load( const JsonObject &jo, const std::string_view )
     }
 
     static const std::map < std::string, void( * )( const tripoint_bub_ms &, Character & ) >
-    post_special_map = {{
-            { "", construct::done_nothing },
-            { "done_trunk_plank", construct::done_trunk_plank },
-            { "done_grave", construct::done_grave },
-            { "done_vehicle", construct::done_vehicle },
-            { "done_appliance", construct::done_appliance },
-            { "done_wiring", construct::done_wiring },
-            { "done_deconstruct", construct::done_deconstruct },
-            { "done_dig_grave", construct::done_dig_grave },
-            { "done_dig_grave_nospawn", construct::done_dig_grave_nospawn },
-            { "done_channel_fill", construct::done_channel_fill },
-            { "done_channel_close", construct::done_channel_close },
-            { "done_dig_stair", construct::done_dig_stair },
-            { "done_dig_pit", construct::done_dig_pit },
-            { "done_mine_downstair", construct::done_mine_downstair },
-            { "done_mine_upstair", construct::done_mine_upstair },
-            { "done_wood_stairs", construct::done_wood_stairs },
-            { "done_window_curtains", construct::done_window_curtains },
-            { "done_extract_maybe_revert_to_dirt", construct::done_extract_maybe_revert_to_dirt },
-            { "done_mark_firewood", construct::done_mark_firewood },
-            { "done_mark_practice_target", construct::done_mark_practice_target },
-            { "done_ramp_low", construct::done_ramp_low },
-            { "done_ramp_high", construct::done_ramp_high },
-            { "add_matching_down_above", construct::add_matching_down_above },
-            { "remove_above", construct::remove_above },
-            { "add_roof", construct::add_roof }
-
-        }
-    };
-    static const std::map < std::string, void( * )( const tripoint_bub_ms &, Character & ) >
     do_turn_special_map = {{
             { "", construct::done_nothing },
             { "do_turn_deconstruct", construct::do_turn_deconstruct },
@@ -310,20 +312,21 @@ void construction::load( const JsonObject &jo, const std::string_view )
     };
     static const std::map < std::string,
            void( * )( const ccb::sim::WorldRuntime *, const tripoint_bub_ms & ) >
-    explain_fail_map = {{
+           explain_fail_map = {{
             { "standard", construct::failure_standard },
             { "deconstruct", construct::failure_deconstruct },
         }
     };
     optional( jo, was_loaded, "pre_special", pre_specials,
               construction_special_reader{ construction_preconditions() }, { construct::check_nothing } );
-    optional( jo, was_loaded, "post_special", post_specials, construction_special_reader{ post_special_map },
+    optional( jo, was_loaded, "post_special", post_specials,
+              construction_special_reader{ construction_post_specials() },
     { construct::done_nothing } );
     optional( jo, was_loaded, "do_turn_special", do_turn_special, construction_special_reader{ do_turn_special_map },
               construct::done_nothing );
 
     const bool fallback_deconstruct = std::any_of( pre_specials.begin(),
-    pre_specials.end(), []( const auto fn ) {
+        pre_specials.end(), []( const auto fn ) {
         return fn == construct::check_deconstruct;
     } );
     optional( jo, was_loaded, "explain_failure", explain_failure, construction_special_reader{ explain_fail_map },
@@ -381,23 +384,25 @@ void construction::check() const
     }
 }
 
-static std::vector < item_comp > frame_items;
-
-void finalize_constructions()
+static std::vector<item_comp> collect_vehicle_frame_items()
 {
-    frame_items.clear();
+    std::vector<item_comp> items;
     for( const vpart_info &vpi : vehicles::parts::get_all() ) {
         if( !vpi.has_flag( flag_INITIAL_PART.str() ) ) {
             continue;
         }
         if( vpi.id == vpart_frame ) {
-            frame_items.insert( frame_items.begin(), { vpi.base_item, 1 } );
+            items.insert( items.begin(), { vpi.base_item, 1 } );
         } else {
-            frame_items.emplace_back( vpi.base_item, 1 );
+            items.emplace_back( vpi.base_item, 1 );
         }
     }
+    return items;
+}
 
-    if( frame_items.empty() ) {
+void finalize_constructions()
+{
+    if( collect_vehicle_frame_items().empty() ) {
         debugmsg( "No valid frames detected for vehicle construction" );
     }
 
@@ -411,7 +416,8 @@ void construction::finalize()
                   group.str(), id.str() );
     }
     if( vehicle_start ) {
-        const_cast < requirement_data & >( requirements.obj() ).get_components().push_back( frame_items );
+        const_cast < requirement_data & >( requirements.obj() ).get_components().push_back(
+            collect_vehicle_frame_items() );
     }
     bool is_valid_construction_category = false;
     for( const construction_category &cc : construction_categories::get_all() ) {

@@ -1496,6 +1496,7 @@
     <ClCompile Include="..\src\domains\crafting\construction_category.cpp" />
     <ClCompile Include="..\src\domains\crafting\construction_checks.cpp" />
     <ClCompile Include="..\src\domains\crafting\construction_complete.cpp" />
+    <ClCompile Include="..\src\domains\crafting\construction_complete_zlevels.cpp" />
     <ClCompile Include="..\src\domains\crafting\construction_group.cpp" />
     <ClCompile Include="..\src\domains\crafting\construction_helpers.cpp" />
     <ClCompile Include="..\src\domains\crafting\construction_load.cpp" />
