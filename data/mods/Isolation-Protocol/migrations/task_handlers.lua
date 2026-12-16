@@ -41,6 +41,9 @@ task_migrations.migrate_task(
 task_migrations.migrate_task("Isolation_Protocol", "eoc_glob:ISO_REGEN_CLOCK", "isolation_protocol:isolation.iso_regen_clock", {
     map_args = with_every_tick,
 })
+task_migrations.migrate_task("Isolation_Protocol", "eoc_glob:ISO_MAINTAIN_PAIN_CEILING", "isolation_protocol:isolation.iso_maintain_pain_ceiling", {
+    map_args = with_every_tick,
+})
 task_migrations.migrate_task(
     "Isolation_Protocol",
     "iso_last_scion_return_staff",

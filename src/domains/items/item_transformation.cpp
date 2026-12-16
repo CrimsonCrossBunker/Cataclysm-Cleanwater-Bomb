@@ -14,6 +14,7 @@
 #include "domains/systems/rng.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/character/char_thermal_wounds_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
@@ -149,12 +150,12 @@ void item_transformation::transform( Character *carrier, item &it, bool dont_tak
 
         } else {
             carrier->calc_encumbrance();
-            ccb::domains::character::update_bodytemp( *(carrier) );
-            ccb::domains::character::on_worn_item_transform( *(carrier),  obj_copy, it );
+            ccb::domains::character::refresh_bodytemp( *( carrier ) );
+            ccb::domains::character::on_worn_item_transform( *( carrier ),  obj_copy, it );
         }
     }
 
     if( carrier ) {
-        ccb::domains::character::clear_inventory_search_cache( *(carrier) );
+        ccb::domains::character::clear_inventory_search_cache( *( carrier ) );
     }
 }

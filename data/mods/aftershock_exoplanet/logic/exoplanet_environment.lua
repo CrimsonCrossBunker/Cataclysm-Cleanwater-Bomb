@@ -73,7 +73,12 @@ hooks.define {
             return false
         end
         if p.actor then
-            services.characters.adjust(p.actor, { pain = -80 })
+            services.needs.relieve_pain(
+                p.actor,
+                80,
+                services.types.id("effect", "afs_stimpack_thermal_relief"),
+                services.time.duration_from_turns(2400)
+            )
             H.set_char_val_extra(p.actor, "stamina", 2500, "+=")
         end
         return true
@@ -134,7 +139,7 @@ local CHEM_RIG_HOOKS = {
     },
     {
         id = "aftershock_exoplanet:exoplanet_environment.afs_eoc_chemhealing",
-        remove_eff = "post_healing_injection",
+        remove_effs = { "afs_chemhealing_thermal_relief", "post_healing_injection" },
     },
     {
         id = "aftershock_exoplanet:exoplanet_environment.afs_eoc_chemstrength",
@@ -147,6 +152,7 @@ local CHEM_RIG_HOOKS = {
     },
     {
         id = "aftershock_exoplanet:exoplanet_environment.afs_eoc_hangover_healing",
+        remove_eff = "afs_chemhealing_thermal_relief",
         effects = { { "post_healing_injection", 21600, "torso" } },
         sleepiness = 80,
         morale = { -20, -60 },
@@ -175,6 +181,9 @@ for _, spec in ipairs(CHEM_RIG_HOOKS) do
             if spec.remove_eff then
                 H.remove_effect(p.actor, spec.remove_eff)
             end
+            for _, eff_id in ipairs(spec.remove_effs or {}) do
+                H.remove_effect(p.actor, eff_id)
+            end
             for _, eff in ipairs(spec.effects or {}) do
                 H.add_effect(p.actor, eff[1], eff[2], eff[3])
             end
@@ -196,8 +205,13 @@ hooks.define {
         actor = "creature?",
     },
     run = function(p)
-        if p.actor and H.rand_prob(1, 40) then
-            services.characters.adjust(p.actor, { pain = -1 })
+        if p.actor and services.random.native_int(0, 39) == 0 then
+            services.needs.relieve_pain(
+                p.actor,
+                1,
+                services.types.id("effect", "afs_chemhealing_thermal_relief"),
+                services.time.duration_from_turns(120)
+            )
             return true
         end
         return false

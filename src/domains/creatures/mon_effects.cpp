@@ -294,7 +294,8 @@ void handle_monster_cold_cough( const monster &self, map *const here,
         calendar::once_every( effect_rt,
                               time_duration::from_seconds( ccb::sim::random::range( effect_rt, 30, 300 ) ) ) &&
         ccb::sim::random::chance( effect_rt, 2 ) ) {
-        sounds::sound( effect_rt, self.pos_bub( *here ), 4, sounds::sound_t::speech, _( "a hacking cough." ),
+        sounds::sound( effect_rt, self.pos_bub( *here ), 4, sounds::sound_t::speech,
+                       _( "a hacking cough." ),
                        false, "misc", "cough" );
     }
     if( effect_rt != nullptr && here != nullptr && effect_rt->primary_character() != nullptr ) {
@@ -306,7 +307,7 @@ void handle_monster_cold_cough( const monster &self, map *const here,
 }
 
 void dispatch_monster_effect_lua_hooks( const monster &self, const effect &it,
-        ccb::sim::WorldRuntime *const effect_rt )
+                                        ccb::sim::WorldRuntime *const effect_rt )
 {
     if( effect_rt == nullptr ) {
         return;
@@ -395,7 +396,7 @@ void monster::process_one_effect( effect &it, bool is_new )
         }
     }
     set_speed_bonus( calculate_by_enchantment( get_speed_base(), enchant_vals::mod::SPEED,
-            true ) - get_speed_base() );
+                     true ) - get_speed_base() );
 
     if( is_new ) {
         dispatch_monster_effect_lua_hooks( *this, it, effect_rt );
@@ -497,7 +498,7 @@ static void monster_apply_morale_and_cornered( monster &mon, map &here,
     }
 }
 
-void monster::process_effects()
+bool monster::process_effects()
 {
     ccb::sim::WorldRuntime *const rt = world();
     map *const here = ( rt != nullptr && rt->active_map_context() != nullptr ) ?
@@ -585,7 +586,7 @@ void monster::process_effects()
         remove_effect( effect_cramped_space );
     }
 
-    Creature::process_effects();
+    return Creature::process_effects();
 }
 
 bool monster::make_fungus()

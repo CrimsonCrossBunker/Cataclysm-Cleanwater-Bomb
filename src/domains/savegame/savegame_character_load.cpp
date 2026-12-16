@@ -19,7 +19,9 @@
 #include "domains/items/auto_pickup.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
+#include "domains/character/char_thermal_wounds_ops.h"
 #include "domains/systems/calendar.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/cata_variant.h"
 #include "domains/character/character_id.h"
@@ -157,7 +159,7 @@ void load_character_core_stats( Character &who, const JsonObject &data )
             temp_selected_style = style_none;
         }
         *progression.martial_arts_data = character_martial_arts( temp_styles, temp_selected_style,
-            temp_keep_hands_free );
+                                         temp_keep_hands_free );
     } else {
         data.read( "martial_arts_data", progression.martial_arts_data );
     }
@@ -433,7 +435,8 @@ void load_character_inventory_and_skills( Character &who, const JsonObject &data
     }
     // migration code, added in early 0.J
     if( data.has_int( "max_power_level_modifier" ) ) {
-        body.max_power_level_modifier = units::from_kilojoule( data.get_int64( "max_power_level_modifier" ) );
+        body.max_power_level_modifier = units::from_kilojoule(
+                                            data.get_int64( "max_power_level_modifier" ) );
     } else {
         data.read( "max_power_level_modifier", body.max_power_level_modifier );
     }
@@ -638,6 +641,10 @@ void load_character_misc_tail( Character &who, const JsonObject &data )
 
 void Character::load( const JsonObject &data, const JsonObject *legacy_kills )
 {
+    // Mutations, worn gear and legacy anatomy can rearrange the loaded body.
+    // Reconcile fire records only once the final body is known.
+    const restore_on_out_of_scope restore_defer( defer_onfire_normalization );
+    const bool was_deferred = std::exchange( defer_onfire_normalization, true );
     data.allow_omitted_members();
     if( world() != nullptr && data.world() == nullptr ) {
         data.bind_world( world() );
@@ -655,6 +662,7 @@ void Character::load( const JsonObject &data, const JsonObject *legacy_kills )
         identity_.kill_statistics_.deserialize( *legacy_kills );
     }
     Creature::load( data );
+    ccb::domains::character::read_last_damage_record( *this, data );
 
     load_character_core_stats( *this, data );
     load_character_health_and_progression( *this, data );
@@ -666,4 +674,6 @@ void Character::load( const JsonObject &data, const JsonObject *legacy_kills )
     if( player_session_active ) {
         ccb::internal::savegame_split::load_player_session_fields( *this, restored_player, data );
     }
+    defer_onfire_normalization = was_deferred;
+    normalize_onfire_effects();
 }

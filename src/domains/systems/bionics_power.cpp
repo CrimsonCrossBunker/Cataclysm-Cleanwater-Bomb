@@ -73,6 +73,7 @@
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_gen.h"
 #include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_thermal_wounds_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
@@ -257,8 +258,8 @@ bool burn_ambient_or_metabolic_fuel( Character &ch, map &here, const bionic &cur
         weather_manager &weather = *world->weather();
         overmapbuffer &omb = *world->overmaps();
         const int windpower = get_local_windpower( &here, weather.windspeed + vehwindspeed,
-            omb.ter( ch.pos_abs_omt() ), ch.pos_abs(), weather.winddirection,
-            ccb::domains::game::is_sheltered( *world, &here, ch.pos_bub() ) );
+                              omb.ter( ch.pos_abs_omt() ), ch.pos_abs(), weather.winddirection,
+                              ccb::domains::game::is_sheltered( *world, &here, ch.pos_bub() ) );
         energy_gain = 1_kJ * windpower;
     }
     return true;
@@ -338,7 +339,8 @@ void Character::burn_fuel( bionic &bio )
     }
 }
 
-void ccb::domains::character::heat_emission( Character &char_self,  const bionic &bio, units::energy fuel_energy )
+void ccb::domains::character::heat_emission( Character &char_self,  const bionic &bio,
+        units::energy fuel_energy )
 {
     const safe_reference<Creature> character_reference = char_self.get_safe_reference();
     const bionic_data &bio_info = bio.info();
@@ -371,7 +373,8 @@ void ccb::domains::character::heat_emission( Character &char_self,  const bionic
     }
 }
 
-float ccb::domains::character::get_effective_efficiency( const Character &char_self,  const bionic &bio, float fuel_efficiency )
+float ccb::domains::character::get_effective_efficiency( const Character &char_self,
+        const bionic &bio, float fuel_efficiency )
 {
     const std::optional<float> &coverage_penalty = bio.info().coverage_power_gen_penalty;
     float effective_efficiency = fuel_efficiency;
@@ -383,8 +386,8 @@ float ccb::domains::character::get_effective_efficiency( const Character &char_s
             { flag_ALLOWS_NATURAL_ATTACKS, flag_SEMITANGIBLE, flag_PERSONAL, flag_AURA } );
         }
         effective_efficiency = fuel_efficiency * ( 1.0 - ( coverage / ( 100.0 *
-            occupied_bodyparts.size() ) )
-            * coverage_penalty.value() );
+                               occupied_bodyparts.size() ) )
+                               * coverage_penalty.value() );
     }
     return effective_efficiency;
 }
@@ -445,7 +448,8 @@ void process_bionic_nanobots( Character &ch, const safe_reference<Creature> &cha
     }
     for( const bodypart_id &i : bleeding_bp_parts ) {
         if( ch.get_stored_kcal() >= 15 ) {
-            ch.get_effect( effect_bleed, i ).mod_duration( -ch.get_effect( effect_bleed, i ).get_int_dur_factor() );
+            ch.get_effect( effect_bleed, i ).mod_duration( -ch.get_effect( effect_bleed,
+                    i ).get_int_dur_factor() );
             ch.mod_stored_kcal( -15 );
         } else {
             bleeding_bp_parts.clear();
@@ -495,7 +499,7 @@ void process_bionic_evaporator( Character &ch, const safe_reference<Creature> &c
         const weather_manager &weather = *ch.world()->weather();
         const w_point weatherPoint = *weather.weather_precise;
         const int humidity = get_local_humidity( weatherPoint.humidity, weather.weather_id,
-            ccb::domains::game::is_sheltered( *ch.world(), ch.pos_bub() ) );
+                             ccb::domains::game::is_sheltered( *ch.world(), ch.pos_bub() ) );
         const int water_available = std::lround( humidity * 3.0 / 100.0 );
         if( water_available == 0 ) {
             ch.add_msg_if_player( m_bad,
@@ -601,29 +605,32 @@ void Character::process_bionic( bionic &initial_bio )
     units::energy cost = 0_mJ;
 
     initial_bio.charge_timer = std::max( 0_turns, initial_bio.charge_timer - discharge_rate );
-    if( initial_bio.charge_timer <= 0_turns ) {
-        if( initial_bio.info().charge_time > 0_turns ) {
-            if( initial_bio.info().has_flag( json_flag_BIONIC_POWER_SOURCE ) ) {
-                burn_fuel( initial_bio );
-                if( !character_reference ) {
-                    return;
+    if( initial_bio.charge_timer <= 0_turns && initial_bio.info().charge_time > 0_turns ) {
+        if( initial_bio.info().has_flag( json_flag_BIONIC_POWER_SOURCE ) ) {
+            burn_fuel( initial_bio );
+            if( !character_reference ) {
+                return;
+            }
+            const std::optional<bionic *> current_bio = find_bionic_by_uid( processed_uid );
+            if( !current_bio ) {
+                return;
+            }
+            ( **current_bio ).charge_timer = ( **current_bio ).info().charge_time;
+        } else {
+            const bool recharged = attempt_recharge( *this, initial_bio, cost );
+            if( !recharged ) {
+                std::optional<ccb::domains::character::pain_reaction_scope> pain_reaction;
+                if( initial_bio.info().has_active_flag(
+                        json_character_flag( "POWERED_THERMAL_PAIN_RELIEF" ) ) ) {
+                    pain_reaction.emplace( *this );
                 }
-                const std::optional<bionic *> current_bio = find_bionic_by_uid( processed_uid );
-                if( !current_bio ) {
-                    return;
-                }
-                ( **current_bio ).charge_timer = ( **current_bio ).info().charge_time;
-            } else {
-                const bool recharged = attempt_recharge( *this, initial_bio, cost );
-                if( !recharged ) {
-                    initial_bio.powered = false;
-                    add_msg_if_player( m_neutral, _( "Your %s powers down." ), initial_bio.info().name );
-                    deactivate_bionic( initial_bio, true );
-                    return;
-                }
-                if( cost > 0_mJ ) {
-                    ccb::domains::character::mod_power_level( *this, -cost );
-                }
+                initial_bio.powered = false;
+                add_msg_if_player( m_neutral, _( "Your %s powers down." ), initial_bio.info().name );
+                deactivate_bionic( initial_bio, true );
+                return;
+            }
+            if( cost > 0_mJ ) {
+                ccb::domains::character::mod_power_level( *this, -cost );
             }
         }
     }
@@ -653,6 +660,7 @@ void Character::process_bionic( bionic &initial_bio )
     if( !processed_bionic ) {
         return;
     }
-    process_active_bionic_effects( *this, **processed_bionic, character_reference, processed_uid, cost );
+    process_active_bionic_effects( *this, **processed_bionic, character_reference, processed_uid,
+                                   cost );
 }
 

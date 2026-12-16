@@ -222,8 +222,8 @@ sol::table set_needs(
     }
     if( adjustments.oxygen ) {
         character->metabolism().oxygen = std::clamp(
-                                *adjustments.oxygen, 0,
-                                character->get_oxygen_max() );
+                                             *adjustments.oxygen, 0,
+                                             character->get_oxygen_max() );
     }
     if( adjustments.stimulant ) {
         character->set_stim( *adjustments.stimulant );
@@ -283,8 +283,8 @@ sol::table modify_needs(
     }
     if( deltas.oxygen ) {
         character->metabolism().oxygen = std::clamp(
-                                character->metabolism().oxygen + *deltas.oxygen,
-                                0, character->get_oxygen_max() );
+                                             character->metabolism().oxygen + *deltas.oxygen,
+                                             0, character->get_oxygen_max() );
     }
     if( deltas.stimulant ) {
         character->mod_stim( *deltas.stimulant );
@@ -309,7 +309,8 @@ sol::table fill_stomach_needs(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    const double volume = units::to_milliliter( character->metabolism().stomach.capacity( *character ) ) *
+    const double volume = units::to_milliliter( character->metabolism().stomach.capacity(
+                              *character ) ) *
                           capacity_fraction;
     if( !std::isfinite( volume ) || volume < 0 ||
         volume > std::numeric_limits<int>::max() ) {
@@ -358,40 +359,6 @@ sol::table fall_asleep_character(
         return make_game_error_result( state, *error );
     }
     character->fall_asleep( duration.to_native() );
-    return make_game_value_result( state, sol::make_object( state, true ) );
-}
-
-sol::table modify_raw_pain_character(
-    sol::this_state lua_state, const game_handle &handle, const int delta,
-    const game_handle_runtime &runtime_generation,
-    const std::size_t world_generation )
-{
-    sol::state_view state( lua_state );
-    std::optional<game_handle_error> error;
-    Character *character = resolve_exact_character(
-                               handle, runtime_generation, world_generation, error );
-    if( !character ) {
-        return make_game_error_result( state, *error );
-    }
-    const std::int64_t pain = static_cast<std::int64_t>( character->get_pain() ) + delta;
-    character->set_pain( static_cast<int>( std::clamp<std::int64_t>(
-            pain, 0, std::numeric_limits<int>::max() ) ) );
-    return make_game_value_result( state, sol::make_object( state, character->get_pain() ) );
-}
-
-sol::table modify_pain_character(
-    sol::this_state lua_state, const game_handle &handle, const int delta,
-    const game_handle_runtime &runtime_generation,
-    const std::size_t world_generation )
-{
-    sol::state_view state( lua_state );
-    std::optional<game_handle_error> error;
-    Character *character = resolve_exact_character(
-                               handle, runtime_generation, world_generation, error );
-    if( character == nullptr ) {
-        return make_game_error_result( state, *error );
-    }
-    character->mod_pain( delta );
     return make_game_value_result( state, sol::make_object( state, true ) );
 }
 
@@ -724,6 +691,56 @@ void register_morale_sleep_health_and_pain_needs(
     } );
 }
 
+void register_base_pain_and_relief_needs(
+    sol::table &needs,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write )
+{
+    needs.set_function(
+        "get_base_pain",
+        [current_runtime_generation, current_world_generation, require_read](
+    sol::this_state lua_state, const game_handle & handle ) {
+        require_read();
+        return get_base_pain_creature(
+                   lua_state, handle,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    needs.set_function(
+        "set_base_pain",
+        [current_runtime_generation, current_world_generation, require_write](
+    sol::this_state lua_state, const game_handle & handle, int amount ) {
+        require_write();
+        return set_base_pain_creature(
+                   lua_state, handle, amount,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    needs.set_function(
+        "modify_base_pain",
+        [current_runtime_generation, current_world_generation, require_write](
+    sol::this_state lua_state, const game_handle & handle, int delta ) {
+        require_write();
+        return modify_base_pain_creature(
+                   lua_state, handle, delta,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    needs.set_function(
+        "relieve_pain",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state lua_state, const game_handle & handle, int amount,
+    const script_game_id & thermal_relief, const script_time_duration & duration ) {
+        require_write();
+        return relieve_pain_character(
+                   lua_state, handle, amount, thermal_relief, duration,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+}
+
 } // namespace
 
 void install_need_api(
@@ -742,6 +759,9 @@ void install_need_api(
         needs, current_runtime_generation, current_world_generation,
         require_read, require_write );
     register_morale_sleep_health_and_pain_needs(
+        needs, current_runtime_generation, current_world_generation,
+        require_read, require_write );
+    register_base_pain_and_relief_needs(
         needs, current_runtime_generation, current_world_generation,
         require_read, require_write );
     services["needs"] = std::move( needs );

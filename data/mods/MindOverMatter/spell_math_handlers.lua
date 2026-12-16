@@ -81,6 +81,18 @@ local function creature_has_effect(actor, effect_id, body_part)
     return r.ok and r.value == true
 end
 
+local function creature_has_flag(actor, flag_id)
+    if not actor then
+        return false
+    end
+    local gid = safe_id("json_flag", flag_id)
+    if not gid then
+        return false
+    end
+    local r = services.creatures.has_flag(actor, gid)
+    return r.ok and r.value == true
+end
+
 local function char_has_wielded_flag(actor, flag_id)
     if not actor then
         return 0
@@ -116,6 +128,18 @@ local function char_has_bionic(actor, bionic_id)
         return false
     end
     local r = services.bionics.has(actor, gid)
+    return r.ok and r.value == true
+end
+
+local function creature_has_flag(actor, flag_id)
+    if not actor then
+        return false
+    end
+    local gid = safe_id("json_flag", flag_id)
+    if not gid then
+        return false
+    end
+    local r = services.creatures.has_flag(actor, gid)
     return r.ok and r.value == true
 end
 
@@ -187,7 +211,7 @@ ccb.runtime.handler("wave14a_mindovermatter_stat_5", function(payload)
 end)
 
 ccb.runtime.handler("wave14a_mindovermatter_cond_3", function(payload)
-    return (creature_has_effect(payload.interlocutor, "onfire") or creature_has_effect(payload.interlocutor, "onfire", "torso") or creature_has_effect(payload.interlocutor, "onfire", "head") or creature_has_effect(payload.interlocutor, "onfire", "arm_l") or creature_has_effect(payload.interlocutor, "onfire", "arm_r") or creature_has_effect(payload.interlocutor, "onfire", "leg_l") or creature_has_effect(payload.interlocutor, "onfire", "leg_r") or creature_has_effect(payload.interlocutor, "onfire", "tail"))
+    return creature_has_flag(payload.interlocutor, "EFFECT_ONFIRE")
 end)
 
 ccb.runtime.handler("wave14a_mindovermatter_stat_6", function(payload)

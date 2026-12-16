@@ -15,6 +15,7 @@ namespace cata::lua_platform
 class game_handle;
 class game_handle_runtime;
 class script_game_id;
+class script_time_duration;
 namespace needs_detail
 {
 #if CATA_ENABLE_LUA_PLATFORM
@@ -125,6 +126,31 @@ sol::table modify_health(
     const sol::table &requested_deltas,
     const game_handle_runtime &runtime_generation,
     const std::size_t world_generation );
+sol::table modify_raw_pain_character(
+    sol::this_state lua_state, const game_handle &handle, int delta,
+    const game_handle_runtime &runtime_generation,
+    std::size_t world_generation );
+sol::table modify_pain_character(
+    sol::this_state lua_state, const game_handle &handle, int delta,
+    const game_handle_runtime &runtime_generation,
+    std::size_t world_generation );
+sol::table get_base_pain_creature(
+    sol::this_state lua_state, const game_handle &handle,
+    const game_handle_runtime &runtime_generation,
+    std::size_t world_generation );
+sol::table set_base_pain_creature(
+    sol::this_state lua_state, const game_handle &handle, int amount,
+    const game_handle_runtime &runtime_generation,
+    std::size_t world_generation );
+sol::table modify_base_pain_creature(
+    sol::this_state lua_state, const game_handle &handle, int delta,
+    const game_handle_runtime &runtime_generation,
+    std::size_t world_generation );
+sol::table relieve_pain_character(
+    sol::this_state lua_state, const game_handle &handle, int amount,
+    const script_game_id &thermal_relief, const script_time_duration &duration,
+    const game_handle_runtime &runtime_generation,
+    std::size_t world_generation );
 #endif
 } // namespace needs_detail
 } // namespace cata::lua_platform

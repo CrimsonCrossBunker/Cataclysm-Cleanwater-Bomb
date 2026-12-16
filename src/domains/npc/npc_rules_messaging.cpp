@@ -80,7 +80,8 @@ void npc::say( const std::string &line, const sounds::sound_t spriority ) const
 int npc::indoor_voice() const
 {
     const ccb::sim::WorldRuntime *const rt = world();
-    cata_assert( rt != nullptr && rt->active_map_context() != nullptr && rt->primary_character() != nullptr );
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr &&
+                 rt->primary_character() != nullptr );
     const map &here = rt->current_map();
 
     const int max_volume = ccb::domains::character::get_shout_volume( *this );
@@ -228,17 +229,19 @@ float npc::speed_rating() const
     return ret;
 }
 
-void npc::process_turn()
+bool npc::process_turn()
 {
     const bool player_controlled = world() != nullptr && world()->controls() != nullptr ?
                                    world()->controls()->controlled( *this ) :
                                    has_native_player_control();
-    Character::process_turn();
+    if( !Character::process_turn() ) {
+        return false;
+    }
 
     if( player_controlled || is_player_proxy_npc( *this ) ) {
         // The native NPC representation does not grant a controlled player
         // or view proxy free stamina or autonomous follower-opinion updates.
-        return;
+        return true;
     }
 
     // NPCs shouldn't be using stamina, but if they have, set it back to max
@@ -268,6 +271,7 @@ void npc::process_turn()
 
     // TODO: Add decreasing trust/value/etc. here when player doesn't provide food
     // TODO: Make NPCs leave the player if there's a path out of map and player is sleeping/unseen/etc.
+    return true;
 }
 
 const pathfinding_settings &npc::get_pathfinding_settings() const
@@ -277,7 +281,8 @@ const pathfinding_settings &npc::get_pathfinding_settings() const
 
 const pathfinding_settings &npc::get_pathfinding_settings( bool no_bashing ) const
 {
-    mind_.path_settings->bash_strength = !no_bashing ? smash_ability() : std::map<damage_type_id, int>();
+    mind_.path_settings->bash_strength = !no_bashing ? smash_ability() :
+                                         std::map<damage_type_id, int>();
     if( has_trait( trait_NO_BASH ) ) {
         mind_.path_settings->bash_strength = {};
     }
@@ -447,13 +452,13 @@ bool npc_follower_rules::has_override_enable( ally_rule test ) const
 void npc_follower_rules::enable_override( ally_rule setit )
 {
     override_enable = static_cast<ally_rule>( static_cast<int>( override_enable ) |
-        static_cast<int>( setit ) );
+                      static_cast<int>( setit ) );
 }
 
 void npc_follower_rules::disable_override( ally_rule clearit )
 {
     override_enable = static_cast<ally_rule>( static_cast<int>( override_enable ) &
-        ~static_cast<int>( clearit ) );
+                      ~static_cast<int>( clearit ) );
 }
 
 bool npc_follower_rules::has_override( ally_rule test ) const

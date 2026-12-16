@@ -88,8 +88,8 @@ local function has_effect(character, effect_id)
     return value(services.effects.has(character, id("effect", effect_id)))
 end
 
-local function add_effect(character, effect_id, turns)
-    local applied = services.effects.add(character, id("effect", effect_id), services.time.duration_from_turns(turns))
+local function add_effect(character, effect_id, turns, options)
+    local applied = services.effects.add(character, id("effect", effect_id), services.time.duration_from_turns(turns), options)
     if not applied.ok and applied.error.code ~= "rejected" then
         error(applied.error.message)
     end
@@ -114,7 +114,6 @@ ccb.runtime.handler("open_perk_menu", function(context)
     value(services.characters.open_topic(context.character, "TALK_PERK_MENU_MAIN"))
 end)
 
-local grit_pain_key = "grit_your_teeth_pain_value"
 local grit_removed_key = "grit_your_teeth_pain_value_removed"
 local grit_cooldown = "effect_perk_grit_your_teeth_cooldown"
 
@@ -123,15 +122,17 @@ hooks.define {
     kind = "action",
     params = { actor = "character" },
     run = function(p)
+        -- Only queued activations from old saves need to repay base pain. New uses never subtract it.
         local c = p.actor
-        if not has_effect(c, grit_cooldown) then
+        local removed = value(services.variables.get_number(c, grit_removed_key)).value or 0
+        if removed <= 0 then
             return false
         end
-        local removed = value(services.variables.get_number(c, grit_removed_key)).value or 0
-        local pain = value(services.characters.snapshot(c)).pain
-        local target_pain = math.modf(pain + removed)
-        if target_pain ~= pain then
-            value(services.needs.modify_raw_pain(c, target_pain - pain))
+        value(services.variables.set(c, grit_removed_key, 0, { include_before = false }))
+        local base_pain = value(services.needs.get_base_pain(c))
+        local target_pain = math.modf(base_pain + removed)
+        if target_pain ~= base_pain then
+            value(services.needs.modify_base_pain(c, target_pain - base_pain))
         end
         return true
     end,
@@ -168,29 +169,16 @@ hooks.define {
     params = { actor = "character" },
     run = function(p)
         local c = p.actor
-        if has_effect(c, grit_cooldown) then
+        if has_effect(c, grit_cooldown) or has_effect(c, "pain_relief") then
             say(c, "You need more time to collect yourself before you can grit your teeth again.", "mixed")
             return false
         end
-        local pain = value(services.characters.snapshot(c)).pain
-        value(services.variables.set(c, grit_pain_key, pain, { include_before = false }))
-        if pain > 0 then
-            add_effect(c, grit_cooldown, pain * 60)
+        local grit_pain = value(services.creatures.snapshot(c)).perceived_pain
+        if grit_pain > 0 then
+            add_effect(c, grit_cooldown, grit_pain * 60)
+            local relief = math.min(grit_pain, math.max(30, math.ceil(grit_pain / 2)))
+            add_effect(c, "pain_relief", 180, { intensity = relief })
         end
-        local removed
-        if pain >= 62 then
-            removed = pain / 2
-        elseif pain >= 30 then
-            removed = 30
-        else
-            removed = pain
-        end
-        value(services.variables.set(c, grit_removed_key, removed, { include_before = false }))
-        local target_pain = (pain >= 30) and math.modf(pain - removed) or 0
-        if target_pain ~= pain then
-            value(services.needs.modify_raw_pain(c, target_pain - pain))
-        end
-        hooks.schedule(180, "bombastic_perks:mutation_abilities.grit_your_teeth_deactivate", { actor = c })
         return true
     end,
 }
@@ -201,7 +189,7 @@ end)
 
 ccb.runtime.handler("perk_slippery_escape", function(context)
     local c = context.character
-    value(services.needs.modify_raw_pain(c, services.random.native_int(0, 4) + 2))
+    value(services.needs.modify_base_pain(c, services.random.native_int(0, 4) + 2))
     value(services.effects.remove(c, id("effect", "grabbed")))
     add_effect(c, "effect_perk_slippery_escape", 1)
 end)

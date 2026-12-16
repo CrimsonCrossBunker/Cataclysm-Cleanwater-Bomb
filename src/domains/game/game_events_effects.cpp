@@ -111,91 +111,85 @@ static int maptile_field_intensity( maptile &mt, field_type_id fld )
     return field_ptr == nullptr ? 0 : field_ptr->get_field_intensity();
 }
 
+namespace
+{
+
+bool heat_can_spread( const map &here, const tripoint_bub_ms &from, const tripoint_bub_ms &to )
+{
+    bool reaches = true;
+    const auto check_tile = [&here, &reaches]( const tripoint_bub_ms & p ) {
+        reaches = here.has_flag( ter_furn_flag::TFLAG_PERMEABLE, p ) || !here.impassable( p );
+        return reaches;
+    };
+    if( from == to ) {
+        return check_tile( to );
+    }
+    bresenham( from, to, 0, 0, std::cref( check_tile ) );
+    return reaches;
+}
+
+enum class nearby_heat_lookup {
+    warming,
+    radiation,
+    both
+};
+
+nearby_fire_heat scan_nearby_heat( const ccb::sim::WorldRuntime &wr,
+                                   const tripoint_bub_ms &location,
+                                   nearby_heat_lookup lookup )
+{
+    nearby_fire_heat result;
+    if( wr.primary_character() == nullptr || wr.active_map_context() == nullptr ) {
+        return result;
+    }
+    const bool check_adjacent = lookup != nearby_heat_lookup::radiation;
+    const bool check_radiation = lookup != nearby_heat_lookup::warming;
+    const bool check_flames = lookup == nearby_heat_lookup::both;
+    const bool at_player = wr.player().pos_bub() == location;
+    map &here = wr.current_map();
+    const field_type_id fd_fire_int = fd_fire.id();
+    for( const tripoint_bub_ms &dest : here.points_in_radius( location, check_radiation ? 6 : 1 ) ) {
+        maptile mt = here.maptile_at( dest );
+        const int flame_intensity = maptile_field_intensity( mt, fd_fire_int );
+        const int heat_intensity = flame_intensity > 0 ? flame_intensity : mt.get_ter()->heat_radiation;
+        if( heat_intensity == 0 || ( !at_player && !here.sees( location, dest, -1 ) ) ) {
+            continue;
+        }
+        const int distance = square_dist( dest, location );
+        if( check_adjacent && distance <= 1 &&
+            ( !at_player || here.clear_path( dest, location, -1, 1, 100 ) ) ) {
+            result.best_fire = std::max( result.best_fire, heat_intensity );
+            result.adjacent_flame = result.adjacent_flame || ( check_flames && flame_intensity > 0 );
+        }
+        if( check_radiation && ( !at_player || heat_can_spread( here, location, dest ) ) ) {
+            const units::temperature_delta heat = units::from_fahrenheit_delta(
+                    6.f * heat_intensity * heat_intensity / std::max( 1, distance ) );
+            result.radiation += heat;
+            if( check_flames && flame_intensity > 0 ) {
+                result.flame_radiation += heat;
+            }
+        }
+    }
+    return result;
+}
+
+} // namespace
+
 units::temperature_delta get_heat_radiation( const ccb::sim::WorldRuntime &wr,
         const tripoint_bub_ms &location )
 {
-    units::temperature_delta temp_mod = units::from_kelvin_delta( 0 );
-    if( wr.primary_character() == nullptr || wr.active_map_context() == nullptr ) {
-        return temp_mod;
-    }
-    Character &player_character = wr.player();
-    map &here = wr.current_map();
-    // Convert it to an int id once, instead of 139 times per turn
-    const field_type_id fd_fire_int = fd_fire.id();
-    for( const tripoint_bub_ms &dest : here.points_in_radius( location, 6 ) ) {
-        int heat_intensity = 0;
-
-        maptile mt = here.maptile_at( dest );
-
-        int ffire = maptile_field_intensity( mt, fd_fire_int );
-        if( ffire > 0 ) {
-            heat_intensity = ffire;
-        } else  {
-            heat_intensity = mt.get_ter()->heat_radiation;
-        }
-        if( heat_intensity == 0 ) {
-            // No heat source here
-            continue;
-        }
-        if( player_character.pos_bub() == location ) {
-            bool heat_can_spread = true;
-            for( const tripoint_bub_ms &p : line_to( player_character.pos_bub(), dest ) ) {
-                if( !here.has_flag( ter_furn_flag::TFLAG_PERMEABLE, p ) && here.impassable( p ) ) {
-                    heat_can_spread = false;
-                    break;
-                }
-            }
-            if( !heat_can_spread ) {
-                continue;
-            }
-        } else if( !here.sees( location, dest, -1 ) ) {
-            continue;
-        }
-        // Ensure fire_dist >= 1 to avoid divide-by-zero errors.
-        const int fire_dist = std::max( 1, square_dist( dest, location ) );
-        temp_mod += units::from_fahrenheit_delta( 6.f * heat_intensity * heat_intensity / fire_dist );
-    }
-    return temp_mod;
+    return scan_nearby_heat( wr, location, nearby_heat_lookup::radiation ).radiation;
 }
 
 int get_best_fire( const ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &location )
 {
-    int best_fire = 0;
-    if( wr.primary_character() == nullptr || wr.active_map_context() == nullptr ) {
-        return best_fire;
-    }
-    Character &player_character = wr.player();
-    map &here = wr.current_map();
-    // Convert it to an int id once, instead of 139 times per turn
-    const field_type_id fd_fire_int = fd_fire.id();
-    for( const tripoint_bub_ms &dest : here.points_in_radius( location, 6 ) ) {
-        int heat_intensity = 0;
+    return scan_nearby_heat( wr, location, nearby_heat_lookup::warming ).best_fire;
+}
 
-        maptile mt = here.maptile_at( dest );
-
-        int ffire = maptile_field_intensity( mt, fd_fire_int );
-        if( ffire > 0 ) {
-            heat_intensity = ffire;
-        } else  {
-            heat_intensity = mt.get_ter()->heat_radiation;
-        }
-        if( heat_intensity == 0 ) {
-            // No heat source here
-            continue;
-        }
-        if( player_character.pos_bub() == location ) {
-            if( !here.clear_path( dest, location, -1, 1, 100 ) ) {
-                continue;
-            }
-        } else if( !here.sees( location, dest, -1 ) ) {
-            continue;
-        }
-        if( square_dist( dest, location ) <= 1 ) {
-            // Extend limbs/lean over a single adjacent fire to warm up
-            best_fire = std::max( best_fire, heat_intensity );
-        }
-    }
-    return best_fire;
+nearby_fire_heat get_nearby_fire_heat( const ccb::sim::WorldRuntime &wr,
+                                       const tripoint_bub_ms &location )
+{
+    return scan_nearby_heat( wr, location, nearby_heat_lookup::both );
 }
 
 units::temperature_delta get_convection_temperature( const ccb::sim::WorldRuntime &wr,
@@ -251,7 +245,8 @@ void knockback( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &s, const trip
 namespace
 {
 
-void apply_knockback_wall_bash( Character &ch, map &here, std::size_t force_remaining, int dam_mult )
+void apply_knockback_wall_bash( Character &ch, map &here, std::size_t force_remaining,
+                                int dam_mult )
 {
     static const std::array<bodypart_id, 8> bps = {{
             bodypart_id( "head" ), bodypart_id( "arm_l" ), bodypart_id( "arm_r" ),
@@ -271,10 +266,10 @@ void apply_player_impact_stun( Character &u, std::size_t force_remaining )
 {
     if( u.has_effect( effect_stunned ) ) {
         ccb::sim::messages::push( u.world(),  m_bad, n_gettext( "You were stunned AGAIN for %d turn!",
-                                   "You were stunned AGAIN for %d turns!", force_remaining ), force_remaining );
+                                  "You were stunned AGAIN for %d turns!", force_remaining ), force_remaining );
     } else {
         ccb::sim::messages::push( u.world(),  m_bad, n_gettext( "You were stunned for %d turn!",
-                                   "You were stunned for %d turns!", force_remaining ), force_remaining );
+                                  "You were stunned for %d turns!", force_remaining ), force_remaining );
     }
     u.add_effect( effect_stunned, 1_turns * force_remaining );
 }
@@ -315,8 +310,8 @@ void knockback_monster( ccb::sim::WorldRuntime &wr, map &here, creature_tracker 
                                           targ->name() );
             } else if( npc *const guy = creatures.creature_at<npc>( traj.front() ) ) {
                 ccb::sim::messages::push( ( guy != nullptr ? guy->world() : nullptr ), guy->get_gender() ?
-                         _( "%s collided with someone else and sent him flying!" ) :
-                         _( "%s collided with someone else and sent her flying!" ), targ->name() );
+                                          _( "%s collided with someone else and sent him flying!" ) :
+                                          _( "%s collided with someone else and sent her flying!" ), targ->name() );
             } else if( pos == traj.front() ) {
                 ccb::sim::messages::push( here.world(),  m_bad, _( "%s collided with you and sent you flying!" ),
                                           targ->name() );
@@ -378,8 +373,8 @@ void knockback_npc( ccb::sim::WorldRuntime &wr, map &here, creature_tracker &cre
                                           targ->get_name() );
             } else if( npc *const guy = creatures.creature_at<npc>( traj_front ) ) {
                 ccb::sim::messages::push( ( guy != nullptr ? guy->world() : nullptr ), guy->get_gender() ?
-                         _( "%s collided with someone else and sent him flying!" ) :
-                         _( "%s collided with someone else and sent her flying!" ), targ->get_name() );
+                                          _( "%s collided with someone else and sent him flying!" ) :
+                                          _( "%s collided with someone else and sent her flying!" ), targ->get_name() );
             } else if( pos.x() == traj_front.x() && pos.y() == traj_front.y() &&
                        sw.u.has_trait( trait_LEG_TENT_BRACE ) &&
                        ccb::domains::character::is_barefoot( sw.u ) ) {
@@ -405,7 +400,7 @@ void knockback_player( ccb::sim::WorldRuntime &wr, map &here, creature_tracker &
     if( stun > 0 ) {
         sw.u.add_effect( effect_stunned, 1_turns * stun );
         ccb::sim::messages::push( here.world(),  m_bad, n_gettext( "You were stunned for %d turn!",
-                                   "You were stunned for %d turns!", stun ), stun );
+                                  "You were stunned for %d turns!", stun ), stun );
     }
     for( size_t i = 1; i < traj.size(); i++ ) {
         if( here.impassable( traj[i] ) ) {
@@ -428,8 +423,8 @@ void knockback_player( ccb::sim::WorldRuntime &wr, map &here, creature_tracker &
                 ccb::sim::messages::push( here.world(),  _( "You collided with something and sent it flying!" ) );
             } else if( npc *const guy = creatures.creature_at<npc>( traj.front() ) ) {
                 ccb::sim::messages::push( ( guy != nullptr ? guy->world() : nullptr ), guy->get_gender() ?
-                         _( "You collided with someone and sent him flying!" ) :
-                         _( "You collided with someone and sent her flying!" ) );
+                                          _( "You collided with someone and sent him flying!" ) :
+                                          _( "You collided with someone and sent her flying!" ) );
             }
             ccb::domains::game::knockback( wr, traj, stun, dam_mult );
             break;
@@ -659,7 +654,7 @@ std::optional<tripoint_bub_ms> point_selection_menu( ccb::sim::WorldRuntime &wr,
         abs_origin.x(), abs_origin.y(), abs_origin.z()
     };
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            &wr, std::move( spec ) );
+                &wr, std::move( spec ) );
     if( ans == nullptr || ans->cancelled || !ans->target_coord ) {
         return std::nullopt;
     }

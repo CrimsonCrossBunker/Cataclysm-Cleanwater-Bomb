@@ -19,7 +19,7 @@ local schools = {
 
 local blocking_effects = {
     "sleep", "effect_psi_learning_new_power", "effect_vitakin_wakeful_resting", "infected",
-    "spores", "taint", "visuals", "hallu", "motor_seizure", "frostbite", "blisters", "formication",
+    "spores", "taint", "visuals", "hallu", "motor_seizure", "frostbite", "formication",
     "pre_common_cold", "common_cold", "pre_flu", "flu", "pre_conjunctivitis_viral",
     "conjunctivitis_viral", "pre_conjunctivitis_bacterial", "conjunctivitis_bacterial", "asthma",
     "brainworms", "bloodworms", "grabbed", "lack_sleep", "sleep_deprived", "under_operation", "zapped",
@@ -50,6 +50,10 @@ hooks.define {
     params = { actor = "character" },
     run = function(p)
         local character = p.actor
+        if checked(services.wounds.count(character, id("wound", "thermal_blister")))
+            + checked(services.wounds.count(character, id("wound", "thermal_burn"))) > 0 then
+            return false
+        end
         local whole_body = id("body_part", "bp_null")
         for _, effect in ipairs(blocking_effects) do
             if checked(services.effects.has(character, id("effect", effect), whole_body, -1)) then

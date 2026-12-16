@@ -39,18 +39,18 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/char_thermal_wounds_ops.h"
 #include "domains/game/world_ops.h"
+#include "domains/npc/npc.h"
 
 static const bionic_id bio_sleep_shutdown( "bio_sleep_shutdown" );
 static const damage_type_id damage_heat( "heat" );
-static const efftype_id effect_blisters( "blisters" );
 static const efftype_id effect_cold( "cold" );
 static const efftype_id effect_common_cold( "common_cold" );
 static const efftype_id effect_flu( "flu" );
 static const efftype_id effect_frostbite( "frostbite" );
 static const efftype_id effect_frostbite_recovery( "frostbite_recovery" );
 static const efftype_id effect_hot( "hot" );
-static const efftype_id effect_hot_speed( "hot_speed" );
 static const efftype_id effect_narcosis( "narcosis" );
 static const efftype_id effect_sleep( "sleep" );
 static const json_character_flag json_flag_BARKY( "BARKY" );
@@ -106,11 +106,11 @@ struct bodytemp_context {
     map *here = nullptr;
     units::temperature player_local_temp = 0_C;
     int windpower = 0;
-    bool has_bark = false;
+    bool advance = true;
+    bool frostbite_tick = true;
     bool has_sleep_state = false;
-    bool heat_immune = false;
-    bool has_heatsink = false;
     bool has_common_cold = false;
+    std::optional<bool> heat_immune;
     int climate_control_heat = 0;
     int climate_control_chill = 0;
     furn_id furn_at_pos;
@@ -120,46 +120,47 @@ struct bodytemp_context {
     units::temperature_delta metabolism_warmth = 0_C_delta;
     units::temperature_delta sleepiness_warmth = 0_C_delta;
     units::temperature_delta sunlight_warmth = 0_C_delta;
+    nearby_fire_heat fire_heat;
     int best_fire = 0;
+    int fire_thrill = 0;
     units::temperature_delta lying_warmth = 0_C_delta;
     units::temperature water_temperature = 0_C;
     units::temperature_delta mutation_heat_low = 0_C_delta;
     units::temperature_delta mutation_heat_bonus = 0_C_delta;
-    units::temperature_delta h_radiation = 0_C_delta;
-    int radiation_blister_count = 0;
+    std::optional<units::temperature_delta> h_radiation;
     units::temperature_delta bmi_heat_bonus = 0_C_delta;
     std::map<bodypart_id, int> warmth_per_bp;
     std::map<bodypart_id, int> bonus_warmth_per_bp;
     std::map<bodypart_id, int> wind_res_per_bp;
-    std::map<bodypart_id, int> fire_armor_per_bp;
     int local_humidity = 0;
 };
 
-bodytemp_context build_bodytemp_context( Character &char_self )
+bodytemp_context build_bodytemp_context( Character &char_self, bool advance, bool frostbite_tick,
+        std::optional<units::temperature> local_temperature )
 {
     bodytemp_context ctx;
+    ctx.advance = advance;
+    ctx.frostbite_tick = frostbite_tick;
     ccb::sim::WorldRuntime *const wr = char_self.world();
     cata_assert( wr != nullptr && wr->weather() != nullptr &&
                  wr->active_map_context() != nullptr && wr->overmaps() != nullptr );
     weather_manager &weather_man = *wr->weather();
-    ctx.player_local_temp = weather_man.get_temperature( char_self.pos_bub() );
+    ctx.player_local_temp = local_temperature ? *local_temperature :
+                            weather_man.get_temperature( char_self.pos_bub() );
     const w_point weather = *weather_man.weather_precise;
     int vehwindspeed = 0;
     ctx.here = &wr->current_map();
     const optional_vpart_position vp = ccb::domains::maps::veh_at( *ctx.here, char_self.pos_bub() );
     if( vp ) {
-        vehwindspeed = std::abs( vp->vehicle().velocity / 100 ); // vehicle velocity in mph
+        vehwindspeed = std::abs( vp->vehicle().velocity / 100 );
     }
     overmapbuffer &omb = *wr->overmaps();
     const oter_id &cur_om_ter = omb.ter( char_self.pos_abs_omt() );
     const bool sheltered = ccb::domains::game::is_sheltered( *wr, ctx.here, char_self.pos_bub() );
     ctx.windpower = get_local_windpower( ctx.here, weather_man.windspeed + vehwindspeed, cur_om_ter,
                                          char_self.pos_abs(), weather_man.winddirection, sheltered );
-    ctx.has_bark = char_self.has_flag( json_flag_BARKY );
     const bool has_sleep = char_self.has_effect( effect_sleep );
     ctx.has_sleep_state = has_sleep || char_self.in_sleep_state();
-    ctx.heat_immune = char_self.has_flag( json_flag_HEAT_IMMUNE );
-    ctx.has_heatsink = char_self.has_flag( json_flag_HEATSINK ) || ctx.heat_immune;
     ctx.has_common_cold = char_self.has_effect( effect_common_cold );
     const std::pair<int, int> climate_control = char_self.climate_control_strength();
     ctx.climate_control_heat = climate_control.first;
@@ -180,8 +181,23 @@ bodytemp_context build_bodytemp_context( Character &char_self )
     const float scaled_sun_irradiance = incident_sun_irradiance( char_self.world(),
                                         weather_man.weather_id, now ) / max_sun_irradiance();
     ctx.sunlight_warmth = !sheltered ? 3_C_delta * scaled_sun_irradiance : 0_C_delta;
-    ctx.best_fire = char_self.world() != nullptr ?
-                    get_best_fire( *char_self.world(), char_self.pos_bub() ) : 0;
+    const bool apply_fire_morale = advance && char_self.has_trait( trait_PYROMANIA );
+    if( apply_fire_morale ) {
+        ctx.fire_heat = get_nearby_fire_heat( *wr, char_self.pos_bub() );
+        ctx.best_fire = ctx.fire_heat.best_fire;
+        ctx.h_radiation = ctx.fire_heat.radiation;
+        if( ctx.fire_heat.flame_radiation > 44_C_delta ) {
+            const float radiant_excess =
+                units::to_fahrenheit_delta( ctx.fire_heat.flame_radiation - 44_C_delta );
+            ctx.fire_thrill = static_cast<int>( std::sqrt( radiant_excess ) );
+            ctx.fire_thrill -= char_self.has_flag( json_flag_BARKY ) ? 5 : 0;
+            if( char_self.has_flag( json_flag_HEATSINK ) || char_self.has_flag( json_flag_HEAT_IMMUNE ) ) {
+                ctx.fire_thrill -= 20;
+            }
+        }
+    } else {
+        ctx.best_fire = get_best_fire( *wr, char_self.pos_bub() );
+    }
     ctx.lying_warmth = use_floor_warmth ?
                        ccb::domains::character::floor_warmth( char_self, char_self.pos_bub() ) : 0_C_delta;
     ctx.water_temperature = weather_man.get_cur_weather_gen().get_water_temperature( char_self.world(),
@@ -192,10 +208,6 @@ bodytemp_context build_bodytemp_context( Character &char_self )
         ccb::domains::character::bodytemp_modifier_traits( char_self, false );
     ctx.mutation_heat_bonus = mutation_heat_high - ctx.mutation_heat_low;
 
-    ctx.h_radiation = char_self.world() != nullptr ?
-                      get_heat_radiation( *char_self.world(), char_self.pos_bub() ) : 0_C_delta;
-    ctx.radiation_blister_count = ctx.h_radiation > 44_C_delta ? static_cast<int>( std::sqrt(
-                                      units::to_fahrenheit_delta( ctx.h_radiation - 44_C_delta ) ) ) : 0;
     ctx.bmi_heat_bonus = 0.1_C_delta * std::sqrt( std::max( 0.0f,
                          ( char_self.get_bmi_fat() - 8.0f ) ) );
     ctx.warmth_per_bp = char_self.inventory_state().worn.warmth( char_self );
@@ -214,14 +226,16 @@ void apply_part_ambient_and_heat( Character &char_self, const bodypart_id &bp,
                                      ( 1 - ctx.wind_res_per_bp[bp] / 100.0 ) );
     windchill = get_local_windchill( ctx.player_local_temp, ctx.local_humidity, bp_windpower );
 
-    static const auto is_lower = []( const bodypart_id & part ) {
+    const auto is_lower = []( const bodypart_id & part ) {
         return part->has_flag( json_flag_LIMB_LOWER );
     };
 
     const units::temperature_delta bp_temp_min = bp->temp_min;
     units::temperature_delta adjusted_temp = ctx.player_local_temp - ctx.ambient_norm;
-    if( ccb::domains::maps::has_flag_ter( *ctx.here, ter_furn_flag::TFLAG_DEEP_WATER, char_self.pos_bub() ) ||
-        ( ccb::domains::maps::has_flag_ter( *ctx.here, ter_furn_flag::TFLAG_SHALLOW_WATER, char_self.pos_bub() ) &&
+    if( ccb::domains::maps::has_flag_ter( *ctx.here, ter_furn_flag::TFLAG_DEEP_WATER,
+                                          char_self.pos_bub() ) ||
+        ( ccb::domains::maps::has_flag_ter( *ctx.here, ter_furn_flag::TFLAG_SHALLOW_WATER,
+                                            char_self.pos_bub() ) &&
           is_lower( bp ) ) ) {
         adjusted_temp = ctx.water_temperature - ctx.ambient_norm;
         windchill = 0_C_delta;
@@ -229,7 +243,7 @@ void apply_part_ambient_and_heat( Character &char_self, const bodypart_id &bp,
 
     adjusted_temp /= 5.0;
     const units::temperature_delta bugged_windchill = units::from_celsius_delta(
-            units::to_fahrenheit_delta( windchill ) * 100.0 / 500.0 );
+                units::to_fahrenheit_delta( windchill ) * 100.0 / 500.0 );
 
     const units::temperature temp = BODYTEMP_NORM + adjusted_temp + clothing_warmth_adjustment +
                                     bp_temp_min + bugged_windchill;
@@ -239,27 +253,18 @@ void apply_part_ambient_and_heat( Character &char_self, const bodypart_id &bp,
     char_self.mod_part_temp_conv( bp, ctx.mutation_heat_low );
     char_self.mod_part_temp_conv( bp, ctx.bmi_heat_bonus );
 
-    int blister_count = ctx.has_bark ? -5 : 0;
-    if( char_self.get_part_frostbite_timer( bp ) > 0 ) {
-        char_self.mod_part_frostbite_timer( bp, -std::max( 5.0f,
-                                            units::to_fahrenheit_delta( ctx.h_radiation ) ) );
-    }
-    blister_count += ctx.radiation_blister_count;
-
-    const bool pyromania = char_self.has_trait( trait_PYROMANIA );
-    if( ctx.has_heatsink ) {
-        blister_count -= 20;
-    }
-    if( ctx.fire_armor_per_bp.empty() && blister_count > 0 ) {
-        ctx.fire_armor_per_bp = ccb::domains::character::get_all_armor_type( char_self, damage_heat );
-    }
-    if( blister_count - ctx.fire_armor_per_bp[bp] > 0 ) {
-        char_self.add_effect( effect_blisters, 1_turns, bp );
-        if( pyromania ) {
-            char_self.add_morale( morale_pyromania_nearfire, 10, 10, 1_hours, 30_minutes );
-            char_self.rem_morale( morale_pyromania_nofire );
+    if( ctx.frostbite_tick && char_self.get_part_frostbite_timer( bp ) > 0 ) {
+        if( !ctx.h_radiation ) {
+            ctx.h_radiation = char_self.world() != nullptr ?
+                              get_heat_radiation( *char_self.world(), char_self.pos_bub() ) : 0_C_delta;
         }
-    } else if( pyromania && ctx.best_fire >= 1 ) {
+        char_self.mod_part_frostbite_timer( bp, -std::max( 5.0f,
+                                            units::to_fahrenheit_delta( *ctx.h_radiation ) ) );
+    }
+    if( ctx.fire_thrill > 0 && ctx.fire_thrill > char_self.get_armor_type( damage_heat, bp ) ) {
+        char_self.add_morale( morale_pyromania_nearfire, 10, 10, 1_hours, 30_minutes );
+        char_self.rem_morale( morale_pyromania_nofire );
+    } else if( ctx.fire_heat.adjacent_flame ) {
         char_self.add_morale( morale_pyromania_nearfire, 5, 5, 30_minutes, 15_minutes );
         char_self.rem_morale( morale_pyromania_nofire );
     }
@@ -272,8 +277,10 @@ void apply_part_ambient_and_heat( Character &char_self, const bodypart_id &bp,
         char_self.mod_part_temp_conv( bp, -1.5_C_delta );
     }
 
-    ccb::domains::character::temp_equalizer( char_self, bp, bp->connected_to );
-    ccb::domains::character::temp_equalizer( char_self, bp, bp->main_part );
+    if( ctx.advance ) {
+        ccb::domains::character::temp_equalizer( char_self, bp, bp->connected_to );
+        ccb::domains::character::temp_equalizer( char_self, bp, bp->main_part );
+    }
 
     if( ctx.climate_control_heat || ctx.climate_control_chill ) {
         char_self.set_part_temp_conv( bp,
@@ -303,7 +310,6 @@ void apply_part_bonus_warmth_and_converge( Character &char_self, const bodypart_
         }
     }
 
-    // exp(-0.002) : half life of 30 minutes
     const double convergence_multiplier = 1 - std::exp( -0.002 );
 
     const units::temperature_delta bp_temp_bonus = bp->temp_max - bp->temp_min;
@@ -327,7 +333,7 @@ void apply_part_bonus_warmth_and_converge( Character &char_self, const bodypart_
             char_self.mod_part_temp_conv( bp, bonus_warmth );
         }
 
-        if( comfortable_warmth > 0_C_delta &&
+        if( ctx.advance && comfortable_warmth > 0_C_delta &&
             calendar::once_every( char_self.world(), 1_minutes ) &&
             char_self.get_effect_int( effect_cold ) == 0 &&
             char_self.get_effect_int( effect_hot ) == 0 &&
@@ -337,83 +343,29 @@ void apply_part_bonus_warmth_and_converge( Character &char_self, const bodypart_
         }
     }
 
-    temp_before = char_self.get_part_temp_cur( bp );
     const units::temperature cur_temp_conv = char_self.get_part_temp_conv( bp );
-    units::temperature_delta temp_difference = cur_temp_conv - temp_before;
-
     if( clothing_warmth_adjusted_bonus > 0_C_delta &&
         ( ( cur_temp_conv + clothing_warmth_adjusted_bonus ) < BODYTEMP_HOT ||
           char_self.get_part_temp_cur( bp ) < BODYTEMP_COLD ) ) {
         char_self.mod_part_temp_conv( bp, clothing_warmth_adjusted_bonus );
-        const units::temperature new_temp_conv = char_self.get_part_temp_conv( bp );
-        temp_difference = new_temp_conv - char_self.get_part_temp_cur( bp );
+    }
+    if( !ctx.advance ) {
+        return;
     }
 
-    char_self.set_part_temp_cur( bp, temp_before + temp_difference * convergence_multiplier );
-}
-
-void apply_part_temp_penalties( Character &char_self, const bodypart_id &bp,
-                                const units::temperature &temp_after, const bool heat_immune )
-{
-    if( temp_after < BODYTEMP_FREEZING ) {
-        char_self.add_effect( effect_cold, 1_turns, bp, true, 3 );
-    } else if( temp_after < BODYTEMP_VERY_COLD ) {
-        char_self.add_effect( effect_cold, 1_turns, bp, true, 2 );
-    } else if( temp_after < BODYTEMP_COLD ) {
-        char_self.add_effect( effect_cold, 1_turns, bp, true, 1 );
-    } else if( temp_after > BODYTEMP_SCORCHING && !heat_immune ) {
-        char_self.add_effect( effect_hot, 1_turns, bp, true, 3 );
-        if( bp->main_part == bp.id() && temp_after > BODYTEMP_SCORCHING + BODYTEMP_THRESHOLD ) {
-            char_self.add_effect( effect_hot_speed, 1_turns, bp, true, 3 );
-        } else {
-            char_self.add_effect( effect_hot_speed, 1_turns, bp, true, 2 );
-        }
-    } else if( temp_after > BODYTEMP_VERY_HOT && !heat_immune ) {
-        char_self.add_effect( effect_hot, 1_turns, bp, true, 2 );
-        if( bp->main_part == bp.id() && temp_after > BODYTEMP_VERY_HOT + BODYTEMP_THRESHOLD ) {
-            char_self.add_effect( effect_hot_speed, 1_turns, bp, true, 2 );
-        } else {
-            char_self.add_effect( effect_hot_speed, 1_turns, bp, true, 1 );
-        }
-    } else if( temp_after > BODYTEMP_HOT && !heat_immune ) {
-        char_self.add_effect( effect_hot, 1_turns, bp, true, 1 );
-        if( bp->main_part == bp.id() && temp_after > BODYTEMP_HOT + BODYTEMP_THRESHOLD ) {
-            char_self.add_effect( effect_hot_speed, 1_turns, bp, true, 1 );
-        } else {
-            char_self.remove_effect( effect_hot_speed, bp );
-        }
-    } else {
-        char_self.remove_effect( effect_cold, bp );
-        char_self.remove_effect( effect_hot, bp );
-        char_self.remove_effect( effect_hot_speed, bp );
-    }
-}
-
-int bodytemp_tier( const units::temperature &t )
-{
-    if( t < BODYTEMP_FREEZING ) {
-        return -3;
-    } else if( t < BODYTEMP_VERY_COLD ) {
-        return -2;
-    } else if( t < BODYTEMP_COLD ) {
-        return -1;
-    } else if( t > BODYTEMP_SCORCHING ) {
-        return 3;
-    } else if( t > BODYTEMP_VERY_HOT ) {
-        return 2;
-    } else if( t > BODYTEMP_HOT ) {
-        return 1;
-    }
-    return 0;
+    temp_before = char_self.get_part_temp_cur( bp );
+    char_self.set_part_temp_cur(
+        bp, ccb::domains::character::converged_bodytemp(
+            temp_before, char_self.get_part_temp_conv( bp ) ) );
 }
 
 void warn_part_temp_changes( Character &char_self, const bodypart_id &bp,
                              const units::temperature &temp_before,
                              const units::temperature &temp_after,
+                             int tier_after,
                              const units::temperature_delta &windchill )
 {
-    const int tier_before = bodytemp_tier( temp_before );
-    const int tier_after = bodytemp_tier( temp_after );
+    const int tier_before = ccb::domains::character::bodytemp_tier( temp_before );
     const bool worsening = ( tier_after > 0 && tier_after > tier_before ) ||
                            ( tier_after < 0 && tier_after < tier_before );
     if( worsening ) {
@@ -503,20 +455,35 @@ void warn_part_temp_changes( Character &char_self, const bodypart_id &bp,
 
 } // namespace
 
-void ccb::domains::character::update_bodytemp( Character &char_self )
+bool ccb::domains::character::update_bodytemp( Character &char_self, bool sample_heat_exposure )
 {
-    if( char_self.has_trait( trait_DEBUG_NOTEMP ) ) {
-        char_self.set_all_parts_temp_conv( BODYTEMP_NORM );
-        char_self.set_all_parts_temp_cur( BODYTEMP_NORM );
-        return;
-    }
-    if( char_self.has_flag( json_flag_CANNOT_CHANGE_TEMPERATURE ) ) {
-        return;
+    return update_bodytemp_impl( char_self, bodytemp_update::live, sample_heat_exposure );
+}
+
+bool ccb::domains::character::update_bodytemp_impl(
+    Character &char_self, bodytemp_update mode, bool sample_heat_exposure,
+    std::optional<units::temperature> local_temperature )
+{
+    const npc *const guy = char_self.as_npc();
+    const bool advance = mode != bodytemp_update::equilibrium_only &&
+                         ( guy == nullptr || !guy->is_activating() );
+    const bool frostbite_tick = advance && mode == bodytemp_update::live;
+    const bool debug_notemp = char_self.has_trait( trait_DEBUG_NOTEMP );
+    if( debug_notemp || char_self.has_flag( json_flag_CANNOT_CHANGE_TEMPERATURE ) ) {
+        if( debug_notemp ) {
+            char_self.set_all_parts_temp_conv( BODYTEMP_NORM );
+            if( advance ) {
+                char_self.set_all_parts_temp_cur( BODYTEMP_NORM );
+            }
+        }
+        return true;
     }
 
-    bodytemp_context ctx = build_bodytemp_context( char_self );
+    bodytemp_context ctx =
+        build_bodytemp_context( char_self, advance, frostbite_tick, local_temperature );
     for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
-        if( bp->has_flag( json_flag_IGNORE_TEMP ) ) {
+        const auto identity = bodytemp_part_identity( char_self, bp );
+        if( !identity || bp->has_flag( json_flag_IGNORE_TEMP ) ) {
             continue;
         }
         const double scaled_temperature = logarithmic_range( units::to_celsius( BODYTEMP_VERY_COLD ),
@@ -537,16 +504,34 @@ void ccb::domains::character::update_bodytemp( Character &char_self )
         units::temperature temp_before = 0_C;
         apply_part_bonus_warmth_and_converge( char_self, bp, ctx, clothing_warmth_adjusted_bonus,
                                               temp_before );
+        if( !advance ) {
+            continue;
+        }
 
         const units::temperature temp_after = char_self.get_part_temp_cur( bp );
-        apply_part_temp_penalties( char_self, bp, temp_after, ctx.heat_immune );
-        ccb::domains::character::update_frostbite( char_self, bp, bp_windpower, ctx.warmth_per_bp );
-        warn_part_temp_changes( char_self, bp, temp_before, temp_after, windchill );
+        const int tier_after = bodytemp_tier( temp_after );
+        const bodytemp_effect_result penalty_result =
+            update_bodytemp_effects( char_self, bp, temp_after, tier_after, ctx.heat_immune );
+        if( penalty_result == bodytemp_effect_result::actor_invalidated ) {
+            return false;
+        }
+        if( penalty_result == bodytemp_effect_result::part_replaced ) {
+            continue;
+        }
+        if( frostbite_tick ) {
+            update_frostbite( char_self, bp, bp_windpower, ctx.warmth_per_bp );
+            if( bodytemp_part_identity( char_self, bp ) != identity ) {
+                continue;
+            }
+        }
+        warn_part_temp_changes( char_self, bp, temp_before, temp_after, tier_after, windchill );
     }
+    return !advance || !sample_heat_exposure || update_thermal_exposure( char_self );
 }
 
-void ccb::domains::character::update_frostbite( Character &char_self,  const bodypart_id &bp, const int FBwindPower,
-                                  const std::map<bodypart_id, int> &warmth_per_bp )
+void ccb::domains::character::update_frostbite( Character &char_self,  const bodypart_id &bp,
+        const int FBwindPower,
+        const std::map<bodypart_id, int> &warmth_per_bp )
 {
     // FROSTBITE - only occurs to hands, feet, face
     /**
@@ -578,7 +563,7 @@ void ccb::domains::character::update_frostbite( Character &char_self,  const bod
     const ccb::sim::WorldRuntime *const wr = char_self.world();
     cata_assert( wr != nullptr && wr->weather() != nullptr );
     const float player_local_temp = units::to_fahrenheit( wr->weather()->get_temperature(
-            char_self.pos_bub() ) );
+                                        char_self.pos_bub() ) );
     const units::temperature temp_after = char_self.get_part_temp_cur( bp );
 
     if( bp == body_part_mouth || bp == body_part_foot_r ||
@@ -604,7 +589,7 @@ void ccb::domains::character::update_frostbite( Character &char_self,  const bod
             if( ccb::sim::random::chance( char_self.world(),  100 ) &&
                 !char_self.has_effect( effect_frostbite, bp.id() ) ) {
                 char_self.add_msg_if_player( m_warning, _( "Your %s will be frostnipped in the next few hours." ),
-                                   body_part_name( bp ) );
+                                             body_part_name( bp ) );
             }
             // Medium risk zones
         } else if( temp_after < BODYTEMP_COLD &&
@@ -617,7 +602,7 @@ void ccb::domains::character::update_frostbite( Character &char_self,  const bod
             char_self.mod_part_frostbite_timer( bp, 8 );
             if( ccb::sim::random::chance( char_self.world(),  100 ) && intense < 2 ) {
                 char_self.add_msg_if_player( m_warning, _( "Your %s will be frostbitten within the hour!" ),
-                                   body_part_name( bp ) );
+                                             body_part_name( bp ) );
             }
             // High risk zones
         } else if( temp_after < BODYTEMP_COLD &&
@@ -627,7 +612,7 @@ void ccb::domains::character::update_frostbite( Character &char_self,  const bod
             char_self.mod_part_frostbite_timer( bp, 72 );
             if( ccb::sim::random::chance( char_self.world(),  100 ) && intense < 2 ) {
                 char_self.add_msg_if_player( m_warning, _( "Your %s will be frostbitten any minute now!" ),
-                                   body_part_name( bp ) );
+                                             body_part_name( bp ) );
             }
             // Risk free, so reduce frostbite timer
         } else {

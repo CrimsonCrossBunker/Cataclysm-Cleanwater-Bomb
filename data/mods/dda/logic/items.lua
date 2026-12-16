@@ -299,7 +299,7 @@ hooks.define {
         local actor = H.resolve_actor(p)
         H.msg("You feel your aches and pains fade away!", "neutral", actor)
         if actor then
-            services.characters.adjust(actor, { pain = -30 })
+            services.needs.modify_base_pain(actor, -30)
         end
         return true
     end,

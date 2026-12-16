@@ -477,6 +477,7 @@ register_effects {
             { "flag", "CANNOT_CHANGE_TEMPERATURE" },
             { "flag", "FREEZE_EFFECTS" },
             { "flag", "CANNOT_GAIN_EFFECTS" },
+            { "flag", "THERMAL_BURN_PROTECTION" },
             { "enchantment", "INLINE_ENCH_effect_xedra_time_loop_0" },
         },
     },

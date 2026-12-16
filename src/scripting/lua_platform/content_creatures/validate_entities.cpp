@@ -311,7 +311,7 @@ void validate_wounds_and_fixes( const entity_validation_ctx &ctx,
         const auto &definition = *entry.definition;
         if( definition.pain_min > definition.pain_max ||
             definition.healing_min_turns > definition.healing_max_turns ||
-            definition.damage_min > definition.damage_max || definition.weight <= 0 ) {
+            definition.damage_min > definition.damage_max || definition.weight < 0 ) {
             throw std::runtime_error( "wound '" + definition.id + "' has invalid bounds" );
         }
         for( const std::string &id : definition.damage_types ) {

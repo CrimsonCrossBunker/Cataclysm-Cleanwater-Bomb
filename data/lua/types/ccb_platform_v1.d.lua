@@ -2900,7 +2900,7 @@ function SubBodyPartDefinition:unarmed_damage(damage_type, amount) end
 ---@field healing_max_turns? integer Maximum healing duration no shorter than healing_min_turns; defaults to one.
 ---@field damage_min? integer Non-negative minimum incoming damage used by natural wound candidate selection.
 ---@field damage_max? integer Maximum incoming damage no lower than damage_min, used by natural candidate selection.
----@field weight? integer Positive relative natural-selection weight; defaults to one.
+---@field weight? integer Non-negative relative natural-selection weight; zero disables natural selection; defaults to one.
 ---@field per_part_limit? integer Non-negative per-body-part instance limit; zero is unlimited.
 ---@field required_body_part_flag? string Existing or same-transaction JsonFlag required when natural damage selection tests a body part.
 ---@field forbidden_body_part_flag? string Existing or same-transaction JsonFlag forbidden when natural damage selection tests a body part.
@@ -2911,7 +2911,7 @@ function SubBodyPartDefinition:unarmed_damage(damage_type, amount) end
 ---@field plural_name fun(self:WoundDefinition, text:string):WoundDefinition
 ---@field description fun(self:WoundDefinition, text:string|LocalizedText):WoundDefinition
 local WoundDefinition = {}
----@param id string Existing or same-transaction DamageType id; each id may be added once and at least one is required.
+---@param id string Existing or same-transaction DamageType id; each id may be added once.
 ---@return WoundDefinition self
 function WoundDefinition:damage_type(id) end
 ---@param id string Existing or same-transaction LimbScore id.
@@ -18810,6 +18810,53 @@ function CcbPlatformWoundsApi.add_unbounded(character, body_part, wound) end
 ---@return CcbResult result `value` has detached native-order before/after arrays.
 function CcbPlatformWoundsApi.remove_all_direct(character, body_part, wound) end
 
+---Count instances of one wound type across the whole body or on a single exact body part.
+---@param character GameHandle Character handle.
+---@param wound GameId GameId<wound>.
+---@param body_part? GameId Optional GameId<body_part> to restrict counting to one part.
+---@return CcbResult result `value` is the integer count.
+function CcbPlatformWoundsApi.count(character, wound, body_part) end
+
+---Remove all instances of one wound type from all body parts or a specific body part; resynchronizes perceived pain for thermal wounds.
+---@param character GameHandle Character handle.
+---@param wound GameId GameId<wound>.
+---@param body_part? GameId Optional GameId<body_part>; omit to remove from all body parts.
+---@return CcbResult result `value` is boolean indicating whether any wound was removed.
+function CcbPlatformWoundsApi.remove_all_parts(character, wound, body_part) end
+
+---Save the character's current thermal wound state (and optionally HP baseline) into a named rewind slot.
+---@param character GameHandle Character handle.
+---@param slot string Named snapshot slot identifier.
+---@param include_hp? boolean Whether to capture limb HP baseline alongside thermal wound state.
+---@return CcbResult result `value` is boolean.
+function CcbPlatformWoundsApi.save_thermal_snapshot(character, slot, include_hp) end
+
+---@class CcbThermalSnapshotRestoreOptions
+---@field keep_snapshot? boolean Keep the snapshot slot after restoring instead of consuming it.
+---@field discard_last_damage_if_missing? boolean Discard recorded last damage when the snapshot slot is missing.
+---@field fallback_hit? table Optional fallback legacy hit `{ part: string, amount: integer, pain?: integer }`.
+
+---Restore the character's thermal wound state from a named rewind slot.
+---@param character GameHandle Character handle.
+---@param slot string Named snapshot slot identifier.
+---@param options? CcbThermalSnapshotRestoreOptions
+---@return CcbResult result `value` contains `restored` and `has_hp_baseline` booleans.
+function CcbPlatformWoundsApi.restore_thermal_snapshot(character, slot, options) end
+
+---Record a scripted damage event for subsequent last-damage reversal.
+---@param character GameHandle Character handle.
+---@param body_part GameId GameId<body_part>.
+---@param amount integer Damage amount.
+---@param pain? integer Pain added (defaults to 0).
+---@return CcbResult result `value` is the resolved recipient body-part ID string.
+function CcbPlatformWoundsApi.record_last_damage(character, body_part, amount, pain) end
+
+---Consume and revert (or discard when `revert` is false) the character's recorded last damage.
+---@param character GameHandle Character handle.
+---@param revert boolean True to revert and return details; false to forget the record.
+---@return CcbResult result `value` contains `recorded`, `amount`, `pain`, `body_part`, and `burn_reverted`.
+function CcbPlatformWoundsApi.revert_last_damage(character, revert) end
+
 ---@class CcbMutationTypeRemoval
 ---@field type string Requested mutation type (a mutation's `types` membership, not its category).
 ---@field removed GameId[] Detached GameId<mutation> array; ordering is unspecified.
@@ -19298,6 +19345,18 @@ function CcbEffectsApi.get(creature, effect, body_part) end
 ---@param body_part? GameId Registered part ID; need not match current anatomy. Omit to use native bp_null, which removes all instances.
 ---@return CcbResult result `value` is whether any instance was removed.
 function CcbEffectsApi.remove(creature, effect, body_part) end
+
+---@class CcbEffectRemovePainDeltaOptions
+---@field body_part? GameId|string Optional GameId<body_part> or `"ALL"`.
+---@field exact_base? boolean When true, adjust base pain directly instead of perceived pain delta.
+
+---Remove an effect and apply a coupled pain delta inside one pain reaction scope.
+---@param character GameHandle Exact live Character handle.
+---@param effect GameId GameId<effect>.
+---@param delta integer Signed pain delta to apply.
+---@param options? CcbEffectRemovePainDeltaOptions
+---@return CcbResult result `value` is boolean.
+function CcbEffectsApi.remove_with_pain_delta(character, effect, delta, options) end
 
 ---@class CcbProficiencyQueryOptions
 ---@field offset? integer Non-negative page offset.
@@ -21877,6 +21936,31 @@ function CcbPlatformContent.set_martial_art_handler(id, phase, handler_id) end
 ---@param delta integer Native signed-int pain change.
 ---@return CcbResult
 function CcbNeedsApi.modify_pain(character, delta) end
+
+---Read raw base pain (`Creature::get_pain()`) excluding wound pain.
+---@param creature GameHandle Exact live Creature handle (Character or monster).
+---@return CcbResult result `value` is integer base pain.
+function CcbNeedsApi.get_base_pain(creature) end
+
+---Assign raw base pain directly via native `Creature::set_pain()`.
+---@param creature GameHandle Exact live Creature handle (Character or monster).
+---@param amount integer Target non-negative base pain.
+---@return CcbResult result `value` is the updated base pain.
+function CcbNeedsApi.set_base_pain(creature, amount) end
+
+---Adjust raw base pain directly, clamping at zero.
+---@param creature GameHandle Exact live Creature handle (Character or monster).
+---@param delta integer Signed change to base pain.
+---@return CcbResult result `value` is the updated base pain.
+function CcbNeedsApi.modify_base_pain(creature, delta) end
+
+---Relieve character pain using a budget that lowers base pain first and spills remainder into a thermal pain relief effect.
+---@param character GameHandle Exact live Character handle.
+---@param amount integer Non-negative pain relief budget.
+---@param thermal_relief GameId GameId<effect> of the thermal pain relief effect.
+---@param duration TimeDuration Duration for any applied thermal pain relief effect.
+---@return CcbResult result `value` is boolean.
+function CcbNeedsApi.relieve_pain(character, amount, thermal_relief, duration) end
 
 ---Count recorded consumption events in the native history window. Item matching includes eats_like aliases.
 ---@param character GameHandle Exact live Character.

@@ -308,31 +308,36 @@ void Creature::reset_bonuses()
     throw_resist = 0;
 }
 
-void Creature::process_turn_no_moves()
+bool Creature::process_turn_no_moves()
 {
     decrement_summon_timer();
     if( is_dead_state() ) {
-        return;
+        return true;
     }
     reset_bonuses();
 
-    process_effects();
+    if( !process_effects() ) {
+        return false;
+    }
 
     process_damage_over_time();
 
     // Call this in case any effects have changed our stats
     reset_stats();
-
+    return true;
 }
 
-void Creature::process_turn()
+bool Creature::process_turn()
 {
-    process_turn_no_moves();
+    if( !process_turn_no_moves() ) {
+        return false;
+    }
 
     // add an appropriate number of moves
     if( !has_effect( effect_ridden ) ) {
         moves += get_speed();
     }
+    return true;
 }
 
 bool Creature::is_symbol_highlighted() const

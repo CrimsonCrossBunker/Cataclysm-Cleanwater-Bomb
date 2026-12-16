@@ -58,10 +58,10 @@ class Creature : public creature_hooks
         virtual void normalize();
     protected:
         /// Processes effects and bonuses.
-        void process_turn_no_moves();
+        bool process_turn_no_moves();
     public:
-        /// Processes effects and bonuses and allocates move points based on speed.
-        virtual void process_turn();
+        /// Processes effects and bonuses, then allocates moves. False if the actor was invalidated.
+        virtual bool process_turn();
         virtual void reset_bonuses();
         /// Resets stats and applies effects idempotently.
         virtual void reset_stats() = 0;
@@ -135,8 +135,10 @@ class Creature : public creature_hooks
         virtual dealt_damage_instance deal_damage( Creature *source, bodypart_id bp,
                 const damage_instance &dam, const weakpoint_attack &attack = weakpoint_attack(),
                 const weakpoint &wp = weakpoint() );
+        /// A null ignition part vetoes ignition; no override preserves ordinary behavior.
         virtual void deal_damage_handle_type( const effect_source &source, const damage_unit &du,
-                                              bodypart_id bp, int &damage, int &pain );
+                                              bodypart_id bp, int &damage, int &pain,
+                                              std::optional<bodypart_id> ignition_part = std::nullopt );
         /// Directly decrements damage without pain/effects.
         virtual void apply_damage( Creature *source, bodypart_id bp, int amount,
                                    bool bypass_med = false ) = 0;
@@ -202,11 +204,18 @@ class Creature : public creature_hooks
 
         void add_effect( const effect_source &source, const effect &eff, bool force = false,
                          bool deferred = false );
-        void add_effect( const effect_source &source, const efftype_id &eff_id, const time_duration &dur,
-                         bodypart_id bp, bool permanent = false, int intensity = 0, bool force = false,
-                         bool deferred = false );
+        std::optional<bodypart_id> add_effect(
+            const effect_source &source, const efftype_id &eff_id, const time_duration &dur,
+            bodypart_id bp, bool permanent = false, int intensity = 0, bool force = false,
+            bool deferred = false, effect *written_effect = nullptr );
         void add_effect( const effect_source &source, const efftype_id &eff_id, const time_duration &dur,
                          bool permanent = false, int intensity = 0, bool force = false, bool deferred = false );
+        bodypart_id resolve_onfire_part( bodypart_id bp ) const;
+        bool is_pending_fire_removal( const effect &fire ) const;
+        std::shared_ptr<creature_effect_scope_heads> ensure_effect_scope_heads() const;
+        creature_effect_scope_heads *effect_scope_heads() const noexcept {
+            return effect_scope_heads_.ptr.get();
+        }
         void schedule_effect( const effect &eff, bool force = false, bool deferred = false );
         void schedule_effect( const efftype_id &eff_id, const time_duration &dur, bodypart_id bp,
                               bool permanent = false, int intensity = 0, bool force = false, bool deferred = false );
@@ -218,8 +227,12 @@ class Creature : public creature_hooks
                              bool force = false );
         bool add_env_effect( const efftype_id &eff_id, const bodypart_id &vector, int strength,
                              const time_duration &dur, bool permanent = false, int intensity = 1, bool force = false );
-        bool remove_effect( const efftype_id &eff_id, const bodypart_id &bp );
+        bool remove_effect( const efftype_id &eff_id, bodypart_id bp );
         bool remove_effect( const efftype_id &eff_id );
+        bool remove_effect_impl( const efftype_id &id, bodypart_id bp,
+                                 const character_action_guard *pain_target,
+                                 const std::map<bodypart_id, std::uint64_t> *pain_effects = nullptr,
+                                 std::optional<std::uint64_t> expiry_generation = std::nullopt );
         void schedule_effect_removal( const efftype_id &eff_id, const bodypart_id &bp );
         void schedule_effect_removal( const efftype_id &eff_id );
         void clear_effects();
@@ -229,10 +242,11 @@ class Creature : public creature_hooks
         bool has_effect_with_flag( const flag_id &flag, const bodypart_id &bp ) const;
         bool has_effect_with_flag( const flag_id &flag ) const;
         std::vector<std::reference_wrapper<const effect>> get_effects_with_flag(
-            const flag_id &flag ) const;
+                    const flag_id &flag ) const;
         std::vector<std::reference_wrapper<const effect>> get_effects_from_bp(
-            const bodypart_id &bp ) const;
+                    const bodypart_id &bp ) const;
         std::vector<std::reference_wrapper<const effect>> get_effects() const;
+        const effects_map &get_effects_map() const;
 
         const effect &get_effect( const efftype_id &eff_id,
                                   const bodypart_id &bp = bodypart_str_id::NULL_ID() ) const;
@@ -254,7 +268,7 @@ class Creature : public creature_hooks
         void clear_values();
 
         virtual units::mass get_weight() const = 0;
-        virtual void process_effects();
+        virtual bool process_effects();
         virtual bool has_trait( const trait_id &flag ) const;
 
         virtual int mod_pain( int npain, bodypart_id bp = bodypart_id() );
@@ -468,6 +482,11 @@ class Creature : public creature_hooks
         pimpl<effects_map> effects;
         std::queue<scheduled_effect, std::list<scheduled_effect>> scheduled_effects;
         std::queue<terminating_effect, std::list<terminating_effect>> terminating_effects;
+        bool defer_onfire_normalization = false; // NOLINT(cata-serialize)
+        bool onfire_normalization_pending = false; // NOLINT(cata-serialize)
+        void normalize_onfire_effects();
+        static bool stronger_fire( const effect &lhs, const effect &rhs );
+        effect *find_effect_record( const efftype_id &id, effect_record_key record );
         std::vector<damage_over_time_data> damage_over_time_map;
         global_variables::impl_t values;
 
@@ -565,11 +584,25 @@ class Creature : public creature_hooks
         event_bus &events() const;
         zone_manager &zones() const;
     protected:
+        dealt_damage_instance deal_damage_impl( Creature *source, bodypart_id bp,
+                                                const damage_instance &dam, const weakpoint_attack &attack, const weakpoint &wp,
+                                                character_damage_context *character_hit );
         /// Store/load Creature's own fields into caller's active JSON object (non-virtual; subclasses chain).
         void store( JsonOut &jsout ) const;
         void load( const JsonObject &jsin );
 
     private:
+        friend class onfire_limb_watch;
+        std::optional<bodypart_id> onfire_effect_key( bodypart_id actual_part ) const;
+        std::optional<bodypart_id> refresh_existing_effect(
+            const effect_type &type, effect &e, const time_duration &dur,
+            bodypart_id key, bodypart_id bp, int intensity, bool targeted_character_fire,
+            effect *written_effect );
+        std::optional<bodypart_id> apply_new_effect_record(
+            const effect_source &source, const effect_type &type, const time_duration &dur,
+            bodypart_id bp, bool permanent, int intensity, bool deferred,
+            bool targeted_character_fire, effect *written_effect );
+        effect_scope_heads_slot effect_scope_heads_; // NOLINT(cata-serialize)
         int pain;
         std::optional<color_grading_mask> color_grading_override;
         double accuracy_projectile_attack( const int &speed, const double &missed_by ) const;

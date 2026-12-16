@@ -604,8 +604,7 @@ const widget_clause *widget::get_clause( const std::string &clause_id ) const
         if( !clause_id.empty() && clause_id != wp.id ) {
             continue;
         }
-        if( !wp.has_condition || wp.meets_condition( g != nullptr ? &g->runtime() : nullptr,
-                only_bp().id().str() ) ) {
+        if( wp.meets_condition( g != nullptr ? &g->runtime() : nullptr, only_bp() ) ) {
             return &wp;
         }
     }
@@ -616,7 +615,7 @@ std::vector<const widget_clause *> widget::get_clauses() const
 {
     std::vector<const widget_clause *> ret;
     for( const widget_clause &wp : _clauses ) {
-        if( !wp.has_condition || wp.meets_condition( g != nullptr ? &g->runtime() : nullptr, _bps ) ) {
+        if( wp.meets_condition( g != nullptr ? &g->runtime() : nullptr, _bps ) ) {
             ret.emplace_back( &wp );
         }
     }

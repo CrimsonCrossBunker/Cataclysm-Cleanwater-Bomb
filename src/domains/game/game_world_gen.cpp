@@ -184,7 +184,7 @@ tripoint_abs_omt find_starting_omt(
     return omtstart;
 }
 
-void prepare_starting_map_and_player(
+bool prepare_starting_map_and_player(
     ccb::sim::WorldRuntime &wr, const start_location &start_loc, const tripoint_abs_omt &omtstart,
     const std::unordered_map<std::string, std::string> &associated_parameters, overmapbuffer &omb )
 {
@@ -246,11 +246,14 @@ void prepare_starting_map_and_player(
     }
 
     world.u.set_moves( 0 );
-    world.u.process_turn(); // process_turn adds the initial move points
+    if( !world.u.process_turn() ) { // process_turn adds the initial move points
+        return false;
+    }
     world.u.set_stamina( world.u.get_stamina_max() );
     world.weather.temperature = SPRING_TEMPERATURE;
     world.weather.update_weather();
-    world.u.body_state().next_climate_control_check = calendar::before_time_starts; // Force recheck at startup
+    world.u.body_state().next_climate_control_check =
+        calendar::before_time_starts; // Force recheck at startup
     world.u.body_state().last_climate_control_ret = false;
 
     //Reset character safe mode/pickup rules
@@ -258,6 +261,7 @@ void prepare_starting_map_and_player(
     get_safemode( wr ).clear_character_rules();
     get_auto_notes_settings().clear();
     get_auto_notes_settings().default_initialize();
+    return true;
 }
 
 void spawn_starting_monsters( ccb::sim::WorldRuntime &wr, map &here,
@@ -267,7 +271,7 @@ void spawn_starting_monsters( ccb::sim::WorldRuntime &wr, map &here,
     // Spawn the monsters
     // Surrounded start ones
     std::vector<std::pair<mongroup_id, float>> surround_groups =
-        wr.scenario()->surround_groups();
+            wr.scenario()->surround_groups();
     const bool surrounded_start_scenario = !surround_groups.empty();
     const bool surrounded_start_options = options_manager::get_option<bool>
                                           ( wr.options(), "BLACK_ROAD" );
@@ -379,7 +383,8 @@ void apply_starting_scenario_world_effects( ccb::sim::WorldRuntime &wr, map &her
     }
 }
 
-void assign_starting_missions( const ccb::sim::WorldRuntime &wr, Character &u, const scenario &scen )
+void assign_starting_missions( const ccb::sim::WorldRuntime &wr, Character &u,
+                               const scenario &scen )
 {
     mission_store *const missions = ( u.world() != nullptr ? u.world() : &wr )->missions();
     // Assign all of this scenario's missions to the player.
@@ -447,7 +452,7 @@ bool start_game( ccb::sim::WorldRuntime &wr )
     start_calendar( wr );
     sw.weather.nextweather = calendar::now( wr );
     sw.safe_mode = options_manager::get_option<bool>( wr.options(),
-        "SAFEMODEDEFAULTSTATE" ) ? SAFE_MODE_ON : SAFE_MODE_OFF;
+                   "SAFEMODEDEFAULTSTATE" ) ? SAFE_MODE_ON : SAFE_MODE_OFF;
     sw.mostseen = 0; // ...and mostseen is 0, we haven't seen any monsters yet.
     get_safemode( wr ).load_global();
 
@@ -469,7 +474,8 @@ bool start_game( ccb::sim::WorldRuntime &wr )
     if( wr.mp_hooks() != nullptr ) {
         wr.mp_hooks()->mp_client_prepare_spawn( wr );
     }
-    ccb::domains::character::setID( sw.u,  assign_npc_id( wr ) ); // should be as soon as possible, but *after* load_master
+    ccb::domains::character::setID( sw.u,
+                                    assign_npc_id( wr ) ); // should be as soon as possible, but *after* load_master
     // A template can carry a previous world's profile. Starting a new game
     // creates a new local player even when its character was imported.
     ccb::domains::character::assign_new_player_id( sw.u );
@@ -490,7 +496,9 @@ bool start_game( ccb::sim::WorldRuntime &wr )
         return false;
     }
 
-    prepare_starting_map_and_player( wr, start_loc, omtstart, associated_parameters, omb );
+    if( !prepare_starting_map_and_player( wr, start_loc, omtstart, associated_parameters, omb ) ) {
+        return false;
+    }
 
     // spawn the starting NPC, assuming it's not disallowed by the scenario
     if( !wr.scenario()->has_flag( "LONE_START" ) ) {
@@ -561,7 +569,8 @@ vehicle *place_vehicle_nearby(
         const vehicle &veh = *id->blueprint;
         std::vector<std::string> water_types = { "river", "lake", "ocean" };
         std::vector<std::string> land_types = { "road", "field" };
-        if( ccb::domains::vehicles::kinematics::max_ground_velocity( veh,  here ) == 0 && veh.can_float( here ) ) {
+        if( ccb::domains::vehicles::kinematics::max_ground_velocity( veh,  here ) == 0 &&
+            veh.can_float( here ) ) {
             search_types.insert( search_types.end(), water_types.begin(), water_types.end() );
             search_types.insert( search_types.end(), land_types.begin(), land_types.end() );
         } else {
@@ -600,7 +609,7 @@ vehicle *place_vehicle_nearby(
                 veh->sm_pos = quotient;
                 veh->pos = remainder;
 
-                ccb::domains::vehicles::interaction::unlock( *(veh) );          // always spawn unlocked
+                ccb::domains::vehicles::interaction::unlock( *( veh ) );        // always spawn unlocked
                 veh->toggle_tracking(); // always spawn tracked
 
                 target_map.save();

@@ -86,20 +86,20 @@ struct temperature_effect {
     void apply( Character &u, const std::string &source_id, const std::string &label ) const {
         if( str_pen > 0 ) {
             ccb::domains::character::set_stat_modifier( u,  ccb::sim::StatId::str, source_id, label,
-                                 static_cast<double>( -str_pen ) );
+                    static_cast<double>( -str_pen ) );
         }
         if( dex_pen > 0 ) {
             ccb::domains::character::set_stat_modifier( u,  ccb::sim::StatId::dex, source_id, label,
-                                 static_cast<double>( -dex_pen ) );
+                    static_cast<double>( -dex_pen ) );
             ccb::domains::character::add_miss_reason( u,  miss_msg.translated(), dex_pen );
         }
         if( int_pen > 0 ) {
             ccb::domains::character::set_stat_modifier( u,  ccb::sim::StatId::intel, source_id, label,
-                                 static_cast<double>( -int_pen ) );
+                    static_cast<double>( -int_pen ) );
         }
         if( per_pen > 0 ) {
             ccb::domains::character::set_stat_modifier( u,  ccb::sim::StatId::per, source_id, label,
-                                 static_cast<double>( -per_pen ) );
+                    static_cast<double>( -per_pen ) );
         }
         if( !msg.empty() && !u.has_effect( effect_sleep ) &&
             ccb::sim::random::chance( u.world(),  msg_chance ) ) {
@@ -112,17 +112,12 @@ struct temperature_effect {
 namespace ccb::internal::hardcoded_effects_split
 {
 
-void eff_fun_onfire( Character &u, effect &it )
+void eff_fun_onfire( Character &u, const effect &it, bodypart_id bp )
 {
     const int intense = it.get_intensity();
-    u.deal_damage( it.get_source().resolve_creature( u.world() ), it.get_bp(),
+    u.deal_damage( it.get_source().resolve_creature( u.world() ), bp,
                    damage_instance( damage_heat,
-                   ccb::sim::random::range( u.world(),  intense, intense * 2 ) ) );
-    if( u.is_limb_broken( it.get_bp() ) ) {
-        // Set effect to be cleaned up during effect processing instead of endlessly burning broken limb.
-        // TODO: Transfer damage towards core instead? (e.g. broken feet --> try legs, if broken --> try torso etc)
-        it.set_duration( 0_turns );
-    }
+                                    ccb::sim::random::range( u.world(), intense, intense * 2 ) ) );
 }
 void eff_fun_spores( Character &u, effect &it )
 {
@@ -445,7 +440,8 @@ void eff_fun_hallu( Character &u, effect &it )
                 sounds::sound( u.world(), u.pos_bub(), loudness, sounds::sound_t::speech,
                                _( random_entry_ref( u.world(), npc_hallu ) ),
                                false, "speech",
-                               loudness < 15 ? ( u.get_gender() ? "NPC_m" : "NPC_f" ) : ( u.get_gender() ? "NPC_m_loud" : "NPC_f_loud" ) );
+                               loudness < 15 ? ( u.get_gender() ? "NPC_m" : "NPC_f" ) : ( u.get_gender() ? "NPC_m_loud" :
+                                       "NPC_f_loud" ) );
             }
         }
     } else if( dur == peakTime ) {
@@ -455,14 +451,14 @@ void eff_fun_hallu( Character &u, effect &it )
     } else if( dur > comedownTime && dur < peakTime ) {
         // Full symptoms
         ccb::domains::character::set_stat_modifier( u,  ccb::sim::StatId::per, "hardcoded_effect:hallu",
-                             "Hallucination", -2 );
+                "Hallucination", -2 );
         ccb::domains::character::set_stat_modifier( u,  ccb::sim::StatId::intel, "hardcoded_effect:hallu",
-                             "Hallucination", -1 );
+                "Hallucination", -1 );
         ccb::domains::character::set_stat_modifier( u,  ccb::sim::StatId::dex, "hardcoded_effect:hallu",
-                             "Hallucination", -2 );
+                "Hallucination", -2 );
         ccb::domains::character::add_miss_reason( u,  _( "Dancing fractals distract you." ), 2 );
         ccb::domains::character::set_stat_modifier( u,  ccb::sim::StatId::str, "hardcoded_effect:hallu",
-                             "Hallucination", -1 );
+                "Hallucination", -1 );
         if( u.world() != nullptr && u.world()->primary_avatar() != nullptr &&
             u.world()->active_map_context() != nullptr && &u == &u.world()->u() &&
             ccb::sim::random::chance( u.world(),  50 ) ) {
@@ -547,7 +543,7 @@ void eff_fun_hot( Character &u, effect &it )
 
     if( bp == bodypart_id( "head" ) && intense >= 2 ) {
         if( ccb::sim::random::chance( u.world(),  std::max( 25, std::min( 89500,
-                                            90000 - units::to_legacy_bodypart_temp( u.get_part_temp_cur( bodypart_id( "head" ) ) ) ) ) ) ) {
+                                      90000 - units::to_legacy_bodypart_temp( u.get_part_temp_cur( bodypart_id( "head" ) ) ) ) ) ) ) {
             u.vomit();
         }
         if( !u.has_effect( effect_sleep ) && ccb::sim::random::chance( u.world(),  2400 ) ) {

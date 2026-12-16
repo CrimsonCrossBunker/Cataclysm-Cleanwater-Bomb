@@ -321,6 +321,10 @@ void npc::load( const JsonObject &data )
         bind_world( data.world() );
     }
     Character::load( data );
+    if( !data.read( "last_live_environment_update", last_live_environment_update ) ) {
+        last_live_environment_update = calendar::before_time_starts;
+    }
+    clear_bodytemp_target_environment();
     load_npc_positions( *this, data );
 
     std::string act_id;
@@ -412,6 +416,8 @@ void npc::serialize( JsonOut &json ) const
 void npc::store( JsonOut &json ) const
 {
     Character::store( json );
+
+    json.member( "last_live_environment_update", last_live_environment_update );
 
     json.member( "marked_for_death", marked_for_death );
     json.member( "dead", dead );

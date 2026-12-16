@@ -747,7 +747,7 @@
         "namespace": "ccb",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_runtime_lifecycle.cpp",
-          "line": 751
+          "line": 753
         },
         "direct_roots": []
       },
@@ -1106,7 +1106,7 @@
         "namespace": "global",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-          "line": 716
+          "line": 730
         },
         "direct_roots": [
           "GameHandle"
@@ -9950,7 +9950,7 @@
       "registration_name": "GameHandle",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-        "line": 722,
+        "line": 736,
         "installer": "shared.install_game_handle_api",
         "namespace": "global"
       },
@@ -9994,7 +9994,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-                "line": 726
+                "line": 740
               }
             ]
           },
@@ -10011,7 +10011,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-                "line": 730
+                "line": 744
               }
             ]
           },
@@ -10028,7 +10028,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-                "line": 724
+                "line": 738
               }
             ]
           },
@@ -10045,7 +10045,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-                "line": 727
+                "line": 741
               }
             ]
           },
@@ -10062,7 +10062,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.h",
-                "line": 179
+                "line": 182
               }
             ]
           },
@@ -10079,7 +10079,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.h",
-                "line": 182
+                "line": 185
               }
             ]
           },
@@ -10096,7 +10096,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.h",
-                "line": 185
+                "line": 188
               }
             ]
           },
@@ -10113,7 +10113,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.h",
-                "line": 175
+                "line": 178
               }
             ]
           },
@@ -10130,7 +10130,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.h",
-                "line": 216
+                "line": 219
               }
             ]
           },
@@ -10150,7 +10150,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.h",
-                "line": 207
+                "line": 210
               }
             ]
           },
@@ -10167,7 +10167,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.h",
-                "line": 176
+                "line": 179
               }
             ]
           },
@@ -10184,7 +10184,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-                "line": 735
+                "line": 749
               }
             ]
           },
@@ -10201,7 +10201,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-                "line": 725
+                "line": 739
               }
             ]
           }

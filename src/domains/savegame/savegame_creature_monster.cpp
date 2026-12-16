@@ -492,6 +492,51 @@ void Creature::store( JsonOut &jsout ) const
     // fake is not stored, it's temporary anyway, only used to fire with a gun.
 }
 
+namespace
+{
+template<typename Callback>
+void load_creature_effects_json( const JsonObject &jsin, effects_map &effects_ref,
+                                 const Callback &on_int_change )
+{
+    // TEMPORARY until 0.F
+    if( savegame_loading_version >= 31 ) {
+        if( effects_map loaded_effects; jsin.read( "effects", loaded_effects ) ) {
+            effects_ref = std::move( loaded_effects );
+        }
+        return;
+    }
+    if( !jsin.has_object( "effects" ) ) {
+        return;
+    }
+    // Because JSON requires string keys we need to convert back to our bp keys
+    std::unordered_map<std::string, std::unordered_map<std::string, effect>> tmp_map;
+    jsin.read( "effects", tmp_map );
+    int key_num = 0;
+    for( const auto &maps : tmp_map ) {
+        const efftype_id id( maps.first );
+        if( !id.is_valid() ) {
+            const effect_migration *migration = effect_migration::find_migration( id );
+            if( !migration || migration->id_new ) {
+                debugmsg( "Invalid effect: %s", id.c_str() );
+            }
+            continue;
+        }
+        for( const auto &i : maps.second ) {
+            const effect &e = i.second;
+            if( e.is_null() ) {
+                continue;
+            }
+            if( !( std::istringstream( i.first ) >> key_num ) ) {
+                key_num = 0;
+            }
+            const bodypart_str_id &bp = convert_bp( static_cast<body_part>( key_num ) );
+            effects_ref[id][bp] = e;
+            on_int_change( id, e.get_intensity(), bp );
+        }
+    }
+}
+} // namespace
+
 void Creature::load( const JsonObject &jsin )
 {
     jsin.allow_omitted_members();
@@ -508,32 +553,10 @@ void Creature::load( const JsonObject &jsin )
 
     killer = nullptr; // see Creature::load
 
-    // TEMPORARY until 0.F
-    if( savegame_loading_version >= 31 ) {
-        jsin.read( "effects", *effects );
-    } else if( jsin.has_object( "effects" ) ) {
-        // Because JSON requires string keys we need to convert back to our bp keys
-        std::unordered_map<std::string, std::unordered_map<std::string, effect>> tmp_map;
-        jsin.read( "effects", tmp_map );
-        int key_num = 0;
-        for( const auto &maps : tmp_map ) {
-            const efftype_id id( maps.first );
-            if( !id.is_valid() ) {
-                debugmsg( "Invalid effect: %s", id.c_str() );
-                continue;
-            }
-            for( const auto &i : maps.second ) {
-                if( !( std::istringstream( i.first ) >> key_num ) ) {
-                    key_num = 0;
-                }
-                const bodypart_str_id &bp = convert_bp( static_cast<body_part>( key_num ) );
-                const effect &e = i.second;
-
-                ( *effects )[id][bp] = e;
-                on_effect_int_change( id, e.get_intensity(), bp );
-            }
-        }
-    }
+    load_creature_effects_json( jsin, *effects,
+    [this]( const efftype_id & id, int intensity, const bodypart_id & bp ) {
+        on_effect_int_change( id, intensity, bp );
+    } );
 
     migrate_effects();
 
@@ -600,6 +623,7 @@ void Creature::load( const JsonObject &jsin )
     jsin.read( "underwater", underwater );
 
     jsin.read( "body", body );
+    normalize_onfire_effects();
 
     fake = false; // see Creature::load
     jsin.read( "lifespan_end", lifespan_end );

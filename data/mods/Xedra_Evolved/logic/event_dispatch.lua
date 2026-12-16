@@ -268,7 +268,6 @@ register_event("character_wields_item", {
 }, build_item_args)
 
 register_event("character_takes_damage", {
-    "xedra:chronomancer.track_last_hit",
     "xedra:paraclesians.ierde_earthen_shield_reducer",
     "xedra:paraclesians.ierde_body_of_adamant_limb_healer",
     "xedra:paraclesians.undine_water_push_away",

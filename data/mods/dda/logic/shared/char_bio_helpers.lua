@@ -134,6 +134,18 @@ function M.char_pain(actor)
     return (s and s.creature and s.creature.pain) or 0
 end
 
+function M.char_base_pain(actor)
+    if not actor then return 0 end
+    local r = services.needs.get_base_pain(actor)
+    return (r and r.ok and r.value) or 0
+end
+
+function M.mod_base_pain(actor, delta)
+    if not actor then return 0 end
+    local r = services.needs.modify_base_pain(actor, math.floor(delta + 0.5))
+    return (r and r.ok and r.value) or 0
+end
+
 function M.char_stat(actor, field)
     local s = M.char_snap(actor)
     return (s and s.stats and s.stats[field]) or 0

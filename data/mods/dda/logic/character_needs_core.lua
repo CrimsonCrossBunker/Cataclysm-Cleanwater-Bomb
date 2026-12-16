@@ -408,11 +408,11 @@ hooks.define({
                 H.add_effect(actor, "nightmares", 64800)
                 H.add_effect(actor, "disrupted_sleep", 64800)
                 H.add_morale(actor, "morale_impossible_shape", -20, -60, 129600, 86400)
-                H.adjust_pain(actor, 3, true)
+                H.mod_base_pain(actor, 3)
                 H.set_var(actor, "madness", 0)
                 H.msg("Your mind lurches, the shapes and figures dance across your vision, you feel like your head is going to explode.", "neutral", actor)
             else
-                H.adjust_pain(actor, 3, true)
+                H.mod_base_pain(actor, 3)
                 H.adjust_var_num(actor, "madness", 1)
                 H.msg("You can't look away from the impossible shape, staring at it is making you feel sick, you have to get away!", "neutral", actor)
             end
@@ -502,10 +502,10 @@ for _, spec in ipairs({
             if not H.has_trait(actor, spec.trait) then
                 return H.deact_char(actor, spec.deact)
             end
-            if H.char_pain(actor) <= 0 then
+            if H.char_base_pain(actor) <= 0 then
                 return false
             end
-            H.adjust_pain(actor, spec.delta, true)
+            H.mod_base_pain(actor, spec.delta)
             return true
         end,
     })

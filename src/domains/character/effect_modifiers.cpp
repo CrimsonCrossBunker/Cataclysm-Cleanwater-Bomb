@@ -450,9 +450,21 @@ void effect::serialize( JsonOut &json ) const
 
 void effect::deserialize( const JsonObject &jo )
 {
+    identity.value = 0;
     efftype_id id;
-    jo.read( "eff_type", id );
-    eff_type = &id.obj();
+    const bool has_type = jo.read( "eff_type", id );
+    const auto &all_types = get_effect_types();
+    if( const auto found = all_types.find( id ); found != all_types.end() ) {
+        eff_type = &found->second;
+    } else if( const effect_migration *migration = effect_migration::find_migration( id );
+               ( has_type && id.str().empty() ) || ( migration && !migration->id_new ) ) {
+        // Effect collections discard null and retired records before exposing them.
+        jo.allow_omitted_members();
+        *this = effect();
+        return;
+    } else {
+        eff_type = &id.obj();
+    }
     jo.read( "duration", duration );
     jo.read( "bp", bp );
     jo.read( "permanent", permanent );

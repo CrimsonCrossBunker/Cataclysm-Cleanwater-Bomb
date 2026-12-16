@@ -31,6 +31,7 @@
 #include "domains/systems/cata_scope_helpers.h" // IWYU pragma: export
 #include "domains/systems/cata_variant.h" // IWYU pragma: export
 #include "domains/character/character.h" // IWYU pragma: export
+#include "domains/character/character_action_guard.h" // IWYU pragma: export
 #include "domains/character/character_id.h" // IWYU pragma: export
 #include "domains/systems/coordinates.h" // IWYU pragma: export
 #include "domains/creatures/creature.h" // IWYU pragma: export
@@ -82,11 +83,13 @@ const item *platform_event_item( const cata::event &event,
 sol::table event_to_lua( runtime &owner, const cata::event &event,
                          const std::map<std::string, Character *> &characters,
                          const item *event_item, const talker *speaker_actor,
-                         const talker *interlocutor_actor );
+                         const talker *interlocutor_actor,
+                         const damage_event_participants *damage = nullptr );
 bool dispatch_event_handler( runtime &owner, const std::string &name,
                              const std::string &handler_id,
                              const sol::object &payload,
-                             bool cancellable = false );
+                             bool cancellable = false,
+                             bool explicit_character = false );
 
 sol::table enchantment_handler_payload( runtime &owner,
                                         const const_dialogue &dialogue,
@@ -108,7 +111,8 @@ void apply_platform_hook_table( std::string_view name, const sol::table &table,
 void dispatch_platform_event( ccb::sim::WorldRuntime *world,
                               const cata::event &event, const item *event_item,
                               const talker *alpha_actor,
-                              const talker *beta_actor );
+                              const talker *beta_actor,
+                              const damage_event_participants *damage = nullptr );
 
 } // namespace cata::lua_platform::detail
 

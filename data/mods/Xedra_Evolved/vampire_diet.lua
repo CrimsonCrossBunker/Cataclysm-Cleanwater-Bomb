@@ -414,7 +414,7 @@ local function handle_holy_symbol(caster, target)
     local ward = id("json_flag", "WARDING_SYMBOL")
     if value(services.inventory.has_worn_flag(target, ward)) and has_trait(caster, "VAMPIRE_WEAKNESS_HOLY_BURN") then
         message(caster, ccb.services.translate("The holy symbol they wear burns you!"), "bad")
-        value(services.needs.modify_raw_pain(caster, math.floor(random.native_float(10, 15))))
+        value(services.needs.modify_base_pain(caster, math.floor(random.native_float(10, 15))))
     end
 end
 

@@ -66,7 +66,8 @@ end)
 
 ccb.runtime.handler("consume_potion_fruit_raspberries", function(context)
     local character = context.character
-    checked(services.needs.modify_raw_pain(character, -3))
+    checked(services.needs.relieve_pain(character, 3, id("effect", "effect_pfruit_raspberry_relief"),
+        services.time.duration_from_turns(300)))
 end)
 
 ccb.runtime.handler("consume_potion_fruit_strawberries", function(context)

@@ -17,6 +17,7 @@
 
 #include "activities/activity_tracker.h"
 #include "domains/character/bodypart.h"
+#include "domains/character/char_thermal_wounds_ops.h"
 #include "domains/systems/calendar.h"
 #include "domains/character/character_attire.h"
 #include "domains/character/character_id.h"
@@ -193,6 +194,8 @@ struct CharacterBody {
     int scent = 0;
     scenttype_id type_of_scent;
     mutable std::optional<bool> cached_dead_state;
+    std::optional<recent_damage_record> last_damage_record;
+    std::uint64_t damage_record_generation = 0;
     bool check_encumbrance = true;
     std::map<bodypart_id, std::pair<int, time_point>> temp_message_record;
     mutable time_point next_climate_control_check = calendar::before_time_starts;

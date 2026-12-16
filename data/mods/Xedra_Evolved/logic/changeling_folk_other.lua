@@ -282,9 +282,7 @@ end
 local function run_hydrating_gout_medium(actor)
     local thirst = actor_thirst(actor)
     if thirst < -20 and services.random.native_probability(1, math.max(1, 50 + thirst)) then
-        if actor then
-            services.characters.adjust(actor, { pain = 1 })
-        end
+        core.mod_base_pain(actor, 1)
         return true
     end
     return false

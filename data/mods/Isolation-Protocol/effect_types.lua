@@ -106,3 +106,10 @@ content.add(content.EffectType {
     name = "",
     description = "",
 })
+
+content.add(content.EffectType {
+    id = "iso_thermal_pain_ceiling",
+    rating = "good",
+    maximum_intensity = 40,
+}
+    :flag("THERMAL_PAIN_CEILING"))

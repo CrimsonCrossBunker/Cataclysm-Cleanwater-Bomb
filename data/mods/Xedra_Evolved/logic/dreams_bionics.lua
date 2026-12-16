@@ -1,6 +1,7 @@
 local ccb = require("ccb")
 local hooks = require("ccb_hooks")
 local core = require("logic.shared.core")
+local chrono_state = require("logic.shared.chronomancer_state")
 local services = ccb.services
 
 local BANNED_WAR_ACTIVITIES_MENTAL = {
@@ -174,14 +175,18 @@ hooks.define({
         if type(p) ~= "table" or p.effect ~= "effect_lucid_dream" then
             return false
         end
+        core.save_thermal_wounds(actor, "xedra_lucid_dream", true)
+        chrono_state.snapshot_legacy_last_damage(actor, "lucid_dream", "save")
         local pos = core.find_location(actor, nil, nil, nil, { min_radius = 0, max_radius = 0 })
         if pos then
             core.set_var(actor, "lucid_dream_teleport", pos)
         end
+        if actor then
+            services.variables.remove(actor, "hp_before_lucid")
+        end
         local snap = core.char_snap(actor) or {}
         local needs = snap.needs or {}
-        core.set_var(actor, "hp_before_lucid", core.char_hp(actor, "ALL", false) / 6)
-        core.set_var(actor, "pain_before_lucid", (snap.creature and snap.creature.pain) or 0)
+        core.set_var(actor, "pain_before_lucid", core.char_base_pain(actor))
         core.set_var(actor, "kcal_before_lucid", needs.stored_kcal or 0)
         core.set_var(actor, "thirst_before_lucid", needs.thirst or 0)
         core.set_var(actor, "blood_before_lucid", core.vitamin(actor, "blood"))
@@ -204,8 +209,7 @@ hooks.define({
         core.notice("You wake up.", actor)
         services.activities.offer_interruption(core.expand_text(services.translate("You wake up."), actor))
         core.teleport_actor(actor, core.var_tripoint(actor, "lucid_dream_teleport"))
-        core.set_char_hp(actor, "ALL", core.var_num(actor, "hp_before_lucid"), "=")
-        core.set_pain(actor, core.var_num(actor, "pain_before_lucid"), "=")
+        core.set_base_pain(actor, core.var_num(actor, "pain_before_lucid"))
         core.adjust_calories(actor, core.var_num(actor, "kcal_before_lucid"), "=", true)
         core.set_char_val_extra(actor, "thirst", core.var_num(actor, "thirst_before_lucid"), "=")
         core.adjust_vitamin(actor, "blood", core.var_num(actor, "blood_before_lucid"), "=")
@@ -213,6 +217,21 @@ hooks.define({
         core.set_char_val_extra(actor, "rad", core.var_num(actor, "rad_before_lucid"), "=")
         core.remove_effect(actor, "bleed")
         core.lose_trait(actor, "LUCID_DREAM")
+        local rewind = core.restore_thermal_wounds(actor, "xedra_lucid_dream", {
+            discard_last_damage_if_missing = true,
+            fallback_hit = {
+                part = core.var_str(actor, "xedra_last_damage_part_before_lucid_dream", ""),
+                amount = core.var_num(actor, "xedra_last_damage_before_lucid_dream"),
+                pain = core.var_num(actor, "xedra_last_pain_before_lucid_dream"),
+            },
+        })
+        if not rewind.has_hp_baseline and core.var_exists(actor, "hp_before_lucid") then
+            core.set_char_hp(actor, "ALL", core.var_num(actor, "hp_before_lucid"), "=")
+        end
+        if actor then
+            services.variables.remove(actor, "hp_before_lucid")
+        end
+        chrono_state.snapshot_legacy_last_damage(actor, "lucid_dream", "restore")
         return true
     end,
 })
@@ -233,7 +252,6 @@ hooks.define({
         if actor then
             services.characters.prevent_death(actor)
         end
-        core.set_char_hp(actor, "ALL", 1, "=")
         hooks.call("xedra:dreams_inventors.lucid_dream_force_end", { actor = actor })
         return { prevent_death = true }
     end,

@@ -15,6 +15,7 @@
 #include "domains/character/avatar_action.h"
 #include "legacy_frontends/input/avatar_action_ui.h"
 #include "domains/character/bodypart.h"
+#include "domains/character/char_thermal_wounds_ops.h"
 #include "domains/systems/calendar.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
 #include "domains/systems/catacharset.h"
@@ -142,7 +143,7 @@ class medical_ui : public cataimgui::window
 
 bool ccb::domains::character::disp_medical( Character &char_self )
 {
-    medical_ui medic( (&char_self) );
+    medical_ui medic( ( &char_self ) );
     return medic.execute();
 }
 
@@ -176,7 +177,7 @@ bool medical_ui::execute()
         // creating a new window within main loop of draw_controls() causes destructor to destroy wrong window
         // so moved here, outside of draw_controls()
         if( last_action == "CONFIRM" ) {
-            if( ccb::domains::character::pick_wound_fix( *(you),  bp ) ) {
+            if( ccb::domains::character::pick_wound_fix( *( you ),  bp ) ) {
                 return true;
             }
         }
@@ -346,7 +347,7 @@ std::string medical_ui::get_limb_scores_and_modifiers( const bodypart_id &part )
                 score_c.second = c_dark_gray;
             }
             detail_str += string_format( _( "%s: %s\n" ), sc.name().translated(), colorize( score_c.first,
-                score_c.second ) );
+                                         score_c.second ) );
         } else {
             detail_str += string_format( _( "%s: %s\n" ), sc.name().translated(), colorize( "OK", c_green ) );
         }
@@ -411,7 +412,7 @@ std::string medical_ui::get_modified_limb_name( const bodypart_id &part ) const
     const std::string bp_name = uppercase_first_letter( body_part_name( part, 1 ) );
     header += colorize( bp_name,
                         display::limb_color( *you,
-                            part, true, true, true ) ) + " " + hp_str;
+                                part, true, true, true ) ) + " " + hp_str;
 
     // BLEEDING block
     if( bleeding ) {
@@ -441,12 +442,12 @@ static std::string draw_speed_summary( Character &you )
     const int newmoves = you.get_speed();
 
     const std::string runcost_colored = colorize( string_format( _( "%d" ), runcost ),
-        ( runcost <= 100 ? c_green : c_red ) );
+                                        ( runcost <= 100 ? c_green : c_red ) );
     desc += string_format( _( "Base Move Cost: %s" ), runcost_colored );
     desc += "\n";
 
     const std::string speed_colored = colorize( string_format( _( "%d" ), newmoves ),
-        ( newmoves >= 100 ? c_green : c_red ) );
+                                      ( newmoves >= 100 ? c_green : c_red ) );
     desc += string_format( _( "Current Speed: %s" ), speed_colored );
     desc += "\n";
 
@@ -574,10 +575,10 @@ void medical_ui::summary_tab() const
     const diag_value *last_weighting_time = you->maybe_get_value( "last_weighting_time" );
     if( last_weighting_time != nullptr ) {
         const std::string last_weighting_weight = string_format( "%.0f %s",
-            convert_weight( units::from_kilogram( you->get_value( "last_weighting_weight_kg" ).dbl() ) ),
-            weight_units() );
+                convert_weight( units::from_kilogram( you->get_value( "last_weighting_weight_kg" ).dbl() ) ),
+                weight_units() );
         const std::string last_weighted_time = string_format( _( "last weighed %s ago." ),
-            to_string_approx( calendar::turn - time_point( last_weighting_time->dbl() ) ) );
+                                               to_string_approx( calendar::turn - time_point( last_weighting_time->dbl() ) ) );
         const std::string weight_desc = string_format(
                                             "%s: %s (%s)",
                                             _( "Weight" ),
@@ -594,8 +595,10 @@ void medical_ui::summary_tab() const
         ImGui::Separator();
         cataimgui::draw_colored_text( "Debug:", c_red );
         std::string txt;
-        txt += string_format( "bodyweight: %.2f kg\n", units::to_kilogram( ccb::domains::character::bodyweight( *(you) ) ) );
-        txt += string_format( "inventory: %.2f kg\n", units::to_kilogram( you->inventory_state().inv->weight() ) );
+        txt += string_format( "bodyweight: %.2f kg\n",
+                              units::to_kilogram( ccb::domains::character::bodyweight( *( you ) ) ) );
+        txt += string_format( "inventory: %.2f kg\n",
+                              units::to_kilogram( you->inventory_state().inv->weight() ) );
         const units::mass wornWeight = you->inventory_state().worn.weight();
         txt += string_format( "worn: %.2f kg\n", units::to_kilogram( wornWeight ) );
 
@@ -603,7 +606,8 @@ void medical_ui::summary_tab() const
         if( wield ) {
             txt += string_format( "wielded: %.2f kg\n", units::to_kilogram( wield->weight() ) );
         }
-        txt += string_format( "bionic: %.2f kg\n", units::to_kilogram( ccb::domains::character::bionics_weight( *(you) ) ) );
+        txt += string_format( "bionic: %.2f kg\n",
+                              units::to_kilogram( ccb::domains::character::bionics_weight( *( you ) ) ) );
 
         cataimgui::draw_colored_text( txt, col_width );
     }
@@ -730,6 +734,98 @@ struct healing_option {
     bool doable;
     time_duration time_to_apply;
 };
+
+void run_debug_wound_toggle_menu( Character &char_self, const bodypart_id &bp_id, bodypart *bp )
+{
+    uilist menu;
+    const bodypart_id thermal_main = ccb::domains::character::thermal_wound_part( char_self,
+                                     bp->get_id() );
+    bodypart *const thermal_storage = thermal_main == bodypart_str_id::NULL_ID() ? nullptr :
+                                      char_self.get_part( thermal_main );
+    do {
+        menu.reset();
+        menu.text = "Toggle which wound?";
+        std::vector<std::pair<wound_type_id, bool>> opts;
+        for( const wound_type &wound : wound_type::get_all() ) {
+            const bool thermal = bodypart::is_thermal_wound( wound.id );
+            if( ( !thermal && wound.weight <= 0 ) || !wound.allowed_on_bodypart( bp->get_id().id() ) ) {
+                continue;
+            }
+            const bodypart *const storage = thermal ? thermal_storage : bp;
+            if( !storage ) {
+                continue;
+            }
+            opts.emplace_back( wound.id, storage->has_wound( wound.id ) );
+            menu.addentry( -1, true, -1, string_format( opts.back().second ? "Treat: %s" : "Set: %s",
+                           wound.id.str() ) );
+        }
+        if( opts.empty() ) {
+            popup( string_format( "The %s doesn't have any wounds to toggle.", bp_id->name ) );
+            return;
+        }
+        menu.query();
+        if( menu.ret >= 0 ) {
+            const auto &[id, present] = opts[menu.ret];
+            if( bodypart::is_thermal_wound( id ) ) {
+                if( present ) {
+                    thermal_storage->remove_all_wounds_of_type( id );
+                    char_self.on_stat_change( "perceived_pain", char_self.get_perceived_pain() );
+                } else {
+                    char_self.apply_wound( bp->get_id(), id );
+                }
+            } else if( present ) {
+                bp->remove_wound( id );
+            } else {
+                bp->add_wound( id );
+            }
+        }
+    } while( menu.ret >= 0 );
+}
+
+std::string build_wound_fix_description( const Character &char_self, const healing_option &opt,
+        const temp_crafting_inventory &inv )
+{
+    constexpr int fold_width = 80;
+    const wound_fix &fix = *opt.fix;
+    const requirement_data &reqs = fix.get_requirements();
+    const nc_color col = opt.doable ? c_white : c_light_gray;
+    const std::vector<std::string> tools = reqs.get_folded_tools_list( &char_self, fold_width, col,
+                                           inv );
+    const std::vector<std::string> comps = reqs.get_folded_components_list( &char_self, fold_width, col,
+                                           inv, is_crafting_component );
+
+    std::string descr = word_rewrap( fix.get_description(), 80 ) + "\n\n";
+    descr += string_format( _( "Time required: <color_cyan>%s</color>\n" ),
+                            to_string_approx( opt.time_to_apply ) );
+    if( !fix.skills.empty() ) {
+        descr += string_format( _( "Skills: %s\n" ), enumerate_as_string(
+        fix.skills.begin(), fix.skills.end(), [&]( const std::pair<skill_id, int> &sk ) {
+            const int cur = static_cast<int>( ccb::domains::character::get_greater_skill_or_knowledge_level(
+                                                  char_self, sk.first ) );
+            const char *fmt = cur >= sk.second
+                              ? pgettext( "skill requirement",
+                                          "<color_cyan>%1$s</color> <color_green>(%2$d/%3$d)</color>" )
+                              : pgettext( "skill requirement",
+                                          "<color_cyan>%1$s</color> <color_red>(%2$d/%3$d)</color>" );
+            return string_format( fmt, sk.first->name(), cur, sk.second );
+        } ) );
+    }
+    if( !fix.proficiencies.empty() ) {
+        descr += string_format( _( "Proficiencies: %s\n" ), enumerate_as_string(
+        fix.proficiencies.begin(), fix.proficiencies.end(), [&]( const wound_proficiency & w_prof ) {
+            const nc_color pcol = char_self.has_proficiency( w_prof.prof ) ? c_green
+                                  : ( w_prof.is_mandatory ? c_red : c_light_gray );
+            return string_format( colorize( "%1$s", pcol ), w_prof.prof->name() );
+        } ) );
+    }
+    for( const std::string &line : tools ) {
+        descr += line + "\n";
+    }
+    for( const std::string &line : comps ) {
+        descr += line + "\n";
+    }
+    return colorize( descr, col );
+}
 } // namespace
 
 bool ccb::domains::character::pick_wound_fix( Character &char_self,  const bodypart_id &bp_id )
@@ -740,165 +836,65 @@ bool ccb::domains::character::pick_wound_fix( Character &char_self,  const bodyp
     bodypart *bp = char_self.get_part( bp_id );
     const std::vector<wound> wounds = bp->get_wounds();
 
-    if( debug_mode || char_self.has_trait( trait_DEBUG_HS ) ) {
-        if( query_yn( "Open debug insertion and removing wounds?" ) ) {
-            uilist menu;
-            do {
-                menu.reset();
-                menu.text = "Toggle which wound?";
-                std::vector<std::pair<wound_type_id, bool>> opts;
-                for( const auto& [wound, weight] : bp_id->potential_wounds ) {
-                    opts.emplace_back( wound.id, bp->has_wound( wound.id ) );
-                    menu.addentry( -1, true, -1, string_format( opts.back().second ? "Treat: %s" : "Set: %s",
-                            wound.id.str() ) );
-                }
-                if( opts.empty() ) {
-                    popup( string_format( "The %s doesn't have any wounds to toggle.", bp_id->name ) );
-                    return false;
-                }
-                menu.query();
-                if( menu.ret >= 0 ) {
-                    if( opts[menu.ret].second ) {
-                        bp->remove_wound( opts[menu.ret].first );
-                    } else {
-                        bp->add_wound( opts[menu.ret].first );
-                    }
-                }
-            } while( menu.ret >= 0 );
-            return false;
-        }
+    if( ( debug_mode || char_self.has_trait( trait_DEBUG_HS ) ) &&
+        query_yn( "Open debug insertion and removing wounds?" ) ) {
+        run_debug_wound_toggle_menu( char_self, bp_id, bp );
+        return false;
     }
 
     for( const wound &wd : wounds ) {
         for( const wound_fix_id &fix_id : wd.type->fixes ) {
-            healing_option opt{wd.type, fix_id, true, fix_id->time};
-
+            healing_option opt{ wd.type, fix_id, true, fix_id->time };
             for( const auto &[skill_id, level] : fix_id->skills ) {
-                if( ccb::domains::character::get_greater_skill_or_knowledge_level( char_self,  skill_id ) < level ) {
+                if( ccb::domains::character::get_greater_skill_or_knowledge_level( char_self, skill_id ) < level ) {
                     opt.doable = false;
                     break;
                 }
             }
-
             for( const wound_proficiency &w_prof : fix_id->proficiencies ) {
-
                 const bool has_prof = char_self.has_proficiency( w_prof.prof );
-
                 if( w_prof.is_mandatory && !has_prof ) {
                     opt.doable = false;
                 }
-
                 if( has_prof ) {
                     opt.time_to_apply *= w_prof.time_save;
                 }
             }
-
-            opt.doable &= fix_id->get_requirements().can_make_with_inventory( (&char_self), inv,
-                is_crafting_component );
-
+            opt.doable &= fix_id->get_requirements().can_make_with_inventory( &char_self, inv,
+                          is_crafting_component );
             healing_options.emplace_back( opt );
         }
     }
 
     if( healing_options.empty() ) {
-        if( bp->get_wounds().empty() ) {
-            if( bp_id->has_flag( json_flag_BIONIC_LIMB ) ) {
-                // should be popup, but popup() crashes this message, for some reason
-                popup( string_format( _( "The %s doesn't have any damage to repair." ), body_part_name( bp_id ) ) );
-                return false;
-            } else {
-                popup( string_format( _( "The %s doesn't have any wounds to treat." ), body_part_name( bp_id ) ) );
-                return false;
-            }
-        } else {
-            if( bp_id->has_flag( json_flag_BIONIC_LIMB ) ) {
-                popup( string_format( _( "The %s damage cannot be repaired." ), body_part_name( bp_id ) ) );
-                return false;
-            } else {
-                popup( string_format( _( "The %s wounds cannot be treated." ), body_part_name( bp_id ) ) );
-                return false;
-            }
-        }
+        const bool bionic = bp_id->has_flag( json_flag_BIONIC_LIMB );
+        const bool empty_wounds = bp->get_wounds().empty();
+        const char *msg = empty_wounds
+                          ? ( bionic ? _( "The %s doesn't have any damage to repair." )
+                              : _( "The %s doesn't have any wounds to treat." ) )
+                          : ( bionic ? _( "The %s damage cannot be repaired." )
+                              : _( "The %s wounds cannot be treated." ) );
+        popup( string_format( msg, body_part_name( bp_id ) ) );
+        return false;
     }
 
     uilist menu;
     menu.title = _( "Treat which wound?" );
     menu.desc_enabled = true;
-
-    constexpr int fold_width = 80;
-
-    for( healing_option &opt : healing_options ) {
-
-        const wound_fix &fix = *opt.fix;
-        const requirement_data &reqs = fix.get_requirements();
-        const nc_color col = opt.doable ? c_white : c_light_gray;
-
-        const std::vector<std::string> tools = reqs.get_folded_tools_list( (&char_self), fold_width, col, inv );
-        const std::vector<std::string> comps = reqs.get_folded_components_list( (&char_self), fold_width, col, inv,
-            is_crafting_component );
-
-        std::string descr = word_rewrap( fix.get_description(), 80 ) + "\n\n";
-
-        descr += string_format( _( "Time required: <color_cyan>%s</color>\n" ),
-                                to_string_approx( opt.time_to_apply ) );
-
-        if( !fix.skills.empty() ) {
-            descr += string_format( _( "Skills: %s\n" ), enumerate_as_string(
-            fix.skills.begin(), fix.skills.end(), [&]( const std::pair<skill_id, int> &sk ) {
-                if( ccb::domains::character::get_greater_skill_or_knowledge_level( char_self,  sk.first ) >= sk.second ) {
-                    return string_format( pgettext( "skill requirement",
-                                                    //~ %1$s: skill name, %2$s: current skill level, %3$s: required skill level
-                                                    "<color_cyan>%1$s</color> <color_green>(%2$d/%3$d)</color>" ),
-                                          sk.first->name(), static_cast<int>( ccb::domains::character::get_greater_skill_or_knowledge_level( char_self,  sk.first ) ), sk.second );
-                } else {
-                    return string_format( pgettext( "skill requirement",
-                                                    //~ %1$s: skill name, %2$s: current skill level, %3$s: required skill level
-                                                    "<color_cyan>%1$s</color> <color_red>(%2$d/%3$d)</color>" ),
-                                          sk.first->name(), static_cast<int>( ccb::domains::character::get_greater_skill_or_knowledge_level( char_self,  sk.first ) ), sk.second );
-                }
-            } ) );
-        }
-
-
-        if( !fix.proficiencies.empty() ) {
-            descr += string_format( _( "Proficiencies: %s\n" ), enumerate_as_string(
-            fix.proficiencies.begin(), fix.proficiencies.end(), [&]( const wound_proficiency & w_prof ) {
-                nc_color col;
-                if( char_self.has_proficiency( w_prof.prof ) ) {
-                    col = c_green;
-                } else if( w_prof.is_mandatory ) {
-                    col = c_red;
-                } else {
-                    col = c_light_gray;
-                }
-                return string_format( colorize( "%1$s", col ), w_prof.prof->name() );
-            } ) );
-        }
-
-        for( const std::string &line : tools ) {
-            descr += line + "\n";
-        }
-        for( const std::string &line : comps ) {
-            descr += line + "\n";
-        }
-        menu.addentry_desc( -1, true, -1, fix.get_name(), colorize( descr, col ) );
-
+    for( const healing_option &opt : healing_options ) {
+        menu.addentry_desc( -1, true, -1, opt.fix->get_name(),
+                            build_wound_fix_description( char_self, opt, inv ) );
     }
-
     menu.query();
-
     if( menu.ret < 0 ) {
         return false;
     }
-
     const healing_option &opt = healing_options[menu.ret];
     if( !opt.doable ) {
         add_msg( m_info, _( "You are currently unable to treat the %s this way." ),
                  opt.wd->get_name() );
         return false;
     }
-
     char_self.assign_activity( fix_wound_activity_actor( opt.time_to_apply, bp_id, opt.wd, opt.fix ) );
-
     return true;
 }

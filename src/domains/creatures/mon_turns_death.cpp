@@ -219,7 +219,7 @@ void monster::explode()
     hp = INT_MIN + 1;
 }
 
-void monster::process_turn()
+bool monster::process_turn()
 {
     update_weather_exposure();
     blocks_left = type->block.count;
@@ -249,7 +249,7 @@ void monster::process_turn()
     persist_monster_grabs( *this, here, *rt->creatures() );
     process_monster_electric_field( *this, here, rt );
 
-    Creature::process_turn();
+    return Creature::process_turn();
 }
 
 static void release_dying_monster_grabs( monster &mon, map *here )

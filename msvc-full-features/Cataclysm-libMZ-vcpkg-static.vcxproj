@@ -1442,6 +1442,7 @@
     <ClCompile Include="..\src\scripting\lua_platform\mutations\mutation_definitions.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\mutations\mutation_states.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\needs\needs_nutrition.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\needs\needs_pain.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\needs\needs_state.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\npc_services\npc_medical_grooming.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\npc_services\npc_missions_action.cpp" />
@@ -1503,6 +1504,7 @@
     <ClCompile Include="..\src\scripting\lua_platform\rt_services\mapgen_symbols.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\rt_services\mapgen_symbols_helpers.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\rt_services\tileset_register.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\rt_services\wounds_thermal_helpers.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\runtime\runtime_helpers.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_apply_core.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_apply_effects.cpp" />

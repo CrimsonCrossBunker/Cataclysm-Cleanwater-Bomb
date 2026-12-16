@@ -369,9 +369,16 @@ hooks.define({
     run = function(p)
         local actor = helpers.resolve_actor(p)
         if helpers.has_effect(actor, "effect_electrokinetic_pain_immune") then
-            helpers.remove_effect(actor, "effect_electrokinetic_pain_immune")
             if actor then
-                services.characters.adjust(actor, { pain = math.floor(helpers.var_num(actor, "electrokin_pain_value") * 1.1) })
+                local stored = helpers.var_num(actor, "electrokin_pain_value")
+                local rebound = helpers.var_num(actor, "electrokin_pain_rebound_bonus")
+                local pain_delta = math.floor(stored + math.max(rebound, math.floor(stored / 10)))
+                local eff_gid = helpers.safe_id("effect", "effect_electrokinetic_pain_immune")
+                if eff_gid then
+                    services.effects.remove_with_pain_delta(actor, eff_gid, pain_delta, { exact_base = false })
+                end
+                helpers.set_var(actor, "electrokin_pain_value", 0)
+                helpers.set_var(actor, "electrokin_pain_rebound_bonus", 0)
             end
             return true
         end
@@ -386,19 +393,23 @@ hooks.define({
     run = function(p)
         local actor = helpers.resolve_actor(p)
         if not helpers.has_effect(actor, "effect_electrokinetic_pain_immune") then
-            helpers.set_var(actor, "electrokin_pain_value", helpers.char_pain(actor))
-            if actor then
-                services.characters.adjust(actor, { pain = math.floor(-helpers.char_pain(actor)) })
-            end
+            local raw_pain_before_block = helpers.char_pain(actor)
             helpers.add_effect(actor, "effect_electrokinetic_pain_immune", 3600)
-            local lvl = helpers.spell_level(actor, "electrokinetic_pain_immune") + helpers.spell_level(actor, "electrokinetic_pain_immune_knack")
-            local mod = psionics.psionic_power_modifiers(actor)
-            hooks.schedule(
-                helpers.rand_int(((lvl * 8) + 60) * mod, ((lvl * 13) + 150) * mod),
-                "mom:electrokinesis.electrokin_pain_immune_off",
-                { actor = actor },
-                actor and { scope = "character", actor = actor } or nil
-            )
+            if actor and helpers.has_effect(actor, "effect_electrokinetic_pain_immune") then
+                local br = services.needs.get_base_pain(actor)
+                local base_pain = (br.ok and br.value) or 0
+                helpers.set_var(actor, "electrokin_pain_value", base_pain)
+                services.needs.set_base_pain(actor, 0)
+                helpers.set_var(actor, "electrokin_pain_rebound_bonus", math.floor((raw_pain_before_block - helpers.char_pain(actor)) / 10))
+                local lvl = helpers.spell_level(actor, "electrokinetic_pain_immune") + helpers.spell_level(actor, "electrokinetic_pain_immune_knack")
+                local mod = psionics.psionic_power_modifiers(actor)
+                hooks.schedule(
+                    helpers.rand_int(((lvl * 8) + 60) * mod, ((lvl * 13) + 150) * mod),
+                    "mom:electrokinesis.electrokin_pain_immune_off",
+                    { actor = actor },
+                    { scope = "character", actor = actor }
+                )
+            end
             return true
         end
         helpers.msg("You are already under the effects of Analgesic Block!", "mixed", actor)

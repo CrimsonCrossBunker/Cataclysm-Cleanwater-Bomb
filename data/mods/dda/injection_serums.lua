@@ -320,7 +320,7 @@ hooks.define {
         -- The removal event fires before the serum is removed from the character.
         after(character, hook_id, 1)
         if p.effect == "resilience_serum_main" then
-            value(services.needs.modify_raw_pain(character, 5 + random.native_int(0, 20)))
+            value(services.needs.modify_base_pain(character, 5 + random.native_int(0, 20)))
             after(character, "dda:injection_serums.resilience_paralysis", 7200, 18000)
         end
     end,

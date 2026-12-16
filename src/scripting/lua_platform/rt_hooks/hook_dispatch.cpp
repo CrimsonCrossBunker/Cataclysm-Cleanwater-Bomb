@@ -2,6 +2,7 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
+#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/event_bus.h"
 #include "domains/systems/event_subscriber.h"
 #include "scripting/lua_platform/lua_platform_loader.h"
@@ -189,7 +190,8 @@ void apply_platform_hook_table( const std::string_view name, const sol::table &t
 void dispatch_platform_event( ccb::sim::WorldRuntime *world,
                               const cata::event &event, const item *event_item,
                               const talker *alpha_actor,
-                              const talker *beta_actor )
+                              const talker *beta_actor,
+                              const damage_event_participants *damage )
 {
     if( world == nullptr || event.type() == event_type::num_event_types ) {
         return;
@@ -210,8 +212,8 @@ void dispatch_platform_event( ccb::sim::WorldRuntime *world,
         return;
     }
     platform_event_dispatch_scope event_scope( world );
-    const std::map<std::string, Character *> characters =
-        platform_event_characters( world, event );
+    const std::map<std::string, Character *> characters = damage ?
+            std::map<std::string, Character *>() : platform_event_characters( world, event );
     struct pending_callback {
         std::shared_ptr<runtime> owner;
         std::string handler_id;
@@ -233,25 +235,61 @@ void dispatch_platform_event( ccb::sim::WorldRuntime *world,
         }
         const std::vector<std::string> handler_ids = subscription->second;
         for( const std::string &handler_id : handler_ids ) {
-            try {
-                pending.push_back( {
-                    owner,
-                    handler_id,
-                    sol::make_object(
-                    *owner->lua, event_to_lua( *owner, event, characters,
-                    event_item, alpha_actor,
-                    beta_actor ) )
-                } );
-            } catch( const std::exception &exception ) {
-                DebugLog( D_ERROR, D_MAIN ) << "Lua-first event payload for '"
-                                            << owner->mod_id << ':' << event_name << ':'
-                                            << handler_id << "' failed: " << exception.what();
+            if( damage ) {
+                pending.push_back( { owner, handler_id, {} } );
+            } else {
+                try {
+                    pending.push_back( {
+                        owner,
+                        handler_id,
+                        sol::make_object(
+                            *owner->lua, event_to_lua( *owner, event, characters,
+                                                       event_item, alpha_actor,
+                                                       beta_actor ) )
+                    } );
+                } catch( const std::exception &exception ) {
+                    DebugLog( D_ERROR, D_MAIN ) << "Lua-first event payload for '"
+                                                << owner->mod_id << ':' << event_name << ':'
+                                                << handler_id << "' failed: " << exception.what();
+                }
             }
         }
     }
     for( const pending_callback &callback : pending ) {
-        dispatch_event_handler( *callback.owner, event_name, callback.handler_id,
-                                callback.payload );
+        runtime &owner = *callback.owner;
+        if( !damage ) {
+            dispatch_event_handler( owner, event_name, callback.handler_id, callback.payload );
+            continue;
+        }
+        // An earlier subscriber or Lua handler can invalidate either actor.
+        // Keep the data, but never resolve the old character ID a second time.
+        const std::shared_ptr<const game_handle_runtime_owner> handle_owner =
+            owner.game_handle_owner;
+        Character *const dmg_target = damage->target();
+        const bool fatal_damage_target = dmg_target != nullptr && dmg_target->is_dead_state();
+        const Creature *const previous_fatal =
+            ( fatal_damage_target && handle_owner )
+            ? handle_owner->active_fatal_creature() : nullptr;
+        if( fatal_damage_target && handle_owner ) {
+            handle_owner->set_active_fatal_creature( dmg_target );
+        }
+        const on_out_of_scope restore_fatal( [fatal_damage_target, &handle_owner, previous_fatal]() {
+            if( fatal_damage_target && handle_owner ) {
+                handle_owner->set_active_fatal_creature( previous_fatal );
+            }
+        } );
+        sol::object payload;
+        try {
+            payload = sol::make_object( *owner.lua, event_to_lua( owner, event, characters,
+                                        nullptr, nullptr, nullptr, damage ) );
+        } catch( const std::exception &exception ) {
+            DebugLog( D_ERROR, D_MAIN ) << "Lua-first event payload for '"
+                                        << owner.mod_id << ':' << event_name << ':'
+                                        << callback.handler_id << "' failed: " << exception.what();
+            continue;
+        }
+        dispatch_event_handler( owner, event_name, callback.handler_id, payload,
+                                /*cancellable=*/false, /*explicit_character=*/true );
     }
 }
 
@@ -272,6 +310,11 @@ class platform_event_bridge : public event_subscriber
             dispatch_platform_event(
                 world_, event, platform_event_item( event, beta_actor.get() ),
                 alpha_actor.get(), beta_actor.get() );
+        }
+
+        void notify_character_damage( const cata::event &event,
+                                      const damage_event_participants &participants ) override {
+            dispatch_platform_event( world_, event, nullptr, nullptr, nullptr, &participants );
         }
 
     private:
@@ -455,8 +498,8 @@ sol::table build_shared_hook_table( runtime &owner,
 }
 
 bool apply_hook_returned_object( const std::string_view name, const runtime &owner,
-                               const std::string &handler_id, const sol::object &returned,
-                               cata::lua_platform::native_hook_result &candidate, bool &stop )
+                                 const std::string &handler_id, const sol::object &returned,
+                                 cata::lua_platform::native_hook_result &candidate, bool &stop )
 {
     if( returned.get_type() == sol::type::boolean ) {
         if( !cata::lua_platform::native_hook_supports_result_field( name, "allow" ) ) {
@@ -511,6 +554,18 @@ cata::lua_platform::native_hook_result dispatch_runtime_hook(
         !aggregate.allowed ) {
         return aggregate;
     }
+    const Creature *fatal_creature = nullptr;
+    if( name == "on_avatar_fatal" || name == "on_npc_fatal" ) {
+        for( const cata::lua_platform::native_callback_argument &arg : arguments ) {
+            if( arg.name == "character" ) {
+                if( const auto *entity = std::get_if<cata::lua_platform::native_callback_entity>(
+                                             &arg.value.storage() ) ) {
+                    fatal_creature = entity->creature_reference().get();
+                }
+                break;
+            }
+        }
+    }
     const std::vector<hook_callback_entry> callbacks = collect_hook_callbacks( name );
     std::map<runtime *, sol::object> previous_values;
     for( const hook_callback_entry &entry : callbacks ) {
@@ -540,6 +595,17 @@ cata::lua_platform::native_hook_result dispatch_runtime_hook(
 
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner );
+        const Creature *const previous_fatal =
+            ( fatal_creature != nullptr && owner->game_handle_owner )
+            ? owner->game_handle_owner->active_fatal_creature() : nullptr;
+        if( fatal_creature != nullptr && owner->game_handle_owner ) {
+            owner->game_handle_owner->set_active_fatal_creature( fatal_creature );
+        }
+        const on_out_of_scope restore_fatal( [fatal_creature, &owner, previous_fatal]() {
+            if( fatal_creature != nullptr && owner->game_handle_owner ) {
+                owner->game_handle_owner->set_active_fatal_creature( previous_fatal );
+            }
+        } );
         const char *actor_field = name == "on_player_try_move" ? "player" :
                                   name == "on_npc_try_move" ? "npc" : "character";
         if( const sol::optional<game_handle> character = payload[actor_field] ) {

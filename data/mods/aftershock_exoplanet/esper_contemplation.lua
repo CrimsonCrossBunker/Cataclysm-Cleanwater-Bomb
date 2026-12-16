@@ -56,7 +56,7 @@ hooks.define {
         end
         local maintained = checked(services.needs.get_vitamin(caster, id("vitamin", "vitamin_afs_maintained_powers")))
         if services.random.native_probability(1, 10 - maintained) then
-            checked(services.needs.modify_raw_pain(caster, services.random.native_int(0, 2)))
+            checked(services.needs.modify_base_pain(caster, services.random.native_int(0, 2)))
         end
     end,
 }

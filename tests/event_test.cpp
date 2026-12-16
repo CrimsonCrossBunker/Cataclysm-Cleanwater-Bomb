@@ -12,6 +12,7 @@
 #include "domains/systems/event_bus.h"
 #include "domains/systems/event_subscriber.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "domains/creatures/monster.h"
 #include "domains/dialogue/talker.h"
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/vehicle.h"
@@ -139,6 +140,16 @@ TEST_CASE( "event_talkers_preserve_optional_creature", "[event]" )
         CHECK( subscriber.alpha->get_creature() == &actor );
     }
 
+    SECTION( "lethal_monster_damage" ) {
+        monster target( mtype_id( "mon_zombie" ) );
+        target.set_hp( 0 );
+        secondary = &actor;
+        bus.send_with_talker( &target, secondary,
+                              cata::event::make<event_type::monster_takes_damage>( 1, true ) );
+        REQUIRE( subscriber.alpha );
+        CHECK( subscriber.alpha->get_creature() == &target );
+    }
+
     if( secondary ) {
         REQUIRE( subscriber.beta );
         CHECK( subscriber.beta->get_creature() == secondary );
@@ -191,7 +202,7 @@ TEST_CASE( "event_subscribers_can_opt_out_of_talker_construction", "[event]" )
     bus.subscribe( &context );
     avatar &actor = get_avatar();
     bus.send_with_talker( &actor, static_cast<Creature *>( nullptr ),
-                         cata::event::make<event_type::character_kills_monster>( character_id( 5 ), zombie, 0 ) );
+                          cata::event::make<event_type::character_kills_monster>( character_id( 5 ), zombie, 0 ) );
     CHECK( values.received );
     REQUIRE( context.alpha );
     CHECK( context.alpha->get_creature() == &actor );

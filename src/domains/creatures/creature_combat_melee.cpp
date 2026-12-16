@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -40,7 +41,9 @@
 #include "domains/systems/units.h"
 #include "domains/combat/weakpoint.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/character/char_thermal_wounds_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "sim/world/world_runtime.h"
@@ -123,8 +126,10 @@ bool Creature::is_adjacent( const Creature *target, const bool allow_z_levels ) 
     const tripoint_bub_ms up = target_above ? target->pos_bub() : pos_bub();
     const tripoint_bub_ms down = target_above ? pos_bub() : target->pos_bub();
     const tripoint_bub_ms above{ down.xy(), up.z()};
-    return ( !ccb::domains::maps::has_floor( here,  up ) || here.ter( up )->has_flag( ter_furn_flag::TFLAG_GOES_DOWN ) ) &&
-           ( !ccb::domains::maps::has_floor( here,  above ) || here.ter( above )->has_flag( ter_furn_flag::TFLAG_GOES_DOWN ) );
+    return ( !ccb::domains::maps::has_floor( here,  up ) ||
+             here.ter( up )->has_flag( ter_furn_flag::TFLAG_GOES_DOWN ) ) &&
+           ( !ccb::domains::maps::has_floor( here,  above ) ||
+             here.ter( above )->has_flag( ter_furn_flag::TFLAG_GOES_DOWN ) );
 }
 
 float Creature::get_crit_factor( const bodypart_id & ) const
@@ -217,7 +222,7 @@ void Creature::deal_melee_hit( Creature *source, int hit_spread, bool critical_h
     }
     damage_instance d = dam; // copy, since we will mutate in block_hit
     bodypart_id bp_hit = bp == nullptr ? select_body_part( -1, -1, source->can_attack_high(),
-        hit_spread ) : *bp;
+                         hit_spread ) : *bp;
     block_hit( source, bp_hit, d );
     if( !participants_exist() ) {
         return;
@@ -246,13 +251,26 @@ void Creature::deal_melee_hit( Creature *source, int hit_spread, bool critical_h
 dealt_damage_instance Creature::deal_damage( Creature *source, bodypart_id bp,
         const damage_instance &dam, const weakpoint_attack &attack, const weakpoint &wp )
 {
-    const safe_reference<Creature> target_reference = get_safe_reference();
+    return deal_damage_impl( source, bp, dam, attack, wp, nullptr );
+}
+
+dealt_damage_instance Creature::deal_damage_impl( Creature *source, bodypart_id bp,
+        const damage_instance &dam, const weakpoint_attack &attack, const weakpoint &wp,
+        character_damage_context *character_hit )
+{
+    const safe_reference<Creature> target_reference = character_hit != nullptr ?
+            safe_reference<Creature>() : get_safe_reference();
     const bool source_was_present = source != nullptr;
     safe_reference<Creature> source_reference;
-    if( source_was_present ) {
+    if( character_hit == nullptr && source_was_present ) {
         source_reference = source->get_safe_reference();
     }
-    const auto participants_alive = [&]() {
+    const auto refresh_participants = [character_hit, &target_reference, source_was_present,
+                   &source_reference, &source]() {
+        if( character_hit != nullptr ) {
+            source = character_hit->participants.source();
+            return character_hit->participants.target() != nullptr;
+        }
         return target_reference.get() != nullptr &&
                ( !source_was_present || source_reference.get() != nullptr );
     };
@@ -265,21 +283,41 @@ dealt_damage_instance Creature::deal_damage( Creature *source, bodypart_id bp,
     damage_instance d = dam; // copy, since we will mutate in absorb_hit
 
     dealt_damage_instance dealt_dams;
-    weakpoint_attack attack_copy = attack;
-    if( attack.accuracy == -1.0 ) {
-        attack_copy.source = source;
-        attack_copy.target = this;
-        attack_copy.compute_wp_skill();
+    Character *const character = character_hit != nullptr ? as_character() : nullptr;
+    ccb::domains::character::thermal_hit thermal;
+    const weakpoint *wkpt = nullptr;
+    if( character != nullptr ) {
+        thermal = ccb::domains::character::absorb_damage(
+                      *character, bp, std::nullopt, d, /*damage_armor=*/true,
+                      /*resolve_wound=*/true );
+    } else {
+        weakpoint_attack attack_copy = attack;
+        if( attack.accuracy == -1.0 ) {
+            attack_copy.source = source;
+            attack_copy.target = this;
+            attack_copy.compute_wp_skill();
+        }
+        wkpt = absorb_hit( attack_copy, bp, d, wp );
     }
-    const weakpoint *wkpt = absorb_hit( attack_copy, bp, d, wp );
+    if( !refresh_participants() ) {
+        return dealt_damage_instance();
+    }
     dealt_dams.wp_hit = wkpt == nullptr ? "" : wkpt->get_name();
 
     // Add up all the damage units dealt
     for( const damage_unit &it : d.damage_units ) {
         int cur_damage = 0;
-        deal_damage_handle_type( effect_source( source ), it, bp, cur_damage, total_pain );
-        if( !participants_alive() ) {
-            return dealt_dams;
+        std::optional<bodypart_id> ignition_part;
+        if( character != nullptr && it.type == damage_heat ) {
+            const auto contact = body.find( thermal.contact.id() );
+            ignition_part = contact != body.end() &&
+                            contact->second.identity_generation() == thermal.contact_identity ?
+                            thermal.contact : bodypart_str_id::NULL_ID().id();
+        }
+        deal_damage_handle_type( effect_source( source ), it, bp, cur_damage, total_pain,
+                                 ignition_part );
+        if( !refresh_participants() ) {
+            return dealt_damage_instance();
         }
         total_base_damage += std::max( 0.0f, it.amount * it.unconditional_damage_mult );
         if( cur_damage > 0 ) {
@@ -289,26 +327,39 @@ dealt_damage_instance Creature::deal_damage( Creature *source, bodypart_id bp,
     }
     // get eocs for all damage effects
     d.ondamage_effects( source, this, dam, bp.id() );
-    if( !participants_alive() ) {
-        return dealt_dams;
+    if( !refresh_participants() ) {
+        return dealt_damage_instance();
     }
 
     if( total_base_damage < total_damage ) {
         // Only deal more HP than remains if damage not including crit multipliers is higher.
         total_damage = clamp( get_hp( bp ), total_base_damage, total_damage );
     }
+    int pain_added = 0;
     if( !bp->has_flag( json_flag_BIONIC_LIMB ) ) {
-        mod_pain( total_pain, bp );
+        // Use this call's adjusted increment; a pain callback can deal another hit.
+        pain_added = std::max( 0, mod_pain( total_pain, bp ) );
+    }
+    if( character != nullptr && !refresh_participants() ) {
+        return dealt_damage_instance();
     }
 
+    if( character != nullptr ) {
+        const ccb::domains::character::direct_hit hit{
+            thermal, dealt_dams, character_hit->wound_roll, pain_added
+        };
+        ccb::domains::character::apply_damage_internal(
+            *character, character_hit->participants, bp, total_damage, false, &hit );
+        return dealt_dams;
+    }
     apply_damage( source, bp, total_damage );
-    if( !participants_alive() ) {
+    if( !refresh_participants() ) {
         return dealt_dams;
     }
 
     if( wkpt != nullptr ) {
         wkpt->apply_effects( *this, total_damage, attack );
-        if( !participants_alive() ) {
+        if( !refresh_participants() ) {
             return dealt_dams;
         }
         add_msg_debug( debugmode::DF_WEAKPOINTS, "applying weakpoint: %s", wkpt->id );
@@ -318,7 +369,8 @@ dealt_damage_instance Creature::deal_damage( Creature *source, bodypart_id bp,
 }
 
 void Creature::deal_damage_handle_type( const effect_source &source, const damage_unit &du,
-                                        bodypart_id bp, int &damage, int &pain )
+                                        bodypart_id bp, int &damage, int &pain,
+                                        std::optional<bodypart_id> ignition_part )
 {
     const ccb::sim::WorldRuntime *const rt = world();
 
@@ -341,8 +393,10 @@ void Creature::deal_damage_handle_type( const effect_source &source, const damag
         div = 5.0f;
     } else if( du.type == damage_heat ) {
         // heat damage sets us on fire sometimes
-        if( ccb::sim::random::range( rt,  0, 100 ) < adjusted_damage ) {
-            add_effect( source, effect_onfire, ccb::sim::random::range( rt,  1_turns, 3_turns ), bp );
+        if( ccb::sim::random::range( rt,  0, 100 ) < adjusted_damage &&
+            ( !ignition_part || *ignition_part != bodypart_str_id::NULL_ID() ) ) {
+            add_effect( source, effect_onfire, ccb::sim::random::range( rt,  1_turns, 3_turns ),
+                        ignition_part.value_or( bp ) );
             if( rt != nullptr && rt->active_map_context() != nullptr ) {
                 ccb::internal::creature_split::notify_pyromania_fire_seen( rt->current_map(), *this );
             }
@@ -407,7 +461,8 @@ void Creature::longpull( const std::string &name, const tripoint_bub_ms &p )
     if( ccb::sim::random::chance( here.world(),  clamp<int>( odds * odds, 1, 1000 ) ) ) {
         add_msg_if_player( m_good, _( "You pull %1$s towards you with your %2$s!" ), c->disp_name(),
                            name );
-        c->add_msg_if_player( m_warning, _( "%1$s pulls you in with their %2$s!" ), disp_name( false, true ), name );
+        c->add_msg_if_player( m_warning, _( "%1$s pulls you in with their %2$s!" ), disp_name( false,
+                              true ), name );
         c->move_to( tripoint_abs_ms( line_to( pos_abs().raw(), c->pos_abs().raw(), 0,
                                               0 ).front() ) );
         c->add_effect( effect_stunned, 1_seconds );
@@ -415,7 +470,8 @@ void Creature::longpull( const std::string &name, const tripoint_bub_ms &p )
     } else {
         add_msg_if_player( m_bad, _( "%s weight makes it difficult to pull towards you." ),
                            c->disp_name( true, true ) );
-        c->add_msg_if_player( m_info, _( "%1s tries to pull you in, but you resist!" ), disp_name( false, true ) );
+        c->add_msg_if_player( m_info, _( "%1s tries to pull you in, but you resist!" ), disp_name( false,
+                              true ) );
     }
 }
 
@@ -621,5 +677,5 @@ void Creature::adjust_taken_damage_by_enchantments( damage_unit &du ) const
 void Creature::adjust_taken_damage_by_enchantments_post_absorbed( damage_unit &du ) const
 {
     du.amount = std::max( 0.0, enchantment_cache->modify_damage_units_by_extra_damage( du.type,
-        du.amount ) );
+                          du.amount ) );
 }

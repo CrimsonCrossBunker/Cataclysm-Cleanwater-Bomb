@@ -63,10 +63,14 @@ hooks.define {
         local chance = resilient and 120 or 30
         local on_fire = id("effect", "onfire")
         local fire_duration = time.duration(30, "turn")
+        local ignited_parts = {}
         for _, part in ipairs(parts) do
             if services.random.native_float(0, 1) <= 1 / chance then
-                add_effect(character, on_fire, fire_duration, { body_part = id("body_part", part) })
+                ignited_parts[#ignited_parts + 1] = part
             end
+        end
+        for _, part in ipairs(ignited_parts) do
+            add_effect(character, on_fire, fire_duration, { body_part = id("body_part", part) })
         end
 
         local text = ccb.services.translate("You are burning in the sunlight!  Your burn chance is 1 in <context_val:vampire_burning_chance>.")

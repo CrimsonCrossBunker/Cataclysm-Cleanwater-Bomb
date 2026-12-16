@@ -234,8 +234,23 @@ const item *platform_event_item( const cata::event &event, const talker *item_ac
 sol::table event_to_lua( runtime &owner, const cata::event &event,
                          const std::map<std::string, Character *> &characters,
                          const item *event_item, const talker *speaker_actor,
-                         const talker *interlocutor_actor )
+                         const talker *interlocutor_actor,
+                         const damage_event_participants *damage )
 {
+    std::optional<game_handle> damage_target;
+    std::optional<game_handle> damage_source;
+    bool damage_target_matches_id = false;
+    if( damage ) {
+        // Resolve participants before allocating Lua tables; a finalizer may
+        // retire them, but the snapshots cannot bind to a new incarnation.
+        if( Character *target = damage->target() ) {
+            damage_target = platform_creature_handle( owner, *target );
+            damage_target_matches_id = target->getID() == event.get<character_id>( "character" );
+            if( Creature *source = damage->source() ) {
+                damage_source = platform_creature_handle( owner, *source );
+            }
+        }
+    }
     sol::table result = owner.lua->create_table();
     sol::table data = owner.lua->create_table();
     sol::table data_types = owner.lua->create_table();
@@ -254,11 +269,15 @@ sol::table event_to_lua( runtime &owner, const cata::event &event,
                 const character_id id =
                     value.get<cata_variant_type::character_id>();
                 data[name] = id.get_value();
-                const auto character = characters.find( name );
-                if( character != characters.end() ) {
-                    const cata::lua_platform::game_handle handle = platform_creature_handle(
-                            owner, *character->second );
-                    actors[name] = handle;
+                if( name == "character" && damage_target_matches_id ) {
+                    actors[name] = *damage_target;
+                } else {
+                    const auto character = characters.find( name );
+                    if( character != characters.end() ) {
+                        const cata::lua_platform::game_handle handle = platform_creature_handle(
+                                    owner, *character->second );
+                        actors[name] = handle;
+                    }
                 }
             }
             break;
@@ -317,6 +336,12 @@ sol::table event_to_lua( runtime &owner, const cata::event &event,
             actors["interlocutor"] = platform_creature_handle( owner, *creature );
         }
     }
+    if( damage_target ) {
+        actors["speaker"] = *damage_target;
+    }
+    if( damage_source ) {
+        actors["interlocutor"] = *damage_source;
+    }
     result["data"] = std::move( data );
     result["data_types"] = std::move( data_types );
     result["actors"] = std::move( actors );
@@ -325,7 +350,7 @@ sol::table event_to_lua( runtime &owner, const cata::event &event,
 
 bool dispatch_event_handler( runtime &owner, const std::string &name,
                              const std::string &handler_id, const sol::object &payload,
-                             const bool cancellable )
+                             const bool cancellable, const bool explicit_character )
 {
     if( owner.callback_depth >= 16 ) {
         DebugLog( D_ERROR, D_MAIN ) << "Lua-first event recursion limit reached for '"
@@ -341,6 +366,11 @@ bool dispatch_event_handler( runtime &owner, const std::string &name,
     }
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( owner );
+    if( explicit_character ) {
+        // A missing explicit actor is not an actorless callback. Bind an
+        // invalid handle so state.character fails instead of inheriting.
+        owner.callback_character = game_handle{};
+    }
     restore_on_out_of_scope restore_avatar_death( owner.avatar_death_callback );
     owner.avatar_death_callback = name == "avatar_death";
     if( payload.is<sol::table>() ) {

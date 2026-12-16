@@ -280,9 +280,7 @@ hooks.define({
     run = function(p)
         local actor = core.resolve_actor(p)
         if core.char_terrain_has_flag(actor, "PLOWABLE") or core.char_terrain_id(actor) == "t_forestfloor" then
-            if actor then
-                services.characters.adjust(actor, { pain = -math.floor(services.random.native_int(0, core.round_half_away(2)) + 1) })
-            end
+            core.relieve_pain(actor, services.random.native_int(0, core.round_half_away(2)) + 1, "effect_changeling_spring_verdant_vitality_relief", 300)
             local delta = 1000 + (core.spell_count(actor, "CHANGELING_SEASONAL_MAGIC_SPRING") * 30) - (core.skill(actor, "gramarye") * 25)
             core.set_char_val_extra(actor, "stamina", delta, "+=")
             core.transform_pos_radius(core.creature_pos(actor), 0, "ter_changeling_spring_verdant_vitality")

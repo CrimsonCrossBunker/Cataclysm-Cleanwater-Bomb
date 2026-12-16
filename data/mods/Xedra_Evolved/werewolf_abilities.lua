@@ -245,8 +245,8 @@ local function restore_blood_vitamin(character, vitamin_name)
 end
 
 local function apply_werewolf_regeneration(character, heal_delta, bite_denom, infected_denom)
-    if value(services.characters.snapshot(character, 0)).pain >= 1 then
-        value(services.needs.modify_raw_pain(character, -1))
+    if value(services.needs.get_base_pain(character)) >= 1 then
+        value(services.needs.modify_base_pain(character, -1))
     end
     restore_blood_vitamin(character, "redcells")
     restore_blood_vitamin(character, "blood")

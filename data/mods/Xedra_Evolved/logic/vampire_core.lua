@@ -516,7 +516,7 @@ hooks.define({
         local actor = core.resolve_actor(p)
         if not core.has_trait_bool(actor, "VAMPIRE_HEAL_IN_DARK") then return core.deact_char(actor, "eoc_deact:EOC_VAMPIRE_HEAL_IN_DARK") end
         if is_daytime_outdoors(actor) then return false end
-        if core.char_pain(actor) >= 1 then services.characters.adjust(actor, { pain = -3 }) end
+        if core.char_base_pain(actor) >= 1 then core.mod_base_pain(actor, -3) end
         for _, bp in ipairs(BODY_PARTS) do
             if core.char_hp(actor, bp, false) < core.char_hp(actor, bp, true) then core.set_char_hp(actor, bp, 1, "+=") end
             if core.effect_intensity(actor, "bleed", bp) >= 1 then core.add_effect(actor, "bleed", 0, bp, -1) end

@@ -13,6 +13,7 @@ end
 
 -- Native effect migrations
 add_migrations("effect", {
+    { "blisters", "" },
     { "winded_leg_l", "winded_leg" },
     { "winded_leg_r", "winded_leg" },
     { "winded_arm_l", "winded_arm" },

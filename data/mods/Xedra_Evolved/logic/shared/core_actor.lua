@@ -394,6 +394,70 @@ function core.remove_effect(actor, eff_id, bp_id)
     services.effects.remove(actor, gid, bpg)
 end
 
+function core.remove_wounds_all(actor, wound_id, body_part_id)
+    if not actor then
+        return false
+    end
+    local wid = core.safe_id("wound", wound_id)
+    if not wid then
+        return false
+    end
+    local bpid = nil
+    if body_part_id and body_part_id ~= "" and body_part_id ~= "ALL" and body_part_id ~= "bp_null" then
+        bpid = core.safe_id("body_part", body_part_id)
+        if not bpid then
+            return false
+        end
+    end
+    local r = services.wounds.remove_all_parts(actor, wid, bpid)
+    return r.ok == true and r.value == true
+end
+
+function core.save_thermal_wounds(actor, slot, include_hp)
+    if not actor then
+        return false
+    end
+    local r = services.wounds.save_thermal_snapshot(actor, tostring(slot or ""), include_hp == true)
+    return r.ok == true
+end
+
+function core.restore_thermal_wounds(actor, slot, opts)
+    if not actor then
+        return { restored = false, has_hp_baseline = false }
+    end
+    local r = services.wounds.restore_thermal_snapshot(actor, tostring(slot or ""), opts)
+    if not r.ok or not r.value then
+        return { restored = false, has_hp_baseline = false }
+    end
+    return r.value
+end
+
+function core.record_last_damage(actor, part_id, amount, pain)
+    if not actor then
+        return "bp_null"
+    end
+    local bpid = core.safe_id("body_part", tostring(part_id or "bp_null"))
+    if not bpid then
+        return "bp_null"
+    end
+    local r = services.wounds.record_last_damage(actor, bpid, math.floor(tonumber(amount) or 0), math.floor(tonumber(pain) or 0))
+    if not r.ok or r.value == nil then
+        return "bp_null"
+    end
+    return r.value
+end
+
+function core.revert_last_damage(actor, revert)
+    if not actor then
+        return { recorded = false, amount = 0, pain = 0, body_part = "bp_null", burn_reverted = false }
+    end
+    local r = services.wounds.revert_last_damage(actor, revert == true)
+    if not r.ok or not r.value then
+        return { recorded = false, amount = 0, pain = 0, body_part = "bp_null", burn_reverted = false }
+    end
+    return r.value
+end
+
 local FATAL_DEBUFF_EFFECTS = {
     "corroding",
     "onfire",
@@ -401,7 +465,6 @@ local FATAL_DEBUFF_EFFECTS = {
     "stunned",
     "venom_blind",
     "formication",
-    "blisters",
     "frostbite",
     "frostbite_recovery",
     "wet",
@@ -417,6 +480,8 @@ function core.clear_fatal_debuffs(actor, include_downed)
     if include_downed then
         core.remove_effect(actor, "downed")
     end
+    core.remove_wounds_all(actor, "thermal_blister")
+    core.remove_wounds_all(actor, "thermal_burn")
     for _, eff in ipairs(FATAL_DEBUFF_EFFECTS) do
         core.remove_effect(actor, eff)
     end

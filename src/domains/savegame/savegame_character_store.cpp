@@ -19,6 +19,7 @@
 #include "domains/character/bionics.h"
 #include "domains/character/player_session_state.h"
 #include "domains/character/bodypart.h"
+#include "domains/character/char_thermal_wounds_ops.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/cata_variant.h"
@@ -190,14 +191,17 @@ void ccb::domains::character::load_grab_state( Character &char_self,  const Json
     tripoint_rel_ms point = tripoint_rel_ms::zero;
     data.read( "grab_point", point );
     const std::string type = data.get_string( "grab_type",
-        point == tripoint_rel_ms::zero ? "OBJECT_NONE" : "OBJECT_VEHICLE" );
+                             point == tripoint_rel_ms::zero ? "OBJECT_NONE" : "OBJECT_VEHICLE" );
     const std::array<std::string, static_cast<size_t>( object_type::NUM_OBJECT_TYPES )>::const_iterator
     found = std::find( obj_type_name.begin(), obj_type_name.end(), type );
     // Projection/save restoration must not invoke local view or gameplay callbacks.
-    char_self.body_state().grab_type = point == tripoint_rel_ms::zero || found == obj_type_name.end() ? object_type::NONE :
-                static_cast<object_type>( std::distance( obj_type_name.begin(), found ) );
-    char_self.body_state().grab_point = char_self.body_state().grab_type == object_type::NONE ? tripoint_rel_ms::zero : point;
-    char_self.mind().path_settings->avoid_rough_terrain = char_self.body_state().grab_type != object_type::NONE;
+    char_self.body_state().grab_type = point == tripoint_rel_ms::zero ||
+                                       found == obj_type_name.end() ? object_type::NONE :
+                                       static_cast<object_type>( std::distance( obj_type_name.begin(), found ) );
+    char_self.body_state().grab_point = char_self.body_state().grab_type == object_type::NONE ?
+                                        tripoint_rel_ms::zero : point;
+    char_self.mind().path_settings->avoid_rough_terrain = char_self.body_state().grab_type !=
+            object_type::NONE;
     char_self.body_state().grab_generation_ = 0;
     data.read( "grab_generation", char_self.body_state().grab_generation_ );
     char_self.body_state().grab_target.reset();
@@ -206,7 +210,8 @@ void ccb::domains::character::load_grab_state( Character &char_self,  const Json
 
 void ccb::domains::character::store_mission_state( const Character &char_self,  JsonOut &out )
 {
-    out.member( "active_mission", char_self.identity().active_mission ? char_self.identity().active_mission->get_id() : -1 );
+    out.member( "active_mission", char_self.identity().active_mission ?
+                char_self.identity().active_mission->get_id() : -1 );
     out.member( "active_missions", mission::to_uid_vector( char_self.world(),
                 char_self.identity().active_missions ) );
     out.member( "completed_missions", mission::to_uid_vector( char_self.world(),
@@ -236,30 +241,35 @@ void ccb::domains::character::load_mission_state( Character &char_self,  const J
     read_list( "completed_missions", char_self.identity().completed_missions );
     read_list( "failed_missions", char_self.identity().failed_missions );
     const int selected = data.get_int( "active_mission", -1 );
-    const auto selected_it = std::find_if( char_self.identity().active_missions.begin(), char_self.identity().active_missions.end(),
+    const auto selected_it = std::find_if( char_self.identity().active_missions.begin(),
+                                           char_self.identity().active_missions.end(),
     [selected]( const mission * entry ) {
         return entry->get_id() == selected;
     } );
-    char_self.identity().active_mission = selected_it == char_self.identity().active_missions.end() ? nullptr : *selected_it;
+    char_self.identity().active_mission = selected_it == char_self.identity().active_missions.end() ?
+                                          nullptr : *selected_it;
 
     // A disconnected character's mission can finish while its ledger is saved.
     // Reconcile without replaying completion rewards, dialogue or Lua callbacks.
-    for( auto it = char_self.identity().active_missions.begin(); it != char_self.identity().active_missions.end(); ) {
+    for( auto it = char_self.identity().active_missions.begin();
+         it != char_self.identity().active_missions.end(); ) {
         mission *entry = *it;
         if( !entry->has_failed() && !entry->has_succeeded() ) {
             ++it;
             continue;
         }
         if( !entry->get_type().invisible_on_complete ) {
-            auto &finished = entry->has_failed() ? char_self.identity().failed_missions : char_self.identity().completed_missions;
+            auto &finished = entry->has_failed() ? char_self.identity().failed_missions :
+                             char_self.identity().completed_missions;
             if( std::find( finished.begin(), finished.end(), entry ) == finished.end() ) {
                 finished.push_back( entry );
             }
         }
         it = char_self.identity().active_missions.erase( it );
     }
-    if( char_self.identity().active_mission && std::find( char_self.identity().active_missions.begin(), char_self.identity().active_missions.end(),
-                                     char_self.identity().active_mission ) == char_self.identity().active_missions.end() ) {
+    if( char_self.identity().active_mission &&
+        std::find( char_self.identity().active_missions.begin(), char_self.identity().active_missions.end(),
+                   char_self.identity().active_mission ) == char_self.identity().active_missions.end() ) {
         ccb::domains::character::update_active_mission( char_self );
     }
 }
@@ -541,6 +551,7 @@ void store_character_inventory_and_tasks( const Character &ch, JsonOut &json )
 void Character::store( JsonOut &json ) const
 {
     Creature::store( json );
+    ccb::domains::character::write_last_damage_record( *this, json );
     store_character_stats_and_needs( *this, json );
     store_character_traits_and_progression( *this, json );
     store_character_inventory_and_tasks( *this, json );

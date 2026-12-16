@@ -567,8 +567,7 @@ const ccb::sim::effects::PeriodicEffectEngine &hardcoded_effect_engine()
 {
     static const ccb::sim::effects::PeriodicEffectEngine engine = []() {
         using char_eff_fn = void ( * )( Character &, effect & );
-        static constexpr std::array<std::pair<const char *, char_eff_fn>, 36> rows = {{
-                { "onfire", &ccb::internal::hardcoded_effects_split::eff_fun_onfire },
+        static constexpr std::array<std::pair<const char *, char_eff_fn>, 35> rows = {{
                 { "spores", &ccb::internal::hardcoded_effects_split::eff_fun_spores },
                 { "fungus", &ccb::internal::hardcoded_effects_split::eff_fun_fungus },
                 { "antifungal", &ccb::internal::hardcoded_effects_split::eff_fun_antifungal },
@@ -621,7 +620,7 @@ const ccb::sim::effects::PeriodicEffectEngine &hardcoded_effect_engine()
 
 } // namespace
 
-void ccb::domains::character::hardcoded_effects( Character &char_self, effect &it )
+void ccb::domains::character::hardcoded_effects( Character &char_self, effect &it, bodypart_id bp )
 {
     if( const ma_buff *buff = ma_buff::from_effect( it ) ) {
         if( buff->is_valid_character( char_self ) ) {
@@ -629,6 +628,10 @@ void ccb::domains::character::hardcoded_effects( Character &char_self, effect &i
         } else {
             it.set_duration( 0_turns );
         }
+        return;
+    }
+    if( it.get_id().str() == "onfire" ) {
+        ccb::internal::hardcoded_effects_split::eff_fun_onfire( char_self, it, bp );
         return;
     }
     hardcoded_effect_ctx ctx{ char_self, it };

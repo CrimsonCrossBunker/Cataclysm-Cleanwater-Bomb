@@ -46,8 +46,10 @@ class Creature;
 class JsonObject;
 class JsonOut;
 class body_part_set;
+class character_action_guard;
 class const_talker;
 class creature_tracker;
+class damage_event_participants;
 class effect;
 class effect_type;
 class effects_map;
@@ -271,6 +273,60 @@ using scheduled_effect = struct scheduled_effect_t {
 using terminating_effect = struct terminating_effect_t {
     efftype_id eff_id;
     bodypart_id bp;
+};
+
+// Per-creature stack heads for reentrant effect/pain scopes.
+// Held via shared_ptr so stack guards pop safely even if callbacks destroy the Creature.
+struct creature_effect_scope_heads {
+    const void *pain_reaction = nullptr;
+    const void *fire_removal = nullptr;
+    void *limb_watch = nullptr;
+    void *write_watch = nullptr;
+};
+
+struct effect_scope_heads_slot {
+    mutable std::shared_ptr<creature_effect_scope_heads> ptr;
+    effect_scope_heads_slot() = default;
+    effect_scope_heads_slot( const effect_scope_heads_slot & ) noexcept {}
+    effect_scope_heads_slot &operator=( const effect_scope_heads_slot &other ) noexcept {
+        if( this != &other ) {
+            ptr.reset();
+        }
+        return *this;
+    }
+    effect_scope_heads_slot( effect_scope_heads_slot && ) noexcept = default;
+    effect_scope_heads_slot &operator=( effect_scope_heads_slot && ) noexcept = default;
+};
+
+struct effect_record_key {
+    int part;
+    std::uint64_t generation;
+};
+
+struct character_damage_context {
+    damage_event_participants &participants;
+    std::optional<bool> wound_roll;
+};
+
+// Observe the HP loss before break callbacks can replace the struck limb.
+class onfire_limb_watch
+{
+    public:
+        onfire_limb_watch( const Creature &creature, bodypart_id contact );
+        ~onfire_limb_watch();
+        onfire_limb_watch( const onfire_limb_watch & ) = delete;
+        onfire_limb_watch &operator=( const onfire_limb_watch & ) = delete;
+        bool extinguished() const;
+        static onfire_limb_watch *for_creature( const Creature &creature );
+        void record_break( bodypart_id part );
+
+    private:
+        std::shared_ptr<creature_effect_scope_heads> heads;
+        const Creature &creature;
+        onfire_limb_watch *parent = nullptr;
+        bodypart_id limb;
+        std::optional<std::uint64_t> limb_identity;
+        bool broken = false;
 };
 
 #endif // CATA_SRC_CREATURE_TYPES_H

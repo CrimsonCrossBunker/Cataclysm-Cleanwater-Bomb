@@ -12,6 +12,7 @@
 #include "domains/items/auto_pickup.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
+#include "domains/character/char_thermal_wounds_ops.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/cata_utility.h"
@@ -102,6 +103,21 @@ bionic_uid read_bionic_weapon_binding( const JsonObject &data, const item &weapo
     }
     return 0;
 }
+
+void prune_snapshot_effects( effects_map &loaded_effects )
+{
+    // Snapshots, including rollback backups, represent live state, not saves to migrate.
+    erase_if( loaded_effects, []( auto & entry ) {
+        if( !entry.first.is_valid() ) {
+            return true;
+        }
+        // A retired payload can be stored under an otherwise valid effect key.
+        erase_if( entry.second, []( const auto & part ) {
+            return part.second.is_null() || !part.second.get_id().is_valid();
+        } );
+        return entry.second.empty();
+    } );
+}
 } // namespace
 
 void ccb::domains::character::store_player_state( const Character &char_self,  JsonOut &out )
@@ -157,7 +173,8 @@ void Character::store_turn_state( JsonOut &out ) const
     out.member( "recoil", body_state_.recoil );
     out.member( "power_level", body_state_.power_level );
     out.member( "max_power_level_modifier", body_state_.max_power_level_modifier );
-    out.member( "pain", get_pain() );
+    // Wound pain is restored through the body, not the raw pain counter.
+    out.member( "pain", Creature::get_pain() );
     out.member( "speed_base", speed_base );
     out.member( "speed_bonus", speed_bonus );
     out.member( "num_blocks", num_blocks );
@@ -198,6 +215,8 @@ void Character::store_turn_state( JsonOut &out ) const
     out.member( "effects", *effects );
     out.member( "damage_over_time", damage_over_time_map );
     out.member( "body", body );
+    // A reversible contact wound and its damage record belong to the same authority.
+    ccb::domains::character::write_last_damage_record( *this, out );
     out.end_object();
 }
 
@@ -388,7 +407,10 @@ void Character::load_turn_state( const JsonObject &snapshot )
             ccb::domains::character::load_grab_state( *this,  data );
         }
         load_turn_hauling_traits_and_styles( *this, data );
-        read( "effects", *effects );
+        effects_map loaded_effects;
+        read( "effects", loaded_effects );
+        prune_snapshot_effects( loaded_effects );
+        *effects = std::move( loaded_effects );
         read( "damage_over_time", damage_over_time_map );
         read( "body", body );
         if( body.empty() ) {
@@ -399,6 +421,8 @@ void Character::load_turn_state( const JsonObject &snapshot )
                 data.throw_error_at( "body", "Unknown body part in character turn state" );
             }
         }
+        ccb::domains::character::read_last_damage_record( *this, data );
+        normalize_onfire_effects();
         finalize_loaded_turn_state( *this, data );
     };
     try {
@@ -661,7 +685,10 @@ void Character::load_player_state( const JsonObject &snapshot )
             }
         }
         load_player_core_fields( *this, data );
-        read_required_player_field( data, "effects", *effects );
+        effects_map loaded_effects;
+        read_required_player_field( data, "effects", loaded_effects );
+        prune_snapshot_effects( loaded_effects );
+        *effects = std::move( loaded_effects );
         read_required_player_field( data, "damage_over_time_map", damage_over_time_map );
         read_required_player_field( data, "blocks_left", num_blocks );
         read_required_player_field( data, "dodges_left", num_dodges );
@@ -684,6 +711,8 @@ void Character::load_player_state( const JsonObject &snapshot )
         if( body.empty() ) {
             data.throw_error_at( "body", "Player character state requires a body" );
         }
+        ccb::domains::character::read_last_damage_record( *this, data );
+        normalize_onfire_effects();
         load_player_progression_and_morale( *this, data );
 
         global_variables::impl_t restored_values = values;

@@ -42,8 +42,8 @@ register_effects {
         rating = "good",
         show_in_info = true,
         calls = {
+            { "flag", "THERMAL_BURN_PROTECTION" },
             { "removes_effect", "onfire" },
-            { "removes_effect", "blisters" },
             { "enchantment", "INLINE_ENCH_effect_flame_immunity_0" },
         },
     },

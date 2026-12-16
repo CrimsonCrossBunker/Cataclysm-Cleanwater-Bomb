@@ -373,12 +373,13 @@ hooks.define {
             player_message(character, "You are already under the effects of Wildfire Soul!", "mixed")
             return
         end
-        local pain = value(services.creatures.snapshot(character)).pain
-        set_number(character, "salamander_pain_value", pain)
-        if pain ~= 0 then
-            value(needs.modify_raw_pain(character, -pain))
-        end
+        local base_pain = value(needs.get_base_pain(character))
+        local wildfire_wound_pain = value(services.creatures.snapshot(character)).pain - base_pain
+        set_number(character, "salamander_pain_value", base_pain)
+        value(needs.set_base_pain(character, 0))
         value(effects.add(character, id("effect", "effect_salamander_berserk_stance"), services.time.duration(24, "hour")))
+        local post_wound_pain = value(services.creatures.snapshot(character)).pain - value(needs.get_base_pain(character))
+        set_number(character, "salamander_suppressed_burn_pain", math.max(0, wildfire_wound_pain - post_wound_pain))
     end,
 }
 
@@ -396,11 +397,11 @@ hooks.define {
             return
         end
         local saved = read_number(character, "salamander_pain_value")
-        local penalty = math.modf(saved * 1.15)
-        if penalty ~= 0 then
-            value(needs.modify_raw_pain(character, penalty))
-        end
-        remove_effect(character, "effect_salamander_berserk_stance")
+        local suppressed = read_number(character, "salamander_suppressed_burn_pain")
+        local delta = math.floor((saved * 115 + suppressed * 15) / 100)
+        value(effects.remove_with_pain_delta(
+            character, id("effect", "effect_salamander_berserk_stance"), delta, { exact_base = true }
+        ))
     end,
 }
 

@@ -601,8 +601,7 @@ double ccb::domains::character::mount_speed( const Character &char_self )
 
 bool Character::is_driving() const
 {
-    if( !body_state_.in_vehicle || world() == nullptr ||
-        world()->active_map_context() == nullptr ) {
+    if( world() == nullptr || world()->active_map_context() == nullptr ) {
         return false;
     }
     map &here = active_map();

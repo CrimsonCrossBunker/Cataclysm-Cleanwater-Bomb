@@ -6,7 +6,9 @@
 
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
+#include "domains/character/character_action_guard.h"
 #include "domains/systems/calendar.h"
+#include "domains/systems/cata_small_literal_vector.h"
 #include "domains/systems/coordinates.h"
 #include "domains/game/world_ops.h"
 #include "domains/character/effect.h"
@@ -227,8 +229,8 @@ void suffer::from_asthma( Character &you, const int current_stim )
     }
     //cap asthma attacks to 1 per minute (or risk instantly killing players that rely on oxygen tanks)
     if( !ccb::sim::random::chance( you.world(),  std::max( to_turns<int>( 1_minutes ),
-                           ( to_turns<int>( 6_hours ) - current_stim * 300 ) ) *
-                 ( you.has_effect( effect_sleep ) ? 10 : 1 ) ) ) {
+                                   ( to_turns<int>( 6_hours ) - current_stim * 300 ) ) *
+                                   ( you.has_effect( effect_sleep ) ? 10 : 1 ) ) ) {
         return;
     }
     bool auto_use = you.has_charges( itype_inhaler, 1 ) || you.has_charges( itype_oxygen_tank, 1 ) ||
@@ -301,9 +303,9 @@ void suffer::from_asthma( Character &you, const int current_stim )
                 you.add_msg_if_player( m_bad, _( "You use your last inhaler charge." ) );
             } else {
                 you.add_msg_if_player( m_info, n_gettext( "You use your inhaler; "
-                                                          "only %d charge left.",
-                                                          "You use your inhaler; "
-                                                          "only %d charges left.", charges ),
+                                       "only %d charge left.",
+                                       "You use your inhaler; "
+                                       "only %d charges left.", charges ),
                                        charges );
             }
             you.add_effect( effect_took_antiasthmatic, ccb::sim::random::range( you.world(),  6_hours,
@@ -317,9 +319,9 @@ void suffer::from_asthma( Character &you, const int current_stim )
                                                  "from the tank." ) );
             } else {
                 you.add_msg_if_player( m_info, n_gettext( "You take a deep breath from your oxygen "
-                                                          "tank; only %d charge left.",
-                                                          "You take a deep breath from your oxygen "
-                                                          "tank; only %d charges left.", charges ),
+                                       "tank; only %d charge left.",
+                                       "You take a deep breath from your oxygen "
+                                       "tank; only %d charges left.", charges ),
                                        charges );
             }
         }
@@ -432,20 +434,20 @@ void suffer::from_nyctophobia( Character &you )
 
 void suffer::from_artifact_resonance( Character &you, int amt )
 {
-    if( ccb::sim::random::range( you.world(),  0, 3600 + std::floor( amt / 2000 ) ) <= 3600 ) {
+    if( ccb::sim::random::range( you.world(), 0, 3600 + std::floor( amt / 2000 ) ) <= 3600 ) {
         return;
     }
-    const int rng_outcome = ccb::sim::random::range( you.world(),  1, 3 );
-    if( amt > 12500 && ccb::sim::random::chance( you.world(),  2 ) ) {
+    const int rng_outcome = ccb::sim::random::range( you.world(), 1, 3 );
+    if( amt > 12500 && ccb::sim::random::chance( you.world(), 2 ) ) {
         //deadly effects from way too high resonance
         if( rng_outcome == 1 ) {
             you.add_msg_player_or_npc( m_bad, _( "You attract the attention of something horrible." ),
                                        _( "<npcname> attracts the attention of something horrible." ) );
             map &here = you.active_map();
             for( const tripoint_bub_ms &dest : here.points_in_radius( you.pos_bub(), 12 ) ) {
-                if( ccb::domains::maps::is_cornerfloor( here,  dest ) ) {
+                if( ccb::domains::maps::is_cornerfloor( here, dest ) ) {
                     here.add_field( dest, fd_tindalos_rift, 3 );
-                    ccb::sim::messages::push( you.world(),  m_info, _( "You hear a low-pitched echoing howl." ) );
+                    ccb::sim::messages::push( you.world(), m_info, _( "You hear a low-pitched echoing howl." ) );
                 }
             }
         } else if( rng_outcome == 2 ) {
@@ -458,7 +460,7 @@ void suffer::from_artifact_resonance( Character &you, int amt )
                                        _( "<npcname> suddenly loses all substance and corporeality." ) );
             you.add_effect( effect_incorporeal, 1_minutes );
         }
-    } else if( amt > 7500 && ccb::sim::random::chance( you.world(),  2 ) ) {
+    } else if( amt > 7500 && ccb::sim::random::chance( you.world(), 2 ) ) {
         //severe effects from very high resonance
         if( rng_outcome == 1 ) {
             you.add_msg_player_or_npc( m_bad, _( "You are suddenly beset with agonizing, unbearable pain." ),
@@ -472,10 +474,10 @@ void suffer::from_artifact_resonance( Character &you, int amt )
         } else if( rng_outcome == 3 ) {
             you.add_msg_player_or_npc( m_bad, _( "You're bombarded with radioactive energy!" ),
                                        _( "<npcname> is bombarded with radioactive energy!" ) );
-            ccb::domains::character::irradiate( you,  5, true );
-            ccb::domains::character::irradiate( you,  45, false );
+            ccb::domains::character::irradiate( you, 5, true );
+            ccb::domains::character::irradiate( you, 45, false );
         }
-    } else if( amt > 4500 && ccb::sim::random::chance( you.world(),  2 ) ) {
+    } else if( amt > 4500 && ccb::sim::random::chance( you.world(), 2 ) ) {
         //bad effects from moderately high resonance
         if( rng_outcome == 1 && !you.body_state().in_vehicle ) {
             you.add_msg_player_or_npc( m_bad, _( "You suddenly shift slightly." ),
@@ -492,7 +494,7 @@ void suffer::from_artifact_resonance( Character &you, int amt )
             you.add_msg_player_or_npc( m_bad,
                                        _( "The air suddenly crackles around you." ),
                                        _( "The air suddenly crackles around <npcname>." ) );
-            ccb::domains::character::irradiate( you,  10, false );
+            ccb::domains::character::irradiate( you, 10, false );
         }
     } else {
         //mild effects from somewhat high resonance
@@ -511,7 +513,7 @@ void suffer::from_artifact_resonance( Character &you, int amt )
     }
 }
 
-void ccb::domains::character::suffer( Character &char_self )
+bool ccb::domains::character::suffer( Character &char_self )
 {
     const int current_stim = char_self.get_stim();
 
@@ -522,19 +524,37 @@ void ccb::domains::character::suffer( Character &char_self )
     }
 
     units::energy trickle = char_self.enchantment_cache->modify_value( enchant_vals::mod::POWER_TRICKLE,
-        0_J );
+                            0_J );
     if( trickle != 0_J ) {
         ccb::domains::character::mod_power_level( char_self,  trickle );
     }
 
-    for( bionic &bio : *char_self.body_state().my_bionics ) {
-        char_self.process_bionic( bio );
+    bionic_collection &bionics = *char_self.body_state().my_bionics;
+    if( !bionics.empty() ) {
+        const character_action_guard self( char_self );
+        small_literal_vector<bionic_uid, 8, size_t> pending;
+        pending.ensure_capacity_for( bionics.size() );
+        for( const bionic &bio : bionics ) {
+            pending.push_back( bio.get_uid() );
+        }
+        size_t next = 0;
+        for( const bionic_uid uid : pending ) {
+            if( next < bionics.size() && bionics[next].get_uid() == uid ) {
+                char_self.process_bionic( bionics[next] );
+            } else if( const auto installed = char_self.find_bionic_by_uid( uid ) ) {
+                char_self.process_bionic( **installed );
+            }
+            if( !self ) {
+                return false;
+            }
+            ++next;
+        }
     }
 
     for( const trait_id &mut_id : ccb::domains::character::get_functioning_mutations( char_self ) ) {
         if( calendar::once_every( char_self.world(), 1_seconds ) &&
             char_self.enchantment_cache->modify_value( enchant_vals::mod::WEAKNESS_TO_WATER,
-                                             0 ) != 0 ) {
+                    0 ) != 0 ) {
             suffer::water_damage( char_self );
         }
         if( char_self.has_active_mutation( mut_id ) ||
@@ -584,7 +604,9 @@ void ccb::domains::character::suffer( Character &char_self )
     char_self.enchantment_cache->activate_passive( char_self );
     if( calendar::once_every( char_self.world(), 30_minutes ) ) {
         int healthy_mod = char_self.enchantment_cache->modify_value( enchant_vals::mod::MOD_HEALTH, 0 );
-        int healthy_mod_cap = char_self.enchantment_cache->modify_value( enchant_vals::mod::MOD_HEALTH_CAP, 0 );
+        int healthy_mod_cap = char_self.enchantment_cache->modify_value( enchant_vals::mod::MOD_HEALTH_CAP,
+                              0 );
         char_self.mod_daily_health( healthy_mod, healthy_mod_cap );
     }
+    return true;
 }

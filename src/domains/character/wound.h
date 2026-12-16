@@ -144,7 +144,18 @@ class wound
             return type == wd.type && healing_progress == wd.healing_progress ;
         }
 
+        // Identifies the instance created by the actor's latest recorded hit, even after healing.
+        bool is_reversible_contact() const {
+            return reversible_contact;
+        }
+        void set_reversible_contact( bool value ) {
+            reversible_contact = value;
+        }
+
     private:
+        friend class Character;
+        bool reversible_contact = false;
+
         // how long it takes for this wound to heal. Can be adjusted by wound fix.
         time_duration healing_time;
         // how much time passed since this wound was applied

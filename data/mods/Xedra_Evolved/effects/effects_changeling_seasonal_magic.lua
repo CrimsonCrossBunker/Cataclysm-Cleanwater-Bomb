@@ -1,6 +1,14 @@
 local ccb = require("ccb")
 local content = ccb.content
 
+content.add(content.EffectType {
+    id = "effect_changeling_spring_verdant_vitality_relief",
+    maximum_duration_turns = 300,
+    maximum_intensity = 9,
+    rating = "good",
+}
+    :flag("THERMAL_PAIN_RELIEF"))
+
 -- Hidden effect, used to prevent the initial use of a glamour that's not supposed to be used with other glamours from removing itself
 content.add(content.EffectType {
     id = "effect_changeling_using_glamour_removes_checker",
@@ -265,7 +273,7 @@ content.add(content.EffectType {
     description = ccb.content.text("You stand in the ring of flames, facing your foe.  Woe to the vanquished."),
     rating = "good",
 }
-    :blocks_effect("blisters")
+    :flag("THERMAL_BURN_PROTECTION")
     :enchantment("INLINE_ENCH_effect_changeling_summer_ring_of_flames_0"))
 
 -- Limiter so the avatar_moves EoC for Ring of Champions doesn't immediately break due to removal of fields taking 1 round to occur

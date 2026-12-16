@@ -22,7 +22,7 @@ local TREESUNG_RECIPES = {
 
 local REBIRTH_HEAL_CLEAR_EFFECTS = {
     "corroding", "onfire", "dazed", "stunned", "venom_blind", "formication",
-    "blisters", "frostbite", "frostbite_recovery", "wet", "slimed", "migo_atmosphere",
+    "frostbite", "frostbite_recovery", "wet", "slimed", "migo_atmosphere",
     "fetid_goop", "sap", "nausea", "bleed",
 }
 local REBIRTH_HEAL_ZERO_VITAMINS = { "redcells", "bad_food", "blood", "instability" }
@@ -168,6 +168,8 @@ local function run_perennial_rebirth_heal(actor)
         services.characters.adjust(actor, { pain = math.floor(-core.char_pain(actor)) })
     end
     core.set_char_val_extra(actor, "rad", 0, "=")
+    core.remove_wounds_all(actor, "thermal_blister")
+    core.remove_wounds_all(actor, "thermal_burn")
     for _, eff in ipairs(REBIRTH_HEAL_CLEAR_EFFECTS) do
         core.remove_effect(actor, eff)
     end

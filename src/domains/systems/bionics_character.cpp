@@ -73,6 +73,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/character/char_thermal_wounds_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
@@ -435,12 +436,17 @@ void Character::remove_bionic( const bionic &bio )
     }
 
     const bionic removed_bionic = **bio_opt;
+    std::optional<ccb::domains::character::pain_reaction_scope> pain_reaction;
     bionic_collection remaining_bionics;
     // any spells you should not forget due to still having a bionic installed that has it.
     std::set<spell_id> cbm_spells;
     for( const bionic &i : *body_state_.my_bionics ) {
         // Linked bionics: if either is removed, the other is removed as well.
         if( i.get_uid() == bio_uid || i.get_parent_uid() == bio_uid ) {
+            if( !pain_reaction && i.powered &&
+                i.info().has_active_flag( json_character_flag( "POWERED_THERMAL_PAIN_RELIEF" ) ) ) {
+                pain_reaction.emplace( *this );
+            }
             continue;
         }
 

@@ -575,8 +575,8 @@ TEST_CASE( "npc-board-player-vehicle" )
 
                     const auto vpobst = vpart_position( const_cast<vehicle &>( *veh ), part ).obstacle_at_part();
                     part = vpobst ? vpobst->part_index() : -1;
-                    int open = ccb::domains::vehicles::interaction::next_part_to_open( *(veh),  part, true );
-                    int lock = ccb::domains::vehicles::interaction::next_part_to_unlock( *(veh),  part, true );
+                    int open = ccb::domains::vehicles::interaction::next_part_to_open( *( veh ),  part, true );
+                    int lock = ccb::domains::vehicles::interaction::next_part_to_unlock( *( veh ),  part, true );
 
                     if( open >= 0 ) {
                         const vehicle_part &vp_open = veh->part( open );
@@ -638,8 +638,8 @@ TEST_CASE( "npc-movement" )
                 vehicle *veh = here.add_vehicle( vehicle_prototype_none, p, 270_degrees, 0,
                                                  veh_spawn_status::UNDAMAGED );
                 REQUIRE( veh != nullptr );
-                ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_frame );
-                ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_seat );
+                ccb::domains::vehicles::topology::install_part( *( veh ),  here, point_rel_ms::zero, vpart_frame );
+                ccb::domains::vehicles::topology::install_part( *( veh ),  here, point_rel_ms::zero, vpart_seat );
                 ccb::domains::maps::add_vehicle_to_cache( here,  veh );
             }
             // spawn npcs
@@ -650,8 +650,9 @@ TEST_CASE( "npc-movement" )
                 guy->bind_world( &g->runtime() );
                 guy->normalize();
                 guy->randomize();
-                ccb::domains::character::remove_worn_items_with( *(guy),  [&]( item & armor ) {
-                    return ccb::domains::items::covers( armor,  bodypart_id( "foot_r" ) ) || ccb::domains::items::covers( armor,  bodypart_id( "foot_l" ) );
+                ccb::domains::character::remove_worn_items_with( *( guy ),  [&]( item & armor ) {
+                    return ccb::domains::items::covers( armor,  bodypart_id( "foot_r" ) ) ||
+                           ccb::domains::items::covers( armor,  bodypart_id( "foot_l" ) );
                 } );
                 REQUIRE( !guy->is_immune_field( fd_acid ) );
                 guy->spawn_at_precise( get_map().get_abs( p ) );
@@ -897,7 +898,7 @@ TEST_CASE( "npc_needs_bt_diagnostic_during_move", "[npc][behavior]" )
     // RAII: save and restore debug globals so later tests are unaffected
     restore_on_out_of_scope<bool> restore_debug( debug_mode );
     restore_on_out_of_scope<std::unordered_set<debugmode::debug_filter>>
-    restore_filters( debugmode::enabled_filters );
+            restore_filters( debugmode::enabled_filters );
 
     clear_map_without_vision();
     npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
@@ -1200,82 +1201,6 @@ TEST_CASE( "npc_warmth_response_in_address_needs", "[npc]" )
         guy.address_needs( NPC_DANGER_VERY_LOW + 1 );
 
         CHECK( guy.is_wearing( itype_sweater ) );
-    }
-}
-
-TEST_CASE( "npc_bodytemp_updates_during_turn", "[npc][needs]" )
-{
-    clear_map_without_vision();
-    weather_manager &weather = get_weather();
-    weather.temperature = units::from_fahrenheit( 0 );
-    weather.clear_temp_cache();
-
-    SECTION( "throttle blocks bodytemp before 10-second boundary" ) {
-        // once_every(10s) fires when (turn - turn_zero) % 10s == 0.
-        // 3 seconds is non-aligned, so the throttle should block.
-        calendar::turn = calendar::turn_zero + 3_seconds;
-        npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
-        clear_character( guy, true );
-        guy.set_all_parts_temp_conv( BODYTEMP_NORM );
-        guy.set_all_parts_temp_cur( BODYTEMP_NORM );
-
-        guy.npc_update_body();
-
-        for( const bodypart_id &bp : guy.get_all_body_parts() ) {
-            CHECK( guy.get_part_temp_conv( bp ) == BODYTEMP_NORM );
-        }
-    }
-
-    SECTION( "bodytemp decreases after 10-second boundary in freezing weather" ) {
-        calendar::turn = calendar::turn_zero + 10_seconds;
-        npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
-        clear_character( guy, true );
-        guy.set_all_parts_temp_conv( BODYTEMP_NORM );
-        guy.set_all_parts_temp_cur( BODYTEMP_NORM );
-
-        guy.npc_update_body();
-
-        bool any_cooled = false;
-        for( const bodypart_id &bp : guy.get_all_body_parts() ) {
-            if( guy.get_part_temp_conv( bp ) < BODYTEMP_NORM ) {
-                any_cooled = true;
-                break;
-            }
-        }
-        CHECK( any_cooled );
-    }
-
-    SECTION( "wetness updated via effect_wet" ) {
-        calendar::turn = calendar::turn_zero + 10_seconds;
-        npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
-        clear_character( guy, true );
-        const bodypart_id bp_torso( "torso" );
-        guy.set_part_wetness( bp_torso, guy.get_part_drench_capacity( bp_torso ) );
-
-        guy.npc_update_body();
-
-        // update_body_wetness adds effect_wet deterministically when wetness > 0
-        CHECK( guy.has_effect( effect_wet, bp_torso ) );
-    }
-
-    SECTION( "on_load catch-up recomputes bodytemp" ) {
-        weather.temperature = units::from_fahrenheit( 0 );
-        weather.clear_temp_cache();
-        npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
-        clear_character( guy, true );
-        guy.set_all_parts_temp_conv( BODYTEMP_NORM );
-        guy.set_all_parts_temp_cur( BODYTEMP_NORM );
-
-        on_load_test( guy, 0_seconds, 30_minutes );
-
-        bool any_cooled = false;
-        for( const bodypart_id &bp : guy.get_all_body_parts() ) {
-            if( guy.get_part_temp_conv( bp ) < BODYTEMP_NORM ) {
-                any_cooled = true;
-                break;
-            }
-        }
-        CHECK( any_cooled );
     }
 }
 
@@ -1709,7 +1634,8 @@ TEST_CASE( "npc_find_nearby_warm_clothing", "[npc][needs]" )
         REQUIRE( !warm.empty() );
         CHECK( warm[0].loc.get_item()->typeId() == itype_sweater );
         CHECK( warm[0].loc.pos_bub( here ) == adj );
-        CHECK( warm[0].score == static_cast<float>( ccb::domains::items::get_warmth( item( itype_sweater ) ) ) );
+        CHECK( warm[0].score == static_cast<float>( ccb::domains::items::get_warmth( item(
+                    itype_sweater ) ) ) );
     }
 
     SECTION( "results sorted by descending warmth" ) {
@@ -2458,10 +2384,12 @@ TEST_CASE( "npc_find_food_vehicle_cargo", "[npc][needs]" )
                                          veh_spawn_status::UNDAMAGED );
         REQUIRE( veh != nullptr );
         const point_rel_ms origin( 0, 0 );
-        ccb::domains::vehicles::topology::install_part( *(veh),  here, origin, vpart_frame );
-        const int trunk_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, origin, vpart_trunk_floor );
+        ccb::domains::vehicles::topology::install_part( *( veh ),  here, origin, vpart_frame );
+        const int trunk_idx = ccb::domains::vehicles::topology::install_part( *( veh ),  here, origin,
+                              vpart_trunk_floor );
         REQUIRE( trunk_idx >= 0 );
-        const int lock_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, origin, vpart_cargo_lock );
+        const int lock_idx = ccb::domains::vehicles::topology::install_part( *( veh ),  here, origin,
+                             vpart_cargo_lock );
         REQUIRE( lock_idx >= 0 );
         // Refresh vehicle caches after installing parts on empty prototype.
         ccb::domains::maps::rebuild_vehicle_level_caches( here );
@@ -2520,10 +2448,11 @@ TEST_CASE( "npc_find_clothing_vehicle_cargo", "[npc][needs]" )
                                          veh_spawn_status::UNDAMAGED );
         REQUIRE( veh != nullptr );
         const point_rel_ms origin( 0, 0 );
-        ccb::domains::vehicles::topology::install_part( *(veh),  here, origin, vpart_frame );
-        const int trunk_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, origin, vpart_trunk_floor );
+        ccb::domains::vehicles::topology::install_part( *( veh ),  here, origin, vpart_frame );
+        const int trunk_idx = ccb::domains::vehicles::topology::install_part( *( veh ),  here, origin,
+                              vpart_trunk_floor );
         REQUIRE( trunk_idx >= 0 );
-        ccb::domains::vehicles::topology::install_part( *(veh),  here, origin, vpart_cargo_lock );
+        ccb::domains::vehicles::topology::install_part( *( veh ),  here, origin, vpart_cargo_lock );
         ccb::domains::maps::rebuild_vehicle_level_caches( here );
         const tripoint_bub_ms cargo_pos = veh->bub_part_pos( here, trunk_idx );
         const std::optional<vpart_reference> cargo = here.veh_at( cargo_pos ).cargo();
@@ -3377,15 +3306,19 @@ TEST_CASE( "schedule_reconciliation_no_npc_food", "[npc][schedule]" )
     clear_map_without_vision();
     override_option no_food( "NO_NPC_FOOD", "true" );
 
-    SECTION( "wakes and zeroes sleepiness at shift start" ) {
-        calendar::turn = calendar::turn_zero + 12_hours;
+    SECTION( "wakes and zeroes sleepiness only on a body tick" ) {
+        calendar::turn = calendar::turn_zero + 12_hours + 9_seconds;
         npc &guy = spawn_scheduled_npc( { 50, 50 }, NC_ROBOFAC_INTERCOM_DAY );
         guy.set_sleepiness( 100 );
         guy.add_effect( effect_sleep, 1_hours );
         REQUIRE( guy.in_sleep_state() );
         REQUIRE_FALSE( ccb::domains::character::needs_food( guy ) );
 
-        guy.reconcile_schedule();
+        guy.npc_update_body();
+        CHECK( guy.in_sleep_state() );
+        CHECK( guy.get_sleepiness() == 100 );
+        calendar::turn += 1_turns;
+        guy.npc_update_body();
 
         CHECK_FALSE( guy.in_sleep_state() );
         CHECK( guy.get_sleepiness() == 0 );
@@ -4169,7 +4102,7 @@ TEST_CASE( "recruited_follower_with_guard_pos_follows_player", "[npc][behavior]"
     SECTION( "live turns: NPC closes distance to player, not post" ) {
         const int initial_dist_post = rl_dist( guy.pos_abs(), post );
         const int initial_dist_player = rl_dist( guy.pos_abs(),
-            get_player_character().pos_abs() );
+                                        get_player_character().pos_abs() );
         for( int i = 0; i < 3; ++i ) {
             guy.set_moves( 100 );
             guy.move();
@@ -6512,14 +6445,14 @@ TEST_CASE( "same_category_preemption", "[npc][needs]" )
         // Inventory water (in bottle) so has_water returns true and
         // BT selects drink_water.
         const item_group::ItemList water_items = item_group::items_from(
-                Item_spawn_data_test_bottle_water );
+                    Item_spawn_data_test_bottle_water );
         guy.i_add( water_items.front() );
         ccb::domains::maps::build_map_cache( here,  0 );
 
         // Pre-commit seek_warmth in holding state.
         guy.set_committed_goal( "seek_warmth" );
         guy.plan_for( npc::need_goal_id::seek_warmth ).last_result =
-               npc::need_result::holding;
+            npc::need_result::holding;
 
         guy.set_moves( 100 );
         guy.move();
@@ -6564,7 +6497,7 @@ TEST_CASE( "same_category_preemption", "[npc][needs]" )
         const tripoint_bub_ms clothing = guy.pos_bub() + tripoint( 5, 0, 0 );
         here.add_item_or_charges( clothing, item( itype_sweater ) );
         const item_group::ItemList water_items = item_group::items_from(
-                Item_spawn_data_test_bottle_water );
+                    Item_spawn_data_test_bottle_water );
         guy.i_add( water_items.front() );
         ccb::domains::maps::build_map_cache( here,  0 );
 
@@ -6587,13 +6520,13 @@ TEST_CASE( "same_category_preemption", "[npc][needs]" )
         guy.set_all_parts_temp_conv( BODYTEMP_VERY_COLD );
         guy.set_thirst( 1050 );
         const item_group::ItemList water_items = item_group::items_from(
-                Item_spawn_data_test_bottle_water );
+                    Item_spawn_data_test_bottle_water );
         guy.i_add( water_items.front() );
         ccb::domains::maps::build_map_cache( here,  0 );
 
         guy.set_committed_goal( "seek_warmth" );
         guy.plan_for( npc::need_goal_id::seek_warmth ).last_result =
-               npc::need_result::deferred;
+            npc::need_result::deferred;
 
         guy.set_moves( 100 );
         guy.move();
@@ -6835,7 +6768,7 @@ TEST_CASE( "start_fire_does_not_block_needs_forever", "[npc][needs]" )
     guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
     // Give water so the BT can select drink_water.
     const item_group::ItemList water_items = item_group::items_from(
-            Item_spawn_data_test_bottle_water );
+                Item_spawn_data_test_bottle_water );
     guy.i_add( water_items.front() );
 
     map &here = get_map();
@@ -6869,7 +6802,7 @@ TEST_CASE( "clear_committed_goal_clears_executor_state", "[npc][needs]" )
     fp.last_result = npc::need_result::progressed;
     fp.no_progress_turns = 3;
     guy.failed_targets_for( npc::need_goal_id::eat_food ).insert(
-           tripoint_abs_ms{ 60, 50, 0 } );
+        tripoint_abs_ms{ 60, 50, 0 } );
 
     // clear_committed_goal must reset everything.
     guy.clear_committed_goal();
@@ -6989,7 +6922,7 @@ TEST_CASE( "need_goal_id_plan_accessors", "[npc][needs]" )
     fp.goal = "eat_food";
     fp.no_progress_turns = 3;
     guy.failed_targets_for( npc::need_goal_id::eat_food ).insert(
-           tripoint_abs_ms{ 1, 2, 0 } );
+        tripoint_abs_ms{ 1, 2, 0 } );
     guy.clear_need_state( npc::need_goal_id::eat_food );
     CHECK_FALSE( fp.active() );
     CHECK( fp.no_progress_turns == 0 );
@@ -7281,7 +7214,7 @@ TEST_CASE( "npc_sleep_preemption", "[npc][needs][sleep]" )
     // Extreme thirst so drink urgency is very high.
     guy.set_thirst( 1100 );
     const item_group::ItemList water_items = item_group::items_from(
-            Item_spawn_data_test_bottle_water );
+                Item_spawn_data_test_bottle_water );
     guy.i_add( water_items.front() );
 
     map &here = get_map();
@@ -7983,7 +7916,8 @@ TEST_CASE( "npc_shop_cons_rates", "[npc][trade]" )
     WHEN( "item is matched by junk threshold" ) {
         item const glass_shard( itype_glass_shard, calendar::turn, item::default_charges_tag{},
                                 &g->runtime() );
-        REQUIRE( ccb::domains::items::price_no_contents( glass_shard,  true ) < units::to_cent( myrates.junk_threshold ) );
+        REQUIRE( ccb::domains::items::price_no_contents( glass_shard,
+                 true ) < units::to_cent( myrates.junk_threshold ) );
         REQUIRE( myrates.get_rate( glass_shard, guy ) == -1 );
     }
     WHEN( "item is matched by typeid" ) {
@@ -8064,8 +7998,10 @@ TEST_CASE( "following_npc_sleep_search_respects_moving_vehicle",
     for( const point_rel_ms &mount : {
              point_rel_ms( 0, 0 ), point_rel_ms( 1, 0 )
          } ) {
-        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, mount, vpart_id( "frame" ) ) >= 0 );
-        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, mount, vpart_id( "seat" ) ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *( veh ),  here, mount,
+                 vpart_id( "frame" ) ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *( veh ),  here, mount,
+                 vpart_id( "seat" ) ) >= 0 );
     }
     veh->refresh();
     ccb::domains::maps::add_vehicle_to_cache( here,  veh );

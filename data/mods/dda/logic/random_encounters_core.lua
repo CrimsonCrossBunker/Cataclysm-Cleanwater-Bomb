@@ -504,7 +504,7 @@ hooks.define {
         local actor = helpers.resolve_actor(p)
         helpers.add_effect(actor, "nightmares", 64800)
         if actor then
-            services.characters.adjust(actor, { pain = 3 })
+            services.needs.modify_base_pain(actor, 3)
         end
         helpers.set_char_val_extra(actor, "stamina", 20, "-=")
         return true

@@ -422,26 +422,6 @@ return {
         },
     },
     {
-        id = "blisters",
-        name = ccb.content.text("Blisters"),
-        description = ccb.content.text("Your %s is blistering from the intense heat."),
-        main_parts_only = true,
-        part_descriptions = true,
-        calls = {
-            { "immune_bodypart_flag", "BIONIC_LIMB" },
-            { "immune_bodypart_flag", "NON_FLESH_LIMB" },
-            { "modifier", "dexterity", "amount", { base = -1 } },
-            { "modifier", "strength", "amount", { base = -1 } },
-            { "modifier", "perception", "amount", { base = -1 } },
-            { "modifier", "pain", "maximum_value", { base = 35 } },
-            { "modifier", "pain", "chance_numerator", { base = 2 } },
-            { "modifier", "pain", "minimum", { base = 1 } },
-            { "modifier", "hurt", "chance_numerator", { base = 4 } },
-            { "modifier", "hurt", "minimum", { base = 1 } },
-            { "miss_message", ccb.content.text("Your blisters distract you"), 1 },
-        },
-    },
-    {
         id = "dermatik",
         blood_analysis_description = ccb.content.text("Insect Parasite"),
         calls = {

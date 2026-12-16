@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "domains/systems/calendar.h"
+#include "domains/systems/cata_utility.h"
 #include "domains/character/character_id.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature_tracker.h"
@@ -47,8 +48,8 @@ void vehicle_part::deserialize( const JsonObject &data )
                                          ? migration->variant.value()
                                          : migration->part_id_new->variant_default;
         DebugLog( D_WARNING, D_MAIN ) << "vehicle_part::deserialize migrating " <<
-                                         "vpid '" << pid.str() << "' to '" << migration->part_id_new.str() << "' "
-                                         "variant '" << variant << "' to '" << new_variant << "'";
+                                      "vpid '" << pid.str() << "' to '" << migration->part_id_new.str() << "' "
+                                      "variant '" << variant << "' to '" << new_variant << "'";
         pid = migration->part_id_new;
         variant = new_variant;
     }
@@ -285,7 +286,8 @@ void deserialize_motion_and_locks( vehicle &veh, const JsonObject &data )
     }
     data.read( "cruise_velocity", veh.cruise_velocity );
     veh.transmission_gear = std::clamp( data.get_int( "transmission_gear", 1 ), 0, 18 );
-    veh.engine_load = std::clamp( static_cast<double>( data.get_float( "engine_load", 0.0 ) ), 0.0, 1.0 );
+    veh.engine_load = std::clamp( static_cast<double>( data.get_float( "engine_load", 0.0 ) ), 0.0,
+                                  1.0 );
     data.read( "last_transmission_shift", veh.last_transmission_shift );
     data.read( "vertical_velocity", veh.vertical_velocity );
     data.read( "engine_on", veh.engine_on );
@@ -330,6 +332,9 @@ void deserialize_autopilot_and_tags( vehicle &veh, const JsonObject &data )
     data.read( "fuel_remainder", veh.fuel_remainder );
     data.read( "fuel_used_last_turn", veh.fuel_used_last_turn );
     data.read( "effects", veh.effects );
+    erase_if( veh.effects, []( const auto & entry ) {
+        return entry.second.is_null();
+    } );
 }
 
 void deserialize_vehicle_navigation_and_zones( vehicle &veh, const JsonObject &data,
@@ -503,7 +508,8 @@ void vehicle::serialize( JsonOut &json ) const
         vehicle *tower = tow_data.get_towed_by();
         if( tower ) {
             const map &here = world()->current_map();
-            other_tow_temp_point = tower->bub_part_pos( here, ccb::domains::vehicles::kinematics::get_tow_part( *(tower) ) );
+            other_tow_temp_point = tower->bub_part_pos( here,
+                                   ccb::domains::vehicles::kinematics::get_tow_part( *( tower ) ) );
         }
     }
     json.member( "other_tow_point", other_tow_temp_point );

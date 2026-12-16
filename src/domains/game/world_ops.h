@@ -21,7 +21,7 @@
 #include "domains/systems/memory_fast.h"
 #include "domains/map/point.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/units_fwd.h"
+#include "domains/systems/units.h"
 
 class Character;
 class cata_path;
@@ -513,6 +513,16 @@ bool cleanup_at_end_for_runtime( ccb::sim::WorldRuntime &wr );
 units::temperature_delta get_heat_radiation( const ccb::sim::WorldRuntime &wr,
         const tripoint_bub_ms &location );
 int get_best_fire( const ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &location );
+
+struct nearby_fire_heat {
+    int best_fire = 0;
+    bool adjacent_flame = false;
+    units::temperature_delta radiation = 0_C_delta;
+    units::temperature_delta flame_radiation = 0_C_delta;
+};
+
+nearby_fire_heat get_nearby_fire_heat( const ccb::sim::WorldRuntime &wr,
+                                       const tripoint_bub_ms &location );
 units::temperature_delta get_convection_temperature( const ccb::sim::WorldRuntime &wr,
         const tripoint_bub_ms &location );
 

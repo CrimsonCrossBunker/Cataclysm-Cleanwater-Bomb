@@ -12,7 +12,6 @@ local cleared_effects = {
     "stunned",
     "venom_blind",
     "formication",
-    "blisters",
     "frostbite",
     "frostbite_recovery",
     "wet",
@@ -148,6 +147,8 @@ function M.extras(character)
     local stamina = state.checked(services.needs.get(character)).stamina_max
     state.checked(services.needs.set(character, { stamina = stamina }))
     state.add_effect(character, "panacea", 30, 1)
+    state.checked(services.wounds.remove_all_parts(character, id("wound", "thermal_blister")))
+    state.checked(services.wounds.remove_all_parts(character, id("wound", "thermal_burn")))
     remove_effects(character, cleared_effects)
     state.checked(services.world.reschedule_events("vitrified_farm_escape_key", services.time.duration(0, "turn")))
     mod_health(character)

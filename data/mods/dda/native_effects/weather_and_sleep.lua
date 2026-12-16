@@ -233,6 +233,7 @@ return {
         intensity_duration_turns = 5,
         maximum_duration_turns = 50,
         show_in_info = true,
+        calls = { { "flag", "EFFECT_ONFIRE" } },
     },
     {
         id = "blind",

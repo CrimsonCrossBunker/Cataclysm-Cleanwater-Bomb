@@ -323,7 +323,7 @@ end)
 
 dlg_act("dlg_act_portal_storm_telepathy_portal_storm_conversation", function(u)
     if u then
-        services.characters.adjust(u, { pain = 5 })
+        services.needs.modify_base_pain(u, 5)
     end
 end)
 
