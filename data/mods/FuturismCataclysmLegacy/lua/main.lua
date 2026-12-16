@@ -12,5 +12,4 @@ require("lua.bionic_effects.fcl_bio_railgun_install")
 
 
 
-require("lua.comestibles")
 require("lua.dialogue_handlers")
