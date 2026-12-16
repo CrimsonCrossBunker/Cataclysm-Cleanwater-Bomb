@@ -7,8 +7,6 @@ require("lua.bionic_effects.fcl_blood_brain")
 require("lua.bionic_effects.fcl_bio_railgun_install")
 require("lua.nested_recipes")
 
-require("lua.flags")
-
 require("lua.speech")
 
 require("lua.ammunition_types")
