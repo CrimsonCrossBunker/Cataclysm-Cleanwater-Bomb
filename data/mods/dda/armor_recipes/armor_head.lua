@@ -4139,7 +4139,7 @@ content.add(content.Recipe {
     difficulty = 8,
 }
     :tool_charges("hotcut_any", 1, true)
-    :tool("metal_tank", 1)
+    :tool_charges("quench_tank_any", 1, true)
     :tool_any({
             { id = "water", count = 120 },
             { id = "water_clean", count = 120 }
@@ -4169,7 +4169,7 @@ content.add(content.Recipe {
     difficulty = 8,
 }
     :tool_charges("hotcut_any", 1, true)
-    :tool("metal_tank", 1)
+    :tool_charges("quench_tank_any", 1, true)
     :tool_any({
             { id = "water", count = 120 },
             { id = "water_clean", count = 120 }
@@ -4395,7 +4395,7 @@ content.add(content.Recipe {
     difficulty = 9,
 }
     :tool_charges("hotcut_any", 1, true)
-    :tool("metal_tank", 1)
+    :tool_charges("quench_tank_any", 1, true)
     :tool_any({
             { id = "water", count = 120 },
             { id = "water_clean", count = 120 }
@@ -4425,7 +4425,7 @@ content.add(content.Recipe {
     difficulty = 9,
 }
     :tool_charges("hotcut_any", 1, true)
-    :tool("metal_tank", 1)
+    :tool_charges("quench_tank_any", 1, true)
     :tool_any({
             { id = "water", count = 120 },
             { id = "water_clean", count = 120 }
@@ -4651,7 +4651,7 @@ content.add(content.Recipe {
     difficulty = 10,
 }
     :tool_charges("hotcut_any", 1, true)
-    :tool("metal_tank", 1)
+    :tool_charges("quench_tank_any", 1, true)
     :tool_any({
             { id = "water", count = 120 },
             { id = "water_clean", count = 120 }
@@ -4681,7 +4681,7 @@ content.add(content.Recipe {
     difficulty = 10,
 }
     :tool_charges("hotcut_any", 1, true)
-    :tool("metal_tank", 1)
+    :tool_charges("quench_tank_any", 1, true)
     :tool_any({
             { id = "water", count = 120 },
             { id = "water_clean", count = 120 }
@@ -4996,7 +4996,7 @@ content.add(content.Recipe {
             { id = "crucible", count = 1 },
             { id = "crucible_clay", count = 1 }
         })
-    :tool("metal_tank", 1)
+    :tool_charges("quench_tank_any", 1, true)
     :tool_any({
             { id = "water", count = 120 },
             { id = "water_clean", count = 120 }
@@ -5031,7 +5031,7 @@ content.add(content.Recipe {
             { id = "crucible", count = 1 },
             { id = "crucible_clay", count = 1 }
         })
-    :tool("metal_tank", 1)
+    :tool_charges("quench_tank_any", 1, true)
     :tool_any({
             { id = "water", count = 120 },
             { id = "water_clean", count = 120 }
@@ -5066,7 +5066,7 @@ content.add(content.Recipe {
             { id = "crucible", count = 1 },
             { id = "crucible_clay", count = 1 }
         })
-    :tool("metal_tank", 1)
+    :tool_charges("quench_tank_any", 1, true)
     :tool_any({
             { id = "water", count = 120 },
             { id = "water_clean", count = 120 }
@@ -5407,7 +5407,7 @@ content.add(content.Recipe {
             { id = "crucible", count = 1 },
             { id = "crucible_clay", count = 1 }
         })
-    :tool("metal_tank", 1)
+    :tool_charges("quench_tank_any", 1, true)
     :tool_any({
             { id = "water", count = 120 },
             { id = "water_clean", count = 120 }
@@ -5437,7 +5437,7 @@ content.add(content.Recipe {
             { id = "crucible", count = 1 },
             { id = "crucible_clay", count = 1 }
         })
-    :tool("metal_tank", 1)
+    :tool_charges("quench_tank_any", 1, true)
     :tool_any({
             { id = "water", count = 120 },
             { id = "water_clean", count = 120 }
@@ -5467,7 +5467,7 @@ content.add(content.Recipe {
             { id = "crucible", count = 1 },
             { id = "crucible_clay", count = 1 }
         })
-    :tool("metal_tank", 1)
+    :tool_charges("quench_tank_any", 1, true)
     :tool_any({
             { id = "water", count = 120 },
             { id = "water_clean", count = 120 }
@@ -6469,7 +6469,7 @@ content.add(content.Recipe {
             { id = "crucible", count = 1 },
             { id = "crucible_clay", count = 1 }
         })
-    :tool("metal_tank", 1)
+    :tool_charges("quench_tank_any", 1, true)
     :tool_any({
             { id = "water", count = 120 },
             { id = "water_clean", count = 120 }
@@ -6501,7 +6501,7 @@ content.add(content.Recipe {
             { id = "crucible", count = 1 },
             { id = "crucible_clay", count = 1 }
         })
-    :tool("metal_tank", 1)
+    :tool_charges("quench_tank_any", 1, true)
     :tool_any({
             { id = "water", count = 120 },
             { id = "water_clean", count = 120 }
@@ -6533,7 +6533,7 @@ content.add(content.Recipe {
             { id = "crucible", count = 1 },
             { id = "crucible_clay", count = 1 }
         })
-    :tool("metal_tank", 1)
+    :tool_charges("quench_tank_any", 1, true)
     :tool_any({
             { id = "water", count = 120 },
             { id = "water_clean", count = 120 }

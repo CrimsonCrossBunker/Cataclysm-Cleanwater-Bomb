@@ -1221,7 +1221,7 @@ content.add(forge_small_sheet("mc_sheet_metal_small", "mc_steel_chunk"))
 content.add(forge_small_sheet("hc_sheet_metal_small", "hc_steel_chunk"))
 content.add(forge_small_sheet("ch_sheet_metal_small", "lc_steel_chunk"):requirement("carbon", 1))
 content.add(forge_small_sheet("qt_sheet_metal_small", "mc_steel_chunk")
-    :tool("metal_tank", 1)
+    :tool_charges("quench_tank_any", 1, true)
     :tool_any({
         { id = "water", count = 120 },
         { id = "water_clean", count = 120 },

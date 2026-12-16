@@ -15,7 +15,7 @@ content.add(content.Recipe {
     difficulty = 9,
 }
     :tool("swage", 1)
-    :tool("metal_tank", 1)
+    :tool_charges("quench_tank_any", 1, true)
     :tool("water", 120)
     :component("damaged_exo_helmet_steel", 1)
     :quality("CHISEL", 3, 1)
@@ -41,7 +41,7 @@ content.add(content.Recipe {
     difficulty = 9,
 }
     :tool("swage", 1)
-    :tool("metal_tank", 1)
+    :tool_charges("quench_tank_any", 1, true)
     :tool("water", 120)
     :component("damaged_exo_torso_steel", 1)
     :quality("CHISEL", 3, 1)
@@ -67,7 +67,7 @@ content.add(content.Recipe {
     difficulty = 9,
 }
     :tool("swage", 1)
-    :tool("metal_tank", 1)
+    :tool_charges("quench_tank_any", 1, true)
     :tool("water", 120)
     :component("damaged_exo_arm_steel", 1)
     :quality("CHISEL", 3, 1)
@@ -93,7 +93,7 @@ content.add(content.Recipe {
     difficulty = 9,
 }
     :tool("swage", 1)
-    :tool("metal_tank", 1)
+    :tool_charges("quench_tank_any", 1, true)
     :tool("water", 120)
     :component("damaged_exo_leg_steel", 1)
     :quality("CHISEL", 3, 1)

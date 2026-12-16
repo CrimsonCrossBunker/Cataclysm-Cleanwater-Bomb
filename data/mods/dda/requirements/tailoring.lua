@@ -761,6 +761,28 @@ return {
             { "quality", "FILE", 2, 1 },
         },
     },
+    -- Heat-resistant medium and large containers suitable for quenching heated metal
+    {
+        id = "quench_tank_any",
+        calls = {
+            { "tool_any", {
+                { id = "metal_tank", count = 1 },
+                { id = "metal_tank_large", count = 1 },
+                { id = "30gal_drum", count = 1 },
+                { id = "55gal_drum", count = 1 },
+                { id = "30gal_drum_aluminum", count = 1 },
+                { id = "55gal_drum_aluminum", count = 1 },
+                { id = "clay_watercont", count = 1 },
+                { id = "clay_watercont_no_lid", count = 1 },
+                { id = "pot_canning_clay", count = 1 },
+                { id = "pot_canning", count = 1 },
+                { id = "clay_hydria", count = 1 },
+                { id = "stock_pot", count = 1 },
+                { id = "dutch_oven", count = 1 },
+                { id = "bucket", count = 1 },
+            } },
+        },
+    },
     -- Quenching hot metal items
     {
         id = "quench",
@@ -769,7 +791,7 @@ return {
                 { id = "water", charges = 1 },
                 { id = "water_clean", charges = 1 },
             } },
-            { "tool", "metal_tank", 1 },
+            { "tool_charges", "quench_tank_any", 1, true },
         },
     },
     {
