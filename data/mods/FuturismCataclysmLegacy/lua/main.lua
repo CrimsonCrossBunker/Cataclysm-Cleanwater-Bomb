@@ -9,10 +9,6 @@ require("lua.nested_recipes")
 
 require("lua.requirements")
 
-require("lua.enchantments")
-
-require("lua.bionic_enchantments")
-
 require("construction_groups")
 
 require("lua.disassembly")
@@ -36,6 +32,5 @@ require("active_items")
 require("monster_groups")
 
 require("lua.migrations")
-require("lua.bionics")
 require("lua.comestibles")
 require("lua.dialogue_handlers")
