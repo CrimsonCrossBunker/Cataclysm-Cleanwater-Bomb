@@ -1508,6 +1508,7 @@ ccb.content.define_terrain {
     symbol = "#",
     color = "dark_gray",
     move_cost = 2,
+    roof = "t_metal_flat_roof",
     connect_groups = "INDOORFLOOR",
     flags = { "TRANSPARENT", "SUPPORTS_ROOF", "COLLAPSES", "INDOORS", "FLAT" },
     bash = {

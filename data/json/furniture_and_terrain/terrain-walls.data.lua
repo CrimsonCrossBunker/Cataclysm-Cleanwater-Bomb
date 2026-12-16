@@ -1551,6 +1551,7 @@ ccb.content.define_terrain {
     color = "dark_gray",
     move_cost = 0,
     coverage = 100,
+    roof = "t_metal_flat_roof",
     connect_groups = "WALL",
     connects_to = "WALL",
     flags = { "NOITEM", "WALL", "PERMEABLE", "SUPPORTS_ROOF", "AUTO_WALL_SYMBOL", "MINEABLE" },
