@@ -33,13 +33,6 @@ void ccb::domains::maps::grow_terrain_plant( map &map_self,  const tripoint_bub_
 }
 
 
-void ccb::domains::maps::grow_plant( map &map_self,  const tripoint_bub_ms &p )
-{
-    Character *const u = map_self.world() != nullptr ? map_self.world()->primary_avatar() : nullptr;
-    ccb::domains::maps::grow_plant( map_self, p, u );
-}
-
-
 namespace
 {
 
@@ -265,12 +258,25 @@ void scan_submap_sheltered_crops( const map &map_self, const submap &sm,
     }
 }
 
+Character *resolve_live_plant_grower( Character *candidate )
+{
+    // During save deserialization (`unserialize_impl`), `load_map()` -> `map::actualize()`
+    // runs after `sw.u = Character()` and before `sw.u.deserialize()`. Passing that
+    // empty-body character to `character_action_guard` triggers `is_dead_state()`'s
+    // "no vital part" debugmsg and fires plant lifecycle hooks on an unloaded player.
+    if( candidate == nullptr || candidate->get_body().empty() ) {
+        return nullptr;
+    }
+    return candidate;
+}
+
 void advance_plant_growth_stages(
     map &map_self, const tripoint_bub_ms &p, Character *grower, const item &seed,
     const std::vector<std::pair<flag_id, time_duration>> &growth_stages,
     int start_stage_idx, int stages_to_advance, int max_allowed_stage_idx,
     int mature_stage_idx, int overgrown_stage_idx )
 {
+    grower = resolve_live_plant_grower( grower );
     std::optional<character_action_guard> lifetime;
     if( grower ) {
         lifetime.emplace( *grower );
@@ -402,6 +408,12 @@ void ccb::domains::maps::process_indoor_crops( map &map_self,
 void map::process_indoor_crops( const map_simulation_regions *regions )
 {
     ccb::domains::maps::process_indoor_crops( *this, regions );
+}
+
+void ccb::domains::maps::grow_plant( map &map_self, const tripoint_bub_ms &p )
+{
+    Character *const u = map_self.world() != nullptr ? map_self.world()->primary_avatar() : nullptr;
+    ccb::domains::maps::grow_plant( map_self, p, resolve_live_plant_grower( u ) );
 }
 
 void ccb::domains::maps::grow_plant( map &map_self, const tripoint_bub_ms &p, Character *grower )

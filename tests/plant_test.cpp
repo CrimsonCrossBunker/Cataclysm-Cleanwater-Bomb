@@ -22,6 +22,7 @@
 #include "domains/character/character_id.h"
 #include "domains/systems/clone_ptr.h"
 #include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
@@ -2925,4 +2926,41 @@ TEST_CASE( "maple_container_choices_preserve_partial_sap_and_reject_stale_items"
         CHECK( capture_rng_state() == before );
         CHECK( remote.get_moves() == 10000 );
     }
+}
+
+TEST_CASE( "grow_plant_and_actualize_ignore_empty_body_avatar", "[plant][save]" )
+{
+    map &here = get_map();
+    clear_avatar();
+    clear_map_without_vision();
+    reset_test_globals();
+    const on_out_of_scope restore_avatar( []() {
+        clear_avatar();
+    } );
+
+    const tripoint_bub_ms base = get_avatar().pos_bub();
+    const tripoint_bub_ms plot_direct = base + tripoint::east;
+    const tripoint_bub_ms plot_actualize = base + tripoint::south;
+    here.add_item( plot_direct, item( itype_test_seed_eoc, calendar::turn ) );
+    here.furn_set( plot_direct, furn_test_f_plant_seed );
+    here.add_item( plot_actualize, item( itype_test_seed_eoc, calendar::turn ) );
+    here.furn_set( plot_actualize, furn_test_f_plant_seed );
+
+    calendar::turn += 2_hours;
+
+    // Mirror load_character_save_entry() resetting the avatar before load_map().
+    get_avatar() = avatar();
+    REQUIRE( get_avatar().get_body().empty() );
+
+    const tripoint_rel_sm sub_grid = rebase_rel( project_to<coords::sm>( plot_actualize ) );
+    const std::string errors = capture_debugmsg_during( [&]() {
+        ccb::domains::maps::grow_plant( here, plot_direct );
+        here.actualize( sub_grid );
+    } );
+
+    CHECK( errors.empty() );
+    CHECK( here.furn( plot_direct ) != furn_test_f_plant_seed );
+    CHECK( here.furn( plot_actualize ) != furn_test_f_plant_seed );
+    CHECK( get_globals().get_global_value( "test_grow_stage" ).to_string().empty() );
+    CHECK( get_globals().get_global_value( "test_mature" ).to_string().empty() );
 }
