@@ -21,7 +21,8 @@ map &target_map( const Creature &who )
     return who.world()->current_map();
 }
 
-void spawn_multi_upgrade_pack( monster &self, map &here, const std::vector<MonsterGroupResult> &res )
+void spawn_multi_upgrade_pack( monster &self, map &here,
+                               const std::vector<MonsterGroupResult> &res )
 {
     ccb::sim::WorldRuntime *const rt = self.world() != nullptr ? self.world() : here.world();
     cata_assert( rt != nullptr );
@@ -277,7 +278,7 @@ void monster::on_move( const tripoint_abs_ms &old_pos )
         mounted_player->pos_abs() != pos_abs() ) {
         add_msg_debug( debugmode::DF_MONSTER, "Ridden monster %s moved independently and dumped player",
                        get_name() );
-        ccb::domains::character::forced_dismount( *(mounted_player) );
+        ccb::domains::character::forced_dismount( *( mounted_player ) );
     }
     if( has_dest() && pos_abs() == get_dest() ) {
         unset_dest();
@@ -298,8 +299,18 @@ void monster::on_effect_int_change( const efftype_id &/*eid*/, int /*intensity*/
 
 void monster::poly( const mtype_id &id )
 {
+    change_type( id, true );
+}
+
+void monster::restore_replica_type( const mtype_id &id )
+{
+    change_type( id, false );
+}
+
+void monster::change_type( const mtype_id &id, bool simulate )
+{
     double hp_percentage = static_cast<double>( hp ) / static_cast<double>( type->hp );
-    if( !no_extra_death_drops ) {
+    if( simulate && !no_extra_death_drops ) {
         generate_inventory();
     }
     type = &id.obj();
@@ -309,14 +320,16 @@ void monster::poly( const mtype_id &id )
     morale = type->morale;
     hp = static_cast<int>( hp_percentage * type->hp );
     special_attacks.clear();
-    const ccb::sim::WorldRuntime *const rt = world();
-    dialogue d( talker::create( this ),
-                ( rt != nullptr && rt->primary_character() != nullptr ) ?
-                talker::create( rt->primary_character() ) : nullptr );
-    d.bind_world( world() );
-    for( const auto &sa : type->special_attacks ) {
-        mon_special_attack &entry = special_attacks[sa.first];
-        entry.cooldown = sa.second->cooldown.evaluate( d );
+    if( simulate ) {
+        const ccb::sim::WorldRuntime *const rt = world();
+        dialogue d( talker::create( this ),
+                    ( rt != nullptr && rt->primary_character() != nullptr ) ?
+                    talker::create( rt->primary_character() ) : nullptr );
+        d.bind_world( world() );
+        for( const auto &sa : type->special_attacks ) {
+            mon_special_attack &entry = special_attacks[sa.first];
+            entry.cooldown = sa.second->cooldown.evaluate( d );
+        }
     }
     faction = type->default_faction;
     upgrades = type->upgrades;
@@ -330,7 +343,7 @@ bool monster::can_upgrade() const
 {
     return upgrades &&
            options_manager::get_option<float>( ( world() != nullptr ? world()->options() : nullptr ),
-                                               "EVOLUTION_INVERSE_MULTIPLIER" ) > 0.0;
+                   "EVOLUTION_INVERSE_MULTIPLIER" ) > 0.0;
 }
 
 void monster::gravity_check()
@@ -341,8 +354,8 @@ void monster::gravity_check()
 void monster::gravity_check( map *here )
 {
     const tripoint_bub_ms pos = here->get_bub( pos_abs() );
-    if( ccb::domains::maps::is_open_air( *(here),  pos ) && !flies() ) {
-        ccb::domains::maps::try_fall( *(here),  pos, this );
+    if( ccb::domains::maps::is_open_air( *( here ),  pos ) && !flies() ) {
+        ccb::domains::maps::try_fall( *( here ),  pos, this );
     }
 }
 
